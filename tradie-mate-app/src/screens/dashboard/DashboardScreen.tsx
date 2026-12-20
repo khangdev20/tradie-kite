@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useRef } from 'react'
 import {
   AccessibilityInfo,
   View,
@@ -6,7 +6,6 @@ import {
   Linking,
   Pressable,
   RefreshControl,
-  ActivityIndicator,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -28,6 +27,9 @@ import {
 } from '@tradiemate/ui-native'
 import { ActionSheet } from '../../components/shared/ActionSheet'
 import { addDays, format, isSameDay, isToday } from 'date-fns'
+import { ReadStatus } from '../../components/shared/ReadStatus'
+import { useScreenRead } from '../../hooks/useScreenRead'
+import { readJobs, validJob } from '../../services/jobListRead'
 import api from '../../services/apiService'
 import { formatClock, formatDuration } from '../../utils/when'
 import { useNetworkState } from '../../hooks/useNetworkState'
@@ -73,11 +75,22 @@ interface DashboardStats {
   } | null
 }
 
-const EMPTY_STATS: DashboardStats = {
-  jobs_today: 0,
-  pending_invoices: 0,
-  estimated_revenue_today_cents: 0,
-  next_job: null,
+async function readStats(): Promise<DashboardStats> {
+  const response = await api.get('/tradies/dashboard') as any
+  const data = response?.data
+  if (response?.success !== true || !data ||
+    ![data.jobs_today, data.pending_invoices, data.estimated_revenue_today_cents].every(Number.isSafeInteger) ||
+    (data.next_job !== null && (!validJob(data.next_job) || !data.next_job.scheduledAt))
+  ) throw new Error('Invalid dashboard')
+  return data
+}
+
+const readSchedule = () => readJobs(10)
+
+async function readUnread() {
+  const response = await api.get('/notifications') as any
+  const list = response?.data?.notifications ?? response?.data?.data?.notifications
+  return Array.isArray(list) ? list.filter(item => !item.isRead).length : 0
 }
 
 /** Main.dc.html shows the day only when the next job is not today. */
@@ -88,7 +101,8 @@ function nextJobDay(date: Date, now: Date): string | null {
 }
 
 /** Header sync state as a dot plus words (Main.dc.html "● Online"). */
-function syncState(status: 'online' | 'syncing' | 'offline', queued: number): { label: string; tone: StatusTone } {
+function syncState(status: 'online' | 'syncing' | 'offline' | null, queued: number): { label: string; tone: StatusTone } {
+  if (status === null) return { label: 'Checking connection', tone: 'neutral' }
   if (status === 'syncing') return { label: 'Syncing', tone: 'warning' }
   if (status === 'offline') return { label: queued > 0 ? `Offline · ${queued} queued` : 'Offline', tone: 'warning' }
   return queued > 0 ? { label: `${queued} queued`, tone: 'warning' } : { label: 'Online', tone: 'positive' }
@@ -99,7 +113,8 @@ export function DashboardScreen({ navigation }: any) {
   const { colors } = useTheme()
   const styles = useStyles()
   const insets = useSafeAreaInsets()
-  const { status: networkStatus } = useNetworkState()
+  const { status, isConnected } = useNetworkState()
+  const networkStatus = isConnected === null ? null : status
   const { firstName } = useAuthStore()
 
   const getGreeting = () => {
@@ -110,62 +125,19 @@ export function DashboardScreen({ navigation }: any) {
     return `Good evening${name}`
   }
   const { queue } = useOfflineQueue()
-  const [loading, setLoading] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
-  const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS)
-  const [unreadCount, setUnreadCount] = useState(0)
-  const [laterJobs, setLaterJobs] = useState<any[]>([])
+  const summary = useScreenRead(navigation, readStats)
+  const schedule = useScreenRead(navigation, readSchedule)
+  const notifications = useScreenRead(navigation, readUnread)
+  const unreadCount = notifications.data ?? 0
+  const stats = summary.data
   const [creating, setCreating] = useState(false)
   const createButton = useRef<View>(null)
 
-  const loadData = async () => {
-    try {
-      setLoading(true)
-      // Fetch stats
-      const statsRes = await api.get('/tradies/dashboard') as any
-      if (statsRes && statsRes.success) {
-        setStats({ ...EMPTY_STATS, ...statsRes.data })
-      }
-
-      // Fetch jobs for today
-      const jobsRes = await api.get('/jobs', { params: { limit: 10 } }) as any
-      if (jobsRes && jobsRes.success) {
-        const allJobs = jobsRes.data.jobs || []
-        // Later Today = what is still to do today, other than the next job
-        const nextJobId = statsRes.data?.next_job?.id
-        const filtered = allJobs.filter(
-          (job: any) =>
-            job.id !== nextJobId &&
-            !DONE_STATUSES.includes(job.status) &&
-            !!job.scheduledAt &&
-            isToday(new Date(job.scheduledAt)),
-        )
-        setLaterJobs(filtered)
-      }
-
-      // Unread notification count for the header bell (non-critical)
-      try {
-        const notifRes = await api.get('/notifications') as any
-        const list = notifRes?.data?.notifications ?? notifRes?.data?.data?.notifications ?? []
-        setUnreadCount(list.filter((n: any) => !n.isRead).length)
-      } catch {
-        // Bell still works without a count
-      }
-    } catch (error) {
-      console.warn('Failed to load dashboard data:', error)
-    } finally {
-      setLoading(false)
-      setRefreshing(false)
-    }
-  }
-
-  useEffect(() => {
-    loadData()
-  }, [])
-
+  const refreshing = (summary.pending && !!stats) || (schedule.pending && !!schedule.data)
   const onRefresh = () => {
-    setRefreshing(true)
-    loadData()
+    summary.retry()
+    schedule.retry()
+    notifications.retry()
   }
 
   const formatCentsToAUD = (cents: number) => {
@@ -189,7 +161,12 @@ export function DashboardScreen({ navigation }: any) {
     }, 300)
   }
 
-  const nextJob = stats.next_job
+  const nextJob = summary.failed ? null : stats?.next_job
+  const laterJobs = (schedule.data ?? []).filter(job =>
+    job.id !== nextJob?.id && !DONE_STATUSES.includes(job.status) &&
+    !!job.scheduledAt && isToday(new Date(job.scheduledAt)),
+  )
+  const reliableSchedule = !!stats && !!schedule.data && !summary.failed && !schedule.failed
   const nextAt = nextJob?.scheduledAt ? new Date(nextJob.scheduledAt) : null
   const [nextClock, nextMeridiem] = nextAt ? formatClock(nextAt).split(' ') : ['', '']
   const nextDay = nextAt ? nextJobDay(nextAt, today) : null
@@ -241,7 +218,7 @@ export function DashboardScreen({ navigation }: any) {
             </View>
           </View>
         </View>
-        <AppText variant="title" accessibilityRole="header" style={styles.greeting}>{getGreeting()}</AppText>
+        <AppText variant="title" ref={summary.headingRef} accessibilityRole="header" style={styles.greeting}>{getGreeting()}</AppText>
 
         {networkStatus === 'offline' ? (
           <View style={styles.offlineBanner}>
@@ -250,19 +227,16 @@ export function DashboardScreen({ navigation }: any) {
               title="You're offline"
               message={
                 queue.length > 0
-                  ? `Your jobs and invoices still work. ${queue.length} ${queue.length === 1 ? 'change' : 'changes'} will sync when you're back in range.`
-                  : "Your jobs and invoices still work. Changes will sync when you're back in range."
+                  ? `${queue.length} ${queue.length === 1 ? 'change' : 'changes'} will sync when you're back in range.`
+                  : "Reconnect to refresh your jobs and invoices."
               }
               onPress={() => navigation.navigate('Profile', { screen: 'SyncHealth', initial: false })}
             />
           </View>
         ) : null}
 
-        {loading && !refreshing ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={colors.accent} />
-          </View>
-        ) : (
+        <ReadStatus label="dashboard figures" read={summary} saved={!!stats} />
+        {stats && (
           <>
             {/* Stats Row */}
             <StatStrip
@@ -327,7 +301,7 @@ export function DashboardScreen({ navigation }: any) {
                   </Pressable>
                 ) : null}
               </Card>
-            ) : (
+            ) : reliableSchedule && !laterJobs.length && stats.jobs_today === 0 ? (
               <Card tone="fill" padding="lg" style={[styles.nextJobCard, styles.nextJobPad]}>
                 <AppText variant="label" tone="muted">Next job</AppText>
                 <View style={styles.noJobBody}>
@@ -341,54 +315,53 @@ export function DashboardScreen({ navigation }: any) {
                   />
                 </View>
               </Card>
-            )}
-
-            {/* Later Jobs */}
-            <SectionLabel label="Later today" />
-
-            {laterJobs.length > 0 ? (
-              laterJobs.map((job, i) => (
-                <ListRow
-                  key={job.id}
-                  divider={i < laterJobs.length - 1}
-                  leading={
-                    <View style={styles.laterJobTime}>
-                      <AppText variant="bodySm" tone="muted" numberOfLines={1}>
-                        {formatClock(new Date(job.scheduledAt))}
-                      </AppText>
-                    </View>
-                  }
-                  title={job.title}
-                  subtitle={jobSubtitle(job) || undefined}
-                  onPress={() => navigation.navigate('Jobs', { screen: 'JobDetail', initial: false, params: { jobId: job.id } })}
-                />
-              ))
-            ) : (
-              <Card tone="fill" padding="lg" style={[styles.noJobCard, styles.laterEmpty]}>
-                <AppText tone="muted" align="center">No other jobs scheduled for today</AppText>
-              </Card>
-            )}
-
-            {queue.length > 0 ? (
-              <View style={styles.waitingSection}>
-                <SectionLabel label="Waiting to sync" style={styles.sectionHeader} />
-                {queue.slice(0, 3).map((item, idx) => {
-                  const info = formatQueueAction(item.action)
-                  return (
-                    <ListRow
-                      key={item.id ?? `${item.action}-${idx}`}
-                      leading={<StatusDot tone="warning" />}
-                      title={info.title}
-                      subtitle={info.subtitle}
-                      divider={idx < Math.min(queue.length, 3) - 1}
-                      onPress={() => navigation.navigate('Profile', { screen: 'SyncHealth', initial: false })}
-                    />
-                  )
-                })}
-              </View>
             ) : null}
           </>
         )}
+
+        <SectionLabel headingRef={schedule.headingRef} label={stats && !summary.failed ? 'Later today' : 'Today’s jobs'} />
+        <ReadStatus label="scheduled jobs" read={schedule} saved={laterJobs.length > 0} />
+        {laterJobs.length > 0 ? (
+          laterJobs.map((job, i) => (
+            <ListRow
+              key={job.id}
+              divider={i < laterJobs.length - 1}
+              leading={
+                <View style={styles.laterJobTime}>
+                  <AppText variant="bodySm" tone="muted" numberOfLines={1}>
+                    {formatClock(new Date(job.scheduledAt!))}
+                  </AppText>
+                </View>
+              }
+              title={job.title}
+              subtitle={jobSubtitle(job) || undefined}
+              onPress={() => navigation.navigate('Jobs', { screen: 'JobDetail', initial: false, params: { jobId: job.id } })}
+            />
+          ))
+        ) : reliableSchedule ? (
+          <Card tone="fill" padding="lg" style={[styles.noJobCard, styles.laterEmpty]}>
+            <AppText tone="muted" align="center">No other jobs scheduled for today</AppText>
+          </Card>
+        ) : null}
+
+        {queue.length > 0 ? (
+          <View style={styles.waitingSection}>
+            <SectionLabel label="Waiting to sync" style={styles.sectionHeader} />
+            {queue.slice(0, 3).map((item, idx) => {
+              const info = formatQueueAction(item.action)
+              return (
+                <ListRow
+                  key={item.id ?? `${item.action}-${idx}`}
+                  leading={<StatusDot tone="warning" />}
+                  title={info.title}
+                  subtitle={info.subtitle}
+                  divider={idx < Math.min(queue.length, 3) - 1}
+                  onPress={() => navigation.navigate('Profile', { screen: 'SyncHealth', initial: false })}
+                />
+              )
+            })}
+          </View>
+        ) : null}
       </ScrollView>
 
       <Fab
@@ -453,11 +426,6 @@ const useStyles = makeStyles((t) => ({
   },
   waitingSection: {
     marginTop: t.space.sm,
-  },
-  loadingContainer: {
-    height: 300,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   stats: {
     marginTop: t.space.m,

@@ -5,6 +5,11 @@ import ReactTestRenderer, { act } from 'react-test-renderer'
 import { format } from 'date-fns'
 import { SlideAction, StatStrip, ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
+import { PaymentScreen } from '../../src/screens/invoices/PaymentScreen'
+import { SignatureScreen } from '../../src/screens/invoices/SignatureScreen'
+import { InvoiceScreen } from '../../src/screens/invoices/InvoiceScreen'
+import { InvoiceListScreen } from '../../src/screens/invoices/InvoiceListScreen'
+import { getLocalJobs } from '../../src/offline/repositories/jobRepository'
 import { DashboardScreen } from '../../src/screens/dashboard/DashboardScreen'
 import { JobListScreen, jobDayLabel, jobSubtitle, jobSuburb } from '../../src/screens/jobs/JobListScreen'
 import { JobDetailScreen } from '../../src/screens/jobs/JobDetailScreen'
@@ -13,6 +18,7 @@ import { NotificationsScreen, notificationTarget } from '../../src/screens/notif
 
 type Renderer = ReactTestRenderer.ReactTestRenderer
 
+jest.mock('../../src/services/stripeTerminal', () => ({ terminalSdk: null }))
 jest.mock('../../src/services/apiService', () => ({
   __esModule: true,
   default: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), put: jest.fn(), delete: jest.fn() },
@@ -22,11 +28,13 @@ const mockQueue: any[] = []
 jest.mock('../../src/hooks/useOfflineQueue', () => ({
   useOfflineQueue: () => ({ queue: mockQueue, addToQueue: jest.fn() }),
 }))
+let mockOnline = true
 jest.mock('../../src/hooks/useNetworkState', () => ({
-  useNetworkState: () => ({ status: 'online', isConnected: true }),
+  useNetworkState: () => ({ status: mockOnline ? 'online' : 'offline', isConnected: mockOnline }),
 }))
 jest.mock('../../src/hooks/useEntitlements', () => ({ useEntitlements: () => ({ isLimitReached: () => false }) }))
-jest.mock('../../src/store/auth.store', () => ({ useAuthStore: () => ({ firstName: 'Dave' }) }))
+let mockOwner = 'first'
+jest.mock('../../src/store/auth.store', () => ({ useAuthStore: () => ({ firstName: 'Dave', tradieId: mockOwner }) }))
 jest.mock('../../src/services/location', () => ({
   startTracking: jest.fn(() => Promise.resolve()),
   stopTracking: jest.fn(() => Promise.resolve()),
@@ -93,6 +101,8 @@ const at = (hour: number, minute = 0, days = 0) => {
 }
 
 beforeEach(() => {
+  mockOnline = true
+  mockOwner = 'first'
   jest.clearAllMocks()
   serve({})
 })
@@ -361,5 +371,143 @@ describe('Inbox actions and links (Notifications.dc.html)', () => {
     expect(pressable(r, 'Accept job')).toBeUndefined()
     await press(r, 'View details')
     expect(navigation.navigate).toHaveBeenCalledWith('Jobs', { screen: 'JobDetail', initial: false, params: { jobId: 'j3' } })
+  })
+})
+
+// ADR-0058 — a failed read is never proof that a ledger or schedule is empty.
+describe('unavailable and saved data', () => {
+  const job = { id: 'j1', title: 'Repair pump', scheduledAt: at(12).toISOString(), status: 'UPCOMING' }
+  const stats = { jobs_today: 1, pending_invoices: 0, estimated_revenue_today_cents: 0, next_job: job }
+
+  it.each([{ success: false }, { success: true, data: {} }, { success: true, data: { invoices: [{}] } }])(
+    'hides unknown invoice totals until a successful retry (%j)', async response => {
+      mockApi.get.mockResolvedValueOnce(response)
+      const r = await render(<InvoiceListScreen navigation={navigation} />)
+      expect(hasText(r, 'Couldn’t load invoices')).toBe(true)
+      expect(hasText(r, 'No unpaid invoices')).toBe(false)
+      expect(r.root.findAllByType(StatStrip)).toHaveLength(0)
+      serve({ '/invoices': { invoices: [] } })
+      await press(r, 'Retry loading invoices')
+      expect(hasText(r, 'No unpaid invoices')).toBe(true)
+      expect(hasText(r, 'Couldn’t load')).toBe(false)
+      expect(r.root.findByType(StatStrip).props.items[0].value).toBe('$0.00')
+    },
+  )
+
+  it('keeps invoice rows and totals together after a failed focus refresh', async () => {
+    const addListener = jest.fn()
+    serve({ '/invoices': { invoices: [{ id: 'a', invoiceNumber: 'INV-9', totalCents: 700,
+      createdAt: at(9).toISOString(), status: 'SENT' }] } })
+    const r = await render(<InvoiceListScreen navigation={{ addListener }} />)
+    mockApi.get.mockRejectedValueOnce(new Error('timeout'))
+    await act(async () => { await addListener.mock.calls[0][1]() })
+    expect(hasText(r, 'Showing saved invoices')).toBe(true)
+    expect(hasText(r, 'INV-9')).toBe(true)
+    expect(r.root.findByType(StatStrip).props.items[0].value).toBe('$7.00')
+  })
+
+  it('ignores a late failure after a newer successful focus request', async () => {
+    const addListener = jest.fn()
+    let resolve!: (value: unknown) => void
+    mockApi.get.mockReturnValueOnce(new Promise(done => { resolve = done }))
+    const r = await render(<JobListScreen navigation={{ addListener }} />)
+    expect(hasText(r, 'Loading jobs')).toBe(true)
+    serve({ '/jobs': { jobs: [job] } })
+    await act(async () => { await addListener.mock.calls[0][1]() })
+    await act(async () => { resolve({ success: false }) })
+    expect(hasText(r, job.title)).toBe(true)
+    expect(hasText(r, 'Couldn’t load')).toBe(false)
+  })
+
+  it('reports offline jobs without first-job guidance even when the cache fails', async () => {
+    mockOnline = false
+    mockApi.get.mockRejectedValueOnce(new Error('offline'))
+    jest.mocked(getLocalJobs).mockRejectedValueOnce(new Error('cache'))
+    const r = await render(<JobListScreen navigation={navigation} />)
+    expect(hasText(r, 'Reconnect to load jobs')).toBe(true)
+    expect(hasText(r, 'first job')).toBe(false)
+    mockOnline = true
+    await press(r, 'Retry loading jobs')
+    expect(hasText(r, 'first job')).toBe(true)
+  })
+
+  it('labels cached jobs when the server returns an invalid payload', async () => {
+    serve({ '/jobs': { jobs: null } })
+    jest.mocked(getLocalJobs).mockResolvedValueOnce([job])
+    const r = await render(<JobListScreen navigation={navigation} />)
+    expect(hasText(r, 'Showing saved jobs')).toBe(true)
+    expect(hasText(r, job.title)).toBe(true)
+  })
+
+  it('shows all available jobs when the summary is missing', async () => {
+    serve({ '/jobs': { jobs: [job] } })
+    const r = await render(<DashboardScreen navigation={navigation} />)
+    expect(hasText(r, 'Couldn’t load dashboard figures')).toBe(true)
+    expect(hasText(r, job.title)).toBe(true)
+    expect(hasText(r, 'Today’s jobs')).toBe(true)
+    expect(hasText(r, 'No other jobs')).toBe(false)
+  })
+
+  it('keeps the next appointment when schedule and bell fail', async () => {
+    mockApi.get.mockImplementation(url => url === '/tradies/dashboard' ? body(stats) : Promise.reject(new Error('timeout')))
+    const r = await render(<DashboardScreen navigation={navigation} />)
+    expect(hasText(r, 'Couldn’t load scheduled jobs')).toBe(true)
+    expect(hasText(r, 'Next job')).toBe(true)
+    expect(hasText(r, 'No other jobs')).toBe(false)
+  })
+})
+
+describe('ADR-0058 recovery and navigation', () => {
+  it('drops the previous account’s snapshot even when the next read fails', async () => {
+    const jobs = [{ id: 'j1', title: 'First account only', status: 'UPCOMING' }]
+    serve({ '/jobs': { jobs } })
+    const view = <JobListScreen navigation={navigation} />
+    const r = await render(view)
+    expect(hasText(r, 'First account only')).toBe(true)
+    mockOwner = 'second'
+    mockApi.get.mockRejectedValueOnce(new Error('timeout'))
+    await act(async () => {
+      r.update(<ThemeProvider scheme="light"><JobListScreen navigation={navigation} /></ThemeProvider>)
+    })
+    expect(hasText(r, 'First account only')).toBe(false)
+    expect(hasText(r, 'Couldn’t load jobs')).toBe(true)
+  })
+
+  it('reconnects, opens the job, creates one invoice and reaches payment after signature', async () => {
+    const nav = { ...navigation, popToTop: jest.fn() }
+    const job = { id: 'j1', title: 'Repair pump', address: '1 Test St', scheduledAt: at(12).toISOString(), status: 'UPCOMING' }
+    mockOnline = false
+    serve({ '/jobs': { jobs: [job] } })
+    const home = await render(<DashboardScreen navigation={nav} />)
+    mockOnline = true
+    serve({
+      '/tradies/dashboard': { jobs_today: 1, pending_invoices: 0, estimated_revenue_today_cents: 0, next_job: job },
+      '/jobs/j1': { ...job, status: 'COMPLETED' },
+    })
+    const retry = pressable(home, 'Retry loading dashboard figures')
+    await act(async () => { await Promise.all([retry.props.onPress(), retry.props.onPress()]) })
+    expect(mockApi.get.mock.calls.filter(([url]) => url === '/tradies/dashboard')).toHaveLength(2)
+    const next = home.root.find(n => n.props.accessibilityHint === 'Opens the job' && !!n.props.onPress)
+    await act(async () => next.props.onPress())
+    const params = nav.navigate.mock.calls[0][1].params
+    expect(params.jobId).toBe('j1')
+    const detail = await render(<JobDetailScreen navigation={nav} route={{ params }} />)
+    await press(detail, 'Generate invoice')
+    expect(nav.navigate).toHaveBeenLastCalledWith('Invoice', { jobId: 'j1' })
+    const invoice = await render(<InvoiceScreen navigation={nav} route={{ params: nav.navigate.mock.calls[1][1] }} />)
+    await press(invoice, 'Labour 1hr')
+    mockApi.post.mockResolvedValueOnce({ success: true, data: { id: 'i1', totalCents: 10450 } })
+    await press(invoice, 'Create invoice')
+    expect(mockApi.post.mock.calls.filter(([url]) => url === '/invoices')).toHaveLength(1)
+    expect(nav.navigate).toHaveBeenLastCalledWith('Signature', { invoiceId: 'i1', amountCents: 10450 })
+    const sign = await render(<SignatureScreen navigation={nav} route={{ params: nav.navigate.mock.calls[2][1] }} />)
+    const canvas = sign.root.find(n => !!n.props.onOK && !!n.props.onEnd)
+    mockApi.patch.mockResolvedValueOnce({ success: true })
+    await act(async () => canvas.props.onEnd())
+    await act(async () => canvas.props.onOK('test-signature'))
+    expect(mockApi.patch).toHaveBeenCalledTimes(1)
+    expect(nav.navigate).toHaveBeenLastCalledWith('Payment', { invoiceId: 'i1', amountCents: 10450 })
+    const payment = await render(<PaymentScreen navigation={nav} route={{ params: nav.navigate.mock.calls[3][1] }} />)
+    expect(hasText(payment, 'Collect payment')).toBe(true)
   })
 })

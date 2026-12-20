@@ -1,10 +1,11 @@
 // ADR-0049 — the sign-in header from the board, on the same single screen.
 import React from 'react'
-import { Keyboard, StatusBar } from 'react-native'
+import { Keyboard, StatusBar, useWindowDimensions } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { ThemeProvider } from '@tradiemate/ui-native'
 import { LoginScreen } from '../../../src/screens/auth/LoginScreen'
 
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ default: jest.fn() }))
 jest.mock('../../../src/services/apiService', () => ({ ApiError: class ApiError extends Error {} }))
 jest.mock('../../../src/services/authPreferences', () => ({
   AuthPreferences: { getSignInTab: () => 'mobile', setSignInTab: jest.fn() },
@@ -28,6 +29,7 @@ let r: ReactTestRenderer.ReactTestRenderer
 let barStyle: jest.SpyInstance
 
 beforeEach(async () => {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 })
   jest.spyOn(Keyboard, 'addListener').mockImplementation((event: any, callback: any) => {
     keyboard[event.replace('Will', 'Did')] = callback
     return { remove: () => {} } as any
@@ -55,6 +57,14 @@ describe('sign-in header', () => {
     expect(receipt()).toHaveLength(1)
     expect(receipt()[0].props.accessibilityElementsHidden).toBe(true)
     expect(receipt()[0].props.importantForAccessibility).toBe('no-hide-descendants')
+  })
+
+  it('makes room for the headline when text is enlarged', async () => {
+    jest.mocked(useWindowDimensions).mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 2 })
+    await act(async () => keyboard.keyboardDidShow())
+    await act(async () => keyboard.keyboardDidHide())
+    expect(headline()).toHaveLength(1)
+    expect(receipt()).toHaveLength(0)
   })
 
   it('gets out of the way while the keyboard is open', async () => {

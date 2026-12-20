@@ -14,7 +14,7 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3001](http://localhost:3001) with your browser to see the result. The local Core API runs at `http://localhost:3032`.
 
 The landing page is in `app/(landing)/page.tsx`. The development server reloads it as you edit.
 

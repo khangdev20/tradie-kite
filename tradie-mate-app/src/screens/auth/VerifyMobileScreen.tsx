@@ -57,6 +57,7 @@ export const VerifyMobileScreen = ({ navigation }: any) => {
           <PhoneField
             ref={input}
             label={t('auth.phoneLabel')}
+            accessibilityLabel={t('auth.phoneAccessibleLabel')}
             value={phone}
             onChangeText={(text) => {
               setPhone(normaliseMobileInput(text))

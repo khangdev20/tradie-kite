@@ -1,5 +1,5 @@
 import React from 'react'
-import { ActivityIndicator, Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
+import { ActivityIndicator, Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
 import { makeStyles, useTheme } from '../../theme'
 import { useHaptics } from '../../hooks/useHaptics'
 import { AppText } from './AppText'
@@ -10,6 +10,7 @@ export type ButtonSize = 'lg' | 'md' | 'sm'
 
 export interface ButtonProps {
   label: string
+  wrapLabel?: boolean
   onPress?: () => void
   variant?: ButtonVariant
   /** lg = 56 (screen CTA), md = 52 (inside a card), sm = 44 (inline) */
@@ -33,6 +34,7 @@ const HEIGHT = { lg: 56, md: 52, sm: 44 } as const
 
 export function Button({
   label,
+  wrapLabel = false,
   onPress,
   variant = 'primary',
   size = 'lg',
@@ -71,7 +73,7 @@ export function Button({
       }}
       style={({ pressed }) => [
         styles.base,
-        { minHeight: HEIGHT[size] },
+        { minHeight: wrapLabel && Platform.OS === 'android' ? Math.max(48, HEIGHT[size]) : HEIGHT[size] },
         variant === 'primary' && styles.primary,
         variant === 'secondary' && styles.secondary,
         variant === 'text' && styles.text,
@@ -86,7 +88,7 @@ export function Button({
       ) : (
         <View style={[styles.content, trailingIcon && styles.spread]}>
           {icon ? <Icon name={icon} size={18} color={fg} strokeWidth={2} /> : null}
-          <AppText variant={textVariant} weight="500" style={{ color: fg }} numberOfLines={1}>
+          <AppText variant={textVariant} weight="500" style={[{ color: fg }, wrapLabel && styles.wrapped]} numberOfLines={wrapLabel ? undefined : 1}>
             {label}
           </AppText>
           {trailingIcon ? (
@@ -113,6 +115,7 @@ const useStyles = makeStyles((t) => ({
   fullWidth: { alignSelf: 'stretch' },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.45 },
+  wrapped: { flexShrink: 1 },
   content: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
   spread: { alignSelf: 'stretch', justifyContent: 'space-between' },
   trailing: {

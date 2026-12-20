@@ -54,7 +54,7 @@ jest.mock('../../../src/services/apiService', () => ({
           },
         })
       }
-      if (url === '/invoices') {
+      if (url === '/invoices?limit=100') {
         return Promise.resolve({ success: true, data: { invoices: [] } })
       }
       if (url === '/notifications') {

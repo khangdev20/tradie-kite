@@ -33,7 +33,9 @@ if (process.env.NODE_ENV === 'test') {
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.string().default('3000'),
+  PORT: z.string().default(
+    process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'test' ? '3000' : '3032',
+  ),
 
   // Database (Drizzle + Managed Postgres)
   DATABASE_URL: z.string().url(),        // Pooled for queries

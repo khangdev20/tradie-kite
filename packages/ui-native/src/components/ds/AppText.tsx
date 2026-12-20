@@ -28,6 +28,7 @@ const TONE: Record<TextTone, keyof Palette> = {
 const LARGE: TypeVariant[] = ['display', 'hero', 'titleLg', 'title']
 
 export interface AppTextProps extends TextProps {
+  ref?: React.Ref<Text>
   variant?: TypeVariant
   tone?: TextTone
   weight?: '400' | '500' | '600'

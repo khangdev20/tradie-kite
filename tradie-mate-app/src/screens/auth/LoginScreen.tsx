@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import { AppText } from '@tradiemate/ui-native'
@@ -26,6 +26,8 @@ import {
 export const LoginScreen = ({ navigation, route }: any) => {
   const { t } = useTranslation('common')
   const styles = useStyles()
+  const { width, fontScale } = useWindowDimensions()
+  const stacked = width / fontScale < 290
   const { colors } = useTheme()
   const { loginWithGoogle, loginWithApple, loginWithEmail, sendOtp, isLoading, needsReauth, error, clearError } =
     useAuthStore()
@@ -160,7 +162,8 @@ export const LoginScreen = ({ navigation, route }: any) => {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" bounces={false}>
+        {/* Re-measure native text when iOS changes Dynamic Type while the form is open. */}
+        <ScrollView key={fontScale} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" bounces={false}>
           <SignInHero navigation={navigation} />
           <View style={styles.sheet}>
 
@@ -209,6 +212,7 @@ export const LoginScreen = ({ navigation, route }: any) => {
                 />
                 {notice ? <AuthMessage message={notice} /> : null}
                 <Button
+                  wrapLabel
                   label={pending === 'mobile' ? t('auth.sendingCode') : t('auth.textMeCode')}
                   loading={pending === 'mobile'}
                 trailingIcon="arrowRight"
@@ -268,6 +272,7 @@ export const LoginScreen = ({ navigation, route }: any) => {
                   }
                 />
                 <Button
+                  wrapLabel
                   label={t('auth.forgotPasswordLink')}
                   variant="text"
                   size="sm"
@@ -276,6 +281,7 @@ export const LoginScreen = ({ navigation, route }: any) => {
                 />
                 {!locked && notice ? <AuthMessage message={notice} /> : null}
                 <Button
+                  wrapLabel
                   label={pending === 'email' ? t('auth.signingIn') : t('auth.signIn')}
                   loading={pending === 'email'}
                 trailingIcon="arrowRight"
@@ -287,20 +293,20 @@ export const LoginScreen = ({ navigation, route }: any) => {
 
             <View style={styles.divider} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <View style={styles.rule} />
-              <AppText variant="label" tone="muted">{t('auth.orContinueWith')}</AppText>
+              <AppText variant="label" style={styles.shrink} tone="muted">{t('auth.orContinueWith')}</AppText>
               <View style={styles.rule} />
             </View>
-            <View style={styles.socials}>
+            <View style={[styles.socials, stacked && styles.stack]}>
               {Platform.OS === 'ios' ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t('auth.continueApple')}
                   disabled={busy}
                   onPress={() => social(loginWithApple)}
-                  style={[styles.social, styles.apple, busy && styles.dim]}
+                  style={[styles.social, stacked && styles.stackedSocial, styles.apple, busy && styles.dim]}
                 >
                   <AppleIcon size={20} color={colors.onInverse} />
-                  <AppText variant="button" tone="onInverse">{t('auth.continueApple')}</AppText>
+                  <AppText variant="button" style={styles.shrink} tone="onInverse">{t('auth.continueApple')}</AppText>
                 </Pressable>
               ) : null}
               <Pressable
@@ -308,10 +314,10 @@ export const LoginScreen = ({ navigation, route }: any) => {
                 accessibilityLabel={Platform.OS === 'ios' ? t('auth.continueGoogle') : t('auth.continueGoogleFull')}
                 disabled={busy}
                 onPress={() => social(loginWithGoogle)}
-                style={[styles.social, styles.google, busy && styles.dim]}
+                style={[styles.social, stacked && styles.stackedSocial, styles.google, busy && styles.dim]}
               >
                 <GoogleIcon size={20} />
-                <AppText variant="button">
+                <AppText variant="button" style={styles.shrink}>
                   {Platform.OS === 'ios' ? t('auth.continueGoogle') : t('auth.continueGoogleFull')}
                 </AppText>
               </Pressable>
@@ -322,6 +328,7 @@ export const LoginScreen = ({ navigation, route }: any) => {
               <View style={styles.footerRow}>
                 <AppText variant="label" tone="muted">{t('auth.newHere')}</AppText>
                 <Button
+                  wrapLabel
                   label={t('auth.createAccount')}
                   variant="text"
                   size="sm"
@@ -330,9 +337,9 @@ export const LoginScreen = ({ navigation, route }: any) => {
                 />
               </View>
               <View style={styles.footerRow}>
-                <Button label={t('auth.terms')} variant="text" size="sm" role="link" onPress={() => openLegal('terms')} />
+                <Button wrapLabel label={t('auth.terms')} variant="text" size="sm" role="link" onPress={() => openLegal('terms')} />
                 <AppText variant="label" tone="muted" importantForAccessibility="no">·</AppText>
-                <Button label={t('auth.privacy')} variant="text" size="sm" role="link" onPress={() => openLegal('privacy')} />
+                <Button wrapLabel label={t('auth.privacy')} variant="text" size="sm" role="link" onPress={() => openLegal('privacy')} />
               </View>
             </View>
           </View>
@@ -364,7 +371,7 @@ const useStyles = makeStyles((t) => ({
   },
   option: {
     flex: 1,
-    minHeight: t.size.touch,
+    minHeight: Platform.OS === 'android' ? 48 : t.size.touch,
     borderRadius: t.radius.segment,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -376,9 +383,12 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.hairline,
   },
   form: { gap: t.space.m },
-  reveal: { minWidth: t.size.touch, minHeight: t.size.touch, alignItems: 'center', justifyContent: 'center' },
+  reveal: { minWidth: Platform.OS === 'android' ? 48 : t.size.touch, minHeight: Platform.OS === 'android' ? 48 : t.size.touch, alignItems: 'center', justifyContent: 'center' },
   divider: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm, marginTop: t.space.s },
   rule: { flex: 1, height: 1, backgroundColor: t.colors.hairline },
+  stack: { flexDirection: 'column' },
+  stackedSocial: { flex: 0 },
+  shrink: { flexShrink: 1 },
   socials: { flexDirection: 'row', gap: t.space.sm },
   social: {
     flex: 1,
@@ -393,5 +403,5 @@ const useStyles = makeStyles((t) => ({
   google: { backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.hairlineStrong },
   dim: { opacity: 0.45 },
   footer: { marginTop: t.space.m, gap: t.space.xs, alignItems: 'center' },
-  footerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.space.s },
+  footerRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.space.s },
 }))

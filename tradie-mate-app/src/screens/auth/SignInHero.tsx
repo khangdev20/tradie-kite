@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Keyboard, Platform, StatusBar, StyleSheet, Text, View } from 'react-native'
+import { Keyboard, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import Svg, { Defs, Path, Pattern, Polygon, Rect } from 'react-native-svg'
@@ -18,6 +18,8 @@ const FADED = '#6B6962'
  */
 export function SignInHero({ navigation }: { navigation: any }) {
   const styles = useStyles()
+  const { width, fontScale } = useWindowDimensions()
+  const showReceipt = width >= 375 && fontScale <= 1.15
   const insets = useSafeAreaInsets()
   const { t } = useTranslation('common')
   const [compact, setCompact] = useState(false)
@@ -49,7 +51,7 @@ export function SignInHero({ navigation }: { navigation: any }) {
   return (
     <View style={[styles.hero, { paddingTop: insets.top + 16 }, compact && styles.compact]}>
       {/* The wrapper has no padding, so 100% means the whole header. */}
-      <View style={StyleSheet.absoluteFill}>
+      <View style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Svg width="100%" height="100%">
           <Defs>
             <Pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse">
@@ -72,10 +74,10 @@ export function SignInHero({ navigation }: { navigation: any }) {
 
       {compact ? null : (
         <>
-          <AppText variant="title" accessibilityRole="header" maxFontSizeMultiplier={1.3} style={styles.headline}>
+          <AppText variant="title" accessibilityRole="header" maxFontSizeMultiplier={2} style={[styles.headline, showReceipt && styles.besideReceipt]}>
             {t('auth.tagline')}
           </AppText>
-          <View
+          {showReceipt && <View
             testID="sign-in-receipt"
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
@@ -97,7 +99,7 @@ export function SignInHero({ navigation }: { navigation: any }) {
             <View style={styles.stamp}>
               <Text allowFontScaling={false} style={styles.stampText}>PAID</Text>
             </View>
-          </View>
+          </View>}
         </>
       )}
     </View>
@@ -116,8 +118,9 @@ const useStyles = makeStyles((t) => ({
   hero: { backgroundColor: GREEN, paddingHorizontal: t.space.l, paddingBottom: 72, overflow: 'hidden' },
   compact: { paddingBottom: 40 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
-  onGreen: { color: '#FFFFFF' },
-  headline: { color: '#FFFFFF', fontSize: 34, lineHeight: 38, marginTop: t.space.l, maxWidth: '66%' },
+  onGreen: { flexShrink: 1, color: '#FFFFFF' },
+  headline: { color: '#FFFFFF', fontSize: 34, lineHeight: 38, marginTop: t.space.l },
+  besideReceipt: { maxWidth: '66%' },
   receipt: { position: 'absolute', right: -12, bottom: 44, width: 144, transform: [{ rotate: '5deg' }] },
   paper: { backgroundColor: PAPER, paddingHorizontal: 11, paddingVertical: 6 },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 6 },

@@ -1,9 +1,10 @@
 import React from 'react'
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Pressable, type Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import { makeStyles } from '../../theme'
 import { AppText } from './AppText'
 
 export interface SectionLabelProps {
+  headingRef?: React.Ref<Text>
   label: string
   /** Right-aligned text action, e.g. "See all" */
   actionLabel?: string
@@ -14,11 +15,11 @@ export interface SectionLabelProps {
 }
 
 /** 14px muted group label ("Later today", "Payments", "Today · Tue 24 Nov"). */
-export function SectionLabel({ label, actionLabel, onActionPress, meta, style }: SectionLabelProps) {
+export function SectionLabel({ headingRef, label, actionLabel, onActionPress, meta, style }: SectionLabelProps) {
   const styles = useStyles()
   return (
     <View style={[styles.row, style]}>
-      <AppText variant="label" tone="muted" accessibilityRole="header">
+      <AppText variant="label" tone="muted" ref={headingRef} accessibilityRole="header">
         {label}
       </AppText>
       {actionLabel ? (

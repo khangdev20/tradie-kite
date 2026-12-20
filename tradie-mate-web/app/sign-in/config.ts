@@ -11,7 +11,7 @@ function httpUrl(value: string): URL | null {
 
 export function signInConfig() {
   const dev = process.env.NODE_ENV === 'development'
-  const core = httpUrl(process.env.CORE_AUTH_URL ?? (dev ? 'http://localhost:3000/api/auth' : ''))
+  const core = httpUrl(process.env.CORE_AUTH_URL ?? (dev ? 'http://localhost:3032/api/auth' : ''))
   const web = httpUrl(process.env.WEB_APP_URL ?? (dev ? 'http://localhost:3001' : ''))
   const panel = httpUrl(process.env.BUSINESS_PANEL_URL ?? (dev ? 'http://localhost:4200' : ''))
   if (!core || !web || !panel || core.pathname.replace(/\/$/, '') !== '/api/auth') return null

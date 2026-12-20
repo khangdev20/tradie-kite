@@ -34,6 +34,7 @@ Every agent MUST strictly follow the 3-stage workflow below for every request to
    docs/decisions/YYYY-MM-DD-<decision-name>.md
    ```
    based on the standard template `docs/decisions/0000-template.md`.
+   Put the status directly below the title, followed by the decisions and serious impacts checklists before metadata. Follow the [ADR review format](docs/decisions/README.md#review-format).
 2. Fully analyze:
    - Context, proposed approach & technical trade-offs.
    - **Pre-Decision Human Accessibility & UX Audit** (Semantics & Screen Reader, Keyboard & Navigation, Visual/Cognitive/Motor per WCAG AA, minimum touch target `44x44px` / `48x48px`, `prefers-reduced-motion`) for every change with a user interface/interaction.
@@ -85,7 +86,7 @@ The dev DB role/db used by `.env` is `tradiemate`/`tradiemate` on `127.0.0.1:543
 - `FIREBASE_PRIVATE_KEY` must be a **real, parseable** PEM RSA key (firebase-admin parses it at boot). A throwaway key from `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048` works; store it with literal `\n` escapes inside double quotes.
 
 ### Running and migrating
-From `tradie-mate-api`: `npm run db:migrate` then `npm run db:seed`, then `npm run dev` (listens on `:3000`, Swagger UI at `/docs`, health at `/health`). The BullMQ background worker is a separate process: `npm run queue:worker`. On start it registers two repeatable jobs: `licence-schedule` (02:00 Australia/Brisbane — document expiry reminders + licence registry re-checks) and `webhook-replay` (every 5 min — retries Twilio/Vapi calls saved to `raw_webhooks` when processing failed).
+From `tradie-mate-api`: `npm run db:migrate` then `npm run db:seed`, then `npm run dev` (listens on `:3032`, Swagger UI at `/docs`, health at `/health`). The BullMQ background worker is a separate process: `npm run queue:worker`. On start it registers two repeatable jobs: `licence-schedule` (02:00 Australia/Brisbane — document expiry reminders + licence registry re-checks) and `webhook-replay` (every 5 min — retries Twilio/Vapi calls saved to `raw_webhooks` when processing failed).
 
 Server-side pushes go through `NotificationService.notifyTradie` (stores a `notifications` row, then FCM to all `fcm_tokens`); it never throws, so a push failure cannot fail the action that triggered it.
 
@@ -110,5 +111,6 @@ Route auth (`src/middleware/auth.middleware.ts`) verifies the bearer token via `
 - Always identify yourself with your own real agent name (e.g. "Claude Code", "Cursor", "Codex", "Antigravity", "Gemini", "Windsurf", "GitHub Copilot") via `agentName` on MCP write calls. Never hardcode or copy another agent's name.
 - Start work: call `fpm_list_tickets` or `fpm_claim_next_ticket` (or `fpm_create_ticket` if tracking new work) before editing code.
 - Progress & logs: post technical notes, PR links, and debugging output with `fpm_add_comment` (`visibility: "internal"`, never leak secrets or stack traces to clients). Use `visibility: "all"` only for short client-safe summaries.
+- Scope / SOW: with `sow.draft` permission, you may read SOWs (`fpm_list_sows`, `fpm_get_sow`) and create/update `draft` SOWs or PDFs (`fpm_create_sow_draft`, `fpm_update_sow_draft`), but never submit, approve, void, or edit signed SOWs.
 - Time & handoff: record work time with `fpm_log_time`, verify every acceptance criterion, attach proof (`fpm_upload_attachment` or presigned upload), post a `resolution` comment, and move to `in_review` via `fpm_transition_ticket`. Never move tickets to `done` unless explicitly asked.
 - Blocked: release immediately with `fpm_release_ticket(status: "blocked", note: "<exact reason>")`.

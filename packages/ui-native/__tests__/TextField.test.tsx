@@ -99,7 +99,8 @@ describe.each(SCHEMES)('PhoneField (%s)', (scheme) => {
 
   it('accepts another country code', () => {
     renderWithTheme(<PhoneField label="Mobile" countryCode="+64" />, scheme)
-    expect(screen.getByRole('button', { name: 'Country code +64' })).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByLabelText('Mobile, +64')).toBeTruthy()
   })
 })
 

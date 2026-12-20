@@ -30,7 +30,7 @@ Deploy the verified [Step 2 Core resolver](../docs/decisions/2026-11-30-auth-ste
 | Official web | Set `CORE_AUTH_URL` to the Core URL ending in `/api/auth`, `WEB_APP_URL` to the official web origin, and `BUSINESS_PANEL_URL` to the panel origin. |
 | Business Panel | Set `CORE_AUTH_URL`, `NEXT_PUBLIC_WEB_URL` and `PANEL_URL` to their browser-accessible URLs. The server also reads `CORE_API_URL`, `INTERNAL_SERVICE_TOKEN` and the other server variables in [the example environment](panel/.env.example). |
 
-For local sign-in, use `localhost` across Core (`3000`), official web (`3001`) and Panel (`4200`). With `AUTH_COOKIE_DOMAIN` unset, these ports share the host-only cookie. Published sites use their separate public domains.
+For local sign-in, use `localhost` across Core (`3032`), official web (`3001`) and Panel (`4200`). With `AUTH_COOKIE_DOMAIN` unset, these ports share the host-only cookie. Published sites use their separate public domains.
 
 ## HTTP paths
 

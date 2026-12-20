@@ -1,9 +1,9 @@
 import 'dotenv/config'
 
 // Test login flow + calling protected API endpoints through backend (Better Auth).
-// Run while the server is running at 127.0.0.1:3000.
+// Run while the server is running at 127.0.0.1:3032.
 
-const BASE = process.env.TEST_API_URL || 'http://127.0.0.1:3000'
+const BASE = process.env.TEST_API_URL || 'http://127.0.0.1:3032'
 
 async function main() {
   // 1. Login with email/password via API (Better Auth under the hood).

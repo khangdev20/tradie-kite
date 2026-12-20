@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppCard, AppButton, EmptyState, StatusBadge } from "@tradiemate/ui";
 import { Icon } from "@/components/icons";
+import { API_BASE } from "@/lib/api";
 
 type DispatchJob = {
   id: string;
@@ -28,8 +29,7 @@ export function EnterprisePortalPage() {
   const { data, refetch, isFetching } = useQuery({
     queryKey: ["enterprise-jobs", orgId, apiKey],
     queryFn: async () => {
-      const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
-      const res = await fetch(`${apiBase}/enterprise/organizations/${orgId}/jobs`, {
+      const res = await fetch(`${API_BASE}/enterprise/organizations/${orgId}/jobs`, {
         headers: { "x-enterprise-api-key": apiKey },
       });
       if (!res.ok) throw new Error("Failed to load jobs");

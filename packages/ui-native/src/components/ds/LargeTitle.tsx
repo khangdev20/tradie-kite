@@ -1,10 +1,11 @@
 import React from 'react'
-import { View } from 'react-native'
+import { type Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { makeStyles } from '../../theme'
 import { AppText } from './AppText'
 
 export interface LargeTitleProps {
+  headingRef?: React.Ref<Text>
   title: string
   /** Small line above the title, e.g. "Tuesday 24 November" */
   eyebrow?: string
@@ -20,7 +21,7 @@ export interface LargeTitleProps {
 const BOARD_TOP = 52
 
 /** Tab-root heading: 28px title used on Today, Jobs, Invoices, Inbox. */
-export function LargeTitle({ title, eyebrow, subtitle, eyebrowRight, right }: LargeTitleProps) {
+export function LargeTitle({ headingRef, title, eyebrow, subtitle, eyebrowRight, right }: LargeTitleProps) {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
   // design-rules.json "top padding 52" is measured from the top of the screen, status bar
@@ -37,7 +38,7 @@ export function LargeTitle({ title, eyebrow, subtitle, eyebrowRight, right }: La
         </View>
       ) : null}
       <View style={[styles.row, eyebrow ? styles.titleGap : null]}>
-        <AppText variant="title" accessibilityRole="header" style={styles.title}>
+        <AppText variant="title" ref={headingRef} accessibilityRole="header" style={styles.title}>
           {title}
         </AppText>
         {right}

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native'
+import React, { useState } from 'react'
+import { FlatList, RefreshControl, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { format, startOfWeek } from 'date-fns'
 import {
@@ -13,6 +13,8 @@ import {
   makeStyles,
   useTheme,
 } from '@tradiemate/ui-native'
+import { ReadStatus } from '../../components/shared/ReadStatus'
+import { useScreenRead } from '../../hooks/useScreenRead'
 import api from '../../services/apiService'
 import { invoiceStatusDisplay, type InvoiceSummary as Invoice } from './InvoiceDetailScreen'
 
@@ -35,47 +37,25 @@ function formatAUD(cents: number) {
 /** Totals use one page; ask for the API maximum so "To collect" is not cut at the default 25. */
 const INVOICES_URL = '/invoices?limit=100'
 
+async function readInvoices(): Promise<Invoice[]> {
+  const response = await api.get(INVOICES_URL) as any
+  const rows = response?.data?.invoices
+  if (response?.success !== true || !Array.isArray(rows) || !rows.every(row =>
+    typeof row?.id === 'string' && !!row.id && typeof row.invoiceNumber === 'string' && Number.isSafeInteger(row.totalCents) &&
+    ['DRAFT', 'SENT', 'PAID', 'VOID', 'OVERDUE'].includes(row.status) &&
+    Number.isFinite(Date.parse(row.createdAt)) &&
+    [row.dueAt, row.paidAt].every(value => value == null || Number.isFinite(Date.parse(value)))
+  )) throw new Error('Invalid invoices')
+  return rows
+}
+
 export function InvoiceListScreen({ navigation }: any) {
   const { colors } = useTheme()
   const styles = useStyles()
   const insets = useSafeAreaInsets()
-  const [invoices, setInvoices] = useState<Invoice[]>([])
-  const [loading, setLoading] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
   const [tab, setTab] = useState<InvoiceTab>('unpaid')
-
-  const loadInvoices = useCallback(async () => {
-    try {
-      setLoading(true)
-      const res = (await api.get(INVOICES_URL)) as any
-      if (res && res.success) {
-        setInvoices(res.data.invoices || [])
-      }
-    } catch (err) {
-      console.warn('Failed to load invoices:', err)
-    } finally {
-      setLoading(false)
-      setRefreshing(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    loadInvoices()
-  }, [loadInvoices])
-
-  useEffect(
-    () =>
-      navigation.addListener?.('focus', async () => {
-        const res = (await api.get(INVOICES_URL).catch(() => undefined)) as any
-        if (res?.success) setInvoices(res.data.invoices || [])
-      }),
-    [navigation],
-  )
-
-  const onRefresh = () => {
-    setRefreshing(true)
-    loadInvoices()
-  }
+  const read = useScreenRead(navigation, readInvoices)
+  const invoices = read.data ?? []
 
   const handlePressInvoice = (invoice: Invoice) => {
     navigation.navigate('InvoiceDetail', { invoice })
@@ -128,17 +108,20 @@ export function InvoiceListScreen({ navigation }: any) {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.headerPad}>
-        <LargeTitle title="Invoices" />
+        <LargeTitle headingRef={read.headingRef} title="Invoices" />
       </View>
 
-      <StatStrip
-        order="labelFirst"
-        style={styles.summary}
-        items={[
-          { value: formatAUD(totalToCollect), label: 'To collect' },
-          { value: formatAUD(paidThisWeek), label: 'Paid this week' },
-        ]}
-      />
+      <ReadStatus label="invoices" read={read} saved={invoices.length > 0} />
+      {read.data && (!read.failed || invoices.length > 0) && (
+        <StatStrip
+          order="labelFirst"
+          style={styles.summary}
+          items={[
+            { value: formatAUD(totalToCollect), label: 'To collect' },
+            { value: formatAUD(paidThisWeek), label: 'Paid this week' },
+          ]}
+        />
+      )}
 
       <View style={styles.segmentWrap}>
         <SegmentedControl
@@ -149,11 +132,7 @@ export function InvoiceListScreen({ navigation }: any) {
         />
       </View>
 
-      {loading && !refreshing ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.accent} />
-        </View>
-      ) : (
+      {read.data && (
         <FlatList
           data={filteredInvoices}
           keyExtractor={(item) => item.id}
@@ -161,9 +140,9 @@ export function InvoiceListScreen({ navigation }: any) {
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
+            <RefreshControl refreshing={read.pending} onRefresh={read.retry} tintColor={colors.accent} />
           }
-          ListEmptyComponent={
+          ListEmptyComponent={read.failed ? null :
             <EmptyState
               icon="receipt"
               title={
@@ -203,11 +182,6 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.size.screenPadding,
     marginTop: t.space.ml,
     marginBottom: t.space.s,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   listContent: {
     paddingHorizontal: t.size.screenPadding,

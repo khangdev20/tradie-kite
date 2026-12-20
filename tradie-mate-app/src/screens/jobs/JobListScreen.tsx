@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native'
+import { FlatList, Pressable, RefreshControl, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
 import { differenceInMinutes, format, isToday, isTomorrow, startOfDay } from 'date-fns'
@@ -16,7 +16,9 @@ import {
   makeStyles,
   useTheme,
 } from '@tradiemate/ui-native'
-import api from '../../services/apiService'
+import { ReadStatus } from '../../components/shared/ReadStatus'
+import { useScreenRead } from '../../hooks/useScreenRead'
+import { readJobs, validJob } from '../../services/jobListRead'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import { getLocalJobs, saveLocalJobs } from '../../offline/repositories/jobRepository'
 import { jobStatusDisplay } from '../../utils/jobStatus'
@@ -105,62 +107,37 @@ function nextHint(job: any, now: Date): string {
   return minutes >= 1 ? `Next, in ${formatDuration(minutes)}` : 'Next, now'
 }
 
+async function savedJobs() {
+  const rows = await getLocalJobs()
+  return rows.length && rows.every(validJob) ? rows : undefined
+}
+
 export function JobListScreen({ navigation }: any) {
   const { colors } = useTheme()
   const styles = useStyles()
   const insets = useSafeAreaInsets()
-  const [jobs, setJobs] = useState<any[]>([])
-  const [loading, setLoading] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
+  const read = useScreenRead(navigation, readJobs, savedJobs)
+  const jobs = read.data ?? []
   const [tab, setTab] = useState<JobTab>('upcoming')
   const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState('')
   const { queue } = useOfflineQueue()
 
-  const loadJobs = async () => {
-    try {
-      setLoading(true)
-      const res = (await api.get('/jobs')) as any
-      if (res && res.success) {
-        const remoteJobs = res.data.jobs || []
-        setJobs(remoteJobs)
-        await saveLocalJobs(
-          remoteJobs.map((job: any) => ({
-            id: job.id,
-            title: job.title,
-            status: job.status,
-            description: job.description,
-            address: job.address,
-            customerName: job.customerName,
-            scheduledAt: job.scheduledAt,
-            photos: job.photos,
-            notes: job.notes,
-          })),
-        )
-      }
-    } catch (error) {
-      console.warn('Failed to load jobs from API, using local cache:', error)
-      const localJobs = await getLocalJobs()
-      setJobs(localJobs)
-    } finally {
-      setLoading(false)
-      setRefreshing(false)
-    }
-  }
-
   useEffect(() => {
-    loadJobs()
-  }, [])
-
-  const onRefresh = () => {
-    setRefreshing(true)
-    loadJobs()
-  }
+    if (read.data && !read.failed) {
+      saveLocalJobs(read.data).catch(() => console.warn('Could not save jobs locally'))
+    }
+  }, [read.data, read.failed])
 
   const isJobUnsynced = (jobId: string) =>
     queue.some((item) => item.action === 'UPDATE_STATUS' && item.payload.jobId === jobId)
 
   const q = search.trim().toLowerCase()
+  const filtered = jobs.length > 0 || !!q
+  const clearFilters = () => {
+    setSearch('')
+    setTab('all')
+  }
   const matching = jobs.filter(
     (job) =>
       !q ||
@@ -264,6 +241,7 @@ export function JobListScreen({ navigation }: any) {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.headerPad}>
         <LargeTitle
+          headingRef={read.headingRef}
           title="Jobs"
           right={
             <IconButton
@@ -301,42 +279,36 @@ export function JobListScreen({ navigation }: any) {
         />
       </View>
 
-      {loading && !refreshing ? (
-        <View style={styles.loaderContainer}>
-          <ActivityIndicator size="large" color={colors.accent} />
-        </View>
-      ) : jobSections.length === 0 ? (
-        <EmptyState
-          title="No jobs found"
-          message={
-            search || tab !== 'upcoming'
-              ? 'Try another filter or search term.'
-              : 'Get started by adding your first job today.'
-          }
-          icon="briefcase"
-          actionLabel={search ? undefined : 'Add First Job'}
-          onActionPress={search ? undefined : () => navigation.navigate('NewJob')}
-        />
-      ) : (
-        <FlatList
-          data={jobSections}
-          keyExtractor={(item) => item.key}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
-          }
-          renderItem={({ item: section }) => (
-            <View>
-              <SectionLabel
-                label={section.title}
-                meta={`${section.data.length} ${section.data.length === 1 ? 'job' : 'jobs'}`}
-                style={styles.dayHead}
-              />
-              {section.data.map((job, i) => renderRow(job, i > 0))}
-            </View>
-          )}
-          contentContainerStyle={styles.listContent}
-        />
-      )}
+      <FlatList
+        ListHeaderComponent={<ReadStatus label="jobs" read={read} saved={jobs.length > 0} />}
+        ListEmptyComponent={
+          read.data && !read.failed ? (
+            <EmptyState
+              title="No jobs found"
+              message={filtered ? 'Try another filter or search term.' : 'Get started by adding your first job today.'}
+              icon="briefcase"
+              actionLabel={filtered ? 'Clear filters' : 'Add First Job'}
+              onActionPress={filtered ? clearFilters : () => navigation.navigate('NewJob')}
+            />
+          ) : null
+        }
+        data={jobSections}
+        keyExtractor={(item) => item.key}
+        refreshControl={
+          <RefreshControl refreshing={read.pending && !!read.data} onRefresh={read.retry} tintColor={colors.accent} />
+        }
+        renderItem={({ item: section }) => (
+          <View>
+            <SectionLabel
+              label={section.title}
+              meta={`${section.data.length} ${section.data.length === 1 ? 'job' : 'jobs'}`}
+              style={styles.dayHead}
+            />
+            {section.data.map((job, i) => renderRow(job, i > 0))}
+          </View>
+        )}
+        contentContainerStyle={styles.listContent}
+      />
 
       <Fab
         accessibilityLabel="New job"
@@ -363,11 +335,6 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.size.screenPadding,
     marginTop: t.space.m,
     marginBottom: t.space.xs,
-  },
-  loaderContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   listContent: {
     paddingHorizontal: t.size.screenPadding,

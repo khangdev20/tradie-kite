@@ -4,12 +4,12 @@
  * Requires Core and the Business Panel server, plus a published fixture site.
  *
  * Usage:
- *   CORE_URL=http://localhost:3000 BUSINESS_URL=http://localhost:4200 \
+ *   CORE_URL=http://localhost:3032 BUSINESS_URL=http://localhost:4200 \
  *   PUBLIC_SITE_URL=https://fixture.tradiemate.site \
  *   PANEL_COOKIE='...' EXPECTED_PROFILE_ID='...' ORG_ID='...' \
  *   node scripts/e2e-panel-core.mjs
  */
-const coreUrl = (process.env.CORE_URL ?? 'http://127.0.0.1:3000').replace(/\/$/, '')
+const coreUrl = (process.env.CORE_URL ?? 'http://127.0.0.1:3032').replace(/\/$/, '')
 const businessUrl = new URL(process.env.BUSINESS_URL ?? 'http://localhost:4200').origin
 const cookie = process.env.PANEL_COOKIE
 const profileId = process.env.EXPECTED_PROFILE_ID

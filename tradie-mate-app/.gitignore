@@ -89,3 +89,4 @@ scratch/TestApp/
 # Env files
 .env
 .env.*
+!.env.example

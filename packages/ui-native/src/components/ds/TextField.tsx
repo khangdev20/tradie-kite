@@ -1,5 +1,5 @@
 import React, { forwardRef, useState } from 'react'
-import { Pressable, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
+import { Pressable, TextInput, View, useWindowDimensions, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
 import { makeStyles, useTheme } from '../../theme'
 import { AppText } from './AppText'
 import { Icon, type IconName } from './Icon'
@@ -31,6 +31,8 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
 ) {
   const styles = useStyles()
   const { colors } = useTheme()
+  const { fontScale, width } = useWindowDimensions()
+  const stacked = !!(prefix || trailing) && (fontScale > 1.6 || width < 350)
   const [focused, setFocused] = useState(false)
 
   // Colour must always be paired with words (WCAG 1.4.1). A non-default status
@@ -58,9 +60,9 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           {label}
         </AppText>
       ) : null}
-      <View style={styles.row}>
+      <View style={[styles.row, stacked && styles.stack]}>
         {prefix}
-        <View style={[styles.field, statusBorder, focused && styles.focused, !!error && styles.errored, !editable && styles.readOnly]}>
+        <View style={[styles.field, stacked && styles.stackedField, statusBorder, focused && styles.focused, !!error && styles.errored, !editable && styles.readOnly]}>
           {leadingIcon ? <Icon name={leadingIcon} size={20} color={colors.textMuted} /> : null}
           <TextInput
             ref={ref}
@@ -78,7 +80,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
               setFocused(false)
               onBlur?.(e)
             }}
-            style={[styles.input, input.multiline && styles.multilineInput]}
+            style={[styles.input, stacked && styles.stackedInput, input.multiline && styles.multilineInput]}
           />
           {trailing}
         </View>
@@ -111,7 +113,7 @@ export const PhoneField = forwardRef<TextInput, PhoneFieldProps>(function PhoneF
 ) {
   const styles = useStyles()
   const { colors } = useTheme()
-  const prefix = (
+  const prefix = onCountryPress ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Country code ${countryCode}`}
@@ -122,6 +124,10 @@ export const PhoneField = forwardRef<TextInput, PhoneFieldProps>(function PhoneF
       <AppText variant="button">{countryCode}</AppText>
       <Icon name="chevronDown" size={18} color={colors.textMuted} strokeWidth={2} />
     </Pressable>
+  ) : (
+    <View style={styles.country} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <AppText variant="button">{countryCode}</AppText>
+    </View>
   )
   return (
     <TextField
@@ -129,6 +135,7 @@ export const PhoneField = forwardRef<TextInput, PhoneFieldProps>(function PhoneF
       textContentType="telephoneNumber"
       autoComplete="tel"
       {...rest}
+      accessibilityLabel={rest.accessibilityLabel ?? (onCountryPress ? rest.label : [rest.label, countryCode].filter(Boolean).join(', '))}
       prefix={prefix}
       keyboardType="phone-pad"
     />
@@ -144,6 +151,8 @@ export const SearchField = forwardRef<TextInput, Omit<TextFieldProps, 'leadingIc
 
 const useStyles = makeStyles((t) => ({
   label: { marginBottom: t.space.s },
+  stack: { flexDirection: 'column' },
+  stackedField: { flexDirection: 'column', flex: 0, alignItems: 'stretch' },
   row: { flexDirection: 'row', gap: 10 },
   field: {
     flex: 1,
@@ -165,12 +174,13 @@ const useStyles = makeStyles((t) => ({
   input: {
     flex: 1,
     minWidth: 0,
-    height: t.size.buttonMd,
+    minHeight: t.size.buttonMd,
     paddingVertical: 0,
     fontSize: 17,
     fontWeight: '500',
     color: t.colors.text,
   },
+  stackedInput: { flex: 0 },
   multilineInput: {
     height: undefined,
     minHeight: 96,
@@ -178,7 +188,7 @@ const useStyles = makeStyles((t) => ({
     textAlignVertical: 'top',
   },
   country: {
-    height: t.size.buttonLg,
+    minHeight: t.size.buttonLg,
     paddingHorizontal: 14,
     borderRadius: t.radius.control,
     backgroundColor: t.colors.fill,

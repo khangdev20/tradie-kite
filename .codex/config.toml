@@ -1,0 +1,4 @@
+[mcp_servers.coship]
+url = "https://coship.app/api/mcp"
+bearer_token_env_var = "FPM_TRAD_KEY"
+http_headers = { "X-Coship-Agent" = "Codex" }

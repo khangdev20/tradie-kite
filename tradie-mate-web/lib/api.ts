@@ -1,4 +1,6 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL || (
+  process.env.NODE_ENV === 'production' ? 'http://localhost:3000' : 'http://localhost:3032'
+)
 
 /** A non-2xx API answer; `status` lets callers tell "not found" from "try again". */
 export class ApiError extends Error {

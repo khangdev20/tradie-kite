@@ -1,8 +1,16 @@
 # ADR-XXXX: <Short, clear decision title>
 
+**Status:** `STATUS: PENDING_HUMAN_APPROVAL` <!-- Valid values: PENDING_HUMAN_APPROVAL | APPROVED | REJECTED -->
+
+## Decisions for review
+- [ ] <State one proposed decision per line, starting with the most consequential.>
+
+## Serious impacts
+- [ ] <Who could be harmed, what could happen, and how the proposal limits the risk.>
+<!-- If there are no serious impacts, replace the checklist here with “None identified.” -->
+
 ## Metadata
 - **Date created:** YYYY-MM-DD
-- **Status:** `STATUS: PENDING_HUMAN_APPROVAL` <!-- Valid values: PENDING_HUMAN_APPROVAL | APPROVED | REJECTED -->
 - **Scope of impact:** `<tradie-mate-web | tradie-mate-app | tradie-mate-api | packages/ui | packages/domain>`
 - **Related spec:** `docs/specs/<spec-file-if-any>.md` (or `N/A`)
 

@@ -14,6 +14,14 @@ This directory stores records of architecture decisions, technical design, and u
   ```
   Example: `2026-11-24-accessible-job-filter-drawer.md`
 
+## Review format
+Place the status under the title of each new ADR. Before metadata, include two short sections in this order.
+
+1. **Decisions for review** — List one checkbox per proposed decision, most consequential first.
+2. **Serious impacts** — List one checkbox per serious risk, who it affects and the mitigation. If none apply, write “None identified.”
+
+Keep routine trade-offs, implementation details, accessibility analysis and verification in the usual sections below. Checkboxes track review only. Approval still requires explicit human sign-off.
+
 ## Status Lifecycle (`STATUS`)
 - `STATUS: PENDING_HUMAN_APPROVAL` — A newly created proposal; **you must stop and wait for human approval**, and absolutely no implementation code may be written yet.
 - `STATUS: APPROVED` — Confirmed and approved by the user; only then may the agent implement code and verify it.
