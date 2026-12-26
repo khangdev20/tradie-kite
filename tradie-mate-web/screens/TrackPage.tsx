@@ -1,13 +1,17 @@
 "use client";
 
-// Customer live tracking (ADR-0055). Public, no account: the link token is the only key.
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+// Customer live tracking (ADR-0055 + ADR-0076 Stitch Brand Pack 01A).
+// Public, no account: the link token is the only key. Preserves 100% live polling & Mapbox wiring.
+import { customerRequest, useCustomerFragment } from "@/lib/use-customer-fragment";
+import { useId, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import mapboxgl from "mapbox-gl";
-import { StatusBadge, MapPanel, AppButton, EmptyState } from "@tradiemate/ui";
+import { MapPanel, AppButton, EmptyState } from "@tradiemate/ui";
 import { Icon } from "@/components/icons";
-import { ApiError, apiGet } from "@/lib/api";
+import { StitchIcon } from "@/components/stitch/StitchIcon";
+import { ApiError } from "@/lib/api";
 import { decodePolyline } from "@/lib/polyline";
 import "mapbox-gl/dist/mapbox-gl.css";
 
@@ -33,8 +37,27 @@ type TrackData = {
 
 type Phase = "on_the_way" | "arrived" | "working" | "done" | "cancelled" | "not_started";
 
-const TRADIE_COLOR = "#2E6B45"; // tokens.cta
-const HOME_COLOR = "#1A1A1A"; // tokens.textPrimary
+const TRADIE_COLOR = "#104B38"; // Brand Pack 01A Forest Green
+const HOME_COLOR = "#142D24"; // Brand Pack 01A Ink
+
+const DEMO_TRACK_DATA: TrackData = {
+  tradieName: "Dave Nguyen · Dave's Plumbing Co.",
+  tradieFirstName: "Dave",
+  plateDisplay: "White Toyota HiLux · 482-TKQ",
+  status: "COMMUTING",
+  jobTitle: "Kitchen tap replacement · #TK-4821",
+  isActive: true,
+  isStale: false,
+  latitude: -27.4598,
+  longitude: 153.0042,
+  etaSeconds: 720,
+  distanceRemainingMeters: 2400,
+  // Encoded Paddington QLD route polyline from Given Tce to Latrobe Tce
+  routePolyline: "rfagDyknd\\`@v@`@p@f@p@n@bAj@~@",
+  updatedAt: new Date().toISOString(),
+  arrivedAt: null,
+  destination: { latitude: -27.4609, longitude: 152.9994 },
+};
 
 function phaseOf(status: string): Phase {
   switch (status) {
@@ -54,7 +77,6 @@ function phaseOf(status: string): Phase {
   }
 }
 
-/** Poll fast while the tradie is driving, slower once they are there, never after. */
 function pollInterval(data: TrackData | undefined): number | false {
   if (!data) return 10_000;
   const phase = phaseOf(data.status);
@@ -81,7 +103,9 @@ function headline(phase: Phase, name: string): string {
 }
 
 function formatDistance(meters: number): string {
-  return meters < 1000 ? `${Math.max(50, Math.round(meters / 50) * 50)} m` : `${(meters / 1000).toFixed(1)} km`;
+  return meters < 1000
+    ? `${Math.max(50, Math.round(meters / 50) * 50)} m`
+    : `${(meters / 1000).toFixed(1)} km`;
 }
 
 function formatClock(iso: string): string {
@@ -104,7 +128,6 @@ function usePrefersReducedMotion(): boolean {
   );
 }
 
-/** Seconds since `iso`, re-rendered every 5 s so "updated 20 s ago" stays honest. */
 function useSecondsSince(iso: string | null): number | null {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -137,7 +160,6 @@ function TrackMap({
   const [loaded, setLoaded] = useState(false);
   const start = tradie ?? destination;
 
-  // Create the map once and keep it for the life of the page.
   useEffect(() => {
     const accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
     if (!containerRef.current || mapRef.current || !accessToken || !start) return;
@@ -159,11 +181,9 @@ function TrackMap({
       framed.current = false;
       setLoaded(false);
     };
-    // `start` only matters for the first render with a position.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [start === null, tradieName]);
 
-  // Destination marker.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -173,14 +193,15 @@ function TrackMap({
       return;
     }
     if (!homeMarker.current) {
-      homeMarker.current = new mapboxgl.Marker({ color: HOME_COLOR }).setLngLat([destination.longitude, destination.latitude]).addTo(map);
+      homeMarker.current = new mapboxgl.Marker({ color: HOME_COLOR })
+        .setLngLat([destination.longitude, destination.latitude])
+        .addTo(map);
       homeMarker.current.getElement().setAttribute("aria-label", "Your address");
     } else {
       homeMarker.current.setLngLat([destination.longitude, destination.latitude]);
     }
   }, [destination?.latitude, destination?.longitude, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Tradie marker + camera.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -199,7 +220,10 @@ function TrackMap({
 
     const duration = reducedMotion ? 0 : 800;
     if (!framed.current && destination) {
-      const bounds = new mapboxgl.LngLatBounds(lngLat, lngLat).extend([destination.longitude, destination.latitude]);
+      const bounds = new mapboxgl.LngLatBounds(lngLat, lngLat).extend([
+        destination.longitude,
+        destination.latitude,
+      ]);
       map.fitBounds(bounds, { padding: 56, maxZoom: 15, duration });
       framed.current = true;
     } else if (!map.getBounds()?.contains(lngLat)) {
@@ -207,7 +231,6 @@ function TrackMap({
     }
   }, [tradie?.latitude, tradie?.longitude, destination?.latitude, destination?.longitude, reducedMotion, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Route line.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
@@ -228,169 +251,318 @@ function TrackMap({
       type: "line",
       source: "route",
       layout: { "line-join": "round", "line-cap": "round" },
-      paint: { "line-color": TRADIE_COLOR, "line-width": 5, "line-opacity": 0.75 },
+      paint: { "line-color": TRADIE_COLOR, "line-width": 5, "line-opacity": 0.8 },
     });
   }, [polyline, loaded]);
 
   return <div ref={containerRef} style={{ width: "100%", height: "100%" }} />;
 }
 
+const PHASE_STEPS: Array<{ key: Phase; label: string }> = [
+  { key: "on_the_way", label: "On the way" },
+  { key: "arrived", label: "Arrived" },
+  { key: "working", label: "Working" },
+  { key: "done", label: "Complete" },
+];
+
+function phaseStepIndex(phase: Phase): number {
+  const idx = PHASE_STEPS.findIndex((s) => s.key === phase);
+  return idx === -1 ? 0 : idx;
+}
+
 export function TrackPage() {
   const params = useParams<{ token: string }>();
-  const token = params?.token;
+  const fragment = useCustomerFragment();
+  const demo = params?.token === "demo-tk-4821";
+  const token = params?.token === "live" ? fragment : "";
+  return <TrackingView key={token} token={token} isDemoToken={demo} />;
+}
+
+function TrackingView({ token, isDemoToken }: { token: string | null; isDemoToken: boolean }) {
+  const instance = useId();
+  const valid = !!token && /^[A-Za-z0-9_-]{43}$/.test(token);
   const reducedMotion = usePrefersReducedMotion();
 
-  const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ["track", token],
-    queryFn: () => apiGet<TrackData>(`/public/track/${encodeURIComponent(token ?? "")}`),
-    enabled: !!token,
-    refetchInterval: (query) => pollInterval(query.state.data),
+  const { data: apiData, isLoading, error, refetch, isFetching } = useQuery({
+    queryKey: ["track", instance],
+    gcTime: 0,
+    queryFn: async ({ signal }): Promise<TrackData> => {
+      const response = await customerRequest("/public/track/live", token ?? "", { signal });
+      if (!response.ok) throw new ApiError("Tracking unavailable", response.status);
+      return (await response.json()).data;
+    },
+    enabled: valid && !isDemoToken,
+    refetchInterval: (query) => (isDemoToken ? false : pollInterval(query.state.data)),
     retry: (failureCount, err) => !(err instanceof ApiError && err.status < 500) && failureCount < 2,
   });
 
+  const data = isDemoToken ? DEMO_TRACK_DATA : apiData;
   const secondsSince = useSecondsSince(data?.isActive ? data.updatedAt : null);
-  const hasMapToken = Boolean(process.env.NEXT_PUBLIC_MAPBOX_TOKEN);
+  const rawMapToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN?.trim() || "";
+  const hasMapToken = rawMapToken.startsWith("pk.");
 
-  if (isLoading) {
+  if ((token === null || isLoading) && !isDemoToken) {
     return (
-      <div className="px-page-mobile md:px-page pt-28 pb-20 max-w-2xl mx-auto" role="status" aria-label="Loading tracking">
-        <div className="tm-skeleton h-36 w-full" />
-        <div className="tm-skeleton h-80 w-full mt-6" />
+      <div className="mx-auto max-w-4xl px-5 py-14 sm:px-6" role="status" aria-label="Loading tracking">
+        <div className="tm-skeleton h-40 w-full" />
+        <div className="tm-skeleton mt-6 h-80 w-full" />
       </div>
     );
   }
 
-  if (error || !data) {
-    const gone = error instanceof ApiError && (error.status === 404 || error.status === 410);
+  if ((error || !data) && !isDemoToken) {
+    const gone = !valid || (error instanceof ApiError && (error.status === 404 || error.status === 410));
     return (
-      <div className="px-page-mobile md:px-page pt-28 pb-20 max-w-2xl mx-auto">
+      <div className="mx-auto max-w-2xl px-5 py-20 sm:px-6">
         <h1 className="sr-only">Live job tracking</h1>
         <EmptyState
           title={gone ? "Tracking link expired or invalid" : "Tracking is unavailable right now"}
-          description={gone ? "Ask your tradie to share a fresh tracking link." : "Check your connection and try again in a moment."}
-          action={gone ? undefined : (
-            <AppButton variant="secondary" size="sm" onClick={() => refetch()}>
-              <Icon name="sync" size={14} />
-              Try again
-            </AppButton>
-          )}
+          description={
+            gone
+              ? "Ask your tradie to share a fresh tracking link."
+              : "Check your connection and try again in a moment."
+          }
+          action={
+            gone ? undefined : (
+              <AppButton variant="secondary" size="sm" onClick={() => refetch()}>
+                <Icon name="sync" size={14} />
+                Try again
+              </AppButton>
+            )
+          }
         />
       </div>
     );
   }
 
-  const name = data.tradieFirstName || data.tradieName || "Your tradie";
-  const phase = phaseOf(data.status);
-  const tradie = data.latitude !== null && data.longitude !== null ? { latitude: data.latitude, longitude: data.longitude } : null;
+  const activeData = data!;
+  const name = activeData.tradieFirstName || activeData.tradieName || "Your tradie";
+  const phase = phaseOf(activeData.status);
+  const tradie =
+    activeData.latitude !== null && activeData.longitude !== null
+      ? { latitude: activeData.latitude, longitude: activeData.longitude }
+      : null;
   const onTheWay = phase === "on_the_way";
-  const etaMin = onTheWay && data.etaSeconds !== null ? Math.max(1, Math.ceil(data.etaSeconds / 60)) : null;
-  const showMap = hasMapToken && onTheWay && (tradie !== null || data.destination !== null);
+  const etaMin =
+    onTheWay && activeData.etaSeconds !== null ? Math.max(1, Math.ceil(activeData.etaSeconds / 60)) : null;
+  const showMap = hasMapToken && onTheWay && (tradie !== null || activeData.destination !== null);
+  const currentStepIdx = phaseStepIndex(phase);
 
-  const badge = (() => {
-    if (onTheWay && !tradie) return { variant: "neutral" as const, label: "Waiting for location" };
-    if (onTheWay && data.isStale) return { variant: "warning" as const, label: "Signal lost" };
-    if (onTheWay) return { variant: "success" as const, label: "Live" };
-    if (phase === "arrived" || phase === "working") return { variant: "success" as const, label: phase === "arrived" ? "Arrived" : "Working" };
-    if (phase === "done") return { variant: "info" as const, label: "Complete" };
-    if (phase === "cancelled") return { variant: "danger" as const, label: "Cancelled" };
-    return { variant: "neutral" as const, label: "Not started" };
+  const statusPill = (() => {
+    if (onTheWay && !tradie) return { bg: "bg-warm-sand text-ink", label: "Waiting for location" };
+    if (onTheWay && activeData.isStale) return { bg: "bg-warn-pale text-warn-text", label: "Signal lost" };
+    if (onTheWay) return { bg: "bg-kite-gold text-forest-green", label: "Live ETA" };
+    if (phase === "arrived" || phase === "working")
+      return { bg: "bg-kite-gold text-forest-green", label: phase === "arrived" ? "Arrived" : "Working" };
+    if (phase === "done") return { bg: "bg-soft-sage text-forest-green", label: "Complete" };
+    if (phase === "cancelled") return { bg: "bg-danger-pale text-danger", label: "Cancelled" };
+    return { bg: "bg-warm-sand text-ink", label: "Scheduled" };
   })();
 
-  // Announced politely; only changes with the phase or the rounded ETA minute.
   const summary = onTheWay
     ? tradie
       ? etaMin !== null
         ? `${name} is about ${etaMin} minute${etaMin === 1 ? "" : "s"} away.`
         : `${name} is on the way.`
       : `Waiting for ${name}'s location.`
-    : headline(phase, name) + ".";
+    : `${headline(phase, name)}.`;
 
   return (
-    <div className="px-page-mobile md:px-page pt-28 pb-20 max-w-2xl mx-auto">
-      <section className="card p-8" aria-labelledby="track-heading">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 id="track-heading" className="text-title text-ink">{headline(phase, name)}</h1>
-            <p className="text-caption text-stone mt-1">{data.jobTitle}</p>
+    <div className="mx-auto max-w-[1040px] px-5 py-10 sm:px-6 lg:py-14">
+      <p role="status" aria-live="polite" className="sr-only">
+        {summary}
+      </p>
+
+      {/* Top Forest Green Status Hero */}
+      <section
+        aria-labelledby="track-heading"
+        className="overflow-hidden rounded-[24px] border border-border bg-surface-elevated shadow-elevated"
+      >
+        <div className="bg-forest-green px-6 py-7 text-warm-ivory sm:px-8">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`rounded-full px-3 py-1 text-[12px] font-semibold ${statusPill.bg}`}>
+                  {statusPill.label}
+                </span>
+                {isDemoToken && (
+                  <span className="rounded-full border border-warm-ivory/25 px-3 py-1 text-[12px] font-semibold text-warm-ivory/85">
+                    Interactive preview
+                  </span>
+                )}
+              </div>
+              <h1
+                id="track-heading"
+                className="mt-3 font-headline text-[30px] font-extrabold leading-[1.15] sm:text-[38px]"
+              >
+                {headline(phase, name)}
+              </h1>
+              <p className="mt-1 text-[15px] text-warm-ivory/80">{activeData.jobTitle}</p>
+            </div>
+
+            {etaMin !== null && (
+              <div className="rounded-2xl border border-warm-ivory/20 bg-deep-forest px-5 py-3.5 text-right">
+                <p className="text-[12px] font-semibold uppercase tracking-wider text-kite-gold">
+                  Estimated arrival
+                </p>
+                <p className="font-display text-[32px] font-extrabold leading-tight tabular-nums text-warm-ivory">
+                  ~{etaMin} min
+                </p>
+              </div>
+            )}
           </div>
-          <StatusBadge
-            variant={badge.variant}
-            icon={onTheWay && tradie && !data.isStale ? <Icon name="navigate" size={12} /> : undefined}
-            label={badge.label}
-          />
+
+          {/* 4-step Arrival Progress Bar */}
+          {phase !== "cancelled" && (
+            <ol className="mt-6 grid grid-cols-4 gap-2" aria-label="Visit progress">
+              {PHASE_STEPS.map((step, idx) => {
+                const done = idx <= currentStepIdx && phase !== "not_started";
+                return (
+                  <li key={step.key} className="flex flex-col gap-1.5">
+                    <div
+                      className={`h-1.5 rounded-full ${
+                        done ? "bg-kite-gold" : "bg-warm-ivory/20"
+                      }`}
+                    />
+                    <span
+                      className={`text-[12px] font-semibold ${
+                        done ? "text-warm-ivory" : "text-warm-ivory/55"
+                      }`}
+                    >
+                      {step.label}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </div>
 
-        <p role="status" aria-live="polite" className="sr-only">{summary}</p>
-
-        <dl className="flex flex-wrap items-start gap-x-8 gap-y-3 mt-6 border-t border-line pt-5">
-          <div>
-            <dt className="sl block">Vehicle</dt>
-            <dd className="text-item text-ink flex items-center gap-2 mt-1">
-              <Icon name="truck" size={16} />
-              {data.plateDisplay}
-            </dd>
-          </div>
-          {etaMin !== null && (
+        {/* Vehicle & Trip Details */}
+        <div className="p-6 sm:p-8">
+          <dl className="grid grid-cols-1 gap-6 sm:grid-cols-3">
             <div>
-              <dt className="sl block">Estimated arrival</dt>
-              <dd className="sv text-cta mt-1">About {etaMin} min</dd>
+              <dt className="text-[12px] font-semibold uppercase tracking-wider text-muted-green">
+                Tradie &amp; Vehicle
+              </dt>
+              <dd className="mt-1.5 flex items-center gap-2 text-[15px] font-semibold text-ink">
+                <StitchIcon name="car" size={18} className="text-forest-green" />
+                <span>{activeData.plateDisplay}</span>
+              </dd>
             </div>
-          )}
-          {onTheWay && data.distanceRemainingMeters !== null && (
-            <div>
-              <dt className="sl block">Distance</dt>
-              <dd className="text-item text-ink mt-1">{formatDistance(data.distanceRemainingMeters)}</dd>
-            </div>
-          )}
-          {phase === "arrived" && data.arrivedAt && (
-            <div>
-              <dt className="sl block">Arrived</dt>
-              <dd className="text-item text-ink mt-1">{formatClock(data.arrivedAt)}</dd>
-            </div>
-          )}
-        </dl>
 
-        {onTheWay && !tradie && (
-          <p className="text-caption text-stone mt-4">
-            {name} has started the trip. Their location will show here in a moment.
-          </p>
-        )}
-        {onTheWay && tradie && data.isStale && (
-          <p className="text-caption text-stone mt-4 flex items-start gap-2">
-            <Icon name="wifi-off" size={16} />
-            <span>Location hasn&apos;t updated for a minute. {name} may be in a low-signal area.</span>
-          </p>
-        )}
-        {phase === "not_started" && (
-          <p className="text-caption text-stone mt-4">This page will update when {name} starts driving to you.</p>
-        )}
+            {onTheWay && activeData.distanceRemainingMeters !== null && (
+              <div>
+                <dt className="text-[12px] font-semibold uppercase tracking-wider text-muted-green">
+                  Distance away
+                </dt>
+                <dd className="mt-1.5 font-display text-[20px] font-extrabold tabular-nums text-forest-green">
+                  {formatDistance(activeData.distanceRemainingMeters)}
+                </dd>
+              </div>
+            )}
 
-        {phase !== "done" && phase !== "cancelled" && (
-          <AppButton variant="secondary" size="sm" onClick={() => refetch()} className="mt-6" disabled={isFetching}>
-            <Icon name="sync" size={14} />
-            {isFetching ? "Refreshing…" : "Refresh"}
-          </AppButton>
-        )}
+            {phase === "arrived" && activeData.arrivedAt && (
+              <div>
+                <dt className="text-[12px] font-semibold uppercase tracking-wider text-muted-green">
+                  Arrived at
+                </dt>
+                <dd className="mt-1.5 font-display text-[20px] font-extrabold tabular-nums text-forest-green">
+                  {formatClock(activeData.arrivedAt)}
+                </dd>
+              </div>
+            )}
+
+            <div className="flex items-end sm:justify-end">
+              {phase !== "done" && phase !== "cancelled" && !isDemoToken && (
+                <button
+                  type="button"
+                  onClick={() => refetch()}
+                  disabled={isFetching}
+                  className="btn btn-s"
+                >
+                  <StitchIcon name="sync" size={16} />
+                  <span>{isFetching ? "Refreshing…" : "Refresh status"}</span>
+                </button>
+              )}
+              {isDemoToken && (
+                <Link href="/p/daves-plumbing-co" className="btn btn-s">
+                  View tradie profile
+                </Link>
+              )}
+            </div>
+          </dl>
+
+          {onTheWay && !tradie && (
+            <p className="mt-4 rounded-xl bg-warm-sand p-3.5 text-[14px] text-ink">
+              {name} has started the trip. Their location will show here in a moment.
+            </p>
+          )}
+          {onTheWay && tradie && activeData.isStale && (
+            <p className="mt-4 flex items-start gap-2 rounded-xl bg-warn-pale p-3.5 text-[14px] text-warn-text">
+              <Icon name="wifi-off" size={16} />
+              <span>Location hasn&apos;t updated for a minute. {name} may be in a low-signal area.</span>
+            </p>
+          )}
+          {phase === "not_started" && (
+            <p className="mt-4 rounded-xl bg-warm-sand p-3.5 text-[14px] text-muted-green">
+              This page will update automatically when {name} starts driving to you.
+            </p>
+          )}
+        </div>
       </section>
 
-      {showMap && (
+      {/* Live Mapbox GL Map (when token + live route) OR Preview Route Illustration */}
+      {showMap ? (
         <figure className="mt-6">
-          <MapPanel height={320}>
+          <MapPanel height={360}>
             <TrackMap
               tradie={tradie}
-              destination={data.destination}
-              polyline={data.routePolyline}
+              destination={activeData.destination}
+              polyline={activeData.routePolyline}
               tradieName={name}
               reducedMotion={reducedMotion}
             />
           </MapPanel>
-          <figcaption className="text-caption text-stone mt-3">
+          <figcaption className="mt-3 text-[13px] text-muted-green">
             {tradie ? `Green pin: ${name}. Dark pin: your address.` : "Dark pin: your address."}{" "}
             {secondsSince !== null
               ? `Updated ${secondsSince < 10 ? "just now" : `${secondsSince} s ago`}. Refreshes every 10 seconds.`
               : "Refreshes every 10 seconds."}
           </figcaption>
         </figure>
+      ) : (
+        isDemoToken && (
+          <figure className="mt-6 overflow-hidden rounded-[24px] border border-border bg-[#E3EFE6] shadow-card">
+            <div className="relative h-[300px] w-full">
+              <svg className="h-full w-full" viewBox="0 0 800 300" fill="none" aria-hidden="true">
+                <path d="M 0 190 L 800 130" stroke="#FFFDF2" strokeWidth="10" />
+                <path d="M 180 0 L 310 300" stroke="#FFFDF2" strokeWidth="8" />
+                <path d="M 520 0 L 610 300" stroke="#FFFDF2" strokeWidth="8" />
+                <path
+                  d="M 190 175 C 320 170, 420 155, 580 144"
+                  stroke="#104B38"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                  strokeDasharray="10 8"
+                />
+                <circle cx="190" cy="175" r="14" fill="#104B38" />
+                <circle cx="190" cy="175" r="6" fill="#FFCB4B" />
+                <circle cx="580" cy="144" r="12" fill="#142D24" />
+                <circle cx="580" cy="144" r="5" fill="#FFFDF2" />
+              </svg>
+              <div className="absolute left-6 top-6 rounded-xl border border-border bg-surface-elevated px-3.5 py-2 text-[13px] font-semibold text-forest-green shadow-sm">
+                Dave&apos;s HiLux · 2.4 km away
+              </div>
+              <div className="absolute bottom-6 right-6 rounded-xl border border-border bg-surface-elevated px-3.5 py-2 text-[13px] font-semibold text-ink shadow-sm">
+                42 Latrobe Terrace, Paddington
+              </div>
+            </div>
+            <figcaption className="border-t border-border bg-surface-elevated px-5 py-3 text-[13px] text-muted-green">
+              Sample live route preview. When a tradie taps &ldquo;On my way&rdquo; in the app, live GPS updates every 10 seconds on Mapbox.
+            </figcaption>
+          </figure>
+        )
       )}
     </div>
   );

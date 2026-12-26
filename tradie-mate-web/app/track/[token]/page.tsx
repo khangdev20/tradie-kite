@@ -3,7 +3,7 @@ import PublicLayout from "@/components/layout/PublicLayout";
 import { TrackPage } from "@/screens/TrackPage";
 
 export const metadata: Metadata = {
-  title: "Live job tracking | TradieMate",
+  title: "Live job tracking | TradieKite",
   description: "Follow your tradie in real time — live ETA and vehicle details.",
 };
 
