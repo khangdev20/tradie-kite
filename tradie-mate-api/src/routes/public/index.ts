@@ -1,5 +1,6 @@
+import { registerDirectory } from './directory'
 import { bindTenant } from '@tradiemate/contracts/tenant-db'
-import { trackingOrg } from '../../services/tenant-routing.service'
+import { resolveLink } from '../../services/customer-link.service'
 import { FastifyInstance } from 'fastify'
 import { db } from '../../config/db'
 import { jobs } from '../../db/schema/jobs'
@@ -56,36 +57,32 @@ function mergeFirestore(base: TrackLive, doc: Record<string, unknown>): TrackLiv
 
 export async function publicRoutes(fastify: FastifyInstance) {
   /**
-   * GET /public/track/:token
-   * Customer-facing live tracking (no auth).
+   * GET /public/track/live — fragments are forwarded in a header, never the path.
    */
-  fastify.get<{ Params: { token: string } }>('/track/:token', async (request) => {
-    const { token } = request.params
-    const orgId = await trackingOrg(token)
-    if (!orgId) throw new AppError('Tracking link not found.', 404, 'NOT_FOUND')
-    bindTenant(orgId)
+  fastify.get('/track/live', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const link = await resolveLink(request.headers['x-customer-link'], 'track')
+    if (!link) throw new AppError('Tracking link not found.', 404, 'NOT_FOUND')
+    bindTenant(link.orgId)
 
     const [job] = await db
       .select({
         id: jobs.id,
         title: jobs.title,
         status: jobs.status,
-        trackingTokenExpiresAt: jobs.trackingTokenExpiresAt,
         tradieId: jobs.tradieId,
         lat: jobs.lat,
         lng: jobs.lng,
         arrivedAt: jobs.arrivedAt,
       })
       .from(jobs)
-      .where(eq(jobs.trackingToken, token))
+      .where(and(eq(jobs.id, link.jobId), eq(jobs.orgId, link.orgId),
+        sql`exists (select from customer_link_tokens where token_hash = ${link.hash}
+          and revoked_at is null and expires_at > now())`))
       .limit(1)
 
     if (!job) {
       throw new AppError('Tracking link not found.', 404, 'NOT_FOUND')
-    }
-
-    if (job.trackingTokenExpiresAt && new Date(job.trackingTokenExpiresAt) < new Date()) {
-      throw new AppError('Tracking link has expired.', 410, 'TRACKING_EXPIRED')
     }
 
     const [tradie] = await db
@@ -129,6 +126,16 @@ export async function publicRoutes(fastify: FastifyInstance) {
       }
     }
 
+    // A session can end or be replaced while the optional Firestore read is in flight.
+    if (isActive) {
+      const [active] = await db.select({ id: trackingSessions.id }).from(trackingSessions)
+        .where(and(eq(trackingSessions.id, session.id), eq(trackingSessions.isActive, true),
+          sql`exists (select from jobs where id = ${job.id} and status = 'COMMUTING')`,
+          sql`exists (select from customer_link_tokens where token_hash = ${link.hash}
+            and revoked_at is null and expires_at > now())`)).limit(1)
+      if (!active) throw new AppError('Tracking link not found.', 404, 'NOT_FOUND')
+    }
+
     const position = isActive && live.latitude !== null && live.longitude !== null &&
       (live.latitude !== 0 || live.longitude !== 0)
       ? { latitude: live.latitude, longitude: live.longitude }
@@ -150,7 +157,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
       data: {
         tradieName: `${tradie?.firstName ?? ''} ${tradie?.lastName ?? ''}`.trim(),
         tradieFirstName: tradie?.firstName ?? '',
-        plateDisplay: plateParts.join(' · ') || 'TradieMate Vehicle',
+        plateDisplay: plateParts.join(' · ') || 'TradieKite Vehicle',
         status: job.status,
         jobTitle: job.title,
         isActive,
@@ -162,55 +169,10 @@ export async function publicRoutes(fastify: FastifyInstance) {
         routePolyline: isActive ? live.routePolyline : null,
         updatedAt: isActive ? live.updatedAt : null,
         arrivedAt: job.arrivedAt ? new Date(job.arrivedAt).toISOString() : null,
-        destination,
+        destination: isActive ? destination : null,
       },
     }
   })
 
-  /**
-   * GET /public/profiles/:slug
-   * Public tradie profile page.
-   */
-  fastify.get<{ Params: { slug: string } }>('/profiles/:slug', async (request) => {
-    const { slug } = request.params
-
-    const [tradie] = await db
-      .select({
-        id: tradies.id,
-        firstName: tradies.firstName,
-        lastName: tradies.lastName,
-        tradeType: tradies.tradeType,
-        bio: tradies.bio,
-        avgRating: tradies.avgRating,
-        totalReviews: tradies.totalReviews,
-        licenceVerified: tradies.licenceVerified,
-        insuranceVerified: tradies.insuranceVerified,
-        hourlyRateCents: tradies.hourlyRateCents,
-        hourlyRatePublic: tradies.hourlyRatePublic,
-      })
-      .from(tradies)
-      .where(and(eq(tradies.publicProfileSlug, slug), eq(tradies.publicProfileEnabled, true), eq(tradies.isActive, true)))
-      .limit(1)
-
-    if (!tradie) {
-      throw new AppError('Profile not found.', 404, 'NOT_FOUND')
-    }
-
-    const tradieReviews = await db.execute<{ rating: number; comment: string | null; created_at: string }>(
-      sql`select * from app_private.public_reviews(${slug})`,
-    )
-
-    return {
-      success: true,
-      data: {
-        ...tradie,
-        avgRating: Number(tradie.avgRating),
-        reviews: tradieReviews.map((r) => ({
-          rating: r.rating,
-          comment: r.comment ?? '',
-          createdAt: r.created_at,
-        })),
-      },
-    }
-  })
+  registerDirectory(fastify)
 }

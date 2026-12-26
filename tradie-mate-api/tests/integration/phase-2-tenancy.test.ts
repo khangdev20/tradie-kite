@@ -76,6 +76,85 @@ describe.skipIf(!fixture || !runtimeFixture)('ADR-0041 Core tenancy using a rest
     return { customerId: customer.id as string, jobId: job.id as string }
   }
 
+  it('ADR-0096 revokes previous trips and cancelled jobs without storing the URL', async () => {
+    const { firestore } = await import('../../src/config/firebase')
+    const collection = vi.spyOn(firestore, 'collection').mockReturnValue({
+      doc: () => ({ set: async () => undefined, get: async () => ({ exists: false }) }),
+    } as unknown as ReturnType<typeof firestore.collection>)
+    try {
+      const a = await account()
+      const { jobId } = await work(a.orgId, a.id, 'Trip')
+      await owner`update jobs set customer_id = null where id = ${jobId}`
+      const start = async () => {
+        const response = await app.inject({ method: 'POST', url: '/jobs/' + jobId + '/start-commute', headers: a.auth })
+        expect(response.statusCode, response.body).toBe(201)
+        return new URL(response.json().data.trackingUrl).hash.slice(1)
+      }
+      const first = await start()
+      const track = (token: string) => app.inject({ url: '/public/track/live', headers: { 'x-customer-link': token } })
+      const second = await start()
+      expect((await track(first)).statusCode).toBe(404)
+      expect((await track(second)).statusCode).toBe(200)
+      const detail = await app.inject({ url: '/jobs/' + jobId, headers: a.auth })
+      expect(detail.body).not.toContain(second)
+      expect(detail.json().data.trackingUrl).toBeUndefined()
+      await owner`update jobs set status = 'CANCELLED' where id = ${jobId}`
+      expect((await track(second)).statusCode).toBe(404)
+    } finally {
+      collection.mockRestore()
+    }
+  })
+
+  it('ADR-0096 isolates trip links, limits their lifetime and consumes reviews once', async () => {
+    const a = await account()
+    const b = await account()
+    const job = await work(a.orgId, a.id, 'Customer links')
+    const id = job.jobId
+    await owner`update jobs set status = 'COMMUTING' where id = ${id}`
+    await owner`insert into tracking_sessions (tradie_id, job_id, is_active) values (${a.id},${id},true)`
+    const issue = (purpose: string, headers = a.auth) => app.inject({ method: 'POST',
+      url: '/jobs/' + id + '/customer-link', headers, payload: { purpose } })
+    const track = (token: string) => app.inject({ url: '/public/track/live', headers: { 'x-customer-link': token } })
+    const review = (token: string, jobId = id) => app.inject({ method: 'POST', url: '/reviews',
+      headers: { 'x-customer-link': token }, payload: { jobId, rating: 5, reviewText: 'Very good work.' } })
+    expect((await issue('track', b.auth)).statusCode).toBe(404)
+    expect((await issue('review')).statusCode).toBe(409)
+    const first = await issue('track')
+    expect(first.statusCode, first.body).toBe(200)
+    const token = new URL(first.json().data.url).hash.slice(1)
+    expect(token).toHaveLength(43)
+    expect((await issue('track')).statusCode).toBe(200)
+    expect(await runtime`select * from customer_link_tokens`).toEqual([])
+    const rows = await owner`select token_hash from customer_link_tokens where target_id = ${id}`
+    expect(rows).toHaveLength(2)
+    for (const row of rows) expect(row.token_hash).toMatch(/^[a-f0-9]{64}$/)
+    expect((await review(token)).statusCode).toBe(401)
+    expect((await track(randomUUID())).statusCode).toBe(404)
+    await owner`update tracking_sessions set is_active = false where job_id = ${id}`
+    const ended = await track(token)
+    expect(ended.statusCode, ended.body).toBe(200)
+    expect(ended.json().data).toMatchObject({ isActive: false, latitude: null, longitude: null })
+    expect((await issue('track')).statusCode).toBe(409)
+    await owner`update customer_link_tokens set expires_at = now() where target_id = ${id}`
+    expect((await track(token)).statusCode).toBe(404)
+
+    await owner`update jobs set status = 'COMPLETED' where id = ${id}`
+    const invoice = await app.inject({ method: 'POST', url: '/invoices',
+      headers: { ...a.auth, 'idempotency-key': randomUUID() },
+      payload: { ...job, items: [{ description: 'Work', quantity: 1, unitPriceCents: 1000 }] } })
+    expect(invoice.statusCode, invoice.body).toBe(201)
+    await owner`update invoices set status = 'PAID' where job_id = ${id}`
+    const invite = await issue('review')
+    expect(invite.statusCode, invite.body).toBe(200)
+    const key = new URL(invite.json().data.url).hash.split('/')[1]
+    expect((await track(key)).statusCode).toBe(404)
+    expect((await review(key, randomUUID())).statusCode).toBe(401)
+    const results = await Promise.all([review(key), review(key)])
+    expect(results.map(r => r.statusCode).sort()).toEqual([201, 401])
+    expect(await owner`select id from reviews where job_id = ${id}`).toHaveLength(1)
+    expect((await issue('review')).statusCode).toBe(409)
+  })
+
   it('restricts unfiltered reads, updates and deletes and clears pooled context on commit and rollback', async () => {
     const a = await account()
     const [b] = await owner`insert into organisations (name, kind, owner_id)

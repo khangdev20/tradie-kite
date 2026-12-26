@@ -1,110 +1,47 @@
 import { bindTenant } from '@tradiemate/contracts/tenant-db'
-import { trackingOrg } from '../../services/tenant-routing.service'
+import { resolveLink, requireReviewable } from '../../services/customer-link.service'
 import { z } from 'zod'
 import { FastifyInstance, FastifyRequest } from 'fastify'
 import { requireAuth } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
 import { reviews } from '../../db/schema/reviews'
 import { jobs } from '../../db/schema/jobs'
-import { invoices } from '../../db/schema/invoices'
 import { tradies } from '../../db/schema/tradies'
 import { eq, and, avg, count, sql } from 'drizzle-orm'
 import { AppError } from '../../utils/errors'
 
 export async function reviewRoutes(fastify: FastifyInstance) {
 
-  /**
-   * POST /api/v1/reviews
-   * Public endpoint — customer submits a review using their tracking token.
-   * Header: X-Tracking-Token: <token>
-   */
-  fastify.post<{
-    Body: { jobId: string; rating: number; reviewText: string; title?: string }
-  }>('/', async (request, reply) => {
-    const trackingToken = request.headers['x-tracking-token'] as string | undefined
+  fastify.post('/', async (request, reply) => {
+    const input = z.object({
+      jobId: z.string().uuid(), rating: z.number().int().min(1).max(5),
+      reviewText: z.string().trim().min(10).max(2000), title: z.string().trim().max(120).optional(),
+    }).safeParse(request.body)
+    if (!input.success) throw new AppError('Invalid review details.', 400, 'INVALID_REVIEW')
+    const { jobId, rating, reviewText, title } = input.data
+    const link = await resolveLink(request.headers['x-customer-link'], 'review', jobId)
+    const invalid = () => new AppError('Review link unavailable.', 401, 'INVALID_REVIEW_LINK')
+    if (!link) throw invalid()
+    bindTenant(link.orgId)
 
-    if (!trackingToken) {
-      throw new AppError('X-Tracking-Token header is required.', 401, 'MISSING_TRACKING_TOKEN')
-    }
-
-    const { jobId, rating, reviewText, title } = request.body
-
-    if (!jobId) {
-      throw new AppError('jobId is required.', 400, 'MISSING_JOB_ID')
-    }
-    if (!rating || rating < 1 || rating > 5) {
-      throw new AppError('Rating must be between 1 and 5.', 400, 'INVALID_RATING')
-    }
-    if (!reviewText || reviewText.trim().length < 10) {
-      throw new AppError('Review text must be at least 10 characters.', 400, 'REVIEW_TOO_SHORT')
-    }
-
-    const orgId = z.string().uuid().safeParse(jobId).success ? await trackingOrg(trackingToken, jobId) : null
-    if (!orgId) throw new AppError('Invalid tracking token or job not found.', 401, 'INVALID_TRACKING_TOKEN')
-    bindTenant(orgId)
-
-    // Validate tracking token against the job
-    const [job] = await db
-      .select()
-      .from(jobs)
-      .where(and(eq(jobs.id, jobId), eq(jobs.trackingToken, trackingToken)))
-      .limit(1)
-
-    if (!job || (job.trackingTokenExpiresAt && job.trackingTokenExpiresAt < new Date())) {
-      throw new AppError('Invalid tracking token or job not found.', 401, 'INVALID_TRACKING_TOKEN')
-    }
-
-    // Job must be COMPLETED and paid
-    if (job.status !== 'COMPLETED') {
-      throw new AppError('Reviews can only be submitted for completed jobs.', 400, 'JOB_NOT_COMPLETED')
-    }
-
-    // Check invoice is PAID
-    const [invoice] = await db
-      .select({ status: invoices.status })
-      .from(invoices)
-      .where(eq(invoices.jobId, jobId))
-      .limit(1)
-
-    if (!invoice || invoice.status !== 'PAID') {
-      throw new AppError('Reviews require a paid invoice for this job.', 400, 'INVOICE_NOT_PAID')
-    }
-
-    // Prevent duplicate reviews for the same job
-    const [existing] = await db
-      .select({ id: reviews.id })
-      .from(reviews)
-      .where(eq(reviews.jobId, jobId))
-      .limit(1)
-
-    if (existing) {
-      throw new AppError('A review has already been submitted for this job.', 409, 'DUPLICATE_REVIEW')
-    }
-
-    const [newReview] = await db
-      .insert(reviews)
-      .values({
-        tradieId: job.tradieId,
-        orgId: job.orgId,
-        jobId,
-        rating,
-        title: title?.trim() || null,
-        body: reviewText.trim(),
-        jobType: job.jobType || null,
-        isPublic: true,
-        isVerified: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .returning()
-
-    // Update tradie's denormalized avg rating
-    await updateTradieRating(job.tradieId)
-
-    return reply.status(201).send({
-      success: true,
-      data: { id: newReview.id },
+    const review = await db.transaction(async tx => {
+      const [job] = await tx.select().from(jobs).where(and(eq(jobs.id, jobId), eq(jobs.orgId, link.orgId))).for('update')
+      if (!job) throw invalid()
+      const used = await tx.execute(sql`update customer_link_tokens set revoked_at = now(), last_used_at = now()
+        where token_hash = ${link.hash} and purpose = 'review' and target_id = ${jobId}
+          and org_id = ${link.orgId} and revoked_at is null and expires_at > clock_timestamp() returning target_id`)
+      if (!used.length) throw invalid()
+      await requireReviewable(tx, link.orgId, jobId)
+      const [created] = await tx.insert(reviews).values({
+        tradieId: job.tradieId, orgId: job.orgId, jobId, rating, title: title || null,
+        body: reviewText, jobType: job.jobType, isPublic: true, isVerified: true,
+      }).returning()
+      await tx.execute(sql`update customer_link_tokens set revoked_at = now()
+        where org_id = ${link.orgId} and target_id = ${jobId} and purpose = 'review' and revoked_at is null`)
+      return created
     })
+    await updateTradieRating(review.tradieId)
+    return reply.status(201).send({ success: true, data: { id: review.id } })
   })
 
   /**

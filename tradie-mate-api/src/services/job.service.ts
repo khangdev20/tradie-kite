@@ -3,7 +3,6 @@ import { jobs } from '../db/schema/jobs'
 import { customers } from '../db/schema/customers'
 import { eq, and, sql } from 'drizzle-orm'
 import { AppError } from '../utils/errors'
-import { activeTrackingUrl } from '../utils/tracking-link'
 import { MapboxService } from './mapbox.service'
 import { PartnerWebhookService } from './partner-webhook.service'
 
@@ -64,7 +63,6 @@ export class JobService {
       ...job,
       customerName: customer?.name ?? null,
       customerPhone: customer?.phone ?? null,
-      trackingUrl: activeTrackingUrl(job),
     }
   }
 
@@ -234,6 +232,9 @@ export class JobService {
     const currentStatus = this.normalizeStatus(job.status as string)
     const currentVersion = Number(job.version ?? 1)
 
+    if (job.source === 'CUSTOMER_BOOKING' && job.enquiryId && currentStatus === 'DRAFT') {
+      throw new AppError('Respond to this request in Notifications.', 409, 'REQUEST_DECISION_REQUIRED')
+    }
     if (!this.validateTransition(currentStatus, normalizedTarget)) {
       throw new AppError(
         `Cannot transition status directly from ${currentStatus} to ${normalizedTarget}.`,

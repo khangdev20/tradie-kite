@@ -29,15 +29,15 @@ vi.mock('../../src/middleware/auth.middleware', () => ({
 vi.mock('../../src/services/mapbox.service', () => ({
   MapboxService: { geocodeAddress: vi.fn(), getDrivingRoute: mocks.route },
 }))
-vi.mock('../../src/services/tenant-routing.service', () => ({
-  trackingOrg: async (token: string) => (token === 'missing' ? null : '11111111-1111-4111-8111-111111111111'),
+vi.mock('../../src/services/customer-link.service', () => ({
+  resolveLink: async (token: string) => token === 'token-1' ? { orgId: '11111111-1111-4111-8111-111111111111', jobId: JOB_ID } : null,
 }))
 vi.mock('@tradiemate/contracts/tenant-db', () => ({ bindTenant: () => undefined }))
 
 import { mapRoutes } from '../../src/routes/maps'
 import { publicRoutes } from '../../src/routes/public'
 import { LocationService, ETA_REFRESH_MS } from '../../src/services/location.service'
-import { activeTrackingUrl, trackingUrlFor } from '../../src/utils/tracking-link'
+import { customerUrl } from '../../src/utils/tracking-link'
 import { setupErrorHandler } from '../../src/utils/errors'
 
 const JOB_ID = '22222222-2222-4222-8222-222222222222'
@@ -47,7 +47,6 @@ const job = (overrides: Record<string, unknown> = {}) => ({
   id: JOB_ID,
   title: 'Fix leaking tap',
   status: 'COMMUTING',
-  trackingTokenExpiresAt: new Date(Date.now() + 3_600_000),
   tradieId: 'tradie-1',
   lat: '-27.4810000',
   lng: '153.0230000',
@@ -148,10 +147,10 @@ describe('customer live tracking (ADR-0055)', () => {
     })
   })
 
-  describe('GET /public/track/:token', () => {
+  describe('GET /public/track/live', () => {
     it('shares the live position, ETA and destination while commuting (Postgres fallback)', async () => {
-      selects([job()], [tradie], [session()])
-      const res = await app.inject({ method: 'GET', url: '/public/track/token-1' })
+      selects([job()], [tradie], [session()], [{ id: 'active' }])
+      const res = await app.inject({ method: 'GET', url: '/public/track/live', headers: { 'x-customer-link': 'token-1' } })
       expect(res.statusCode).toBe(200)
       expect(res.json().data).toMatchObject({
         tradieFirstName: 'Dave',
@@ -168,56 +167,51 @@ describe('customer live tracking (ADR-0055)', () => {
     })
 
     it('prefers a newer Firestore point', async () => {
-      selects([job()], [tradie], [session({ lastPingAt: new Date(Date.now() - 30_000) })])
+      selects([job()], [tradie], [session({ lastPingAt: new Date(Date.now() - 30_000) })], [{ id: 'active' }])
       mocks.firestoreGet.mockResolvedValue({
         exists: true,
         data: () => ({ latitude: -27.47, longitude: 153.03, etaSeconds: 300, routePolyline: 'poly', updatedAt: new Date().toISOString() }),
       })
-      const res = await app.inject({ method: 'GET', url: '/public/track/token-1' })
+      const res = await app.inject({ method: 'GET', url: '/public/track/live', headers: { 'x-customer-link': 'token-1' } })
       expect(res.json().data).toMatchObject({ latitude: -27.47, longitude: 153.03, etaSeconds: 300, routePolyline: 'poly' })
     })
 
     it('marks the position stale when no point arrived for over a minute', async () => {
-      selects([job()], [tradie], [session({ lastPingAt: new Date(Date.now() - 120_000) })])
-      const res = await app.inject({ method: 'GET', url: '/public/track/token-1' })
+      selects([job()], [tradie], [session({ lastPingAt: new Date(Date.now() - 120_000) })], [{ id: 'active' }])
+      const res = await app.inject({ method: 'GET', url: '/public/track/live', headers: { 'x-customer-link': 'token-1' } })
       expect(res.json().data.isStale).toBe(true)
     })
 
     it('waits for a first fix instead of reporting 0,0', async () => {
-      selects([job()], [tradie], [session({ currentLat: null, currentLng: null, lastPingAt: null })])
-      const res = await app.inject({ method: 'GET', url: '/public/track/token-1' })
+      selects([job()], [tradie], [session({ currentLat: null, currentLng: null, lastPingAt: null })], [{ id: 'active' }])
+      const res = await app.inject({ method: 'GET', url: '/public/track/live', headers: { 'x-customer-link': 'token-1' } })
       expect(res.json().data).toMatchObject({ isActive: true, latitude: null, longitude: null })
+    })
+
+    it('does not leak a previous position if the trip ended during a read', async () => {
+      selects([job()], [tradie], [session()], [])
+      const res = await app.inject({ method: 'GET', url: '/public/track/live', headers: { 'x-customer-link': 'token-1' } })
+      expect(res.statusCode).toBe(404)
+      expect(res.body).not.toContain('-27.4698')
     })
 
     it('stops sharing the tradie position once they have arrived', async () => {
       selects([job({ status: 'ARRIVED', arrivedAt: new Date() })], [tradie], [session({ isActive: false })])
-      const res = await app.inject({ method: 'GET', url: '/public/track/token-1' })
+      const res = await app.inject({ method: 'GET', url: '/public/track/live', headers: { 'x-customer-link': 'token-1' } })
       expect(res.json().data).toMatchObject({
         status: 'ARRIVED', isActive: false, latitude: null, longitude: null, etaSeconds: null,
       })
       expect(mocks.firestoreGet).not.toHaveBeenCalled()
     })
 
-    it('answers 410 for an expired link and 404 for an unknown one', async () => {
-      selects([job({ trackingTokenExpiresAt: new Date(Date.now() - 1000) })])
-      const expired = await app.inject({ method: 'GET', url: '/public/track/token-1' })
-      expect(expired.statusCode).toBe(410)
-
-      const missing = await app.inject({ method: 'GET', url: '/public/track/missing' })
-      expect(missing.statusCode).toBe(404)
+    it('rejects legacy paths and missing credentials', async () => {
+      for (const url of ['/public/track/live', '/public/track/old-uuid']) {
+        expect((await app.inject({ method: 'GET', url })).statusCode).toBe(404)
+      }
     })
   })
 
-  describe('tracking links', () => {
-    it('are built from WEB_APP_URL', () => {
-      expect(trackingUrlFor('abc')).toBe(`${new URL(process.env.WEB_APP_URL!).origin}/track/abc`)
-    })
-
-    it('are only exposed while the token is unexpired', () => {
-      const now = new Date()
-      expect(activeTrackingUrl({ trackingToken: 'abc', trackingTokenExpiresAt: new Date(now.getTime() + 1000) }, now)).toContain('/track/abc')
-      expect(activeTrackingUrl({ trackingToken: 'abc', trackingTokenExpiresAt: new Date(now.getTime() - 1000) }, now)).toBeNull()
-      expect(activeTrackingUrl({ trackingToken: null, trackingTokenExpiresAt: null }, now)).toBeNull()
-    })
+  it('keeps customer credentials out of request URLs', () => {
+    expect(customerUrl('/track/live', 'abc')).toBe(`${new URL(process.env.WEB_APP_URL!).origin}/track/live#abc`)
   })
 })
