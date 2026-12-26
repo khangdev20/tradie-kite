@@ -1,9 +1,10 @@
 import React from 'react'
-import { View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs'
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native'
-import { BottomTabBar, useTheme, type IconName, type TabItem } from '@tradiemate/ui-native'
+import { Platform, StyleSheet, UIManager, View } from 'react-native'
+import { useDockLayout } from '../../hooks/useDockLayout'
+import { BottomTabBar, useTheme, type IconName, type TabItem, type BottomTabBarProps as DockProps } from '@tradiemate/ui-native'
+import { HomeIndicatorSpace } from '../../components/shared/HomeIndicatorSpace'
 
 const TAB_META: Record<string, { label: string; icon: IconName }> = {
   Today: { label: 'Today', icon: 'home' },
@@ -16,21 +17,15 @@ const TAB_META: Record<string, { label: string; icon: IconName }> = {
 const TAB_ROOTS = new Set(['Dashboard', 'JobList', 'InvoiceList', 'ProfileMain'])
 
 /**
- * Sub screens whose content runs to the bottom edge. Without the tab bar they need
- * space for the home indicator; screens with a ScreenFooter already leave it.
+ * Only screens without their own footer belong here. Screens with conditional
+ * actions render HomeIndicatorSpace in place of ScreenFooter when needed.
  */
 const NEEDS_BOTTOM_SPACE = new Set([
-  'Notifications', 'Calendar', 'QuickJob', 'Signature', 'Knockoff', 'Quote',
-  'SyncHealth', 'Earnings', 'Team', 'Documents', 'Customers', 'CustomerDetail', 'Reviews',
-  'Supplies', 'Integrations', 'VoiceAgent', 'Language', 'Expenses', 'AddExpense', 'TaxReport',
+  'Notifications', 'Calendar', 'Knockoff', 'Quote',
+  'SyncHealth', 'Earnings', 'Team', 'Customers', 'Reviews',
+  'Supplies', 'Integrations', 'Language', 'TaxReport',
   'BillingPlan', 'DesignCatalog',
 ])
-
-function HomeIndicatorSpace() {
-  const insets = useSafeAreaInsets()
-  const { colors } = useTheme()
-  return <View style={{ height: insets.bottom, backgroundColor: colors.bg }} />
-}
 
 export function renderTabBar({ state, navigation }: BottomTabBarProps) {
   const active = state.routes[state.index]
@@ -45,7 +40,7 @@ export function renderTabBar({ state, navigation }: BottomTabBarProps) {
     return { key: route.key, label: meta.label, icon: meta.icon }
   })
   return (
-    <BottomTabBar
+    <FloatingDock
       items={items}
       activeKey={active.key}
       onSelect={(key) => {
@@ -56,5 +51,33 @@ export function renderTabBar({ state, navigation }: BottomTabBarProps) {
         if (route.key !== active.key && !event.defaultPrevented) navigation.navigate(route.name, route.params)
       }}
     />
+  )
+}
+
+// Older installed iOS binaries can still render the JS dock during development.
+const GlassDock = Platform.OS === 'ios' && UIManager.hasViewManagerConfig('TMGlassDock')
+  ? (require('../../native/TMGlassDockNativeComponent') as typeof import('../../native/TMGlassDockNativeComponent')).default
+  : null
+
+const styles = StyleSheet.create({ overlay: { position: 'absolute' } })
+
+function FloatingDock({ items, activeKey, onSelect }: DockProps) {
+  const { colors, scheme } = useTheme()
+  const { bottom, height, left, right } = useDockLayout()
+  return (
+    <View pointerEvents="box-none" style={[styles.overlay, { bottom, height, left, right }]}>
+      {GlassDock ? (
+        <GlassDock
+          style={{ height }}
+          configuration={JSON.stringify({
+            items, activeKey, dark: scheme === 'dark', accent: colors.accentText,
+            muted: colors.textMuted, tint: colors.ctaTint, surface: colors.surface,
+          })}
+          onTabSelect={event => onSelect(event.nativeEvent.routeKey)}
+        />
+      ) : (
+        <BottomTabBar items={items} activeKey={activeKey} onSelect={onSelect} floating />
+      )}
+    </View>
   )
 }

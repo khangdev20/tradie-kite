@@ -28,7 +28,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>TradieMate</string>
+	<string>TradieKite</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -55,17 +55,17 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>TradieMate uses the camera to scan licence documents and capture job photos</string>
+	<string>TradieKite uses the camera to scan licence documents and capture job photos</string>
 	<key>NSContactsUsageDescription</key>
-	<string>TradieMate imports customer details from your contacts</string>
+	<string>TradieKite imports customer details from your contacts</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Use Face ID to quickly and securely access TradieMate</string>
+	<string>Use Face ID to quickly and securely access TradieKite</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>TradieMate tracks your location in background when a job is active</string>
+	<string>TradieKite tracks your location in background when a job is active</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>TradieMate uses your location to show customers your ETA</string>
+	<string>TradieKite uses your location to show customers your ETA</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>TradieMate saves job photos to your library</string>
+	<string>TradieKite saves job photos to your library</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIBackgroundModes</key>

@@ -2,10 +2,16 @@
   "name": "tradiemate",
   "version": "0.0.1",
   "private": true,
+  "codegenConfig": {
+    "name": "TradieDockSpec",
+    "type": "components",
+    "jsSrcsDir": "src/native",
+    "ios": { "components": { "TMGlassDock": { "className": "TMGlassDockView" } } }
+  },
   "scripts": {
     "start": "react-native start --port 8081",
-    "ios": "./scripts/run-ios.sh",
-    "android": "react-native run-android",
+    "ios": "node ../scripts/with-1password.mjs --native-env -- ./scripts/run-ios.sh",
+    "android": "node ../scripts/with-1password.mjs --native-env -- react-native run-android",
     "test": "jest --watchAll=false",
     "type-check": "tsc --noEmit",
     "lint": "eslint src --ext .ts,.tsx",

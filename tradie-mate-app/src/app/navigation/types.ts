@@ -4,7 +4,7 @@ import type { InvoiceSummary } from '../../screens/invoices/InvoiceDetailScreen'
 
 export type RootStackParamList = {
   Auth: NavigatorScreenParams<AuthStackParamList> | undefined
-  App: undefined
+  App: NavigatorScreenParams<AppTabParamList> | undefined
 }
 
 export type AuthStackParamList = {
@@ -38,7 +38,7 @@ export type TodayStackParamList = {
 export type JobsStackParamList = {
   JobList: undefined
   JobDetail: { jobId: string }
-  NewJob: undefined
+  NewJob: { customer?: { id?: string; name?: string; phone?: string; address?: string } } | undefined
   QuickJob: undefined
   Invoice: { jobId: string }
   Signature: { invoiceId: string }
@@ -79,6 +79,8 @@ export type ProfileStackParamList = {
   Invite: undefined
   Account: undefined
   Settings: undefined
+  Appearance: undefined
+  PublicProfile: undefined
   Website: undefined
   /** Dev-only design system catalogue */
   DesignCatalog: undefined

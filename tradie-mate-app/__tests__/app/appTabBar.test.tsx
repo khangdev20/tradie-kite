@@ -2,6 +2,7 @@
 import React from 'react'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { ThemeProvider } from '@tradiemate/ui-native'
+import { HomeIndicatorSpace } from '../../src/components/shared/HomeIndicatorSpace'
 import { renderTabBar } from '../../src/app/navigation/AppTabBar'
 
 jest.mock('@react-navigation/native', () => jest.requireActual('@react-navigation/native'))
@@ -52,6 +53,24 @@ describe('app tab bar', () => {
     act(() => tab('Jobs').props.onPress())
     expect(navigation.emit).toHaveBeenCalledWith({ type: 'tabPress', target: 'Jobs-key', canPreventDefault: true })
     expect(navigation.navigate).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [1, 'QuickJob'],
+    [1, 'Signature'],
+    [2, 'Signature'],
+    [3, 'Documents'],
+    [3, 'CustomerDetail'],
+    [3, 'VoiceAgent'],
+    [3, 'Expenses'],
+    [3, 'AddExpense'],
+  ] as const)('leaves bottom spacing to the screen on tab %i (%s)', (index, screen) => {
+    expect(setup(index, [screen]).r.toJSON()).toBeNull()
+  })
+
+  it('keeps home indicator space on screens without an action footer', () => {
+    const { r } = setup(0, ['Dashboard', 'Calendar'])
+    expect(r.root.findAllByType(HomeIndicatorSpace)).toHaveLength(1)
   })
 
   it('switches to another tab unless the press was handled', () => {

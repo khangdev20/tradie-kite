@@ -51,6 +51,10 @@ jest.mock('@rnmapbox/maps', () => ({
 
 jest.mock('@stripe/stripe-react-native', () => ({
   initStripe: jest.fn(() => Promise.resolve()),
+  loadConnectAndInitialize: jest.fn(() => ({ update: jest.fn() })),
+  ConnectComponentsProvider: ({ children }) => children ?? null,
+  ConnectAccountOnboarding: () => null,
+  ConnectPayouts: () => null,
 }))
 
 jest.mock('@notifee/react-native', () => ({

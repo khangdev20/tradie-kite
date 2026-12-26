@@ -3,7 +3,8 @@ import type { Text } from 'react-native'
 import { useAuthStore } from '../store/auth.store'
 
 type Navigation = { addListener?: (event: 'focus', callback: () => void) => () => void }
-type Snapshot<T> = { owner: string; data?: T; pending: boolean; failed: boolean }
+type Trigger = 'auto' | 'retry' | 'pull'
+type Snapshot<T> = { owner: string; data?: T; loading: Trigger | null; failed: boolean }
 
 /** Keep the last usable result on refresh. A newer focus or account supersedes an older read. */
 export function useScreenRead<T>(
@@ -13,39 +14,43 @@ export function useScreenRead<T>(
 ) {
   const { tradieId, profileContext } = useAuthStore()
   const owner = JSON.stringify([tradieId, profileContext?.activeProfile?.id])
-  const [snapshot, setSnapshot] = useState<Snapshot<T>>({ owner, pending: true, failed: false })
+  const [snapshot, setSnapshot] = useState<Snapshot<T>>({ owner, loading: 'auto', failed: false })
   const headingRef = useRef<Text>(null)
   const generation = useRef<symbol | null>(null)
-  const running = useRef(false)
 
   const load = useCallback(
-    async (replace = false) => {
-      if (running.current && !replace) return
-      running.current = true
+    async (trigger: Trigger) => {
+      if (generation.current && trigger !== 'auto') {
+        // A pull during a background read can share the in-flight request.
+        if (trigger === 'pull') {
+          setSnapshot(previous => previous.owner === owner ? { ...previous, loading: 'pull' } : previous)
+        }
+        return
+      }
       const request = Symbol()
       generation.current = request
       setSnapshot((previous) =>
-        previous.owner === owner ? { ...previous, pending: true } : { owner, pending: true, failed: false },
+        previous.owner === owner ? { ...previous, loading: trigger } : { owner, loading: trigger, failed: false },
       )
       try {
         const data = await read()
-        if (request === generation.current) setSnapshot({ owner, data, pending: false, failed: false })
+        if (request === generation.current) setSnapshot({ owner, data, loading: null, failed: false })
       } catch {
         if (request !== generation.current) return
         const saved = await fallback?.().catch(() => undefined)
         if (request === generation.current) {
-          setSnapshot((previous) => ({ owner, data: previous.data ?? saved, pending: false, failed: true }))
+          setSnapshot((previous) => ({ owner, data: previous.data ?? saved, loading: null, failed: true }))
         }
       } finally {
-        if (request === generation.current) running.current = false
+        if (request === generation.current) generation.current = null
       }
     },
     [owner, read, fallback],
   )
 
   useEffect(() => {
-    load(true)
-    const unsubscribe = navigation.addListener?.('focus', () => load(true))
+    load('auto')
+    const unsubscribe = navigation.addListener?.('focus', () => load('auto'))
     return () => {
       generation.current = null
       unsubscribe?.()
@@ -56,8 +61,11 @@ export function useScreenRead<T>(
   return {
     headingRef,
     data: current?.data,
-    pending: current?.pending ?? true,
+    pending: current?.loading !== null,
     failed: current?.failed ?? false,
-    retry: () => load(),
+    retry: () => load('retry'),
+    // Setting refreshing on focus would pull the iOS scroll view down programmatically.
+    refreshing: current?.loading === 'pull',
+    onRefresh: () => load('pull'),
   }
 }

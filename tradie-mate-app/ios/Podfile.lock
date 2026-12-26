@@ -4507,7 +4507,7 @@ SPEC CHECKSUMS:
   React-utils: 892f56c9e4e0aeadce0391b181af87f419c41758
   React-webperformancenativemodule: 9d79deafb4623b6f7716abdf38294cd6a2f7d4d7
   ReactAppDependencyProvider: 25c9c516839be2c5e3d3344f95dc7da5f7e63fc2
-  ReactCodegen: 7016a2114079361a2f1536b3c91a15ceb8eb7ca4
+  ReactCodegen: c780f28245fa56fe4778c7c545f5c8d2acdc4296
   ReactCommon: 7dfc3250793bf36cf221096ff59e1179e13eef7f
   ReactNativeDependencies: 5fe952c87489b011285a1b0a48067046559ef83f
   RNAppleAuthentication: a89c9804592b38ed4ab11f0aee68d05ba12ad432
