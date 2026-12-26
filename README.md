@@ -1,6 +1,8 @@
-# Tradie Mate
+# TradieKite
 
-Tradie Mate is a multi-project workspace containing the mobile application and backend API.
+TradieKite includes a React Native app, a Next.js website and a Fastify Core API.
+
+Start with the [first launch checklist](docs/first-launch.md) for current blockers, test evidence and release criteria.
 
 ## Project structure
 
@@ -35,6 +37,24 @@ npm run dev:mobile   # React Native Metro on :8081
 In `tradie-mate-app/.env`, set `API_URL` to `http://localhost:3032` for the
 iOS simulator or `http://10.0.2.2:3032` for the Android emulator. On a physical
 phone, use the Mac's LAN address with port `3032` and rebuild the app.
+
+### Local 1Password configuration
+
+Sign in with `op signin` before starting a workspace that has `op://` references
+in its local environment file. The API, web, Panel, and worker scripts resolve
+those references at launch. Keep local environment files in Git's ignore list.
+
+The mobile build scripts resolve the selected `ENVFILE` into a temporary file
+for Xcode or Gradle. For a direct Xcode device build, set
+`ENVFILE=.env.local-device` and run Xcode through
+`node ../scripts/with-1password.mjs --native-env -- xcodebuild` from
+`tradie-mate-app`, with your usual workspace, scheme and destination flags.
+
+For a standalone command that reads a workspace's environment, run from the repo root.
+
+```bash
+node scripts/with-1password.mjs --dotenv=path/to/.env -- command
+```
 
 ### Mobile app
 
