@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
+import { StitchLogo } from '@/components/stitch/StitchLogo'
 import { panelDestination, signInConfig } from './config'
 import { SignInForm } from './sign-in-form'
 
-export const metadata: Metadata = { title: 'Sign in | TradieMate Business', robots: { index: false } }
+export const metadata: Metadata = { title: 'Sign in | TradieKite Business', robots: { index: false } }
 
 function InvoiceSlip() {
   return (
@@ -57,28 +59,21 @@ export default async function SignInPage({ searchParams }: {
           className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.07)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.07)_1px,transparent_1px)] bg-size-[26px_26px]"
         />
         <div className="relative flex items-center gap-2.5">
-          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden className="shrink-0">
-            <rect width="34" height="34" rx="10" fill="#2E6B45" />
-            <rect x="5" y="12" width="24" height="10" rx="3" fill="none" stroke="#fff" strokeWidth="1.7" />
-            <rect x="12.5" y="14.5" width="9" height="5" rx="2.5" fill="none" stroke="#fff" strokeWidth="1.4" />
-            <circle cx="17" cy="17" r="1.7" fill="#fff" />
-            <path d="M8.5 12v2.2M25.5 12v2.2M8.5 22v-2.2M25.5 22v-2.2" fill="none" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
-          </svg>
-          <span className="text-lg font-semibold tracking-[-0.3px]">TradieMate Business</span>
+          <StitchLogo variant="dark" />
         </div>
-        <p className="relative mt-[72px] max-w-[480px] text-[clamp(36px,4vw,56px)] font-semibold leading-[1.05] tracking-[-2px]">
+        <p className="relative mt-[72px] max-w-[480px] font-display text-[clamp(36px,4vw,54px)] font-extrabold leading-[1.06] tracking-[-0.03em] text-warm-ivory">
           Your website, your crew, your numbers.
         </p>
-        <p className="relative mt-5 max-w-[380px] text-[17px] leading-[25px] text-[#A9C3B1]">
+        <p className="relative mt-5 max-w-[380px] text-[17px] leading-[26px] text-warm-ivory/80">
           Enquiries, quotes, schedule and payments in one place.
         </p>
         <InvoiceSlip />
       </aside>
 
-      <main className="flex min-w-0 flex-[7_1_560px] flex-col items-center justify-center px-6 py-12" aria-labelledby="sign-in-title">
-        <div className="w-full max-w-[400px]">
-          <h1 id="sign-in-title" className="text-[32px] font-semibold leading-[38px] tracking-[-0.8px]">Sign in</h1>
-          <p className="mt-2 text-base leading-[23px] text-tm-muted">Use the same account as the TradieMate app.</p>
+      <main id="main" className="flex min-w-0 flex-[7_1_560px] flex-col items-center justify-center px-6 py-12" aria-labelledby="sign-in-title">
+        <div className="w-full max-w-[420px] rounded-[24px] border border-border bg-surface-elevated p-6 shadow-elevated sm:p-8">
+          <h1 id="sign-in-title" className="font-headline text-[32px] font-extrabold leading-[38px] tracking-[-0.02em] text-forest-green">Sign in</h1>
+          <p className="mt-2 text-base leading-[24px] text-muted-green">Use the same account as the TradieKite app.</p>
           {config && afterSignIn && errorReturn ? (
             <SignInForm
               coreAuthUrl={config.coreAuthUrl}
@@ -91,8 +86,12 @@ export default async function SignInPage({ searchParams }: {
               Sign-in is temporarily unavailable. Try again later.
             </p>
           )}
-          <p className="mt-8 border-t border-tm-hairline pt-5 text-sm leading-5 text-tm-muted">
-            New to TradieMate? Create your account in the app first, then come back here.
+          <p className="mt-8 border-t border-border pt-5 text-sm leading-5 text-muted-green">
+            New to TradieKite?{' '}
+            <Link href="/join" className="font-semibold text-forest-green hover:underline">
+              Start free here
+            </Link>
+            .
           </p>
         </div>
       </main>

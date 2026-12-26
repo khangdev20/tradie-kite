@@ -17,14 +17,14 @@ export default function Footer() {
               <span className="flex items-center justify-center w-8 h-8 rounded-sm bg-cta text-white">
                 <Icon name="wrench" size={18} />
               </span>
-              TradieMate
+              TradieKite
             </div>
             <p className="text-body text-ink-muted">
               Built for the working day. Manage jobs, get paid fast, and look
               professional — from your pocket.
             </p>
             <p className="text-caption text-stone mt-4">
-              © 2026 TradieMate. Australian Owned.
+              © 2026 TradieKite. Australian Owned.
               <br />
               ABN 12 345 678 910.
             </p>

@@ -1,6 +1,6 @@
 /**
  * Hidden inline SVG sprite: the 36 MaterialCommunityIcons (MCI) glyphs used
- * by the TradieMate design system.
+ * by the TradieKite design system.
  *
  * Copied VERBATIM from the canonical design file
  * `docs/TradieMate_Design_System.html` (the hidden `<svg style="display:none">`

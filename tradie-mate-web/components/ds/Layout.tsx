@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { cn, focusRing, Icon } from "@tradiemate/ui";
+import { cn, focusRing } from "@tradiemate/ui";
 
 export { Container, Section, SectionHeader, SiteEyebrow as Eyebrow, type SectionTone } from "@tradiemate/ui";
 
@@ -13,7 +13,7 @@ interface DisplayProps {
 /** Page H1 (64px desktop, 40px phone). One per page. */
 export function Display({ children, className, id }: DisplayProps) {
   return (
-    <h1 id={id} className={cn("text-tm-hero text-balance", className)}>
+    <h1 id={id} className={cn("font-display text-tm-hero text-forest-green text-balance", className)}>
       {children}
     </h1>
   );
@@ -21,14 +21,27 @@ export function Display({ children, className, id }: DisplayProps) {
 
 export { BackLink } from "@tradiemate/ui";
 
-/** Wordmark used in the header and footer. */
+/** Wordmark used in secondary headers and footers (Brand Pack 01A exact horizontal SVG). */
 export function Wordmark({ href = "/", className }: { href?: string; className?: string }) {
   return (
-    <Link href={href} className={cn("inline-flex min-h-11 items-center gap-2.5 text-[20px] font-semibold tracking-[-0.4px] text-tm-ink", focusRing, className)}>
-      <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-[10px] bg-tm-cta text-white">
-        <Icon name="check" size={20} strokeWidth={2.25} />
-      </span>
-      TradieMate
+    <Link
+      href={href}
+      aria-label="TradieKite home"
+      className={cn(
+        "inline-flex min-h-11 items-center rounded-lg px-1 py-1",
+        focusRing,
+        className,
+      )}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/tradiekite-horizontal-on-light.svg"
+        alt=""
+        width={135}
+        height={36}
+        aria-hidden="true"
+        className="block shrink-0"
+      />
     </Link>
   );
 }

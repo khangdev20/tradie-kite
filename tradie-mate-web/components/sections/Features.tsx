@@ -5,7 +5,7 @@ const FEATURES = [
   {
     kicker: "Control room",
     title: "Smart dashboard that runs on your day",
-    copy: "One-tap navigation to your next site, an at-a-glance schedule, and a job list that updates itself. TradieMate works fully offline and syncs automatically when you're back in range.",
+    copy: "One-tap navigation to your next site, an at-a-glance schedule, and a job list that updates itself. TradieKite works fully offline and syncs automatically when you're back in range.",
     points: ["One-tap job navigation", "Full offline mode support", "Auto-sync when back in range"],
     image:
       "https://lh3.googleusercontent.com/aida-public/AB6AXuAAuJlJqS1sXa8CcSO9sJVpWtvi25Ws0QjDyfMTyeMrbMlfbH4g5RXcVMJdIy8DA9fhuOKzgiFa5vl-HS40A7QsSzfbCI3CjZFSU3OPAQCXPVWPv1rlO9-wSesOS7Jgi4sPklmKMrq4PALob7cpmJ2ee9PJ14q4RUXS-4sxnMobVTlkDvzqnR866RUdv9pzAefz2RG0dCbISkI4ncUBJQ6dCIYwmED3tA3Lmhx0ExeKfV79uvJfvsqyJAYYkwbpXYUBrpzzaN5kixk",

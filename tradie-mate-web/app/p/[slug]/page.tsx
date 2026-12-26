@@ -3,15 +3,19 @@ import PublicLayout from "@/components/layout/PublicLayout";
 import { PublicProfilePage } from "@/screens/PublicProfilePage";
 
 export const metadata: Metadata = {
-  title: "Find a verified tradie | TradieMate",
-  description:
-    "Licence-verified Australian tradies with real customer reviews.",
+  title: "Public tradie profile | TradieKite",
+  description: "View trade, service area, rates and customer reviews.",
 };
 
-export default function PublicProfileRoutePage() {
+export default async function PublicProfileRoutePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ preview?: string; profile?: string }>;
+}) {
+  const { preview, profile } = await searchParams;
   return (
     <PublicLayout>
-      <PublicProfilePage />
+      <PublicProfilePage preview={preview === "sample"} expectedProfile={profile} />
     </PublicLayout>
   );
 }

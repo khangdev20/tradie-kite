@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 /**
  * Glyph ids available in the IconSprite (MCI outline set, fill-based).
  * Each id maps to the `<symbol id="i-<name>">` definition copied verbatim
- * from the TradieMate design file.
+ * from the TradieKite design file.
  */
 export type IconName =
   | "wrench"

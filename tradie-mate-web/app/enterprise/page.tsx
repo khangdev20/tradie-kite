@@ -3,7 +3,7 @@ import PublicLayout from "@/components/layout/PublicLayout";
 import { EnterprisePortalPage } from "@/screens/EnterprisePortalPage";
 
 export const metadata: Metadata = {
-  title: "Enterprise Portal | TradieMate",
+  title: "Enterprise Portal | TradieKite",
   description:
     "Dispatch licence-verified tradies to property maintenance jobs from one portal.",
 };

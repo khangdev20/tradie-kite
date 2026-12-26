@@ -1,13 +1,16 @@
-// Tradie sign-up route (ADR-0056). Design: design/Join.dc.html. Built from components/ds.
+// Tradie sign-up route (ADR-0056 Core wiring preserved + ADR-0076 Stitch Brand Pack 01A visual shell).
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
-import { CheckList, Wordmark } from "@/components/ds";
+import { StitchLogo } from "@/components/stitch/StitchLogo";
+import { StitchIcon } from "@/components/stitch/StitchIcon";
 import { signInConfig } from "../sign-in/config";
 import { JoinWizard } from "./JoinWizard";
 
 export const metadata: Metadata = {
-  title: "Get set up in about 10 minutes | TradieMate",
-  description: "Quotes, invoices and payments, built for tradies. Free to start. No lock-in.",
+  title: "Start free — Set up your tradie workspace | TradieKite",
+  description:
+    "Quotes, GST invoices, and direct customer payments built for Australian tradies. Free to start. No lock-in.",
 };
 
 export default async function JoinPage() {
@@ -15,36 +18,76 @@ export default async function JoinPage() {
   await connection();
   const config = signInConfig();
   return (
-    <main id="main" className="flex min-h-screen flex-col bg-tm-canvas text-tm-ink lg:flex-row">
-      {/* Left promo panel */}
-      <aside className="flex flex-col bg-tm-fill px-8 py-12 sm:px-16 lg:w-[480px] lg:shrink-0 lg:py-16 xl:w-[560px]">
-        <Wordmark />
-        <div className="flex flex-1 flex-col justify-center py-10">
-          <h1 className="text-[clamp(32px,4vw,44px)] leading-[1.14] font-semibold tracking-[-1px]">
-            Get set up in about 10 minutes
-          </h1>
-          <p className="mt-4 text-[17px] leading-7 text-tm-muted">
-            Quotes, invoices and payments, built for tradies.
-          </p>
-          <CheckList
-            className="mt-9 gap-[18px]"
-            items={[
-              "Get paid straight to your bank",
-              "Quotes, invoices and GST done for you",
-              "Bring your existing customers in with one text",
-            ]}
-          />
+    <main id="main" className="flex min-h-screen flex-col bg-warm-ivory text-ink lg:flex-row">
+      {/* Left Brand Pack 01A Forest Green Promo Rail */}
+      <aside className="flex flex-col justify-between bg-forest-green px-6 py-10 text-warm-ivory sm:px-12 lg:w-[480px] lg:shrink-0 lg:py-14 xl:w-[540px]">
+        <div className="flex items-center justify-between">
+          <StitchLogo variant="dark" />
+          <Link
+            href="/sign-in"
+            className="inline-flex min-h-[44px] items-center rounded-xl px-3 text-[14px] font-semibold text-kite-gold hover:bg-deep-forest/60 lg:hidden"
+          >
+            Sign in
+          </Link>
         </div>
-        <p className="text-[13px] text-tm-muted">Free to start. No lock-in.</p>
+
+        <div className="my-10 flex flex-col gap-6">
+          <span className="inline-flex w-fit rounded-full border border-kite-gold/40 bg-deep-forest px-3 py-1 text-[12px] font-semibold text-kite-gold">
+            Phase A · Workspace setup
+          </span>
+          <h1 className="font-display text-[34px] font-extrabold leading-[1.1] tracking-[-0.025em] text-warm-ivory text-balance sm:text-[44px]">
+            Get set up in about 10 minutes.
+          </h1>
+          <p className="text-[17px] leading-[1.6] text-warm-ivory/85">
+            Quotes, Australian GST invoices, and direct customer payments built for independent tradies.
+          </p>
+
+          <ul className="mt-2 flex flex-col gap-4 text-[15px] text-warm-ivory">
+            {[
+              "Get paid straight to your bank — 0% TradieKite cut",
+              "Quotes, tax invoices, and 10% GST done for you",
+              "Automatic ABN & trade licence verification ready",
+              "Works offline on site and syncs to Business Panel",
+            ].map((item) => (
+              <li key={item} className="flex items-start gap-3">
+                <StitchIcon name="check-circle" size={20} className="mt-0.5 text-kite-gold" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-warm-ivory/15 pt-5 text-[13px] text-warm-ivory/75">
+          <span>Free for up to 30 jobs/month · No lock-in.</span>
+          <Link href="/for-tradies" className="font-semibold text-kite-gold hover:underline">
+            Learn more →
+          </Link>
+        </div>
       </aside>
 
-      {/* Right wizard */}
-      <section className="flex flex-1 items-center justify-center px-5 py-12 sm:px-8 lg:py-16">
-        <div className="w-full max-w-[440px]">
+      {/* Right Wizard Surface (preserves 100% ADR-0056 Core wiring) */}
+      <section className="flex flex-1 flex-col items-center justify-center px-5 py-10 sm:px-8 lg:py-14">
+        <div className="mb-6 hidden w-full max-w-[480px] justify-end lg:flex">
+          <p className="text-[14px] text-muted-green">
+            Already have an account?{" "}
+            <Link href="/sign-in" className="font-semibold text-forest-green hover:underline">
+              Sign in
+            </Link>
+          </p>
+        </div>
+
+        <div className="w-full max-w-[480px] rounded-[24px] border border-border bg-surface-elevated p-6 shadow-elevated sm:p-8">
           {config ? (
-            <JoinWizard coreAuthUrl={config.coreAuthUrl} coreApiUrl={config.coreApiUrl} panelOrigin={config.panelOrigin} />
+            <JoinWizard
+              coreAuthUrl={config.coreAuthUrl}
+              coreApiUrl={config.coreApiUrl}
+              panelOrigin={config.panelOrigin}
+            />
           ) : (
-            <p className="rounded-xl bg-tm-danger-tint px-3.5 py-3 text-sm leading-5 text-tm-danger-text" role="alert">
+            <p
+              className="rounded-xl bg-danger-pale px-4 py-3 text-[14px] font-medium text-danger"
+              role="alert"
+            >
               Sign-up is temporarily unavailable. Try again later.
             </p>
           )}

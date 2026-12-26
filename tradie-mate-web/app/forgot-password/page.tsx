@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { signInConfig } from '../sign-in/config'
 import { ForgotPasswordForm } from './forgot-password-form'
 
-export const metadata: Metadata = { title: 'Forgot password | TradieMate', robots: { index: false } }
+export const metadata: Metadata = { title: 'Forgot password | TradieKite', robots: { index: false } }
 
 export default function ForgotPasswordPage() {
   const config = signInConfig()
@@ -18,7 +18,7 @@ export default function ForgotPasswordPage() {
             <circle cx="17" cy="17" r="1.7" fill="#fff" />
             <path d="M8.5 12v2.2M25.5 12v2.2M8.5 22v-2.2M25.5 22v-2.2" fill="none" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
           </svg>
-          <span className="text-lg font-semibold tracking-[-0.3px]">TradieMate</span>
+          <span className="text-lg font-semibold tracking-[-0.3px]">TradieKite</span>
         </div>
 
         {config ? (

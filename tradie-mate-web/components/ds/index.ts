@@ -1,4 +1,4 @@
-// TradieMate website design system (Claude Design, rules v2.2 "web").
+// TradieKite website design system (Claude Design, rules v2.2 "web").
 // See docs/decisions/2026-11-28-web-ui-component-library.md
 // Re-export shared --tm-* components alongside web-only components.
 

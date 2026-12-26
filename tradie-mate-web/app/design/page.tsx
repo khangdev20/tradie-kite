@@ -56,7 +56,7 @@ import {
 import { InteractiveDemos } from "./Interactive";
 
 export const metadata: Metadata = {
-  title: "Design catalog · TradieMate",
+  title: "Design catalog · TradieKite",
   robots: { index: false, follow: false },
 };
 
@@ -134,7 +134,7 @@ export default function DesignCatalogPage() {
         </Section>
 
         <Section id="what" labelledBy="what-title">
-          <SectionHeader id="what-title" title="TradieMate runs the paperwork side of your trade" />
+          <SectionHeader id="what-title" title="TradieKite runs the paperwork side of your trade" />
           <div className="mt-10 grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-6">
             <FeatureCard
               title="Jobs and schedule"
@@ -257,7 +257,7 @@ export default function DesignCatalogPage() {
             <TextInput label="ABN" inputMode="numeric" placeholder="11 digits" hint="We check it with the ABR." />
             <Textarea label="What needs doing?" placeholder="Kitchen sink is blocked…" containerClassName="md:col-span-2" />
             <Checkbox className="md:col-span-2">
-              I understand TradieMate only connects me with an independent tradie and I&apos;ll agree the work and price directly with the tradie.
+              I understand TradieKite only connects me with an independent tradie and I&apos;ll agree the work and price directly with the tradie.
             </Checkbox>
           </div>
           <div className="mt-12">
@@ -287,7 +287,7 @@ export default function DesignCatalogPage() {
               <Card tone="surface" shape="mock" className="border border-tm-hairline">
                 <PriceLine label="Customer pays" value="$286.00" />
                 <PriceLine label="Stripe fee (1.65% + 30c)" value="-$5.02" />
-                <PriceLine label="TradieMate fee" value="$0.00" />
+                <PriceLine label="TradieKite fee" value="$0.00" />
                 <PriceLine label="Solo plan" was="$29.00" value="$19.00" />
               </Card>
               <KeyValueList>
@@ -335,8 +335,8 @@ export default function DesignCatalogPage() {
         <Section id="faq" labelledBy="faq-title">
           <SectionHeader id="faq-title" title="FAQ" />
           <Faq className="mt-8">
-            <FaqItem question="Does TradieMate employ tradies or send them to jobs?">
-              No. TradieMate is software that connects independent tradies and their customers.
+            <FaqItem question="Does TradieKite employ tradies or send them to jobs?">
+              No. TradieKite is software that connects independent tradies and their customers.
             </FaqItem>
             <FaqItem question="Who holds my customers' money?">Nobody but your bank: payments go through Stripe straight to your account.</FaqItem>
             <FaqItem question="Does it work without signal?">Yes, jobs, invoices and signatures work offline and sync later.</FaqItem>
@@ -354,7 +354,7 @@ export default function DesignCatalogPage() {
                   { title: "Book again", body: "Pick a time and follow Jake's arrival live." },
                 ]}
               />
-              <Notice>Jake is an independent tradie. TradieMate provides the booking and payment tools.</Notice>
+              <Notice>Jake is an independent tradie. TradieKite provides the booking and payment tools.</Notice>
               <Notice tone="danger" title="Police check has expired" icon="alert">
                 New bookings are paused until a current one is uploaded.
               </Notice>
@@ -388,7 +388,7 @@ export default function DesignCatalogPage() {
           { label: "Terms", href: "#" },
           { label: "Contact", href: "#" },
         ]}
-        disclaimer="TradieMate is a software platform. Tradies are independent businesses."
+        disclaimer="TradieKite is a software platform. Tradies are independent businesses."
         note="Made in Brisbane"
       />
     </div>

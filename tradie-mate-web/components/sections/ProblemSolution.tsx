@@ -28,7 +28,7 @@ export default function ProblemSolution() {
           </h2>
           <p className="text-[16px] leading-relaxed text-ink-muted">
             Every tradie knows the feeling — the work is easy, the paperwork is
-            the hard part. TradieMate handles it.
+            the hard part. TradieKite handles it.
           </p>
         </div>
         <div className="grid md:grid-cols-3 gap-6">

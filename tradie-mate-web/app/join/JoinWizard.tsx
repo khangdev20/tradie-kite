@@ -634,6 +634,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
             label="First name"
             name="given-name"
             autoComplete="given-name"
+            placeholder="e.g. Dave"
             required
             maxLength={50}
             value={firstName}
@@ -644,6 +645,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
             label="Last name"
             name="family-name"
             autoComplete="family-name"
+            placeholder="e.g. Smith"
             required
             maxLength={50}
             value={lastName}
@@ -697,7 +699,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
           />
         )}
         <p className="text-[13px] leading-[19px] text-tm-muted">
-          You stay an independent business. TradieMate doesn&apos;t employ you, assign jobs or guarantee work. We provide the
+          You stay an independent business. TradieKite doesn&apos;t employ you, assign jobs or guarantee work. We provide the
           tools.
         </p>
         <ErrorSummary summaryRef={summaryRef} message={formError} fields={fieldErrors} />
@@ -754,7 +756,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
           autoComplete="off"
           required
           maxLength={14}
-          placeholder="11 digits"
+          placeholder="e.g. 51 824 753 556"
           hint={abnHint}
           value={abn}
           onChange={(e) => {
@@ -787,7 +789,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
             aria-invalid={fieldErrors.consent ? true : undefined}
             aria-describedby={fieldErrors.consent ? "join-consent-error" : undefined}
           >
-            I agree to the TradieMate {LEGAL_DOCS.terms.title} (including the disclaimer) and {LEGAL_DOCS.privacy.title}.
+            I agree to the TradieKite {LEGAL_DOCS.terms.title} (including the disclaimer) and {LEGAL_DOCS.privacy.title}.
           </Checkbox>
           {fieldErrors.consent ? (
             <p id="join-consent-error" className="mt-2 flex items-center gap-1.5 text-[14px] text-tm-danger-text">
@@ -872,7 +874,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
     body = (
       <form ref={formRef} noValidate onSubmit={submitPayments} aria-busy={busy} className="mt-5 flex flex-col gap-[18px]">
         <p className="text-tm-body leading-6">
-          Connect your bank so customer payments go straight to you. TradieMate never holds your money.
+          Connect your bank so customer payments go straight to you. TradieKite never holds your money.
         </p>
         <Notice icon="lock">Payments are handled by Stripe. You&apos;ll finish setup on Stripe&apos;s website.</Notice>
         <ErrorSummary summaryRef={summaryRef} message={formError} fields={fieldErrors} />

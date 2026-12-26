@@ -18,7 +18,7 @@ import {
 } from "@/components/ds";
 
 export const metadata: Metadata = {
-  title: "Launch offer · Half price for 3 months | TradieMate",
+  title: "Launch offer · Half price for 3 months | TradieKite",
   description: "Solo is $29 a month. Pay $14.50 for your first 3 months. AUD, GST included.",
 };
 
@@ -181,7 +181,7 @@ export default function OfferPage() {
           { label: "Terms", href: "#" },
           { label: "Contact", href: "#" },
         ]}
-        disclaimer="TradieMate is a software platform. Tradies are independent businesses."
+        disclaimer="TradieKite is a software platform. Tradies are independent businesses."
         note="Made in Brisbane"
       />
     </div>

@@ -49,7 +49,7 @@ export function ForgotPasswordForm({ coreApiUrl }: { coreApiUrl: string }) {
       setSent(true)
       setResendAt(Date.now() + RESEND_SECONDS * 1000)
     } catch {
-      setError('Couldn’t reach TradieMate. Check your connection and try again.')
+      setError('Couldn’t reach TradieKite. Check your connection and try again.')
     } finally {
       setBusy(false)
     }
@@ -59,7 +59,7 @@ export function ForgotPasswordForm({ coreApiUrl }: { coreApiUrl: string }) {
     event.preventDefault()
     const trimmed = email.trim()
     if (!trimmed) {
-      setError('Enter the email for your TradieMate account.')
+      setError('Enter the email for your TradieKite account.')
       return
     }
     void send(trimmed)
@@ -108,6 +108,7 @@ export function ForgotPasswordForm({ coreApiUrl }: { coreApiUrl: string }) {
         name="email"
         type="email"
         autoComplete="username"
+        placeholder="e.g. dave@plumbing.com.au"
         required
         value={email}
         onChange={(event) => {

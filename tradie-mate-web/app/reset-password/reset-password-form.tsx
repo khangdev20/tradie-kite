@@ -54,7 +54,7 @@ export function ResetPasswordForm({ coreApiUrl, token }: { coreApiUrl: string; t
       }
       setDone(true)
     } catch {
-      setError('Couldn’t reach TradieMate. Check your connection and try again.')
+      setError('Couldn’t reach TradieKite. Check your connection and try again.')
     } finally {
       setBusy(false)
     }
@@ -111,6 +111,7 @@ export function ResetPasswordForm({ coreApiUrl, token }: { coreApiUrl: string; t
           name="password"
           type={show ? 'text' : 'password'}
           autoComplete="new-password"
+          placeholder="e.g. At least 8 characters"
           required
           value={password}
           onChange={(event) => {

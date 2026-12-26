@@ -24,7 +24,7 @@ export default function Navbar() {
           <span className="flex items-center justify-center w-8 h-8 rounded-sm bg-cta text-white">
             <Icon name="wrench" size={18} />
           </span>
-          TradieMate
+          TradieKite
         </Link>
 
         <div className="hidden md:flex items-center gap-8">

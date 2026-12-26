@@ -1,12 +1,14 @@
-import Navbar from "./Navbar";
-import Footer from "./Footer";
+import { StitchHeader } from "@/components/stitch/StitchHeader";
+import { StitchFooter } from "@/components/stitch/StitchFooter";
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-screen">
-      <Navbar />
-      {children}
-      <Footer />
-    </main>
+    <div className="flex min-h-screen flex-col bg-warm-ivory text-ink">
+      <StitchHeader />
+      <main id="main" className="flex-1">
+        {children}
+      </main>
+      <StitchFooter />
+    </div>
   );
 }

@@ -10,8 +10,8 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`)
+export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, { signal, cache: "no-store" })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     throw new ApiError(body?.error?.message || `Request failed: ${res.status}`, res.status, body?.error?.code)
@@ -20,15 +20,18 @@ export async function apiGet<T>(path: string): Promise<T> {
   return json.data as T
 }
 
-export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+export async function apiPost<T>(path: string, body: unknown, idempotencyKey?: string): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify(body),
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err?.error?.message || `Request failed: ${res.status}`)
+    throw new ApiError(err?.error?.message || `Request failed: ${res.status}`, res.status, err?.error?.code)
   }
   const json = await res.json()
   return json.data as T

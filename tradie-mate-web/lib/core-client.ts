@@ -1,4 +1,4 @@
-// Browser helpers for calling TradieMate Core with the session cookie.
+// Browser helpers for calling TradieKite Core with the session cookie.
 // Shared by the sign-in form and the sign-up wizard (ADR-0019, ADR-0056).
 
 /** Normalises 04XX XXX XXX / +614XXXXXXXX to E.164, or null if it is not an Australian mobile. */
@@ -76,14 +76,14 @@ export async function coreFetch<T = unknown>(url: string, { method = 'GET', json
     if (failure instanceof DOMException && failure.name === 'TimeoutError') {
       throw new CoreError('That took too long. Check your connection and try again.', 0, 'TIMEOUT')
     }
-    throw new CoreError('Couldn’t reach TradieMate. Check your connection and try again.', 0, 'NETWORK')
+    throw new CoreError('Couldn’t reach TradieKite. Check your connection and try again.', 0, 'NETWORK')
   }
   const body: unknown = await response.json().catch(() => null)
   if (response.status === 429) throw new CoreError(retryAfterMessage(response), 429, 'RATE_LIMITED')
   if (!response.ok) {
     const { code } = errorDetails(body)
     const message = response.status >= 500
-      ? 'TradieMate is temporarily unavailable. Try again shortly.'
+      ? 'TradieKite is temporarily unavailable. Try again shortly.'
       : 'That didn’t work. Try again.'
     throw new CoreError(message, response.status, code)
   }

@@ -9,7 +9,7 @@ const TRUST_POINTS = [
   {
     icon: "dollar" as const,
     title: "Your money, direct",
-    body: "Customers pay you through Stripe, straight to your own bank account. TradieMate never holds your funds.",
+    body: "Customers pay you through Stripe, straight to your own bank account. TradieKite never holds your funds.",
   },
   {
     icon: "receipt" as const,

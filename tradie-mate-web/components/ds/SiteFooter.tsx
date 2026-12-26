@@ -5,7 +5,7 @@ import type { NavItem } from "./SiteHeader";
 
 interface SiteFooterProps {
   links: NavItem[];
-  /** Legal line, e.g. "TradieMate is a software platform. Tradies are independent businesses." */
+  /** Legal line, e.g. "TradieKite is a software platform. Tradies are independent businesses." */
   disclaimer?: string;
   /** Right-aligned note, e.g. "Made in Brisbane" */
   note?: string;

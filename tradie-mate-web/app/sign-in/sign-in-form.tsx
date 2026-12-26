@@ -44,7 +44,7 @@ export function SignInForm({ coreAuthUrl, callbackUrl, errorUrl, providerFailed 
         signal: AbortSignal.timeout(15_000),
       })
     } catch {
-      throw new Error('Couldn’t reach TradieMate. Check your connection and try again.')
+      throw new Error('Couldn’t reach TradieKite. Check your connection and try again.')
     }
     if (response.status === 429) throw new Error(retryAfterMessage(response))
     if (response.status >= 500) throw new Error('Sign-in is temporarily unavailable. Try again shortly.')
@@ -143,6 +143,7 @@ export function SignInForm({ coreAuthUrl, callbackUrl, errorUrl, providerFailed 
               name="email"
               type="email"
               autoComplete="username"
+              placeholder="e.g. dave@plumbing.com.au"
               required
               aria-invalid={error ? true : undefined}
               aria-describedby={errorId}
@@ -153,6 +154,7 @@ export function SignInForm({ coreAuthUrl, callbackUrl, errorUrl, providerFailed 
               name="password"
               type="password"
               autoComplete="current-password"
+              placeholder="Enter your password"
               required
               aria-invalid={error ? true : undefined}
               aria-describedby={errorId}
@@ -245,7 +247,7 @@ export function SignInForm({ coreAuthUrl, callbackUrl, errorUrl, providerFailed 
           size="sm"
           disabled={busy}
           onClick={() => social('apple')}
-          className="min-w-[150px] flex-1 border-0 bg-black text-white hover:bg-black/90"
+          className="min-w-[150px] flex-1 border-0 bg-black! text-white hover:bg-black/90!"
         >
           <Image src="/landing/logos/apple-logo.png" alt="" width={18} height={18} className="invert" />
           Apple
