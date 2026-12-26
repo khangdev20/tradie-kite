@@ -2,6 +2,10 @@
 
 This directory stores **Feature Specs** created before proceeding with architecture design, writing ADRs, or coding.
 
+## Mobile design
+
+- [TradieKite Mobile · Áp dụng phong cách Invoice cho 45 màn còn lại](2026-12-25-mobile-construction-style.md) · [ADR-0085](../decisions/2026-12-25-mobile-construction-style-rollout.md)
+
 ## Purpose
 - Clarify the **problem, user goals, functional & non-functional requirements, edge cases, and Acceptance Criteria** before moving to a technical solution.
 - Serve as the canonical **Context Grounding** source for both humans and every AI coding agent.
