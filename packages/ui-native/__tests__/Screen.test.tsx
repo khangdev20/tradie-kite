@@ -1,5 +1,6 @@
 import React from 'react'
 import { ScrollView } from 'react-native'
+import * as SafeArea from 'react-native-safe-area-context'
 import { Screen, ScreenFooter, AppText, lightPalette, darkPalette } from '../src'
 import { renderWithTheme, flat, SCHEMES } from './helpers'
 import { screen } from '@testing-library/react-native'
@@ -59,6 +60,35 @@ describe.each(SCHEMES)('Screen (%s)', (scheme) => {
     )
     const padded = screen.UNSAFE_root.findAll((n) => flat(n.props.style).paddingHorizontal === 24)
     expect(padded).toHaveLength(0)
+  })
+
+  it('preserves insets.top on the outer container even when contentStyle sets paddingTop', () => {
+    const mockInsets = SafeArea.useSafeAreaInsets as jest.Mock
+    mockInsets.mockReturnValue({ top: 59, bottom: 34, left: 0, right: 0 })
+    try {
+      renderWithTheme(
+        <Screen scroll testID="s" contentStyle={{ paddingTop: 8 }}>
+          <AppText>Body</AppText>
+        </Screen>,
+        scheme,
+      )
+      expect(flat(screen.getByTestId('s').props.style).paddingTop).toBe(59)
+      const sv = screen.UNSAFE_root.findByType(ScrollView)
+      expect(flat(sv.props.contentContainerStyle).paddingTop).toBe(8)
+    } finally {
+      mockInsets.mockReturnValue({ top: 0, right: 0, bottom: 0, left: 0 })
+    }
+  })
+
+  it('renders overlay inside root alongside content', () => {
+    renderWithTheme(
+      <Screen overlay={<AppText>Sticky</AppText>}>
+        <AppText>Body</AppText>
+      </Screen>,
+      scheme,
+    )
+    expect(screen.getByText('Sticky')).toBeTruthy()
+    expect(screen.getByText('Body')).toBeTruthy()
   })
 })
 

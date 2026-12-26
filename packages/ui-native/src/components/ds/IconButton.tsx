@@ -1,5 +1,5 @@
 import React from 'react'
-import { Pressable, type StyleProp, type ViewStyle } from 'react-native'
+import { Platform, Pressable, type Insets, type StyleProp, type ViewStyle } from 'react-native'
 import { makeStyles, useTheme } from '../../theme'
 import { Icon, type IconName } from './Icon'
 
@@ -12,9 +12,13 @@ export interface IconButtonProps {
   /** 'plain' = transparent 44px, 'soft' = 44px circle on fill */
   appearance?: 'plain' | 'soft'
   disabled?: boolean
+  /** Expands touch target beyond visual 44x44 box (defaults to 4dp on Android for ≥48dp target, 2pt on iOS). */
+  hitSlop?: Insets | number
   style?: StyleProp<ViewStyle>
   testID?: string
 }
+
+const DEFAULT_HIT_SLOP = Platform.OS === 'android' ? 4 : 2
 
 export function IconButton({
   icon,
@@ -23,6 +27,7 @@ export function IconButton({
   color,
   appearance = 'plain',
   disabled,
+  hitSlop = DEFAULT_HIT_SLOP,
   style,
   testID,
 }: IconButtonProps) {
@@ -35,6 +40,7 @@ export function IconButton({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
+      hitSlop={hitSlop}
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,

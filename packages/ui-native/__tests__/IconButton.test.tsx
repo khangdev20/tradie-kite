@@ -33,4 +33,9 @@ describe.each(SCHEMES)('IconButton (%s)', (scheme) => {
     fireEvent.press(screen.getByRole('button', { name: 'Search', disabled: true }))
     expect(onPress).not.toHaveBeenCalled()
   })
+
+  it('expands touch area with default hitSlop', () => {
+    renderWithTheme(<IconButton icon="search" accessibilityLabel="Search" testID="ib" />, scheme)
+    expect(screen.getByTestId('ib').props.hitSlop).toBeGreaterThanOrEqual(2)
+  })
 })

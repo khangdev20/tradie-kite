@@ -1,9 +1,11 @@
 import React from 'react'
-import { NavHeader, AppText } from '../src'
-import { renderWithTheme, SCHEMES } from './helpers'
-import { fireEvent, screen } from '@testing-library/react-native'
+import { NavHeader, CompactHeaderBar, AppText, ThemeProvider, lightPalette, darkPalette } from '../src'
+import { renderWithTheme, flat, mockReduceMotion, SCHEMES } from './helpers'
+import { act, fireEvent, screen } from '@testing-library/react-native'
 
 describe.each(SCHEMES)('NavHeader (%s)', (scheme) => {
+  const p = scheme === 'dark' ? darkPalette : lightPalette
+
   it('title has header role; leading back button is labelled', () => {
     const onLeadingPress = jest.fn()
     renderWithTheme(<NavHeader title="Design catalog" onLeadingPress={onLeadingPress} />, scheme)
@@ -35,5 +37,97 @@ describe.each(SCHEMES)('NavHeader (%s)', (scheme) => {
     renderWithTheme(<NavHeader title="New job" actionLabel="Save" right={<AppText>Custom</AppText>} />, scheme)
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
     expect(screen.getByText('Custom')).toBeTruthy()
+  })
+
+  it('supports subtitle, actionDisabled, and actionLoading states', async () => {
+    const onActionPress = jest.fn()
+    const spy = mockReduceMotion(true)
+    try {
+      const { rerender } = renderWithTheme(
+        <NavHeader
+          title="New job"
+          subtitle="Today"
+          actionLabel="Save"
+          actionDisabled
+          onActionPress={onActionPress}
+        />,
+        scheme,
+      )
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(screen.getByText('Today')).toBeTruthy()
+      const btn = screen.getByRole('button', { name: 'Save', disabled: true })
+      fireEvent.press(btn)
+      expect(onActionPress).not.toHaveBeenCalled()
+
+      rerender(
+        <ThemeProvider scheme={scheme}>
+          <NavHeader
+            title="New job"
+            actionLabel="Save"
+            actionLoading
+            onActionPress={onActionPress}
+          />
+        </ThemeProvider>,
+      )
+      await act(async () => {
+        await Promise.resolve()
+      })
+      const busyBtn = screen.getByRole('button', { name: 'Save', disabled: true, busy: true })
+      fireEvent.press(busyBtn)
+      expect(onActionPress).not.toHaveBeenCalled()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('divider="onScroll" reveals the hairline only when scrolled', () => {
+    const { rerender } = renderWithTheme(
+      <NavHeader testID="nh" title="Inbox" divider="onScroll" scrolled={false} />,
+      scheme,
+    )
+    expect(flat(screen.getByTestId('nh').props.style).borderBottomWidth).toBeUndefined()
+
+    rerender(
+      <ThemeProvider scheme={scheme}>
+        <NavHeader testID="nh" title="Inbox" divider="onScroll" scrolled />
+      </ThemeProvider>,
+    )
+    const style = flat(screen.getByTestId('nh').props.style)
+    expect(style.borderBottomWidth).toBe(1)
+    expect(style.borderBottomColor).toBe(p.hairline)
+  })
+
+  it('onTitlePress makes the title tappable to scroll to top', () => {
+    const onTitlePress = jest.fn()
+    renderWithTheme(<NavHeader title="Account" onTitlePress={onTitlePress} />, scheme)
+    fireEvent.press(screen.getByRole('button', { name: 'Account, scroll to top' }))
+    expect(onTitlePress).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe.each(SCHEMES)('CompactHeaderBar (%s)', (scheme) => {
+  it('hides from assistive tech when invisible and invokes onTitlePress when visible', () => {
+    const onTitlePress = jest.fn()
+    const { rerender } = renderWithTheme(
+      <CompactHeaderBar testID="ch" title="Today" visible={false} onTitlePress={onTitlePress} />,
+      scheme,
+    )
+    expect(screen.queryByRole('button', { name: 'Today, scroll to top' })).toBeNull()
+    const hiddenNode = screen.getByTestId('ch', { includeHiddenElements: true })
+    expect(hiddenNode.props.accessibilityElementsHidden).toBe(true)
+    expect(hiddenNode.props.pointerEvents).toBe('none')
+
+    rerender(
+      <ThemeProvider scheme={scheme}>
+        <CompactHeaderBar testID="ch" title="Today" visible onTitlePress={onTitlePress} />
+      </ThemeProvider>,
+    )
+    const visibleNode = screen.getByTestId('ch')
+    expect(visibleNode.props.accessibilityElementsHidden).toBe(false)
+    expect(visibleNode.props.pointerEvents).toBe('auto')
+    fireEvent.press(screen.getByRole('button', { name: 'Today, scroll to top' }))
+    expect(onTitlePress).toHaveBeenCalledTimes(1)
   })
 })

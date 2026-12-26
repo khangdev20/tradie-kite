@@ -4,13 +4,13 @@ import { renderWithTheme, SCHEMES } from './helpers'
 import { screen } from '@testing-library/react-native'
 
 describe.each(SCHEMES)('BrandMark (%s)', (scheme) => {
-  it('is an image labelled TradieMate; wordmark can be hidden', () => {
+  it('is an image labelled TradieKite; wordmark can be hidden', () => {
     const { unmount } = renderWithTheme(<BrandMark />, scheme)
-    expect(screen.getByRole('image', { name: 'TradieMate' })).toBeTruthy()
-    expect(screen.getByText('TradieMate', { includeHiddenElements: true })).toBeTruthy()
+    expect(screen.getByRole('image', { name: 'TradieKite' })).toBeTruthy()
+    expect(screen.getByText('TradieKite', { includeHiddenElements: true })).toBeTruthy()
     unmount()
     renderWithTheme(<BrandMark showName={false} />, scheme)
-    expect(screen.queryByText('TradieMate')).toBeNull()
+    expect(screen.queryByText('TradieKite')).toBeNull()
   })
 })
 

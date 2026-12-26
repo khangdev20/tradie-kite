@@ -1,6 +1,13 @@
 // Semantic colour palette for the mobile app.
-// Source of truth: design/design-rules.json (v2.2). Every value here maps to a
-// `colors.core` key there — keep the two in sync.
+// Brand Pack 01A (Lift) canonical brand colours: branding/tradiekite/01a/07-Brand/colours.json (ADR-0075).
+// Semantic status colours (positive/warn/danger) stay independent of brand accents.
+
+export const BRAND_01A = {
+  forest: '#104B38',
+  ivory: '#FFFDF2',
+  gold: '#FFCB4B',
+  amber: '#EFAE22',
+} as const
 
 export type ColorScheme = 'light' | 'dark'
 
@@ -65,52 +72,52 @@ export interface Palette {
 }
 
 export const lightPalette: Palette = {
-  bg: '#FAFAF8',
+  bg: '#FFFDF2',
   surface: '#FFFFFF',
-  fill: '#F3F2EE',
-  fillButton: '#EEEDE8',
-  fillSoft: '#F1EFE8',
+  fill: '#F5F1E6',
+  fillButton: '#EAE6DA',
+  fillSoft: '#E8F1E9',
   segmentSelected: '#FFFFFF',
 
-  text: '#1A1A1A',
-  textMuted: '#605E58',
-  textSubtle: '#686660',
+  text: '#142D24',
+  textMuted: '#52675E',
+  textSubtle: '#52675E',
 
-  hairline: '#E8E6E0',
-  hairlineStrong: '#C9C6BD',
-  hairlineOnFill: '#DAD7CE',
-  track: '#D3D1C7',
+  hairline: '#DCE5DE',
+  hairlineStrong: '#C2D0C6',
+  hairlineOnFill: '#D0DBD3',
+  track: '#C8D6CC',
 
-  accent: '#2E6B45',
+  accent: '#104B38',
   onAccent: '#FFFFFF',
-  accentText: '#2E6B45',
+  accentText: '#104B38',
 
-  positiveDot: '#2E6B45',
+  positiveDot: '#104B38',
   warnText: '#8A5203',
   warnDot: '#BA7517',
   dangerText: '#A32B2A',
   dangerDot: '#D94140',
   neutralDot: '#9A978E',
 
-  ctaTint: '#EAF1EC',
-  ctaTintText: '#1F3D2B',
+  ctaTint: '#E8F1E9',
+  ctaTintText: '#082E23',
   warnTint: '#FBF3E2',
   dangerTint: '#FCEBEB',
 
-  chartBar: '#E3E1DA',
-  chartBarActive: '#2E6B45',
-  chartBarEmpty: '#D3D1C7',
+  chartBar: '#DCE5DE',
+  chartBarActive: '#104B38',
+  chartBarEmpty: '#C8D6CC',
 
-  inverse: '#1A1A1A',
+  inverse: '#142D24',
   onInverse: '#FFFFFF',
 
-  fabBg: '#2E6B45',
+  fabBg: '#104B38',
   fabFg: '#FFFFFF',
-  avatarStrongBg: '#1A1A1A',
+  avatarStrongBg: '#142D24',
   avatarStrongFg: '#FFFFFF',
 
   knob: '#FFFFFF',
-  ink: '#1A1A1A',
+  ink: '#142D24',
 }
 
 export const darkPalette: Palette = {
@@ -130,7 +137,7 @@ export const darkPalette: Palette = {
   hairlineOnFill: '#3A3A37',
   track: '#3A3A37',
 
-  accent: '#2E6B45',
+  accent: '#104B38',
   onAccent: '#FFFFFF',
   accentText: '#6FBF8A',
 
@@ -146,7 +153,7 @@ export const darkPalette: Palette = {
   warnTint: '#242422',
   dangerTint: '#242422',
 
-  chartBar: '#2E6B45',
+  chartBar: '#104B38',
   chartBarActive: '#6FBF8A',
   chartBarEmpty: '#3A3A37',
 

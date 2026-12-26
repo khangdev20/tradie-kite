@@ -101,7 +101,7 @@ Every component is presentational. Props are listed in short form. "A11y" gives 
 | `SectionLabel`, `ListGroup`, `Divider` | `label`, `actionLabel`, `onActionPress`, `meta`, `topDivider` | Section label has `header` role |
 | `NavHeader` | `title`, `leading` back/close/none, `onLeadingPress`, `actionLabel`, `onActionPress`, `right`, `divider` | Title has `header` role. Leading button is labelled |
 | `LargeTitle` | `title`, `eyebrow`, `subtitle`, `eyebrowRight`, `right` | `header` role |
-| `BottomTabBar` | `items`, `activeKey`, `onSelect` | `tablist` and `tab` roles, `selected` state, 60px tall plus inset |
+| `BottomTabBar` | `items`, `activeKey`, `onSelect`, `floating` | `tablist` and `tab` roles, `selected` state. Classic 60px plus inset. In floating mode the app supplies dock bounds and bottom clearance per [ADR-0090](../decisions/2026-12-26-floating-tab-dock.md). |
 
 ### 6.3 Actions
 

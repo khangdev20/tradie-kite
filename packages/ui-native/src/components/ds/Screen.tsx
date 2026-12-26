@@ -9,11 +9,17 @@ export interface ScreenProps {
   header?: React.ReactNode
   /** Pinned below the content (e.g. primary button, tab bar) */
   footer?: React.ReactNode
+  /** Optional overlay rendered inside the screen root (e.g. CompactHeaderBar) */
+  overlay?: React.ReactNode
   scroll?: boolean
+  scrollRef?: React.Ref<ScrollView>
+  onScroll?: ScrollViewProps['onScroll']
+  scrollEventThrottle?: number
+  showsVerticalScrollIndicator?: boolean
   refreshControl?: ScrollViewProps['refreshControl']
   /** Horizontal 24px padding on the content. Default true. */
   padded?: boolean
-  /** Add the top safe-area inset to the content. Off when a header handles it. */
+  /** Add the top safe-area inset to the screen. Off when a header handles it. */
   insetTop?: boolean
   contentStyle?: StyleProp<ViewStyle>
   testID?: string
@@ -23,7 +29,12 @@ export function Screen({
   children,
   header,
   footer,
+  overlay,
   scroll = false,
+  scrollRef,
+  onScroll,
+  scrollEventThrottle = 16,
+  showsVerticalScrollIndicator = false,
   refreshControl,
   padded = true,
   insetTop = !header,
@@ -33,14 +44,19 @@ export function Screen({
   const styles = useStyles()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+
+  // Protect insets.top on the outer root so caller contentStyle (e.g. paddingTop)
+  // can never overwrite the status-bar/notch inset, and scrolled content never
+  // collides with status-bar icons.
+  const rootStyle = [styles.root, insetTop && { paddingTop: insets.top }]
   const content = [
     padded && styles.padded,
-    insetTop && { paddingTop: insets.top + theme.space.sm },
+    insetTop && { paddingTop: theme.space.sm },
     contentStyle,
   ]
 
   return (
-    <View style={styles.root} testID={testID}>
+    <View style={rootStyle} testID={testID}>
       <StatusBar
         barStyle={theme.scheme === 'dark' ? 'light-content' : 'dark-content'}
         backgroundColor={theme.colors.bg}
@@ -48,9 +64,13 @@ export function Screen({
       {header}
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           style={styles.flex}
           contentContainerStyle={content}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={showsVerticalScrollIndicator}
+          onScroll={onScroll}
+          scrollEventThrottle={onScroll ? scrollEventThrottle : undefined}
           refreshControl={refreshControl}
         >
           {children}
@@ -59,6 +79,7 @@ export function Screen({
         <View style={[styles.flex, content]}>{children}</View>
       )}
       {footer}
+      {overlay}
     </View>
   )
 }

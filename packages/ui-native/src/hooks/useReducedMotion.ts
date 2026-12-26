@@ -8,7 +8,7 @@ export function useReducedMotion(): boolean {
   useEffect(() => {
     let mounted = true
     AccessibilityInfo.isReduceMotionEnabled?.()
-      .then((value) => {
+      ?.then((value) => {
         if (mounted) setReduced(value)
       })
       .catch(() => {})

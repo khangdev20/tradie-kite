@@ -1,7 +1,7 @@
 import React from 'react'
 import { AccessibilityInfo, Pressable, Text } from 'react-native'
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback'
-import { useReducedMotion, useHaptics } from '../src'
+import { useReducedMotion, useHaptics, useScrollHeader } from '../src'
 import { render, screen, fireEvent, act } from '@testing-library/react-native'
 
 function ReducedProbe() {
@@ -50,5 +50,47 @@ describe('useHaptics', () => {
     fireEvent.press(screen.getByLabelText('selection'))
     const calls = (ReactNativeHapticFeedback.trigger as jest.Mock).mock.calls.map((c) => c[0])
     expect(calls).toEqual(['impactLight', 'impactMedium', 'notificationSuccess', 'selection'])
+  })
+})
+
+describe('useScrollHeader', () => {
+  it('tracks scrolled and compact thresholds and honours Reduce Motion in scrollToTop', async () => {
+    const spy = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true)
+    const scrollTo = jest.fn()
+    const scrollToOffset = jest.fn()
+    let latest: ReturnType<typeof useScrollHeader> | undefined
+
+    function Probe() {
+      const state = useScrollHeader({ dividerThreshold: 4, compactThreshold: 44 })
+      latest = state
+      return <Text accessibilityLabel={`s:${state.scrolled},c:${state.compact}`} />
+    }
+
+    try {
+      render(<Probe />)
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(screen.getByLabelText('s:false,c:false')).toBeTruthy()
+
+      act(() => {
+        latest?.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 12 } } } as never)
+      })
+      expect(screen.getByLabelText('s:true,c:false')).toBeTruthy()
+
+      act(() => {
+        latest?.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 60 } } } as never)
+      })
+      expect(screen.getByLabelText('s:true,c:true')).toBeTruthy()
+
+      act(() => {
+        latest?.scrollToTop({ scrollTo })
+        latest?.scrollToTop({ scrollToOffset })
+      })
+      expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false })
+      expect(scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: false })
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

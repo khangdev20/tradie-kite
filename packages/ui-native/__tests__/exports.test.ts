@@ -10,6 +10,7 @@ const COMPONENTS = [
   'Screen',
   'ScreenFooter',
   'NavHeader',
+  'CompactHeaderBar',
   'LargeTitle',
   'BottomTabBar',
   'DEFAULT_TABS',
@@ -26,6 +27,10 @@ const COMPONENTS = [
   'initialsOf',
   'Pill',
   'EmptyState',
+  'Skeleton',
+  'SkeletonStatStrip',
+  'SkeletonCard',
+  'SkeletonList',
   'ProgressSegments',
   'InboxItem',
   'SegmentedControl',
@@ -71,6 +76,7 @@ const COMPONENTS = [
   'size',
   'useReducedMotion',
   'useHaptics',
+  'useScrollHeader',
 ]
 
 describe('public API', () => {

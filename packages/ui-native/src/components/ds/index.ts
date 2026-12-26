@@ -22,6 +22,7 @@ export * from './Banner'
 export * from './Avatar'
 export * from './Pill'
 export * from './EmptyState'
+export * from './Skeleton'
 export * from './ProgressSegments'
 export * from './InboxItem'
 
