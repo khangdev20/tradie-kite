@@ -1,3 +1,4 @@
+import { applyAccountControl } from '../../services/account-controls.service'
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { env } from '../../config/env'
 import { 
@@ -82,6 +83,14 @@ export async function authRoutes(fastify: FastifyInstance) {
     } catch (error) {
       return sendProfileError(request, reply, error)
     }
+  })
+
+  fastify.post<{ Body: { accountId: string } }>('/logout-all', {
+    config: { skipAuthRenewal: true },
+    preHandler: [requireProfileSession],
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    return applyAccountControl(request, request.body?.accountId, 'logout_all')
   })
 
   fastify.post('/logout', {

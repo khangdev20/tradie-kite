@@ -1,6 +1,7 @@
+import { sweepDeletedAccounts } from '../services/account-cleanup.service'
 import { withTenant } from '@tradiemate/contracts/tenant-db'
 /**
- * TradieMate BullMQ Worker
+ * TradieKite BullMQ Worker
  * Handles all background queue jobs:
  *   - document-ocr: Async OCR/verification of uploaded documents
  *   - xero-sync: Syncing invoices to Xero
@@ -221,6 +222,10 @@ const licenceScheduleQueue = new Queue('licence-schedule', { connection: redisCo
 const webhookReplayQueue = new Queue('webhook-replay', { connection: redisConnection })
 const outboxDispatchQueue = new Queue('outbox-dispatch', { connection: redisConnection })
 
+const cleanupQueue = new Queue('account-document-cleanup', { connection: redisConnection })
+const cleanupWorker = new Worker('account-document-cleanup', async () => sweepDeletedAccounts(),
+  { connection: redisConnection, autorun: false, concurrency: 1 })
+
 const licenceScheduleWorker = new Worker(
   'licence-schedule',
   async () => {
@@ -238,6 +243,8 @@ const licenceScheduleWorker = new Worker(
 )
 
 async function registerSchedules() {
+  await cleanupQueue.upsertJobScheduler('account-document-cleanup', { every: 5 * 60 * 1000 },
+    { name: 'cleanup', opts: { removeOnComplete: 20, removeOnFail: 20 } })
   await licenceScheduleQueue.upsertJobScheduler(
     'nightly-document-checks',
     { pattern: '0 2 * * *', tz: 'Australia/Brisbane' },
@@ -291,7 +298,7 @@ async function syncInvoiceToXero(accessToken: string, tenantId: string, invoice:
     Status: invoice.status === 'PAID' ? 'PAID' : 'AUTHORISED',
     LineItems: [
       {
-        Description: `TradieMate Invoice ${invoice.invoiceNumber}`,
+        Description: `TradieKite Invoice ${invoice.invoiceNumber}`,
         Quantity: 1,
         UnitAmount: (invoice.subtotalCents / 100).toFixed(2),
         TaxType: 'OUTPUT2', // Australian GST
@@ -343,13 +350,13 @@ const outboxDispatchWorker = new Worker(
 
 // ─── Start All Workers ────────────────────────────────────────────────────
 
-console.log('🚀 TradieMate BullMQ Worker started')
+console.log('🚀 TradieKite BullMQ Worker started')
 async function startWorkers() {
   await assertCoreRole('tm_core_worker')
   await registerSchedules()
   for (const worker of [
     documentOcrWorker, xeroSyncWorker, vapiTranscriptWorker, licenceVerifyWorker,
-    licenceScheduleWorker, webhookReplayWorker, outboxDispatchWorker,
+    cleanupWorker, licenceScheduleWorker, webhookReplayWorker, outboxDispatchWorker,
   ]) {
     worker.run().catch((err) => console.error('Core worker stopped', { queue: worker.name, error: err.name }))
   }
@@ -359,7 +366,7 @@ startWorkers().catch((err) => {
   process.exit(1)
 })
 
-console.log('  Workers: document-ocr, xero-sync, vapi-transcript, licence-verify, licence-schedule, webhook-replay, outbox-dispatch')
+console.log('  Workers: account-document-cleanup, document-ocr, xero-sync, vapi-transcript, licence-verify, licence-schedule, webhook-replay, outbox-dispatch')
 
 // Graceful shutdown
 process.on('SIGTERM', async () => {
@@ -369,6 +376,8 @@ process.on('SIGTERM', async () => {
     xeroSyncWorker.close(),
     vapiTranscriptWorker.close(),
     licenceVerifyWorker.close(),
+    cleanupWorker.close(),
+    cleanupQueue.close(),
     licenceScheduleWorker.close(),
     webhookReplayWorker.close(),
     outboxDispatchWorker.close(),

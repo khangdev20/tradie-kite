@@ -134,6 +134,13 @@
       "when": 1798243200000,
       "tag": "0018_customer_links",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798243200001,
+      "tag": "0019_account_document_cleanup",
+      "breakpoints": true
     }
   ]
 }

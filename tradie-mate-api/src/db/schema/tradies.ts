@@ -102,8 +102,10 @@ export const tradies = pgTable('tradies', {
 
   createdAt:         timestamp('created_at', { withTimezone: true }).default(sql`now()`).notNull(),
   updatedAt:         timestamp('updated_at', { withTimezone: true }).default(sql`now()`).notNull(),
+  documentCleanupDueAt: timestamp('document_cleanup_due_at', { withTimezone: true }),
   deletedAt:         timestamp('deleted_at', { withTimezone: true }),
 }, (table) => [
+  index('tradies_document_cleanup_due').on(table.documentCleanupDueAt).where(isNotNull(table.documentCleanupDueAt)),
   index('tradies_auth_user_idx').on(table.authUserId),
   index('tradies_trade_type_idx').on(table.tradeType),
   index('tradies_location_idx').on(table.serviceAreaLat, table.serviceAreaLng),

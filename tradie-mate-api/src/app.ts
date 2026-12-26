@@ -1,3 +1,5 @@
+import { applyAccountControl } from './services/account-controls.service'
+import { requireProfileSession } from './middleware/auth.middleware'
 import { requestTenantScope } from '@tradiemate/contracts/tenant-db'
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
@@ -84,7 +86,7 @@ export async function buildApp() {
     openapi: {
       openapi: '3.0.0',
       info: {
-        title: 'TradieMate API',
+        title: 'TradieKite API',
         description: 'Job management SaaS for AU tradies',
         version: '1.0.0',
       },
@@ -145,6 +147,20 @@ export async function buildApp() {
   })
 
   // Phase 1 Routes
+  for (const path of ['/account', '/api/v1/account']) {
+    fastify.delete<{ Body: { accountId: string; confirm: string } }>(path, {
+      config: { skipAuthRenewal: true },
+      preHandler: [requireProfileSession],
+    }, async (request, reply) => {
+      reply.header('Cache-Control', 'no-store')
+      if (request.body?.confirm !== 'DELETE') {
+        return reply.status(400).send({ error: 'Explicit confirmation required.', code: 'CONFIRM_REQUIRED' })
+      }
+      const result = await applyAccountControl(request, request.body.accountId, 'delete')
+      return reply.status(202).send({ success: true, data: result })
+    })
+  }
+
   await fastify.register(authRoutes, { prefix: '/auth' })
   await fastify.register(onboardingRoutes, { prefix: '/onboarding' })
   await fastify.register(tradieRoutes, { prefix: '/tradies' })

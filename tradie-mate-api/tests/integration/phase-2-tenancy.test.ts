@@ -76,6 +76,99 @@ describe.skipIf(!fixture || !runtimeFixture)('ADR-0041 Core tenancy using a rest
     return { customerId: customer.id as string, jobId: job.id as string }
   }
 
+  it('ADR-0097 requires a fresh matching login and revokes all devices for that account only', async () => {
+    const a = await account()
+    const b = await account()
+    const [session] = await owner`select * from "session" where user_id = (select auth_user_id::text from tradies where id = ${a.id})`
+    const other = randomUUID()
+    await owner`insert into fcm_tokens (tradie_id,token) values (${a.id},${randomUUID()}),(${b.id},${randomUUID()})`
+    const { jobId } = await work(a.orgId, a.id, 'Personal link')
+    await owner`insert into customer_link_tokens (token_hash,org_id,target_id,purpose,expires_at)
+      values (${randomUUID().replaceAll('-','').repeat(2)},${a.orgId},${jobId},'track',now()+interval '1 hour')`
+    await owner`insert into "session" (id,user_id,token,expires_at,created_at,updated_at)
+      values (${randomUUID()},${session.user_id},${other},now()+interval '1 day',now(),now())`
+    const revoke = (accountId: string) => app.inject({ method: 'POST', url: '/auth/logout-all',
+      headers: a.auth, payload: { accountId } })
+    expect((await revoke(b.id)).statusCode).toBe(403)
+    await owner`update "session" set created_at=now()-interval '10 minutes 1 second', updated_at=now() where id=${session.id}`
+    const stale = await revoke(a.id)
+    expect(stale.json().error.code).toBe('STEP_UP_REQUIRED')
+    expect(await owner`select id from "session" where user_id=${session.user_id}`).toHaveLength(2)
+    await owner`update "session" set created_at=now()-interval '9 minutes' where id=${session.id}`
+    const result = await revoke(a.id)
+    expect(result.statusCode, result.body).toBe(200)
+    expect(await owner`select id from "session" where user_id=${session.user_id}`).toHaveLength(0)
+    expect(await owner`select id from fcm_tokens where tradie_id=${a.id}`).toHaveLength(0)
+    expect(await owner`select id from fcm_tokens where tradie_id=${b.id}`).toHaveLength(1)
+    expect(await owner`select target_id from customer_link_tokens where org_id=${a.orgId} and revoked_at is null`).toHaveLength(0)
+    expect((await revoke(a.id)).statusCode).toBe(401)
+    expect((await app.inject({ url: '/auth/me', headers: b.auth })).statusCode).toBe(200)
+    expect(await owner`select id from audit_log where account_id=${a.id} and action='account.logout_all'`).toHaveLength(1)
+  })
+
+  it('ADR-0097 blocks shared ownership then redacts only the closing account and retries storage', async () => {
+    const a = await account()
+    const b = await account()
+    const [identity] = await owner`select auth_user_id from tradies where id=${a.id}`
+    const remove = () => app.inject({ method: 'DELETE', url: '/api/v1/account', headers: a.auth,
+      payload: { accountId: a.id, confirm: 'DELETE' } })
+    await owner`insert into profiles (org_id,account_id,role,status,display_name)
+      values (${a.orgId},${b.id},'tradie','active','Other member')`
+    const noConfirmation = await app.inject({ method: 'DELETE', url: '/account', headers: a.auth, payload: { accountId: a.id } })
+    expect(noConfirmation.statusCode).toBe(400)
+    const wrongAccount = await app.inject({ method: 'DELETE', url: '/account', headers: a.auth,
+      payload: { accountId: b.id, confirm: 'DELETE' } })
+    expect(wrongAccount.statusCode).toBe(403)
+    const blocked = await remove()
+    expect(blocked.json().error.code).toBe('ORG_HANDOVER_REQUIRED')
+    expect((await app.inject({url:'/auth/me',headers:a.auth})).statusCode).toBe(200)
+    await owner`update profiles set status='removed',removed_at=now() where account_id=${b.id} and org_id=${a.orgId}`
+    const [membership] = await owner`insert into profiles (org_id,account_id,role,status,display_name)
+      values (${b.orgId},${a.id},'tradie','active','Real name') returning id`
+    const own = await work(a.orgId, a.id, 'Sensitive')
+    const invoice = await app.inject({ method: 'POST', url: '/invoices',
+      headers: { ...a.auth, 'idempotency-key': randomUUID() },
+      payload: { ...own, items: [{ description: 'Retained work', quantity: 1, unitPriceCents: 1000 }] } })
+    expect(invoice.statusCode).toBe(201)
+    const amounts = () => owner`select id,invoice_number,total_cents from invoices where job_id=${own.jobId}`
+    const before = await amounts()
+    expect(before).toHaveLength(1)
+    const theirs = await work(b.orgId, b.id, 'Keep this')
+    await owner`update jobs set assigned_profile_id=${membership.id} where id=${theirs.jobId}`
+    const path = 'documents/' + a.id + '/OTHER/file.pdf'
+    await owner`insert into trade_documents (tradie_id,doc_type,storage_path) values (${a.id},'OTHER',${path})`
+    await owner`insert into customer_link_tokens (token_hash,org_id,target_id,purpose,expires_at)
+      values (${randomUUID().replaceAll('-','').repeat(2)},${a.orgId},${own.jobId},'track',now()+interval '1 hour')`
+    const result = await remove()
+    expect(result.statusCode, result.body).toBe(202)
+    expect(result.json().data.status).toBe('cleanup_pending')
+    expect(await amounts()).toEqual(before)
+    expect(await owner`select id from audit_log where account_id=${a.id} and action='account.deleted'`).toHaveLength(1)
+    expect((await remove()).statusCode).toBe(401)
+    expect(await owner`select id from "user" where id=${identity.auth_user_id}`).toHaveLength(0)
+    expect(await owner`select id from trade_documents where tradie_id=${a.id}`).toHaveLength(0)
+    expect(await owner`select id from jobs where id=${own.jobId} and address is null`).toHaveLength(1)
+    expect(await owner`select target_id from customer_link_tokens where org_id=${a.orgId} and revoked_at is null`).toHaveLength(0)
+    expect(await owner`select j.title,p.display_name,p.status from jobs j join profiles p on j.assigned_profile_id=p.id
+      where j.id=${theirs.jobId}`).toMatchObject([{ title:'Keep this',display_name:'Former team member',status:'removed' }])
+    const r2 = await import('../../src/config/r2')
+    const send = vi.fn().mockResolvedValueOnce({ Contents: [{ Key: path }] }).mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ Contents: [{ Key: path }] }).mockResolvedValueOnce({}).mockResolvedValueOnce({ KeyCount: 0 })
+    const storage = vi.spyOn(r2, 'getR2Client').mockReturnValue({ send } as unknown as ReturnType<typeof r2.getR2Client>)
+    try {
+      const { sweepDeletedAccounts } = await import('../../src/services/account-cleanup.service')
+      const due = () => owner`update tradies set document_cleanup_due_at=now() where id=${a.id}`
+      await due()
+      expect((await sweepDeletedAccounts()).pending).toBe(1)
+      await due()
+      expect((await sweepDeletedAccounts()).completed).toBe(1)
+      expect(send.mock.calls[1][0].input.Key).toBe(path)
+      expect(await owner`select id from tradies where id=${a.id} and document_cleanup_due_at is null`).toHaveLength(1)
+    } finally {
+      storage.mockRestore()
+    }
+  })
+
   it('ADR-0096 revokes previous trips and cancelled jobs without storing the URL', async () => {
     const { firestore } = await import('../../src/config/firebase')
     const collection = vi.spyOn(firestore, 'collection').mockReturnValue({

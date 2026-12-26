@@ -162,7 +162,11 @@ const _auth = betterAuth({
     },
   },
   // The phone reset sender is not configured. Do not issue codes on that route.
-  disabledPaths: ['/phone-number/request-password-reset', '/phone-number/reset-password'],
+  disabledPaths: [
+    '/phone-number/request-password-reset', '/phone-number/reset-password',
+    // Bulk revocation must use the fresh-session and push cleanup checks in Core.
+    '/revoke-sessions', '/revoke-other-sessions',
+  ],
   rateLimit: { customRules: { [OTP_SEND_PATH]: false } },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
