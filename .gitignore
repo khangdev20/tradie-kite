@@ -58,3 +58,7 @@ tradie-mate-app/.claude/
 
 design/.backup/
 design/*.rejected.html
+
+# Local QA credentials and redirected iOS signing output
+/docs/qa/test-credentials.csv
+/tradie-mate-app/-
