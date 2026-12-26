@@ -63,11 +63,19 @@ export const VerifyMobileScreen = ({ navigation }: any) => {
               setPhone(normaliseMobileInput(text))
               setError('')
             }}
-            onSubmitEditing={() => void continueWithPhone()}
+            onSubmitEditing={() => {
+              continueWithPhone()
+            }}
             autoFocus
           />
           {error ? <AuthMessage message={error} /> : null}
-          <Button label={t('auth.textMeCode')} loading={isLoading} onPress={() => void continueWithPhone()} />
+          <Button
+            label={t('auth.textMeCode')}
+            loading={isLoading}
+            onPress={() => {
+              continueWithPhone()
+            }}
+          />
           <Button
             label={t('auth.useAnotherAccount')}
             variant="text"

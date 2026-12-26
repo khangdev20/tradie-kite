@@ -161,6 +161,7 @@ export const RegisterScreen = ({ navigation }: any) => {
               <TextField
                 ref={nameRef}
                 label={t('auth.nameLabel')}
+                placeholder={t('auth.namePlaceholder')}
                 autoFocus
                 autoComplete="name"
                 textContentType="name"
@@ -174,6 +175,7 @@ export const RegisterScreen = ({ navigation }: any) => {
               <TextField
                 ref={emailRef}
                 label={t('auth.emailLabel')}
+                placeholder={t('auth.emailPlaceholder')}
                 keyboardType="email-address"
                 inputMode="email"
                 autoCapitalize="none"
@@ -210,6 +212,7 @@ export const RegisterScreen = ({ navigation }: any) => {
               <TextField
                 ref={passwordRef}
                 label={t('auth.passwordLabel')}
+                placeholder={t('auth.newPasswordPlaceholder')}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 autoCorrect={false}

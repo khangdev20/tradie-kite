@@ -155,23 +155,23 @@ describe('Today has one create button', () => {
   })
 
   it.each([
-    ['Quick job', 'QuickJob'],
-    ['New job', 'NewJob'],
-  ])('offers "%s" from the sheet and closes it', async (label, screen) => {
+    ['Quick job. Just the basics — customer, address & time', 'Quick job', 'QuickJob'],
+    ['Full job details. Add description, duration, notes & schedule', 'Full job details', 'NewJob'],
+  ])('offers "%s" from the sheet and closes it', async (a11yLabel, title, screen) => {
     const r = await render(<DashboardScreen navigation={navigation} />)
     await press(r, 'Create job')
-    await press(r, label)
+    await press(r, a11yLabel)
     expect(navigation.navigate).toHaveBeenCalledWith('Jobs', { screen, initial: false })
-    expect(hasText(r, label)).toBe(false)
+    expect(hasText(r, title)).toBe(false)
   })
 
   it('closes the sheet on Cancel and tells screen readers it was open', async () => {
     const r = await render(<DashboardScreen navigation={navigation} />)
-    expect(pressable(r, 'Create job').props.expanded).toBe(false)
+    expect(pressable(r, 'Create job').props.accessibilityState.expanded).toBe(false)
     await press(r, 'Create job')
-    expect(pressable(r, 'Create job').props.expanded).toBe(true)
+    expect(pressable(r, 'Create job').props.accessibilityState.expanded).toBe(true)
     await press(r, 'Cancel')
-    expect(pressable(r, 'Create job').props.expanded).toBe(false)
+    expect(pressable(r, 'Create job').props.accessibilityState.expanded).toBe(false)
     expect(navigation.navigate).not.toHaveBeenCalled()
   })
 })
@@ -197,7 +197,13 @@ describe('invoice detail', () => {
   it.each([null, 'j1'])('opens from the list for an invoice with job %s', async (jobId) => {
     serve({ '/invoices': { invoices: [invoice({ jobId })] } })
     const r = await render(<InvoiceListScreen navigation={navigation} />)
-    await press(r, 'INV-0002')
+    const details = r.root.findAll(n =>
+      n.props.accessibilityRole === 'button' &&
+      n.props.accessibilityHint === 'Opens invoice details' &&
+      typeof n.props.onPress === 'function',
+    )[0]
+    expect(details.props.accessibilityLabel).toMatch(/^INV-0002, \$339\.90, Overdue/)
+    await act(async () => { details.props.onPress() })
     expect(navigation.navigate).toHaveBeenCalledWith('InvoiceDetail', { invoice: invoice({ jobId }) })
   })
 
@@ -371,7 +377,7 @@ describe('without the tab bar every sub screen needs its own way back', () => {
   it('Job detail when the job cannot be loaded', async () => {
     mockApi.get.mockImplementation(() => Promise.reject(new Error('nope')))
     const r = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
-    expect(hasText(r, 'Unable to load job details.')).toBe(true)
+    expect(hasText(r, 'Couldn’t load this job')).toBe(true)
     await back(r)
   })
 })
@@ -403,7 +409,7 @@ describe('job detail follows the board', () => {
 
   it('leads with status, time, title, address and customer', async () => {
     const r = await open()
-    for (const shown of ['Confirmed', '· Today 8:00 AM · 1 hr 30 min', 'Blocked drain, Kitchen', '14 Cleveland St', 'Sarah K.']) {
+    for (const shown of ['Confirmed', 'Today 8:00 AM · 1 hr 30 min', 'Blocked drain, Kitchen', '14 Cleveland St', 'Sarah K.']) {
       expect(hasText(r, shown)).toBe(true)
     }
     expect(texts(r)).toContain('Job')
@@ -487,6 +493,14 @@ describe('Later Today only lists what is still to do today', () => {
     const shown = ['Next one', 'Later this afternoon', 'Underway now', 'Booked for tomorrow', 'Done last week', 'Invoiced this morning', 'Cancelled today', 'Finished today']
       .filter((title) => hasText(r, title))
     expect(shown).toEqual(['Next one', 'Later this afternoon', 'Underway now'])
+    const labels = texts(r)
+    expect(labels.indexOf('Underway now')).toBeLessThan(labels.indexOf('Next one'))
+    expect(labels.indexOf('Underway now')).toBeLessThan(labels.indexOf('Expected'))
+    expect(labels.filter(t => t === 'Underway now')).toHaveLength(1)
+    await press(r, 'Open job')
+    expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
+      screen: 'JobDetail', initial: false, params: { jobId: 'g' },
+    })
   })
 
   it('says so when nothing else is left today', async () => {

@@ -1,14 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Alert, Pressable, View } from 'react-native'
+import { AccessibilityInfo, Alert, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import SignatureCanvas from 'react-native-signature-canvas'
-import {
-  AppText,
-  Button,
-  NavHeader,
-  Screen,
-  makeStyles,
-  useTheme,
-} from '@tradiemate/ui-native'
+import { AppText, Button, NavHeader, Screen, ScreenFooter, makeStyles, useTheme } from '@tradiemate/ui-native'
 import api from '../../services/apiService'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
@@ -25,6 +18,7 @@ function formatAud(cents: number): string {
 
 export function SignatureScreen({ route, navigation }: any) {
   const styles = useStyles()
+  const { width, fontScale } = useWindowDimensions()
   const { colors } = useTheme()
   const {
     invoiceId,
@@ -43,6 +37,7 @@ export function SignatureScreen({ route, navigation }: any) {
   const { addToQueue } = useOfflineQueue()
 
   const canvasRef = useRef<any>(null)
+  const saving = useRef(false)
   const [loading, setLoading] = useState(false)
   const [hasSigned, setHasSigned] = useState(false)
 
@@ -56,11 +51,12 @@ export function SignatureScreen({ route, navigation }: any) {
   }
 
   const handleConfirm = () => {
-    canvasRef.current?.readSignature()
+    if (hasSigned && !saving.current) canvasRef.current?.readSignature()
   }
 
   const handleOK = async (signature: string) => {
-    if (!hasSigned) {
+    if (saving.current) return
+    if (!hasSigned || !signature.trim()) {
       Alert.alert('Details Required', 'Please draw a signature first.')
       return
     }
@@ -71,35 +67,32 @@ export function SignatureScreen({ route, navigation }: any) {
       timestamp: new Date().toISOString(),
     }
 
-    if (!isConnected) {
-      await saveOfflineSignature(invoiceId, signature)
-      if (!addToQueue('SAVE_SIGNATURE', payload)) {
-        Alert.alert('Signature not queued', 'Open your organisation profile before saving a signature offline.')
-        return
-      }
-      Alert.alert(
-        'Offline Signature',
-        'Signature queued for sync. You can record cash offline.',
-        [
+    saving.current = true
+    setLoading(true)
+    try {
+      if (!isConnected) {
+        await saveOfflineSignature(invoiceId, signature)
+        if (!addToQueue('SAVE_SIGNATURE', payload)) {
+          Alert.alert('Signature not queued', 'Open your organisation profile before saving a signature offline.')
+          return
+        }
+        Alert.alert('Offline Signature', 'Signature queued for sync. You can record cash offline.', [
           {
             text: 'OK',
             onPress: () => navigation.navigate('Payment', { invoiceId, amountCents }),
           },
-        ],
-      )
-      return
-    }
-
-    try {
-      setLoading(true)
-      const res = (await api.patch(`/invoices/${invoiceId}/signature`, payload)) as any
-      if (res && res.success) {
-        AccessibilityInfo.announceForAccessibility('Signature saved')
-        navigation.navigate('Payment', { invoiceId, amountCents })
+        ])
+        return
       }
+
+      const res = (await api.patch(`/invoices/${invoiceId}/signature`, payload)) as any
+      if (!res?.success) throw new Error('Unable to update signature.')
+      AccessibilityInfo.announceForAccessibility('Signature saved')
+      navigation.navigate('Payment', { invoiceId, amountCents })
     } catch (err: any) {
       Alert.alert('Save Failed', err?.message || 'Unable to update signature.')
     } finally {
+      saving.current = false
       setLoading(false)
     }
   }
@@ -118,36 +111,41 @@ export function SignatureScreen({ route, navigation }: any) {
   return (
     <Screen
       scroll={false}
-      header={
-        <NavHeader
-          title="Customer Signature"
-          divider={false}
-          onLeadingPress={() => navigation.goBack()}
-        />
-      }
+      contentStyle={width < 360 ? styles.narrow : undefined}
+      header={<NavHeader title="Customer Signature" divider={false} onLeadingPress={() => navigation.goBack()} />}
       footer={
-        <View style={styles.footer}>
+        <ScreenFooter>
           <Button
             label="Done"
+            size="sm"
+            wrapLabel
+            style={styles.action}
             onPress={handleConfirm}
             disabled={!hasSigned || loading}
             loading={loading}
           />
-        </View>
+        </ScreenFooter>
       }
     >
       <View style={styles.content}>
-        <View style={styles.summary}>
+        <ScrollView style={styles.summary} contentContainerStyle={styles.summaryBody} showsVerticalScrollIndicator>
+          {fontScale > 1.3 ? (
+            <AppText variant="stat" tabular>
+              {formatAud(amountCents)}
+            </AppText>
+          ) : null}
           <AppText variant="label" tone="muted">
             {customerName ? `${customerName} agrees to pay for` : 'Customer agrees to pay for'}
           </AppText>
           <View style={styles.summaryHead}>
-            <AppText variant="subtitle" style={styles.jobTitle} numberOfLines={2}>
+            <AppText variant="subtitle" style={styles.jobTitle}>
               {jobTitle || 'Invoice payment'}
             </AppText>
-            <AppText variant="stat" tabular>
-              {formatAud(amountCents)}
-            </AppText>
+            {fontScale <= 1.3 ? (
+              <AppText variant="stat" tabular>
+                {formatAud(amountCents)}
+              </AppText>
+            ) : null}
           </View>
           {Array.isArray(items) && items.length > 0 ? (
             <View style={styles.lineItems}>
@@ -163,12 +161,32 @@ export function SignatureScreen({ route, navigation }: any) {
               ))}
             </View>
           ) : null}
+        </ScrollView>
+        <View style={styles.toolbar}>
+          <AppText variant="bodyStrong" style={styles.lineDesc}>
+            Signature
+          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear signature"
+            accessibilityState={{ disabled: loading }}
+            disabled={loading}
+            onPress={handleClear}
+            style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
+          >
+            <AppText variant="bodySm" tone="accent" weight="500">
+              Clear
+            </AppText>
+          </Pressable>
         </View>
-
-        <View style={styles.padCard}>
+        <View style={styles.padCard} pointerEvents={loading ? 'none' : 'auto'}>
           <SignatureCanvas
             ref={canvasRef}
             onOK={handleOK}
+            onEmpty={() => {
+              setHasSigned(false)
+              Alert.alert('Details Required', 'Please draw a signature first.')
+            }}
             onEnd={handleEnd}
             penColor={colors.ink}
             backgroundColor={colors.surface}
@@ -179,20 +197,10 @@ export function SignatureScreen({ route, navigation }: any) {
           />
           <View style={styles.baselineWrap} pointerEvents="none">
             <View style={styles.baseline} />
-            <AppText variant="caption" tone="subtle" style={styles.hint}>
+            <AppText variant="caption" tone="subtle">
               Sign above the line
             </AppText>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Clear signature"
-            onPress={handleClear}
-            style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
-          >
-            <AppText variant="bodySm" weight="500">
-              Clear
-            </AppText>
-          </Pressable>
         </View>
       </View>
     </Screen>
@@ -200,23 +208,31 @@ export function SignatureScreen({ route, navigation }: any) {
 }
 
 const useStyles = makeStyles((t) => ({
+  narrow: { paddingHorizontal: t.space.m },
   content: {
     flex: 1,
     paddingTop: t.space.xs,
     paddingBottom: t.space.m,
   },
   summary: {
-    marginBottom: t.space.m,
+    maxHeight: '40%',
+    flexGrow: 0,
+    backgroundColor: t.colors.surface,
+    borderRadius: t.radius.card,
   },
+  summaryBody: { padding: t.space.m },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space.s, height: 52 },
   summaryHead: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'baseline',
     gap: t.space.sm,
     marginTop: t.space.xs,
   },
   jobTitle: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 136,
   },
   lineItems: {
     marginTop: t.space.s,
@@ -224,6 +240,7 @@ const useStyles = makeStyles((t) => ({
   },
   lineRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: t.space.s,
   },
@@ -233,8 +250,8 @@ const useStyles = makeStyles((t) => ({
   padCard: {
     position: 'relative',
     flex: 1,
-    minHeight: 280,
-    borderRadius: t.radius.panel,
+    minHeight: 96,
+    borderRadius: t.radius.card,
     backgroundColor: t.colors.surface,
     borderWidth: 1,
     borderColor: t.colors.hairline,
@@ -251,11 +268,9 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.hairlineStrong,
     marginBottom: t.space.sm,
   },
-  hint: {},
+
   clearBtn: {
-    position: 'absolute',
-    right: t.space.s,
-    top: t.space.s,
+    minWidth: 48,
     minHeight: t.size.touch,
     paddingHorizontal: t.space.m,
     alignItems: 'center',
@@ -264,9 +279,5 @@ const useStyles = makeStyles((t) => ({
   pressed: {
     opacity: 0.6,
   },
-  footer: {
-    paddingHorizontal: t.size.screenPadding,
-    paddingBottom: t.space.l,
-    paddingTop: t.space.s,
-  },
+  action: { minHeight: 48 },
 }))

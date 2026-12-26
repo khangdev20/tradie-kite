@@ -1,7 +1,12 @@
 import api from './apiService'
 import type { LocalJobInput } from '../offline/repositories/jobRepository'
 
-export type ListedJob = LocalJobInput & { suburb?: string | null; estimatedDurationMin?: number | null }
+export type ListedJob = LocalJobInput & {
+  suburb?: string | null
+  estimatedDurationMin?: number | null
+  customerPhone?: string | null
+  urgency?: string | null
+}
 
 export function validJob(job: ListedJob) {
   return (

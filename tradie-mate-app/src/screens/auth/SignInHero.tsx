@@ -5,12 +5,13 @@ import { useTranslation } from 'react-i18next'
 import Svg, { Defs, Path, Pattern, Polygon, Rect } from 'react-native-svg'
 import { AppText, makeStyles } from '@tradiemate/ui-native'
 
-// Board colours (docs/design/SignIn.dc.html). The header looks the same in either scheme.
-const GREEN = '#1F3D2B'
-const MARK = '#2E6B45'
-const PAPER = '#FFFDF8'
-const INK = '#1A1A1A'
-const FADED = '#6B6962'
+// TradieKite Brand Pack 01A (Lift) — ADR-0075. The branded header stays Forest in both schemes.
+const GREEN = '#104B38'
+const IVORY = '#FFFDF2'
+const GOLD = '#FFCB4B'
+const PAPER = '#FFFDF2'
+const INK = '#142D24'
+const FADED = '#52675E'
 
 /**
  * Green header with the logo, headline and a receipt. It shrinks to the logo while
@@ -62,14 +63,31 @@ export function SignInHero({ navigation }: { navigation: any }) {
         </Svg>
       </View>
 
-      <View style={styles.brand} accessible accessibilityLabel="TradieMate">
-        <Svg width={30} height={30} viewBox="0 0 34 34">
-          <Rect width="34" height="34" rx="10" fill={MARK} />
-          <Rect x="5" y="12" width="24" height="10" rx="3" fill="none" stroke="#FFFFFF" strokeWidth="1.7" />
-          <Rect x="12.5" y="14.5" width="9" height="5" rx="2.5" fill="none" stroke="#FFFFFF" strokeWidth="1.4" />
-          <Path d="M8.5 12v2.2M25.5 12v2.2M8.5 22v-2.2M25.5 22v-2.2" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" />
+      <View style={styles.brand} accessible accessibilityRole="image" accessibilityLabel="TradieKite">
+        <Svg
+          width={32}
+          height={32}
+          viewBox="0 0 100 100"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          <Path
+            d="M42 69 C39 79 24 68 19 81"
+            fill="none"
+            stroke={IVORY}
+            strokeWidth={6.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Path
+            fill={IVORY}
+            d="M14 37 L84 13 L44 51 L35 42 L29 48 L45.5 64.5 L40 70 Z"
+          />
+          <Path fill={GOLD} d="M40 70 L77 32 L68 74 Z" />
         </Svg>
-        <AppText variant="navTitle" style={styles.onGreen}>TradieMate</AppText>
+        <AppText variant="navTitle" style={styles.onGreen} importantForAccessibility="no" accessibilityElementsHidden>
+          TradieKite
+        </AppText>
       </View>
 
       {compact ? null : (
@@ -118,13 +136,13 @@ const useStyles = makeStyles((t) => ({
   hero: { backgroundColor: GREEN, paddingHorizontal: t.space.l, paddingBottom: 72, overflow: 'hidden' },
   compact: { paddingBottom: 40 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
-  onGreen: { flexShrink: 1, color: '#FFFFFF' },
-  headline: { color: '#FFFFFF', fontSize: 34, lineHeight: 38, marginTop: t.space.l },
+  onGreen: { flexShrink: 1, color: IVORY },
+  headline: { color: IVORY, fontSize: 34, lineHeight: 38, marginTop: t.space.l },
   besideReceipt: { maxWidth: '66%' },
   receipt: { position: 'absolute', right: -12, bottom: 44, width: 144, transform: [{ rotate: '5deg' }] },
   paper: { backgroundColor: PAPER, paddingHorizontal: 11, paddingVertical: 6 },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 6 },
-  totalLine: { borderTopWidth: 1, borderTopColor: '#C9C6BD', paddingTop: 5 },
+  totalLine: { borderTopWidth: 1, borderTopColor: '#C2D0C6', paddingTop: 5 },
   small: { fontSize: 9, fontWeight: '600', letterSpacing: 1, color: FADED },
   item: { fontSize: 11, color: INK },
   total: { fontSize: 13, fontWeight: '600', color: INK },
@@ -134,11 +152,11 @@ const useStyles = makeStyles((t) => ({
     bottom: -12,
     transform: [{ rotate: '-12deg' }],
     borderWidth: 2,
-    borderColor: MARK,
+    borderColor: GREEN,
     borderRadius: 8,
     paddingHorizontal: 9,
     paddingVertical: 2,
     backgroundColor: PAPER,
   },
-  stampText: { fontSize: 12, fontWeight: '700', letterSpacing: 2, color: MARK },
+  stampText: { fontSize: 12, fontWeight: '700', letterSpacing: 2, color: GREEN },
 }))

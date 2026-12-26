@@ -1,4 +1,5 @@
 import React from 'react'
+import { Share } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { Card, ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
@@ -46,7 +47,9 @@ const texts = (r: Renderer) =>
   r.root.findAll((n) => String(n.type) === 'Text').map((n) => collectText(n.props.children))
 const hasText = (r: Renderer, text: string) => texts(r).some((t) => t.includes(text))
 const byLabel = (r: Renderer, label: string) =>
-  r.root.find((n) => typeof n.type !== 'string' && n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')
+  r.root.find(
+    (n) => typeof n.type !== 'string' && n.props.accessibilityLabel === label && typeof n.props.onPress === 'function',
+  )
 const press = async (r: Renderer, label: string) => {
   await act(async () => {
     byLabel(r, label).props.onPress()
@@ -88,7 +91,14 @@ describe('TaxReportScreen', () => {
     mockApi.get.mockImplementation(() => body(report()))
     const r = await render(<TaxReportScreen navigation={navigation as any} route={{} as any} />)
     expect(mockApi.get).toHaveBeenCalledWith('/earnings/tax-report?period=quarter')
-    for (const text of ['$12,100.00', '$1,100.00', '$200.00', '$900.00', 'GST to pay (BAS estimate)', '1 Oct – 31 Dec 2026']) {
+    for (const text of [
+      '$12,100.00',
+      '$1,100.00',
+      '$200.00',
+      '$900.00',
+      'GST to pay (BAS estimate)',
+      '1 Oct – 31 Dec 2026',
+    ]) {
       expect(hasText(r, text)).toBe(true)
     }
     expect(hasText(r, 'Card payments still processing are not included.')).toBe(true)
@@ -101,7 +111,9 @@ describe('TaxReportScreen', () => {
     mockApi.get.mockImplementation(() => body(report()))
     const r = await render(<TaxReportScreen navigation={navigation as any} route={{} as any} />)
     await act(async () => {
-      r.root.find((n) => n.props.accessibilityLabel === 'Report period' && typeof n.props.onChange === 'function').props.onChange('month')
+      r.root
+        .find((n) => n.props.accessibilityLabel === 'Report period' && typeof n.props.onChange === 'function')
+        .props.onChange('month')
     })
     expect(mockApi.get).toHaveBeenLastCalledWith('/earnings/tax-report?period=month')
   })
@@ -114,7 +126,9 @@ describe('TaxReportScreen', () => {
   })
 
   it('explains a 403 in plain words', async () => {
-    mockApi.get.mockRejectedValue(Object.assign(new Error('Only the business owner can view tax reports.'), { status: 403 }))
+    mockApi.get.mockRejectedValue(
+      Object.assign(new Error('Only the business owner can view tax reports.'), { status: 403 }),
+    )
     const r = await render(<TaxReportScreen navigation={navigation as any} route={{} as any} />)
     expect(hasText(r, 'Only the business owner can see the tax report.')).toBe(true)
   })
@@ -136,7 +150,11 @@ describe('TaxReportScreen', () => {
 
   it('shows a negative BAS figure as a refund, never "GST to pay -$"', async () => {
     mockApi.get.mockImplementation(() =>
-      body(report({ bas: { salesInclGstCents: 0, gstCollectedCents: 0, gstOnExpensesCents: 8910, basGstToPayCents: -8910 } })),
+      body(
+        report({
+          bas: { salesInclGstCents: 0, gstCollectedCents: 0, gstOnExpensesCents: 8910, basGstToPayCents: -8910 },
+        }),
+      ),
     )
     const r = await render(<TaxReportScreen navigation={navigation as any} route={{} as any} />)
     expect(hasText(r, 'GST refund (BAS estimate)')).toBe(true)
@@ -149,7 +167,9 @@ describe('TaxReportScreen', () => {
     mockApi.get.mockImplementation(() => body(report()))
     const r = await render(<TaxReportScreen navigation={navigation as any} route={{} as any} />)
     expect(r.root.findAllByType(Card)).toHaveLength(0)
-    const headers = r.root.findAll((n) => String(n.type) === 'Text' && n.props.accessibilityRole === 'header').map((n) => collectText(n.props.children))
+    const headers = r.root
+      .findAll((n) => String(n.type) === 'Text' && n.props.accessibilityRole === 'header')
+      .map((n) => collectText(n.props.children))
     expect(headers).toEqual(expect.arrayContaining(['Tax report', 'GST for your BAS', 'Not included']))
     expect(hasText(r, 'This quarter')).toBe(true)
   })
@@ -160,4 +180,39 @@ describe('TaxReportScreen', () => {
     expect(mockApi.get).not.toHaveBeenCalled()
     expect(hasText(r, 'Only the business owner can see the tax report.')).toBe(true)
   })
+})
+
+it('publishes only the current response and labels BAS with the dates of the actual figures', async () => {
+  let finishMonth!: (value: unknown) => void
+  const deferred = new Promise((resolve) => {
+    finishMonth = resolve
+  })
+  mockApi.get.mockImplementation((url: string) =>
+    url.endsWith('month')
+      ? deferred
+      : body(url.endsWith('year') ? report({ period: 'year', from: '2026-07-01', to: '2027-06-30' }) : report()),
+  )
+  const r = await render(<TaxReportScreen navigation={navigation as any} route={{} as any} />)
+  const choose = (period: string) =>
+    act(async () => {
+      r.root
+        .find((n) => n.props.accessibilityLabel === 'Report period' && typeof n.props.onChange === 'function')
+        .props.onChange(period)
+    })
+  await choose('month')
+  expect(r.root.findAllByProps({ accessibilityLabel: 'Share BAS summary' })).toHaveLength(0)
+  await choose('year')
+  await act(async () => finishMonth({ data: report({ period: 'month', empty: true }) }))
+  expect(hasText(r, 'Financial year')).toBe(true)
+  expect(hasText(r, 'BAS quarter · 1 Oct – 31 Dec 2026')).toBe(true)
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' })
+  try {
+    await press(r, 'Share BAS summary')
+    const message = (share.mock.calls[0][0] as { message: string }).message
+    expect(message).toContain('1 Oct – 31 Dec 2026')
+    expect(message).toContain('$900.00')
+    expect(message).not.toContain('Financial year')
+  } finally {
+    share.mockRestore()
+  }
 })

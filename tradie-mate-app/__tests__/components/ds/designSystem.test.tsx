@@ -1,3 +1,4 @@
+import { jobPillColors } from '../../../src/components/jobs/JobStatusPill'
 import React from 'react'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { Text } from 'react-native'
@@ -178,5 +179,19 @@ describe.each([
 
   it.each([['positiveDot'], ['warnDot'], ['dangerDot']] as Array<[keyof Palette]>)('%s on bg ≥ 3:1 (non-text)', (dot) => {
     expect(contrast(p[dot], p.bg)).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe.each(['light', 'dark'] as const)('ScheduleCard status pills (%s)', scheme => {
+  it('distinguishes job stages while retaining readable text and dots', () => {
+    const stages = ['UPCOMING', 'COMMUTING', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED', 'DRAFT']
+    const pairs = stages.map(stage => jobPillColors(stage, scheme))
+    expect(new Set(pairs.map(pair => pair.backgroundColor)).size).toBe(stages.length)
+    for (const { backgroundColor, color, dot } of pairs) {
+      expect(contrast(color, backgroundColor)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(dot, backgroundColor)).toBeGreaterThanOrEqual(3)
+    }
+    expect(jobPillColors('PENDING', scheme)).toEqual(jobPillColors('UPCOMING', scheme))
+    expect(jobPillColors('UNKNOWN', scheme)).toEqual(jobPillColors('DRAFT', scheme))
   })
 })

@@ -2,33 +2,79 @@ import React, { useState, useEffect, useRef } from 'react'
 import {
   View,
   StyleSheet,
-  SafeAreaView,
-  TouchableOpacity,
-  ActivityIndicator,
+  Pressable,
   Alert,
   Modal,
   Dimensions,
 } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Camera, useCameraDevice, useCameraPermission } from 'react-native-vision-camera'
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
 import {
   useTheme,
   makeStyles,
   Screen,
+  ScreenFooter,
   Card,
   Button,
+  Icon,
   ListRow,
+  ProgressSegments,
   StatusText,
   AppText,
+  useReducedMotion,
+  useScrollHeader,
   type StatusTone,
 } from '@tradiemate/ui-native'
 import { useAuthStore } from '../../store/auth.store'
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window')
 
+const DOC_META: Record<string, { title: string; description: string }> = {
+  TRADE_LICENCE: {
+    title: 'Trade Licence',
+    description: 'Australian contractor licence or certificate showing your name and trade category.',
+  },
+  PUBLIC_LIABILITY: {
+    title: 'Public Liability Insurance',
+    description: 'Certificate of Currency showing current coverage (minimum $5M).',
+  },
+}
+
+function docInfo(docType: string): { title: string; description: string } {
+  if (DOC_META[docType]) return DOC_META[docType]
+  const label = docType
+    .split('_')
+    .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+    .join(' ')
+  return {
+    title: label,
+    description: 'Upload a clear copy of this credential for verification.',
+  }
+}
+
+function statusDisplay(status: string): { label: string; tone: StatusTone } {
+  switch (status) {
+    case 'VERIFIED':
+      return { label: 'Verified', tone: 'positive' }
+    case 'PENDING':
+      return { label: 'Under review', tone: 'warning' }
+    case 'EXPIRING_SOON':
+      return { label: 'Expiring soon', tone: 'warning' }
+    case 'EXPIRED':
+    case 'REJECTED':
+      return { label: 'Needs attention', tone: 'danger' }
+    case 'MISSING':
+    default:
+      return { label: 'Required', tone: 'neutral' }
+  }
+}
+
 export function DocumentUploadScreen() {
   const { colors } = useTheme()
   const styles = useStyles()
+  const insets = useSafeAreaInsets()
+  const scrollHeader = useScrollHeader()
+  const reducedMotion = useReducedMotion()
   const {
     uploadedDocuments,
     requiredDocuments,
@@ -48,24 +94,29 @@ export function DocumentUploadScreen() {
   const cameraRef = useRef<Camera>(null)
 
   useEffect(() => {
-    // Initial fetch of status
     fetchOnboardingStatus()
   }, [fetchOnboardingStatus])
+
+  const pickFromDevice = async () => {
+    Alert.alert(
+      'Camera scan recommended',
+      'Scan your document with the camera now, or upload a PDF later from Profile → Documents.',
+    )
+  }
 
   const handleUploadClick = async (docType: string) => {
     setActiveUploadDoc(docType)
 
-    // Check permission
     if (!hasPermission) {
       const granted = await requestPermission()
       if (!granted) {
         Alert.alert(
           'Camera Permission Required',
-          'TradieMate needs camera access to scan your documents. You can also choose a photo or PDF from your device.',
+          'TradieKite needs camera access to scan your documents. You can also upload files later from Profile → Documents.',
           [
             { text: 'Cancel', style: 'cancel' },
-            { text: 'Choose File', onPress: pickFromDevice }
-          ]
+            { text: 'Learn more', onPress: pickFromDevice },
+          ],
         )
         return
       }
@@ -74,11 +125,10 @@ export function DocumentUploadScreen() {
     if (!device) {
       Alert.alert(
         'No Camera Device',
-        'No back camera detected on this device. Choose a photo or PDF from your device instead.',
+        'No back camera was detected on this device. You can upload files later from Profile → Documents.',
         [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Choose File', onPress: pickFromDevice }
-        ]
+          { text: 'OK', style: 'cancel' },
+        ],
       )
       return
     }
@@ -86,14 +136,8 @@ export function DocumentUploadScreen() {
     setCameraModalVisible(true)
   }
 
-  const pickFromDevice = async () => {
-    // File selection is disabled (document-picker was removed for login testing).
-    // Restore file selection after switching to @react-native-documents/picker.
-    Alert.alert('Tạm tắt', 'Chọn tệp đang tạm tắt trong bản build test.')
-  }
-
   const handleTakePhoto = async () => {
-    if (!cameraRef.current) return
+    if (!cameraRef.current || !activeUploadDoc) return
     setOcrAnalyzing(true)
     setCameraModalVisible(false)
 
@@ -102,16 +146,15 @@ export function DocumentUploadScreen() {
         flash: 'off',
       })
 
-      // Prepare file path for React Native FormData upload
       const photoUri = `file://${photo.path}`
       const filePayload = {
         uri: photoUri,
-        name: `${activeUploadDoc?.toLowerCase()}.jpg`,
+        name: `${activeUploadDoc.toLowerCase()}.jpg`,
         type: 'image/jpeg',
       }
 
-      await uploadOnboardingDocument(activeUploadDoc!, filePayload)
-      Alert.alert('Scan Complete', `Successfully uploaded and scanned your ${activeUploadDoc?.replace('_', ' ')}.`)
+      await uploadOnboardingDocument(activeUploadDoc, filePayload)
+      Alert.alert('Scan Complete', `Successfully uploaded your ${docInfo(activeUploadDoc).title}.`)
     } catch (err: any) {
       Alert.alert('Scan Failed', err.message || 'Could not scan the document. Please try again.')
     } finally {
@@ -120,111 +163,129 @@ export function DocumentUploadScreen() {
     }
   }
 
-  // Calculate percentage
   const totalRequired = requiredDocuments.length || 2
-  const uploadedCount = requiredDocuments.filter(docType => {
-    const doc = uploadedDocuments.find(d => d.doc_type === docType)
+  const uploadedCount = requiredDocuments.filter((docType) => {
+    const doc = uploadedDocuments.find((d) => d.doc_type === docType)
     return doc && doc.status !== 'MISSING'
   }).length
-  const progressPercent = totalRequired > 0 ? (uploadedCount / totalRequired) * 100 : 0
   const allUploaded = uploadedCount === totalRequired
 
   const getDocStatus = (docType: string) => {
-    const doc = uploadedDocuments.find(d => d.doc_type === docType)
+    const doc = uploadedDocuments.find((d) => d.doc_type === docType)
     return doc ? doc.status : 'MISSING'
-  }
-
-  const getStatusTone = (status: string): StatusTone => {
-    switch (status) {
-      case 'VERIFIED': return 'positive'
-      case 'PENDING':
-      case 'EXPIRING_SOON': return 'warning'
-      case 'EXPIRED': return 'danger'
-      default: return 'neutral'
-    }
   }
 
   return (
     <Screen
+      insetTop
       scroll
+      onScroll={scrollHeader.onScroll}
+      scrollEventThrottle={scrollHeader.scrollEventThrottle}
+      contentStyle={styles.content}
       header={
-        <View style={styles.progressContainer}>
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressBar, { width: `${progressPercent}%` }]} />
+        <View style={[styles.stepHeader, scrollHeader.scrolled && styles.stepHeaderScrolled]}>
+          <View style={styles.stepMeta}>
+            <AppText variant="caption" weight="600" tone="muted">
+              Step 3 of 3
+            </AppText>
+            <AppText variant="caption" tone="subtle" tabular>
+              {`${uploadedCount} of ${totalRequired} uploaded`}
+            </AppText>
           </View>
-          <AppText variant="caption" tone="muted" style={styles.progressText}>
-            {uploadedCount} of {totalRequired} documents uploaded
-          </AppText>
+          <ProgressSegments
+            items={['positive', 'positive', allUploaded ? 'positive' : 'warning']}
+            accessibilityLabel={`Onboarding step 3 of 3, ${uploadedCount} of ${totalRequired} documents uploaded`}
+          />
         </View>
+      }
+      footer={
+        <ScreenFooter divider>
+          {allUploaded ? (
+            <Button
+              label="Check Status"
+              onPress={fetchOnboardingStatus}
+              variant="primary"
+              size="lg"
+              loading={isStoreLoading}
+            />
+          ) : null}
+          <Button
+            label="Sign out"
+            variant="text"
+            size="sm"
+            onPress={logout}
+          />
+        </ScreenFooter>
       }
     >
       {allUploaded ? (
         <View style={styles.reviewContainer}>
-          <View style={styles.successIconWrapper}>
-            <MaterialCommunityIcons name="clock-check-outline" size={64} color={colors.warnText} />
+          <View style={styles.reviewBadge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Icon name="clock" size={32} color={colors.warnText} />
           </View>
-          <AppText variant="title" align="center" style={styles.reviewTitle}>Application Under Review</AppText>
+          <AppText variant="title" align="center" accessibilityRole="header">
+            Application Under Review
+          </AppText>
           <AppText variant="body" tone="muted" align="center" style={styles.reviewSubtitle}>
-            Our compliance team is verifying your trade licence and public liability insurance.
-            We'll notify you as soon as your profile is active.
+            Our compliance team is verifying your trade licence and public liability insurance. We’ll notify you as soon as your profile is active.
           </AppText>
 
           <Card tone="surface" padding="md" style={styles.checklistCard}>
-            <AppText variant="bodyStrong" style={styles.checklistTitle}>Submitted Documents</AppText>
+            <AppText variant="bodyStrong" style={styles.checklistTitle}>
+              Submitted Documents
+            </AppText>
             {requiredDocuments.map((docType, i) => {
-              const status = getDocStatus(docType)
+              const status = statusDisplay(getDocStatus(docType))
               return (
                 <ListRow
                   key={docType}
-                  title={docType.replace('_', ' ')}
-                  trailing={<StatusText label={status} tone={getStatusTone(status)} size="sm" />}
+                  title={docInfo(docType).title}
+                  trailing={<StatusText label={status.label} tone={status.tone} size="sm" />}
                   divider={i < requiredDocuments.length - 1}
                 />
               )
             })}
           </Card>
-
-          <Button
-            label="Check Status"
-            onPress={fetchOnboardingStatus}
-            variant="primary"
-            size="lg"
-            loading={isStoreLoading}
-          />
-
-          <TouchableOpacity style={styles.logoutButton} onPress={logout} accessibilityRole="button">
-            <AppText tone="danger" weight="500">Log Out</AppText>
-          </TouchableOpacity>
         </View>
       ) : (
         <View style={styles.uploadContainer}>
           <View style={styles.header}>
-            <AppText variant="title">Document Verification</AppText>
-            <AppText variant="body" tone="muted" style={styles.subtitle}>
-              Upload copies of your legal credentials to enable job dispatch and invoice payments.
+            <AppText variant="title" accessibilityRole="header">
+              Document Verification
+            </AppText>
+            <AppText variant="body" tone="muted">
+              Upload copies of your credentials to enable job dispatch and invoice payments.
             </AppText>
           </View>
 
-          {requiredDocuments.map(docType => {
-            const status = getDocStatus(docType)
-            const isMissing = status === 'MISSING'
+          {requiredDocuments.map((docType) => {
+            const rawStatus = getDocStatus(docType)
+            const status = statusDisplay(rawStatus)
+            const isMissing = rawStatus === 'MISSING'
+            const info = docInfo(docType)
 
             return (
               <Card key={docType} tone="surface" padding="md" style={styles.docCard}>
                 <View style={styles.docHeader}>
-                  <AppText variant="bodyStrong">{docType.replace('_', ' ')}</AppText>
-                  <StatusText label={status} tone={getStatusTone(status)} size="sm" />
+                  <View style={styles.docTitleRow}>
+                    <View style={styles.docIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                      <Icon name="document" size={18} color={colors.text} />
+                    </View>
+                    <AppText variant="bodyStrong" style={styles.docTitleText}>
+                      {info.title}
+                    </AppText>
+                  </View>
+                  <StatusText label={status.label} tone={status.tone} size="sm" />
                 </View>
+
                 <AppText variant="label" tone="muted" style={styles.docDescription}>
-                  {docType === 'TRADE_LICENCE'
-                    ? 'Australian contractor licence or certificate showing name and category.'
-                    : 'Public Liability Certificate of Currency showing minimum $5M coverage.'}
+                  {info.description}
                 </AppText>
 
                 <Button
-                  label={isMissing ? "Scan Document" : "Re-upload"}
+                  label={isMissing ? 'Scan Document' : 'Re-upload'}
                   onPress={() => handleUploadClick(docType)}
-                  variant={isMissing ? "primary" : "secondary"}
+                  variant={isMissing ? 'primary' : 'secondary'}
                   size="md"
                   icon="camera"
                   fullWidth={false}
@@ -233,17 +294,21 @@ export function DocumentUploadScreen() {
               </Card>
             )
           })}
-
-          <TouchableOpacity style={styles.logoutButton} onPress={logout} accessibilityRole="button">
-            <AppText tone="danger" weight="500">Log Out</AppText>
-          </TouchableOpacity>
         </View>
       )}
 
-      {/* Camera Scanning Modal */}
-      <Modal visible={cameraModalVisible} animationType="slide" transparent={false}>
-        <SafeAreaView style={styles.cameraContainer}>
-          {device && (
+      {/* Camera Scanning Modal (fade backdrop, safe-area inset aware) */}
+      <Modal
+        visible={cameraModalVisible}
+        animationType={reducedMotion ? 'none' : 'fade'}
+        transparent={false}
+        onRequestClose={() => setCameraModalVisible(false)}
+      >
+        <View
+          accessibilityViewIsModal
+          style={[styles.cameraContainer, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 24) }]}
+        >
+          {device ? (
             <Camera
               ref={cameraRef}
               style={StyleSheet.absoluteFill}
@@ -251,9 +316,8 @@ export function DocumentUploadScreen() {
               isActive={cameraModalVisible}
               photo={true}
             />
-          )}
+          ) : null}
 
-          {/* Guidelines forest green rectangular overlay */}
           <View style={styles.maskContainer}>
             <View style={styles.maskFrame}>
               <View style={styles.guidelineBox} />
@@ -261,114 +325,141 @@ export function DocumentUploadScreen() {
             <AppText style={styles.maskText}>Align your document within the frame</AppText>
           </View>
 
-          <View style={styles.cameraControls}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setCameraModalVisible(false)} accessibilityRole="button">
-              <AppText style={styles.cancelText}>Cancel</AppText>
-            </TouchableOpacity>
+          <View style={[styles.cameraControls, { bottom: Math.max(insets.bottom, 24) + 16 }]}>
+            <Pressable
+              style={({ pressed }) => [styles.cameraTextBtn, pressed && styles.pressed]}
+              onPress={() => setCameraModalVisible(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel scan"
+            >
+              <AppText style={styles.cameraBtnText}>Cancel</AppText>
+            </Pressable>
 
-            <TouchableOpacity style={styles.captureBtn} onPress={handleTakePhoto} accessibilityRole="button" accessibilityLabel="Capture document">
+            <Pressable
+              style={({ pressed }) => [styles.captureBtn, pressed && styles.pressed]}
+              onPress={handleTakePhoto}
+              accessibilityRole="button"
+              accessibilityLabel="Capture document"
+            >
               <View style={styles.captureInner} />
-            </TouchableOpacity>
+            </Pressable>
 
-            <TouchableOpacity style={styles.chooseFileBtn} onPress={() => {
-              setCameraModalVisible(false)
-              pickFromDevice()
-            }} accessibilityRole="button">
-              <AppText style={styles.chooseFileText}>Choose File</AppText>
-            </TouchableOpacity>
+            <Pressable
+              style={({ pressed }) => [styles.cameraTextBtn, pressed && styles.pressed]}
+              onPress={() => {
+                setCameraModalVisible(false)
+                pickFromDevice()
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Upload later"
+            >
+              <AppText style={styles.cameraBtnText}>Later</AppText>
+            </Pressable>
           </View>
-        </SafeAreaView>
+        </View>
       </Modal>
 
-      {/* OCR Shimmer Fullscreen Overlay */}
-      {ocrAnalyzing && (
-        <View style={styles.shimmerOverlay}>
-          <ActivityIndicator size="large" color="#FFFFFF" />
-          <AppText style={styles.shimmerText}>Analyzing license details... please wait.</AppText>
+      {/* OCR Processing Overlay */}
+      {ocrAnalyzing ? (
+        <View style={styles.shimmerOverlay} accessible accessibilityState={{ busy: true }}>
+          <Card tone="surface" padding="lg" style={styles.ocrCard}>
+            <AppText variant="bodyStrong" align="center">
+              Scanning document…
+            </AppText>
+            <AppText variant="caption" tone="muted" align="center">
+              Reading your credential details. This takes a few seconds.
+            </AppText>
+          </Card>
         </View>
-      )}
+      ) : null}
     </Screen>
   )
 }
 
 const useStyles = makeStyles((t) => ({
-  progressContainer: {
+  stepHeader: {
     paddingHorizontal: t.size.screenPadding,
     paddingTop: t.space.m,
     paddingBottom: t.space.sm,
+    backgroundColor: t.colors.bg,
+    gap: t.space.xs,
+  },
+  stepHeaderScrolled: {
     borderBottomWidth: 1,
     borderBottomColor: t.colors.hairline,
-    backgroundColor: t.colors.surface,
   },
-  progressTrack: {
-    height: 8,
-    backgroundColor: t.colors.hairline,
-    borderRadius: t.radius.control,
-    overflow: 'hidden',
+  stepMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.space.xs,
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  progressBar: {
-    height: '100%',
-    backgroundColor: t.colors.positiveDot,
-  },
-  progressText: {
-    marginTop: t.space.xs,
+  content: {
+    paddingTop: t.space.m,
+    paddingBottom: t.space.xl,
   },
   uploadContainer: {
-    flex: 1,
+    gap: t.space.m,
   },
   header: {
-    marginBottom: t.space.l,
-  },
-  subtitle: {
-    marginTop: t.space.xs,
+    gap: t.space.xs,
+    marginBottom: t.space.xs,
   },
   docCard: {
-    marginBottom: t.space.m,
+    gap: t.space.sm,
   },
   docHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: t.space.s,
+    gap: t.space.s,
+  },
+  docTitleRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.space.s,
+    minWidth: 0,
+  },
+  docIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: t.colors.fill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  docTitleText: {
+    flex: 1,
   },
   docDescription: {
-    lineHeight: 18,
-    marginBottom: t.space.m,
+    lineHeight: 20,
   },
   uploadButton: {
     alignSelf: 'flex-start',
   },
-  logoutButton: {
-    marginTop: t.space.xl,
-    paddingVertical: t.space.m,
-    alignItems: 'center',
-  },
   reviewContainer: {
     alignItems: 'center',
-    paddingVertical: t.space.xl,
+    paddingVertical: t.space.l,
+    gap: t.space.m,
   },
-  successIconWrapper: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
+  reviewBadge: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: t.colors.warnTint,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: t.space.l,
-  },
-  reviewTitle: {
-    marginBottom: t.space.s,
   },
   reviewSubtitle: {
     lineHeight: 22,
-    marginBottom: t.space.xl,
   },
   checklistCard: {
     width: '100%',
-    marginBottom: t.space.xl,
   },
   checklistTitle: {
-    marginBottom: t.space.m,
+    marginBottom: t.space.s,
   },
   // Camera overlay colours are scheme-independent (live camera backdrop).
   cameraContainer: {
@@ -389,15 +480,15 @@ const useStyles = makeStyles((t) => ({
   },
   guidelineBox: {
     width: SCREEN_WIDTH * 0.85,
-    height: SCREEN_WIDTH * 0.85 * 0.63, // ID-1 card aspect ratio (0.63)
-    borderWidth: 1.5,
+    height: SCREEN_WIDTH * 0.85 * 0.63,
+    borderWidth: 2,
     borderColor: t.colors.accent,
     borderRadius: t.radius.control,
     backgroundColor: 'transparent',
   },
   maskText: {
     color: '#FFFFFF',
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(0,0,0,0.65)',
     paddingHorizontal: t.space.m,
     paddingVertical: t.space.sm,
     borderRadius: t.radius.control,
@@ -406,7 +497,6 @@ const useStyles = makeStyles((t) => ({
   },
   cameraControls: {
     position: 'absolute',
-    bottom: 40,
     left: 0,
     right: 0,
     flexDirection: 'row',
@@ -429,27 +519,28 @@ const useStyles = makeStyles((t) => ({
     borderRadius: 28,
     backgroundColor: '#FFFFFF',
   },
-  cancelBtn: {
-    padding: t.space.m,
+  cameraTextBtn: {
+    minHeight: t.size.touch,
+    minWidth: 64,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: t.space.sm,
   },
-  cancelText: {
+  cameraBtnText: {
     color: '#FFFFFF',
+    fontWeight: '600',
   },
-  chooseFileBtn: {
-    padding: t.space.m,
-  },
-  chooseFileText: {
-    color: '#FFFFFF',
-  },
+  pressed: { opacity: 0.72 },
   shimmerOverlay: {
     ...StyleSheet.absoluteFill,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: t.space.xl,
+    backgroundColor: 'rgba(0,0,0,0.65)',
     zIndex: 10,
   },
-  shimmerText: {
-    color: '#FFFFFF',
-    marginTop: t.space.m,
+  ocrCard: {
+    width: '100%',
+    gap: t.space.xs,
   },
 }))

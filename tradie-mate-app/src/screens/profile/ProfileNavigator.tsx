@@ -1,3 +1,4 @@
+import { PublicProfileScreen } from './PublicProfileScreen'
 import React from 'react'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { ProfileStackParamList } from '../../app/navigation/types'
@@ -24,6 +25,7 @@ import { InviteScreen } from './InviteScreen'
 import { AccountScreen } from './AccountScreen'
 import { WebsiteScreen } from './WebsiteScreen'
 import { SettingsScreen } from '../settings/SettingsScreen'
+import { AppearanceScreen } from '../settings/AppearanceScreen'
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>()
 
@@ -51,6 +53,8 @@ export function ProfileNavigator() {
       <Stack.Screen name="Invite" component={InviteScreen} />
       <Stack.Screen name="Account" component={AccountScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} />
+      <Stack.Screen name="Appearance" component={AppearanceScreen} />
+      <Stack.Screen name="PublicProfile" component={PublicProfileScreen} />
       <Stack.Screen name="Website" component={WebsiteScreen} />
       {__DEV__ ? <Stack.Screen name="DesignCatalog" component={DesignCatalogScreen} /> : null}
       {__DEV__ ? <Stack.Screen name="Offline" component={OfflineScreen} /> : null}

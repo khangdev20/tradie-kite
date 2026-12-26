@@ -1,19 +1,33 @@
 import React, { useState, useEffect } from 'react'
 import {
   View,
-  SafeAreaView,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   Alert,
   Switch,
-  TouchableOpacity,
+  Pressable,
   Modal,
   useWindowDimensions,
   AccessibilityInfo,
 } from 'react-native'
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
-import { AppText, Button, Icon, TextField, makeStyles, useTheme } from '@tradiemate/ui-native'
+import {
+  AppText,
+  Button,
+  Card,
+  CheckCircle,
+  Icon,
+  NavHeader,
+  ProgressSegments,
+  Screen,
+  ScreenFooter,
+  SectionLabel,
+  TextField,
+  makeStyles,
+  useReducedMotion,
+  useScrollHeader,
+  useTheme,
+} from '@tradiemate/ui-native'
 import { validateABN } from '../../utils/abn'
 import { useAuthStore } from '../../store/auth.store'
 import api, { ApiError } from '../../services/apiService'
@@ -33,6 +47,8 @@ export function ABNScreen({ route, navigation }: any) {
   const { height: windowHeight } = useWindowDimensions()
   const { colors } = useTheme()
   const styles = useStyles()
+  const scrollHeader = useScrollHeader()
+  const reducedMotion = useReducedMotion()
   // Bound the sheet with a real pixel maxHeight — percentage maxHeight + flex:1
   // ScrollView inside RN Modal collapses body copy and footer buttons to hairlines.
   const modalMaxHeight = Math.round(windowHeight * 0.8)
@@ -95,7 +111,7 @@ export function ABNScreen({ route, navigation }: any) {
     // Lookup is best-effort: ABNs that pass the weighted mod-89 checksum stay submittable if ABR is down.
     setIsValidatingAbn(true)
     try {
-      const response = await api.post('/onboarding/abn/validate', { abn: numbersOnly }) as any
+      const response = (await api.post('/onboarding/abn/validate', { abn: numbersOnly })) as any
       const res = response?.data ?? response
       if (res?.valid && res?.entity_name) {
         setBusinessName(res.entity_name)
@@ -158,8 +174,6 @@ export function ABNScreen({ route, navigation }: any) {
         abn: cleanAbn,
         has_public_liability: hasPublicLiability,
       })
-      // Auth store state is updated, which triggers RootNavigator rerouting
-      // (or navigates to DocumentUpload via AuthNavigator)
     } catch (err: any) {
       Alert.alert('Profile Activation Failed', err.message || 'Failed to complete profile registration.')
     }
@@ -179,11 +193,7 @@ export function ABNScreen({ route, navigation }: any) {
       : cleanAbnLength > 0
         ? 'warning'
         : 'default'
-  // Success needs paired words so the green border is never colour-alone. This is the
-  // only state with no existing text below; the others reuse abnError / abnWarning.
   const abnSuccessHint = isAbnValid && !abnWarning ? 'ABN looks valid.' : undefined
-  // Text the field renders below itself, so every non-default status colour is paired
-  // with words inside the component (never colour-alone). Warning reuses abnWarning.
   const abnFieldHint = abnWarning ?? abnSuccessHint
 
   // Announce the ABN result politely when it settles, without changing any visible copy.
@@ -215,27 +225,67 @@ export function ABNScreen({ route, navigation }: any) {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
-      >
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={handleBack}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <Icon name="arrowLeft" size={24} color={colors.text} />
-          </TouchableOpacity>
-
-          <View style={styles.header}>
-            <AppText variant="title">Activate Profile</AppText>
-            <AppText variant="body" tone="muted" style={styles.subtitle}>Enter your business details to complete setup</AppText>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.flex}
+    >
+      <Screen
+        scroll
+        onScroll={scrollHeader.onScroll}
+        scrollEventThrottle={scrollHeader.scrollEventThrottle}
+        contentStyle={styles.scrollContent}
+        header={
+          <View>
+            <NavHeader
+              title="Activate Profile"
+              leadingLabel="Go back"
+              divider="onScroll"
+              scrolled={scrollHeader.scrolled}
+              onLeadingPress={handleBack}
+            />
+            <View style={styles.stepStrip}>
+              <View style={styles.stepMeta}>
+                <AppText variant="caption" weight="600" tone="muted">
+                  Step 2 of 3
+                </AppText>
+                <AppText variant="caption" tone="subtle">
+                  Business details
+                </AppText>
+              </View>
+              <ProgressSegments
+                items={['positive', 'positive', 'todo']}
+                accessibilityLabel="Onboarding step 2 of 3"
+              />
+            </View>
           </View>
+        }
+        footer={
+          <ScreenFooter divider>
+            {missingRequirements.length > 0 ? (
+              <AppText variant="micro" tone="muted" accessibilityLiveRegion="polite">
+                Still needed: {missingRequirements.join(', ')}
+              </AppText>
+            ) : null}
+            <Button
+              label="Activate Profile"
+              onPress={handleRegister}
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={isLoading}
+              disabled={!isFormValid || isLoading}
+            />
+          </ScreenFooter>
+        }
+      >
+        <AppText variant="bodySm" tone="muted">
+          Enter your business details to verify your ABN and enable invoicing.
+        </AppText>
 
-          <View style={styles.form}>
+        {/* Section 1: Personal details */}
+        <View style={styles.section}>
+          <SectionLabel label="Personal details" />
+          <Card tone="surface" padding="md" style={styles.card}>
             <View style={styles.row}>
               <View style={styles.rowFieldLeft}>
                 <TextField
@@ -274,7 +324,13 @@ export function ABNScreen({ route, navigation }: any) {
               keyboardType="phone-pad"
               autoCapitalize="none"
             />
+          </Card>
+        </View>
 
+        {/* Section 2: Business & ABN */}
+        <View style={styles.section}>
+          <SectionLabel label="Business & ABN" />
+          <Card tone="surface" padding="md" style={styles.card}>
             <TextField
               label="ABN (Australian Business Number)"
               placeholder="12 345 678 901"
@@ -286,9 +342,11 @@ export function ABNScreen({ route, navigation }: any) {
               error={abnError}
               hint={abnFieldHint}
             />
-            {isValidatingAbn && (
-              <AppText variant="micro" tone="muted" style={styles.abnHint} accessibilityRole="text">Checking ABN with the business register…</AppText>
-            )}
+            {isValidatingAbn ? (
+              <AppText variant="micro" tone="muted" accessibilityRole="text">
+                Checking ABN with the business register…
+              </AppText>
+            ) : null}
 
             <TextField
               label="Business/Entity Name"
@@ -301,8 +359,12 @@ export function ABNScreen({ route, navigation }: any) {
 
             <View style={styles.switchContainer}>
               <View style={styles.switchBody}>
-                <AppText variant="label" weight="500">Public Liability Insurance</AppText>
-                <AppText variant="micro" tone="muted" style={styles.switchSubtitle}>Do you hold current public liability insurance?</AppText>
+                <AppText variant="label" weight="600">
+                  Public Liability Insurance
+                </AppText>
+                <AppText variant="micro" tone="muted">
+                  Do you hold current public liability insurance?
+                </AppText>
               </View>
               <Switch
                 value={hasPublicLiability}
@@ -313,85 +375,69 @@ export function ABNScreen({ route, navigation }: any) {
             </View>
 
             <View style={styles.infoBox}>
-              <AppText variant="micro" tone="accent" style={styles.infoText}>
+              <AppText variant="micro" tone="ctaTint">
                 We verify details directly with the Australian Business Register (ABR) to activate client invoicing and payments.
               </AppText>
             </View>
+          </Card>
+        </View>
 
-            {/* Legal Consents — open each sheet and tap I Accept (checkbox alone does not count). */}
-            <View style={styles.consentSection}>
-              <AppText variant="label" weight="500" style={styles.consentHeader}>Legal Agreements</AppText>
-              <AppText variant="micro" tone="muted" style={styles.consentHint}>Open each document and tap I Accept.</AppText>
-              
-              <TouchableOpacity
-                style={styles.consentRow}
-                onPress={() => setActiveModal('terms')}
-                accessibilityRole="button"
-                accessibilityState={{ checked: termsAccepted }}
-                accessibilityLabel="Terms of Service"
-              >
-                <MaterialCommunityIcons 
-                  name={termsAccepted ? "checkbox-marked" : "checkbox-blank-outline"} 
-                  size={24} 
-                  color={termsAccepted ? colors.accent : colors.textMuted} 
-                />
-                <AppText variant="label" style={styles.consentText}>I accept the <AppText variant="label" tone="accent" weight="500">Terms of Service</AppText></AppText>
-              </TouchableOpacity>
+        {/* Section 3: Legal Consents */}
+        <View style={styles.section}>
+          <SectionLabel label="Legal Agreements" />
+          <Card tone="surface" padding="md" style={styles.card}>
+            <AppText variant="caption" tone="muted">
+              Open each document and tap I Accept.
+            </AppText>
 
-              <TouchableOpacity
-                style={styles.consentRow}
-                onPress={() => setActiveModal('privacy')}
-                accessibilityRole="button"
-                accessibilityState={{ checked: privacyAccepted }}
-                accessibilityLabel="Privacy Policy"
-              >
-                <MaterialCommunityIcons 
-                  name={privacyAccepted ? "checkbox-marked" : "checkbox-blank-outline"} 
-                  size={24} 
-                  color={privacyAccepted ? colors.accent : colors.textMuted} 
-                />
-                <AppText variant="label" style={styles.consentText}>I agree to the <AppText variant="label" tone="accent" weight="500">Privacy Policy</AppText></AppText>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.consentRow}
-                onPress={() => setActiveModal('disclaimer')}
-                accessibilityRole="button"
-                accessibilityState={{ checked: disclaimerAccepted }}
-                accessibilityLabel="Identity and License Verification Disclaimer"
-              >
-                <MaterialCommunityIcons 
-                  name={disclaimerAccepted ? "checkbox-marked" : "checkbox-blank-outline"} 
-                  size={24} 
-                  color={disclaimerAccepted ? colors.accent : colors.textMuted} 
-                />
-                <AppText variant="label" style={styles.consentText}>I consent to the <AppText variant="label" tone="accent" weight="500">Identity & License Verification Disclaimer</AppText></AppText>
-              </TouchableOpacity>
-            </View>
-
-            {missingRequirements.length > 0 && (
-              <AppText variant="micro" tone="muted" style={styles.missingHint} accessibilityLiveRegion="polite">
-                Still needed: {missingRequirements.join(', ')}
+            <Pressable
+              style={({ pressed }) => [styles.consentRow, pressed && styles.pressed]}
+              onPress={() => setActiveModal('terms')}
+              accessibilityRole="button"
+              accessibilityState={{ checked: termsAccepted }}
+              accessibilityLabel="Terms of Service"
+            >
+              <CheckCircle checked={termsAccepted} />
+              <AppText variant="label" style={styles.consentText}>
+                I accept the <AppText variant="label" tone="accent" weight="600">Terms of Service</AppText>
               </AppText>
-            )}
+              <Icon name="chevronRight" size={16} color={colors.textSubtle} />
+            </Pressable>
 
-            <Button
-              label="Activate Profile"
-              onPress={handleRegister}
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={isLoading}
-              disabled={!isFormValid || isLoading}
-              style={styles.button}
-            />
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+            <Pressable
+              style={({ pressed }) => [styles.consentRow, styles.consentDivider, pressed && styles.pressed]}
+              onPress={() => setActiveModal('privacy')}
+              accessibilityRole="button"
+              accessibilityState={{ checked: privacyAccepted }}
+              accessibilityLabel="Privacy Policy"
+            >
+              <CheckCircle checked={privacyAccepted} />
+              <AppText variant="label" style={styles.consentText}>
+                I agree to the <AppText variant="label" tone="accent" weight="600">Privacy Policy</AppText>
+              </AppText>
+              <Icon name="chevronRight" size={16} color={colors.textSubtle} />
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [styles.consentRow, styles.consentDivider, pressed && styles.pressed]}
+              onPress={() => setActiveModal('disclaimer')}
+              accessibilityRole="button"
+              accessibilityState={{ checked: disclaimerAccepted }}
+              accessibilityLabel="Identity and License Verification Disclaimer"
+            >
+              <CheckCircle checked={disclaimerAccepted} />
+              <AppText variant="label" style={styles.consentText}>
+                I consent to the <AppText variant="label" tone="accent" weight="600">Identity & License Verification Disclaimer</AppText>
+              </AppText>
+              <Icon name="chevronRight" size={16} color={colors.textSubtle} />
+            </Pressable>
+          </Card>
+        </View>
+      </Screen>
 
       <Modal
         visible={activeModal !== null}
-        animationType="slide"
+        animationType={reducedMotion ? 'none' : 'fade'}
         transparent={true}
         onRequestClose={() => setActiveModal(null)}
       >
@@ -403,14 +449,14 @@ export function ABNScreen({ route, navigation }: any) {
                 {activeModal === 'privacy' && 'Privacy Policy'}
                 {activeModal === 'disclaimer' && 'Verification Disclaimer'}
               </AppText>
-              <TouchableOpacity
+              <Pressable
                 onPress={() => setActiveModal(null)}
                 style={styles.modalCloseButton}
                 accessibilityRole="button"
                 accessibilityLabel="Close"
               >
                 <Icon name="close" size={24} color={colors.text} />
-              </TouchableOpacity>
+              </Pressable>
             </View>
 
             <ScrollView
@@ -421,14 +467,14 @@ export function ABNScreen({ route, navigation }: any) {
             >
               {activeModal === 'terms' && (
                 <>
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>Welcome to TradieMate</AppText>
+                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>Welcome to TradieKite</AppText>
                   <AppText variant="body" style={styles.modalText}>
-                    These Terms of Service govern your use of the TradieMate mobile application and services. By accessing or using our platform, you agree to comply with and be bound by these terms.
+                    These Terms of Service govern your use of the TradieKite mobile application and services. By accessing or using our platform, you agree to comply with and be bound by these terms.
                   </AppText>
-                  
+
                   <AppText variant="label" weight="600" style={styles.modalSectionTitle}>1. Scope of Services</AppText>
                   <AppText variant="body" style={styles.modalText}>
-                    TradieMate provides a platform designed specifically for tradespeople ("tradies") to manage invoices, organize jobs, track quotes, and receive customer payments.
+                    TradieKite provides a platform designed specifically for tradespeople ("tradies") to manage invoices, organize jobs, track quotes, and receive customer payments.
                   </AppText>
 
                   <AppText variant="label" weight="600" style={styles.modalSectionTitle}>2. ABN & Identity Verification</AppText>
@@ -443,7 +489,7 @@ export function ABNScreen({ route, navigation }: any) {
 
                   <AppText variant="label" weight="600" style={styles.modalSectionTitle}>4. Invoice & Payment Terms</AppText>
                   <AppText variant="body" style={styles.modalText}>
-                    Customer invoicing and card processing is integrated with Stripe. All transactions are subject to Stripe's Services Agreement. TradieMate does not hold client credit card details.
+                    Customer invoicing and card processing is integrated with Stripe. All transactions are subject to Stripe's Services Agreement. TradieKite does not hold client credit card details.
                   </AppText>
 
                   <AppText variant="label" weight="600" style={styles.modalSectionTitle}>5. Acceptable Conduct</AppText>
@@ -457,7 +503,7 @@ export function ABNScreen({ route, navigation }: any) {
                 <>
                   <AppText variant="label" weight="600" style={styles.modalSectionTitle}>Commitment to Privacy</AppText>
                   <AppText variant="body" style={styles.modalText}>
-                    At TradieMate, we protect your personal and business data. This Privacy Policy describes what information we collect, how it is used, and who we share it with.
+                    At TradieKite, we protect your personal and business data. This Privacy Policy describes what information we collect, how it is used, and who we share it with.
                   </AppText>
 
                   <AppText variant="label" weight="600" style={styles.modalSectionTitle}>1. Information We Collect</AppText>
@@ -486,12 +532,12 @@ export function ABNScreen({ route, navigation }: any) {
                 <>
                   <AppText variant="label" weight="600" style={styles.modalSectionTitle}>Verification Overview</AppText>
                   <AppText variant="body" style={styles.modalText}>
-                    TradieMate operates a verified trades network to build trust with homeowners and clients. We require identity and license validation for account activation.
+                    TradieKite operates a verified trades network to build trust with homeowners and clients. We require identity and license validation for account activation.
                   </AppText>
 
                   <AppText variant="label" weight="600" style={styles.modalSectionTitle}>1. ABN Lookup Consent</AppText>
                   <AppText variant="body" style={styles.modalText}>
-                    By checking this consent box, you authorize TradieMate to query official public government registries (such as the ABR) using the ABN you provided.
+                    By checking this consent box, you authorize TradieKite to query official public government registries (such as the ABR) using the ABN you provided.
                   </AppText>
 
                   <AppText variant="label" weight="600" style={styles.modalSectionTitle}>2. Government Registers</AppText>
@@ -545,173 +591,100 @@ export function ABNScreen({ route, navigation }: any) {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </KeyboardAvoidingView>
   )
 }
 
 const useStyles = makeStyles((t) => ({
-  container: {
-    flex: 1,
+  flex: { flex: 1 },
+  stepStrip: {
+    paddingHorizontal: t.size.screenPadding,
+    paddingBottom: t.space.sm,
     backgroundColor: t.colors.bg,
+    gap: t.space.xs,
+  },
+  stepMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   scrollContent: {
-    padding: t.space.l,
+    paddingTop: t.space.s,
+    paddingBottom: t.space.xl,
+    gap: t.space.m,
   },
-  header: {
-    marginTop: t.space.l,
-    marginBottom: t.space.xl,
-  },
-  subtitle: {
-    marginTop: t.space.sm,
-  },
-  form: {
-    width: '100%',
-  },
-  row: {
-    flexDirection: 'row',
-  },
-  rowFieldLeft: {
-    flex: 1,
-    marginRight: t.space.sm,
-  },
-  rowFieldRight: {
-    flex: 1,
-    marginLeft: t.space.sm,
-  },
+  section: { gap: t.space.xs },
+  card: { gap: t.space.sm },
+  row: { flexDirection: 'row' },
+  rowFieldLeft: { flex: 1, marginRight: t.space.s },
+  rowFieldRight: { flex: 1, marginLeft: t.space.s },
   switchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: t.colors.surface,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-    borderRadius: t.radius.control,
-    padding: t.space.m,
-    marginVertical: t.space.sm,
+    gap: t.space.m,
+    paddingTop: t.space.xs,
   },
-  switchBody: {
-    flex: 1,
-  },
-  switchSubtitle: {
-    marginTop: 2,
-  },
+  switchBody: { flex: 1, gap: 2 },
   infoBox: {
     backgroundColor: t.colors.ctaTint,
-    borderWidth: 1,
-    borderColor: t.colors.ctaTint,
+    padding: t.space.sm,
     borderRadius: t.radius.control,
-    padding: t.space.m,
-    marginVertical: t.space.m,
-  },
-  infoText: {
-    lineHeight: 18,
-    color: t.colors.ctaTintText,
-  },
-  abnHint: {
-    marginTop: -t.space.xs,
-    marginBottom: t.space.sm,
-  },
-  consentSection: {
-    marginVertical: t.space.m,
-    borderTopWidth: 1,
-    borderTopColor: t.colors.hairline,
-    paddingTop: t.space.m,
-  },
-  consentHeader: {
-    marginBottom: t.space.xs,
-  },
-  consentHint: {
-    marginBottom: t.space.sm,
   },
   consentRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: t.space.sm,
+    minHeight: 48,
     paddingVertical: t.space.xs,
-    marginBottom: t.space.xs,
-    minHeight: 44, // Touch target guideline
+  },
+  consentDivider: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.hairline,
   },
   consentText: {
     flex: 1,
-    marginLeft: t.space.m,
+    lineHeight: 20,
   },
-  missingHint: {
-    marginTop: t.space.sm,
-    lineHeight: 18,
-  },
-  button: {
-    marginTop: t.space.m,
-    marginBottom: t.space.xl,
-  },
+  pressed: { opacity: 0.72 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: t.space.l,
+    justifyContent: 'flex-end',
   },
   modalContainer: {
     backgroundColor: t.colors.surface,
-    borderRadius: t.radius.panel,
-    width: '100%',
-    padding: t.space.l,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 5,
+    borderTopLeftRadius: t.radius.panel,
+    borderTopRightRadius: t.radius.panel,
+    paddingTop: t.space.l,
+    paddingBottom: t.space.xxl,
+    paddingHorizontal: t.space.l,
   },
   modalHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: t.space.m,
     borderBottomWidth: 1,
     borderBottomColor: t.colors.hairline,
-    paddingBottom: t.space.m,
-    marginBottom: t.space.m,
   },
-  modalTitle: {
-    flex: 1,
-    flexShrink: 1,
-    paddingRight: t.space.sm,
-  },
-  modalCloseButton: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalScrollContent: {
-    paddingRight: t.space.xs,
-    paddingBottom: t.space.sm,
-  },
+  modalTitle: { flex: 1 },
+  modalCloseButton: { padding: t.space.xs },
+  modalScrollContent: { paddingVertical: t.space.m },
   modalSectionTitle: {
     marginTop: t.space.m,
     marginBottom: t.space.xs,
   },
   modalText: {
-    marginBottom: t.space.sm,
+    lineHeight: 22,
+    marginBottom: t.space.s,
   },
   modalFooter: {
     flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: t.space.sm,
+    paddingTop: t.space.m,
     borderTopWidth: 1,
     borderTopColor: t.colors.hairline,
-    paddingTop: t.space.m,
-    marginTop: t.space.m,
+    gap: t.space.sm,
   },
-  modalFooterAction: {
-    flex: 1,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: t.radius.pill,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: t.colors.surface,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-    marginBottom: t.space.xs,
-  },
+  modalFooterAction: { flex: 1 },
 }))

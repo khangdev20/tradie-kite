@@ -140,6 +140,7 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
               <TextField
                 ref={emailRef}
                 label={t('auth.emailLabel')}
+                placeholder={t('auth.emailPlaceholder')}
                 autoFocus
                 keyboardType="email-address"
                 inputMode="email"

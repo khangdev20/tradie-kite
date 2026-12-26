@@ -45,7 +45,7 @@ export const BiometricService = {
     if (!TokenStorage.hasBiometricEnabled()) return false
     try {
       const { success } = await rnBiometrics.simplePrompt({
-        promptMessage: 'Unlock TradieMate',
+        promptMessage: 'Unlock TradieKite',
         cancelButtonText: 'Use phone code',
         fallbackPromptMessage: 'Enter passcode',
       })

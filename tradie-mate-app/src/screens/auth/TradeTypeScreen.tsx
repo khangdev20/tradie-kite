@@ -1,27 +1,39 @@
 import React, { useState } from 'react'
+import { Pressable, View, useWindowDimensions } from 'react-native'
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  SafeAreaView,
-  FlatList,
-  ActivityIndicator,
-} from 'react-native'
+  AppText,
+  Button,
+  CheckCircle,
+  ProgressSegments,
+  Screen,
+  ScreenFooter,
+  makeStyles,
+  useScrollHeader,
+} from '@tradiemate/ui-native'
 import { useAuthStore } from '../../store/auth.store'
 
-const TRADES = [
-  { id: 'PLUMBER', label: 'PLUMBER', icon: '🔧' },
-  { id: 'ELECTRICIAN', label: 'ELECTRICIAN', icon: '⚡' },
-  { id: 'CARPENTER', label: 'CARPENTER', icon: '🪚' },
-  { id: 'HVAC', label: 'HVAC', icon: '❄️' },
-  { id: 'PAINTER', label: 'PAINTER', icon: '🖌️' },
-  { id: 'TILER', label: 'TILER', icon: '🔲' },
-  { id: 'ROOFER', label: 'ROOFER', icon: '🏠' },
-  { id: 'OTHER', label: 'OTHER', icon: '🔨' },
+interface TradeOption {
+  id: string
+  label: string
+  subtitle: string
+}
+
+const TRADES: TradeOption[] = [
+  { id: 'PLUMBER', label: 'Plumber', subtitle: 'Pipes, hot water & gas' },
+  { id: 'ELECTRICIAN', label: 'Electrician', subtitle: 'Wiring & switchboards' },
+  { id: 'CARPENTER', label: 'Carpenter', subtitle: 'Framing, decks & fit-outs' },
+  { id: 'HVAC', label: 'HVAC', subtitle: 'Air con & ventilation' },
+  { id: 'PAINTER', label: 'Painter', subtitle: 'Interior & exterior' },
+  { id: 'TILER', label: 'Tiler', subtitle: 'Bathrooms & floors' },
+  { id: 'ROOFER', label: 'Roofer', subtitle: 'Roof repairs & gutters' },
+  { id: 'OTHER', label: 'Other trade', subtitle: 'General & specialist' },
 ]
 
 export const TradeTypeScreen = ({ navigation }: any) => {
+  const styles = useStyles()
+  const { width, fontScale } = useWindowDimensions()
+  const singleColumn = width / fontScale < 360
+  const scrollHeader = useScrollHeader()
   const [selectedTrade, setSelectedTrade] = useState<string | null>(null)
   const { logout, isLoading } = useAuthStore()
 
@@ -30,140 +42,158 @@ export const TradeTypeScreen = ({ navigation }: any) => {
     navigation.navigate('ABN', { tradeType: selectedTrade })
   }
 
-  const renderTradeItem = ({ item }: { item: typeof TRADES[0] }) => {
-    const isSelected = selectedTrade === item.id
-    return (
-      <TouchableOpacity
-        style={[styles.card, isSelected && styles.cardSelected]}
-        onPress={() => setSelectedTrade(item.id)}
-      >
-        <Text style={styles.cardIcon}>{item.icon}</Text>
-        <Text style={[styles.cardLabel, isSelected && styles.cardLabelSelected]}>{item.label}</Text>
-      </TouchableOpacity>
-    )
-  }
-
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Text style={styles.headline}>What's your trade?</Text>
-          <Text style={styles.subtext}>We'll personalise your experience</Text>
+    <Screen
+      insetTop
+      scroll
+      onScroll={scrollHeader.onScroll}
+      scrollEventThrottle={scrollHeader.scrollEventThrottle}
+      contentStyle={styles.content}
+      header={
+        <View style={[styles.stepHeader, scrollHeader.scrolled && styles.stepHeaderScrolled]}>
+          <View style={styles.stepMeta}>
+            <AppText variant="caption" weight="600" tone="muted">
+              Step 1 of 3
+            </AppText>
+            <AppText variant="caption" tone="subtle">
+              Choose your trade
+            </AppText>
+          </View>
+          <ProgressSegments
+            items={['positive', 'todo', 'todo']}
+            accessibilityLabel="Onboarding step 1 of 3"
+          />
         </View>
-
-        <FlatList
-          data={TRADES}
-          renderItem={renderTradeItem}
-          keyExtractor={(item) => item.id}
-          numColumns={2}
-          contentContainerStyle={styles.grid}
-          columnWrapperStyle={styles.row}
-        />
-
-        <TouchableOpacity
-          style={[styles.button, (!selectedTrade || isLoading) && styles.buttonDisabled]}
-          onPress={handleContinue}
-          disabled={!selectedTrade || isLoading}
-        >
-          {isLoading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.buttonText}>Continue</Text>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={styles.skipButton}
-          onPress={logout}
-        >
-          <Text style={styles.skipText}>Sign Out</Text>
-        </TouchableOpacity>
+      }
+      footer={
+        <ScreenFooter divider>
+          <Button
+            label="Continue"
+            variant="primary"
+            size="lg"
+            loading={isLoading}
+            disabled={!selectedTrade || isLoading}
+            onPress={handleContinue}
+          />
+          <Button
+            label="Sign out"
+            variant="text"
+            size="sm"
+            onPress={logout}
+          />
+        </ScreenFooter>
+      }
+    >
+      <View style={styles.heading}>
+        <AppText variant="title" accessibilityRole="header">
+          What’s your trade?
+        </AppText>
+        <AppText variant="body" tone="muted">
+          We’ll tailor your job templates, licences, and invoices to match your work.
+        </AppText>
       </View>
-    </SafeAreaView>
+
+      <View accessibilityRole="radiogroup" accessibilityLabel="Trade type" style={styles.grid}>
+        {TRADES.map((item) => {
+          const selected = selectedTrade === item.id
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="radio"
+              accessibilityLabel={`${item.label}, ${item.subtitle}`}
+              accessibilityState={{ selected, checked: selected }}
+              onPress={() => setSelectedTrade(item.id)}
+              style={({ pressed }) => [
+                styles.tradeCard,
+                singleColumn && styles.fullWidth,
+                selected && styles.tradeCardSelected,
+                pressed && styles.pressed,
+              ]}
+            >
+              <View style={styles.cardTop}>
+                <AppText
+                  variant="bodyStrong"
+                  style={[styles.tradeLabel, selected && styles.labelSelected]}
+                >
+                  {item.label}
+                </AppText>
+                <CheckCircle checked={selected} />
+              </View>
+              <AppText
+                variant="caption"
+                tone={selected ? 'ctaTint' : 'muted'}
+              >
+                {item.subtitle}
+              </AppText>
+            </Pressable>
+          )
+        })}
+      </View>
+    </Screen>
   )
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
+const useStyles = makeStyles((t) => ({
+  stepHeader: {
+    paddingHorizontal: t.size.screenPadding,
+    paddingTop: t.space.m,
+    paddingBottom: t.space.sm,
+    backgroundColor: t.colors.bg,
+    gap: t.space.xs,
+  },
+  stepHeaderScrolled: {
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
+  },
+  stepMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.space.xs,
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   content: {
-    flex: 1,
-    paddingHorizontal: 24,
-    paddingBottom: 24,
+    paddingTop: t.space.m,
+    paddingBottom: t.space.xl,
+    gap: t.space.l,
   },
-  header: {
-    marginTop: 40,
-    marginBottom: 32,
-  },
-  headline: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#333',
-    marginBottom: 8,
-  },
-  subtext: {
-    fontSize: 16,
-    color: '#666',
+  heading: {
+    gap: t.space.xs,
   },
   grid: {
-    paddingBottom: 24,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.space.s,
   },
-  row: {
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  card: {
+  tradeCard: {
     width: '48%',
-    height: 100,
+    flexGrow: 1,
+    minHeight: 92,
+    padding: t.space.m,
+    borderRadius: t.radius.card,
+    backgroundColor: t.colors.surface,
     borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 12,
-    justifyContent: 'center',
+    borderColor: t.colors.hairline,
+    justifyContent: 'space-between',
+    gap: t.space.s,
+  },
+  tradeCardSelected: {
+    backgroundColor: t.colors.ctaTint,
+    borderWidth: 1.5,
+    borderColor: t.colors.accent,
+  },
+  fullWidth: { width: '100%' },
+  tradeLabel: { flexShrink: 1 },
+  cardTop: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F9F9F9',
+    justifyContent: 'space-between',
+    gap: t.space.xs,
   },
-  cardSelected: {
-    borderColor: '#2E6B45',
-    backgroundColor: '#F0F7F2',
-    borderWidth: 2,
+  labelSelected: {
+    color: t.colors.ctaTintText,
   },
-  cardIcon: {
-    fontSize: 28,
-    marginBottom: 8,
+  pressed: {
+    opacity: 0.78,
   },
-  cardLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#666',
-  },
-  cardLabelSelected: {
-    color: '#2E6B45',
-  },
-  button: {
-    height: 52,
-    backgroundColor: '#2E6B45',
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  buttonDisabled: {
-    backgroundColor: '#A5CBB3',
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  skipButton: {
-    marginTop: 16,
-    alignItems: 'center',
-  },
-  skipText: {
-    fontSize: 16,
-    color: '#999',
-    fontWeight: '500',
-  },
-})
+}))

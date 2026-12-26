@@ -13,7 +13,8 @@ jest.mock('../../src/hooks/useOfflineQueue', () => ({ useOfflineQueue: () => ({ 
 jest.mock('../../src/hooks/useNetworkState', () => ({ useNetworkState: () => ({ isConnected: mockOnline }) }))
 jest.mock('../../src/hooks/useEntitlements', () => ({ useEntitlements: () => ({ hasEntitlement: () => true }) }))
 jest.mock('../../src/store/auth.store', () => ({
-  useAuthStore: (selector: (state: any) => unknown) => selector({ profileContext: { activeProfile: { id: 'profile-1' } } }),
+  useAuthStore: (selector: (state: any) => unknown) =>
+    selector({ profileContext: { activeProfile: { id: 'profile-1' } } }),
 }))
 jest.mock('../../src/services/stripeTerminal', () => ({
   terminalSdk: {
@@ -36,7 +37,9 @@ function button(label: string) {
 async function mount() {
   await act(async () => {
     renderer = ReactTestRenderer.create(
-      <ThemeProvider scheme="light"><PaymentScreen route={route} navigation={navigation} /></ThemeProvider>,
+      <ThemeProvider scheme="light">
+        <PaymentScreen route={route} navigation={navigation} />
+      </ThemeProvider>,
     )
   })
 }
@@ -59,7 +62,9 @@ it('announces pending confirmation and offers an accessible status check', async
   const tapToPay = button('Start Tap to Pay')
   expect(tapToPay.props.accessibilityState.disabled).toBe(false)
   const style = tapToPay.props.style
-  expect(StyleSheet.flatten(typeof style === 'function' ? style({ pressed: false }) : style).minHeight).toBeGreaterThanOrEqual(48)
+  expect(
+    StyleSheet.flatten(typeof style === 'function' ? style({ pressed: false }) : style).minHeight,
+  ).toBeGreaterThanOrEqual(48)
   await act(async () => tapToPay.props.onPress())
   expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith('Payment confirmation pending')
 
@@ -78,4 +83,45 @@ it('offers offline cash without claiming it was posted', async () => {
   expect(mockQueue).toHaveBeenCalledWith('RECORD_CASH_PAYMENT', { invoiceId: 'invoice-1' })
   expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith('Cash payment queued for sync')
   expect(mockCollect).not.toHaveBeenCalled()
+})
+
+it('locks both methods immediately and keeps cash hidden when resuming a pending payment fails', async () => {
+  let resolve!: (value: string) => void
+  mockCollect
+    .mockReturnValueOnce(
+      new Promise<string>((done) => {
+        resolve = done
+      }),
+    )
+    .mockRejectedValueOnce(new Error('Reader unavailable'))
+  await mount()
+  const start = button('Start Tap to Pay')
+  const cash = button('Record cash payment')
+  await act(async () => {
+    start.props.onPress()
+    start.props.onPress()
+    cash.props.onPress()
+  })
+  expect(mockCollect).toHaveBeenCalledTimes(1)
+  expect(button('Preparing Tap to Pay').props.accessibilityState.busy).toBe(true)
+  expect(button('Record cash payment')).toBeUndefined()
+  await act(async () => resolve('pending'))
+  await act(async () => button('Resume Tap to Pay').props.onPress())
+  expect(button('Record cash payment')).toBeUndefined()
+  expect(button('Check payment status')).toBeDefined()
+  expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith('Reader unavailable')
+})
+
+it('does not enqueue a second cash payment even on an immediate double tap', async () => {
+  mockOnline = false
+  mockQueue.mockReturnValue(true)
+  await mount()
+  const cash = button('Record cash payment')
+  await act(async () => {
+    cash.props.onPress()
+    cash.props.onPress()
+  })
+  expect(mockQueue).toHaveBeenCalledTimes(1)
+  expect(button('Done')).toBeDefined()
+  expect(button('Record cash payment')).toBeUndefined()
 })

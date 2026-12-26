@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { AccessibilityInfo, ActivityIndicator, Alert, RefreshControl, View } from 'react-native'
+import { AccessibilityInfo, Alert, RefreshControl, View } from 'react-native'
 import { format } from 'date-fns'
 import { pick, types, errorCodes, isErrorWithCode } from '@react-native-documents/picker'
 import {
@@ -12,14 +12,17 @@ import {
   NavHeader,
   Screen,
   ScreenFooter,
+  SkeletonList,
   StatusText,
   makeStyles,
+  useScrollHeader,
   useTheme,
   type StatusTone,
 } from '@tradiemate/ui-native'
 import api from '../../services/apiService'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { ActionSheet } from '../../components/shared/ActionSheet'
+import { HomeIndicatorSpace } from '../../components/shared/HomeIndicatorSpace'
 
 interface TradeDocument {
   id: string
@@ -110,6 +113,7 @@ function documentSubtitle(doc: TradeDocument | undefined): string {
 export function DocumentsScreen({ navigation }: any) {
   const styles = useStyles()
   const { colors } = useTheme()
+  const scrollHeader = useScrollHeader()
   const [documents, setDocuments] = useState<TradeDocument[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -197,14 +201,19 @@ export function DocumentsScreen({ navigation }: any) {
   const getDocumentForType = (docType: string) => documents.find((d) => d.docType === docType)
   const expiredDoc = documents.find((d) => d.status === 'EXPIRED')
 
-  const header = <NavHeader title="Documents" onLeadingPress={() => navigation.goBack()} />
+  const header = (
+    <NavHeader
+      title="Documents"
+      divider="onScroll"
+      scrolled={scrollHeader.scrolled}
+      onLeadingPress={() => navigation.goBack()}
+    />
+  )
 
   if (loading) {
     return (
-      <Screen header={header}>
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.accent} accessibilityLabel="Loading documents" />
-        </View>
+      <Screen header={header} footer={<HomeIndicatorSpace />}>
+        <SkeletonList rows={4} accessibilityLabel="Loading documents" style={styles.skeleton} />
       </Screen>
     )
   }
@@ -212,6 +221,8 @@ export function DocumentsScreen({ navigation }: any) {
   return (
     <Screen
       scroll
+      onScroll={scrollHeader.onScroll}
+      scrollEventThrottle={scrollHeader.scrollEventThrottle}
       contentStyle={styles.content}
       header={header}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
@@ -276,7 +287,7 @@ export function DocumentsScreen({ navigation }: any) {
                 accessibilityHint={offline ? 'Connect to upload' : 'Choose a JPEG, PNG, WEBP, or PDF up to 20 MB'}
                 trailing={
                   busy ? (
-                    <ActivityIndicator size="small" color={colors.accent} />
+                    <StatusText label="Uploading…" tone="neutral" />
                   ) : (
                     <StatusText label={status.label} tone={status.tone} />
                   )
@@ -301,7 +312,7 @@ export function DocumentsScreen({ navigation }: any) {
 }
 
 const useStyles = makeStyles((t) => ({
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: t.space.xxl },
+  skeleton: { marginTop: t.space.m },
   content: { paddingTop: t.space.m, paddingBottom: t.space.xl, gap: t.space.m },
   footerNote: { lineHeight: 18 },
 }))

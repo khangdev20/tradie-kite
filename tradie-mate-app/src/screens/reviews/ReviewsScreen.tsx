@@ -1,14 +1,31 @@
+import { ActivityFilters, ActivityRow, GroupHeading } from '../../components/shared/ActivityFilters'
+import { dateLabel, grouped, matchesPeriod, type Heading, type Selection } from '../../components/shared/activity'
+import { format } from 'date-fns'
 import React, { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, Alert, Modal, RefreshControl, View } from 'react-native'
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
+import {
+  AccessibilityInfo,
+  FlatList,
+  useWindowDimensions,
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  RefreshControl,
+  View,
+} from 'react-native'
+import Svg, { Path } from 'react-native-svg'
 import {
   AppText,
   Button,
   EmptyState,
   NavHeader,
   Screen,
+  SkeletonCard,
+  SkeletonList,
   TextField,
   makeStyles,
+  useReducedMotion,
+  useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
 import api from '../../services/apiService'
@@ -17,56 +34,101 @@ interface Review {
   id: string
   rating: number
   title?: string
-  body: string
+  body?: string | null
   jobType?: string
   replyBody?: string
   repliedAt?: string
   createdAt: string
 }
 
+const STAR_PATH = 'M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z'
+
 function StarRating({ rating, size = 16 }: { rating: number; size?: number }) {
   const { colors } = useTheme()
   const styles = useStyles()
   return (
     <View style={styles.stars} accessibilityLabel={`${rating} out of 5 stars`}>
-      {[1, 2, 3, 4, 5].map((star) => (
-        <MaterialCommunityIcons
-          key={star}
-          name={star <= rating ? 'star' : 'star-outline'}
-          size={size}
-          color={star <= rating ? colors.warnDot : colors.hairlineStrong}
-        />
-      ))}
+      {[1, 2, 3, 4, 5].map(star => {
+        const filled = star <= rating
+        return (
+          <Svg
+            key={star}
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill={filled ? colors.warnDot : 'none'}
+            stroke={filled ? colors.warnDot : colors.hairlineStrong}
+            strokeWidth={1.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Path d={STAR_PATH} />
+          </Svg>
+        )
+      })}
     </View>
   )
 }
 
-function getRelativeTime(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const days = Math.floor(diff / 86400000)
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Yesterday'
-  if (days < 30) return `${days} days ago`
-  const months = Math.floor(days / 30)
-  return months === 1 ? '1 month ago' : `${months} months ago`
-}
+const defaults: Selection = { values: ['all', 'all'], period: { kind: 'all' } }
+const fields = [
+  {
+    label: 'Rating',
+    options: [
+      { label: 'Rating', value: 'all' },
+      ...[5, 4, 3, 2, 1].map(n => ({
+        value: String(n),
+        label: n === 1 ? '1 star' : n + ' stars',
+      })),
+    ],
+  },
+  {
+    label: 'Reply',
+    options: [
+      { label: 'Reply', value: 'all' },
+      { label: 'Needs reply', value: 'pending' },
+      { label: 'Replied', value: 'done' },
+    ],
+  },
+]
 
 export function ReviewsScreen({ navigation }: any) {
   const styles = useStyles()
   const { colors } = useTheme()
+  const reducedMotion = useReducedMotion()
+  const scrollHeader = useScrollHeader()
+
+  const list = React.useRef<FlatList<Review | Heading>>(null)
+  const resultRef = React.useRef<View>(null)
+  const { width, fontScale } = useWindowDimensions()
+  const compact = width / fontScale < 330
+  const [selection, setSelection] = useState(defaults)
+  const [expanded, setExpanded] = useState<string[]>([])
+  const [rating, reply] = selection.values
+  const apply = (next: Selection) => {
+    setSelection(next)
+    list.current?.scrollToOffset({ offset: 0, animated: false })
+  }
   const [reviews, setReviews] = useState<Review[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
-  const [replyModal, setReplyModal] = useState<{ visible: boolean; reviewId: string } | null>(null)
+  const [replyModal, setReplyModal] = useState<{
+    visible: boolean
+    reviewId: string
+  } | null>(null)
   const [replyText, setReplyText] = useState('')
   const [replying, setReplying] = useState(false)
 
   const fetchReviews = useCallback(async () => {
+    setLoadError(null)
     try {
       const res = await api.get('/reviews')
       setReviews(res.data?.reviews ?? [])
     } catch (err: any) {
-      Alert.alert('Error', err?.message || err?.response?.data?.error?.message || 'Failed to load reviews.')
+      setLoadError(err?.message || err?.response?.data?.error?.message || 'Failed to load reviews.')
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -86,30 +148,43 @@ export function ReviewsScreen({ navigation }: any) {
     if (!replyModal?.reviewId || !replyText.trim()) return
     try {
       setReplying(true)
-      await api.patch(`/reviews/${replyModal.reviewId}/reply`, { responseText: replyText.trim() })
-      setReviews((prev) =>
-        prev.map((r) =>
+      await api.patch(`/reviews/${replyModal.reviewId}/reply`, {
+        responseText: replyText.trim(),
+      })
+      setReviews(prev =>
+        prev.map(r =>
           r.id === replyModal.reviewId
-            ? { ...r, replyBody: replyText.trim(), repliedAt: new Date().toISOString() }
+            ? {
+                ...r,
+                replyBody: replyText.trim(),
+                repliedAt: new Date().toISOString(),
+              }
             : r,
         ),
       )
       setReplyModal(null)
       setReplyText('')
+      AccessibilityInfo.announceForAccessibility('Reply sent')
+      if (reply === 'pending') {
+        list.current?.scrollToOffset({ offset: 0, animated: false })
+        requestAnimationFrame(() => {
+          if (resultRef.current) AccessibilityInfo.sendAccessibilityEvent(resultRef.current, 'focus')
+        })
+      }
     } catch (err: any) {
       Alert.alert('Error', err?.message || err?.response?.data?.error?.message || 'Failed to submit reply.')
     } finally {
       setReplying(false)
     }
-  }, [replyModal, replyText])
+  }, [replyModal, replyText, reply])
 
-  const avgRating = reviews.length
-    ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-    : 0
+  const avgRating = reviews.length ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0
 
   const header = (
     <NavHeader
       title="Reviews"
+      divider="onScroll"
+      scrolled={scrollHeader.scrolled}
       onLeadingPress={() => navigation.goBack()}
     />
   )
@@ -117,125 +192,197 @@ export function ReviewsScreen({ navigation }: any) {
   if (loading) {
     return (
       <Screen scroll={false} header={header}>
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.accent} />
+        <View style={styles.skeletonWrap}>
+          <SkeletonCard variant="detail" accessibilityLabel="Loading reviews summary" />
+          <SkeletonList rows={4} trailing={false} accessibilityLabel="Loading reviews" />
         </View>
       </Screen>
     )
   }
 
+  const filtered = reviews
+    .filter(
+      item =>
+        (rating === 'all' || String(item.rating) === rating) &&
+        (reply === 'all' || (reply === 'done') === !!item.replyBody) &&
+        matchesPeriod(selection.period, item.createdAt),
+    )
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
   return (
-    <Screen
-      header={header}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
-      }
-    >
-      {reviews.length > 0 ? (
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryLeft}>
-            <AppText variant="hero" tabular>
-              {avgRating.toFixed(1)}
-            </AppText>
-            <StarRating rating={Math.round(avgRating)} size={18} />
-            <AppText variant="caption" tone="muted">
-              {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}
-            </AppText>
-          </View>
-          <View style={styles.ratingBars}>
-            {[5, 4, 3, 2, 1].map((star) => {
-              const count = reviews.filter((r) => r.rating === star).length
-              const pct = reviews.length > 0 ? (count / reviews.length) * 100 : 0
-              return (
-                <View key={star} style={styles.ratingBarRow}>
-                  <AppText variant="caption" tone="muted" tabular style={styles.barLabel}>
-                    {star}
-                  </AppText>
-                  <View style={styles.ratingBarTrack}>
-                    <View style={[styles.ratingBarFill, { width: `${pct}%` as any }]} />
-                  </View>
-                  <AppText variant="caption" tone="muted" tabular style={styles.barCount}>
-                    {count}
-                  </AppText>
-                </View>
-              )
-            })}
-          </View>
-        </View>
-      ) : null}
-
-      {reviews.length === 0 ? (
-        <View style={styles.emptyWrap}>
-          <EmptyState
-            icon="star"
-            title="No Reviews Yet"
-            message="Reviews appear here after customers rate completed jobs."
-          />
-        </View>
-      ) : (
-        <View style={styles.list}>
-          {reviews.map((item, idx) => (
-            <View
-              key={item.id}
-              style={[styles.reviewRow, idx < reviews.length - 1 && styles.reviewDivider]}
-            >
-              <View style={styles.reviewHeader}>
-                <StarRating rating={item.rating} />
-                <AppText variant="caption" tone="subtle">
-                  {getRelativeTime(item.createdAt)}
-                </AppText>
-              </View>
-              {item.title ? (
-                <AppText variant="bodyStrong" style={styles.reviewTitle}>
-                  {item.title}
-                </AppText>
-              ) : null}
-              <AppText variant="bodySm" style={styles.reviewBody}>
-                {item.body}
-              </AppText>
-              {item.jobType ? (
-                <AppText variant="caption" tone="muted" style={styles.jobType}>
-                  {item.jobType}
-                </AppText>
-              ) : null}
-
-              {item.replyBody ? (
-                <View style={styles.replyBox}>
-                  <AppText variant="caption" weight="500" tone="accent">
-                    Your Reply
-                  </AppText>
-                  <AppText variant="label" tone="muted">
-                    {item.replyBody}
-                  </AppText>
-                </View>
-              ) : (
-                <View style={styles.replyBtnWrap}>
-                  <Button
-                    label="Reply to Review"
-                    variant="secondary"
-                    size="sm"
-                    fullWidth={false}
-                    onPress={() => {
-                      setReplyModal({ visible: true, reviewId: item.id })
-                      setReplyText('')
-                    }}
-                  />
-                </View>
-              )}
-            </View>
-          ))}
-        </View>
+    <Screen header={header}>
+      {!!reviews.length && (
+        <ActivityFilters
+          fields={fields}
+          selection={selection}
+          dateLabel="Date"
+          onClear={() => apply(defaults)}
+          onApply={apply}
+        />
       )}
+      <FlatList
+        ref={list}
+        data={grouped(filtered, item => dateLabel(item.createdAt))}
+        keyExtractor={item => item.id}
+        onScroll={scrollHeader.onScroll}
+        scrollEventThrottle={scrollHeader.scrollEventThrottle}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
+        ListHeaderComponent={
+          <>
+            {loadError && (
+              <EmptyState
+                icon="star"
+                title="Couldn’t load reviews"
+                message={loadError}
+                actionLabel="Try again"
+                onActionPress={fetchReviews}
+              />
+            )}
+            {!!reviews.length && (
+              <>
+                <View style={[styles.summaryCard, compact && styles.stack]}>
+                  <View style={styles.summaryLeft}>
+                    <AppText variant="hero" tabular>
+                      {avgRating.toFixed(1)}
+                    </AppText>
+                    <StarRating rating={Math.round(avgRating)} size={18} />
+                    <AppText variant="caption" tone="muted">
+                      {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}
+                    </AppText>
+                  </View>
+                  <View style={[styles.ratingBars, compact && styles.full]}>
+                    {[5, 4, 3, 2, 1].map(star => {
+                      const count = reviews.filter(r => r.rating === star).length
+                      const pct = reviews.length > 0 ? (count / reviews.length) * 100 : 0
+                      return (
+                        <View key={star} style={styles.ratingBarRow}>
+                          <AppText variant="caption" tone="muted" tabular style={styles.barLabel}>
+                            {star}
+                          </AppText>
+                          <View style={styles.ratingBarTrack}>
+                            <View style={[styles.ratingBarFill, { width: `${pct}%` as any }]} />
+                          </View>
+                          <AppText variant="caption" tone="muted" tabular style={styles.barCount}>
+                            {count}
+                          </AppText>
+                        </View>
+                      )
+                    })}
+                  </View>
+                </View>
 
+                <View ref={resultRef} accessible accessibilityLiveRegion="polite" style={styles.result}>
+                  <AppText variant="caption" tone="muted">
+                    {filtered.length} shown · Rating includes all reviews
+                  </AppText>
+                </View>
+              </>
+            )}
+          </>
+        }
+        ListEmptyComponent={
+          loadError ? null : reviews.length ? (
+            <EmptyState
+              icon="star"
+              title="No matching reviews"
+              message="Try a different filter."
+              actionLabel="Clear all"
+              onActionPress={() => apply(defaults)}
+            />
+          ) : (
+            <EmptyState
+              icon="star"
+              title="No Reviews Yet"
+              message="Reviews appear here after customers rate completed jobs."
+            />
+          )
+        }
+        renderItem={({ item }) =>
+          'heading' in item ? (
+            <GroupHeading item={item} />
+          ) : (
+            <ActivityRow icon="star" compact={compact}>
+              <View style={styles.reviewRow}>
+                <View style={styles.reviewHeader}>
+                  <View style={styles.ratingLine}>
+                    <AppText variant="navTitle" tabular>
+                      {item.rating}/5
+                    </AppText>
+                    {item.jobType && (
+                      <AppText variant="label" tone="muted">
+                        {item.jobType}
+                      </AppText>
+                    )}
+                  </View>
+                  <AppText variant="caption" tone="muted">
+                    {Number.isFinite(Date.parse(item.createdAt)) ? format(new Date(item.createdAt), 'h:mm a') : ''}
+                  </AppText>
+                </View>
+                {item.title ? (
+                  <AppText variant="bodyStrong" style={styles.reviewTitle}>
+                    {item.title}
+                  </AppText>
+                ) : null}
+                {!!item.body && (
+                  <AppText variant="bodySm" style={styles.reviewBody}>
+                    {item.body.length > 140 && !expanded.includes(item.id)
+                      ? item.body.slice(0, 140) + '…'
+                      : item.body}
+                  </AppText>
+                )}
+                {item.body && item.body.length > 140 && (
+                  <Button
+                    variant="secondary"
+                    fullWidth={false}
+                    label={expanded.includes(item.id) ? 'Show less' : 'Show more'}
+                    onPress={() =>
+                      setExpanded(prev =>
+                        prev.includes(item.id) ? prev.filter(id => id !== item.id) : [...prev, item.id],
+                      )
+                    }
+                  />
+                )}
+                {item.replyBody ? (
+                  <View style={styles.replyBox}>
+                    <AppText variant="caption" weight="500" tone="accent">
+                      Your Reply
+                    </AppText>
+                    <AppText variant="label" tone="muted">
+                      {item.replyBody}
+                    </AppText>
+                  </View>
+                ) : (
+                  <View style={styles.replyBtnWrap}>
+                    <Button
+                      label="Reply"
+                      accessibilityLabel={'Reply to Review, ' + (item.title || dateLabel(item.createdAt))}
+                      variant="secondary"
+                      size="sm"
+                      style={styles.action}
+                      fullWidth={false}
+                      onPress={() => {
+                        setReplyModal({ visible: true, reviewId: item.id })
+                        setReplyText('')
+                      }}
+                    />
+                  </View>
+                )}
+              </View>
+            </ActivityRow>
+          )
+        }
+      />
       {replyModal ? (
         <Modal
           visible={replyModal.visible}
           transparent
-          animationType="fade"
+          animationType={reducedMotion ? 'none' : 'fade'}
           onRequestClose={() => setReplyModal(null)}
         >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalSheet}>
+          <KeyboardAvoidingView
+            style={styles.modalOverlay}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <View style={styles.modalSheet} accessibilityViewIsModal>
               <AppText variant="subtitle" accessibilityRole="header">
                 Reply to Review
               </AppText>
@@ -262,30 +409,37 @@ export function ReviewsScreen({ navigation }: any) {
                 </View>
               </View>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
     </Screen>
   )
 }
 
-const useStyles = makeStyles((t) => ({
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+const useStyles = makeStyles(t => ({
+  skeletonWrap: {
+    paddingTop: t.space.m,
+    gap: t.space.ml,
   },
   stars: {
     flexDirection: 'row',
     gap: 2,
   },
+  action: { minHeight: 48 },
+  stack: { flexDirection: 'column' },
+  full: { flex: 0, width: '100%' },
+  result: { paddingVertical: 10 },
+  ratingLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
   summaryCard: {
     flexDirection: 'row',
     gap: t.space.l,
     marginTop: t.space.m,
-    padding: t.space.ml,
-    borderRadius: t.radius.card,
-    backgroundColor: t.colors.fill,
+    paddingVertical: t.space.s,
   },
   summaryLeft: {
     alignItems: 'center',
@@ -304,7 +458,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.space.s,
   },
   barLabel: {
-    width: 14,
+    minWidth: 14,
     textAlign: 'right',
   },
   ratingBarTrack: {
@@ -320,7 +474,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: 3,
   },
   barCount: {
-    width: 22,
+    minWidth: 22,
     textAlign: 'right',
   },
   emptyWrap: {
@@ -333,11 +487,8 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.space.m,
     gap: t.space.xs,
   },
-  reviewDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.hairline,
-  },
   reviewHeader: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -360,17 +511,19 @@ const useStyles = makeStyles((t) => ({
   },
   replyBtnWrap: {
     marginTop: t.space.s,
-    alignItems: 'flex-start',
+    alignItems: 'flex-end',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'center',
     paddingHorizontal: t.size.screenPadding,
   },
   modalSheet: {
     backgroundColor: t.colors.bg,
     borderRadius: t.radius.panel,
+    borderWidth: 1,
+    borderColor: t.colors.hairline,
     padding: t.space.l,
     gap: t.space.m,
   },

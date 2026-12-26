@@ -1,16 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, Alert, Modal, RefreshControl, View } from 'react-native'
+import { Alert, KeyboardAvoidingView, Modal, Platform, RefreshControl, View } from 'react-native'
 import {
   AppText,
   Avatar,
   Button,
   EmptyState,
+  ListGroup,
   ListRow,
   NavHeader,
   Screen,
+  SectionLabel,
+  SkeletonList,
   StatusText,
   TextField,
   makeStyles,
+  useReducedMotion,
+  useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
 import api from '../../services/apiService'
@@ -48,19 +53,27 @@ const TRADE_TYPE_LABELS: Record<string, string> = {
 export function TeamScreen({ navigation }: any) {
   const styles = useStyles()
   const { colors } = useTheme()
+  const reducedMotion = useReducedMotion()
+  const scrollHeader = useScrollHeader()
+
   const [members, setMembers] = useState<TeamMember[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [inviteModal, setInviteModal] = useState(false)
   const [phone, setPhone] = useState('')
+  const [phoneError, setPhoneError] = useState<string | undefined>()
   const [inviting, setInviting] = useState(false)
 
   const fetchMembers = useCallback(async () => {
+    setLoadError(null)
     try {
       const res = await api.get('/admin/members')
       setMembers(res.data?.members ?? [])
     } catch (err: any) {
-      Alert.alert('Error', err?.message || err?.response?.data?.error?.message || 'Failed to load team members.')
+      setLoadError(
+        err?.message || err?.response?.data?.error?.message || 'Failed to load team members.',
+      )
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -76,28 +89,39 @@ export function TeamScreen({ navigation }: any) {
     fetchMembers()
   }, [fetchMembers])
 
+  const closeInviteModal = useCallback(() => {
+    setInviteModal(false)
+    setPhone('')
+    setPhoneError(undefined)
+  }, [])
+
   const sendInvite = useCallback(async () => {
     if (!phone.trim()) {
-      Alert.alert('Error', 'Please enter a phone number.')
+      setPhoneError('Enter a mobile number to send an SMS invite.')
       return
     }
+    setPhoneError(undefined)
     try {
       setInviting(true)
       await api.post('/admin/members/invite', { phone: phone.trim() })
-      Alert.alert('Invite Sent', `An SMS invite has been sent to ${phone}.`)
-      setPhone('')
-      setInviteModal(false)
+      Alert.alert('Invite Sent', `An SMS invite has been sent to ${phone.trim()}.`)
+      closeInviteModal()
       fetchMembers()
     } catch (err: any) {
-      Alert.alert('Error', err?.message || err?.response?.data?.error?.message || 'Failed to send invite.')
+      Alert.alert(
+        'Error',
+        err?.message || err?.response?.data?.error?.message || 'Failed to send invite.',
+      )
     } finally {
       setInviting(false)
     }
-  }, [phone, fetchMembers])
+  }, [phone, fetchMembers, closeInviteModal])
 
   const header = (
     <NavHeader
       title="Team"
+      divider="onScroll"
+      scrolled={scrollHeader.scrolled}
       onLeadingPress={() => navigation.goBack()}
       actionLabel="Invite"
       onActionPress={() => setInviteModal(true)}
@@ -107,8 +131,8 @@ export function TeamScreen({ navigation }: any) {
   if (loading) {
     return (
       <Screen scroll={false} header={header}>
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.accent} />
+        <View style={styles.skeletonWrap}>
+          <SkeletonList rows={4} accessibilityLabel="Loading team members" />
         </View>
       </Screen>
     )
@@ -116,12 +140,29 @@ export function TeamScreen({ navigation }: any) {
 
   return (
     <Screen
+      scroll
+      onScroll={scrollHeader.onScroll}
+      scrollEventThrottle={scrollHeader.scrollEventThrottle}
+      contentStyle={styles.content}
       header={header}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
       }
     >
-      {members.length === 0 ? (
+      {loadError && members.length === 0 ? (
+        <View style={styles.emptyWrap}>
+          <EmptyState
+            icon="user"
+            title="Couldn’t load team"
+            message={loadError}
+            actionLabel="Try again"
+            onActionPress={() => {
+              setLoading(true)
+              fetchMembers()
+            }}
+          />
+        </View>
+      ) : members.length === 0 ? (
         <View style={styles.emptyWrap}>
           <EmptyState
             icon="user"
@@ -132,63 +173,78 @@ export function TeamScreen({ navigation }: any) {
           />
         </View>
       ) : (
-        <View style={styles.list}>
-          {members.map((item, idx) => {
-            const fullName = [item.firstName, item.lastName].filter(Boolean).join(' ') || 'Team Member'
-            const trade = item.tradeType ? TRADE_TYPE_LABELS[item.tradeType] || item.tradeType : 'Tradie'
-            const roleLabel = ROLE_LABELS[item.role] || item.role
-            const subtitle = [trade, item.phone].filter(Boolean).join(' · ')
-            return (
-              <ListRow
-                key={item.memberId}
-                leading={<Avatar name={fullName} size={44} />}
-                title={fullName}
-                subtitle={subtitle}
-                trailing={
-                  <StatusText
-                    label={roleLabel}
-                    tone={item.role === 'OWNER' ? 'positive' : item.isActive === false ? 'danger' : 'neutral'}
-                  />
-                }
-                divider={idx < members.length - 1}
-              />
-            )
-          })}
+        <View style={styles.section}>
+          <SectionLabel
+            label="Team members"
+            meta={`${members.length} ${members.length === 1 ? 'member' : 'members'}`}
+          />
+          <ListGroup>
+            {members.map((item, idx) => {
+              const fullName =
+                [item.firstName, item.lastName].filter(Boolean).join(' ') || 'Team Member'
+              const trade = item.tradeType
+                ? TRADE_TYPE_LABELS[item.tradeType] || item.tradeType
+                : 'Tradie'
+              const roleLabel = ROLE_LABELS[item.role] || item.role
+              const subtitle = [trade, item.phone].filter(Boolean).join(' · ')
+              return (
+                <ListRow
+                  key={item.memberId}
+                  leading={<Avatar name={fullName} size={44} />}
+                  title={fullName}
+                  subtitle={subtitle}
+                  trailing={
+                    <StatusText
+                      label={roleLabel}
+                      tone={
+                        item.role === 'OWNER'
+                          ? 'positive'
+                          : item.isActive === false
+                            ? 'danger'
+                            : 'neutral'
+                      }
+                    />
+                  }
+                  divider={idx < members.length - 1}
+                />
+              )
+            })}
+          </ListGroup>
         </View>
       )}
 
       <Modal
         visible={inviteModal}
         transparent
-        animationType="fade"
-        onRequestClose={() => setInviteModal(false)}
+        animationType={reducedMotion ? 'none' : 'fade'}
+        onRequestClose={closeInviteModal}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.modalSheet} accessibilityViewIsModal>
             <AppText variant="subtitle" accessibilityRole="header">
               Invite Team Member
             </AppText>
             <AppText variant="label" tone="muted" style={styles.modalSubtitle}>
-              Enter the phone number of the tradie you'd like to invite. They'll receive an SMS.
+              Enter the phone number of the tradie you’d like to invite. They’ll receive an SMS.
             </AppText>
             <TextField
               label="Phone number"
               placeholder="+61 4XX XXX XXX"
               keyboardType="phone-pad"
               value={phone}
-              onChangeText={setPhone}
+              onChangeText={(text) => {
+                setPhone(text)
+                if (phoneError) setPhoneError(undefined)
+              }}
+              error={phoneError}
               autoFocus
             />
             <View style={styles.modalActions}>
               <View style={styles.modalBtn}>
-                <Button
-                  label="Cancel"
-                  variant="secondary"
-                  onPress={() => {
-                    setInviteModal(false)
-                    setPhone('')
-                  }}
-                />
+                <Button label="Cancel" variant="secondary" onPress={closeInviteModal} />
               </View>
               <View style={styles.modalBtn}>
                 <Button
@@ -200,33 +256,37 @@ export function TeamScreen({ navigation }: any) {
               </View>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </Screen>
   )
 }
 
 const useStyles = makeStyles((t) => ({
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+  skeletonWrap: {
+    paddingTop: t.space.m,
+  },
+  content: {
+    paddingTop: t.space.m,
+    paddingBottom: t.space.xxl,
   },
   emptyWrap: {
     paddingTop: t.space.xl,
   },
-  list: {
-    marginTop: t.space.s,
+  section: {
+    gap: t.space.s,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'center',
     paddingHorizontal: t.size.screenPadding,
   },
   modalSheet: {
     backgroundColor: t.colors.bg,
     borderRadius: t.radius.panel,
+    borderWidth: 1,
+    borderColor: t.colors.hairline,
     padding: t.space.l,
     gap: t.space.m,
   },

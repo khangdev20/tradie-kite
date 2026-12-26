@@ -1,10 +1,30 @@
-import React, { useState } from 'react'
-import { Keyboard, View } from 'react-native'
+import React, { useRef, useState } from 'react'
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  type ScrollView,
+  type TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import type { AppTabParamList, JobsStackParamList } from '../../app/navigation/types'
-import { AppText, Button, Card, HeroValue, KeyValue, ListGroup, ListRow, NavHeader, Screen, ScreenFooter, StatusText, TextField } from '@tradiemate/ui-native'
-import { makeStyles } from '@tradiemate/ui-native'
+import {
+  AppText,
+  Button,
+  KeyValue,
+  NavHeader,
+  Screen,
+  ScreenFooter,
+  StatusText,
+  TextField,
+  makeStyles,
+  useTheme,
+} from '@tradiemate/ui-native'
+import { useActiveRole } from '../../hooks/useActiveRole'
+import { RoofFrame } from '../../components/shared/RoofFrame'
 
 type Props = NativeStackScreenProps<JobsStackParamList, 'Deadlines'>
 
@@ -31,84 +51,198 @@ export function DeadlinesScreen({ navigation }: Props) {
   const tabs = navigation.getParent<BottomTabNavigationProp<AppTabParamList>>()
   const canSave = !!title.trim() && !!date.trim()
 
-  function saveDeadline() {
-    if (!canSave) return
+  const role = useActiveRole()
+  const { scheme, colors } = useTheme()
+  const tone = scheme === 'light' ? 'onInverse' : 'default'
+  const { width, fontScale } = useWindowDimensions()
+  const scroll = useRef<ScrollView>(null)
+  const revealAdded = useRef(false)
+  const dueY = useRef(0)
+  const due = useRef<TextInput>(null)
+  const addingRef = useRef(false)
 
-    setDeadlines((current) => [...current, { title: title.trim(), date: date.trim(), status: 'Added', soon: false }])
+  function closeForm() {
+    addingRef.current = false
     setAdding(false)
     setTitle('')
     setDate('')
     Keyboard.dismiss()
   }
 
+  function saveDeadline() {
+    if (!addingRef.current || !canSave) return
+    revealAdded.current = true
+    setDeadlines((current) => [
+      ...current,
+      { title: title.trim(), date: date.trim(), status: 'Added locally', soon: false },
+    ])
+    closeForm()
+  }
+
   return (
-    <Screen
-      scroll
-      contentStyle={styles.content}
-      header={<NavHeader title="Deadlines" onLeadingPress={navigation.goBack} />}
-      footer={
-        <ScreenFooter divider>
-          <View style={styles.actions}>
-            <Button
-              label="Tax report"
-              variant="secondary"
-              fullWidth={false}
-              style={styles.action}
-              role="link"
-              onPress={() => tabs?.navigate('Profile', { screen: 'TaxReport', initial: false })}
+    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <Screen
+        scroll
+        scrollRef={scroll}
+        contentStyle={[styles.content, width < 360 && styles.narrow]}
+        header={<NavHeader title="Deadlines" onLeadingPress={navigation.goBack} />}
+        footer={
+          <ScreenFooter divider>
+            <View style={width < 360 ? styles.wideAction : undefined}>
+              <Button
+                label={adding ? 'Save deadline' : 'Add a deadline'}
+                icon={adding ? undefined : 'plus'}
+                size="md"
+                wrapLabel
+                disabled={adding && !canSave}
+                onPress={
+                  adding
+                    ? saveDeadline
+                    : () => {
+                        addingRef.current = true
+                        setAdding(true)
+                        scroll.current?.scrollTo({ y: 0, animated: false })
+                      }
+                }
+              />
+            </View>
+          </ScreenFooter>
+        }
+      >
+        {adding && (
+          <View style={styles.form}>
+            <AppText variant="headline" accessibilityRole="header">
+              Add a deadline
+            </AppText>
+            <AppText variant="label" tone="muted">
+              Saved on this screen only. No reminder will be sent.
+            </AppText>
+            <TextField
+              label="Deadline name"
+              accessibilityLabel="Deadline name"
+              placeholder="e.g. Ute registration"
+              value={title}
+              onChangeText={setTitle}
+              autoFocus
+              returnKeyType="next"
+              onSubmitEditing={() => due.current?.focus()}
             />
-            <Button
-              label={adding ? 'Save deadline' : 'Add a deadline'}
-              fullWidth={false}
-              style={styles.action}
-              disabled={adding && !canSave}
-              onPress={adding ? saveDeadline : () => setAdding(true)}
-            />
+            <View
+              onLayout={(e) => {
+                dueY.current = e.nativeEvent.layout.y
+              }}
+            >
+              <TextField
+                ref={due}
+                onFocus={() => scroll.current?.scrollTo({ y: dueY.current, animated: false })}
+                label="Due date"
+                accessibilityLabel="Deadline due date"
+                placeholder="e.g. 28 Feb"
+                value={date}
+                onChangeText={setDate}
+                returnKeyType="done"
+                onSubmitEditing={saveDeadline}
+              />
+            </View>
+            <Button label="Cancel" variant="text" size="md" wrapLabel onPress={closeForm} />
           </View>
-        </ScreenFooter>
-      }
-    >
-      <Card tone="soft" style={styles.bas}>
-        <HeroValue label={BAS.quarter} value={BAS.date} delta={BAS.status} deltaTone="muted" />
-        <ListGroup>
+        )}
+        <View style={styles.hero}>
+          <View style={styles.heading}>
+            <AppText variant="caption" tone={tone} weight="600">
+              BAS · Sample data
+            </AppText>
+            <AppText variant="hero" tone={tone}>
+              {BAS.date}
+            </AppText>
+            <AppText variant="bodyStrong" tone={tone}>
+              {BAS.status}
+            </AppText>
+          </View>
+          {width / fontScale >= 380 && <RoofFrame ink={scheme === 'light' ? colors.onInverse : colors.text} />}
+        </View>
+        <View style={styles.group}>
+          <AppText variant="bodyStrong" accessibilityRole="header">
+            {BAS.quarter}
+          </AppText>
           <KeyValue label="GST collected" value={BAS.collected} />
           <KeyValue label="GST on purchases" value={BAS.purchases} />
           <KeyValue label="GST to pay so far" value={BAS.payable} strong divider={false} />
-        </ListGroup>
-        <AppText variant="caption" tone="muted">An estimate, not tax advice. Check it with your accountant.</AppText>
-      </Card>
-      <View style={styles.section}>
-        <AppText variant="label" tone="muted" weight="500">Coming up</AppText>
-        <ListGroup>
-          {deadlines.map((deadline, index) => (
-            <ListRow
-              key={index}
-              title={deadline.title}
-              subtitle={deadline.date}
-              value={deadline.status}
-              valueTone="muted"
-              trailing={deadline.soon ? <StatusText label={deadline.status} tone="warning" /> : undefined}
-              divider={index < deadlines.length - 1}
+          <AppText variant="caption" tone="muted">
+            An estimate, not tax advice. Check it with your accountant.
+          </AppText>
+          {(role === 'owner' || role === null) && (
+            <Button
+              label="Tax report"
+              variant="text"
+              size="md"
+              role="link"
+              wrapLabel
+              onPress={() => tabs?.navigate('Profile', { screen: 'TaxReport', initial: false })}
             />
-          ))}
-        </ListGroup>
-      </View>
-      <AppText variant="caption" tone="muted">We remind you 14, 7, 3 and 1 days before each deadline.</AppText>
-      {adding ? (
-        <Card tone="soft" style={styles.bas}>
-          <TextField label="Deadline name" accessibilityLabel="Deadline name" value={title} onChangeText={setTitle} autoFocus />
-          <TextField label="Due date" accessibilityLabel="Deadline due date" value={date} onChangeText={setDate} />
-          <Button label="Cancel" variant="text" size="sm" onPress={() => setAdding(false)} />
-        </Card>
-      ) : null}
-    </Screen>
+          )}
+        </View>
+        <View style={styles.section}>
+          <AppText variant="headline" accessibilityRole="header">
+            Coming up
+          </AppText>
+          <AppText variant="caption" tone="muted">
+            Sample dates and local entries only. Reminders are off.
+          </AppText>
+          <View style={styles.list}>
+            {deadlines.map((deadline, index) => (
+              <View
+                key={index}
+                onLayout={() => {
+                  if (revealAdded.current && index === deadlines.length - 1) {
+                    revealAdded.current = false
+                    scroll.current?.scrollToEnd({ animated: false })
+                  }
+                }}
+                accessible
+                accessibilityLiveRegion="polite"
+                style={[styles.row, index > 0 && styles.divider]}
+              >
+                <View style={styles.line}>
+                  <AppText variant="navTitle">{deadline.date}</AppText>
+                  <StatusText label={deadline.status} tone={deadline.soon ? 'warning' : 'neutral'} size="sm" />
+                </View>
+                <AppText variant="label" tone="muted">
+                  {deadline.title}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        </View>
+      </Screen>
+    </KeyboardAvoidingView>
   )
 }
 
 const useStyles = makeStyles((t) => ({
-  content: { gap: t.space.ml, paddingVertical: t.space.ml },
-  bas: { gap: t.space.sm },
-  section: { gap: t.space.xs },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.s },
-  action: { flexGrow: 1 },
+  root: { flex: 1 },
+  content: { paddingVertical: t.space.m, paddingBottom: t.space.xxl, gap: t.space.m },
+  wideAction: { marginHorizontal: -t.space.s },
+  narrow: { paddingHorizontal: t.space.m },
+  hero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: t.space.m,
+    backgroundColor: t.scheme === 'light' ? t.colors.inverse : t.colors.surface,
+    borderRadius: t.radius.card,
+  },
+  heading: { flex: 1, gap: t.space.xs },
+  section: { gap: t.space.s },
+  form: { backgroundColor: t.colors.surface, padding: t.space.m, borderRadius: t.radius.card, gap: t.space.sm },
+  group: { backgroundColor: t.colors.surface, padding: t.space.m, borderRadius: t.radius.card, gap: t.space.xs },
+  list: { backgroundColor: t.colors.surface, paddingHorizontal: t.space.m, borderRadius: t.radius.card },
+  row: { paddingVertical: t.space.sm, gap: t.space.xs },
+  line: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: t.space.s,
+  },
+  divider: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
 }))

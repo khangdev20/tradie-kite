@@ -1,47 +1,130 @@
-import React, { useState } from 'react'
-import { KeyboardAvoidingView, Platform, View } from 'react-native'
+import React, { useImperativeHandle, useRef, useState } from 'react'
+import { Alert, KeyboardAvoidingView, Linking, Platform, type TextInput, useWindowDimensions, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ProfileStackParamList } from '../../app/navigation/types'
-import { AppText, Avatar, Button, EmptyState, FieldRow, KeyValue, ListRow, NavHeader, Screen, SectionLabel, TextField, type TextFieldProps } from '@tradiemate/ui-native'
+import { HomeIndicatorSpace } from '../../components/shared/HomeIndicatorSpace'
+import {
+  AppText,
+  Avatar,
+  Button,
+  EmptyState,
+  ListRow,
+  NavHeader,
+  Screen,
+  ScreenFooter,
+  SectionLabel,
+  SkeletonCard,
+  SkeletonList,
+  Banner,
+  useTheme,
+  StatusDot,
+  StatusText,
+  TextField,
+  makeStyles,
+  useScrollHeader,
+  type TextFieldProps,
+} from '@tradiemate/ui-native'
+import { useJobFormScroll } from '../../components/jobs/JobForm'
+import { InvoiceShortcuts } from '../invoices/InvoiceShortcuts'
 import api from '../../services/apiService'
 import { useAuthStore } from '../../store/auth.store'
-import { makeStyles } from '@tradiemate/ui-native'
 import { formatAEST } from '../../utils/dates'
 import { formatAUD } from '../../utils/gst'
+import { jobStatusDisplay } from '../../utils/jobStatus'
+import { invoiceStatusDisplay } from '../invoices/InvoiceDetailScreen'
 import { customerKeys, type CustomerDetails } from './customerTypes'
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'CustomerDetail'>
-type CustomerRecord = Omit<CustomerDetails, 'jobs'>
+type CustomerRecord = Omit<CustomerDetails, 'jobs' | 'invoices' | 'outstandingCents'>
 type Field = 'name' | 'phone' | 'email' | 'address' | 'suburb' | 'state' | 'postcode' | 'notes'
 type CustomerChanges = Partial<Pick<CustomerRecord, Field>>
 
+function contact(url: string) {
+  Linking.openURL(url).catch(() =>
+    Alert.alert('Could not open this link', 'Check the contact details or try another app.'),
+  )
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 const FIELDS: Array<{ field: Field; label: string; input?: Partial<TextFieldProps> }> = [
-  { field: 'name', label: 'Name' },
-  { field: 'phone', label: 'Phone', input: { keyboardType: 'phone-pad', maxLength: 20 } },
-  { field: 'email', label: 'Email', input: { keyboardType: 'email-address', autoCapitalize: 'none', maxLength: 255 } },
-  { field: 'address', label: 'Street address' },
-  { field: 'suburb', label: 'Suburb' },
-  { field: 'state', label: 'State', input: { autoCapitalize: 'characters', maxLength: 3 } },
-  { field: 'postcode', label: 'Postcode', input: { keyboardType: 'number-pad', maxLength: 4 } },
-  { field: 'notes', label: 'Notes', input: { multiline: true, numberOfLines: 3 } },
+  { field: 'name', label: 'Name', input: { autoCapitalize: 'words', placeholder: 'e.g. Sarah Jenkins' } },
+  {
+    field: 'phone',
+    label: 'Phone',
+    input: { keyboardType: 'phone-pad', maxLength: 20, placeholder: 'e.g. 0412 345 678' },
+  },
+  {
+    field: 'email',
+    label: 'Email',
+    input: {
+      keyboardType: 'email-address',
+      autoCapitalize: 'none',
+      maxLength: 255,
+      placeholder: 'e.g. sarah@example.com.au',
+    },
+  },
+  { field: 'address', label: 'Street address', input: { autoCapitalize: 'words', placeholder: 'e.g. 12 Queen St' } },
+  { field: 'suburb', label: 'Suburb', input: { autoCapitalize: 'words', placeholder: 'e.g. Brisbane City' } },
+  { field: 'state', label: 'State', input: { autoCapitalize: 'characters', maxLength: 3, placeholder: 'e.g. QLD' } },
+  {
+    field: 'postcode',
+    label: 'Postcode',
+    input: { keyboardType: 'number-pad', maxLength: 4, placeholder: 'e.g. 4000' },
+  },
+  {
+    field: 'notes',
+    label: 'Notes',
+    input: { multiline: true, numberOfLines: 3, placeholder: 'e.g. Side gate code 1234, dog in backyard' },
+  },
 ]
 
-function CustomerForm({ customer, saving, error, onSave, onCancel }: {
+function formatAddress(customer: Pick<CustomerDetails, 'address' | 'suburb' | 'state' | 'postcode'>): string {
+  const locality = [customer.suburb, customer.state, customer.postcode].filter(Boolean).join(' ')
+  return [customer.address, locality].filter(Boolean).join(', ')
+}
+
+function CustomerForm({
+  scrollForm,
+  submitRef,
+  customer,
+  saving,
+  onSave,
+  onCancel,
+}: {
+  scrollForm: ReturnType<typeof useJobFormScroll>
+  submitRef: React.Ref<() => void>
   customer?: CustomerRecord
   saving: boolean
-  error?: string
   onSave: (changes: CustomerChanges) => void
   onCancel: () => void
 }) {
   const styles = useStyles()
+  const rows = useRef<Partial<Record<Field, View | null>>>({})
+  const inputs = useRef<Partial<Record<Field, TextInput | null>>>({})
   const [draft, setDraft] = useState<Partial<Record<Field, string>>>({})
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<Field, string>>>({})
   const name = (draft.name ?? customer?.name ?? '').trim()
   const phone = (draft.phone ?? customer?.phone ?? '').trim()
+  const email = (draft.email ?? customer?.email ?? '').trim()
 
+  useImperativeHandle(submitRef, () => submit)
   function submit() {
+    const nextErrors: Partial<Record<Field, string>> = {}
+    if (!name) nextErrors.name = 'Enter the customer’s name.'
+    if (phone.replace(/\D/g, '').length < 8) nextErrors.phone = 'Enter a valid phone number.'
+    if (email && !EMAIL_RE.test(email)) nextErrors.email = 'Enter a valid email address.'
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors)
+      inputs.current[Object.keys(nextErrors)[0] as Field]?.focus()
+      return
+    }
+    setFieldErrors({})
+
     if (!customer) {
-      onSave({ ...draft, name, phone })
+      onSave({ ...draft, name, phone, ...(draft.email !== undefined ? { email: email || null } : {}) })
       return
     }
 
@@ -61,35 +144,82 @@ function CustomerForm({ customer, saving, error, onSave, onCancel }: {
   }
 
   return (
-    <View style={styles.form}>
-      {FIELDS.map(({ field, label, input }) => (
-        <TextField
-          key={field}
-          label={field === 'name' || field === 'phone' ? `${label} (required)` : label}
-          value={draft[field] ?? customer?.[field] ?? ''}
-          onChangeText={(value) => setDraft((previous) => ({ ...previous, [field]: value }))}
-          editable={!saving}
-          {...input}
-        />
+    <View ref={scrollForm.content} collapsable={false} style={styles.form}>
+      {[
+        { title: 'Contact', fields: FIELDS.slice(0, 3) },
+        { title: 'Service address', fields: FIELDS.slice(3, 7) },
+        { title: 'Notes', fields: FIELDS.slice(7) },
+      ].map(({ title, fields }) => (
+        <View key={title} style={styles.formGroup}>
+          {title !== 'Notes' && (
+            <AppText variant="headline" accessibilityRole="header">
+              {title}
+            </AppText>
+          )}
+          {fields.map(({ field, label, input }) => (
+            <View
+              key={field}
+              ref={(row) => {
+                rows.current[field] = row
+              }}
+              collapsable={false}
+            >
+              <TextField
+                onFocus={() => scrollForm.reveal(rows.current[field] ?? null)}
+                ref={(inputRef) => {
+                  inputs.current[field] = inputRef
+                }}
+                returnKeyType={field === 'notes' ? 'default' : 'next'}
+                submitBehavior={field === 'notes' ? 'newline' : 'submit'}
+                onSubmitEditing={() => {
+                  const next = FIELDS[FIELDS.findIndex((f) => f.field === field) + 1]
+                  if (next) inputs.current[next.field]?.focus()
+                }}
+                label={field === 'name' || field === 'phone' ? `${label} (required)` : label}
+                value={draft[field] ?? customer?.[field] ?? ''}
+                error={fieldErrors[field]}
+                onChangeText={(value) => {
+                  setDraft((previous) => ({ ...previous, [field]: value }))
+                  if (fieldErrors[field]) setFieldErrors((prev) => ({ ...prev, [field]: undefined }))
+                }}
+                editable={!saving}
+                {...input}
+              />
+            </View>
+          ))}
+        </View>
       ))}
-      {error ? <AppText variant="label" tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</AppText> : null}
-      <Button label="Save customer" loading={saving} disabled={!name || !phone} onPress={submit} />
-      <Button label="Cancel" variant="text" disabled={saving} onPress={onCancel} fullWidth />
+      <View style={styles.formActions}>
+        <Button label="Cancel" variant="text" wrapLabel disabled={saving} onPress={onCancel} fullWidth />
+      </View>
     </View>
   )
 }
 
-export function CustomerDetailScreen({ navigation, route }: Props) {
+export function CustomerDetailScreen(props: Props) {
+  const profileId = useAuthStore((s) => s.profileContext?.activeProfile?.id)
+  return <CustomerContent key={profileId} {...props} profileId={profileId} />
+}
+
+function CustomerContent({ navigation, route, profileId }: Props & { profileId?: string }) {
+  const { scheme } = useTheme()
+  const { width, fontScale } = useWindowDimensions()
+  const tone = scheme === 'dark' ? 'default' : 'onInverse'
+  const submitting = useRef(false)
+  const scrollForm = useJobFormScroll()
+  const submitForm = useRef<() => void>(null)
   const styles = useStyles()
   const customerId = route.params?.customerId
   const tradieId = useAuthStore((state) => state.tradieId)
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
-  const detailKey = customerKeys.detail(tradieId, customerId)
+  const detailKey = customerKeys.detail(tradieId, customerId, profileId)
   const detail = useQuery({
     queryKey: detailKey,
     queryFn: async ({ signal }) => {
       const response = await api.get<unknown, { data: CustomerDetails }>(`/customers/${customerId}`, { signal })
+      if (response.data?.id !== customerId || !Array.isArray(response.data?.jobs))
+        throw new Error('Could not load customer.')
       return response.data
     },
     enabled: !!customerId,
@@ -101,21 +231,29 @@ export function CustomerDetailScreen({ navigation, route }: Props) {
       const response = customerId
         ? await api.patch<unknown, { data: CustomerRecord }>(`/customers/${customerId}`, changes)
         : await api.post<unknown, { data: CustomerRecord }>('/customers', changes)
+      if (!response.data?.id || (customerId && response.data.id !== customerId))
+        throw new Error('Could not confirm the saved customer.')
       return response.data
+    },
+    onSettled: () => {
+      submitting.current = false
     },
     onSuccess: async (saved) => {
       if (customerId) await queryClient.cancelQueries({ queryKey: detailKey, exact: true })
-      queryClient.setQueryData<CustomerDetails>(customerKeys.detail(tradieId, saved.id), (previous) => ({
+      queryClient.setQueryData<CustomerDetails>(customerKeys.detail(tradieId, saved.id, profileId), (previous) => ({
         ...saved,
         jobs: previous?.jobs ?? [],
+        invoices: previous?.invoices ?? [],
+        outstandingCents: previous?.outstandingCents,
       }))
-      queryClient.invalidateQueries({ queryKey: customerKeys.lists(tradieId) })
+      queryClient.invalidateQueries({ queryKey: customerKeys.lists(tradieId, profileId) })
     },
   })
 
   const customer = detail.data
   const isNew = !customerId
   const back = () => {
+    if (submitting.current) return
     if (editing) {
       if (!save.isPending) {
         save.reset()
@@ -127,63 +265,304 @@ export function CustomerDetailScreen({ navigation, route }: Props) {
   }
 
   const showForm = isNew || editing
+  const scrollHeader = useScrollHeader()
+  const fullAddress = customer ? formatAddress(customer) : ''
+  const mapsUrl = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(fullAddress)
+  const customerInvoices = customer?.invoices ?? []
+  const outstandingCents = customer?.outstandingCents
+
+  const startNewJobForCustomer = () => {
+    if (!customer) return
+    ;(navigation as any).navigate('Jobs', {
+      screen: 'NewJob',
+      initial: false,
+      params: {
+        customer: {
+          id: customer.id,
+          name: customer.name,
+          phone: customer.phone,
+          address: fullAddress || undefined,
+        },
+      },
+    })
+  }
 
   return (
-    <KeyboardAvoidingView style={styles.root} enabled={showForm} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView
+      style={styles.root}
+      enabled={showForm}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
       <Screen
+        scrollRef={scrollForm.scroll}
         key={showForm ? 'form' : 'details'}
         scroll
-        contentStyle={styles.content}
+        onScroll={scrollHeader.onScroll}
+        scrollEventThrottle={scrollHeader.scrollEventThrottle}
+        contentStyle={[styles.content, width < 360 && styles.narrow]}
         header={
           <NavHeader
             title={isNew ? 'Add customer' : editing ? 'Edit customer' : 'Customer details'}
             leadingLabel={editing ? 'Cancel editing' : 'Back to Customers'}
+            divider="onScroll"
+            scrolled={scrollHeader.scrolled}
             onLeadingPress={back}
             actionLabel={customer && !editing ? 'Edit' : undefined}
+            actionDisabled={save.isPending}
             onActionPress={() => setEditing(true)}
           />
+        }
+        footer={
+          showForm ? (
+            <ScreenFooter divider>
+              <View style={width < 360 ? styles.wideAction : undefined}>
+                {save.isError && (
+                  <AppText variant="label" tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">
+                    {save.error?.message || 'Could not save customer. Try again.'}
+                  </AppText>
+                )}
+                <Button
+                  label="Save customer"
+                  size="md"
+                  wrapLabel
+                  loading={save.isPending}
+                  disabled={save.isPending}
+                  onPress={() => submitForm.current?.()}
+                />
+              </View>
+            </ScreenFooter>
+          ) : customer ? (
+            <ScreenFooter divider>
+              <View style={width < 360 ? styles.wideAction : undefined}>
+                <Button
+                  label="New job for customer"
+                  icon="plus"
+                  size="md"
+                  wrapLabel
+                  accessibilityLabel={`Create new job for ${customer.name}`}
+                  onPress={startNewJobForCustomer}
+                />
+              </View>
+            </ScreenFooter>
+          ) : <HomeIndicatorSpace />
         }
       >
         {showForm ? (
           <CustomerForm
+            scrollForm={scrollForm}
+            submitRef={submitForm}
             customer={customer}
             saving={save.isPending}
-            error={save.error?.message}
             onCancel={back}
-            onSave={(changes) => save.mutate(changes, {
-              onSuccess: (saved) => {
-                if (isNew) navigation.replace('CustomerDetail', { customerId: saved.id })
-                else setEditing(false)
-              },
-            })}
+            onSave={(changes) => {
+              if (submitting.current) return
+              submitting.current = true
+              save.mutate(changes, {
+                onSuccess: (saved) => {
+                  if (isNew) navigation.replace('CustomerDetail', { customerId: saved.id })
+                  else setEditing(false)
+                },
+              })
+            }}
           />
         ) : customer ? (
           <>
-            <ListRow title={customer.name} leading={<Avatar name={customer.name} size={52} tone="strong" />} emphasis divider={false} />
-            <SectionLabel label="Contact" />
-            <FieldRow label="Phone" value={customer.phone} />
-            <FieldRow label="Email" value={customer.email ?? undefined} placeholder="No email" />
-            <FieldRow
-              label="Address"
-              value={[customer.address, [customer.suburb, customer.state, customer.postcode].filter(Boolean).join(' ')].filter(Boolean).join('\n')}
-              placeholder="No address"
-            />
-            <FieldRow label="Notes" value={customer.notes ?? undefined} placeholder="No notes" />
-            <SectionLabel label="Job history" style={styles.section} />
-            <KeyValue label="Total paid" value={formatAUD(customer.totalSpentCents)} strong />
-            {customer.jobs.length ? customer.jobs.map((job) => (
-              <ListRow
-                key={job.id}
-                title={job.title}
-                subtitle={formatAEST(new Date(job.completedAt ?? job.scheduledAt ?? job.createdAt), 'd MMM yyyy')}
-                value={job.status.toLowerCase().replace(/_/g, ' ')}
-                valueTone="muted"
+            {detail.isError && (
+              <Banner
+                tone="warning"
+                title="Showing saved details. They may be out of date."
+                message="Tap to retry"
+                onPress={() => detail.refetch()}
               />
-            )) : <EmptyState title="No jobs yet" />}
+            )}
+            <View style={styles.hero}>
+              <View style={styles.person}>
+                <Avatar name={customer.name} size={52} />
+                <View style={styles.heroText}>
+                  <AppText variant="heading" tone={tone} accessibilityRole="header">
+                    {customer.name}
+                  </AppText>
+                  <AppText variant="body" tone={tone}>
+                    {customer.phone}
+                  </AppText>
+                </View>
+              </View>
+              <InvoiceShortcuts
+                actions={[
+                  {
+                    label: 'Call',
+                    icon: 'phone',
+                    accessibilityLabel: `Call ${customer.name}`,
+                    disabled: !customer.phone,
+                    onPress: () => contact('tel:' + customer.phone),
+                  },
+                  {
+                    label: 'Message',
+                    icon: 'message',
+                    accessibilityLabel: `Message ${customer.name}`,
+                    disabled: !customer.phone,
+                    onPress: () => contact('sms:' + customer.phone),
+                  },
+                  ...(fullAddress
+                    ? [
+                        {
+                          label: 'Maps',
+                          icon: 'navigate' as const,
+                          accessibilityLabel: `Navigate to ${customer.name}`,
+                          onPress: () => contact(mapsUrl),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </View>
+            <View style={styles.sectionCard}>
+              <ListRow
+                title="Email"
+                subtitle={customer.email || 'No email'}
+                chevron={!!customer.email}
+                onPress={customer.email ? () => contact('mailto:' + customer.email) : undefined}
+              />
+              <ListRow
+                title="Address"
+                subtitle={fullAddress || 'No address'}
+                chevron={!!fullAddress}
+                divider={!!customer.notes}
+                onPress={fullAddress ? () => contact(mapsUrl) : undefined}
+              />
+              {customer.notes ? <ListRow title="Notes" subtitle={customer.notes} divider={false} /> : null}
+            </View>
+
+            <View style={styles.stats}>
+              {[
+                {
+                  label: 'Total paid',
+                  value: customer.totalSpentCents == null ? '—' : formatAUD(customer.totalSpentCents),
+                },
+                { label: 'Outstanding', value: outstandingCents == null ? '—' : formatAUD(outstandingCents) },
+                { label: 'Jobs', value: String(customer.jobs.length) },
+              ].map(({ label, value }) => (
+                <View key={label} accessible style={styles.stat}>
+                  <AppText variant="caption" tone="muted">
+                    {label}
+                  </AppText>
+                  <AppText variant="navTitle">{value}</AppText>
+                </View>
+              ))}
+            </View>
+
+            {/* Invoices History */}
+            {customerInvoices.length > 0 ? (
+              <View style={styles.section}>
+                <SectionLabel
+                  label="Invoices"
+                  meta={`${customerInvoices.length} ${customerInvoices.length === 1 ? 'invoice' : 'invoices'}`}
+                />
+                <View style={styles.sectionCard}>
+                  {customerInvoices.map((inv, idx) => {
+                    const invStatus = invoiceStatusDisplay(inv)
+                    const date = formatAEST(new Date(inv.createdAt), 'd MMM yyyy')
+                    const amount = formatAUD(inv.totalCents)
+                    const stacked = width / fontScale < 370 || amount.length > 10
+                    return (
+                      <ListRow
+                        key={inv.id}
+                        title={inv.invoiceNumber}
+                        accessibilityLabel={[inv.invoiceNumber, date, amount, invStatus.label].join(', ')}
+                        subtitle={stacked ? [date, amount, invStatus.label].join(' · ') : date}
+                        chevron
+                        divider={idx < customerInvoices.length - 1}
+                        trailing={
+                          stacked ? undefined : (
+                            <View style={styles.invoiceTrailing}>
+                              <AppText variant="bodyStrong" tabular>
+                                {formatAUD(inv.totalCents)}
+                              </AppText>
+                              <StatusText label={invStatus.label} tone={invStatus.tone} size="sm" />
+                            </View>
+                          )
+                        }
+                        onPress={() =>
+                          (navigation as any).navigate('Invoices', {
+                            screen: 'InvoiceDetail',
+                            initial: false,
+                            params: {
+                              invoice: {
+                                ...inv,
+                                customerId: customer.id,
+                                customerName: customer.name,
+                                customerPhone: customer.phone,
+                                customerEmail: customer.email,
+                              },
+                            },
+                          })
+                        }
+                      />
+                    )
+                  })}
+                </View>
+              </View>
+            ) : null}
+
+            {/* Job History */}
+            <View style={styles.section}>
+              <SectionLabel
+                label="Job history"
+                meta={
+                  customer.jobs.length > 0
+                    ? `${customer.jobs.length} ${customer.jobs.length === 1 ? 'job' : 'jobs'}`
+                    : undefined
+                }
+              />
+              {customer.jobs.length > 0 ? (
+                <View style={styles.sectionCard}>
+                  {customer.jobs.map((job, idx) => {
+                    const jobStatus = jobStatusDisplay(job.status)
+                    return (
+                      <ListRow
+                        key={job.id}
+                        title={job.title}
+                        subtitle={`${formatAEST(
+                          new Date(job.completedAt ?? job.scheduledAt ?? job.createdAt),
+                          'd MMM yyyy',
+                        )} · ${jobStatus.label}`}
+                        trailing={<StatusDot tone={jobStatus.tone} />}
+                        chevron
+                        divider={idx < customer.jobs.length - 1}
+                        onPress={() =>
+                          (navigation as any).navigate('Jobs', {
+                            screen: 'JobDetail',
+                            initial: false,
+                            params: { jobId: job.id },
+                          })
+                        }
+                      />
+                    )
+                  })}
+                </View>
+              ) : (
+                <EmptyState
+                  icon="briefcase"
+                  title="No jobs yet"
+                  message="Book a job for this customer to start tracking work and invoices."
+                />
+              )}
+            </View>
           </>
         ) : detail.isError ? (
-          <EmptyState title="Could not load customer" actionLabel="Try again" onActionPress={() => detail.refetch()} />
-        ) : <EmptyState title="Loading customer…" />}
+          <EmptyState
+            icon="alert"
+            title="Could not load customer"
+            message="Check your connection and try again."
+            actionLabel="Try again"
+            onActionPress={() => detail.refetch()}
+          />
+        ) : (
+          <View style={styles.skeletonWrap}>
+            <SkeletonCard variant="detail" accessibilityLabel="Loading customer" />
+            <SkeletonList rows={4} trailing={false} accessibilityLabel="Loading customer history" />
+          </View>
+        )}
       </Screen>
     </KeyboardAvoidingView>
   )
@@ -191,7 +570,34 @@ export function CustomerDetailScreen({ navigation, route }: Props) {
 
 const useStyles = makeStyles((t) => ({
   root: { flex: 1, backgroundColor: t.colors.bg },
-  content: { paddingVertical: t.space.sm },
+  content: { gap: t.space.m, paddingVertical: t.space.m, paddingBottom: t.space.xl },
+  wideAction: { marginHorizontal: -t.space.s },
+  narrow: { paddingHorizontal: t.space.m },
+  hero: { padding: t.space.m, borderRadius: t.radius.card, gap: t.space.m, backgroundColor: t.colors.surface },
+  person: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.space.sm,
+    backgroundColor: t.scheme === 'dark' ? t.colors.surface : t.colors.inverse,
+    padding: t.space.m,
+    marginHorizontal: -t.space.m,
+    marginTop: -t.space.m,
+    borderTopLeftRadius: t.radius.card,
+    borderTopRightRadius: t.radius.card,
+  },
+  heroText: { flex: 1, gap: 2 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm },
+  stat: { flexGrow: 1, gap: t.space.xs },
+  section: { gap: t.space.xs },
+  sectionCard: {
+    paddingHorizontal: t.space.m,
+    paddingVertical: t.space.xs,
+    backgroundColor: t.colors.surface,
+    borderRadius: t.radius.card,
+  },
+  formGroup: { gap: t.space.sm, backgroundColor: t.colors.surface, borderRadius: t.radius.card, padding: t.space.m },
+  invoiceTrailing: { alignItems: 'flex-end', gap: 2 },
   form: { gap: t.space.m },
-  section: { marginTop: t.space.m },
+  formActions: { gap: t.space.xs, marginTop: t.space.s },
+  skeletonWrap: { gap: t.space.ml },
 }))

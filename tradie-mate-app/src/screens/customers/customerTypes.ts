@@ -1,3 +1,5 @@
+import type { InvoiceSummary } from '../invoices/InvoiceDetailScreen'
+
 export interface Customer {
   id: string
   name: string
@@ -15,6 +17,7 @@ export interface CustomerDetails extends Customer {
   address: string | null
   postcode: string | null
   notes: string | null
+  outstandingCents?: number
   jobs: Array<{
     id: string
     title: string
@@ -23,9 +26,11 @@ export interface CustomerDetails extends Customer {
     completedAt: string | null
     createdAt: string
   }>
+  invoices?: InvoiceSummary[]
 }
 
 export const customerKeys = {
-  lists: (tradieId: string | null) => ['customers', tradieId, 'list'] as const,
-  detail: (tradieId: string | null, customerId?: string) => ['customers', tradieId, 'detail', customerId] as const,
+  lists: (tradieId: string | null, profileId?: string) => ['customers', tradieId, profileId, 'list'] as const,
+  detail: (tradieId: string | null, customerId?: string, profileId?: string) =>
+    ['customers', tradieId, profileId, 'detail', customerId] as const,
 }

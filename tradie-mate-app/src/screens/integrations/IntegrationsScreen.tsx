@@ -1,38 +1,66 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import { Alert, Linking, RefreshControl, View } from 'react-native'
 import {
-  View,
-  ScrollView,
-  ActivityIndicator,
-  Alert,
-  Linking,
-} from 'react-native'
-import { AppText, Button, StatusText, makeStyles, useTheme, NavHeader } from '@tradiemate/ui-native'
+  AppText,
+  Banner,
+  Button,
+  Card,
+  Icon,
+  KeyValue,
+  NavHeader,
+  Screen,
+  SectionLabel,
+  SkeletonCard,
+  StatusText,
+  makeStyles,
+  useScrollHeader,
+  useTheme,
+} from '@tradiemate/ui-native'
 import { useEntitlements } from '../../hooks/useEntitlements'
 import api from '../../services/apiService'
 import { trackEvent } from '../../services/analytics'
+
+interface XeroStatus {
+  isConnected?: boolean
+  tenantName?: string
+  lastSyncAt?: string
+}
 
 export function IntegrationsScreen({ navigation }: any) {
   const { getEntitlement } = useEntitlements()
   const { colors } = useTheme()
   const styles = useStyles()
+  const scrollHeader = useScrollHeader()
+
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [connecting, setConnecting] = useState(false)
-  const [status, setStatus] = useState<any>(null)
+  const [disconnecting, setDisconnecting] = useState(false)
+  const [loadError, setLoadError] = useState(false)
+  const [status, setStatus] = useState<XeroStatus | null>(null)
 
   const xeroEnabled = getEntitlement('xeroSyncEnabled')
 
   const loadStatus = useCallback(async () => {
+    setLoadError(false)
     try {
-      const res = await api.get('/integrations/xero/status') as any
+      const res = (await api.get('/integrations/xero/status')) as any
       setStatus(res?.data ?? null)
     } catch {
       setStatus(null)
+      setLoadError(true)
     } finally {
       setLoading(false)
+      setRefreshing(false)
     }
   }, [])
 
   useEffect(() => {
+    loadStatus()
+  }, [loadStatus])
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true)
     loadStatus()
   }, [loadStatus])
 
@@ -43,7 +71,7 @@ export function IntegrationsScreen({ navigation }: any) {
     }
     setConnecting(true)
     try {
-      const res = await api.get('/integrations/xero/connect') as any
+      const res = (await api.get('/integrations/xero/connect')) as any
       const url = res?.data?.authUrl
       if (url) {
         trackEvent('xero_connect_started')
@@ -56,73 +84,199 @@ export function IntegrationsScreen({ navigation }: any) {
     }
   }
 
-  const disconnectXero = async () => {
-    await api.delete('/integrations/xero')
-    await loadStatus()
-    trackEvent('xero_disconnected')
+  const performDisconnect = async () => {
+    setDisconnecting(true)
+    try {
+      await api.delete('/integrations/xero')
+      await loadStatus()
+      trackEvent('xero_disconnected')
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to disconnect Xero')
+    } finally {
+      setDisconnecting(false)
+    }
+  }
+
+  const disconnectXero = () => {
+    Alert.alert(
+      'Disconnect Xero?',
+      'New invoices and contacts will stop syncing to Xero until you reconnect.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Disconnect',
+          style: 'destructive',
+          onPress: () => {
+            performDisconnect()
+          },
+        },
+      ],
+    )
   }
 
   const header = (
     <NavHeader
       title="Integrations"
-      onLeadingPress={() => navigation.goBack()}
+      divider="onScroll"
+      scrolled={scrollHeader.scrolled}
+      onLeadingPress={() => navigation?.goBack?.()}
     />
   )
 
   if (loading) {
     return (
-      <View style={styles.container}>
-        {header}
-        <View style={styles.centered}>
-          <ActivityIndicator color={colors.accent} />
+      <Screen scroll={false} header={header}>
+        <View style={styles.skeletonWrap}>
+          <SkeletonCard variant="detail" accessibilityLabel="Loading integrations" />
         </View>
-      </View>
+      </Screen>
     )
   }
 
+  const isConnected = Boolean(status?.isConnected)
+
   return (
-    <View style={styles.container}>
-      {header}
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.card}>
-          <View style={styles.row}>
-            <AppText variant="bodyStrong">Xero Accounting</AppText>
+    <Screen
+      scroll
+      onScroll={scrollHeader.onScroll}
+      scrollEventThrottle={scrollHeader.scrollEventThrottle}
+      contentStyle={styles.content}
+      header={header}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
+      }
+    >
+      <AppText variant="bodySm" tone="muted">
+        Connect your accounting software to keep invoices, customer details, and GST up to date automatically.
+      </AppText>
+
+      {loadError ? (
+        <Banner
+          tone="warning"
+          title="Couldn’t check Xero status"
+          message="Tap to try again or pull down to refresh."
+          trailingText="Retry"
+          onPress={loadStatus}
+        />
+      ) : null}
+
+      {!xeroEnabled && !isConnected ? (
+        <Banner
+          tone="neutral"
+          title="Available on Pro and Team plans"
+          message="Upgrade your plan to automatically sync invoices and GST with Xero."
+        />
+      ) : null}
+
+      <View style={styles.section}>
+        <SectionLabel label="Accounting" />
+        <Card tone="surface" padding="md" style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.titleRow}>
+              <View style={styles.iconWrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Icon name="link" size={20} color={colors.accentText} />
+              </View>
+              <View style={styles.titleBlock}>
+                <AppText variant="bodyStrong">Xero Accounting</AppText>
+                <AppText variant="caption" tone="muted">
+                  Invoices, contacts & GST
+                </AppText>
+              </View>
+            </View>
             <StatusText
-              label={status?.isConnected ? 'Connected' : 'Not connected'}
-              tone={status?.isConnected ? 'positive' : 'neutral'}
+              label={isConnected ? 'Connected' : 'Not connected'}
+              tone={isConnected ? 'positive' : 'neutral'}
             />
           </View>
-          {status?.tenantName && (
-            <AppText variant="caption" tone="muted" style={styles.meta}>Org: {status.tenantName}</AppText>
-          )}
-          {status?.lastSyncAt && (
-            <AppText variant="caption" tone="muted" style={styles.meta}>
-              Last sync: {new Date(status.lastSyncAt).toLocaleString('en-AU')}
+
+          {isConnected ? (
+            <View style={styles.details}>
+              {status?.tenantName ? (
+                <KeyValue
+                  label="Organisation"
+                  value={status.tenantName}
+                  divider={Boolean(status?.lastSyncAt)}
+                />
+              ) : null}
+              {status?.lastSyncAt ? (
+                <KeyValue
+                  label="Last synced"
+                  value={new Date(status.lastSyncAt).toLocaleString('en-AU')}
+                  divider={false}
+                />
+              ) : null}
+            </View>
+          ) : (
+            <AppText variant="bodySm" tone="muted">
+              Push sent and paid invoices straight to Xero so your bookkeeper and BAS stay reconciled.
             </AppText>
           )}
-          {status?.isConnected ? (
-            <Button label="Disconnect Xero" variant="secondary" onPress={disconnectXero} style={styles.btn} />
+
+          {isConnected ? (
+            <Button
+              label="Disconnect Xero"
+              variant="secondary"
+              onPress={disconnectXero}
+              loading={disconnecting}
+            />
           ) : (
-            <Button label="Connect Xero" onPress={connectXero} loading={connecting} style={styles.btn} />
+            <Button
+              label="Connect Xero"
+              variant="primary"
+              onPress={connectXero}
+              loading={connecting}
+            />
           )}
-        </View>
-      </ScrollView>
-    </View>
+        </Card>
+      </View>
+    </Screen>
   )
 }
 
 const useStyles = makeStyles((t) => ({
-  container: { flex: 1, backgroundColor: t.colors.bg },
-  content: { padding: t.space.ml },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: t.colors.bg },
-  card: {
-    backgroundColor: t.colors.surface,
-    borderRadius: t.radius.control,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-    padding: t.space.m,
+  skeletonWrap: {
+    paddingTop: t.space.m,
   },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  meta: { marginTop: t.space.s },
-  btn: { marginTop: t.space.m },
+  content: {
+    paddingTop: t.space.m,
+    paddingBottom: t.space.xxl,
+    gap: t.space.m,
+  },
+  section: {
+    gap: t.space.s,
+  },
+  card: {
+    gap: t.space.m,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: t.space.s,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.space.sm,
+    flex: 1,
+    minWidth: 0,
+  },
+  iconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: t.radius.control,
+    backgroundColor: t.colors.ctaTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  titleBlock: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  details: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.hairline,
+    paddingTop: t.space.xs,
+  },
 }))

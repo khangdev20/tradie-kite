@@ -11,9 +11,12 @@ import {
   ScreenFooter,
   SectionLabel,
   StatusText,
+  getThemeSchema,
+  makeStyles,
+  useScrollHeader,
 } from '@tradiemate/ui-native'
-import { makeStyles } from '@tradiemate/ui-native'
 import api from '../../services/apiService'
+import { useThemeStore } from '../../store/theme.store'
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'Settings'>
 
@@ -21,6 +24,9 @@ const VERSION = 'Version 1.0.0'
 
 export function SettingsScreen({ navigation }: Props) {
   const styles = useStyles()
+  const scrollHeader = useScrollHeader()
+  const themeId = useThemeStore((s) => s.themeId)
+  const activeThemeName = getThemeSchema(themeId).shortName
   // Unknown until the API answers: never show a status we have not read.
   const [xeroConnected, setXeroConnected] = useState<boolean>()
 
@@ -33,8 +39,17 @@ export function SettingsScreen({ navigation }: Props) {
   return (
     <Screen
       scroll
+      onScroll={scrollHeader.onScroll}
+      scrollEventThrottle={scrollHeader.scrollEventThrottle}
       contentStyle={styles.content}
-      header={<NavHeader title="Settings" onLeadingPress={navigation.goBack} />}
+      header={
+        <NavHeader
+          title="Settings"
+          divider="onScroll"
+          scrolled={scrollHeader.scrolled}
+          onLeadingPress={navigation.goBack}
+        />
+      }
       footer={
         <ScreenFooter>
           <View style={styles.legal}>
@@ -74,6 +89,15 @@ export function SettingsScreen({ navigation }: Props) {
             }
             chevron
             onPress={() => navigation.navigate('Integrations')}
+          />
+          <ListRow
+            title="Appearance"
+            value={activeThemeName}
+            valueTone="muted"
+            chevron
+            accessibilityLabel={`Appearance, ${activeThemeName}`}
+            accessibilityHint="Choose app colour theme and light or dark mode"
+            onPress={() => navigation.navigate('Appearance')}
           />
           <ListRow title="Offline sync" chevron divider={false} onPress={() => navigation.navigate('SyncHealth')} />
         </ListGroup>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, RefreshControl, View } from 'react-native'
+import { RefreshControl, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import type { ProfileStackParamList } from '../../app/navigation/types'
 import {
@@ -13,6 +13,8 @@ import {
   ProgressSegments,
   Screen,
   ScreenFooter,
+  SkeletonCard,
+  SkeletonList,
   StatusText,
   makeStyles,
   useTheme,
@@ -77,8 +79,9 @@ export function ReadinessScreen({ navigation }: Props) {
   if (loading) {
     return (
       <Screen scroll={false} header={header}>
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.accent} />
+        <View style={styles.skeletonWrap}>
+          <SkeletonCard variant="detail" accessibilityLabel="Loading readiness checklist" />
+          <SkeletonList rows={4} trailing={false} accessibilityLabel="Loading checklist items" />
         </View>
       </Screen>
     )
@@ -160,10 +163,9 @@ export function ReadinessScreen({ navigation }: Props) {
 }
 
 const useStyles = makeStyles((t) => ({
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+  skeletonWrap: {
+    paddingTop: t.space.m,
+    gap: t.space.ml,
   },
   content: {
     gap: t.space.m,

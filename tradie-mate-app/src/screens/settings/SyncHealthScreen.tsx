@@ -1,21 +1,24 @@
 import React from 'react'
-import {
-  View,
-  ScrollView,
-  Alert,
-} from 'react-native'
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
+import { View, Alert } from 'react-native'
 import {
   AppText,
   Button,
+  Card,
   EmptyState,
   Icon,
+  ListGroup,
+  ListRow,
   makeStyles,
-  useTheme,
   NavHeader,
+  Screen,
+  SectionLabel,
+  StatusDot,
+  useScrollHeader,
+  useTheme,
 } from '@tradiemate/ui-native'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import { useNetworkState } from '../../hooks/useNetworkState'
+import { formatQueueAction } from '../../utils/queueLabels'
 
 export function SyncHealthScreen({ navigation }: any) {
   const { queue, syncQueue, clearQueue } = useOfflineQueue()
@@ -29,121 +32,127 @@ export function SyncHealthScreen({ navigation }: any) {
       Alert.alert('Offline', 'Connect to the internet to sync queued changes.')
       return
     }
-
     const result = await syncQueue(true)
     if (result.success) {
-      Alert.alert('Sync complete', `${result.syncedCount} item(s) synced.`)
+      Alert.alert('Sync complete', `${result.syncedCount} change(s) uploaded.`)
     } else {
-      Alert.alert('Sync failed', 'Some items could not be synced. Try again shortly.')
+      Alert.alert('Sync failed', 'Some changes could not be uploaded. Try again shortly.')
     }
   }
 
   const handleClear = () => {
     Alert.alert(
-      'Clear queue?',
-      'This removes all unsynced local changes. Only do this if you are sure they are duplicates.',
+      'Discard unsent changes?',
+      `This permanently removes ${queue.length} unsent change${queue.length === 1 ? '' : 's'} from this phone. Only do this if you are sure they are duplicates.`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Clear', style: 'destructive', onPress: clearQueue },
-      ]
+        { text: 'Discard', style: 'destructive', onPress: clearQueue },
+      ],
     )
   }
 
+  const scrollHeader = useScrollHeader()
+
   return (
-    <View style={styles.container}>
-      <NavHeader title="Sync Health" onLeadingPress={() => navigation.goBack()} />
-
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.statusCard}>
-          {isConnected ? (
-            <MaterialCommunityIcons name="wifi" size={32} color={colors.positiveDot} />
-          ) : (
-            <Icon name="wifiOff" size={32} color={colors.warnDot} />
-          )}
-          <AppText variant="subtitle" style={styles.statusTitle}>
-            {isSyncing ? 'Syncing...' : isConnected ? 'Connected' : 'Offline'}
-          </AppText>
-          <AppText variant="body" tone="muted">
-            {queue.length} item{queue.length === 1 ? '' : 's'} waiting to sync
-          </AppText>
-        </View>
-
-        {queue.length === 0 ? (
-          <EmptyState
-            icon="sync"
-            title="All synced"
-            message="No pending offline changes. You're up to date."
+    <Screen
+      scroll
+      padded={false}
+      onScroll={scrollHeader.onScroll}
+      scrollEventThrottle={scrollHeader.scrollEventThrottle}
+      contentStyle={styles.content}
+      header={
+        <NavHeader
+          title="Offline & sync"
+          divider="onScroll"
+          scrolled={scrollHeader.scrolled}
+          onLeadingPress={() => navigation.goBack()}
+        />
+      }
+    >
+      <Card tone="fill" padding="lg" style={styles.statusCard}>
+        <View style={styles.statusIconWrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Icon
+            name={isConnected ? 'sync' : 'wifiOff'}
+            size={24}
+            color={isConnected ? colors.accentText : colors.warnText}
           />
-        ) : (
-          queue.map((item) => (
-            <View key={item.id} style={styles.queueItem}>
-              <Icon name="clock" size={20} color={colors.warnDot} />
-              <View style={styles.queueBody}>
-                <AppText variant="body" weight="500" style={styles.queueAction}>
-                  {item.action.replace(/_/g, ' ')}
-                </AppText>
-                <AppText variant="micro" tone="muted">
-                  {new Date(item.timestamp).toLocaleString()}
-                </AppText>
-              </View>
-            </View>
-          ))
+        </View>
+        <AppText variant="subtitle" style={styles.statusTitle}>
+          {isSyncing ? 'Uploading changes…' : isConnected ? 'Connected' : "You're offline"}
+        </AppText>
+        <AppText variant="bodySm" tone="muted" align="center">
+          {queue.length === 0
+            ? 'Everything on this phone is backed up.'
+            : `${queue.length} change${queue.length === 1 ? '' : 's'} saved on this phone — will upload automatically when you’re back in range.`}
+        </AppText>
+      </Card>
+
+      {queue.length === 0 ? (
+        <EmptyState
+          icon="sync"
+          title="All caught up"
+          message="No unsent changes waiting on this phone."
+        />
+      ) : (
+        <View style={styles.queueSection}>
+          <SectionLabel label="Waiting to upload" />
+          <ListGroup>
+            {queue.map((item, index) => {
+              const info = formatQueueAction(item.action)
+              return (
+                <ListRow
+                  key={item.id}
+                  leading={<StatusDot tone="warning" />}
+                  title={info.title}
+                  subtitle={`${info.subtitle} · ${new Date(item.timestamp).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}`}
+                  divider={index < queue.length - 1}
+                />
+              )
+            })}
+          </ListGroup>
+        </View>
+      )}
+
+      <View style={styles.actions}>
+        <Button
+          label={isSyncing ? 'Syncing…' : 'Sync now'}
+          onPress={handleSyncNow}
+          disabled={queue.length === 0 || isSyncing}
+        />
+        {queue.length > 0 && (
+          <Button label="Discard unsent changes" variant="text" onPress={handleClear} />
         )}
-
-        <View style={styles.actions}>
-          <Button
-            label={isSyncing ? 'Syncing...' : 'Sync Now'}
-            onPress={handleSyncNow}
-            disabled={queue.length === 0 || isSyncing}
-          />
-          {queue.length > 0 && (
-            <Button label="Clear queue" variant="text" onPress={handleClear} />
-          )}
-        </View>
-      </ScrollView>
-    </View>
+      </View>
+    </Screen>
   )
 }
 
 const useStyles = makeStyles((t) => ({
-  container: {
-    flex: 1,
-    backgroundColor: t.colors.bg,
-  },
   content: {
     padding: t.space.l,
     gap: t.space.m,
   },
   statusCard: {
-    backgroundColor: t.colors.surface,
-    borderRadius: t.radius.card,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-    padding: t.space.l,
     alignItems: 'center',
-    gap: t.space.sm,
+    gap: t.space.xs,
+  },
+  statusIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: t.colors.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: t.space.xs,
   },
   statusTitle: {
-    marginTop: t.space.xs,
+    marginTop: t.space.xxs,
   },
-  queueItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: t.colors.surface,
-    borderRadius: t.radius.card,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-    padding: t.space.m,
-    gap: t.space.m,
-  },
-  queueBody: {
-    flex: 1,
-  },
-  queueAction: {
-    textTransform: 'capitalize',
+  queueSection: {
+    gap: t.space.xs,
   },
   actions: {
-    marginTop: t.space.l,
-    gap: t.space.m,
+    marginTop: t.space.sm,
+    gap: t.space.sm,
   },
 }))

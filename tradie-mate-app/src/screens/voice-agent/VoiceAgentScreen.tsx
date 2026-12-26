@@ -1,22 +1,33 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import { Alert, KeyboardAvoidingView, Platform, View } from 'react-native'
 import {
-  View,
-  ScrollView,
-  TextInput,
-  Switch,
-  ActivityIndicator,
-  Alert,
-} from 'react-native'
-import { AppText, Button, makeStyles, useTheme, NavHeader } from '@tradiemate/ui-native'
+  AppText,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  NavHeader,
+  Screen,
+  ScreenFooter,
+  SectionLabel,
+  SkeletonCard,
+  SwitchRow,
+  TextField,
+  makeStyles,
+  useScrollHeader,
+} from '@tradiemate/ui-native'
 import { useEntitlements } from '../../hooks/useEntitlements'
+import { HomeIndicatorSpace } from '../../components/shared/HomeIndicatorSpace'
 import api from '../../services/apiService'
 import { trackEvent } from '../../services/analytics'
 
 export function VoiceAgentScreen({ navigation }: any) {
   const { getEntitlement } = useEntitlements()
-  const { colors } = useTheme()
   const styles = useStyles()
+  const scrollHeader = useScrollHeader()
+
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [saving, setSaving] = useState(false)
   const [isEnabled, setIsEnabled] = useState(false)
   const [callScript, setCallScript] = useState('')
@@ -25,14 +36,15 @@ export function VoiceAgentScreen({ navigation }: any) {
   const aiEnabled = getEntitlement('aiVoiceEnabled')
 
   const loadConfig = useCallback(async () => {
+    setLoadError(false)
     try {
-      const res = await api.get('/voice-agent/config') as any
+      const res = (await api.get('/voice-agent/config')) as any
       const cfg = res?.data
       setIsEnabled(cfg?.isEnabled ?? false)
       setCallScript(cfg?.callScript ?? '')
       setDisclosureText(cfg?.disclosureText ?? '')
     } catch {
-      Alert.alert('Error', 'Failed to load voice agent settings')
+      setLoadError(true)
     } finally {
       setLoading(false)
     }
@@ -62,83 +74,141 @@ export function VoiceAgentScreen({ navigation }: any) {
   const header = (
     <NavHeader
       title="AI Voice Agent"
-      onLeadingPress={() => navigation.goBack()}
+      divider="onScroll"
+      scrolled={scrollHeader.scrolled}
+      onLeadingPress={() => navigation?.goBack?.()}
     />
   )
 
   if (loading) {
     return (
-      <View style={styles.container}>
-        {header}
-        <View style={styles.centered}>
-          <ActivityIndicator color={colors.accent} />
+      <Screen scroll={false} header={header} footer={<HomeIndicatorSpace />}>
+        <View style={styles.skeletonWrap}>
+          <SkeletonCard variant="detail" accessibilityLabel="Loading voice agent settings" />
+          <SkeletonCard variant="detail" accessibilityLabel="Loading voice script fields" />
         </View>
-      </View>
+      </Screen>
     )
   }
 
   return (
-    <View style={styles.container}>
-      {header}
-      <ScrollView contentContainerStyle={styles.content}>
-        <AppText variant="body" tone="muted" style={styles.subtitle}>
-          Configure Vapi to answer calls when you are on the tools. ACMA disclosure is required.
-        </AppText>
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <Screen
+        scroll
+        onScroll={scrollHeader.onScroll}
+        scrollEventThrottle={scrollHeader.scrollEventThrottle}
+        contentStyle={styles.content}
+        header={header}
+        footer={
+          !loadError ? (
+            <ScreenFooter divider>
+              <Button
+                label="Save settings"
+                variant="primary"
+                size="lg"
+                onPress={save}
+                loading={saving}
+              />
+            </ScreenFooter>
+          ) : <HomeIndicatorSpace />
+        }
+      >
+        {loadError ? (
+          <View style={styles.emptyWrap}>
+            <EmptyState
+              icon="phone"
+              title="Couldn’t load voice settings"
+              message="Check your connection and try again."
+              actionLabel="Try again"
+              onActionPress={() => {
+                setLoading(true)
+                loadConfig()
+              }}
+            />
+          </View>
+        ) : (
+          <>
+            <AppText variant="bodySm" tone="muted">
+              Answer missed customer calls automatically while you’re on the tools and capture job requests straight into TradieKite.
+            </AppText>
 
-        <View style={styles.row}>
-          <AppText variant="bodyStrong">Enable voice agent</AppText>
-          <Switch
-            value={isEnabled}
-            onValueChange={setIsEnabled}
-            trackColor={{ true: colors.accent, false: colors.track }}
-            thumbColor={colors.knob}
-          />
-        </View>
+            {!aiEnabled ? (
+              <Banner
+                tone="neutral"
+                title="Team plan add-on"
+                message="You can draft your script here. Upgrade to the Team plan to activate live call answering."
+              />
+            ) : null}
 
-        <AppText variant="bodyStrong" style={styles.label}>Call script</AppText>
-        <TextInput
-          style={styles.input}
-          multiline
-          value={callScript}
-          onChangeText={setCallScript}
-          placeholder="Greeting and intake questions..."
-          placeholderTextColor={colors.textMuted}
-          accessibilityLabel="Call script"
-        />
+            <View style={styles.section}>
+              <SectionLabel label="Call handling" />
+              <Card tone="surface" padding="md">
+                <SwitchRow
+                  title="Enable voice agent"
+                  subtitle="Pick up unanswered calls with your script"
+                  value={isEnabled}
+                  onValueChange={setIsEnabled}
+                  divider={false}
+                />
+              </Card>
+            </View>
 
-        <AppText variant="bodyStrong" style={styles.label}>Recording disclosure (ACMA)</AppText>
-        <TextInput
-          style={styles.input}
-          multiline
-          value={disclosureText}
-          onChangeText={setDisclosureText}
-          placeholderTextColor={colors.textMuted}
-          accessibilityLabel="Recording disclosure (ACMA)"
-        />
+            <View style={styles.section}>
+              <SectionLabel label="Script & compliance" />
+              <Card tone="surface" padding="md" style={styles.fieldsCard}>
+                <TextField
+                  label="Call script"
+                  placeholder="Greeting and intake questions..."
+                  hint="Include your business name and what details to collect (suburb, job type, urgency)."
+                  multiline
+                  numberOfLines={4}
+                  value={callScript}
+                  onChangeText={setCallScript}
+                  accessibilityLabel="Call script"
+                />
 
-        <Button label="Save settings" onPress={save} loading={saving} style={styles.save} />
-      </ScrollView>
-    </View>
+                <TextField
+                  label="Recording disclosure (ACMA)"
+                  placeholder="Hi, this call may be recorded to help book your job..."
+                  hint="Required under Australian telecommunications rules before recording a caller."
+                  multiline
+                  numberOfLines={3}
+                  value={disclosureText}
+                  onChangeText={setDisclosureText}
+                  accessibilityLabel="Recording disclosure (ACMA)"
+                />
+              </Card>
+            </View>
+          </>
+        )}
+      </Screen>
+    </KeyboardAvoidingView>
   )
 }
 
 const useStyles = makeStyles((t) => ({
-  container: { flex: 1, backgroundColor: t.colors.bg },
-  content: { padding: t.space.ml },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: t.colors.bg },
-  subtitle: { marginVertical: t.space.sm },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: t.space.sm },
-  label: { marginTop: t.space.sm, marginBottom: t.space.s },
-  input: {
-    backgroundColor: t.colors.surface,
-    borderRadius: t.radius.control,
-    borderWidth: 1,
-    borderColor: t.colors.hairlineStrong,
-    padding: t.space.sm,
-    minHeight: 80,
-    textAlignVertical: 'top',
-    color: t.colors.text,
-    fontSize: 16,
+  flex: {
+    flex: 1,
   },
-  save: { marginTop: t.space.m },
+  skeletonWrap: {
+    paddingTop: t.space.m,
+    gap: t.space.m,
+  },
+  content: {
+    paddingTop: t.space.m,
+    paddingBottom: t.space.xxl,
+    gap: t.space.m,
+  },
+  emptyWrap: {
+    paddingTop: t.space.xl,
+  },
+  section: {
+    gap: t.space.s,
+  },
+  fieldsCard: {
+    gap: t.space.m,
+  },
 }))

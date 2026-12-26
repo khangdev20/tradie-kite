@@ -1,11 +1,16 @@
 // ADR-0057 — Settings and Payout setup re-synced to their boards.
 import React from 'react'
-import { Linking } from 'react-native'
+import { Linking, useWindowDimensions } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { ScreenFooter, SectionLabel, StatusText, ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
 import { SettingsScreen } from '../../src/screens/settings/SettingsScreen'
 import { PayoutSetupScreen } from '../../src/screens/profile/PayoutSetupScreen'
+
+let mockRole = 'owner'
+jest.mock('../../src/hooks/useActiveRole', () => ({ useActiveRole: () => mockRole }))
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ default: jest.fn() }))
 
 type Renderer = ReactTestRenderer.ReactTestRenderer
 
@@ -39,6 +44,7 @@ const row = (r: Renderer, title: string) =>
   r.root.find((n) => typeof n.type !== 'string' && n.props.title === title && typeof n.props.onPress === 'function')
 
 beforeEach(() => {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 })
   jest.clearAllMocks()
 })
 
@@ -127,10 +133,30 @@ describe('Payout setup (board re-sync)', () => {
     open.mockRestore()
   })
 
-  it('has a Payouts section heading and a footer without a divider', async () => {
+  it('separates account and payout settings above one pinned action', async () => {
     serve({ '/onboarding/status': verified })
     const r = await render(<PayoutSetupScreen navigation={navigation as any} route={{} as any} />)
-    expect(r.root.findAllByType(SectionLabel).map((s) => s.props.label)).toEqual(['Payouts'])
-    expect(r.root.findByType(ScreenFooter).props.divider).toBeFalsy()
+    expect(r.root.findAllByType(SectionLabel).map((s) => s.props.label)).toEqual(['Account details', 'Payouts'])
+    expect(r.root.findByType(ScreenFooter).props.divider).toBe(true)
   })
+})
+
+it.each(['manager', 'tradie'])('blocks payout setup for a %s opening the route directly', async (role) => {
+  mockRole = role
+  try {
+    const r = await render(<PayoutSetupScreen navigation={navigation as any} route={{} as any} />)
+    expect(r.root.findAllByType(ScreenFooter)).toHaveLength(0)
+    expect(mockApi.get).not.toHaveBeenCalled()
+    expect(mockApi.post).not.toHaveBeenCalled()
+  } finally {
+    mockRole = 'owner'
+  }
+})
+
+it('keeps payout checks in the row subtitle at large text sizes', async () => {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 2 })
+  serve({ '/onboarding/status': { tradie: { abn_verified: true } } })
+  const r = await render(<PayoutSetupScreen navigation={navigation as any} route={{} as any} />)
+  expect(row(r, 'Business details').props.subtitle).toBe('ABN · Done')
+  expect(row(r, 'Business details').props.accessibilityLabel).toBe('Business details, ABN, Done')
 })

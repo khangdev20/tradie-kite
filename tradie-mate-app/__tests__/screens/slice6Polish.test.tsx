@@ -1,7 +1,8 @@
+import { ActivityFilters } from '../../src/components/shared/ActivityFilters'
 import React from 'react'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { I18nextProvider } from 'react-i18next'
-import { OtpInput, SegmentedControl, TapToPayStatus, ThemeProvider } from '@tradiemate/ui-native'
+import { OtpInput, SegmentedControl, ScreenFooter, ThemeProvider } from '@tradiemate/ui-native'
 import { createI18nInstance } from '../../src/i18n'
 import api from '../../src/services/apiService'
 import { DashboardScreen } from '../../src/screens/dashboard/DashboardScreen'
@@ -64,7 +65,13 @@ jest.mock('../../src/services/stripeTerminal', () => ({
 }))
 
 const mockApi = api as unknown as { get: jest.Mock; post: jest.Mock }
-const navigation: any = { navigate: jest.fn(), goBack: jest.fn(), popToTop: jest.fn(), canGoBack: () => true, addListener: jest.fn(() => () => {}) }
+const navigation: any = {
+  navigate: jest.fn(),
+  goBack: jest.fn(),
+  popToTop: jest.fn(),
+  canGoBack: () => true,
+  addListener: jest.fn(() => () => {}),
+}
 const live: Renderer[] = []
 const i18n = createI18nInstance()
 
@@ -121,18 +128,39 @@ describe('ADR-0051 Slice 6', () => {
     expect(hasText(r, 'Cash payment')).toBe(true)
   })
 
-  it('JobListScreen uses Jobs.dc.html layout: title "Jobs", Upcoming/Done/All SegmentedControl, and floating + Fab', async () => {
+  it('JobListScreen keeps New job beside the title and filters Upcoming, Done and All', async () => {
     mockApi.get.mockResolvedValue({
       success: true,
       data: {
         jobs: [
-          { id: 'j1', title: 'Blocked drain', address: '14 Cleveland St', customerName: 'Sarah K.', status: 'UPCOMING', scheduledAt: new Date().toISOString() },
-          { id: 'j2', title: 'Old tap fix', address: '9 Main St', customerName: 'Mark T.', status: 'COMPLETED', scheduledAt: new Date(Date.now() - 86400000).toISOString() },
+          {
+            id: 'j1',
+            title: 'Blocked drain',
+            address: '14 Cleveland St',
+            customerName: 'Sarah K.',
+            status: 'UPCOMING',
+            scheduledAt: new Date().toISOString(),
+          },
+          {
+            id: 'j2',
+            title: 'Old tap fix',
+            address: '9 Main St',
+            customerName: 'Mark T.',
+            status: 'COMPLETED',
+            scheduledAt: new Date(Date.now() - 86400000).toISOString(),
+          },
         ],
       },
     })
     const r = await render(<JobListScreen navigation={navigation} />)
     expect(texts(r)).toContain('Jobs')
+    const create = r.root.find(
+      (node) => node.props.accessibilityLabel === 'New job' && typeof node.props.onPress === 'function',
+    )
+    await act(async () => {
+      create.props.onPress()
+    })
+    expect(navigation.navigate).toHaveBeenCalledWith('NewJob')
     const seg = r.root.findByType(SegmentedControl)
     expect(seg.props.options.map((o: any) => o.label)).toEqual(['Upcoming', 'Done', 'All'])
     // Upcoming selected by default
@@ -146,36 +174,72 @@ describe('ADR-0051 Slice 6', () => {
     expect(hasText(r, 'Blocked drain')).toBe(false)
   })
 
-  it('InvoiceListScreen uses Invoices.dc.html layout: 2-col summary (To collect / Paid) and Unpaid/Paid/Drafts SegmentedControl', async () => {
+  it('Invoice list shows totals and switches between Unpaid, Paid and Drafts', async () => {
     mockApi.get.mockResolvedValue({
       success: true,
       data: {
         invoices: [
-          { id: 'i1', invoiceNumber: 'INV-0001', status: 'SENT', totalCents: 20000, jobId: null, createdAt: new Date().toISOString(), dueAt: null, paidAt: null },
-          { id: 'i2', invoiceNumber: 'INV-0002', status: 'PAID', totalCents: 50000, jobId: null, createdAt: new Date().toISOString(), dueAt: null, paidAt: new Date().toISOString() },
-          { id: 'i3', invoiceNumber: 'INV-0003', status: 'DRAFT', totalCents: 10000, jobId: null, createdAt: new Date().toISOString(), dueAt: null, paidAt: null },
+          {
+            id: 'i1',
+            invoiceNumber: 'INV-0001',
+            status: 'SENT',
+            totalCents: 20000,
+            jobId: null,
+            createdAt: new Date().toISOString(),
+            dueAt: null,
+            paidAt: null,
+          },
+          {
+            id: 'i2',
+            invoiceNumber: 'INV-0002',
+            status: 'PAID',
+            totalCents: 50000,
+            jobId: null,
+            createdAt: new Date().toISOString(),
+            dueAt: null,
+            paidAt: new Date().toISOString(),
+          },
+          {
+            id: 'i3',
+            invoiceNumber: 'INV-0003',
+            status: 'DRAFT',
+            totalCents: 10000,
+            jobId: null,
+            createdAt: new Date().toISOString(),
+            dueAt: null,
+            paidAt: null,
+          },
         ],
       },
     })
     const r = await render(<InvoiceListScreen navigation={navigation} />)
     expect(hasText(r, 'To collect')).toBe(true)
-    const seg = r.root.findByType(SegmentedControl)
-    expect(seg.props.options.map((o: any) => o.label)).toEqual(['Unpaid', 'Paid', 'Drafts'])
+    const seg = r.root.findByType(ActivityFilters)
+    expect(seg.props.fields[0].options.map((o: any) => o.label)).toEqual(['Unpaid', 'Paid', 'Drafts'])
     expect(hasText(r, 'INV-0001')).toBe(true)
     expect(hasText(r, 'INV-0002')).toBe(false)
 
     await act(async () => {
-      seg.props.onChange('paid')
+      seg.props.onApply({values:['paid'],period:{kind:'all'}})
     })
     expect(hasText(r, 'INV-0002')).toBe(true)
     expect(hasText(r, 'INV-0001')).toBe(false)
+    await act(async () => {
+      seg.props.onApply({values:['drafts'],period:{kind:'all'}})
+    })
+    expect(hasText(r, 'INV-0003')).toBe(true)
+    expect(hasText(r, 'Review')).toBe(true)
+    expect(hasText(r, 'INV-0002')).toBe(false)
+    expect(hasText(r, 'Collect')).toBe(false)
   })
 
-  it('PaymentScreen renders TapToPayStatus and CashPaid receipt breakdown on cash payment', async () => {
+  it('PaymentScreen renders a single pinned action and CashPaid receipt breakdown on cash payment', async () => {
     const r = await render(
       <PaymentScreen route={{ params: { invoiceId: 'i1', amountCents: 28600 } }} navigation={navigation} />,
     )
-    expect(r.root.findAllByType(TapToPayStatus).length).toBe(1)
+    const footer = r.root.findByType(ScreenFooter)
+    expect(footer.findAll((n) => String(n.type) === 'View' && n.props.accessibilityRole === 'button')).toHaveLength(1)
+    expect(footer.findAllByProps({ accessibilityLabel: 'Record cash payment' })).toHaveLength(0)
 
     const cashBtn = r.root.findAll(
       (n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === 'Record cash payment',
@@ -192,9 +256,7 @@ describe('ADR-0051 Slice 6', () => {
   })
 
   it('OTPScreen renders 6-box OtpInput and NavHeader back button', async () => {
-    const r = await render(
-      <OTPScreen route={{ params: { phone: '+61412345678' } }} navigation={navigation} />,
-    )
+    const r = await render(<OTPScreen route={{ params: { phone: '+61412345678' } }} navigation={navigation} />)
     expect(r.root.findAllByType(OtpInput).length).toBe(1)
     expect(r.root.findAll((n) => n.props.accessibilityLabel === 'Back').length).toBeGreaterThan(0)
   })

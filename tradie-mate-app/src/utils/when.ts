@@ -1,4 +1,4 @@
-import { addMinutes, format, isSameDay, addDays, startOfMinute } from 'date-fns'
+import { addDays, addMinutes, format, isSameDay, setHours, setMilliseconds, setMinutes, setSeconds, startOfMinute } from 'date-fns'
 
 /** The first :00 or :30 after `now` — a sensible default for a new job. */
 export function nextHalfHour(now: Date = new Date()): Date {
@@ -33,4 +33,53 @@ export function formatNextUp(date: Date, now: Date = new Date()): string {
   if (isSameDay(date, now)) return time
   if (isSameDay(date, addDays(now, 1))) return `Tomorrow ${time}`
   return `${format(date, 'EEE d MMM')} ${time}`
+}
+
+export interface QuickSchedulePreset {
+  id: string
+  label: string
+  date: Date
+}
+
+function atClock(day: Date, hours: number, minutes: number): Date {
+  return setMilliseconds(setSeconds(setMinutes(setHours(day, hours), minutes), 0), 0)
+}
+
+/** Returns 1-tap quick booking slots computed from `now` (never offering times already in the past). */
+export function buildQuickSchedulePresets(now: Date = new Date()): QuickSchedulePreset[] {
+  const next = nextHalfHour(now)
+  const inOneHour = startOfMinute(addMinutes(next, 60))
+  const tomorrow = addDays(now, 1)
+  const presets: QuickSchedulePreset[] = [
+    { id: 'next', label: 'Next slot', date: next },
+    { id: 'in1hr', label: 'In 1 hr', date: inOneHour },
+  ]
+  const today2pm = atClock(now, 14, 0)
+  if (today2pm.getTime() - now.getTime() >= 30 * 60 * 1000 && today2pm.getTime() !== next.getTime() && today2pm.getTime() !== inOneHour.getTime()) {
+    presets.push({ id: 'today2pm', label: 'Today 2pm', date: today2pm })
+  }
+  presets.push(
+    { id: 'tmrw8am', label: 'Tomorrow 8am', date: atClock(tomorrow, 8, 0) },
+    { id: 'tmrw9am', label: 'Tomorrow 9am', date: atClock(tomorrow, 9, 0) },
+  )
+  return presets
+}
+
+/** Updates only the calendar date portion of `current` to match `targetDay`, preserving clock time. */
+export function applyDayKeepingTime(current: Date, targetDay: Date): Date {
+  const next = new Date(targetDay)
+  next.setHours(current.getHours(), current.getMinutes(), 0, 0)
+  return next
+}
+
+/** Updates only the clock time of `current`, preserving the calendar date. */
+export function applyTimeKeepingDay(current: Date, hours: number, minutes: number): Date {
+  return atClock(current, hours, minutes)
+}
+
+/** "Ends 10:00 AM · 1 hr" for schedule preview rows. */
+export function formatJobWindow(start: Date, durationMin: number): string {
+  const safeMin = Number.isFinite(durationMin) && durationMin > 0 ? durationMin : 60
+  const end = addMinutes(start, safeMin)
+  return `Ends ${formatClock(end)} · ${formatDuration(safeMin)}`
 }

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Alert, Linking } from 'react-native'
+import { Alert, Linking, View } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { format } from 'date-fns'
 import { SegmentedControl, ThemeProvider } from '@tradiemate/ui-native'
@@ -237,6 +237,10 @@ describe('statuses are written as words', () => {
     serve({ '/jobs': { jobs: [job()] } })
     const r = await render(<JobListScreen navigation={navigation} />)
     expectWords(r, 'In progress')
+    // The test renderer accepts raw spaces that trigger LogBox on device.
+    for (const view of r.root.findAllByType(View)) {
+      expect(React.Children.toArray(view.props.children).filter(child => typeof child === 'string')).toEqual([])
+    }
   })
 
   it('Dashboard next job and later jobs', async () => {
@@ -281,7 +285,7 @@ describe('statuses are written as words', () => {
   it('Calendar day list', async () => {
     serve({ '/jobs': { jobs: [job()] } })
     const r = await render(<CalendarScreen navigation={navigation} />)
-    expectWords(r, 'In progress · 45 Bunnings Rd')
+    expectWords(r, 'In progress')
   })
 
   it('InvoiceList rows', async () => {

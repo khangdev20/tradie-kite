@@ -17,7 +17,7 @@ export function JobsNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="JobList" component={JobListScreen} />
-      <Stack.Screen name="JobDetail" component={JobDetailScreen} />
+      <Stack.Screen name="JobDetail" component={JobDetailScreen} getId={({ params }) => params.jobId} />
       <Stack.Screen name="NewJob" component={NewJobScreen} />
       <Stack.Screen name="QuickJob" component={QuickJobScreen} />
       <Stack.Screen name="Invoice" component={InvoiceScreen} />

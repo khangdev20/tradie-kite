@@ -2,7 +2,7 @@ import React from 'react'
 import { Share } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Fab, NavHeader, Pill, SearchField, StatusText, ThemeProvider } from '@tradiemate/ui-native'
+import { Fab, NavHeader, Pill, SearchField, ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
 import { CustomersScreen } from '../../src/screens/customers/CustomersScreen'
 
@@ -74,20 +74,30 @@ const CUSTOMERS = [
 ]
 
 describe('CustomersScreen (ADR-0051 Slice 1)', () => {
-  it('renders dot+text status (no filled Pill badges) in light and dark mode', async () => {
+  it('groups by name and shows source without guessing app membership in light and dark mode', async () => {
     mockApi.get.mockResolvedValue({ success: true, data: { customers: CUSTOMERS } })
 
     for (const scheme of ['light', 'dark'] as const) {
       const r = await render(<CustomersScreen navigation={navigation} route={route} />, scheme)
-      // ADR-0057: the on-app count is a dev-only sample (no real app-link flag yet).
-      expect(hasText(r, '2 customers · 2 on the app')).toBe(true)
+      expect(hasText(r, '2 customers')).toBe(true)
       expect(hasText(r, 'Tom Reilly')).toBe(true)
       expect(hasText(r, 'Sarah Jenkins')).toBe(true)
       expect(r.root.findAllByType(Pill)).toHaveLength(0)
-      const statuses = r.root.findAllByType(StatusText)
-      expect(statuses.some((s) => s.props.label === 'On the app' && s.props.tone === 'positive')).toBe(true)
-      expect(hasText(r, 'Not invited')).toBe(true)
+      expect(hasText(r, 'Other sources')).toBe(true)
+      expect(hasText(r, 'Added manually')).toBe(true)
+      expect(texts(r).indexOf('Sarah Jenkins')).toBeLessThan(texts(r).indexOf('Tom Reilly'))
     }
+  })
+
+  it('distinguishes customers sharing a name by phone and opens the correct ID', async () => {
+    mockApi.get.mockResolvedValue({ data: { customers: CUSTOMERS.map(c => ({ ...c, name: 'Alex Smith' })) } })
+    const r = await render(<CustomersScreen navigation={navigation} route={route} />)
+    expect(hasText(r, '0412000111')).toBe(true)
+    expect(hasText(r, '0412000222')).toBe(true)
+    const row = r.root.findAll(n => typeof n.props.onPress === 'function' &&
+      n.props.accessibilityLabel?.startsWith('Alex Smith, 0412000222'))[0]
+    await act(async () => { row.props.onPress() })
+    expect(navigation.navigate).toHaveBeenCalledWith('CustomerDetail', { customerId: 'c2' })
   })
 
   it('opens the share sheet when Invite is pressed for a manual customer', async () => {
@@ -96,7 +106,7 @@ describe('CustomersScreen (ADR-0051 Slice 1)', () => {
 
     const r = await render(<CustomersScreen navigation={navigation} route={route} />)
     const invite = r.root.find(
-      (n) => typeof n.type !== 'string' && n.props.accessibilityLabel === 'Invite Sarah Jenkins' && typeof n.props.onPress === 'function',
+      (n) => typeof n.type !== 'string' && n.props.accessibilityLabel === 'Invite Sarah Jenkins, 0412000222' && typeof n.props.onPress === 'function',
     )
     await act(async () => {
       await invite.props.onPress()

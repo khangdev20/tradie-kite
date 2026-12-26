@@ -1,5 +1,5 @@
 import React from 'react'
-import { Alert } from 'react-native'
+import { Alert, AppState, Platform } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
@@ -91,6 +91,27 @@ const confirmButtons = (alert: jest.SpyInstance) => {
 }
 
 describe('Invoice detail: Mark as paid', () => {
+  it('reopens the payment chooser after Android dismisses the dialog without a close callback', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android')
+    const remove = jest.fn()
+    const listen = jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove })
+    try {
+      const r = await open()
+      await press(r, 'Mark INV-0002 as paid')
+      expect(hasText(r, 'How was it paid?')).toBe(true)
+      const focus = listen.mock.calls.find(([event]) => event === 'focus')![1]
+      await act(async () => focus('active'))
+      expect(hasText(r, 'How was it paid?')).toBe(false)
+      expect(remove).toHaveBeenCalled()
+      await press(r, 'Mark INV-0002 as paid')
+      expect(hasText(r, 'How was it paid?')).toBe(true)
+      expect(mockApi.patch).not.toHaveBeenCalled()
+    } finally {
+      listen.mockRestore()
+      platform.restore()
+    }
+  })
+
   it.each(['PAID', 'VOID'])('is hidden for a %s invoice', async (status) => {
     const r = await open({ status })
     expect(r.root.findAll((n) => n.props.accessibilityLabel === 'Mark INV-0002 as paid').length).toBe(0)

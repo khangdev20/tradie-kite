@@ -81,7 +81,7 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
     }
   }
 
-  const brand = <AppText variant="navTitle" tone="accent" style={styles.brand}>TradieMate</AppText>
+  const brand = <AppText variant="navTitle" tone="accent" style={styles.brand}>TradieKite</AppText>
 
   if (phase === 'expired') {
     return (
@@ -136,6 +136,7 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
           <TextField
             ref={passwordRef}
             label={t('auth.newPasswordLabel')}
+            placeholder={t('auth.newPasswordPlaceholder')}
             autoFocus
             secureTextEntry={!showPassword}
             autoCapitalize="none"

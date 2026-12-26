@@ -136,9 +136,9 @@ describe('board-less screens migrated to ui-native render in light and dark', ()
         const r = await render(
           <ThemeProvider scheme={scheme}><SyncHealthScreen navigation={navigation} /></ThemeProvider>,
         )
-        expect(hasText(r, 'Sync Health')).toBe(true)
-        expect(hasText(r, 'All synced')).toBe(true)
-        expect(hasText(r, 'Sync Now')).toBe(true)
+        expect(hasText(r, 'Offline & sync')).toBe(true)
+        expect(hasText(r, 'All caught up')).toBe(true)
+        expect(hasText(r, 'Sync now')).toBe(true)
       })
 
       it('ABN', async () => {
@@ -165,7 +165,7 @@ describe('board-less screens migrated to ui-native render in light and dark', ()
         )
         expect(hasText(r, 'Account & Plan')).toBe(true)
         expect(hasText(r, 'Current Plan')).toBe(true)
-        expect(hasText(r, 'Upgrade Plan')).toBe(true)
+        expect(hasText(r, 'Upgrade plan')).toBe(true)
       })
 
       it('VoiceAgent', async () => {

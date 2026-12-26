@@ -6,6 +6,7 @@ import { Button, ScreenFooter, ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
 import { ExpensesScreen } from '../../src/screens/expenses/ExpensesScreen'
 import { AddExpenseScreen } from '../../src/screens/expenses/AddExpenseScreen'
+import { HomeIndicatorSpace } from '../../src/components/shared/HomeIndicatorSpace'
 
 type Renderer = ReactTestRenderer.ReactTestRenderer
 
@@ -124,11 +125,14 @@ describe('ExpensesScreen', () => {
     const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
     expect(mockApi.get).not.toHaveBeenCalled()
     expect(hasText(r, 'Only the business owner or a manager can record expenses.')).toBe(true)
+    expect(r.root.findAllByType(HomeIndicatorSpace)).toHaveLength(1)
   })
 
   it('shows the Tax report entry to the owner only', async () => {
     mockApi.get.mockImplementation(() => body({ expenses: [], nextCursor: null }))
     const owner = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
+    expect(owner.root.findAllByType(HomeIndicatorSpace)).toHaveLength(0)
+    expect(owner.root.findAllByType(ScreenFooter)).toHaveLength(1)
     await press(owner, 'Tax report, GST collected and GST on expenses')
     expect(navigation.navigate).toHaveBeenCalledWith('TaxReport')
 

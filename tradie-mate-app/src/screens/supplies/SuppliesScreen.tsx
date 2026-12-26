@@ -1,16 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, Alert, Linking, View } from 'react-native'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { Alert, Linking, Pressable, useWindowDimensions, View } from 'react-native'
 import {
   AppText,
   Banner,
+  Icon,
+  useTheme,
   EmptyState,
-  ListRow,
   NavHeader,
   Screen,
+  SkeletonList,
   StatusText,
   makeStyles,
-  useTheme,
+  useScrollHeader,
 } from '@tradiemate/ui-native'
+import { ListFilters } from '../../components/shared/ListFilters'
 import api from '../../services/apiService'
 
 interface Supplier {
@@ -20,11 +23,19 @@ interface Supplier {
   latitude: number
   longitude: number
   rating?: number
-  openNow?: boolean
+  openNow?: boolean | null
   types: string[]
   distanceMeters: number
   isTradeFocused: boolean
 }
+
+type SupplierFilter = 'all' | 'trade' | 'open'
+
+const FILTER_OPTIONS: Array<{ value: SupplierFilter; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'trade', label: 'Trade only' },
+  { value: 'open', label: 'Open now' },
+]
 
 function formatDistance(meters: number): string {
   if (meters < 1000) return `${meters}m`
@@ -34,9 +45,14 @@ function formatDistance(meters: number): string {
 export function SuppliesScreen({ navigation }: any) {
   const styles = useStyles()
   const { colors } = useTheme()
+  const { width } = useWindowDimensions()
+  const [sample, setSample] = useState(false)
+  const scrollHeader = useScrollHeader()
+
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
+  const [filter, setFilter] = useState<SupplierFilter>('all')
   const [loading, setLoading] = useState(false)
-  const [locationLoading, setLocationLoading] = useState(false)
+  const [locationLoading, setLocationLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const fetchSuppliers = useCallback(async (lat: number, lng: number, query?: string) => {
@@ -50,7 +66,10 @@ export function SuppliesScreen({ navigation }: any) {
         ...(query ? { query } : {}),
       })
       const res = await api.get(`/supplies/search?${params.toString()}`)
-      setSuppliers(res.data?.suppliers ?? [])
+      if (!Array.isArray(res.data?.suppliers)) throw new Error('Could not load suppliers. Try again.')
+      const example = res.data.source === 'mock' || res.data.source === 'fallback'
+      setSample(example)
+      setSuppliers(res.data.suppliers)
     } catch (err: any) {
       setError(err?.message || err?.response?.data?.error?.message || 'Failed to search for suppliers.')
     } finally {
@@ -69,9 +88,15 @@ export function SuppliesScreen({ navigation }: any) {
           setLocationLoading(false)
           fetchSuppliers(pos.coords.latitude, pos.coords.longitude)
         },
-        () => {
+        (failure: { code?: number }) => {
           setLocationLoading(false)
-          setError('Location permission is required to find nearby supplies. Please enable in Settings.')
+          setError(
+            failure?.code === 1
+              ? 'Location permission is required to find nearby supplies. Please enable in Settings.'
+              : failure?.code === 3
+              ? 'Location timed out. Try again.'
+              : 'Could not find your location. Check location services and try again.',
+          )
         },
         { enableHighAccuracy: true, timeout: 10000 },
       )
@@ -94,29 +119,46 @@ export function SuppliesScreen({ navigation }: any) {
 
   const busy = locationLoading || loading
 
+  const filteredSuppliers = useMemo(() => {
+    if (filter === 'trade') return suppliers.filter((s) => s.isTradeFocused)
+    if (filter === 'open') return sample || error ? [] : suppliers.filter((s) => s.openNow === true)
+    return suppliers
+  }, [suppliers, filter, sample, error])
+
   return (
     <Screen
+      scroll
+      onScroll={scrollHeader.onScroll}
+      scrollEventThrottle={scrollHeader.scrollEventThrottle}
+      contentStyle={[styles.content, width < 360 && styles.narrow]}
       header={
         <NavHeader
           title="Nearby Supplies"
+          divider="onScroll"
+          scrolled={scrollHeader.scrolled}
           onLeadingPress={() => navigation.goBack()}
-          actionLabel={busy ? undefined : 'Refresh'}
+          actionLabel="Refresh"
+          actionDisabled={busy}
+          actionLoading={busy}
           onActionPress={getUserLocation}
         />
       }
     >
-      {busy ? (
-        <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color={colors.accent} />
-          <AppText variant="label" tone="muted">
-            {locationLoading ? 'Finding your location...' : 'Searching nearby suppliers...'}
-          </AppText>
-        </View>
+      {error ? (
+        <Banner
+          tone="danger"
+          title={suppliers.length ? error + ' Showing previous results.' : error}
+          message="Tap to retry"
+          onPress={getUserLocation}
+        />
       ) : null}
 
-      {error ? (
-        <View style={styles.bannerWrap}>
-          <Banner tone="danger" title={error} onPress={getUserLocation} accessibilityHint="Tap to retry" />
+      {busy && suppliers.length === 0 ? (
+        <View style={styles.skeletonWrap}>
+          <AppText variant="caption" tone="muted">
+            {locationLoading ? 'Finding your location…' : 'Searching nearby suppliers…'}
+          </AppText>
+          <SkeletonList rows={4} accessibilityLabel="Loading nearby suppliers" />
         </View>
       ) : null}
 
@@ -125,58 +167,147 @@ export function SuppliesScreen({ navigation }: any) {
           <EmptyState
             icon="mapPin"
             title="No Suppliers Found"
-            message="Try searching in a different area or check location permissions."
+            message="No suppliers within 5 km. Try again from another location."
             actionLabel="Retry"
             onActionPress={getUserLocation}
           />
         </View>
-      ) : (
-        <View style={styles.list}>
-          {suppliers.map((item, idx) => {
-            const metaParts = [
-              formatDistance(item.distanceMeters),
-              item.rating ? `${item.rating.toFixed(1)}★` : null,
-              item.isTradeFocused ? 'Trade' : null,
-            ].filter(Boolean)
-            return (
-              <ListRow
-                key={item.id}
-                title={item.name}
-                subtitle={`${item.address} · ${metaParts.join(' · ')}`}
-                trailing={
-                  item.openNow !== null && item.openNow !== undefined ? (
-                    <StatusText
-                      label={item.openNow ? 'Open' : 'Closed'}
-                      tone={item.openNow ? 'positive' : 'danger'}
-                    />
-                  ) : undefined
-                }
-                chevron
-                divider={idx < suppliers.length - 1}
-                onPress={() => openMaps(item)}
+      ) : null}
+
+      {suppliers.length > 0 ? (
+        <View style={styles.resultsWrap}>
+          <View style={styles.line}>
+            <Icon name="mapPin" color={colors.accentText} size={20} />
+            <AppText variant="bodyStrong" style={styles.flex} accessibilityRole="header">
+              {sample ? 'Sample locations' : 'Within 5 km'}
+            </AppText>
+            <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">
+              {filteredSuppliers.length} {filteredSuppliers.length === 1 ? 'store' : 'stores'}
+            </AppText>
+          </View>
+          {sample && (
+            <AppText variant="label" tone="warning">
+              Live results are unavailable. These examples have no verified location or opening hours.
+            </AppText>
+          )}
+          <ListFilters
+            options={FILTER_OPTIONS}
+            value={filter}
+            onChange={setFilter}
+            accessibilityLabel="Filter suppliers"
+          />
+          {filteredSuppliers.length === 0 ? (
+            <View style={styles.emptyWrap}>
+              <EmptyState
+                icon="mapPin"
+                title="No matching suppliers"
+                message="Try clearing your filter to see all nearby suppliers."
+                actionLabel="Show all"
+                onActionPress={() => setFilter('all')}
               />
-            )
-          })}
+            </View>
+          ) : (
+            <View style={styles.section}>
+              {filteredSuppliers.map((item) => {
+                const distance = Number.isFinite(item.distanceMeters) ? formatDistance(item.distanceMeters) : null
+                const known = !error && !sample && typeof item.openNow === 'boolean'
+                const hours = known ? (item.openNow ? 'Open' : 'Closed') : 'Hours unavailable'
+                const info = [
+                  item.isTradeFocused ? 'Trade' : null,
+                  typeof item.rating === 'number' ? item.rating.toFixed(1) + ' ★' : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+                const body = (
+                  <>
+                    <View style={styles.line}>
+                      <AppText variant="navTitle" style={styles.flex}>
+                        {item.name}
+                      </AppText>
+                      {distance && (
+                        <AppText variant="bodyStrong" tone="accent">
+                          {distance}
+                        </AppText>
+                      )}
+                    </View>
+                    <AppText variant="label" tone="muted">
+                      {item.address}
+                    </AppText>
+                    <View style={styles.meta}>
+                      {known ? (
+                        <StatusText label={hours} tone={item.openNow ? 'positive' : 'neutral'} size="sm" />
+                      ) : (
+                        <AppText variant="caption" tone="muted">
+                          {hours}
+                        </AppText>
+                      )}
+                      {info ? (
+                        <AppText variant="caption" tone="muted">
+                          {info}
+                        </AppText>
+                      ) : null}
+                      {!sample && <Icon name="navigate" size={18} color={colors.accentText} />}
+                    </View>
+                  </>
+                )
+                if (sample)
+                  return (
+                    <View key={item.id} style={styles.store} accessible>
+                      {body}
+                    </View>
+                  )
+                return (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={[item.name, distance, item.address, hours, info].filter(Boolean).join(', ')}
+                    accessibilityHint="Opens this supplier in Maps"
+                    onPress={() => openMaps(item)}
+                    style={({ pressed }) => [styles.store, pressed && styles.pressed]}
+                  >
+                    {body}
+                  </Pressable>
+                )
+              })}
+            </View>
+          )}
         </View>
-      )}
+      ) : null}
     </Screen>
   )
 }
 
 const useStyles = makeStyles((t) => ({
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.space.sm,
-    paddingVertical: t.space.m,
+  content: {
+    paddingTop: t.space.m,
+    paddingBottom: t.space.xxl,
+    gap: t.space.m,
   },
-  bannerWrap: {
-    marginTop: t.space.sm,
+  skeletonWrap: {
+    gap: t.space.sm,
   },
   emptyWrap: {
     paddingTop: t.space.xl,
   },
-  list: {
-    marginTop: t.space.s,
+  resultsWrap: { gap: t.space.s },
+  narrow: { paddingHorizontal: t.space.m },
+  section: { gap: t.space.sm },
+  line: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
+  flex: { flex: 1 },
+  meta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: t.space.s,
   },
+  store: {
+    padding: t.space.m,
+    gap: t.space.s,
+    borderRadius: t.radius.card,
+    backgroundColor: t.colors.surface,
+    borderWidth: 1,
+    borderColor: t.colors.hairline,
+  },
+  pressed: { opacity: 0.75 },
 }))

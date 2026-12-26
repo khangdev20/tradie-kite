@@ -1,21 +1,21 @@
 import React, { useState, useEffect } from 'react'
-import {
-  View,
-  SafeAreaView,
-  ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
-  Alert,
-  Linking,
-} from 'react-native'
+import { View, Pressable, Alert, Linking } from 'react-native'
 import {
   AppText,
   Button,
+  Card,
   Icon,
+  type IconName,
+  ListGroup,
+  ListRow,
   NavHeader,
+  Screen,
+  SectionLabel,
+  SkeletonList,
   StatusText,
   type StatusTone,
   makeStyles,
+  useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
 import { useEntitlements } from '../../hooks/useEntitlements'
@@ -24,7 +24,6 @@ import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { SyncIndicator } from '../../components/shared/SyncIndicator'
 import api from '../../services/apiService'
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 
@@ -35,6 +34,30 @@ interface BillingPlan {
   currency: string
   billingInterval: string
   features: string[]
+}
+
+function formatPlanName(code?: string): string {
+  if (!code) return 'Solo Starter'
+  return code
+    .toLowerCase()
+    .split('_')
+    .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ''))
+    .join(' ')
+}
+
+function formatStatusLabel(status?: string): string {
+  switch (status) {
+    case 'ACTIVE':
+      return 'Active'
+    case 'TRIALING':
+      return 'Trialing'
+    case 'PAST_DUE':
+      return 'Past due'
+    case 'CANCELED':
+      return 'Canceled'
+    default:
+      return status || 'Trialing'
+  }
 }
 
 export function ProfileScreen({ navigation }: any) {
@@ -80,13 +103,12 @@ export function ProfileScreen({ navigation }: any) {
   const loadPlans = async () => {
     try {
       setPlansLoading(true)
-      const res = await api.get('/billing/plans') as any
+      const res = (await api.get('/billing/plans')) as any
       if (res && res.success) {
         setPlans(res.data.plans || [])
       }
     } catch (err) {
       console.warn('Failed to load plans:', err)
-      // Provide fallback plans if API fails
       setPlans([
         {
           code: 'FREE',
@@ -94,7 +116,7 @@ export function ProfileScreen({ navigation }: any) {
           priceCents: 0,
           currency: 'AUD',
           billingInterval: 'MONTH',
-          features: ['10 jobs/mo', '5 invoices/mo', 'Offline Sync', 'Ready for jobs checklist']
+          features: ['10 jobs/mo', '5 invoices/mo', 'Offline Sync', 'Ready for jobs checklist'],
         },
         {
           code: 'SOLO',
@@ -102,8 +124,15 @@ export function ProfileScreen({ navigation }: any) {
           priceCents: 1900,
           currency: 'AUD',
           billingInterval: 'MONTH',
-          features: ['Unlimited jobs & invoices', 'Tap to Pay', 'Live customer tracking', 'Xero Sync', 'Tax report & BAS estimate', '7-day free trial']
-        }
+          features: [
+            'Unlimited jobs & invoices',
+            'Tap to Pay',
+            'Live customer tracking',
+            'Xero Sync',
+            'Tax report & BAS estimate',
+            '7-day free trial',
+          ],
+        },
       ])
     } finally {
       setPlansLoading(false)
@@ -117,12 +146,12 @@ export function ProfileScreen({ navigation }: any) {
   const handleUpgrade = async (planCode: string) => {
     try {
       setActionLoading(true)
-      const res = await api.post('/billing/checkout-session', {
+      const res = (await api.post('/billing/checkout-session', {
         planCode,
         successUrl: 'tradiemate://billing/success',
-        cancelUrl: 'tradiemate://billing/cancel'
-      }) as any
-      
+        cancelUrl: 'tradiemate://billing/cancel',
+      })) as any
+
       if (res && res.success && res.data.checkoutUrl) {
         Linking.openURL(res.data.checkoutUrl)
       } else {
@@ -138,9 +167,9 @@ export function ProfileScreen({ navigation }: any) {
   const handleManageBilling = async () => {
     try {
       setActionLoading(true)
-      const res = await api.post('/billing/portal-session', {
+      const res = (await api.post('/billing/portal-session', {
         returnUrl: 'tradiemate://billing/portal',
-      }) as any
+      })) as any
       if (res && res.success && res.data.portalUrl) {
         Linking.openURL(res.data.portalUrl)
       } else {
@@ -163,15 +192,19 @@ export function ProfileScreen({ navigation }: any) {
 
   const getStatusTone = (status: string): StatusTone => {
     switch (status) {
-      case 'ACTIVE': return 'positive'
-      case 'TRIALING': return 'neutral'
-      case 'PAST_DUE': return 'warning'
-      case 'CANCELED': return 'danger'
-      default: return 'neutral'
+      case 'ACTIVE':
+        return 'positive'
+      case 'TRIALING':
+        return 'neutral'
+      case 'PAST_DUE':
+        return 'warning'
+      case 'CANCELED':
+        return 'danger'
+      default:
+        return 'neutral'
     }
   }
 
-  // Calculate Limits usage percentages
   const maxJobs = getEntitlement('maxJobsPerMonth')
   const maxInvoices = getEntitlement('maxInvoicesPerMonth')
   const currentJobs = subscription?.usage.jobsCreated ?? 0
@@ -181,210 +214,242 @@ export function ProfileScreen({ navigation }: any) {
   const invoicesPct = maxInvoices > 0 ? Math.min(100, (currentInvoices / maxInvoices) * 100) : 0
 
   const canGoBack = typeof navigation?.canGoBack === 'function' ? navigation.canGoBack() : false
+  const scrollHeader = useScrollHeader()
+
+  const featureItems: Array<{ label: string; screen: string; icon: IconName }> = [
+    { label: 'Earnings & Payouts', screen: 'Earnings', icon: 'cash' },
+    { label: 'Expenses', screen: 'Expenses', icon: 'receipt' },
+    { label: 'Team Admin', screen: 'Team', icon: 'user' },
+    { label: 'Documents', screen: 'Documents', icon: 'document' },
+    { label: 'Customers', screen: 'Customers', icon: 'user' },
+    { label: 'Reviews', screen: 'Reviews', icon: 'star' },
+    { label: 'Nearby Supplies', screen: 'Supplies', icon: 'mapPin' },
+    { label: 'Integrations', screen: 'Integrations', icon: 'link' },
+    { label: 'AI Voice Agent', screen: 'VoiceAgent', icon: 'phone' },
+    { label: 'Settings', screen: 'Settings', icon: 'settings' },
+    { label: 'Your website', screen: 'Website', icon: 'share' },
+    { label: t('language.title'), screen: 'Language', icon: 'info' },
+    ...(__DEV__
+      ? [{ label: 'Design catalog (dev)', screen: 'DesignCatalog', icon: 'pen' as IconName }]
+      : []),
+  ]
 
   return (
-    <SafeAreaView style={styles.container}>
-      {canGoBack ? (
+    <Screen
+      scroll
+      padded={false}
+      onScroll={scrollHeader.onScroll}
+      scrollEventThrottle={scrollHeader.scrollEventThrottle}
+      contentStyle={styles.scrollContent}
+      header={
         <NavHeader
           title="Account & Plan"
-          onLeadingPress={() => navigation.goBack()}
+          leading={canGoBack ? 'back' : 'none'}
+          onLeadingPress={canGoBack ? () => navigation.goBack() : undefined}
+          divider="onScroll"
+          scrolled={scrollHeader.scrolled}
+          right={
+            canGoBack ? undefined : (
+              <Pressable
+                style={({ pressed }) => [styles.logoutBtn, pressed && styles.pressed]}
+                onPress={handleLogout}
+                accessibilityRole="button"
+                accessibilityLabel="Sign Out"
+              >
+                <AppText variant="label" tone="danger" weight="500">
+                  Sign Out
+                </AppText>
+              </Pressable>
+            )
+          }
         />
-      ) : (
-        <View style={styles.header}>
-          <AppText variant="navTitle">Account & Plan</AppText>
-          <TouchableOpacity
-            style={styles.logoutBtn}
-            onPress={handleLogout}
-            accessibilityRole="button"
-            accessibilityLabel="Sign Out"
-          >
-            <AppText variant="label" tone="danger" weight="500">Sign Out</AppText>
-          </TouchableOpacity>
+      }
+    >
+      {/* Subscription Status Card */}
+      <Card tone="fill" padding="lg" style={styles.card}>
+        <View style={styles.statusRow}>
+          <View>
+            <AppText variant="caption" tone="muted">
+              Current Plan
+            </AppText>
+            <AppText variant="subtitle" style={styles.planName}>
+              {formatPlanName(subscription?.planCode)}
+            </AppText>
+          </View>
+          <StatusText
+            label={formatStatusLabel(subscription?.status ?? 'TRIALING')}
+            tone={getStatusTone(subscription ? subscription.status : 'TRIALING')}
+          />
         </View>
-      )}
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
-        {/* Subscription Status Card */}
-        <View style={styles.card}>
-          <View style={styles.statusRow}>
-            <View>
-              <AppText variant="micro" tone="muted">Current Plan</AppText>
-              <AppText variant="subtitle" style={styles.planName}>
-                {subscription ? subscription.planCode.replace('_', ' ') : 'SOLO STARTER'}
+        {subscription?.currentPeriodEnd && (
+          <AppText variant="caption" tone="muted" style={styles.expiryText}>
+            Period ends: {format(new Date(subscription.currentPeriodEnd), 'dd MMMM yyyy')}
+          </AppText>
+        )}
+
+        {subscription && (
+          <Pressable
+            style={({ pressed }) => [styles.portalBtn, pressed && styles.pressed]}
+            onPress={handleManageBilling}
+            disabled={actionLoading}
+            accessibilityRole="button"
+            accessibilityLabel="Manage Invoice & Billing"
+          >
+            <Icon name="settings" size={16} color={colors.accent} />
+            <AppText variant="caption" tone="accent" weight="600" style={styles.portalBtnText}>
+              Manage Invoice & Billing
+            </AppText>
+          </Pressable>
+        )}
+      </Card>
+
+      <Pressable
+        style={({ pressed }) => [styles.syncRow, pressed && styles.pressed]}
+        onPress={() => navigation.navigate('SyncHealth')}
+        accessibilityRole="button"
+        accessibilityLabel="Sync health"
+      >
+        <SyncIndicator
+          status={isConnected ? (queue.length > 0 ? 'syncing' : 'online') : 'offline'}
+          queuedCount={queue.length}
+        />
+        <Icon name="chevronRight" size={20} color={colors.textMuted} />
+      </Pressable>
+
+      <View style={styles.section}>
+        <SectionLabel label="Features" style={styles.sectionLabel} />
+        <ListGroup>
+          {featureItems.map((item, idx) => (
+            <ListRow
+              key={item.screen}
+              leading={<Icon name={item.icon} size={20} color={colors.accent} />}
+              title={item.label}
+              chevron
+              divider={idx < featureItems.length - 1}
+              onPress={() => navigation.navigate(item.screen)}
+            />
+          ))}
+        </ListGroup>
+      </View>
+
+      {/* Plan usage progress limits */}
+      <View style={styles.section}>
+        <SectionLabel label="Usage limits" style={styles.sectionLabel} />
+
+        <Card tone="surface" padding="md" style={styles.usageCard}>
+          <View style={styles.usageRow}>
+            <View style={styles.usageLabels}>
+              <AppText variant="caption" weight="500">
+                Jobs Scheduled
+              </AppText>
+              <AppText variant="caption" tone="muted" weight="500" tabular>
+                {currentJobs} / {maxJobs}
               </AppText>
             </View>
-            <StatusText
-              label={subscription ? subscription.status : 'TRIALING'}
-              tone={getStatusTone(subscription ? subscription.status : 'TRIALING')}
-            />
+            <View style={styles.progressBarBg}>
+              <View
+                style={[
+                  styles.progressBarFill,
+                  {
+                    width: `${jobsPct}%`,
+                    backgroundColor: jobsPct >= 90 ? colors.dangerDot : colors.accent,
+                  },
+                ]}
+              />
+            </View>
           </View>
-          
-          {subscription?.currentPeriodEnd && (
-            <AppText variant="micro" tone="muted" style={styles.expiryText}>
-              Period ends: {format(new Date(subscription.currentPeriodEnd), 'dd MMMM yyyy')}
-            </AppText>
-          )}
 
-          {subscription && (
-            <TouchableOpacity 
-              style={styles.portalBtn} 
-              onPress={handleManageBilling}
-              disabled={actionLoading}
-              accessibilityRole="button"
-              accessibilityLabel="Manage Invoice & Billing"
-            >
-              <MaterialCommunityIcons name="cog" size={16} color={colors.accent} />
-              <AppText variant="caption" tone="accent" weight="500" style={styles.portalBtnText}>Manage Invoice & Billing</AppText>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        <TouchableOpacity
-          style={styles.syncRow}
-          onPress={() => navigation.navigate('SyncHealth')}
-          accessibilityRole="button"
-          accessibilityLabel="Sync health"
-        >
-          <SyncIndicator
-            status={isConnected ? (queue.length > 0 ? 'syncing' : 'online') : 'offline'}
-            queuedCount={queue.length}
-          />
-          <Icon name="chevronRight" size={20} color={colors.textMuted} />
-        </TouchableOpacity>
-
-        <View style={styles.section}>
-          <AppText variant="micro" tone="muted" style={styles.sectionTitle}>Features</AppText>
-          {[
-            { label: 'Earnings & Payouts', screen: 'Earnings', icon: 'cash-multiple' },
-            { label: 'Expenses', screen: 'Expenses', icon: 'receipt' },
-            { label: 'Team Admin', screen: 'Team', icon: 'account-group' },
-            { label: 'Documents', screen: 'Documents', icon: 'file-certificate' },
-            { label: 'Customers', screen: 'Customers', icon: 'account-multiple-outline' },
-            { label: 'Reviews', screen: 'Reviews', icon: 'star' },
-            { label: 'Nearby Supplies', screen: 'Supplies', icon: 'store-marker' },
-            { label: 'Integrations', screen: 'Integrations', icon: 'connection' },
-            { label: 'AI Voice Agent', screen: 'VoiceAgent', icon: 'phone-in-talk' },
-            { label: 'Settings', screen: 'Settings', icon: 'cog' },
-            { label: 'Your website', screen: 'Website', icon: 'web' },
-            { label: t('language.title'), screen: 'Language', icon: 'translate' },
-            ...(__DEV__ ? [{ label: 'Design catalog (dev)', screen: 'DesignCatalog', icon: 'palette-swatch' }] : []),
-          ].map((item) => (
-            <TouchableOpacity
-              key={item.screen}
-              style={styles.menuRow}
-              onPress={() => navigation.navigate(item.screen)}
-              accessibilityRole="button"
-              accessibilityLabel={item.label}
-            >
-              <MaterialCommunityIcons name={item.icon} size={20} color={colors.accent} />
-              <AppText variant="bodySm" weight="500" style={styles.menuLabel}>{item.label}</AppText>
-              <Icon name="chevronRight" size={20} color={colors.textMuted} />
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Plan usage progress limits */}
-        <View style={styles.section}>
-          <AppText variant="micro" tone="muted" style={styles.sectionTitle}>Usage Limits</AppText>
-          
-          {/* Jobs limits progress */}
-          <View style={styles.usageRow}>
+          <View style={styles.usageRowLast}>
             <View style={styles.usageLabels}>
-              <AppText variant="caption" weight="500">Jobs Scheduled</AppText>
-              <AppText variant="caption" tone="muted" weight="500">{currentJobs} / {maxJobs}</AppText>
+              <AppText variant="caption" weight="500">
+                Invoices Created
+              </AppText>
+              <AppText variant="caption" tone="muted" weight="500" tabular>
+                {currentInvoices} / {maxInvoices}
+              </AppText>
             </View>
             <View style={styles.progressBarBg}>
-              <View style={[styles.progressBarFill, { width: `${jobsPct}%`, backgroundColor: jobsPct >= 90 ? colors.dangerDot : colors.accent }]} />
+              <View
+                style={[
+                  styles.progressBarFill,
+                  {
+                    width: `${invoicesPct}%`,
+                    backgroundColor: invoicesPct >= 90 ? colors.dangerDot : colors.accent,
+                  },
+                ]}
+              />
             </View>
           </View>
+        </Card>
+      </View>
 
-          {/* Invoices limits progress */}
-          <View style={styles.usageRow}>
-            <View style={styles.usageLabels}>
-              <AppText variant="caption" weight="500">Invoices Created</AppText>
-              <AppText variant="caption" tone="muted" weight="500">{currentInvoices} / {maxInvoices}</AppText>
-            </View>
-            <View style={styles.progressBarBg}>
-              <View style={[styles.progressBarFill, { width: `${invoicesPct}%`, backgroundColor: invoicesPct >= 90 ? colors.dangerDot : colors.accent }]} />
-            </View>
-          </View>
-        </View>
-
-        {/* Upgrade / Paywall Grid list */}
-        <View style={styles.section}>
-          <AppText variant="micro" tone="muted" style={styles.sectionTitle}>Upgrade Plan</AppText>
-          {plansLoading ? (
-            <ActivityIndicator size="small" color={colors.accent} style={styles.plansLoading} />
-          ) : (
-            plans.map((plan) => {
-              const isCurrent = subscription?.planCode === plan.code
-              return (
-                <View key={plan.code} style={[styles.planCard, isCurrent && styles.activePlanCard]}>
-                  <View style={styles.planHeader}>
-                    <AppText variant="bodyStrong" weight="600">{plan.displayName}</AppText>
-                    <AppText variant="bodyStrong" weight="600" tone="accent">{formatAUD(plan.priceCents)} / mo</AppText>
-                  </View>
-                  
-                  <View style={styles.planFeatures}>
-                    {plan.features.map((feature, index) => (
-                      <View key={index} style={styles.featureRow}>
-                        <Icon name="check" size={14} color={colors.positiveDot} />
-                        <AppText variant="caption" style={styles.featureText}>{feature}</AppText>
-                      </View>
-                    ))}
-                  </View>
-
-                  <Button
-                    label={isCurrent ? 'Current Plan' : 'Subscribe'}
-                    onPress={() => handleUpgrade(plan.code)}
-                    variant={isCurrent ? 'secondary' : 'primary'}
-                    disabled={isCurrent || actionLoading}
-                    style={styles.planBtn}
-                  />
+      {/* Upgrade / Paywall list */}
+      <View style={styles.section}>
+        <SectionLabel label="Upgrade plan" style={styles.sectionLabel} />
+        {plansLoading ? (
+          <SkeletonList rows={2} trailing={false} accessibilityLabel="Loading plans" />
+        ) : (
+          plans.map((plan) => {
+            const isCurrent = subscription?.planCode === plan.code
+            return (
+              <Card
+                key={plan.code}
+                tone="surface"
+                padding="lg"
+                style={[styles.planCard, isCurrent && styles.activePlanCard]}
+              >
+                <View style={styles.planHeader}>
+                  <AppText variant="bodyStrong" weight="600">
+                    {plan.displayName}
+                  </AppText>
+                  <AppText variant="bodyStrong" weight="600" tone="accent" tabular>
+                    {formatAUD(plan.priceCents)} / mo
+                  </AppText>
                 </View>
-              )
-            })
-          )}
-        </View>
 
-      </ScrollView>
-    </SafeAreaView>
+                <View style={styles.planFeatures}>
+                  {plan.features.map((feature, index) => (
+                    <View key={index} style={styles.featureRow}>
+                      <Icon name="check" size={14} color={colors.positiveDot} />
+                      <AppText variant="caption" style={styles.featureText}>
+                        {feature}
+                      </AppText>
+                    </View>
+                  ))}
+                </View>
+
+                <Button
+                  label={isCurrent ? 'Current Plan' : 'Subscribe'}
+                  onPress={() => handleUpgrade(plan.code)}
+                  variant={isCurrent ? 'secondary' : 'primary'}
+                  disabled={isCurrent || actionLoading}
+                  style={styles.planBtn}
+                />
+              </Card>
+            )
+          })
+        )}
+      </View>
+    </Screen>
   )
 }
 
 const useStyles = makeStyles((t) => ({
-  container: {
-    flex: 1,
-    backgroundColor: t.colors.bg,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: t.space.l,
-    paddingTop: t.space.l,
-    paddingBottom: t.space.m,
-    backgroundColor: t.colors.surface,
-    borderBottomWidth: 1,
-    borderColor: t.colors.hairline,
-  },
   logoutBtn: {
     paddingVertical: t.space.s,
     paddingHorizontal: t.space.xs,
     minHeight: 44,
     justifyContent: 'center',
   },
+  pressed: {
+    opacity: 0.7,
+  },
   scrollContent: {
     padding: t.space.l,
     paddingBottom: t.space.xxl,
   },
   card: {
-    backgroundColor: t.colors.surface,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-    borderRadius: t.radius.card,
-    padding: t.space.l,
     marginBottom: t.space.l,
   },
   statusRow: {
@@ -411,6 +476,9 @@ const useStyles = makeStyles((t) => ({
   section: {
     marginBottom: t.space.xl,
   },
+  sectionLabel: {
+    marginBottom: t.space.s,
+  },
   syncRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -421,32 +489,20 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radius.card,
     padding: t.space.m,
     marginBottom: t.space.l,
-    minHeight: 44,
+    minHeight: 48,
   },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    minHeight: 44,
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.hairline,
-    gap: 12,
-  },
-  menuLabel: {
-    flex: 1,
-  },
-  sectionTitle: {
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: t.space.m,
+  usageCard: {
+    gap: t.space.m,
   },
   usageRow: {
-    marginBottom: t.space.m,
+    gap: 6,
+  },
+  usageRowLast: {
+    gap: 6,
   },
   usageLabels: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 6,
   },
   progressBarBg: {
     height: 8,
@@ -461,11 +517,6 @@ const useStyles = makeStyles((t) => ({
     borderRadius: 4,
   },
   planCard: {
-    backgroundColor: t.colors.surface,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-    borderRadius: t.radius.card,
-    padding: t.space.l,
     marginBottom: t.space.m,
   },
   activePlanCard: {
@@ -491,8 +542,5 @@ const useStyles = makeStyles((t) => ({
   },
   planBtn: {
     minHeight: 44,
-  },
-  plansLoading: {
-    marginTop: t.space.m,
   },
 }))

@@ -1,6 +1,6 @@
 // ADR-0057 — Today, Jobs, Job detail, New job and Inbox follow their boards again.
 import React from 'react'
-import { Alert, Linking } from 'react-native'
+import { Alert, Linking, RefreshControl, Share } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { format } from 'date-fns'
 import { SlideAction, StatStrip, ThemeProvider } from '@tradiemate/ui-native'
@@ -13,6 +13,7 @@ import { getLocalJobs } from '../../src/offline/repositories/jobRepository'
 import { DashboardScreen } from '../../src/screens/dashboard/DashboardScreen'
 import { JobListScreen, jobDayLabel, jobSubtitle, jobSuburb } from '../../src/screens/jobs/JobListScreen'
 import { JobDetailScreen } from '../../src/screens/jobs/JobDetailScreen'
+import { QuickJobScreen } from '../../src/screens/jobs/QuickJobScreen'
 import { NewJobScreen } from '../../src/screens/jobs/NewJobScreen'
 import { NotificationsScreen, notificationTarget } from '../../src/screens/notifications/NotificationsScreen'
 
@@ -25,8 +26,9 @@ jest.mock('../../src/services/apiService', () => ({
 }))
 // A stable array: screens reload when the queue changes identity.
 const mockQueue: any[] = []
+const mockEnqueue = jest.fn(() => true)
 jest.mock('../../src/hooks/useOfflineQueue', () => ({
-  useOfflineQueue: () => ({ queue: mockQueue, addToQueue: jest.fn() }),
+  useOfflineQueue: () => ({ queue: mockQueue, addToQueue: mockEnqueue }),
 }))
 let mockOnline = true
 jest.mock('../../src/hooks/useNetworkState', () => ({
@@ -114,6 +116,43 @@ afterEach(async () => {
   live.length = 0
 })
 
+describe('customer links after reopening a job', () => {
+  it('does not queue or share a customer link while offline', async () => {
+    mockOnline = false
+    mockApi.post.mockResolvedValueOnce({ success: true })
+    serve({ '/jobs/j1': { id: 'j1', title: 'Repair pump', status: 'COMMUTING' } })
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    try {
+      const screen = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
+      await press(screen, 'Share tracking link')
+      expect(alert).toHaveBeenCalledWith('Connect to share', expect.any(String))
+      expect(mockApi.post).not.toHaveBeenCalledWith('/jobs/j1/customer-link', expect.anything())
+      expect(mockEnqueue).not.toHaveBeenCalled()
+    } finally {
+      alert.mockRestore()
+    }
+  })
+
+  it.each([
+    ['COMMUTING', 'Share tracking link', 'track'],
+    ['COMPLETED', 'Share review link', 'review'],
+  ])('issues a fresh link only on explicit share for %s', async (status, label, purpose) => {
+    serve({ '/jobs/j1': { id: 'j1', title: 'Repair pump', address: '1 Test St', status } })
+    mockApi.post.mockResolvedValueOnce({ success: true }) // initial GPS status event
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction })
+    try {
+      const screen = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
+      expect(mockApi.post).not.toHaveBeenCalledWith('/jobs/j1/customer-link', expect.anything())
+      mockApi.post.mockImplementationOnce(() => body({ url: 'https://example.test/#fresh' }))
+      await press(screen, label)
+      expect(mockApi.post).toHaveBeenCalledWith('/jobs/j1/customer-link', { purpose })
+      expect(share).toHaveBeenCalledWith({ message: expect.stringContaining('#fresh') })
+    } finally {
+      share.mockRestore()
+    }
+  })
+})
+
 describe('row helpers', () => {
   it('uses the API suburb, else the part of the address after the street', () => {
     expect(jobSuburb({ suburb: 'Bondi', address: '1 Pipe St, Coogee NSW 2034' })).toBe('Bondi')
@@ -162,9 +201,9 @@ describe('Jobs follows Jobs.dc.html', () => {
       expect(texts(r)).toContain(jobDayLabel(soon))
       expect(texts(r)).toContain('Next, in 40 min')
     }
-    // One line each, so long titles and addresses never push the row taller.
+    // A long title must reflow in the full-width row, even with large text.
     const title = r.root.findAll((n) => String(n.type) === 'Text' && collectText(n.props.children) === 'Blocked drain, Kitchen')[0]
-    expect(title.props.numberOfLines).toBe(1)
+    expect(title.props.numberOfLines).toBeUndefined()
   })
 
   it('shows finished work newest first on Done', async () => {
@@ -211,7 +250,7 @@ describe('Today follows Main.dc.html', () => {
   it('uses the board labels for the dashboard figures', async () => {
     serveToday()
     const r = await render(<DashboardScreen navigation={navigation} />)
-    expect(r.root.findByType(StatStrip).props.items).toEqual([
+    expect(r.root.findByType(StatStrip).props.items).toMatchObject([
       { value: '3', label: 'Jobs' },
       { value: '2', label: 'To invoice' },
       { value: '$1,240', label: 'Expected' },
@@ -229,14 +268,15 @@ describe('Today follows Main.dc.html', () => {
     // Dev build: travel time is the board sample (no API).
     expect(texts(r)).toContain('Sarah Kowalski · 18 min away · 1 hr job')
     expect(hasText(r, 'Upcoming')).toBe(false)
-    expect(hasText(r, 'Confirmed')).toBe(false)
+    // ADR-0067: Later today cards show explicit StatusText ("Confirmed") instead of a colour-only dot.
+    expect(hasText(r, 'Confirmed')).toBe(true)
 
     const openURL = jest.spyOn(Linking, 'openURL').mockImplementation(() => Promise.resolve())
     await press(r, 'Navigate')
     expect(openURL).toHaveBeenCalledWith(expect.stringContaining(encodeURIComponent('14 Cleveland St, Paddington')))
     await press(r, 'Call Sarah Kowalski')
     expect(openURL).toHaveBeenCalledWith('tel:0412345678')
-    expect(texts(r)).toContain('Call Sarah')
+    expect(pressable(r, 'Message Sarah Kowalski')).toBeDefined()
     openURL.mockRestore()
   })
 
@@ -277,7 +317,7 @@ describe('Job detail copy', () => {
 })
 
 describe('New job follows NewJob.dc.html', () => {
-  it('saves from the header as well as the footer', async () => {
+  it('keeps one Save job action in the footer', async () => {
     mockApi.post.mockImplementation((url: string) => body(url === '/maps/geocode' ? { confidence: 100 } : {}))
     const r = await render(<NewJobScreen navigation={navigation} />)
     expect(texts(r)).toContain('New job')
@@ -292,8 +332,44 @@ describe('New job follows NewJob.dc.html', () => {
         field.props.onChangeText(value)
       })
     }
-    await press(r, 'Save')
+    expect(pressable(r, 'Save')).toBeUndefined()
+    await press(r, 'Save job')
     expect(mockApi.post).toHaveBeenCalledWith('/jobs', expect.objectContaining({ title: 'Leak', customerName: 'Sam' }))
+  })
+})
+
+describe('Quick job submission', () => {
+  async function fillQuickJob() {
+    const r = await render(<QuickJobScreen navigation={navigation} />)
+    const values = { 'Customer Name': 'Sam', 'Customer Phone': '0412345678', 'Street Address': '11 River St' }
+    for (const [label, value] of Object.entries(values)) {
+      const field = r.root.find(n => n.props.label === label && typeof n.props.onChangeText === 'function')
+      await act(async () => { field.props.onChangeText(value) })
+    }
+    return r
+  }
+
+  it('does not show a success alert if the offline queue refuses the job', async () => {
+    mockOnline = false
+    mockEnqueue.mockReturnValueOnce(false)
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    const r = await fillQuickJob()
+    await press(r, 'Add Quick Job')
+    expect(mockEnqueue).toHaveBeenCalledWith('CREATE_JOB', expect.objectContaining({ customerName: 'Sam' }))
+    expect(alert).toHaveBeenCalledWith('Job not saved', expect.any(String))
+    expect(navigation.goBack).not.toHaveBeenCalled()
+    expect(mockApi.post).not.toHaveBeenCalled()
+    alert.mockRestore()
+  })
+
+  it('ignores a second tap in the same render', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    mockApi.post.mockResolvedValueOnce({ success: true, data: {} })
+    const r = await fillQuickJob()
+    const submit = pressable(r, 'Add Quick Job')!.props.onPress
+    await act(async () => { await Promise.all([submit(), submit()]) })
+    expect(mockApi.post).toHaveBeenCalledTimes(1)
+    alert.mockRestore()
   })
 })
 
@@ -316,11 +392,11 @@ describe('Inbox actions and links (Notifications.dc.html)', () => {
     serve({ '/notifications': { notifications: items } })
     mockApi.patch.mockImplementation(() => body({}))
     const r = await render(<NotificationsScreen navigation={navigation} />)
-    await press(r, 'Accept job')
+    await press(r, 'Accept job, New job from a call, Leaking tap')
     expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j9/status', { status: 'UPCOMING' })
     expect(mockApi.patch).toHaveBeenCalledWith('/notifications/call/read')
     expect(texts(r)).toContain('Accepted')
-    expect(pressable(r, 'Accept job')).toBeUndefined()
+    expect(pressable(r, 'Accept job, New job from a call, Leaking tap')).toBeUndefined()
   })
 
   it('does not claim success when accepting fails', async () => {
@@ -330,7 +406,7 @@ describe('Inbox actions and links (Notifications.dc.html)', () => {
       url.startsWith('/jobs/') ? Promise.reject(Object.assign(new Error('nope'), { code: 'INVALID_JOB_TRANSITION' })) : body({}),
     )
     const r = await render(<NotificationsScreen navigation={navigation} />)
-    await press(r, 'Accept job')
+    await press(r, 'Accept job, New job from a call, Leaking tap')
     expect(alert).toHaveBeenCalledWith('Could not accept job', expect.stringContaining('no longer waiting'))
     expect(texts(r)).not.toContain('Accepted')
     alert.mockRestore()
@@ -368,7 +444,7 @@ describe('Inbox actions and links (Notifications.dc.html)', () => {
     })
     const r = await render(<NotificationsScreen navigation={navigation} />, 'dark')
     // Assigned jobs are already confirmed: no Accept, only View details.
-    expect(pressable(r, 'Accept job')).toBeUndefined()
+    expect(pressable(r, 'Accept job, New job from a call, Leaking tap')).toBeUndefined()
     await press(r, 'View details')
     expect(navigation.navigate).toHaveBeenCalledWith('Jobs', { screen: 'JobDetail', initial: false, params: { jobId: 'j3' } })
   })
@@ -379,18 +455,56 @@ describe('unavailable and saved data', () => {
   const job = { id: 'j1', title: 'Repair pump', scheduledAt: at(12).toISOString(), status: 'UPCOMING' }
   const stats = { jobs_today: 1, pending_invoices: 0, estimated_revenue_today_cents: 0, next_job: job }
 
+  it.each([
+    ['Jobs', JobListScreen],
+    ['Invoices', InvoiceListScreen],
+    ['Today', DashboardScreen],
+  ] as const)('%s fetches on focus but only shows the native refresh control for a pull', async (_, Component) => {
+    const addListener = jest.fn()
+    const routes = { '/jobs': { jobs: [job] }, '/invoices': { invoices: [] }, '/tradies/dashboard': stats }
+    serve(routes)
+    const r = await render(<Component navigation={{ addListener }} />)
+    const control = () => r.root.findByType(RefreshControl).props
+    const focus = addListener.mock.calls.filter(([event]) => event === 'focus').map(([, handler]) => handler)
+    expect(focus.length).toBeGreaterThan(0)
+
+    let finish!: () => void
+    const gate = new Promise<void>(resolve => { finish = resolve })
+    const get = mockApi.get.getMockImplementation()!
+    mockApi.get.mockClear().mockImplementation((url: string) => gate.then(() => get(url)))
+    await act(async () => { focus.forEach(handler => handler()) })
+    expect(mockApi.get).toHaveBeenCalledTimes(focus.length)
+    expect(control().refreshing).toBe(false)
+
+    // Pulling while the focus read is pending reuses that request.
+    await act(async () => { control().onRefresh() })
+    expect(control().refreshing).toBe(true)
+    expect(mockApi.get).toHaveBeenCalledTimes(focus.length)
+    await act(async () => { finish() })
+    expect(control().refreshing).toBe(false)
+
+    let fail!: () => void
+    mockApi.get.mockClear().mockReturnValue(new Promise((_, reject) => { fail = () => reject(new Error('offline')) }))
+    await act(async () => { control().onRefresh() })
+    expect(mockApi.get).toHaveBeenCalledTimes(focus.length)
+    expect(control().refreshing).toBe(true)
+    await act(async () => { fail() })
+    expect(control().refreshing).toBe(false)
+  })
+
   it.each([{ success: false }, { success: true, data: {} }, { success: true, data: { invoices: [{}] } }])(
     'hides unknown invoice totals until a successful retry (%j)', async response => {
       mockApi.get.mockResolvedValueOnce(response)
       const r = await render(<InvoiceListScreen navigation={navigation} />)
       expect(hasText(r, 'Couldn’t load invoices')).toBe(true)
       expect(hasText(r, 'No unpaid invoices')).toBe(false)
-      expect(r.root.findAllByType(StatStrip)).toHaveLength(0)
+      expect(hasText(r, 'To collect')).toBe(false)
+      expect(hasText(r, 'Paid this week')).toBe(false)
       serve({ '/invoices': { invoices: [] } })
       await press(r, 'Retry loading invoices')
       expect(hasText(r, 'No unpaid invoices')).toBe(true)
       expect(hasText(r, 'Couldn’t load')).toBe(false)
-      expect(r.root.findByType(StatStrip).props.items[0].value).toBe('$0.00')
+      expect(r.root.findByProps({ accessibilityLabel: 'To collect, $0.00' })).toBeDefined()
     },
   )
 
@@ -403,7 +517,7 @@ describe('unavailable and saved data', () => {
     await act(async () => { await addListener.mock.calls[0][1]() })
     expect(hasText(r, 'Showing saved invoices')).toBe(true)
     expect(hasText(r, 'INV-9')).toBe(true)
-    expect(r.root.findByType(StatStrip).props.items[0].value).toBe('$7.00')
+    expect(r.root.findByProps({ accessibilityLabel: 'To collect, $7.00' })).toBeDefined()
   })
 
   it('ignores a late failure after a newer successful focus request', async () => {
@@ -411,7 +525,7 @@ describe('unavailable and saved data', () => {
     let resolve!: (value: unknown) => void
     mockApi.get.mockReturnValueOnce(new Promise(done => { resolve = done }))
     const r = await render(<JobListScreen navigation={{ addListener }} />)
-    expect(hasText(r, 'Loading jobs')).toBe(true)
+    expect(r.root.findAll((n) => n.props.accessibilityLabel === 'Loading jobs' && n.props.accessibilityState?.busy === true).length).toBeGreaterThan(0)
     serve({ '/jobs': { jobs: [job] } })
     await act(async () => { await addListener.mock.calls[0][1]() })
     await act(async () => { resolve({ success: false }) })
@@ -442,7 +556,7 @@ describe('unavailable and saved data', () => {
   it('shows all available jobs when the summary is missing', async () => {
     serve({ '/jobs': { jobs: [job] } })
     const r = await render(<DashboardScreen navigation={navigation} />)
-    expect(hasText(r, 'Couldn’t load dashboard figures')).toBe(true)
+    expect(hasText(r, "Couldn’t load today's summary")).toBe(true)
     expect(hasText(r, job.title)).toBe(true)
     expect(hasText(r, 'Today’s jobs')).toBe(true)
     expect(hasText(r, 'No other jobs')).toBe(false)
@@ -451,9 +565,19 @@ describe('unavailable and saved data', () => {
   it('keeps the next appointment when schedule and bell fail', async () => {
     mockApi.get.mockImplementation(url => url === '/tradies/dashboard' ? body(stats) : Promise.reject(new Error('timeout')))
     const r = await render(<DashboardScreen navigation={navigation} />)
-    expect(hasText(r, 'Couldn’t load scheduled jobs')).toBe(true)
+    expect(hasText(r, "Couldn’t load today's schedule")).toBe(true)
     expect(hasText(r, 'Next job')).toBe(true)
     expect(hasText(r, 'No other jobs')).toBe(false)
+  })
+
+  it('unifies error display when both Today requests fail with no saved data', async () => {
+    mockApi.get.mockRejectedValue(new Error('network'))
+    const r = await render(<DashboardScreen navigation={navigation} />)
+    expect(hasText(r, "Couldn’t load today's work")).toBe(true)
+    const retries = r.root.findAll(
+      (n) => String(n.type) === 'View' && n.props.accessibilityRole === 'button' && n.props.accessibilityLabel?.startsWith('Retry loading'),
+    )
+    expect(retries).toHaveLength(1)
   })
 })
 
@@ -484,7 +608,7 @@ describe('ADR-0058 recovery and navigation', () => {
       '/tradies/dashboard': { jobs_today: 1, pending_invoices: 0, estimated_revenue_today_cents: 0, next_job: job },
       '/jobs/j1': { ...job, status: 'COMPLETED' },
     })
-    const retry = pressable(home, 'Retry loading dashboard figures')
+    const retry = pressable(home, "Retry loading today's summary")
     await act(async () => { await Promise.all([retry.props.onPress(), retry.props.onPress()]) })
     expect(mockApi.get.mock.calls.filter(([url]) => url === '/tradies/dashboard')).toHaveLength(2)
     const next = home.root.find(n => n.props.accessibilityHint === 'Opens the job' && !!n.props.onPress)

@@ -175,7 +175,7 @@ export function buildReadinessChecklist(
       continue
     }
 
-    if (status === 'PENDING' || status === 'PENDING_REVIEW') {
+    if (status === 'PENDING' || status === 'PENDING_REVIEW' || status === 'UNDER_REVIEW') {
       items.push({
         key: `doc-${docType}`,
         name: label,
@@ -187,12 +187,25 @@ export function buildReadinessChecklist(
       continue
     }
 
+    // The API can return REJECTED or an unfamiliar state. Neither proves readiness.
+    if (status !== 'VERIFIED') {
+      items.push({
+        key: `doc-${docType}`,
+        name: label,
+        detail: status === 'REJECTED' ? 'Review and resubmit this document' : 'Check document status',
+        status: status === 'REJECTED' ? 'Rejected' : 'Check status',
+        state: 'warning',
+        route: 'Documents',
+      })
+      continue
+    }
+
     const detailParts = [full?.issuer, expiryText ? `to ${expiryText}` : null].filter(Boolean)
     items.push({
       key: `doc-${docType}`,
       name: label,
       detail: detailParts.length > 0 ? detailParts.join(' · ') : 'Current',
-      status: status === 'VERIFIED' ? 'Checked' : 'Current',
+      status: 'Checked',
       state: 'positive',
       route: 'Documents',
     })

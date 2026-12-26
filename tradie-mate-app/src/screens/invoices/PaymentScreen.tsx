@@ -1,19 +1,20 @@
-import React, { useCallback, useState } from 'react'
-import { AccessibilityInfo, Alert, View } from 'react-native'
+import React, { useCallback, useRef, useState } from 'react'
+import { AccessibilityInfo, Alert, View, useWindowDimensions } from 'react-native'
 import {
   AppText,
   Button,
-  HeroValue,
+  Card,
+  Icon,
+  useTheme,
   ListGroup,
   ListRow,
   NavHeader,
   Screen,
   ScreenFooter,
-  TapToPayStatus,
   makeStyles,
   useHaptics,
-  type TapToPayState,
 } from '@tradiemate/ui-native'
+import { MoneyTotal } from '../../components/shared/MoneyTotal'
 import { formatAUD } from '../../utils/gst'
 import api from '../../services/apiService'
 import { useNetworkState } from '../../hooks/useNetworkState'
@@ -71,7 +72,16 @@ function PaymentView({
   const { addToQueue } = useOfflineQueue()
   const { triggerSuccess } = useHaptics()
   const styles = useStyles()
-  const [step, setStep] = useState<'ready' | 'working' | 'paid' | 'pending' | 'cashQueued'>('ready')
+  const { width } = useWindowDimensions()
+  const { colors } = useTheme()
+  type Step = 'ready' | 'working' | 'paid' | 'pending' | 'cashQueued'
+  const [step, renderStep] = useState<Step>('ready')
+  // Lock both methods immediately, including two taps before the next render.
+  const currentStep = useRef<Step>('ready')
+  const setStep = (next: Step) => {
+    currentStep.current = next
+    renderStep(next)
+  }
   const [paidMethod, setPaidMethod] = useState<'card' | 'cash' | null>(null)
   const [message, setMessage] = useState('')
 
@@ -88,13 +98,13 @@ function PaymentView({
       status === 'paid'
         ? 'Invoice paid'
         : status === 'cashQueued'
-          ? 'Cash payment queued for sync'
-          : 'Payment confirmation pending',
+        ? 'Cash payment queued for sync'
+        : 'Payment confirmation pending',
     )
   }
 
   const beginCard = async () => {
-    if (!profileId || !collectCard || !isConnected || step === 'working') return
+    if (!profileId || !collectCard || !isConnected || !['ready', 'pending'].includes(currentStep.current)) return
     if (!hasEntitlement('tapToPayEnabled')) {
       Alert.alert('Tap to Pay is locked', 'Upgrade to a plan with Tap to Pay to collect card payments.')
       return
@@ -105,13 +115,13 @@ function PaymentView({
       const status = await collectCard(invoiceId, announce)
       showStatus(status, status === 'paid' ? 'card' : undefined)
     } catch (error) {
-      setStep('ready')
+      setStep(step === 'pending' ? 'pending' : 'ready')
       announce(error instanceof Error ? error.message : 'Unable to start the card payment.')
     }
   }
 
   const recordCash = async () => {
-    if (!profileId || step === 'working') return
+    if (!profileId || currentStep.current !== 'ready') return
     if (!isConnected) {
       if (addToQueue('RECORD_CASH_PAYMENT', { invoiceId })) showStatus('cashQueued', 'cash')
       else announce('Open your organisation profile before recording cash offline.')
@@ -121,11 +131,7 @@ function PaymentView({
     setStep('working')
     announce('Recording cash payment')
     try {
-      await api.post(
-        '/payments/record-cash',
-        { invoiceId },
-        { headers: { 'X-Expected-Profile-Id': profileId } },
-      )
+      await api.post('/payments/record-cash', { invoiceId }, { headers: { 'X-Expected-Profile-Id': profileId } })
       showStatus('paid', 'cash')
     } catch (error) {
       setStep('ready')
@@ -134,7 +140,7 @@ function PaymentView({
   }
 
   const checkPayment = async () => {
-    if (!isConnected || step === 'working') return
+    if (!profileId || !isConnected || currentStep.current !== 'pending') return
     setStep('working')
     announce('Checking the payment with Stripe')
     const status = await readPaymentStatus(invoiceId, profileId).catch(() => undefined)
@@ -144,122 +150,120 @@ function PaymentView({
   const done = step === 'paid' || step === 'cashQueued'
   const pending = step === 'pending'
   const working = step === 'working'
-  const cardUnavailable = !collectCard || !isConnected
-
-  const statusState: TapToPayState =
-    step === 'paid' || step === 'cashQueued'
-      ? 'done'
-      : step === 'working'
-        ? 'reading'
-        : step === 'pending'
-          ? 'failed'
-          : 'ready'
-
+  const reason = !profileId
+    ? 'Open your organisation profile to collect a payment.'
+    : !isConnected
+    ? 'Tap to Pay needs an internet connection.'
+    : !collectCard
+    ? 'Tap to Pay is unavailable on this device.'
+    : !hasEntitlement('tapToPayEnabled')
+    ? 'Your plan does not include Tap to Pay.'
+    : ''
   const statusHeadline =
     step === 'paid'
       ? paidMethod === 'cash'
         ? 'Paid in cash'
         : 'Paid by card'
       : step === 'cashQueued'
-        ? 'Cash payment queued'
-        : step === 'pending'
-          ? 'Payment confirmation pending'
-          : step === 'working'
-            ? message || 'Preparing Tap to Pay'
-            : cardUnavailable
-              ? 'Ready for cash'
-              : 'Hold card here'
-
+      ? 'Cash payment queued'
+      : pending
+      ? 'Payment confirmation pending'
+      : working
+      ? message
+      : reason
+      ? 'Tap to Pay unavailable'
+      : 'Tap to Pay'
   const statusMessage =
     step === 'paid'
-      ? 'Invoice paid'
+      ? "Paid invoices can't be edited. Fix a mistake with a credit note."
       : step === 'cashQueued'
-        ? 'We will record the payment when this profile is back online.'
-        : step === 'pending'
-          ? 'Check the payment before asking the customer to pay again.'
-          : step === 'working'
-            ? 'Keep the phone steady until complete.'
-            : message ||
-              (cardUnavailable
-                ? 'Tap to Pay needs a compatible device and an internet connection.'
-                : 'Accept a contactless card, phone or watch using this device.')
-
+      ? 'We will record the payment when this profile is back online.'
+      : pending
+      ? !isConnected
+        ? 'Reconnect to check this payment.'
+        : 'Check the payment before asking the customer to pay again.'
+      : working
+      ? ''
+      : reason || 'Accept a contactless card, phone or watch using this device.'
+  const isError = (step === 'ready' && message) || (pending && message !== 'Payment confirmation pending' && message)
   const gstIncludedCents = Math.round(amountCents / 11)
 
   return (
     <Screen
       scroll
-      contentStyle={styles.content}
+      contentStyle={[styles.content, width < 360 && styles.narrow]}
       header={<NavHeader title="Collect payment" onLeadingPress={navigation.goBack} />}
       footer={
         <ScreenFooter divider>
-          {done ? (
-            <>
-              {step === 'paid' ? (
-                <AppText variant="caption" tone="subtle" align="center">
-                  Paid invoices can't be edited. Fix a mistake with a credit note.
-                </AppText>
-              ) : null}
-              <Button label="Done" size="lg" onPress={navigation.popToTop} />
-            </>
-          ) : (
-            <>
-              {pending ? (
-                <Button
-                  label="Check payment status"
-                  size="lg"
-                  disabled={!isConnected}
-                  onPress={checkPayment}
-                />
-              ) : null}
-              <Button
-                label={pending ? 'Resume Tap to Pay' : 'Start Tap to Pay'}
-                size="lg"
-                loading={working}
-                disabled={cardUnavailable || !profileId || working}
-                onPress={beginCard}
-              />
-              {!pending ? (
-                <Button
-                  label="Record cash payment"
-                  size="lg"
-                  variant="secondary"
-                  disabled={!profileId || working}
-                  onPress={recordCash}
-                />
-              ) : null}
-            </>
-          )}
+          <Button
+            size="sm"
+            style={styles.action}
+            wrapLabel
+            label={done ? 'Done' : working ? message : pending ? 'Check payment status' : 'Start Tap to Pay'}
+            icon={step === 'ready' ? 'contactless' : undefined}
+            disabled={pending ? !profileId || !isConnected : step === 'ready' && !!reason}
+            loading={working}
+            onPress={done ? navigation.popToTop : pending ? checkPayment : beginCard}
+          />
         </ScreenFooter>
       }
     >
-      <HeroValue label="Total to collect" value={formatAUD(amountCents)} size="display" />
-
-      <TapToPayStatus
-        state={statusState}
-        headline={statusHeadline}
-        message={statusMessage}
-        style={step === 'paid' ? styles.paidPanel : undefined}
+      <MoneyTotal
+        label={step === 'paid' ? 'Total paid' : step === 'cashQueued' ? 'Cash awaiting sync' : 'Total to collect'}
+        amount={formatAUD(amountCents)}
       />
-
-      {step === 'paid' ? (
-        <View style={styles.breakdown}>
-          <ListGroup>
-            <ListRow
-              title={paidMethod === 'cash' ? 'Cash received' : 'Amount paid'}
-              value={formatAUD(amountCents)}
+      <Card tone="surface" style={styles.methods}>
+        <View
+          style={styles.status}
+          accessible
+          accessibilityRole="summary"
+          accessibilityState={{ busy: working }}
+          accessibilityLabel={[statusHeadline, statusMessage].filter(Boolean).join('. ')}
+        >
+          <View style={styles.icon}>
+            <Icon
+              name={step === 'paid' ? 'check' : pending || working || step === 'cashQueued' ? 'clock' : 'contactless'}
+              size={24}
+              color={colors.ctaTintText}
             />
+          </View>
+          <View style={styles.text}>
+            <AppText variant="navTitle">{statusHeadline}</AppText>
+            {statusMessage ? (
+              <AppText variant="bodySm" tone="muted">
+                {statusMessage}
+              </AppText>
+            ) : null}
+          </View>
+        </View>
+        {isError ? (
+          <AppText tone="danger" variant="bodySm">
+            {isError}
+          </AppText>
+        ) : null}
+        {step === 'ready' || pending ? (
+          <Button
+            label={pending ? 'Resume Tap to Pay' : 'Record cash payment'}
+            size="sm"
+            style={styles.action}
+            wrapLabel
+            variant="secondary"
+            disabled={!profileId || (pending && !!reason)}
+            onPress={pending ? beginCard : recordCash}
+          />
+        ) : null}
+      </Card>
+      {step === 'paid' ? (
+        <View>
+          <ListGroup>
+            <ListRow title={paidMethod === 'cash' ? 'Cash received' : 'Amount paid'} value={formatAUD(amountCents)} />
             <ListRow title="GST included" value={formatAUD(gstIncludedCents)} />
             <ListRow
               title="Card fee"
               value={paidMethod === 'cash' ? '$0.00' : 'Charged by Stripe'}
               valueTone={paidMethod === 'cash' ? 'accent' : 'muted'}
             />
-            <ListRow
-              title="Counted in"
-              value="Earnings and tax report"
-              divider={false}
-            />
+            <ListRow title="Counted in" value="Earnings and tax report" divider={false} />
           </ListGroup>
         </View>
       ) : null}
@@ -268,16 +272,18 @@ function PaymentView({
 }
 
 const useStyles = makeStyles((t) => ({
-  content: {
-    gap: t.space.ml,
-    paddingVertical: t.space.ml,
+  narrow: { paddingHorizontal: t.space.m },
+  content: { gap: t.space.sm, paddingVertical: t.space.m },
+  methods: { gap: t.space.m, padding: t.space.m },
+  status: { flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm },
+  icon: {
+    width: 44,
+    height: 44,
+    borderRadius: t.radius.control,
+    backgroundColor: t.colors.ctaTint,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  paidPanel: {
-    minHeight: 210,
-    flex: 0,
-    paddingVertical: t.space.xl,
-  },
-  breakdown: {
-    marginTop: -t.space.s,
-  },
+  text: { flex: 1, gap: t.space.xs },
+  action: { minHeight: 48 },
 }))

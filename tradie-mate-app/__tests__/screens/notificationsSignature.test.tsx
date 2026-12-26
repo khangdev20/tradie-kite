@@ -10,6 +10,9 @@ import { saveOfflineSignature } from '../../src/offline/repositories/invoiceRepo
 type Renderer = ReactTestRenderer.ReactTestRenderer
 
 let mockConnected = true
+jest.mock('../../src/store/auth.store',()=>({
+  useAuthStore:(select:any)=>select({profileContext:{activeProfile:{id:'p1',orgId:'org-1'}}}),
+}))
 const mockAddToQueue = jest.fn(() => true)
 
 jest.mock('../../src/services/apiService', () => ({
@@ -74,6 +77,32 @@ describe('NotificationsScreen (ADR-0051 Slice 3)', () => {
   const nowIso = new Date().toISOString()
   const threeDaysAgoIso = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
 
+  it.each(['ACCEPTED', 'DECLINED'])('reloads the stored decision for a public job request: %s', async (decision) => {
+    const notice = (state: string) => ({
+      data: {
+        notifications: [
+          {
+            id: 'notice-1',
+            title: 'New job request',
+            body: 'Fix tap',
+            type: 'JOB_ASSIGNED',
+            createdAt: nowIso,
+            data: { kind: 'PUBLIC_REQUEST', orgId:'org-1', jobId: 'job-1', decision: state },
+          },
+        ],
+      },
+    })
+    mockApi.get.mockResolvedValueOnce(notice('PENDING')).mockResolvedValueOnce(notice(decision))
+    mockApi.patch.mockResolvedValueOnce({ data: { decision } })
+    const screen = await render(<NotificationsScreen navigation={navigation} />)
+    const label = decision === 'ACCEPTED' ? 'Accept' : 'Decline'
+    await act(async () => pressable(screen, label).props.onPress())
+    expect(mockApi.patch).toHaveBeenCalledWith('/jobs/job-1/request-decision', { decision })
+    expect(hasText(screen, decision === 'ACCEPTED' ? 'Accepted' : 'Declined')).toBe(true)
+    expect(pressable(screen, 'Accept')).toBeUndefined()
+    expect(pressable(screen, 'Decline')).toBeUndefined()
+  })
+
   it('renders Inbox header, Today/Earlier sections, and marks items read in Light and Dark', async () => {
     mockApi.get.mockResolvedValue({
       success: true,
@@ -101,7 +130,7 @@ describe('NotificationsScreen (ADR-0051 Slice 3)', () => {
     mockApi.patch.mockResolvedValue({ success: true, data: {} })
 
     const r = await render(<NotificationsScreen navigation={navigation} />, 'light')
-    expect(hasText(r, 'Inbox')).toBe(true)
+    expect(hasText(r, 'Notifications')).toBe(true)
     expect(hasText(r, 'Today')).toBe(true)
     expect(hasText(r, 'Earlier')).toBe(true)
     expect(hasText(r, 'New job assigned')).toBe(true)
@@ -115,7 +144,7 @@ describe('NotificationsScreen (ADR-0051 Slice 3)', () => {
     expect(mockApi.patch).toHaveBeenCalledWith('/notifications/read-all')
 
     const dark = await render(<NotificationsScreen navigation={navigation} />, 'dark')
-    expect(hasText(dark, 'Inbox')).toBe(true)
+    expect(hasText(dark, 'Notifications')).toBe(true)
     expect(hasText(dark, 'Today')).toBe(true)
   })
 
@@ -151,6 +180,33 @@ describe('NotificationsScreen (ADR-0051 Slice 3)', () => {
     expect(mockApi.patch).toHaveBeenCalledWith('/notifications/n1/read')
   })
 
+  it('conceals a public request for another business and provides no job actions', async () => {
+    mockApi.get.mockResolvedValueOnce({ data: { notifications: [{
+      id: 'n7', type: 'JOB_ASSIGNED', title: 'New job request', body: 'Private address', isRead: false,
+      createdAt: nowIso, data: { kind: 'PUBLIC_REQUEST', orgId: 'org-2', jobId: 'j7', decision: 'PENDING' },
+    }] } })
+    const r = await render(<NotificationsScreen navigation={navigation} />)
+    expect(hasText(r, 'Switch to your personal profile')).toBe(true)
+    expect(hasText(r, 'Private address')).toBe(false)
+    for (const action of ['Accept', 'Decline', 'View details']) expect(pressable(r, action)).toBeUndefined()
+    expect(hasText(r, 'Unread')).toBe(true)
+  })
+
+  it('keeps the unread label on failure and allows retrying a single update', async () => {
+    mockApi.get.mockResolvedValueOnce({ data: { notifications: [{
+      id: 'n8', type: 'PAYMENT_RECEIVED', title: 'Payment', body: 'Received', isRead: false, createdAt: nowIso,
+    }] } })
+    mockApi.patch.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({ success: true })
+    const r = await render(<NotificationsScreen navigation={navigation} />)
+    const mark = pressable(r, 'Mark all read').props.onPress
+    await act(async () => { await Promise.all([mark(), mark()]) })
+    expect(mockApi.patch).toHaveBeenCalledTimes(1)
+    expect(hasText(r, 'Couldn’t mark as read')).toBe(true)
+    expect(hasText(r, 'Unread')).toBe(true)
+    await act(async () => { await mark() })
+    expect(hasText(r, 'Unread')).toBe(false)
+  })
+
   it('shows empty state and error banner gracefully', async () => {
     mockApi.get.mockResolvedValueOnce({ success: true, data: { notifications: [] } })
     const empty = await render(<NotificationsScreen navigation={navigation} />)
@@ -159,6 +215,7 @@ describe('NotificationsScreen (ADR-0051 Slice 3)', () => {
     mockApi.get.mockRejectedValueOnce(new Error('Network down'))
     const errored = await render(<NotificationsScreen navigation={navigation} />)
     expect(hasText(errored, 'Network down')).toBe(true)
+    expect(hasText(errored, "You're all caught up")).toBe(false)
   })
 })
 
@@ -169,7 +226,14 @@ describe('SignatureScreen (ADR-0051 Slice 3)', () => {
     const r = await render(
       <SignatureScreen
         navigation={navigation}
-        route={{ params: { invoiceId: 'inv-1', amountCents: 28600, customerName: 'Sarah Kowalski', jobTitle: 'Blocked drain, Kitchen' } }}
+        route={{
+          params: {
+            invoiceId: 'inv-1',
+            amountCents: 28600,
+            customerName: 'Sarah Kowalski',
+            jobTitle: 'Blocked drain, Kitchen',
+          },
+        }}
       />,
       'light',
     )
@@ -181,10 +245,7 @@ describe('SignatureScreen (ADR-0051 Slice 3)', () => {
     expect(pressable(r, 'Done')).toBeDefined()
 
     const dark = await render(
-      <SignatureScreen
-        navigation={navigation}
-        route={{ params: { invoiceId: 'inv-1', amountCents: 28600 } }}
-      />,
+      <SignatureScreen navigation={navigation} route={{ params: { invoiceId: 'inv-1', amountCents: 28600 } }} />,
       'dark',
     )
     expect(hasText(dark, '$286.00')).toBe(true)
@@ -193,10 +254,7 @@ describe('SignatureScreen (ADR-0051 Slice 3)', () => {
   it('saves signature via PATCH /invoices/:id/signature when online and queues offline', async () => {
     mockApi.patch.mockResolvedValue({ success: true, data: {} })
     const r = await render(
-      <SignatureScreen
-        navigation={navigation}
-        route={{ params: { invoiceId: 'inv-1', amountCents: 28600 } }}
-      />,
+      <SignatureScreen navigation={navigation} route={{ params: { invoiceId: 'inv-1', amountCents: 28600 } }} />,
     )
 
     const canvas = r.root.findAll((n) => typeof n.props.onOK === 'function' && typeof n.props.onEnd === 'function')[0]
@@ -219,12 +277,11 @@ describe('SignatureScreen (ADR-0051 Slice 3)', () => {
     mockConnected = false
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     const rOff = await render(
-      <SignatureScreen
-        navigation={navigation}
-        route={{ params: { invoiceId: 'inv-2', amountCents: 10000 } }}
-      />,
+      <SignatureScreen navigation={navigation} route={{ params: { invoiceId: 'inv-2', amountCents: 10000 } }} />,
     )
-    const canvasOff = rOff.root.findAll((n) => typeof n.props.onOK === 'function' && typeof n.props.onEnd === 'function')[0]
+    const canvasOff = rOff.root.findAll(
+      (n) => typeof n.props.onOK === 'function' && typeof n.props.onEnd === 'function',
+    )[0]
     await act(async () => {
       canvasOff.props.onEnd()
     })
@@ -238,4 +295,30 @@ describe('SignatureScreen (ADR-0051 Slice 3)', () => {
     )
     alertSpy.mockRestore()
   })
+})
+
+it('rejects blank signatures and keeps the drawing available for retry after an offline save error', async () => {
+  mockConnected = false
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+  try {
+    const r = await render(
+      <SignatureScreen navigation={navigation} route={{ params: { invoiceId: 'inv-x', amountCents: 4100 } }} />,
+    )
+    const pad = r.root.findAll((n) => n.props.onOK && n.props.onEnd)[0]
+    await act(async () => pad.props.onEnd())
+    await act(async () => pad.props.onOK(''))
+    expect(saveOfflineSignature).not.toHaveBeenCalled()
+    ;(saveOfflineSignature as jest.Mock).mockRejectedValueOnce(new Error('Storage full'))
+    await act(async () => pad.props.onOK('ink'))
+    expect(alert).toHaveBeenCalledWith('Save Failed', 'Storage full')
+    expect(mockAddToQueue).not.toHaveBeenCalled()
+    expect(navigation.navigate).not.toHaveBeenCalled()
+    await act(async () => pad.props.onOK('ink'))
+    expect(mockAddToQueue).toHaveBeenCalledWith('SAVE_SIGNATURE', expect.objectContaining({ invoiceId: 'inv-x' }))
+    const buttons = alert.mock.calls[alert.mock.calls.length - 1][2]
+    buttons?.[0].onPress?.()
+    expect(navigation.navigate).toHaveBeenCalledWith('Payment', { invoiceId: 'inv-x', amountCents: 4100 })
+  } finally {
+    alert.mockRestore()
+  }
 })

@@ -8,11 +8,12 @@ import {
   Button,
   Card,
   Icon,
-  IconButton,
   ListGroup,
   ListRow,
+  NavHeader,
   Screen,
   ScreenFooter,
+  useScrollHeader,
 } from '@tradiemate/ui-native'
 import { makeStyles, useTheme } from '@tradiemate/ui-native'
 
@@ -29,14 +30,32 @@ export function WebsiteScreen({ navigation }: Props) {
   const styles = useStyles()
   const { colors } = useTheme()
   const [previewed, setPreviewed] = useState(false)
+  const scrollHeader = useScrollHeader()
 
   return (
     <Screen
       scroll
+      onScroll={scrollHeader.onScroll}
+      scrollEventThrottle={scrollHeader.scrollEventThrottle}
       contentStyle={styles.content}
+      header={
+        <NavHeader
+          title="Your website"
+          leadingLabel="Back to profile"
+          divider="onScroll"
+          scrolled={scrollHeader.scrolled}
+          onLeadingPress={navigation.goBack}
+        />
+      }
       footer={
         <ScreenFooter divider>
-          {previewed ? <Banner tone="positive" title="Website setup preview" /> : null}
+          {previewed ? (
+            <Banner
+              tone="positive"
+              title="Custom websites are coming soon"
+              message="You’ll be able to pick a theme and connect your web address here soon."
+            />
+          ) : null}
           <View style={styles.priceRow}>
             <AppText variant="body" tone="muted">Website add-on</AppText>
             <AppText variant="navTitle">$15 a month</AppText>
@@ -46,21 +65,16 @@ export function WebsiteScreen({ navigation }: Props) {
           </AppText>
           <Button
             label="Set up my website"
-            accessibilityHint="Previews setting up a website add-on"
+            accessibilityHint="Shows availability for the website add-on"
             onPress={() => setPreviewed(true)}
           />
         </ScreenFooter>
       }
     >
-      <View style={styles.backRow}>
-        <IconButton icon="chevronLeft" accessibilityLabel="Back to profile" onPress={navigation.goBack} />
-        <AppText variant="bodySm" tone="muted">Profile</AppText>
-      </View>
-
       <View style={styles.intro}>
         <AppText variant="title" accessibilityRole="header">Your own website</AppText>
         <AppText tone="muted" style={styles.introText}>
-          You already have a free profile page. Add a website if you want your own look and your own web address.
+          Manage your free listing under Public profile. Add a website if you want your own look and your own web address.
         </AppText>
       </View>
 
@@ -113,7 +127,6 @@ export function WebsiteScreen({ navigation }: Props) {
 
 const useStyles = makeStyles((t) => ({
   content: { paddingTop: t.space.sm, paddingBottom: t.space.xl, gap: t.space.m },
-  backRow: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs, marginLeft: -t.space.sm },
   intro: { gap: t.space.s },
   introText: { marginTop: -t.space.xs },
   previewCard: { backgroundColor: t.colors.fill },

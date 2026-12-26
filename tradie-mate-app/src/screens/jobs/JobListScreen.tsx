@@ -1,27 +1,37 @@
-import React, { useEffect, useState } from 'react'
-import { FlatList, Pressable, RefreshControl, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
+import React, { useEffect, useRef, useState } from 'react'
+import {
+  AccessibilityInfo,
+  FlatList,
+  Linking,
+  Platform,
+  Pressable,
+  RefreshControl,
+  View,
+  useWindowDimensions,
+} from 'react-native'
 import { differenceInMinutes, format, isToday, isTomorrow, startOfDay } from 'date-fns'
 import {
   AppText,
   EmptyState,
-  Fab,
-  IconButton,
+  Icon,
   LargeTitle,
+  Screen,
   SearchField,
   SectionLabel,
   SegmentedControl,
-  StatusText,
+  SkeletonCard,
   makeStyles,
+  useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
 import { ReadStatus } from '../../components/shared/ReadStatus'
 import { useScreenRead } from '../../hooks/useScreenRead'
+import { useDockLayout } from '../../hooks/useDockLayout'
+import { useTabScrollToTop } from '../../hooks/useTabScrollToTop'
 import { readJobs, validJob } from '../../services/jobListRead'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import { getLocalJobs, saveLocalJobs } from '../../offline/repositories/jobRepository'
-import { jobStatusDisplay } from '../../utils/jobStatus'
+import { ScheduleCard, jobSuburb, ACTIVE_STATUSES } from '../../components/jobs/ScheduleCard'
 import { formatDuration } from '../../utils/when'
 
 type JobTab = 'upcoming' | 'done' | 'all'
@@ -34,29 +44,7 @@ const JOB_SEGMENTS: Array<{ value: JobTab; label: string }> = [
   { value: 'all', label: 'All' },
 ]
 
-const STATE_AND_POSTCODE = /(^|\s+)(QLD|NSW|VIC|SA|WA|TAS|NT|ACT)\b.*$/i
-const TRAILING_POSTCODE = /\s*\d{4}$/
-
-/**
- * Suburb for a job row: the API's `suburb` when set, otherwise the part of the address
- * after the street ("14 Cleveland St, Paddington QLD 4064" → "Paddington").
- */
-export function jobSuburb(job: { suburb?: string | null; address?: string | null }): string | null {
-  if (job.suburb?.trim()) return job.suburb.trim()
-  const parts = (job.address ?? '').split(',').map((part) => part.trim()).filter(Boolean)
-  // Without a comma we cannot tell the street from the suburb.
-  for (let i = parts.length - 1; i >= 1; i--) {
-    if (/^australia$/i.test(parts[i])) continue
-    const place = parts[i].replace(STATE_AND_POSTCODE, '').replace(TRAILING_POSTCODE, '').trim()
-    if (place) return place
-  }
-  return null
-}
-
-/** Jobs.dc.html / Main.dc.html row subtitle: "Paddington · Sarah K.". */
-export function jobSubtitle(job: { suburb?: string | null; address?: string | null; customerName?: string | null }): string {
-  return [jobSuburb(job), job.customerName].filter(Boolean).join(' · ')
-}
+export { jobSuburb, jobSubtitle } from '../../components/jobs/ScheduleCard'
 
 /** "Today · Tue 24 Nov", "Tomorrow · Wed 25 Nov", "Thu 26 Nov". */
 export function jobDayLabel(date: Date): string {
@@ -107,6 +95,18 @@ function nextHint(job: any, now: Date): string {
   return minutes >= 1 ? `Next, in ${formatDuration(minutes)}` : 'Next, now'
 }
 
+function openDirections(address: string) {
+  const encoded = encodeURIComponent(address)
+  const url = Platform.OS === 'ios' ? `maps://?q=${encoded}` : `geo:0,0?q=${encoded}`
+  Linking.openURL(url).catch(() => {
+    Linking.openURL(`https://maps.google.com/?q=${encoded}`).catch(() => {})
+  })
+}
+
+function callCustomer(phone: string) {
+  Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`).catch(() => {})
+}
+
 async function savedJobs() {
   const rows = await getLocalJobs()
   return rows.length && rows.every(validJob) ? rows : undefined
@@ -115,7 +115,14 @@ async function savedJobs() {
 export function JobListScreen({ navigation }: any) {
   const { colors } = useTheme()
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
+  const { width, fontScale } = useWindowDimensions()
+  const compact = width < 360
+  const wideLabels = (width - (compact ? 32 : 48)) / fontScale < 260
+  const searchButton = useRef<View>(null)
+  const listRef = useRef<FlatList<JobSection>>(null)
+  const scrollHeader = useScrollHeader()
+  const { paddingBottom } = useDockLayout()
+  useTabScrollToTop(navigation, listRef, scrollHeader.scrollToTop)
   const read = useScreenRead(navigation, readJobs, savedJobs)
   const jobs = read.data ?? []
   const [tab, setTab] = useState<JobTab>('upcoming')
@@ -150,137 +157,194 @@ export function JobListScreen({ navigation }: any) {
   const done = matching.filter((job) => DONE_STATUSES.has(job.status)).sort(byTime(-1))
 
   const now = new Date()
+  const hasActiveJob = tab === 'upcoming' && toDo.some((job) => ACTIVE_STATUSES.has(job.status))
   const nextJob =
-    tab === 'upcoming' ? toDo.find((job) => timeOf(job) >= now.getTime()) : undefined
+    tab === 'upcoming'
+      ? toDo.find((job) => !ACTIVE_STATUSES.has(job.status) && timeOf(job) >= now.getTime())
+      : undefined
 
   const jobSections =
     tab === 'upcoming'
       ? groupByDay(toDo, 'todo')
       : tab === 'done'
-        ? groupByDay(done, 'done')
-        : [...groupByDay(toDo, 'todo'), ...groupByDay(done, 'done')]
+      ? groupByDay(done, 'done')
+      : [...groupByDay(toDo, 'todo'), ...groupByDay(done, 'done')]
 
-  const renderRow = (job: any, divider: boolean) => {
+  const visibleCount = jobSections.reduce((sum, section) => sum + section.data.length, 0)
+
+  const renderCard = (job: any) => {
     const unsynced = isJobUnsynced(job.id)
-    const scheduled = job.scheduledAt ? new Date(job.scheduledAt) : null
-    const isNext = job.id === nextJob?.id
-    const duration = job.estimatedDurationMin > 0 ? formatDuration(job.estimatedDurationMin) : null
+    const isActive = ACTIVE_STATUSES.has(job.status)
+    const isNext = !isActive && job.id === nextJob?.id
     const hint = isNext ? nextHint(job, now) : null
-    const subtitle = jobSubtitle(job)
-    const status = jobStatusDisplay(job.status)
-    const spoken = [
-      job.title,
-      scheduled ? format(scheduled, 'h:mm a') : null,
-      hint ?? duration,
-      subtitle,
-      status.label,
-      unsynced ? 'waiting to sync' : null,
-    ]
-      .filter(Boolean)
-      .join(', ')
-
+    const showQuickActions =
+      tab !== 'done' &&
+      (isActive || (isNext && !hasActiveJob)) &&
+      (Boolean(job.address?.trim()) || Boolean(job.customerPhone?.trim()))
     return (
-      <Pressable
+      <ScheduleCard
         key={job.id}
-        accessibilityRole="button"
-        accessibilityLabel={spoken}
+        job={job}
+        hint={hint}
+        unsynced={unsynced}
         onPress={() => navigation.navigate('JobDetail', { jobId: job.id })}
-        style={({ pressed }) => [
-          styles.row,
-          divider && styles.rowDivider,
-          isNext && styles.nextRow,
-          pressed && styles.pressed,
-        ]}
       >
-        {isNext ? <View style={styles.nextBar} /> : null}
-        <View style={styles.timeColumn}>
-          {scheduled ? (
-            <View style={styles.timeRow}>
-              <AppText variant="navTitle">
-                {format(scheduled, 'h:mm')}
-              </AppText>
-              <AppText variant="micro" tone="muted">
-                {format(scheduled, 'a').toLowerCase()}
-              </AppText>
-            </View>
-          ) : null}
-          {hint ? (
-            <AppText variant="micro" weight="600" tone="accent" style={styles.timeNote}>
-              {hint}
-            </AppText>
-          ) : duration ? (
-            <AppText variant="caption" tone="muted" style={styles.timeNote}>
-              {duration}
-            </AppText>
-          ) : null}
-          {unsynced ? (
-            <MaterialCommunityIcons
-              name="alert-circle"
-              size={14}
-              color={colors.warnText}
-              style={styles.unsyncedDot}
-            />
-          ) : null}
-        </View>
-        <View style={styles.rowText}>
-          <AppText variant="bodyStrong" numberOfLines={1}>
-            {job.title}
-          </AppText>
-          {subtitle ? (
-            <AppText variant="label" tone="muted" numberOfLines={1} style={styles.subtitle}>
-              {subtitle}
-            </AppText>
-          ) : null}
-        </View>
-        <StatusText label={status.label} tone={status.tone} emphasis={status.emphasis} size="sm" />
-      </Pressable>
+        {showQuickActions ? (
+          <View style={[styles.quickActions, fontScale > 1.3 && styles.stacked, isActive && styles.quickActionsActive]}>
+            {job.address?.trim() ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Directions to ${jobSuburb(job) ?? job.title}`}
+                onPress={() => openDirections(job.address)}
+                style={({ pressed }) => [styles.quickActionBtn, pressed && styles.quickActionPressed]}
+              >
+                <Icon name="navigate" size={16} color={isActive ? colors.ctaTintText : colors.accentText} />
+                <AppText
+                  variant="label"
+                  weight="600"
+                  style={isActive ? styles.quickActionTextActive : styles.quickActionText}
+                >
+                  Directions
+                </AppText>
+              </Pressable>
+            ) : null}
+            {job.address?.trim() && job.customerPhone?.trim() && fontScale <= 1.3 ? (
+              <View style={[styles.quickActionDivider, isActive && styles.quickActionDividerActive]} />
+            ) : null}
+            {job.customerPhone?.trim() ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Call ${job.customerName || 'customer'}`}
+                onPress={() => callCustomer(job.customerPhone)}
+                style={({ pressed }) => [styles.quickActionBtn, pressed && styles.quickActionPressed]}
+              >
+                <Icon name="phone" size={16} color={isActive ? colors.ctaTintText : colors.accentText} />
+                <AppText
+                  variant="label"
+                  weight="600"
+                  style={isActive ? styles.quickActionTextActive : styles.quickActionText}
+                >
+                  Call
+                </AppText>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+      </ScheduleCard>
     )
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.headerPad}>
-        <LargeTitle
-          headingRef={read.headingRef}
-          title="Jobs"
-          right={
-            <IconButton
-              icon={searchOpen ? 'close' : 'search'}
-              accessibilityLabel={searchOpen ? 'Close search' : 'Search jobs'}
-              onPress={() => {
-                setSearchOpen((prev) => {
-                  if (prev) setSearch('')
-                  return !prev
-                })
-              }}
-            />
-          }
-        />
-      </View>
-
-      {searchOpen ? (
-        <View style={styles.searchBar}>
-          <SearchField
-            accessibilityLabel="Search jobs"
-            placeholder="Search client, job title, or address..."
-            value={search}
-            onChangeText={setSearch}
-            autoFocus
+    <Screen padded={false} contentStyle={styles.screenContent}>
+      <View style={[styles.pinnedHeader, scrollHeader.scrolled && styles.pinnedHeaderScrolled]}>
+        <View style={[styles.headerPad, compact && styles.narrow]}>
+          <LargeTitle
+            headingRef={read.headingRef}
+            title="Jobs"
+            right={
+              <View style={styles.tools}>
+                <Pressable
+                  ref={searchButton}
+                  accessibilityRole="button"
+                  accessibilityLabel={searchOpen ? 'Close search' : 'Search jobs'}
+                  accessibilityState={{ expanded: searchOpen }}
+                  onPress={() => {
+                    if (searchOpen) {
+                      setSearch('')
+                      requestAnimationFrame(() => {
+                        if (searchButton.current)
+                          AccessibilityInfo.sendAccessibilityEvent(searchButton.current, 'focus')
+                      })
+                    }
+                    setSearchOpen(!searchOpen)
+                  }}
+                  style={styles.tool}
+                >
+                  <Icon name={searchOpen ? 'close' : 'search'} size={22} color={colors.text} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="New job"
+                  onPress={() => navigation.navigate('NewJob')}
+                  style={({ pressed }) => [styles.tool, pressed && styles.quickActionPressed]}
+                >
+                  <View style={styles.add}>
+                    <Icon name="plus" size={22} color={colors.onAccent} />
+                  </View>
+                </Pressable>
+              </View>
+            }
           />
         </View>
-      ) : null}
 
-      <View style={styles.segmentWrap}>
-        <SegmentedControl
-          accessibilityLabel="Filter jobs"
-          options={JOB_SEGMENTS}
-          value={tab}
-          onChange={setTab}
-        />
+        {searchOpen ? (
+          <View style={[styles.searchBar, compact && styles.narrow]}>
+            <SearchField
+              accessibilityLabel="Search jobs"
+              placeholder="Search jobs"
+              value={search}
+              onChangeText={setSearch}
+              autoFocus
+            />
+          </View>
+        ) : null}
+
+        <View style={[styles.segmentWrap, compact && styles.narrow]}>
+          {wideLabels ? (
+            <View accessibilityRole="tablist" accessibilityLabel="Filter jobs" style={styles.filters}>
+              {JOB_SEGMENTS.map(({ label, value }) => (
+                <Pressable
+                  key={value}
+                  accessibilityRole="tab"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected: tab === value }}
+                  onPress={() => setTab(value)}
+                  style={[styles.filter, value === 'upcoming' && styles.longFilter, tab === value && styles.selected]}
+                >
+                  <AppText variant="label" align="center" weight={tab === value ? '600' : '400'}>
+                    {label}
+                  </AppText>
+                </Pressable>
+              ))}
+            </View>
+          ) : (
+            <SegmentedControl accessibilityLabel="Filter jobs" options={JOB_SEGMENTS} value={tab} onChange={setTab} />
+          )}
+        </View>
+
+        {q ? (
+          <View style={[styles.searchMeta, compact && styles.narrow]}>
+            <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">
+              {`${visibleCount} ${visibleCount === 1 ? 'job' : 'jobs'} found`}
+            </AppText>
+          </View>
+        ) : null}
       </View>
-
       <FlatList
-        ListHeaderComponent={<ReadStatus label="jobs" read={read} saved={jobs.length > 0} />}
+        ref={listRef}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onScroll={scrollHeader.onScroll}
+        scrollEventThrottle={scrollHeader.scrollEventThrottle}
+        ListHeaderComponent={
+          <ReadStatus
+            label="jobs"
+            read={read}
+            saved={jobs.length > 0}
+            skeleton={
+              <View
+                accessible
+                accessibilityLabel="Loading jobs"
+                accessibilityState={{ busy: true }}
+                style={styles.skeletonStack}
+              >
+                <SkeletonCard variant="detail" />
+                <SkeletonCard variant="detail" />
+                <SkeletonCard variant="detail" />
+              </View>
+            }
+          />
+        }
         ListEmptyComponent={
           read.data && !read.failed ? (
             <EmptyState
@@ -295,102 +359,122 @@ export function JobListScreen({ navigation }: any) {
         data={jobSections}
         keyExtractor={(item) => item.key}
         refreshControl={
-          <RefreshControl refreshing={read.pending && !!read.data} onRefresh={read.retry} tintColor={colors.accent} />
+          <RefreshControl refreshing={read.refreshing} onRefresh={read.onRefresh} tintColor={colors.accent} />
         }
         renderItem={({ item: section }) => (
           <View>
             <SectionLabel
+              key={fontScale}
               label={section.title}
               meta={`${section.data.length} ${section.data.length === 1 ? 'job' : 'jobs'}`}
               style={styles.dayHead}
             />
-            {section.data.map((job, i) => renderRow(job, i > 0))}
+            <View style={styles.cardStack}>{section.data.map((job) => renderCard(job))}</View>
           </View>
         )}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, compact && styles.narrow, { paddingBottom }]}
       />
-
-      <Fab
-        accessibilityLabel="New job"
-        onPress={() => navigation.navigate('NewJob')}
-      />
-    </View>
+    </Screen>
   )
 }
 
 const useStyles = makeStyles((t) => ({
-  container: {
-    flex: 1,
+  screenContent: {
+    paddingTop: t.space.s,
+  },
+  pinnedHeader: {
     backgroundColor: t.colors.bg,
+    paddingBottom: t.space.xs,
+  },
+  pinnedHeaderScrolled: {
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
+  },
+  tools: { flexDirection: 'row', alignItems: 'center' },
+  tool: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  add: {
+    width: 40,
+    height: 40,
+    backgroundColor: t.colors.accent,
+    borderRadius: t.radius.control,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerPad: {
     paddingHorizontal: t.size.screenPadding,
-    paddingTop: t.space.s,
   },
   searchBar: {
     paddingHorizontal: t.size.screenPadding,
     marginTop: t.space.s,
   },
+  filters: {
+    flexDirection: 'row',
+    padding: t.space.xs,
+    backgroundColor: t.colors.fillSoft,
+    borderRadius: t.radius.control,
+  },
+  filter: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.segment },
+  longFilter: { flex: 1.85 },
+  selected: { backgroundColor: t.colors.segmentSelected },
   segmentWrap: {
     paddingHorizontal: t.size.screenPadding,
     marginTop: t.space.m,
-    marginBottom: t.space.xs,
+  },
+  searchMeta: {
+    paddingHorizontal: t.size.screenPadding,
+    paddingTop: t.space.xs,
   },
   listContent: {
     paddingHorizontal: t.size.screenPadding,
-    paddingBottom: t.size.fab + t.space.xxl,
+    paddingBottom: t.space.xxl,
   },
-  // Jobs.dc.html .dayhead: 20px above, 4px below.
+  skeletonStack: {
+    gap: t.space.sm,
+    paddingTop: t.space.m,
+  },
   dayHead: {
+    flexWrap: 'wrap',
     paddingTop: t.space.ml,
-    paddingBottom: t.space.xs,
+    paddingBottom: t.space.s,
   },
-  row: {
+  cardStack: {
+    gap: t.space.sm,
+  },
+  quickActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    minHeight: t.size.rowLg,
-    paddingVertical: t.space.sm,
-  },
-  rowDivider: {
     borderTopWidth: 1,
     borderTopColor: t.colors.hairline,
   },
-  nextRow: {
-    position: 'relative',
-    paddingLeft: t.space.sm,
+  stacked: { flexDirection: 'column', alignItems: 'stretch' },
+  narrow: { paddingHorizontal: t.space.m },
+  quickActionsActive: {
+    borderTopColor: t.colors.hairlineOnFill,
   },
-  nextBar: {
-    position: 'absolute',
-    left: 0,
-    top: t.space.sm,
-    bottom: t.space.sm,
-    width: 3,
-    borderRadius: 2,
-    backgroundColor: t.colors.accent,
-  },
-  timeColumn: {
-    width: 72,
-  },
-  timeRow: {
+  quickActionBtn: {
+    flexGrow: 1,
+    minHeight: 48,
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: t.space.sm,
   },
-  timeNote: {
-    marginTop: 3,
+  quickActionPressed: {
+    opacity: 0.7,
   },
-  rowText: {
-    flex: 1,
-    minWidth: 0,
+  quickActionDivider: {
+    width: 1,
+    height: 20,
+    backgroundColor: t.colors.hairline,
   },
-  subtitle: {
-    marginTop: 1,
+  quickActionDividerActive: {
+    backgroundColor: t.colors.hairlineOnFill,
   },
-  unsyncedDot: {
-    marginTop: 2,
+  quickActionText: {
+    color: t.colors.accentText,
   },
-  pressed: {
-    opacity: 0.6,
+  quickActionTextActive: {
+    color: t.colors.ctaTintText,
   },
 }))

@@ -18,7 +18,7 @@ describe('createI18nInstance', () => {
     const instance = createI18nInstance()
 
     expect(instance.language).toBe('en-AU')
-    expect(instance.t('common:appName')).toBe('TradieMate')
+    expect(instance.t('common:appName')).toBe('TradieKite')
   })
 
   it('uses a valid saved language over the device locale', async () => {

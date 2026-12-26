@@ -226,6 +226,7 @@ export const LoginScreen = ({ navigation, route }: any) => {
                 <TextField
                   ref={emailRef}
                   label={t('auth.emailLabel')}
+                  placeholder={t('auth.emailPlaceholder')}
                   keyboardType="email-address"
                   inputMode="email"
                   autoCapitalize="none"
@@ -244,6 +245,7 @@ export const LoginScreen = ({ navigation, route }: any) => {
                 <TextField
                   ref={passwordRef}
                   label={t('auth.passwordLabel')}
+                  placeholder={t('auth.passwordPlaceholder')}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoCorrect={false}

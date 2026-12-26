@@ -1,13 +1,15 @@
 // ADR-0057 — design re-sync: Invoices, Invoice, Account, Documents, Earnings.
 import React from 'react'
+import { FlatList, Linking, StyleSheet, useWindowDimensions } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { I18nextProvider } from 'react-i18next'
 import { subDays } from 'date-fns'
-import { ScreenFooter, StatStrip, ThemeProvider } from '@tradiemate/ui-native'
+import { Button, Screen, ScreenFooter, ThemeProvider } from '@tradiemate/ui-native'
 import { createI18nInstance } from '../../src/i18n'
 import api from '../../src/services/apiService'
 import { InvoiceListScreen } from '../../src/screens/invoices/InvoiceListScreen'
 import { InvoiceDetailScreen, invoiceStatusDisplay } from '../../src/screens/invoices/InvoiceDetailScreen'
+import { InvoiceShortcuts } from '../../src/screens/invoices/InvoiceShortcuts'
 import { InvoiceScreen } from '../../src/screens/invoices/InvoiceScreen'
 import { AccountScreen } from '../../src/screens/profile/AccountScreen'
 import { DocumentsScreen } from '../../src/screens/documents/DocumentsScreen'
@@ -15,6 +17,7 @@ import { EarningsScreen } from '../../src/screens/earnings/EarningsScreen'
 
 type Renderer = ReactTestRenderer.ReactTestRenderer
 
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ default: jest.fn() }))
 jest.mock('../../src/services/apiService', () => ({
   __esModule: true,
   default: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), put: jest.fn(), delete: jest.fn() },
@@ -35,8 +38,9 @@ jest.mock('../../src/store/auth.store', () => {
   hook.getState = () => mockAuthState
   return { useAuthStore: hook }
 })
+const mockQueue: { action: string; payload: { invoiceId: string } }[] = []
 jest.mock('../../src/hooks/useOfflineQueue', () => ({
-  useOfflineQueue: () => ({ queue: [], addToQueue: jest.fn(), syncQueue: jest.fn(), clearAccountQueue: jest.fn() }),
+  useOfflineQueue: () => ({ queue: mockQueue, addToQueue: jest.fn(), syncQueue: jest.fn(), clearAccountQueue: jest.fn() }),
 }))
 jest.mock('../../src/hooks/useNetworkState', () => ({
   useNetworkState: () => ({ status: 'online', isConnected: true }),
@@ -94,7 +98,9 @@ const pressable = (r: Renderer, name: string) =>
   )[0]
 
 beforeEach(() => {
+  mockQueue.length = 0
   jest.clearAllMocks()
+  jest.mocked(useWindowDimensions).mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 })
   serve({})
 })
 
@@ -133,7 +139,32 @@ describe('invoice status words (Invoices.dc.html)', () => {
   })
 })
 
+describe('Invoice scrolling', () => {
+  it.each(['list', 'detail'])('keeps %s content stable across the divider and compact thresholds', async kind => {
+    serve({ '/invoices': { invoices: [invoice()] }, '/invoices/i1': invoice() })
+    const r = await render(kind === 'list'
+      ? <InvoiceListScreen navigation={navigation} />
+      : <InvoiceDetailScreen navigation={navigation} route={{ params: { invoice: invoice() } }} />)
+    const scroll = () => kind === 'list' ? r.root.findByType(FlatList) : r.root.findByType(Screen)
+    const content = () => kind === 'list' ? scroll().props.data : scroll().props.children
+    const initial = content()
+    for (const y of [5, 45, 100, 12, 0, -20]) {
+      await act(async () => { scroll().props.onScroll({ nativeEvent: { contentOffset: { y } } }) })
+      expect(content() === initial).toBe(true)
+    }
+  })
+})
+
 describe('Invoices list', () => {
+  it('keeps the status and creation date when no due date is available', async () => {
+    serve({ '/invoices': { invoices: [invoice({ createdAt: '2026-12-14T03:00:00Z' })] } })
+    const r = await render(<InvoiceListScreen navigation={navigation} />)
+    expect(texts(r).filter(text => text === 'Awaiting payment')).toHaveLength(1)
+    expect(hasText(r, 'No due date')).toBe(true)
+    expect(texts(r).filter(text => text === 'INV-0042')).toHaveLength(1)
+    expect(hasText(r, 'Created 14 Dec 2026')).toBe(true)
+  })
+
   it('collects sent + overdue only and shows money paid since Monday', async () => {
     serve({
       '/invoices': {
@@ -148,20 +179,102 @@ describe('Invoices list', () => {
     })
     const r = await render(<InvoiceListScreen navigation={navigation} />)
     expect(mockApi.get).toHaveBeenCalledWith('/invoices?limit=100')
-    const strip = r.root.findByType(StatStrip)
-    expect(strip.props.order).toBe('labelFirst')
-    expect(strip.props.items).toEqual([
-      { value: '$300.00', label: 'To collect' },
-      { value: '$50.00', label: 'Paid this week' },
-    ])
+    expect(texts(r)).toEqual(expect.arrayContaining(['To collect', '$300.00', 'Paid this week', '$50.00']))
+    expect(r.root.findByProps({ accessibilityLabel: 'To collect, $300.00' })).toBeDefined()
+    expect(r.root.findByProps({ accessibilityLabel: 'Paid this week, $50.00' })).toBeDefined()
+    expect(hasText(r, '100 invoices loaded')).toBe(false)
     expect(hasText(r, 'Awaiting payment')).toBe(true)
     expect(hasText(r, 'Overdue 3 days')).toBe(true)
+  })
+
+  it('includes every cursor page in invoice totals', async () => {
+    mockApi.get.mockResolvedValueOnce({success:true,data:{invoices:[invoice({id:'a'})],meta:{nextCursor:'x/y'}}})
+      .mockResolvedValueOnce({success:true,data:{invoices:[invoice({id:'b'})],meta:{nextCursor:null}}})
+    const r = await render(<InvoiceListScreen navigation={navigation} />)
+    expect(mockApi.get).toHaveBeenCalledWith('/invoices?limit=100&cursor=x%2Fy')
+    expect(hasText(r, '$572.00')).toBe(true)
   })
 })
 
 describe('Invoice detail', () => {
   const open = (over: Record<string, unknown> = {}) =>
     render(<InvoiceDetailScreen navigation={navigation} route={{ params: { invoice: invoice(over) } }} />)
+
+  it.each([
+    ['DRAFT', 'Send invoice', ['Get signature', 'Mark as paid']],
+    ['SENT', 'Collect payment', ['Get signature', 'Mark as paid']],
+    ['OVERDUE', 'Collect payment', ['Get signature', 'Mark as paid']],
+    ['PAID', 'View PDF', []],
+    ['VOID', 'View PDF', []],
+  ] as const)('pins only the primary action for %s', async (status, primary, secondary) => {
+    const r = await open({ status })
+    const footer = r.root.findByType(ScreenFooter)
+    const button = footer.findByType(Button)
+    expect(button.props.label).toBe(primary)
+    expect(button.props.wrapLabel).toBe(true)
+    expect(StyleSheet.flatten(button.props.style).minHeight).toBe(48)
+    expect(footer.findAllByType(InvoiceShortcuts)).toHaveLength(0)
+    const actions = r.root.findAllByType(InvoiceShortcuts).flatMap((n) => n.props.actions)
+    expect(actions.map((a) => a.label)).toEqual(secondary)
+    const buttons = r.root.findAllByType(Button).map(n => n.props.label)
+    expect(buttons.filter(label => label === 'View PDF')).toHaveLength(1)
+    expect(buttons.filter(label => label === 'Collect payment')).toHaveLength(secondary.length ? 1 : 0)
+  })
+
+  it('keeps only the PDF action when a draft has a queued cash payment', async () => {
+    mockQueue.push({ action: 'RECORD_CASH_PAYMENT', payload: { invoiceId: 'i1' } })
+    const r = await open({ status: 'DRAFT' })
+    expect(r.root.findByType(ScreenFooter).findByType(Button).props.label).toBe('View PDF')
+    expect(r.root.findAllByType(InvoiceShortcuts)).toHaveLength(0)
+    expect(pressable(r, 'Collect payment')).toBeUndefined()
+    expect(pressable(r, 'Send invoice')).toBeUndefined()
+  })
+
+  it.each(['SENT', 'PAID'])('opens the current PDF for a %s invoice', async status => {
+    const pdfUrl = 'https://example.test/invoices/i1.pdf'
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true)
+    try {
+      serve({ '/invoices/i1/pdf': { pdfUrl } })
+      const r = await open({ status })
+      await act(async () => { await pressable(r, 'View PDF').props.onPress() })
+      expect(openURL).toHaveBeenCalledWith(pdfUrl)
+    } finally {
+      openURL.mockRestore()
+    }
+  })
+
+  it.each([
+    [390, 1, true],
+    [320, 1, false],
+    [390, 2, false],
+  ] as const)('fits labelled shortcuts at width %i and font scale %f', async (width, fontScale, fitsPair) => {
+    jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 640, scale: 2, fontScale })
+    const r = await open({ status: 'DRAFT' })
+    for (const label of ['Get signature', 'Mark INV-0042 as paid']) {
+      const button = pressable(r, label)
+      const style = StyleSheet.flatten(button.props.style({ pressed: false }))
+      expect(style.flexBasis * 2 + 12 <= width - 48).toBe(fitsPair)
+      expect(style.flexGrow).toBe(1)
+      expect(style.minHeight).toBeGreaterThanOrEqual(48)
+      expect(button.props.accessibilityLabel).toBeTruthy()
+    }
+    for (const label of ['Collect payment', 'View PDF']) {
+      expect(StyleSheet.flatten(pressable(r, label).props.style).minHeight).toBeGreaterThanOrEqual(48)
+    }
+  })
+
+  it('keeps a new payment button inactive until the send refresh completes', async () => {
+    const r = await open({ status: 'DRAFT' })
+    jest.mocked(api.patch).mockResolvedValueOnce({ data: { status: 'SENT' } } as any)
+    let release!: () => void
+    mockApi.get.mockReturnValueOnce(new Promise((resolve) => {
+      release = () => resolve({ success: true, data: invoice() })
+    }))
+    await act(async () => { pressable(r, 'Send invoice').props.onPress() })
+    expect(pressable(r, 'Collect payment').props.disabled).toBe(true)
+    await act(async () => release())
+    expect(pressable(r, 'Collect payment').props.disabled).toBe(false)
+  })
 
   it('labels GST (10%) and offers Get signature next to Collect payment when unsigned', async () => {
     const r = await open()
@@ -200,7 +313,7 @@ describe('Invoice detail', () => {
 })
 
 describe('Invoice builder', () => {
-  it('is titled Invoice, shows a 40px total incl. GST and one Create invoice action', async () => {
+  it('is titled Invoice, shows a total incl. GST and one Create invoice action', async () => {
     const r = await render(<InvoiceScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
     expect(hasText(r, 'Invoice Builder')).toBe(false)
     expect(texts(r)).toContain('Invoice')
@@ -216,13 +329,13 @@ describe('Invoice builder', () => {
 describe('Account', () => {
   beforeEach(() => {
     serve({
-      '/onboarding/status': { tradie: { first_name: 'Mia', last_name: 'Carter', trade_type: 'PLUMBER' } },
+      '/onboarding/status': { tradie: { first_name: 'Mia', last_name: 'Carter', trade_type: 'PLUMBER', abn_verified: true }, required_documents: ['TRADE_LICENCE'] },
       '/documents': { documents: [] },
       '/customers': { customers: [{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }] },
     })
   })
 
-  it('puts readiness right under the name as a button, with no chevron row', async () => {
+  it('renders readiness as a tappable progress card with checklist arrow (ADR-0087)', async () => {
     const r = await render(<AccountScreen navigation={navigation as any} route={{ key: 'p', name: 'ProfileMain' } as any} />)
     const header = r.root.findAll((n) => n.props.accessibilityRole === 'header' && collectText(n.props.children) === 'Mia Carter')
     expect(header.length).toBeGreaterThan(0)
@@ -230,7 +343,7 @@ describe('Account', () => {
       (n) => n.props.accessibilityRole === 'button' && /ready for jobs/i.test(String(n.props.accessibilityLabel ?? '')),
     )[0]
     expect(readiness).toBeDefined()
-    expect(readiness.findAll((n) => n.props.name === 'chevronRight')).toHaveLength(0)
+    expect(readiness.findAll((n) => n.props.name === 'arrowRight')).toHaveLength(1)
     await act(async () => {
       readiness.props.onPress()
     })
@@ -239,13 +352,16 @@ describe('Account', () => {
 
   it('shows Contact, ABN and the on-app count from dev samples (jest runs as __DEV__)', async () => {
     const r = await render(<AccountScreen navigation={navigation as any} route={{ key: 'p', name: 'ProfileMain' } as any} />, 'dark')
-    expect(hasText(r, '3 customers · 3 on the app')).toBe(true)
+    expect(hasText(r, '3 of 3 on app')).toBe(true)
     expect(hasText(r, 'Contact')).toBe(true)
     expect(hasText(r, '+61 412 345 678')).toBe(true)
     expect(hasText(r, 'Carter Plumbing & Gas')).toBe(true)
     expect(hasText(r, 'ABN 12 345 678 901')).toBe(true)
-    // ADR-0051 rows stay
-    for (const row of ['Get paid', 'Plan & billing', 'Your website', 'Reviews', 'Integrations', 'Offline sync']) {
+    // ADR-0051 rows stay under grouped ADR-0060 sections
+    for (const section of ['Business & clients', 'Money & billing', 'Tools & app']) {
+      expect(hasText(r, section)).toBe(true)
+    }
+    for (const row of ['Get paid', 'Plan & billing', 'Your website', 'Reviews', 'Integrations', 'Offline & sync']) {
       expect(hasText(r, row)).toBe(true)
     }
   })

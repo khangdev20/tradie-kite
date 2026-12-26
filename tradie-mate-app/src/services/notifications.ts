@@ -1,5 +1,5 @@
 // src/services/notifications.ts
-import notifee, { AndroidImportance } from '@notifee/react-native'
+import notifee, { AndroidImportance, EventType } from '@notifee/react-native'
 import messaging from '@react-native-firebase/messaging'
 import api from './apiService'
 
@@ -22,13 +22,14 @@ export async function setupNotificationChannels() {
 export function setupFCMHandlers() {
   try {
     return messaging().onMessage(async remoteMessage => {
-      const title = remoteMessage.notification?.title ?? 'TradieMate'
+      const title = remoteMessage.notification?.title ?? 'TradieKite'
       const body = remoteMessage.notification?.body ?? 'You have a new update.'
       const channelId = remoteMessage.data?.category === 'payments' ? 'payments' : 'jobs'
 
       await notifee.displayNotification({
         title,
         body,
+        data: remoteMessage.data?.kind === 'PUBLIC_REQUEST' ? remoteMessage.data : undefined,
         android: {
           channelId,
           pressAction: { id: 'default' },
@@ -69,5 +70,32 @@ export async function unregisterDeviceForPushNotifications() {
     if (token) await api.delete('/devices/fcm-token', { data: { token } })
   } catch (error) {
     console.warn('Could not remove this device push token on logout:', error)
+  }
+}
+
+
+/** Subscribe only while the signed-in app stack is mounted. */
+export function listenForJobRequests(open: (jobId: string, orgId: string) => void) {
+  let active = true
+  const handle = (data?: Record<string, unknown>) => {
+    if (!active || data?.kind !== 'PUBLIC_REQUEST') return
+    if (typeof data.jobId === 'string' && typeof data.orgId === 'string') open(data.jobId, data.orgId)
+  }
+  const unsubscribe: Array<() => void> = []
+  try {
+    const firebase = messaging()
+    unsubscribe.push(firebase.onNotificationOpenedApp(message => handle(message.data)))
+    unsubscribe.push(notifee.onForegroundEvent(({ type, detail }) => {
+      if (type === EventType.PRESS || type === EventType.ACTION_PRESS) handle(detail.notification?.data)
+    }))
+    Promise.all([firebase.getInitialNotification().catch(() => null), notifee.getInitialNotification().catch(() => null)])
+      .then(([remote, local]) => handle(remote?.data ?? local?.notification.data))
+      .catch(() => console.warn('Could not open the initial job notification.'))
+  } catch {
+    console.warn('Job notification handling is unavailable on this device.')
+  }
+  return () => {
+    active = false
+    unsubscribe.forEach(stop => stop())
   }
 }
