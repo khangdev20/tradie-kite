@@ -1,34 +1,45 @@
 /**
- * TradieMate Design System v2.0 — tokens (light mode)
+ * TradieKite Design System — Brand Pack 01A (Lift) tokens (light mode)
  *
- * Canonical source: docs/TradieMate_Design_System.html `:root` (L9–79).
- * Dark mode (`[data-theme="dark-preview-only"]`, L85–100) is NOT wired by
- * default — the spec pins `color-scheme: light`.
+ * Canonical brand palette: branding/tradiekite/01a/07-Brand/colours.json (ADR-0075).
+ * Semantic colours (success, warning, danger, info) stay independent of brand accents.
  *
- * Single source of truth for @tradiemate/ui (JS consumers). The web app
- * mirrors the same values as CSS variables in tradie-mate-web globals.css.
+ * Single source of truth for @tradiemate/ui (JS consumers).
  */
+
+export const brand01A = {
+  forest: '#104B38',
+  ivory: '#FFFDF2',
+  gold: '#FFCB4B',
+  amber: '#EFAE22',
+} as const
 
 export const colors = {
   /* Canvas & surfaces */
-  base: '#FAFAF8', // page canvas — warm, sunlight readable
-  background: '#FAFAF8', // alias of base (legacy name kept)
-  surface: '#EDECEA', // flat surface card / secondary surfaces
+  base: '#FFFDF2', // Brand Pack 01A Ivory — warm, sunlight readable
+  background: '#FFFDF2', // alias of base (legacy name kept)
+  surface: '#F5F1E6', // Warm Sand secondary surfaces
   elevated: '#FFFFFF',
-  border: '#E8E6E0',
-  borderStrong: '#D4D1CB',
+  border: '#DCE5DE',
+  borderStrong: '#C2D0C6',
 
   /* Text (WCAG AA ≥ 4.5:1) */
-  textPrimary: '#1A1A1A',
-  textMuted: '#605E58',
-  textSubtle: '#686660',
+  textPrimary: '#142D24',
+  textMuted: '#52675E',
+  textSubtle: '#52675E',
 
-  /* Primary action — forest green */
-  cta: '#2E6B45',
-  ctaDark: '#1F3D2B',
-  ctaLight: '#C0DD97',
-  ctaPale: '#EAF3DE',
+  /* Primary action — Brand Pack 01A Forest */
+  cta: '#104B38',
+  ctaDark: '#082E23',
+  ctaLight: '#FFCB4B', // Decorative accent on dark surfaces only (never text on Ivory)
+  ctaPale: '#E8F1E9',
   onCta: '#FFFFFF',
+
+  /* Brand decorative accents (ADR-0075: never foreground text on Ivory) */
+  brandForest: '#104B38',
+  brandIvory: '#FFFDF2',
+  brandGold: '#FFCB4B',
+  brandAmber: '#EFAE22',
 
   /* Semantic: success */
   success: '#5B8E1F',

@@ -5,22 +5,28 @@
    See docs/decisions/2026-11-28-web-ui-component-library.md
    ════════════════════════════════════════════════════════════════════════ */
 :root {
-  --tm-canvas: #FAFAF8;
+  /* TradieKite 01A (Lift) canonical brand tokens — ADR-0075 */
+  --tk-forest: #104B38;
+  --tk-ivory: #FFFDF2;
+  --tk-gold: #FFCB4B;
+  --tk-amber: #EFAE22;
+
+  --tm-canvas: #FFFDF2;
   --tm-surface: #FFFFFF;
-  --tm-fill: #F3F2EE;
-  --tm-fill-button: #EEEDE8;
-  --tm-fill-soft: #F1EFE8;
-  --tm-ink: #1A1A1A;
-  --tm-muted: #605E58;
-  --tm-subtle: #686660;
-  --tm-hairline: #E8E6E0;
-  --tm-hairline-strong: #C9C6BD;
-  --tm-hairline-on-fill: #DAD7CE;
-  --tm-track: #D3D1C7;
-  --tm-cta: #2E6B45;
-  --tm-cta-hover: #1F3D2B;
-  --tm-cta-tint: #EAF1EC;
-  --tm-cta-tint-text: #1F3D2B;
+  --tm-fill: #F5F1E6;
+  --tm-fill-button: #EAE6DA;
+  --tm-fill-soft: #E8F1E9;
+  --tm-ink: #142D24;
+  --tm-muted: #52675E;
+  --tm-subtle: #52675E;
+  --tm-hairline: #DCE5DE;
+  --tm-hairline-strong: #C2D0C6;
+  --tm-hairline-on-fill: #D0DBD3;
+  --tm-track: #C8D6CC;
+  --tm-cta: #104B38;
+  --tm-cta-hover: #082E23;
+  --tm-cta-tint: #E8F1E9;
+  --tm-cta-tint-text: #104B38;
   --tm-warn-text: #8A5203;
   --tm-warn-dot: #BA7517;
   --tm-warn-tint: #FBF3E2;
@@ -28,10 +34,10 @@
   --tm-danger-dot: #D94140;
   --tm-danger-tint: #FCEBEB;
   --tm-neutral-dot: #9A978E;
-  --tm-forest: #1F3D2B;
-  --tm-forest-line: #2A4A37;
-  --tm-on-forest-muted: #CFE0D3;
-  --tm-on-forest-icon: #C0DD97;
+  --tm-forest: #104B38;
+  --tm-forest-line: #1E5C48;
+  --tm-on-forest-muted: #D5E4DC;
+  --tm-on-forest-icon: #FFCB4B;
   --tm-grid-line: #EFEDE6;
   --tm-grid-line-soft: #E3E0D6;
   --tm-leader: #B9B6AC;
