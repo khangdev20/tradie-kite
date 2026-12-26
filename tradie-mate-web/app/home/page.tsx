@@ -1,12 +1,13 @@
 // Customer home page — prototype UI only (no API wiring).
 // Design: design/Home.dc.html. Built from src/components/ds.
-import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { prototypeMetadata } from "@/lib/prototype-metadata";
 import { Button, ButtonLink, Card, Icon, ListGroup, ListRow, StatusText } from "@/components/ds";
 
-export const metadata: Metadata = {
-  title: "Your jobs | TradieMate",
+export const metadata = prototypeMetadata({
+  title: "Your jobs | TradieKite",
   description: "Your quotes, invoices and past jobs with your tradie, in one place.",
-};
+});
 
 const PAST_JOBS = [
   { title: "Leaking tap", meta: "14 Sep · Paid", amount: "$308.00" },
@@ -15,6 +16,8 @@ const PAST_JOBS = [
 ];
 
 export default function CustomerHomePage() {
+  if (process.env.NODE_ENV !== "development") notFound();
+
   return (
     <main id="main" className="mx-auto flex min-h-screen w-full max-w-[520px] flex-col bg-tm-canvas px-5 py-9 text-tm-ink sm:px-8">
       <p className="text-[14px] text-tm-muted">Jake Morgan · Plumber</p>

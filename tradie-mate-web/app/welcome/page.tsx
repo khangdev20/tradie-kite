@@ -1,14 +1,17 @@
 // Customer welcome page — prototype UI only (no API wiring).
 // Design: design/Welcome.dc.html. Built from src/components/ds.
-import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { prototypeMetadata } from "@/lib/prototype-metadata";
 import { Avatar, ButtonLink, NumberedList, Notice } from "@/components/ds";
 
-export const metadata: Metadata = {
-  title: "Welcome | TradieMate",
+export const metadata = prototypeMetadata({
+  title: "Welcome | TradieKite",
   description: "See quotes, pay invoices and book your next visit. No account needed to start.",
-};
+});
 
 export default function WelcomePage() {
+  if (process.env.NODE_ENV !== "development") notFound();
+
   return (
     <main id="main" className="mx-auto flex min-h-screen w-full max-w-[520px] flex-col bg-tm-canvas px-5 py-9 text-tm-ink sm:px-8">
       <div className="flex items-center gap-3">
@@ -36,7 +39,7 @@ export default function WelcomePage() {
       />
 
       <div className="mt-auto flex flex-col gap-2.5 pt-10">
-        <Notice>Jake is an independent tradie. TradieMate provides the booking and payment tools.</Notice>
+        <Notice>Jake is an independent tradie. TradieKite provides the booking and payment tools.</Notice>
         <ButtonLink href="/guide" size="lg" fullWidth className="mt-1.5">
           Continue on the website
         </ButtonLink>
