@@ -1,5 +1,5 @@
 import { hashPassword } from 'better-auth/crypto'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
 import { db } from '../config/db'
 import { subscriptionPlans, planEntitlements } from './schema/subscriptions'
@@ -135,6 +135,34 @@ async function getOrCreateTestUser() {
   return updated
 }
 
+
+/** Populate only loopback development databases, using stable identities for reruns. */
+async function seedPublicDirectory(daveId: string) {
+  if (process.env.NODE_ENV === 'production') return
+  const host = new URL(process.env.DATABASE_URL!).hostname
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) return
+
+  await db.update(tradies).set({
+    businessName: "Dave's Plumbing Co.", publicProfileSlug: 'dave-plumber', publicProfileEnabled: true,
+    serviceSuburbs: ['Paddington', 'Bardon', 'Brisbane City'], serviceAreaLat: '-27.4596',
+    serviceAreaLng: '152.9998', hourlyRatePublic: true,
+  }).where(and(eq(tradies.id, daveId), isNull(tradies.publicProfileSlug)))
+  const fixtures = [
+    { tradeType: 'ELECTRICIAN', firstName: 'Alex', businessName: 'Bardon Electrical', suburb: 'Bardon', lat: '-27.46', lng: '152.98' },
+    { tradeType: 'CARPENTER', firstName: 'Sam', businessName: 'Red Hill Carpentry', suburb: 'Red Hill', lat: '-27.45', lng: '153.00' },
+    { tradeType: 'HVAC', firstName: 'Jo', businessName: 'Paddington Air', suburb: 'Paddington', lat: null, lng: null },
+  ] as const
+  for (const [index, fixture] of fixtures.entries()) {
+    await db.insert(tradies).values({
+      authUserId: `e78a08bb-821c-40f6-a6bd-69e01dca100${index}`,
+      firstName: fixture.firstName, lastName: 'Demo', tradeType: fixture.tradeType,
+      businessName: fixture.businessName, publicProfileSlug: fixture.businessName.toLowerCase().replaceAll(' ', '-'),
+      publicProfileEnabled: true, serviceSuburbs: [fixture.suburb], serviceAreaLat: fixture.lat, serviceAreaLng: fixture.lng,
+      hourlyRateCents: 9500, hourlyRatePublic: index !== 1, calloutFeeCents: index === 0 ? 0 : null,
+      availableNow: index !== 2, emergencyCallouts: index === 0,
+    }).onConflictDoNothing()
+  }
+}
 
 async function seed() {
   console.log('🌱 Starting subscription plans seed...')
@@ -280,6 +308,7 @@ async function seed() {
   } else {
     // Default: always ensure the Dave Plumber Better Auth account, then seed demo rows for it.
     targetTradie = await getOrCreateTestUser()
+    await seedPublicDirectory(targetTradie.id)
   }
 
   if (!targetTradie) {

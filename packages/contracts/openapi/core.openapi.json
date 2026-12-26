@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "TradieMate Core API",
+    "title": "TradieKite Core API",
     "version": "1.0.0",
     "description": "Core public and partner HTTP contracts (ADR-0044). Legacy mobile routes may still wrap successes as `{ success, data }` during the dual-envelope compatibility period. Partner routes use `{ data, meta }` and `{ error: { code, message, details } }` only."
   },

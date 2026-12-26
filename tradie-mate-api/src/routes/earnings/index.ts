@@ -1,4 +1,5 @@
 import { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { taxReportQuerySchema } from '@tradiemate/contracts'
 import { requireAuth } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
@@ -7,16 +8,21 @@ import { payouts } from '../../db/schema/financials'
 import { env } from '../../config/env'
 import { requireTenant } from '../../utils/tenant'
 import { requireStripeAccount } from '../../services/payment.service'
-import { connectOrganisationStripe } from '../../services/stripe-account.service'
+import {
+  connectOrganisationStripe,
+  createOrganisationStripeAccountSession,
+  getOrganisationStripeStatus,
+  updateOrganisationPayoutSchedule,
+} from '../../services/stripe-account.service'
 import { ExpenseService } from '../../services/expense.service'
 import { InternalOrgService } from '../../services/internal-org.service'
 import { buildAppTaxReport } from '../../services/tax-report.service'
 import { requireInvoiceKey } from '../../services/invoice-write.service'
-import { eq, and, gte, lt, sql } from 'drizzle-orm'
+import { eq, and, gte, inArray, lt, sql } from 'drizzle-orm'
 import { AppError } from '../../utils/errors'
 import { stripe } from '../../config/stripe'
 import { startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, format } from 'date-fns'
-import { toZonedTime } from 'date-fns-tz'
+import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 
 function requireBookkeeper(role: string) {
   if (role !== 'owner' && role !== 'manager') {
@@ -29,6 +35,35 @@ function requireOwner(role: string) {
     throw new AppError('Only the owner can view the tax report.', 403, 'FORBIDDEN')
   }
 }
+
+const connectSessionBodySchema = z
+  .object({
+    component: z.enum(['onboarding', 'payouts']).optional(),
+  })
+  .optional()
+
+const payoutScheduleBodySchema = z
+  .object({
+    interval: z.enum(['daily', 'weekly', 'monthly', 'manual']),
+    weeklyAnchor: z.enum(['monday', 'tuesday', 'wednesday', 'thursday', 'friday']).optional(),
+    monthlyAnchor: z.number().int().min(1).max(28).optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.interval === 'weekly' && !val.weeklyAnchor) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['weeklyAnchor'],
+        message: 'weeklyAnchor is required when interval is weekly.',
+      })
+    }
+    if (val.interval === 'monthly' && val.monthlyAnchor === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['monthlyAnchor'],
+        message: 'monthlyAnchor is required when interval is monthly.',
+      })
+    }
+  })
 
 const SYDNEY_TZ = 'Australia/Sydney'
 
@@ -45,38 +80,43 @@ export async function earningsRoutes(fastify: FastifyInstance) {
     const { period = 'month' } = request.query
     const { orgId } = requireTenant(request)
 
-    // Compute period start/end in UTC using Sydney local time as reference
+    // Compute period start/end in Sydney local time, then convert to UTC instants for SQL (ADR-0065).
     const nowUtc = new Date()
     const nowSydney = toZonedTime(nowUtc, SYDNEY_TZ)
 
-    let periodStart: Date
-    let periodEnd: Date
+    let localStart: Date
+    let localEnd: Date
     let chartLabels: string[] = []
 
     switch (period) {
       case 'week':
-        periodStart = startOfWeek(nowSydney, { weekStartsOn: 1 }) // Monday start
-        periodEnd = endOfWeek(nowSydney, { weekStartsOn: 1 })
+        localStart = startOfWeek(nowSydney, { weekStartsOn: 1 }) // Monday start
+        localEnd = endOfWeek(nowSydney, { weekStartsOn: 1 })
         chartLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
         break
       case 'year':
-        periodStart = startOfYear(nowSydney)
-        periodEnd = endOfYear(nowSydney)
+        localStart = startOfYear(nowSydney)
+        localEnd = endOfYear(nowSydney)
         chartLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
         break
       case 'month':
       default:
-        periodStart = startOfMonth(nowSydney)
-        periodEnd = endOfMonth(nowSydney)
+        localStart = startOfMonth(nowSydney)
+        localEnd = endOfMonth(nowSydney)
         // Build day-by-day labels for current month
-        const daysInMonth = periodEnd.getDate()
+        const daysInMonth = localEnd.getDate()
         chartLabels = Array.from({ length: daysInMonth }, (_, i) => String(i + 1))
         break
     }
 
-    // Fetch all PAID invoices for the period
+    const periodStart = fromZonedTime(localStart, SYDNEY_TZ)
+    const periodEnd = fromZonedTime(localEnd, SYDNEY_TZ)
+
+    // Fetch all PAID invoices for the period (including subtotal & GST for honest breakdown).
     const paidInvoices = await db
       .select({
+        subtotalCents: invoices.subtotalCents,
+        gstCents: invoices.gstCents,
         totalCents: invoices.totalCents,
         paidAt: invoices.paidAt,
       })
@@ -91,6 +131,8 @@ export async function earningsRoutes(fastify: FastifyInstance) {
       )
 
     const totalEarned = paidInvoices.reduce((acc, inv) => acc + (inv.totalCents ?? 0), 0)
+    const netEarned = paidInvoices.reduce((acc, inv) => acc + (inv.subtotalCents ?? 0), 0)
+    const gstCollected = paidInvoices.reduce((acc, inv) => acc + (inv.gstCents ?? 0), 0)
     const jobsCount = paidInvoices.length
     const avgJobValue = jobsCount > 0 ? Math.round(totalEarned / jobsCount) : 0
 
@@ -117,11 +159,11 @@ export async function earningsRoutes(fastify: FastifyInstance) {
       amount: chartMap[label] ?? 0,
     }))
 
-    // Pending payout — sum of unpaid invoices
+    // Pending payout — sum of all unpaid issued invoices (SENT + OVERDUE) to match Invoices "To collect".
     const [unpaidResult] = await db
       .select({ total: sql<number>`COALESCE(SUM(${invoices.totalCents}), 0)` })
       .from(invoices)
-      .where(and(eq(invoices.orgId, orgId), eq(invoices.status, 'SENT')))
+      .where(and(eq(invoices.orgId, orgId), inArray(invoices.status, ['SENT', 'OVERDUE'])))
 
     const pendingPayout = Number(unpaidResult?.total ?? 0)
 
@@ -130,6 +172,8 @@ export async function earningsRoutes(fastify: FastifyInstance) {
       data: {
         period,
         totalEarned,
+        netEarned,
+        gstCollected,
         jobsCount,
         avgJobValue,
         pendingPayout,
@@ -231,6 +275,56 @@ export async function earningsRoutes(fastify: FastifyInstance) {
       success: true,
       data: { payouts: payoutHistory },
     }
+  })
+
+  /**
+   * GET /api/v1/earnings/connect-status
+   * Live Stripe Connect verification & payout readiness for PayoutSetupScreen (ADR-0072).
+   */
+  fastify.get('/connect-status', async (request) => {
+    const { orgId, role } = requireTenant(request)
+    if (role !== 'owner') throw new AppError('Only the owner can view Stripe status.', 403, 'FORBIDDEN')
+
+    const status = await getOrganisationStripeStatus(orgId)
+    return { success: true, data: status }
+  })
+
+  /**
+   * POST /api/v1/earnings/connect-session
+   * Short-lived Stripe AccountSession client secret for in-app embedded Connect components (ADR-0072 / ADR-0073).
+   */
+  fastify.post('/connect-session', async (request) => {
+    const { orgId, role } = requireTenant(request)
+    if (role !== 'owner') throw new AppError('Only the owner can connect Stripe.', 403, 'FORBIDDEN')
+
+    const parsed = connectSessionBodySchema.safeParse(request.body)
+    if (!parsed.success) {
+      throw new AppError('Invalid Connect session request.', 422, 'VALIDATION_ERROR', parsed.error.issues)
+    }
+
+    const session = await createOrganisationStripeAccountSession(
+      orgId,
+      request.tradie.email ?? null,
+      parsed.data?.component ?? 'onboarding',
+    )
+    return { success: true, data: session }
+  })
+
+  /**
+   * PATCH /api/v1/earnings/payout-schedule
+   * Update Stripe Express payout cadence directly from the app (ADR-0073).
+   */
+  fastify.patch('/payout-schedule', async (request) => {
+    const { orgId, role } = requireTenant(request)
+    if (role !== 'owner') throw new AppError('Only the owner can update payout schedule.', 403, 'FORBIDDEN')
+
+    const parsed = payoutScheduleBodySchema.safeParse(request.body)
+    if (!parsed.success) {
+      throw new AppError('Invalid payout schedule.', 422, 'VALIDATION_ERROR', parsed.error.issues)
+    }
+
+    const status = await updateOrganisationPayoutSchedule(orgId, parsed.data)
+    return { success: true, data: status }
   })
 
   fastify.post('/connect-onboarding', async (request) => {

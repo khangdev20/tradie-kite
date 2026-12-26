@@ -16,8 +16,6 @@ import { tradies, tradieAuthMethods } from '../../db/schema/tradies'
 import * as authSchema from '../../db/schema/better-auth'
 import { env } from '../../config/env'
 
-const DEV_OTP_PHONE = '+61412345678'
-const DEV_OTP_CODE = '000000'
 const FORGOT_PASSWORD_REPLY = { message: 'If that email exists, a reset link has been sent' }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -104,10 +102,6 @@ export const sendOtpHandler = async (request: FastifyRequest<{ Body: { phone: st
     return reply.status(409).send({ code: 'PHONE_EXISTS', error: 'That mobile number already has an account.' })
   }
 
-  if (mocksEnabled() && phone === DEV_OTP_PHONE) {
-    return { message: 'OTP sent (mocked)', expires_in: OTP_EXPIRY_SECONDS }
-  }
-
   const { status, data, headers } = await callBetterAuth(request, OTP_SEND_PATH, { phoneNumber: phone }, Boolean(sessionUserId))
   if (status >= 400) {
     const retryAfter = headers.get('retry-after')
@@ -127,23 +121,6 @@ export const verifyOtpHandler = async (request: FastifyRequest<{ Body: { phone: 
 
   const sessionUserId = await optionalSessionUserId(request)
   const attachMode = Boolean(sessionUserId)
-
-  if (mocksEnabled() && phone === DEV_OTP_PHONE) {
-    if (otp !== DEV_OTP_CODE) {
-      return reply.status(401).send({ error: 'Invalid OTP', code: 'OTP_INVALID' })
-    }
-    if (attachMode) {
-      await db.update(tradies).set({
-        phone,
-        onboardingStatus: 'PHONE_VERIFIED',
-      }).where(eq(tradies.authUserId, sessionUserId!))
-      const tradie = await tradieByAuthUserId(sessionUserId!)
-      const token = request.headers.authorization?.match(/^Bearer ([^\s,]+)$/i)?.[1] ?? 'mock-token-new'
-      return sessionResponse(token, tradie, false)
-    }
-    const tradie = await tradieByAuthUserId(AUTH_DEV_MOCK_USER_ID)
-    return sessionResponse('mock-token-new', tradie, !tradie)
-  }
 
   if (attachMode && await phoneTakenByOtherAccount(phone, sessionUserId)) {
     return reply.status(409).send({ code: 'PHONE_EXISTS', error: 'That mobile number already has an account.' })

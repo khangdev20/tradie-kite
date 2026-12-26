@@ -57,13 +57,24 @@ export class NotificationService {
         })
         .returning()
 
+      return this.pushStored(tradieId, record.id, notification)
+    } catch (err) {
+      console.warn(`[Notifications] Failed to store notification for ${tradieId}`, err)
+      return { sent: 0 }
+    }
+  }
+
+  /** Post-commit delivery for callers that persist the inbox row in their own transaction. */
+  static async pushStored(tradieId: string, notificationId: string, notification: TradieNotification) {
+    try {
+      const data = toFcmData(notification.data)
       const tokens = await this.getDeviceTokens(tradieId)
       if (tokens.length === 0) return { sent: 0 }
 
       const response = await fcm.sendEachForMulticast({
         tokens,
         notification: { title: notification.title, body: notification.body },
-        data: { ...data, type: notification.type, notificationId: record.id },
+        data: { ...data, type: notification.type, notificationId },
         android: { priority: 'high' },
         apns: { payload: { aps: { sound: 'default' } } },
       })
@@ -80,7 +91,7 @@ export class NotificationService {
         await db
           .update(notifications)
           .set({ fcmMessageId: firstMessageId, sentAt: new Date() })
-          .where(eq(notifications.id, record.id))
+          .where(eq(notifications.id, notificationId))
       }
 
       return { sent: response.successCount }

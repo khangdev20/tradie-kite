@@ -1,10 +1,14 @@
 import type { FastifyInstance } from 'fastify'
-import { and, desc, eq, lt, or } from 'drizzle-orm'
+import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
+import { addDays } from 'date-fns'
+import { z } from 'zod'
 import { listCursorQuerySchema } from '@tradiemate/contracts'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
 import { normalizeR2Key } from '../../config/r2'
 import { invoices, invoiceItems } from '../../db/schema/invoices'
+import { customers } from '../../db/schema/customers'
+import { jobs } from '../../db/schema/jobs'
 import { tradies } from '../../db/schema/tradies'
 import { requireTenant } from '../../utils/tenant'
 import { AppError } from '../../utils/errors'
@@ -15,6 +19,8 @@ import { getObjectBuffer, getSignedS3Url } from '../../services/s3.service'
 import { decodeCreatedCursor, nextCreatedCursor } from '../../utils/cursor'
 
 const INVOICE_PDF_TTL_SECONDS = 60
+const DEFAULT_DUE_DAYS = 7
+const invoiceIdSchema = z.string().uuid()
 
 async function ensureInvoicePdfKey(invoice: typeof invoices.$inferSelect, orgId: string): Promise<string> {
   const existingKey = normalizeR2Key(invoice.pdfUrl)
@@ -93,13 +99,19 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
         totalCents: invoices.totalCents,
         jobId: invoices.jobId,
         customerId: invoices.customerId,
+        customerName: customers.name,
+        customerPhone: customers.phone,
+        jobTitle: jobs.title,
         dueAt: invoices.dueAt,
         paidAt: invoices.paidAt,
+        sentAt: invoices.sentAt,
         signedAt: invoices.signedAt,
         createdAt: invoices.createdAt,
         updatedAt: invoices.updatedAt,
       })
       .from(invoices)
+      .leftJoin(customers, and(eq(customers.id, invoices.customerId), eq(customers.orgId, orgId)))
+      .leftJoin(jobs, and(eq(jobs.id, invoices.jobId), eq(jobs.orgId, orgId)))
       .where(and(...conditions))
       .orderBy(desc(invoices.createdAt), desc(invoices.id))
       .limit(limit)
@@ -134,6 +146,211 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
       }
     }
     return reply.code(response.statusCode).send(response.body)
+  })
+
+  /**
+   * GET /api/v1/invoices/:id
+   * Org-scoped single invoice with line items, customer contact, and linked job summary (ADR-0063).
+   */
+  fastify.get<{ Params: { id: string } }>('/:id', async (request) => {
+    const { id } = request.params
+    const { orgId } = requireTenant(request)
+    if (!invoiceIdSchema.safeParse(id).success) {
+      throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
+    }
+
+    const [row] = await db
+      .select({
+        id: invoices.id,
+        invoiceNumber: invoices.invoiceNumber,
+        status: invoices.status,
+        subtotalCents: invoices.subtotalCents,
+        gstCents: invoices.gstCents,
+        totalCents: invoices.totalCents,
+        jobId: invoices.jobId,
+        customerId: invoices.customerId,
+        customerName: customers.name,
+        customerPhone: customers.phone,
+        customerEmail: customers.email,
+        jobTitle: jobs.title,
+        jobStatus: jobs.status,
+        dueAt: invoices.dueAt,
+        paidAt: invoices.paidAt,
+        sentAt: invoices.sentAt,
+        signedAt: invoices.signedAt,
+        paymentMethod: invoices.paymentMethod,
+        notes: invoices.notes,
+        createdAt: invoices.createdAt,
+        updatedAt: invoices.updatedAt,
+      })
+      .from(invoices)
+      .leftJoin(customers, and(eq(customers.id, invoices.customerId), eq(customers.orgId, orgId)))
+      .leftJoin(jobs, and(eq(jobs.id, invoices.jobId), eq(jobs.orgId, orgId)))
+      .where(and(eq(invoices.id, id), eq(invoices.orgId, orgId)))
+      .limit(1)
+
+    if (!row) {
+      throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
+    }
+
+    const items = await db
+      .select({
+        id: invoiceItems.id,
+        description: invoiceItems.description,
+        qty: invoiceItems.qty,
+        unitPriceCents: invoiceItems.unitPriceCents,
+        lineTotalCents: invoiceItems.lineTotalCents,
+        unit: invoiceItems.unit,
+        sortOrder: invoiceItems.sortOrder,
+      })
+      .from(invoiceItems)
+      .where(eq(invoiceItems.invoiceId, row.id))
+      .orderBy(asc(invoiceItems.sortOrder), asc(invoiceItems.createdAt))
+
+    return {
+      success: true,
+      data: {
+        ...row,
+        customer: row.customerId
+          ? {
+              id: row.customerId,
+              name: row.customerName ?? 'Customer',
+              phone: row.customerPhone ?? null,
+              email: row.customerEmail ?? null,
+            }
+          : null,
+        job: row.jobId
+          ? {
+              id: row.jobId,
+              title: row.jobTitle ?? 'Job',
+              status: row.jobStatus ?? null,
+            }
+          : null,
+        items,
+      },
+    }
+  })
+
+  /**
+   * PATCH /api/v1/invoices/:id/send
+   * Issues a DRAFT invoice (DRAFT -> SENT) with a default 7-day due date when unset (ADR-0063).
+   */
+  fastify.patch<{ Params: { id: string } }>('/:id/send', async (request) => {
+    const { id } = request.params
+    const { orgId } = requireTenant(request)
+    if (!invoiceIdSchema.safeParse(id).success) {
+      throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
+    }
+
+    const [invoice] = await db
+      .select()
+      .from(invoices)
+      .where(and(eq(invoices.id, id), eq(invoices.orgId, orgId)))
+      .limit(1)
+
+    if (!invoice) {
+      throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
+    }
+    if (invoice.status === 'PAID' || invoice.status === 'VOID') {
+      throw new AppError('Paid or void invoices cannot be sent.', 409, 'INVOICE_CANNOT_SEND')
+    }
+    if (invoice.status === 'SENT' || invoice.status === 'OVERDUE') {
+      return {
+        success: true,
+        data: {
+          invoiceId: invoice.id,
+          status: invoice.status,
+          sentAt: invoice.sentAt,
+          dueAt: invoice.dueAt,
+          alreadySent: true,
+        },
+      }
+    }
+
+    const now = new Date()
+    const dueAt = invoice.dueAt ?? addDays(now, DEFAULT_DUE_DAYS)
+    const [updated] = await db
+      .update(invoices)
+      .set({
+        status: 'SENT',
+        sentAt: now,
+        dueAt,
+        updatedAt: now,
+      })
+      .where(and(eq(invoices.id, invoice.id), eq(invoices.orgId, orgId)))
+      .returning({
+        id: invoices.id,
+        status: invoices.status,
+        sentAt: invoices.sentAt,
+        dueAt: invoices.dueAt,
+      })
+
+    return {
+      success: true,
+      data: {
+        invoiceId: updated.id,
+        status: updated.status,
+        sentAt: updated.sentAt,
+        dueAt: updated.dueAt,
+        alreadySent: false,
+      },
+    }
+  })
+
+  /**
+   * PATCH /api/v1/invoices/:id/void
+   * Voids an unpaid invoice (DRAFT/SENT/OVERDUE -> VOID). Paid invoices are immutable (ADR-0040/ADR-0063).
+   */
+  fastify.patch<{ Params: { id: string } }>('/:id/void', async (request) => {
+    const { id } = request.params
+    const { orgId } = requireTenant(request)
+    if (!invoiceIdSchema.safeParse(id).success) {
+      throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
+    }
+
+    const [invoice] = await db
+      .select()
+      .from(invoices)
+      .where(and(eq(invoices.id, id), eq(invoices.orgId, orgId)))
+      .limit(1)
+
+    if (!invoice) {
+      throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
+    }
+    if (invoice.status === 'PAID') {
+      throw new AppError('Paid invoices cannot be voided.', 409, 'INVOICE_CANNOT_VOID')
+    }
+    if (invoice.status === 'VOID') {
+      return {
+        success: true,
+        data: {
+          invoiceId: invoice.id,
+          status: invoice.status,
+          alreadyVoid: true,
+        },
+      }
+    }
+
+    const [updated] = await db
+      .update(invoices)
+      .set({
+        status: 'VOID',
+        updatedAt: new Date(),
+      })
+      .where(and(eq(invoices.id, invoice.id), eq(invoices.orgId, orgId)))
+      .returning({
+        id: invoices.id,
+        status: invoices.status,
+      })
+
+    return {
+      success: true,
+      data: {
+        invoiceId: updated.id,
+        status: updated.status,
+        alreadyVoid: false,
+      },
+    }
   })
 
   /**

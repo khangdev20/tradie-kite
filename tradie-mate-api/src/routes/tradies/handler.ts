@@ -5,9 +5,9 @@ import { db } from '../../config/db'
 import { jobs, invoices, tradies } from '../../db/schema'
 import { customers } from '../../db/schema/customers'
 import { tradieSubscriptions } from '../../db/schema/subscriptions'
-import { eq, and, inArray, count, gte, lt, sql } from 'drizzle-orm'
+import { eq, and, or, inArray, count, gte, lt, sql } from 'drizzle-orm'
 import { startOfDay, endOfDay, addDays } from 'date-fns'
-import { toZonedTime } from 'date-fns-tz'
+import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 import { validateLegalConsent } from '../../domain/legal'
 import { ABNService } from '../../services/abn.service'
 import { JobService } from '../../services/job.service'
@@ -16,11 +16,10 @@ import { AppError } from '../../utils/errors'
 const AEST = 'Australia/Sydney'
 const TRIAL_DAYS = 14
 
-export async function getDashboardStats(orgId: string) {
-  const now = new Date()
+export async function getDashboardStats(orgId: string, now: Date = new Date()) {
   const aestNow = toZonedTime(now, AEST)
-  const todayStart = startOfDay(aestNow)
-  const todayEnd = endOfDay(aestNow)
+  const todayStart = fromZonedTime(startOfDay(aestNow), AEST)
+  const todayEnd = fromZonedTime(endOfDay(aestNow), AEST)
 
   const [jobStats, invoiceStats, nextJobRow] = await Promise.all([
     db
@@ -29,12 +28,13 @@ export async function getDashboardStats(orgId: string) {
         upcoming: sql<number>`count(*) filter (where status = 'UPCOMING')`,
         inProgress: sql<number>`count(*) filter (where status = 'IN_PROGRESS')`,
         commuting: sql<number>`count(*) filter (where status = 'COMMUTING')`,
+        completed: sql<number>`count(*) filter (where status in ('COMPLETED', 'INVOICED'))`,
       })
       .from(jobs)
       .where(
         and(
           eq(jobs.orgId, orgId),
-          inArray(jobs.status, ['UPCOMING', 'COMMUTING', 'IN_PROGRESS', 'COMPLETED']),
+          inArray(jobs.status, ['UPCOMING', 'COMMUTING', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED']),
           gte(jobs.scheduledAt, todayStart),
           lt(jobs.scheduledAt, todayEnd)
         )
@@ -42,7 +42,7 @@ export async function getDashboardStats(orgId: string) {
 
     db
       .select({
-        pendingCount: sql<number>`count(*) filter (where status in ('DRAFT','SENT'))`,
+        pendingCount: sql<number>`count(*) filter (where status in ('DRAFT', 'SENT', 'OVERDUE'))`,
         todayRevenue: sql<number>`coalesce(sum(total_cents) filter (where status = 'PAID' and paid_at >= ${todayStart.toISOString()} and paid_at < ${todayEnd.toISOString()}), 0)`,
       })
       .from(invoices)
@@ -55,11 +55,17 @@ export async function getDashboardStats(orgId: string) {
       .where(
         and(
           eq(jobs.orgId, orgId),
-          inArray(jobs.status, ['UPCOMING', 'COMMUTING']),
-          gte(jobs.scheduledAt, now)
+          inArray(jobs.status, ['IN_PROGRESS', 'ARRIVED', 'COMMUTING', 'UPCOMING']),
+          or(
+            inArray(jobs.status, ['IN_PROGRESS', 'ARRIVED', 'COMMUTING']),
+            gte(jobs.scheduledAt, todayStart),
+          ),
         )
       )
-      .orderBy(jobs.scheduledAt)
+      .orderBy(
+        sql`case when ${jobs.status} = 'IN_PROGRESS' then 0 when ${jobs.status} = 'ARRIVED' then 1 when ${jobs.status} = 'COMMUTING' then 2 else 3 end`,
+        jobs.scheduledAt,
+      )
       .limit(1),
   ])
 
@@ -69,6 +75,7 @@ export async function getDashboardStats(orgId: string) {
 
   return {
     jobs_today: Number(jobStats[0]?.total ?? 0),
+    completed_today: Number(jobStats[0]?.completed ?? 0),
     pending_invoices: Number(invoiceStats[0]?.pendingCount ?? 0),
     estimated_revenue_today_cents: Number(invoiceStats[0]?.todayRevenue ?? 0),
     next_job: nextJob,

@@ -29,7 +29,7 @@ export async function sendSms(to: string, body: string): Promise<void> {
 }
 
 export async function sendOtpSms(to: string, code: string): Promise<void> {
-  await sendSms(to, `TradieMate: mã xác thực của bạn là ${code}. Mã hết hạn sau 5 phút.`)
+  await sendSms(to, `TradieKite: mã xác thực của bạn là ${code}. Mã hết hạn sau 5 phút.`)
 }
 
 const MARKETING_PURPOSES: SmsPurpose[] = ['quote_nudge', 'review_request']

@@ -39,7 +39,11 @@ export async function notificationRoutes(fastify: FastifyInstance) {
     return {
       success: true,
       data: {
-        notifications: notifList,
+        notifications: notifList.map(item => {
+          const data = item.data as { kind?: string } | null
+          if (data?.kind !== 'PUBLIC_REQUEST' || item.orgId === request.authProfileContext?.orgId) return item
+          return { ...item, body: 'Switch to your personal profile to review this request.', data: null }
+        }),
         unreadCount: Number(unreadResult?.count ?? 0),
       },
     }

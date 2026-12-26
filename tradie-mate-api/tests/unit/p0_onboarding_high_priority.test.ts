@@ -28,7 +28,7 @@ describe('P0 onboarding high-priority regressions', () => {
     })
   })
 
-  it('accepts 000000 only for the test phone with development mocks enabled', async () => {
+  it('delegates phone OTP verification to Better Auth without minting a synthetic mock token (ADR-0079)', async () => {
     const authEnv = { NODE_ENV: 'development', AUTH_DEV_MOCK: '1' }
     vi.doMock('../../src/config/env', () => ({
       env: authEnv,
@@ -51,20 +51,36 @@ describe('P0 onboarding high-priority regressions', () => {
             })),
           })),
         })),
+        update: vi.fn(() => ({
+          set: vi.fn(() => ({
+            where: vi.fn().mockResolvedValue(undefined),
+          })),
+        })),
       },
     }))
+
+    const betterAuthHandler = vi.fn().mockImplementation(async (req: Request) => {
+      const body = await req.json() as { phoneNumber: string; code: string }
+      if (body.code === '000000') {
+        return new Response(JSON.stringify({ user: { id: 'real-better-auth-user' } }), {
+          status: 200,
+          headers: {
+            'content-type': 'application/json',
+            'set-auth-token': 'real-session-token',
+          },
+        })
+      }
+      return new Response(JSON.stringify({ message: 'Invalid OTP' }), {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+      })
+    })
 
     vi.doMock('../../src/config/auth', () => ({
       AUTH_DEV_MOCK_USER_ID: '00000000-0000-0000-0000-000000000000',
       AUTH_SESSION_SECONDS: 2592000,
       auth: {
-        // Real number path: Better Auth verify fails (invalid OTP) => 401.
-        handler: vi.fn().mockResolvedValue(
-          new Response(JSON.stringify({ message: 'bad otp' }), {
-            status: 401,
-            headers: { 'content-type': 'application/json' },
-          }),
-        ),
+        handler: betterAuthHandler,
         api: { getSession: vi.fn().mockResolvedValue(null) },
       },
     }))
@@ -79,29 +95,24 @@ describe('P0 onboarding high-priority regressions', () => {
       }
     }
 
-    const okReply = makeReply()
+    const requestContext = { method: 'POST', headers: {}, host: 'localhost', protocol: 'http', ip: '127.0.0.1' }
     const ok = await verifyOtpHandler(
-      { body: { phone: '+61412345678', otp: '000000' }, headers: {}, method: 'POST' } as any,
-      okReply as any,
+      { ...requestContext, body: { phone: '+61413100101', otp: '000000' } } as any,
+      makeReply() as any,
     )
     expect(ok).toMatchObject({
-      access_token: 'mock-token-new',
+      access_token: 'real-session-token',
       onboarding_status: 'PHONE_VERIFIED',
       is_new_user: true,
     })
 
-    const requestContext = { method: 'POST', headers: {}, host: 'localhost', protocol: 'http', ip: '127.0.0.1' }
-    async function expectRejected(phone: string, otp: string) {
-      const reply = makeReply()
-      await verifyOtpHandler({ ...requestContext, body: { phone, otp } } as any, reply as any)
-      expect(reply.status).toHaveBeenCalledWith(401)
-      expect(reply.send).toHaveBeenCalledWith(expect.objectContaining({ code: 'OTP_INVALID' }))
-    }
-
-    await expectRejected('+61412345678', '123456')
-    await expectRejected('+61499999999', '000000')
-    authEnv.AUTH_DEV_MOCK = '0'
-    await expectRejected('+61412345678', '000000')
+    const badReply = makeReply()
+    await verifyOtpHandler(
+      { ...requestContext, body: { phone: '+61412345678', otp: '123456' } } as any,
+      badReply as any,
+    )
+    expect(badReply.status).toHaveBeenCalledWith(401)
+    expect(badReply.send).toHaveBeenCalledWith(expect.objectContaining({ code: 'OTP_INVALID' }))
   })
 
   it('checks existing documents by tradie + doc_type key', async () => {

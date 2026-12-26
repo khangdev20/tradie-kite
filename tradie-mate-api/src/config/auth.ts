@@ -22,6 +22,11 @@ function passwordResetPageUrl() {
 
 export const AUTH_SESSION_SECONDS = 30 * 24 * 60 * 60
 export const AUTH_DEV_MOCK_USER_ID = '00000000-0000-0000-0000-000000000000'
+export const DEV_DEFAULT_OTP_CODE = '000000'
+
+export function isDevAuthMockEnabled(): boolean {
+  return env.NODE_ENV === 'development' && env.AUTH_DEV_MOCK === '1'
+}
 
 export const authWebOrigins = [
   env.BETTER_AUTH_URL,
@@ -212,12 +217,24 @@ const _auth = betterAuth({
     bearer(),
     phoneNumber({
       sendOTP: async ({ phoneNumber: phone, code }) => {
+        if (isDevAuthMockEnabled()) {
+          return
+        }
         try {
           await sendOtpSms(phone, code)
         } catch {
           throw APIError.fromStatus('SERVICE_UNAVAILABLE', { code: 'OTP_UNAVAILABLE', message: 'Text messages are temporarily unavailable. Try again shortly.' })
         }
       },
+      ...(isDevAuthMockEnabled()
+        ? {
+            verifyOTP: async ({ phoneNumber: phone, code }, ctx) => {
+              const pending = await ctx?.context.internalAdapter.findVerificationValue(`phone-number-otp-${phone}`)
+              if (!pending || pending.expiresAt < new Date()) return false
+              return code === DEV_DEFAULT_OTP_CODE
+            },
+          }
+        : {}),
       otpLength: 6,
       expiresIn: OTP_EXPIRY_SECONDS,
       allowedAttempts: 3,

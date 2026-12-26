@@ -194,7 +194,7 @@ export async function adminRoutes(fastify: FastifyInstance) {
         await twilioClient.messages.create({
           from: env.TWILIO_FROM_NUMBER,
           to: phone,
-          body: `${tradie.firstName} invited you to join their team on TradieMate. Accept here: ${inviteUrl}`,
+          body: `${tradie.firstName} invited you to join their team on TradieKite. Accept here: ${inviteUrl}`,
         })
       } catch (smsErr) {
         fastify.log.warn({ smsErr, phone }, 'Failed to send invite SMS')

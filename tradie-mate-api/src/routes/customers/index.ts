@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify'
 import { requireAuth } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
 import { customers } from '../../db/schema/customers'
+import { invoices } from '../../db/schema/invoices'
 import { jobs } from '../../db/schema/jobs'
 import { eq, and, ilike, or, desc, ne, sql, lt } from 'drizzle-orm'
 import { z } from 'zod'
@@ -98,13 +99,45 @@ export async function customerRoutes(fastify: FastifyInstance) {
       throw new AppError('Customer not found.', 404, 'CUSTOMER_NOT_FOUND')
     }
 
-    const customerJobs = await db
-      .select()
-      .from(jobs)
-      .where(and(eq(jobs.customerId, id), eq(jobs.orgId, orgId)))
-      .orderBy(desc(jobs.createdAt))
+    const [customerJobs, customerInvoices] = await Promise.all([
+      db
+        .select()
+        .from(jobs)
+        .where(and(eq(jobs.customerId, id), eq(jobs.orgId, orgId)))
+        .orderBy(desc(jobs.createdAt)),
+      db
+        .select({
+          id: invoices.id,
+          invoiceNumber: invoices.invoiceNumber,
+          status: invoices.status,
+          subtotalCents: invoices.subtotalCents,
+          gstCents: invoices.gstCents,
+          totalCents: invoices.totalCents,
+          jobId: invoices.jobId,
+          dueAt: invoices.dueAt,
+          paidAt: invoices.paidAt,
+          signedAt: invoices.signedAt,
+          createdAt: invoices.createdAt,
+        })
+        .from(invoices)
+        .where(and(eq(invoices.customerId, id), eq(invoices.orgId, orgId)))
+        .orderBy(desc(invoices.createdAt))
+        .limit(50),
+    ])
 
-    return { success: true, data: { ...customer, jobs: customerJobs } }
+    const outstandingCents = customerInvoices
+      .filter((inv) => inv.status === 'SENT' || inv.status === 'OVERDUE')
+      .reduce((sum, inv) => sum + inv.totalCents, 0)
+
+    return {
+      success: true,
+      data: {
+        ...customer,
+        jobs: customerJobs,
+        invoices: customerInvoices,
+        outstandingCents,
+      },
+    }
   })
 
   fastify.patch<{ Params: { id: string } }>('/:id', { preHandler: [requireAuth] }, async (request) => {

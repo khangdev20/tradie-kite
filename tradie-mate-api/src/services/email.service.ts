@@ -96,9 +96,9 @@ export async function sendEmail(message: EmailMessage) {
 }
 
 export function buildPasswordResetEmail(opts: { to: string; resetUrl: string }) {
-  const subject = 'Reset your TradieMate password'
+  const subject = 'Reset your TradieKite password'
   const text = [
-    'Reset your TradieMate password',
+    'Reset your TradieKite password',
     '',
     'Use this link to choose a new password. It lasts 30 minutes and works once:',
     opts.resetUrl,
@@ -106,10 +106,17 @@ export function buildPasswordResetEmail(opts: { to: string; resetUrl: string }) 
     "If you didn't ask for this, you can ignore this email.",
   ].join('\n')
   const html = `
-    <p>Reset your TradieMate password</p>
-    <p><a href="${opts.resetUrl}">Choose a new password</a></p>
-    <p>Reset links last 30 minutes and work once.</p>
-    <p>If you didn't ask for this, you can ignore this email.</p>
+    <div style="background:#FFFDF2;color:#142D24;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:24px;">
+      <div style="max-width:520px;margin:0 auto;background:#FFFFFF;border:1px solid #DCE5DE;border-radius:16px;padding:24px;">
+        <p style="margin:0 0 12px;font-size:18px;font-weight:700;color:#104B38;">TradieKite</p>
+        <p style="margin:0 0 16px;font-size:16px;font-weight:600;color:#142D24;">Reset your TradieKite password</p>
+        <p style="margin:0 0 20px;">
+          <a href="${opts.resetUrl}" style="display:inline-block;background:#104B38;color:#FFFDF2;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px;">Choose a new password</a>
+        </p>
+        <p style="margin:0 0 8px;font-size:14px;color:#52675E;">Reset links last 30 minutes and work once.</p>
+        <p style="margin:0;font-size:14px;color:#52675E;">If you didn't ask for this, you can ignore this email.</p>
+      </div>
+    </div>
   `.trim()
   return { to: opts.to, subject, text, html }
 }

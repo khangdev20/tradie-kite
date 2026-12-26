@@ -1,0 +1,39 @@
+{
+  "PLUMBER": {
+    "Blocked drains": ["blocked drain", "clogged drain", "blocked toilet", "drain blockage", "drain cleaning"],
+    "Tap repairs": ["leaking tap", "dripping tap", "tap repair", "mixer tap", "tap leak"],
+    "Hot water systems": ["hot water", "water heater"]
+  },
+  "ELECTRICIAN": {
+    "Switchboards": ["switchboard", "circuit breaker", "fuse box"],
+    "Ceiling fans": ["ceiling fan"],
+    "Lighting": ["lighting", "downlight", "light fitting"]
+  },
+  "CARPENTER": {
+    "Decking": ["deck", "decking"],
+    "Doors": ["door", "door frame"],
+    "Cabinetry": ["cabinet", "cabinetry", "cupboard"]
+  },
+  "HVAC": {
+    "Split systems": ["split system", "split air"],
+    "Ducted air conditioning": ["ducted"],
+    "Air conditioning cleaning": ["aircon clean", "air con cleaning", "filter cleaning"]
+  },
+  "PAINTER": {
+    "Interior painting": ["interior", "indoor painting", "bedroom"],
+    "Exterior painting": ["exterior", "outdoor painting", "facade"]
+  },
+  "TILER": {
+    "Bathroom tiling": ["bathroom", "shower"],
+    "Splashbacks": ["splashback"],
+    "Regrouting": ["regrout", "grout repair"]
+  },
+  "ROOFER": {
+    "Roof leaks": ["roof leak", "leaking roof"],
+    "Guttering": ["gutter", "guttering", "downpipe"]
+  },
+  "OTHER": {
+    "General maintenance": ["maintenance", "odd job"],
+    "Furniture assembly": ["flat pack", "furniture assembly"]
+  }
+}
