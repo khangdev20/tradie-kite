@@ -1,3 +1,4 @@
+import { stopTracking } from '../services/location'
 import React from 'react'
 import { StatusBar, Linking, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -14,6 +15,7 @@ import {
   setupNotificationChannels,
 } from '../services/notifications'
 import { useAuthStore } from '../store/auth.store'
+import { useThemeStore } from '../store/theme.store'
 import { useAutoSync } from '../hooks/useAutoSync'
 import { useOfflineQueueStore } from '../hooks/useOfflineQueue'
 import { trackEvent } from '../services/analytics'
@@ -72,7 +74,10 @@ function AppContent() {
   }, [])
 
   React.useEffect(() => {
-    if (!isAuthenticated) return
+    if (!isAuthenticated) {
+      stopTracking(false).catch(() => {})
+      return
+    }
 
     registerDeviceForPushNotifications().catch((error) => {
       console.warn('Push notification registration failed:', error)
@@ -144,12 +149,15 @@ const useProfileStyles = makeStyles((t) => ({
 }))
 
 function App() {
+  const themeId = useThemeStore((s) => s.themeId)
+  const scheme = useThemeStore((s) => s.scheme)
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <I18nextProvider i18n={i18n}>
-            <ThemeProvider>
+            <ThemeProvider themeId={themeId} scheme={scheme}>
               <AppContent />
             </ThemeProvider>
           </I18nextProvider>

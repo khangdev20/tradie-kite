@@ -102,6 +102,7 @@ async function flushBatch(jobId: string) {
       points: batch.map(({ job_id: _job_id, ...point }) => point),
     })
   } catch (err) {
+    if (activeJobId !== jobId) return
     if (err instanceof ApiError && err.code === 'TRACKING_NOT_ACTIVE') {
       // The commute ended elsewhere (another device, the panel, or it expired).
       flushing = false
@@ -141,6 +142,7 @@ export async function startTracking(jobId: string) {
   })
 
   const granted = await requestForegroundLocationPermission()
+  if (activeJobId !== jobId) return
   if (!granted) {
     activeJobId = null
     await api.post('/maps/location-event', {
@@ -156,8 +158,10 @@ export async function startTracking(jobId: string) {
     eventType: 'ROUTE_STARTED',
   }).catch(() => undefined)
 
+  if (activeJobId !== jobId) return
   watchId = Geolocation.watchPosition(
     (position) => {
+      if (activeJobId !== jobId) return
       locationBuffer.push({
         lat: position.coords.latitude,
         lng: position.coords.longitude,
@@ -190,7 +194,7 @@ export async function startTracking(jobId: string) {
   }, BATCH_INTERVAL_MS)
 }
 
-export async function stopTracking() {
+export async function stopTracking(flush = true) {
   const jobId = activeJobId
   activeJobId = null
 
@@ -203,7 +207,7 @@ export async function stopTracking() {
     watchId = null
   }
 
-  if (jobId && locationBuffer.length > 0) {
+  if (flush && jobId && locationBuffer.length > 0) {
     await flushBatch(jobId).catch(() => undefined)
   }
   locationBuffer = []

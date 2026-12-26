@@ -78,6 +78,7 @@ interface AuthState {
   refreshProfileContext: (notice?: ProfileNotice) => Promise<void>
   clearProfileNotice: () => void
   expireSession: (token: string) => Promise<void>
+  finishAccountControl: (accountId: string) => Promise<void>
   logout: () => Promise<void>
   clearError: () => void
 }
@@ -435,6 +436,19 @@ export const useAuthStore = create<AuthState>((set, get) => {
         error: null,
         authNavigationVersion: state.authNavigationVersion + 1,
       }))
+      await cleanup.catch(() => {})
+    },
+
+    finishAccountControl: async (accountId) => {
+      // Core already revoked this session. Avoid a second authenticated request.
+      if (get().tradieId !== accountId) return
+      const google = get().activeProvider === 'google'
+      const cleanup = TokenStorage.clearSession()
+      set((state) => ({
+        ...signedOutState, needsReauth: false, error: null,
+        authNavigationVersion: state.authNavigationVersion + 1,
+      }))
+      if (google) await signOutGoogle().catch(() => {})
       await cleanup.catch(() => {})
     },
 

@@ -1,23 +1,28 @@
-import React, { useCallback, useEffect, useState } from 'react'
-import { Alert, Pressable, RefreshControl, useWindowDimensions, View } from 'react-native'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { Alert, Pressable, RefreshControl, type ScrollView, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import type { ProfileStackParamList } from '../../app/navigation/types'
 import {
   AppText,
-  Avatar,
-  Card,
+  initialsOf,
+  CompactHeaderBar,
   Icon,
-  IconButton,
-  ListGroup,
-  ListRow,
+  NavHeader,
   Screen,
   StatusDot,
   makeStyles,
+  useScrollHeader,
   useTheme,
-  type IconName,
 } from '@tradiemate/ui-native'
+import { useAccountControls } from './useAccountControls'
+import { ProfileIcon, type ProfileIconName } from './ProfileIcon'
+import { ProfileReadinessCard } from './ProfileReadinessCard'
+import { useSheetFocus } from '../../components/shared/useSheetFocus'
+import { ActionSheet } from '../../components/shared/ActionSheet'
+import { useDockLayout } from '../../hooks/useDockLayout'
+import { useTabScrollToTop } from '../../hooks/useTabScrollToTop'
 import { useAuthStore } from '../../store/auth.store'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import { useEntitlements } from '../../hooks/useEntitlements'
@@ -33,48 +38,41 @@ import { accountAbnSample, accountContactSample, customersOnAppSample } from '..
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'ProfileMain' | 'Account'>
 
-/** Board distance from the top of the screen to the title block (matches ui-native LargeTitle). */
-const BOARD_TOP = 52
-
-/**
- * Account.dc.html info row: small muted label, 16/500 value, optional muted line under it.
- * Tappable rows get the button role and speak label and value together.
- */
-function InfoRow({
-  label,
-  value,
-  caption,
-  onPress,
-  accessibilityHint,
-  divider = true,
-}: {
-  label: string
-  value: string
-  caption?: string
+interface ProfileRowProps {
+  icon: ProfileIconName
+  title: string
+  subtitle?: string
+  trailing?: React.ReactNode
+  divider?: boolean
   onPress?: () => void
   accessibilityHint?: string
-  divider?: boolean
-}) {
+}
+
+function ProfileRow({ icon, title, subtitle, trailing, divider = true, onPress, accessibilityHint }: ProfileRowProps) {
   const styles = useStyles()
   const { colors } = useTheme()
-  const spoken = [label, value, caption].filter(Boolean).join(', ')
+  const { width, fontScale } = useWindowDimensions()
+  const stacked = width / fontScale < (subtitle?.includes('\n') ? 400 : 360)
+  const spoken = [title, subtitle].filter(Boolean).join(', ')
   const body = (
     <>
-      <View style={styles.infoText}>
-        <AppText variant="label" tone="muted">
-          {label}
+      <ProfileIcon name={icon} size={21} color={colors.accentText} />
+      <View style={[styles.rowText, stacked && styles.stacked]}>
+        <AppText variant="bodyStrong" style={styles.shrink}>
+          {title}
         </AppText>
-        <AppText variant="bodyStrong">{value}</AppText>
-        {caption ? (
-          <AppText variant="label" tone="muted">
-            {caption}
+        {subtitle ? (
+          <AppText variant="label" tone="muted" align={stacked ? 'left' : 'right'} style={styles.shrink}>
+            {subtitle}
           </AppText>
         ) : null}
       </View>
-      {onPress ? <Icon name="chevronRight" size={20} color={colors.textMuted} /> : null}
+      {trailing}
+      {onPress ? <Icon name="chevronRight" size={18} color={colors.textSubtle} /> : null}
+      {divider && <View style={styles.divider} />}
     </>
   )
-  const rowStyle = [styles.infoRow, divider && styles.infoDivider]
+
   if (onPress) {
     return (
       <Pressable
@@ -82,35 +80,47 @@ function InfoRow({
         accessibilityLabel={spoken}
         accessibilityHint={accessibilityHint}
         onPress={onPress}
-        style={({ pressed }) => [...rowStyle, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       >
         {body}
       </Pressable>
     )
   }
+
   return (
-    <View accessible accessibilityLabel={spoken} style={rowStyle}>
+    <View accessible accessibilityLabel={spoken} style={styles.row}>
       {body}
     </View>
   )
 }
 
-const TILES: { label: string; icon: IconName; route: 'Documents' | 'Earnings' | 'Expenses' | 'Settings' }[] = [
-  { label: 'Documents', icon: 'document', route: 'Documents' },
-  { label: 'Earnings', icon: 'chart', route: 'Earnings' },
-  { label: 'Expenses', icon: 'receipt', route: 'Expenses' },
-  { label: 'Settings', icon: 'settings', route: 'Settings' },
-]
+const TILES = [
+  { route: 'Documents', icon: 'doc', bg: '#FFEBBD', ink: '#745009' },
+  { route: 'Earnings', icon: 'earn', bg: '#DCF0E5', ink: '#104B38' },
+  { route: 'Expenses', icon: 'receipt', bg: '#EAE5FB', ink: '#54447E' },
+  { route: 'Settings', icon: 'settings', bg: '#DEEAF9', ink: '#324D69' },
+] as const
 
-export function AccountScreen({ navigation, route }: Props) {
+export function AccountScreen(props: Props) {
+  const id = useAuthStore((s) => s.profileContext?.activeProfile.id)
+  const sheet = useSheetFocus()
+  // Recreate profile-scoped requests (including useEntitlements) on every organisation change.
+  return <AccountContent key={id} {...props} sheet={sheet} />
+}
+
+function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnType<typeof useSheetFocus> }) {
   const { t } = useTranslation('common')
   const styles = useStyles()
-  const { colors, space, size } = useTheme()
+  const { colors, themeId, scheme } = useTheme()
+  const forest = themeId === 'forest' && scheme === 'light'
   const insets = useSafeAreaInsets()
-  // Same top offset LargeTitle uses: the board's 52 pt, minus the inset Screen already adds.
-  const titleTop = Math.max(0, BOARD_TOP - insets.top - 8)
+  const scrollRef = useRef<ScrollView>(null)
+  const scrollHeader = useScrollHeader({ compactThreshold: 64 })
+  const { paddingBottom } = useDockLayout()
+  useTabScrollToTop(navigation, scrollRef, scrollHeader.scrollToTop)
   const { width, fontScale } = useWindowDimensions()
-  const twoColumns = width < 2 * size.screenPadding + 4 * 78 + 3 * space.s || fontScale > 1.15
+  const compact = width / fontScale < 370
+  const columns = width / fontScale < 230 ? 1 : compact ? 2 : 4
 
   const tradieId = useAuthStore((s) => s.tradieId)
   const firstName = useAuthStore((s) => s.firstName)
@@ -119,33 +129,46 @@ export function AccountScreen({ navigation, route }: Props) {
   const refreshProfileContext = useAuthStore((s) => s.refreshProfileContext)
 
   const { queue, syncQueue, clearAccountQueue } = useOfflineQueue()
+  const controls = useAccountControls(tradieId, queue.filter(item => item.tradieId === tradieId).length, () => syncQueue(true))
   const { subscription } = useEntitlements()
 
   const [onboarding, setOnboarding] = useState<OnboardingStatusPayload | null>(null)
   const [readinessItems, setReadinessItems] = useState<ReadinessItem[]>([])
   const [customerCount, setCustomerCount] = useState<number | null>(null)
+  const [loadingSummary, setLoadingSummary] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [switchingProfile, setSwitchingProfile] = useState(false)
+  const switchPending = useRef(false)
+  const [unconfirmed, setUnconfirmed] = useState(false)
+  const [completeData, setCompleteData] = useState(false)
+  const summaryRequest = useRef(0)
 
   const loadAccountSummary = useCallback(async () => {
+    const request = ++summaryRequest.current
     const [statusRes, docsRes, customersRes] = await Promise.allSettled([
       api.get('/onboarding/status') as Promise<{ data?: OnboardingStatusPayload }>,
       api.get('/documents') as Promise<{ data?: { documents?: TradeDocumentPayload[] } }>,
       api.get('/customers') as Promise<{ data?: { customers?: unknown[] } }>,
     ])
 
-    const statusData = statusRes.status === 'fulfilled' ? statusRes.value?.data ?? null : null
-    const docsData = docsRes.status === 'fulfilled' ? docsRes.value?.data?.documents ?? [] : []
-    if (statusData || docsData.length > 0) {
-      setOnboarding(statusData)
-      setReadinessItems(buildReadinessChecklist(statusData, docsData))
-    }
+    if (request !== summaryRequest.current) return
+    const status = statusRes.status === 'fulfilled' ? statusRes.value?.data : undefined
+    const docs = docsRes.status === 'fulfilled' ? docsRes.value?.data?.documents : undefined
+    const customers = customersRes.status === 'fulfilled' ? customersRes.value?.data?.customers : undefined
+    setCustomerCount(Array.isArray(customers) ? customers.length : null)
+    setOnboarding(status ?? null)
+    const hasDocs = Array.isArray(docs)
+    const complete =
+      typeof status?.tradie?.abn_verified === 'boolean' &&
+      Array.isArray(status.required_documents) &&
+      status.required_documents.length > 0 &&
+      hasDocs
+    const items = buildReadinessChecklist(status ?? null, hasDocs ? docs : [])
+    // Partial responses can identify expired documents, but cannot establish a total.
+    setCompleteData(complete)
+    setReadinessItems(complete ? items : items.filter((item) => item.state === 'danger'))
 
-    if (customersRes.status === 'fulfilled') {
-      const list = customersRes.value?.data?.customers
-      if (Array.isArray(list)) setCustomerCount(list.length)
-    }
-
+    setLoadingSummary(false)
     setRefreshing(false)
   }, [])
 
@@ -185,70 +208,54 @@ export function AccountScreen({ navigation, route }: Props) {
     ])
   }, [tradieId, queue, logout, clearAccountQueue, syncQueue, t])
 
-  const handleSwitchProfile = useCallback(() => {
-    const profiles = profileContext?.profiles ?? []
-    if (profiles.length <= 1 || switchingProfile) return
-    Alert.alert(
-      'Switch business profile',
-      'Choose which organisation to work under.',
-      [
-        ...profiles.map((p) => ({
-          text: `${p.orgName} (${p.role})${p.id === profileContext?.activeProfile.id ? ' ✓' : ''}`,
-          onPress: async () => {
-            if (p.id === profileContext?.activeProfile.id) return
-            try {
-              setSwitchingProfile(true)
-              await api.post('/auth/profile', { profileId: p.id })
-              await refreshProfileContext('changed')
-              await loadAccountSummary()
-            } catch (err: any) {
-              Alert.alert('Switch failed', err?.message || 'Unable to switch profile.')
-            } finally {
-              setSwitchingProfile(false)
-            }
-          },
-        })),
-        { text: 'Cancel', style: 'cancel' },
-      ],
-    )
-  }, [profileContext, switchingProfile, refreshProfileContext, loadAccountSummary])
+  const switchToProfile = async (profileId: string) => {
+    sheet.dismiss()
+    if (profileId === profileContext?.activeProfile.id || switchPending.current) return
+    switchPending.current = true
+    setSwitchingProfile(true)
+    try {
+      await api.post('/auth/profile', { profileId })
+      await refreshProfileContext('changed')
+      if (useAuthStore.getState().profileContext?.activeProfile.id !== profileId) {
+        // The server accepted the switch but /auth/me could not confirm it.
+        setUnconfirmed(true)
+      }
+    } catch (err: any) {
+      Alert.alert('Switch failed', err?.message || 'Unable to switch profile.')
+    } finally {
+      switchPending.current = false
+      setSwitchingProfile(false)
+    }
+  }
 
-  const accountFirst =
-    profileContext?.account.firstName || onboarding?.tradie?.first_name || firstName || ''
-  const accountLast =
-    profileContext?.account.lastName || onboarding?.tradie?.last_name || ''
+  const accountFirst = profileContext?.account.firstName || onboarding?.tradie?.first_name || firstName || ''
+  const accountLast = profileContext?.account.lastName || onboarding?.tradie?.last_name || ''
   const displayName = [accountFirst, accountLast].filter(Boolean).join(' ') || 'Account'
 
-  const tradeLabel = formatTradeLabel(onboarding?.tradie?.trade_type)
-  const readyCount = readinessItems.filter((item) => item.state === 'positive').length
-  const totalCount = readinessItems.length
+  const tradeLabel = formatTradeLabel(unconfirmed ? undefined : onboarding?.tradie?.trade_type)
   const hasDanger = readinessItems.some((item) => item.state === 'danger')
-  const hasWarningOrTodo = readinessItems.some((item) => item.state === 'warning' || item.state === 'todo')
-  const readinessTone = hasDanger ? 'danger' : hasWarningOrTodo ? 'warning' : 'positive'
-  const readinessSummary =
-    totalCount > 0
-      ? `${tradeLabel} · ${readyCount} of ${totalCount} ready for jobs`
-      : `${tradeLabel} · Ready for jobs`
+  const docsNeedsAttention = readinessItems.some((item) => item.state !== 'positive')
+  const businessName = profileContext?.activeProfile.orgName || onboarding?.tradie?.business_name || 'Your business'
+  const profiles = profileContext?.profiles ?? []
+  const hasMultipleProfiles = profiles.length > 1
 
-  const businessName =
-    profileContext?.activeProfile.orgName || onboarding?.tradie?.business_name || 'Your business'
-  const hasMultipleProfiles = (profileContext?.profiles?.length ?? 0) > 1
   // "· N on the app" has no API yet: dev builds only (src/sample/money.ts), never more than the total.
   const onApp =
     customerCount !== null && customersOnAppSample !== undefined
       ? Math.min(customersOnAppSample, customerCount)
       : undefined
   const customersSubtitle =
-    customerCount !== null
-      ? `${customerCount} ${customerCount === 1 ? 'customer' : 'customers'}${
-          onApp !== undefined ? ` · ${onApp} on the app` : ''
-        }`
-      : 'Manage your customers'
+    customerCount === null
+      ? undefined
+      : onApp === undefined
+      ? String(customerCount)
+      : `${onApp} of ${customerCount} on app`
   const contact = accountContactSample
-  const businessCaption =
-    [accountAbnSample ? `ABN ${accountAbnSample}` : null, hasMultipleProfiles ? 'Tap to switch' : null]
-      .filter(Boolean)
-      .join(' · ') || undefined
+  const contactSubtitle = contact ? [contact.phone, contact.email].filter(Boolean).join('\n') : undefined
+  const businessSubtitle = [businessName, accountAbnSample ? `ABN ${accountAbnSample}` : null]
+    .filter(Boolean)
+    .join(', ')
+
   const planLabel = subscription?.planCode
     ? subscription.planCode
         .split(/[_\s-]+/)
@@ -256,234 +263,421 @@ export function AccountScreen({ navigation, route }: Props) {
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
         .join(' ')
     : null
-  const planSubtitle = planLabel
-    ? `${planLabel} plan · Manage billing`
-    : 'View plan and billing'
-  const syncSubtitle =
-    queue.length > 0 ? `${queue.length} waiting to sync` : 'All changes synced'
+  const syncSubtitle = queue.length > 0 ? `${queue.length} waiting to upload` : 'All changes synced'
 
   const showBack = route?.name === 'Account'
+  const business = (
+    <>
+      <ProfileIcon name="hat" color={colors.accentText} size={24} />
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong">{businessName}</AppText>
+        {accountAbnSample && (
+          <AppText variant="caption" tone="muted">
+            ABN {accountAbnSample}
+          </AppText>
+        )}
+      </View>
+      {hasMultipleProfiles && (
+        <View style={styles.switchLabel}>
+          <AppText variant="bodySm" weight="600" tone="accent">
+            {switchingProfile ? 'Switching…' : 'Switch'}
+          </AppText>
+          <ProfileIcon name="swap" color={colors.accentText} size={20} />
+        </View>
+      )}
+    </>
+  )
+  const businessStyle = [styles.business, width / fontScale < 300 && styles.businessStacked]
 
   return (
     <Screen
       scroll
-      contentStyle={styles.content}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
+      scrollRef={scrollRef}
+      onScroll={scrollHeader.onScroll}
+      scrollEventThrottle={scrollHeader.scrollEventThrottle}
+      header={
+        showBack ? (
+          <NavHeader
+            title="Account"
+            divider="onScroll"
+            scrolled={scrollHeader.scrolled}
+            onLeadingPress={navigation.goBack}
+            onTitlePress={() => scrollHeader.scrollToTop(scrollRef.current)}
+          />
+        ) : undefined
       }
+      overlay={
+        !showBack ? (
+          <>
+            <View pointerEvents="none" style={[styles.inset, { height: insets.top }]} />
+            <CompactHeaderBar
+              testID="account-compact-header"
+              title={displayName}
+              visible={scrollHeader.compact}
+              onTitlePress={() => scrollHeader.scrollToTop(scrollRef.current)}
+            />
+          </>
+        ) : undefined
+      }
+      contentStyle={[styles.content, width < 360 && styles.narrow, !showBack && { paddingBottom }]}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
     >
-      {showBack ? (
-        <IconButton icon="chevronLeft" accessibilityLabel="Back" onPress={navigation.goBack} />
-      ) : null}
-
-      <View style={[styles.headerBlock, { paddingTop: titleTop }]}>
-        <View style={styles.headerText}>
-          <AppText variant="title" accessibilityRole="header">
+      <View style={styles.identity}>
+        <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <AppText variant="subtitle" weight="600" maxFontSizeMultiplier={1.15} style={styles.initials}>
+            {initialsOf(displayName)}
+          </AppText>
+        </View>
+        <View style={styles.person}>
+          <AppText variant="title" style={styles.name} accessibilityRole="header">
             {displayName}
           </AppText>
-          {/* Board: the readiness line sits right under the name, coloured by its worst item. */}
+          <AppText variant="bodySm" tone="muted">
+            {tradeLabel}
+          </AppText>
+        </View>
+        {planLabel && !unconfirmed && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={readinessSummary}
-            accessibilityHint="Opens the readiness checklist"
-            onPress={() => navigation.navigate('Readiness')}
-            style={({ pressed }) => [styles.readinessRow, pressed && styles.pressed]}
+            accessibilityLabel={`${planLabel} plan`}
+            accessibilityHint="Opens plan and billing"
+            onPress={() => navigation.navigate('BillingPlan')}
+            style={({ pressed }) => [styles.plan, pressed && styles.pressed]}
           >
-            <StatusDot tone={readinessTone} />
-            <AppText
-              variant="bodySm"
-              weight="500"
-              tone={readinessTone === 'danger' ? 'danger' : readinessTone === 'warning' ? 'warning' : 'accent'}
-              style={styles.readinessText}
-            >
-              {readinessSummary}
-            </AppText>
+            <View style={styles.planPill}>
+              <AppText variant="caption" weight="600" tone="ctaTint" style={styles.shrink}>
+                {planLabel} plan
+              </AppText>
+              <Icon name="chevronRight" size={16} color={colors.ctaTintText} />
+            </View>
           </Pressable>
-        </View>
-        <Avatar name={displayName} size={64} />
+        )}
       </View>
+      {unconfirmed ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Retry business confirmation"
+          accessibilityHint="Couldn’t confirm your business. Checks the current business again."
+          style={styles.business}
+          onPress={async () => {
+            await refreshProfileContext('changed')
+            if (useAuthStore.getState().profileContextCurrent) setUnconfirmed(false)
+          }}
+        >
+          <AppText variant="bodyStrong" tone="warning" style={styles.flex}>
+            Couldn’t confirm your business. Tap to retry.
+          </AppText>
+        </Pressable>
+      ) : hasMultipleProfiles ? (
+        <Pressable
+          ref={sheet.trigger}
+          accessibilityRole="button"
+          accessibilityLabel="Switch business profile"
+          accessibilityValue={{ text: businessSubtitle }}
+          accessibilityState={{ busy: switchingProfile, disabled: switchingProfile }}
+          disabled={switchingProfile}
+          onPress={() => sheet.setVisible(true)}
+          style={({ pressed }) => [...businessStyle, pressed && styles.pressed]}
+        >
+          {business}
+        </Pressable>
+      ) : (
+        <View accessible accessibilityLabel={businessSubtitle} style={businessStyle}>
+          {business}
+        </View>
+      )}
+
+      <ProfileReadinessCard
+        loading={loadingSummary}
+        completeData={completeData && !unconfirmed}
+        items={unconfirmed ? [] : readinessItems}
+        trade={tradeLabel}
+        onPress={() => navigation.navigate('Readiness')}
+      />
 
       <View style={styles.tiles}>
-        {TILES.map((tile) => (
-          <Card
-            key={tile.label}
-            padding="sm"
-            style={[styles.tile, twoColumns && styles.half]}
-            accessibilityLabel={tile.label}
-            onPress={() => navigation.navigate(tile.route)}
-          >
-            <Icon name={tile.icon} />
-            <AppText variant="caption" align="center" weight="500">
-              {tile.label}
-            </AppText>
-          </Card>
-        ))}
+        {TILES.map((tile) => {
+          const attention = tile.route === 'Documents' && docsNeedsAttention && !unconfirmed
+          return (
+            <Pressable
+              key={tile.route}
+              accessibilityRole="button"
+              accessibilityLabel={attention ? 'Documents, needs attention' : tile.route}
+              onPress={() => navigation.navigate(tile.route)}
+              style={({ pressed }) => [
+                styles.tile,
+                columns === 2 && styles.half,
+                columns === 1 && styles.full,
+                pressed && styles.pressed,
+              ]}
+            >
+              <View
+                style={[styles.tileIcon, { backgroundColor: forest ? tile.bg : colors.fill }]}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <ProfileIcon name={tile.icon} size={24} color={forest ? tile.ink : colors.accentText} />
+                {attention && (
+                  <View style={styles.tileBadge}>
+                    <StatusDot tone={hasDanger ? 'danger' : 'warning'} />
+                  </View>
+                )}
+              </View>
+              <AppText variant="caption" align="center" weight="600" style={styles.shrink}>
+                {tile.route}
+              </AppText>
+            </Pressable>
+          )
+        })}
       </View>
 
-      <View style={styles.info}>
-        <AppText variant="label" tone="muted">
-          Account info
+      {/* Grouped Sections */}
+      <View style={styles.section}>
+        <AppText variant="subtitle" weight="600" accessibilityRole="header">
+          Business & clients
         </AppText>
-        <ListGroup>
-          <InfoRow
-            label="Customers"
-            value={customersSubtitle}
+        <View style={styles.groupCard}>
+          <ProfileRow
+            icon="customers"
+            title="Customers"
+            subtitle={unconfirmed ? undefined : customersSubtitle}
             onPress={() => navigation.navigate('Customers')}
           />
-          <ListRow
-            title="Get paid"
-            subtitle="Bank and payouts"
-            chevron
-            onPress={() => navigation.navigate('PayoutSetup')}
-          />
-          <ListRow
-            title="Plan & billing"
-            subtitle={planSubtitle}
-            chevron
-            onPress={() => navigation.navigate('BillingPlan')}
-          />
-          <ListRow
-            title="Your website"
-            subtitle="Your own look and web address"
-            chevron
-            onPress={() => navigation.navigate('Website')}
-          />
-          {contact ? (
-            <InfoRow label="Contact" value={contact.phone} caption={contact.email} />
-          ) : null}
-          <InfoRow
-            label="Business"
-            value={businessName}
-            caption={businessCaption}
-            accessibilityHint={hasMultipleProfiles ? 'Switch business profile' : undefined}
-            onPress={hasMultipleProfiles ? handleSwitchProfile : undefined}
-          />
-          <ListRow
+          {contactSubtitle ? <ProfileRow icon="phone" title="Contact" subtitle={contactSubtitle} /> : null}
+          <ProfileRow
+            icon="star"
             title="Reviews"
-            subtitle="Customer feedback"
-            chevron
+            accessibilityHint="Customer ratings & replies"
             onPress={() => navigation.navigate('Reviews')}
           />
-          <ListRow
+          <ProfileRow
+            icon="public"
+            title="Public profile"
+            subtitle="Find a Tradie"
+            onPress={() => navigation.navigate('PublicProfile')}
+          />
+          <ProfileRow
+            icon="website"
+            title="Your website"
+            accessibilityHint="Free profile & custom web address"
+            divider={false}
+            onPress={() => navigation.navigate('Website')}
+          />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <AppText variant="subtitle" weight="600" accessibilityRole="header">
+          Money & billing
+        </AppText>
+        <View style={styles.groupCard}>
+          <ProfileRow
+            icon="bank"
+            title="Get paid"
+            accessibilityHint="Bank account & payouts"
+            onPress={() => navigation.navigate('PayoutSetup')}
+          />
+          <ProfileRow
+            icon="card"
+            title="Plan & billing"
+            subtitle={unconfirmed ? undefined : planLabel ?? undefined}
+            onPress={() => navigation.navigate('BillingPlan')}
+          />
+          <ProfileRow
+            icon="sync"
             title="Integrations"
-            subtitle="Xero accounting"
-            chevron
+            subtitle="Xero"
+            divider={false}
             onPress={() => navigation.navigate('Integrations')}
           />
-          <ListRow
-            title="Nearby Supplies"
-            subtitle="Find trade suppliers"
-            chevron
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <AppText variant="subtitle" weight="600" accessibilityRole="header">
+          Tools & app
+        </AppText>
+        <View style={styles.groupCard}>
+          <ProfileRow
+            icon="mapPin"
+            title="Nearby supplies"
+            accessibilityHint="Find local trade suppliers"
             onPress={() => navigation.navigate('Supplies')}
           />
-          <ListRow
+          <ProfileRow
+            icon="user"
             title="Team"
-            subtitle="Manage team members"
-            chevron
+            accessibilityHint="Manage team members"
             onPress={() => navigation.navigate('Team')}
           />
-          <ListRow
+          <ProfileRow
+            icon="info"
             title="Language"
-            subtitle="App language"
-            chevron
+            accessibilityHint="App language"
             onPress={() => navigation.navigate('Language')}
           />
-          <ListRow
-            title="Offline sync"
+          <ProfileRow
+            icon="sync"
+            title="Offline & sync"
             subtitle={syncSubtitle}
-            chevron
+            trailing={queue.length > 0 ? <StatusDot tone="warning" /> : undefined}
             divider={false}
             onPress={() => navigation.navigate('SyncHealth')}
           />
-        </ListGroup>
+        </View>
       </View>
 
+      <View style={styles.section}>
+        <AppText variant="subtitle" weight="600" accessibilityRole="header">Security</AppText>
+        <View style={styles.groupCard}>
+          <ProfileRow icon="logOut" title="Sign out everywhere"
+            onPress={() => controls.confirm('logout-all', displayName)} />
+          <ProfileRow icon="settings" title="Delete account" divider={false}
+            accessibilityHint="Review permanent account deletion before confirming"
+            onPress={() => controls.confirm('delete', displayName)} />
+        </View>
+        {controls.busy && <AppText accessibilityLiveRegion="polite">Updating account…</AppText>}
+      </View>
+
+      {/* Sign out */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Sign out"
+        disabled={controls.busy}
         onPress={handleLogout}
         style={({ pressed }) => [styles.signOutBtn, pressed && styles.pressed]}
       >
+        <Icon name="logOut" size={18} color={colors.dangerText} />
         <AppText variant="bodyStrong" tone="danger">
           Sign out
         </AppText>
       </Pressable>
+
+      <ActionSheet
+        visible={sheet.visible}
+        scrollOptions
+        title="Switch business profile"
+        subtitle="Choose which organisation to work under"
+        options={profiles.map((p) => {
+          const isActive = p.id === profileContext?.activeProfile.id
+          return {
+            label: p.orgName,
+            description: isActive ? `${p.role} · Current` : p.role,
+            icon: isActive ? 'checkCircle' : 'briefcase',
+            onPress: () => switchToProfile(p.id),
+          }
+        })}
+        onClose={sheet.dismiss}
+      />
     </Screen>
   )
 }
 
-const useStyles = makeStyles((t) => ({
-  content: {
-    gap: t.space.m,
-    paddingTop: t.space.s,
-    paddingBottom: t.space.xxl,
-  },
-  headerBlock: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.space.m,
-  },
-  headerText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  // Board: margin -6 / padding 10 keeps a 44 pt target without pushing the tiles down.
-  readinessRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: t.size.touch,
-    marginVertical: -6,
-  },
-  readinessText: {
-    flex: 1,
-  },
-  tiles: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: t.space.s,
-  },
-  tile: {
-    flexBasis: 0,
-    flexGrow: 1,
-    minWidth: t.size.touch,
-    minHeight: 88,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: t.space.s,
-    paddingHorizontal: t.space.xs,
-  },
-  half: {
-    flexBasis: '46%',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.space.sm,
-    minHeight: 60,
-    paddingVertical: t.space.s,
-  },
-  infoDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.hairline,
-  },
-  infoText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  info: {
-    gap: t.space.xs,
-    marginTop: t.space.s,
-  },
-  signOutBtn: {
-    marginTop: t.space.s,
-    minHeight: t.size.buttonMd,
-    borderRadius: t.radius.control,
-    backgroundColor: t.colors.fillButton,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-}))
+const useStyles = makeStyles((t) => {
+  const backgroundColor = t.themeId === 'forest' && t.scheme === 'light' ? '#F5F8F5' : t.colors.bg
+  return {
+    content: {
+      flexGrow: 1,
+      gap: t.space.sm,
+      paddingTop: t.space.ml,
+      paddingBottom: t.space.xxl,
+      backgroundColor,
+    },
+    narrow: { paddingHorizontal: t.space.m },
+    flex: { flex: 1 },
+    shrink: { flexShrink: 1 },
+    person: { flexGrow: 1, flexBasis: 128 },
+    inset: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor },
+    identity: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: t.space.sm,
+      marginBottom: t.space.xs,
+    },
+    avatar: {
+      width: 58,
+      height: 58,
+      borderRadius: 29,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.colors.accent,
+    },
+    initials: { color: t.colors.onAccent },
+    name: { fontSize: 26, lineHeight: 32 },
+    plan: { minHeight: 48, justifyContent: 'center', maxWidth: '100%' },
+    planPill: {
+      backgroundColor: t.colors.ctaTint,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+      borderRadius: t.radius.pill,
+      paddingHorizontal: t.space.sm,
+      paddingVertical: 7,
+    },
+    business: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 54,
+      backgroundColor: t.colors.surface,
+      borderRadius: 14,
+      paddingHorizontal: t.space.m,
+      paddingVertical: t.space.sm,
+      gap: t.space.sm,
+    },
+    businessStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+    switchLabel: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
+    tiles: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      rowGap: t.space.m,
+      marginTop: t.space.s,
+      paddingVertical: t.space.s,
+    },
+    tile: { width: '25%', alignItems: 'center', gap: t.space.s, minHeight: 48 },
+    half: { width: '50%' },
+    full: { width: '100%', flexDirection: 'row', gap: t.space.m },
+    tileIcon: { width: 48, height: 48, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+    tileBadge: {
+      position: 'absolute',
+      top: -3,
+      right: -2,
+      padding: 2,
+      borderRadius: 9,
+      backgroundColor,
+    },
+    section: { gap: t.space.sm, marginTop: t.space.s },
+    groupCard: { borderRadius: t.radius.card, backgroundColor: t.colors.surface },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: t.space.m,
+      minHeight: 54,
+      paddingHorizontal: t.space.m,
+      paddingVertical: t.space.sm,
+    },
+    divider: {
+      position: 'absolute',
+      bottom: 0,
+      left: 53,
+      right: t.space.m,
+      height: 1,
+      backgroundColor: t.colors.hairline,
+    },
+    rowText: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: t.space.s },
+    stacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
+    signOutBtn: {
+      marginTop: t.space.s,
+      minHeight: t.size.buttonMd,
+      borderRadius: t.radius.control,
+      backgroundColor: t.colors.dangerTint,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: t.space.s,
+    },
+    pressed: {
+      opacity: 0.72,
+    },
+  }
+})

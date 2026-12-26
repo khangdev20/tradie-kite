@@ -40,7 +40,7 @@ jest.mock('../../src/hooks/useEntitlements', () => ({
   }),
 }))
 
-const mockApi = api as unknown as { get: jest.Mock; post: jest.Mock }
+const mockApi = api as unknown as { get: jest.Mock; post: jest.Mock; delete: jest.Mock }
 const navigation: any = { navigate: jest.fn(), goBack: jest.fn(), getParent: jest.fn() }
 const live: Renderer[] = []
 const i18n = createI18nInstance()
@@ -83,6 +83,7 @@ beforeEach(() => {
     tradieId: 't1',
     firstName: 'Mia',
     logout: mockLogout,
+    finishAccountControl: jest.fn(),
     refreshProfileContext: mockRefreshProfileContext,
     profileContext: {
       account: { id: 't1', firstName: 'Mia', lastName: 'Carter' },
@@ -156,14 +157,19 @@ describe('AccountScreen (ADR-0051 Slice 5)', () => {
     )
     expect(hasText(r, 'Mia Carter')).toBe(true)
     expect(hasText(r, 'Mia Plumbing')).toBe(true)
-    expect(hasText(r, '3 customers')).toBe(true)
+    expect(hasText(r, '3 of 3 on app')).toBe(true)
+    expect(pressable(r, 'Switch business profile')).toBeUndefined()
+    expect(texts(r).filter((text) => text.includes('Mia Plumbing'))).toHaveLength(1)
+    expect(texts(r)).not.toContain('Business')
     expect(hasText(r, 'Dave Mitchell')).toBe(false)
     // No back button when mounted as ProfileMain tab root
     expect(pressable(r, 'Back')).toBeUndefined()
 
-    const customersRow = pressable(r, 'Customers') ?? r.root.findAll(
-      (n) => typeof n.props.onPress === 'function' && String(n.props.accessibilityLabel ?? '').includes('Customers'),
-    )[0]
+    const customersRow =
+      pressable(r, 'Customers') ??
+      r.root.findAll(
+        (n) => typeof n.props.onPress === 'function' && String(n.props.accessibilityLabel ?? '').includes('Customers'),
+      )[0]
     expect(customersRow).toBeDefined()
     await act(async () => {
       customersRow.props.onPress()
@@ -184,18 +190,247 @@ describe('AccountScreen (ADR-0051 Slice 5)', () => {
     expect(hasText(dark, 'Mia Carter')).toBe(true)
   })
 
+  it('keeps unsynced changes and never queues deletion', async () => {
+    mockQueue = [{ id: 'q1', tradieId: 't1' }]
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    try {
+      const screen = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />)
+      pressable(screen, 'Delete account').props.onPress()
+      expect(alert.mock.calls[0][1]).toContain('1 unsynced')
+      await act(async () => { await alert.mock.calls[0][2]?.[1].onPress?.() })
+      expect(mockSyncQueue).toHaveBeenCalled()
+      expect(mockClearAccountQueue).not.toHaveBeenCalled()
+      expect(mockApi.delete).not.toHaveBeenCalled()
+    } finally {
+      alert.mockRestore()
+    }
+  })
+
+  it('requires fresh authentication without replaying deletion', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    try {
+      mockApi.delete.mockRejectedValueOnce({ code: 'STEP_UP_REQUIRED' })
+      const screen = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />)
+      pressable(screen, 'Delete account').props.onPress()
+      expect(alert.mock.calls[0][1]).toContain('Mia Carter')
+      expect(mockApi.delete).not.toHaveBeenCalled()
+      await act(async () => { await alert.mock.calls[0][2]?.[1].onPress?.() })
+      expect(alert.mock.calls[1][0]).toBe('Sign in again')
+      expect(mockAuthState.finishAccountControl).not.toHaveBeenCalled()
+      await act(async () => { await alert.mock.calls[1][2]?.[1].onPress?.() })
+      expect(mockLogout).toHaveBeenCalledTimes(1)
+      expect(mockApi.delete).toHaveBeenCalledTimes(1)
+    } finally {
+      alert.mockRestore()
+    }
+  })
+
+  it.each(['Sign out everywhere', 'Delete account'])('only clears local access after Core confirms %s', async label => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    try {
+      const screen = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />)
+      const deleting = label === 'Delete account'
+      const call = deleting ? mockApi.delete : mockApi.post
+      call.mockResolvedValueOnce({ data: { status: deleting ? 'cleanup_pending' : 'signed_out' } })
+      pressable(screen, label).props.onPress()
+      expect(alert.mock.calls[0][2]?.[0].style).toBe('cancel')
+      expect(mockAuthState.finishAccountControl).not.toHaveBeenCalled()
+      await act(async () => { await alert.mock.calls[0][2]?.[1].onPress?.() })
+      expect(mockAuthState.finishAccountControl).toHaveBeenCalledWith('t1')
+      if (deleting) {
+        expect(call).toHaveBeenCalledWith('/account', { data: { accountId: 't1', confirm: 'DELETE' } })
+        expect(alert.mock.calls[1][1]).toContain('still in progress')
+      } else {
+        expect(call).toHaveBeenCalledWith('/auth/logout-all', { accountId: 't1' })
+      }
+    } finally {
+      alert.mockRestore()
+    }
+  })
+
   it('guards sign-out with Alert when offline queue has pending items', async () => {
     mockQueue = [{ id: 'q1', tradieId: 't1', action: 'CREATE_JOB', payload: {} }]
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
-    const r = await render(
-      <AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />,
-    )
+    const r = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />)
     await act(async () => {
       pressable(r, 'Sign out').props.onPress()
     })
     expect(alertSpy).toHaveBeenCalled()
     expect(mockLogout).not.toHaveBeenCalled()
     alertSpy.mockRestore()
+  })
+
+  it('shows readiness skeleton while loading, then renders Readiness Progress Card and plan shortcut', async () => {
+    mockApi.get.mockReturnValue(new Promise(() => {}))
+    const loadingView = await render(
+      <AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />,
+    )
+    expect(loadingView.root.findByProps({ testID: 'readiness-skeleton' })).toBeTruthy()
+    expect(hasText(loadingView, 'Ready for jobs')).toBe(false)
+  })
+
+  it('renders Readiness Progress Card, plan pill shortcut, and opens ActionSheet for multi-org switching', async () => {
+    mockAuthState = {
+      ...mockAuthState,
+      profileContext: {
+        ...mockAuthState.profileContext,
+        profiles: [
+          { id: 'p1', orgId: 'o1', orgName: 'Mia Plumbing', role: 'owner', kind: 'personal' },
+          { id: 'p2', orgId: 'o2', orgName: 'Brisbane Pipe Co', role: 'member', kind: 'business' },
+        ],
+      },
+    }
+    const r = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />)
+    const readinessCard = r.root.findByProps({ testID: 'readiness-card' })
+    expect(readinessCard.props.accessibilityLabel).toContain('2 of 3 ready for jobs')
+    expect(hasText(r, 'Public liability insurance')).toBe(true)
+    expect(pressable(r, 'Switch business profile').props.accessibilityValue.text).toContain('Mia Plumbing')
+    await act(async () => {
+      readinessCard.props.onPress()
+    })
+    expect(navigation.navigate).toHaveBeenCalledWith('Readiness')
+
+    await act(async () => {
+      pressable(r, 'Solo plan').props.onPress()
+    })
+    expect(navigation.navigate).toHaveBeenCalledWith('BillingPlan')
+
+    await act(async () => {
+      pressable(r, 'Switch business profile').props.onPress()
+    })
+    expect(hasText(r, 'Brisbane Pipe Co')).toBe(true)
+    const option = pressable(r, 'Brisbane Pipe Co. member')
+    mockRefreshProfileContext.mockImplementationOnce(async () => {
+      const ctx = mockAuthState.profileContext
+      mockAuthState.profileContext = { ...ctx, activeProfile: ctx.profiles[1] }
+    })
+    mockApi.get.mockResolvedValue({ data: {} })
+    await act(async () => {
+      await Promise.all([option.props.onPress(), option.props.onPress()])
+      r.update(
+        <I18nextProvider i18n={i18n}>
+          <ThemeProvider scheme="light">
+            <AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />
+          </ThemeProvider>
+        </I18nextProvider>,
+      )
+    })
+    expect(mockApi.post).toHaveBeenCalledTimes(1)
+    expect(mockApi.post).toHaveBeenCalledWith('/auth/profile', { profileId: 'p2' })
+    expect(pressable(r, 'Switch business profile').props.accessibilityValue.text).toContain('Brisbane Pipe Co')
+    expect(hasText(r, '3 of 3 on app')).toBe(false)
+    expect(hasText(r, 'Check job readiness')).toBe(true)
+  })
+
+  it('withholds previous business data when the switch could not be confirmed and retries without posting twice', async () => {
+    mockAuthState.profileContext.profiles.push({ id: 'p2', orgName: 'Other company', role: 'member' })
+    const r = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />)
+    await act(async () => {
+      pressable(r, 'Switch business profile').props.onPress()
+    })
+    await act(async () => {
+      await pressable(r, 'Other company. member').props.onPress()
+    })
+    expect(pressable(r, 'Solo plan')).toBeUndefined()
+    expect(hasText(r, '3 of 3 on app')).toBe(false)
+    expect(hasText(r, 'Check job readiness')).toBe(true)
+    const retry = pressable(r, 'Retry business confirmation')
+    expect(retry).toBeDefined()
+    await act(async () => {
+      await retry.props.onPress()
+    })
+    expect(mockApi.post).toHaveBeenCalledTimes(1)
+    expect(mockRefreshProfileContext).toHaveBeenCalledTimes(2)
+  })
+
+  it('ignores a late refresh from the previous business', async () => {
+    const screen = () => <AccountScreen navigation={navigation} route={{ key: 'p', name: 'Account' } as any} />
+    let finish!: (data: unknown) => void
+    const pending = new Promise((resolve) => {
+      finish = resolve
+    })
+    mockApi.get.mockImplementationOnce(() => pending)
+    const r = await render(screen())
+    expect(r.root.findByProps({ testID: 'readiness-skeleton' })).toBeTruthy()
+    mockAuthState.profileContext.activeProfile = { id: 'p2', orgName: 'Other business' }
+    mockApi.get.mockResolvedValue({ data: {} })
+    await act(async () => {
+      r.update(
+        <I18nextProvider i18n={i18n}>
+          <ThemeProvider scheme="light">{screen()}</ThemeProvider>
+        </I18nextProvider>,
+      )
+    })
+    await act(async () => {
+      finish({ data: { tradie: { abn_verified: true }, required_documents: ['TRADE_LICENCE'] } })
+    })
+    expect(hasText(r, 'Other business')).toBe(true)
+    expect(hasText(r, '3 of 3 on app')).toBe(false)
+    expect(hasText(r, 'Check job readiness')).toBe(true)
+  })
+
+  it.each([
+    ['EXPIRED', 'Expired'],
+    ['REJECTED', 'Rejected'],
+    ['UNDER_REVIEW', 'In review'],
+    ['UNKNOWN', 'Check status'],
+  ])('never counts a %s document as ready', async (status, caption) => {
+    mockApi.get
+      .mockResolvedValueOnce({
+        data: {
+          tradie: { abn_verified: true },
+          required_documents: ['TRADE_LICENCE'],
+        },
+      })
+      .mockResolvedValueOnce({ data: { documents: [{ docType: 'TRADE_LICENCE', status }] } })
+    const r = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />)
+    const card = r.root.findByProps({ testID: 'readiness-card' })
+    expect(card.props.accessibilityLabel).toContain('1 of 2 ready for jobs')
+    expect(hasText(r, caption)).toBe(true)
+    expect(hasText(r, 'Trade licence')).toBe(true)
+    expect(pressable(r, 'Documents, needs attention')).toBeDefined()
+  })
+
+  it('highlights expiry first and omits the total when the status request fails', async () => {
+    mockApi.get.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
+      data: { documents: [{ docType: 'POLICE_CHECK', status: 'EXPIRED' }] },
+    })
+    const r = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />)
+    const card = r.root.findByProps({ testID: 'readiness-card' })
+    expect(card.props.accessibilityLabel).toContain('Expired, Police check')
+    expect(card.props.accessibilityLabel).not.toContain('ready for jobs')
+  })
+
+  it('does not infer readiness from onboarding alone', async () => {
+    mockApi.get
+      .mockResolvedValueOnce({
+        data: {
+          tradie: { abn_verified: true },
+          required_documents: ['TRADE_LICENCE'],
+          documents: [{ doc_type: 'TRADE_LICENCE', status: 'VERIFIED' }],
+        },
+      })
+      .mockRejectedValueOnce(new Error('offline'))
+    const r = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />)
+    expect(hasText(r, 'Check job readiness')).toBe(true)
+    expect(hasText(r, 'Ready for jobs')).toBe(false)
+  })
+
+  it('shows a completed checklist and preserves all four shortcut destinations', async () => {
+    mockApi.get.mockResolvedValueOnce({
+      data: {
+        tradie: { abn_verified: true },
+        required_documents: ['TRADE_LICENCE'],
+      },
+    })
+    const r = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'Account' } as any} />)
+    expect(hasText(r, 'Ready for jobs')).toBe(true)
+    for (const route of ['Documents', 'Earnings', 'Expenses', 'Settings']) {
+      await act(async () => {
+        pressable(r, route).props.onPress()
+      })
+      expect(navigation.navigate).toHaveBeenCalledWith(route)
+    }
   })
 })
 
@@ -212,7 +447,8 @@ describe('ReadinessScreen (ADR-0051 Slice 5)', () => {
     expect(hasText(r, '2 of 3 ready')).toBe(true)
 
     const cta = r.root.findAll(
-      (n) => typeof n.props.onPress === 'function' && typeof n.props.label === 'string' && n.props.label.includes('Upload'),
+      (n) =>
+        typeof n.props.onPress === 'function' && typeof n.props.label === 'string' && n.props.label.includes('Upload'),
     )[0]
     expect(cta).toBeDefined()
     await act(async () => {
@@ -229,9 +465,7 @@ describe('ReadinessScreen (ADR-0051 Slice 5)', () => {
 
   it('shows error banner when readiness data fails to load', async () => {
     mockApi.get.mockRejectedValue(new Error('Server unreachable'))
-    const r = await render(
-      <ReadinessScreen navigation={navigation} route={{ key: 'r', name: 'Readiness' } as any} />,
-    )
+    const r = await render(<ReadinessScreen navigation={navigation} route={{ key: 'r', name: 'Readiness' } as any} />)
     expect(hasText(r, 'Server unreachable')).toBe(true)
   })
 })
