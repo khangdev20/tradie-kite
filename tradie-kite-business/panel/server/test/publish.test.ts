@@ -14,7 +14,7 @@ const DB_URL =
   process.env.TEST_DATABASE_URL ??
   `postgresql://${process.env.USER ?? 'postgres'}@127.0.0.1:5432/tmbiz_api_test`
 
-// Vitest runs from tradie-mate-business/panel.
+// Vitest runs from tradie-kite-business/panel.
 const MIGRATIONS = path.resolve(process.cwd(), '../db/drizzle')
 
 const ORG = '00000000-0000-0000-0000-0000000000aa'

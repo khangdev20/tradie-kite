@@ -3,26 +3,26 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "tradie-mate-api",
-    "tradie-mate-web",
-    "tradie-mate-business/*"
+    "tradie-kite-api",
+    "tradie-kite-web",
+    "tradie-kite-business/*"
   ],
   "scripts": {
     "dev": "concurrently -k -n api,web -c green,cyan \"npm run dev:api\" \"npm run dev:web\"",
-    "dev:api": "npm run dev -w tradie-mate-api",
-    "dev:web": "npm run dev -w tradie-mate-web",
+    "dev:api": "npm run dev -w tradie-kite-api",
+    "dev:web": "npm run dev -w tradie-kite-web",
     "dev:business": "concurrently -k -n business-panel,business-worker -c cyan,magenta \"npm run dev -w @tradiemate/business-panel\" \"npm run dev -w @tradiemate/business-worker\"",
     "dev:all": "concurrently -k -n api,web,business-panel,business-worker -c green,cyan,blue,yellow \"npm run dev:api\" \"npm run dev:web\" \"npm run dev -w @tradiemate/business-panel\" \"npm run dev -w @tradiemate/business-worker\"",
-    "dev:mobile": "npm --prefix tradie-mate-app start",
-    "test:api": "npm run test -w tradie-mate-api",
+    "dev:mobile": "npm --prefix tradie-kite-app start",
+    "test:api": "npm run test -w tradie-kite-api",
     "check:migrations": "node scripts/check-migration-safety.mjs",
     "check:migration-immutability": "node scripts/check-migration-immutability.mjs",
     "test:migration-immutability": "node --test scripts/check-migration-immutability.test.mjs",
     "check:loopback-db-urls": "node scripts/check-loopback-db-urls.mjs",
     "ci:db-fixtures": "node scripts/ci-db-fixtures.mjs",
     "ci:db-tests": "node scripts/run-db-safety-tests.mjs",
-    "build:web": "npm run build -w tradie-mate-web",
-    "build:api": "npm run build -w tradie-mate-api"
+    "build:web": "npm run build -w tradie-kite-web",
+    "build:api": "npm run build -w tradie-kite-api"
   },
   "engines": {
     "node": ">=20.0.0"

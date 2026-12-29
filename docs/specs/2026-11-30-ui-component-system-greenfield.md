@@ -13,14 +13,14 @@ Build the UI **from the design rules up**, as one coherent system:
 
 | Surface | Runtime | Implementation home |
 | --- | --- | --- |
-| Mobile app | React Native | `tradie-mate-app/src/components/ds/` + `src/theme/` |
+| Mobile app | React Native | `tradie-kite-app/src/components/ds/` + `src/theme/` |
 | Business panel | React DOM (Next) | `@tradiemate/ui` → `packages/ui/src/ds/` + `dash/` |
 | Marketing / customer web | React DOM (Next) | Prefer converge on `@tradiemate/ui` over time; same tokens |
 
 **Shared:** colour names, type scale, radii, component *behaviour and anatomy*, icon path set, a11y rules.  
 **Not shared as one binary:** RN and DOM need separate component files (ADR: `packages/ui` is DOM-only). Consistency = **same contracts + same tokens**, not one React tree.
 
-**Out of scope for this spec:** API wiring, navigation IA, calendar product features beyond listing schedule primitives. Deprecated: `tradie-mate-app/src/components/ui/*`, v2 class-recipe leftovers in `packages/ui` (`AppButton`, filled badges).
+**Out of scope for this spec:** API wiring, navigation IA, calendar product features beyond listing schedule primitives. Deprecated: `tradie-kite-app/src/components/ui/*`, v2 class-recipe leftovers in `packages/ui` (`AppButton`, filled badges).
 
 ---
 

@@ -141,7 +141,7 @@
 4. `style(panel): sync enquiries traffic` — Native website analytics/inbox.
 5. `style(panel): sync domain sites templates-store` — Builder/comfortable routes.
 
-After each group: after-screenshots at 1440/390, then `npm run type-check`, `lint`, `test`, `build` in `tradie-mate-business/panel`. Commit only that group’s files.
+After each group: after-screenshots at 1440/390, then `npm run type-check`, `lint`, `test`, `build` in `tradie-kite-business/panel`. Commit only that group’s files.
 
 ---
 

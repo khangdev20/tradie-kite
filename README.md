@@ -8,11 +8,17 @@ See the [Core API deployment guide](docs/deploy-api-gcp.md) for manual Cloud Run
 
 ## Project structure
 
-- `tradie-mate-app`: React Native mobile app.
-- `tradie-mate-api`: Fastify + TypeScript backend API.
-- `tradie-mate-web`: Next.js web app.
-- `tradie-mate-business`: Next.js Panel with its Business HTTP endpoints, Astro publishing, and background jobs.
+- `tradie-kite-app`: React Native mobile app.
+- `tradie-kite-api`: Fastify + TypeScript backend API.
+- `tradie-kite-web`: Next.js web app.
+- `tradie-kite-business`: Next.js Panel with its Business HTTP endpoints, Astro publishing, and background jobs.
 - `docs`: Supporting documentation and implementation notes.
+
+### Existing checkouts
+
+The four project folders moved from `tradie-mate-*` to `tradie-kite-*`. The checkout folder and npm package names stay the same. Older decision records may use the previous paths.
+
+After pulling the rename, move any local `.env*` files from the old folders to the corresponding new folders, keeping any existing local overrides. Run `npm ci` at the root to refresh workspace links and `npm ci` in `tradie-kite-app` for mobile. For iOS, run `pod install` in `tradie-kite-app/ios`.
 
 ## Getting started
 
@@ -36,7 +42,7 @@ npm run dev:all      # every service above
 npm run dev:mobile   # React Native Metro on :8081
 ```
 
-In `tradie-mate-app/.env`, set `API_URL` to `http://localhost:3032` for the
+In `tradie-kite-app/.env`, set `API_URL` to `http://localhost:3032` for the
 iOS simulator or `http://10.0.2.2:3032` for the Android emulator. On a physical
 phone, use the Mac's LAN address with port `3032` and rebuild the app.
 
@@ -50,7 +56,7 @@ The mobile build scripts resolve the selected `ENVFILE` into a temporary file
 for Xcode or Gradle. For a direct Xcode device build, set
 `ENVFILE=.env.local-device` and run Xcode through
 `node ../scripts/with-1password.mjs --native-env -- xcodebuild` from
-`tradie-mate-app`, with your usual workspace, scheme and destination flags.
+`tradie-kite-app`, with your usual workspace, scheme and destination flags.
 
 For a standalone command that reads a workspace's environment, run from the repo root.
 
@@ -61,7 +67,7 @@ node scripts/with-1password.mjs --dotenv=path/to/.env -- command
 ### Mobile app
 
 ```bash
-cd tradie-mate-app
+cd tradie-kite-app
 npm install
 npm run start
 ```
@@ -69,7 +75,7 @@ npm run start
 ### Backend API
 
 ```bash
-cd tradie-mate-api
+cd tradie-kite-api
 npm install
 npm run dev
 ```

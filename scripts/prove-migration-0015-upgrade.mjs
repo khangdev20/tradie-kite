@@ -9,9 +9,10 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readBaseMigration } from './read-base-migration.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const drizzleDir = join(root, 'tradie-mate-api/drizzle')
+const drizzleDir = join(root, 'tradie-kite-api/drizzle')
 const journalPath = join(drizzleDir, 'meta/_journal.json')
 const file0013 = join(drizzleDir, '0013_phase_2_org_tenancy.sql')
 const file0015 = join(drizzleDir, '0015_phase2_invoice_counters_cleanup.sql')
@@ -21,9 +22,8 @@ const psqlBin = '/opt/homebrew/bin/psql'
 const pgDump = '/opt/homebrew/bin/pg_dump'
 const work = mkdtempSync(join(tmpdir(), 'tm-0015-prove-'))
 
-const old0013 = spawnSync('git', ['show', '3d8a823:tradie-mate-api/drizzle/0013_phase_2_org_tenancy.sql'], {
-  cwd: root, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024,
-}).stdout
+const old0013 = readBaseMigration('3d8a823', 'tradie-kite-api/drizzle/0013_phase_2_org_tenancy.sql')
+if (!old0013) throw new Error('Expected Core 0013 in commit 3d8a823')
 const current0013 = readFileSync(file0013, 'utf8')
 const current0014 = readFileSync(join(drizzleDir, '0014_phase_3_partner_foundation.sql'), 'utf8')
 const current0015 = readFileSync(file0015, 'utf8')
@@ -79,7 +79,7 @@ function psql(url, sql) {
 }
 
 function migrate(databaseUrl) {
-  run('npm', ['run', 'db:migrate', '-w', 'tradie-mate-api'], {
+  run('npm', ['run', 'db:migrate', '-w', 'tradie-kite-api'], {
     cwd: root,
     env: {
       PATH: process.env.PATH,

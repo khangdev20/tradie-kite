@@ -6,14 +6,14 @@ Nov 29, 2026 · @Khang Vo
 
 The business database is in good shape for the init: every table carries `org_id`, child tables use composite foreign keys so one org can never point at another org's rows, and checks guard counts and storage keys. The real risks are in the core database the panel reads from: it is keyed by tradie, not by business; it has no quotes table; and it cannot yet answer the profit and crew insights. The business database is still empty, so its fixes cost almost nothing if they land before real sites exist.
 
-Read from the repository on 29 Nov 2026: `tradie-mate-business/db/src/schema` (9 tables, migration `0000_business_init`) and `tradie-mate-api/src/db/schema` (41 tables, migrations up to `0007_business_outbox`).
+Read from the repository on 29 Nov 2026: `tradie-kite-business/db/src/schema` (9 tables, migration `0000_business_init`) and `tradie-kite-api/src/db/schema` (41 tables, migrations up to `0007_business_outbox`).
 
 **Which API each change touches.** Every table in this doc has an Affects column:
 
 | Value | Means | Code that changes |
 | --- | --- | --- |
-| App API | Core database and `tradie-mate-api`, which the mobile app and the official site use | Migrations, routes and services in `tradie-mate-api` |
-| Business API | Business database and `tradie-mate-business` | `api`, `worker`, `panel` and `sites` in `tradie-mate-business` |
+| App API | Core database and `tradie-kite-api`, which the mobile app and the official site use | Migrations, routes and services in `tradie-kite-api` |
+| Business API | Business database and `tradie-kite-business` | `api`, `worker`, `panel` and `sites` in `tradie-kite-business` |
 | Both | A core change the business side reads through the internal API or core events, or one rule both databases follow | Both repos, core first so the business side never waits on a missing field |
 
 Migration steps C1 to C7 run in the App API, B1 to B3 in the Business API.

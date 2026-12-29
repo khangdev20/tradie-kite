@@ -88,7 +88,7 @@ An account-only preference saves a session column but changes every device’s w
 
 - Core passed 107 tests, including the C1 and Step 2 integration suites on disposable PostgreSQL. An existing session created under migration `0009` retained its credential and expiry across `0010` and selected its personal profile on first resolution. With 2,000 additional synthetic sessions and profiles, the planner used indexed lookups on sessions, profiles and organisations.
 - On 2026-11-30 AEST, migration `0010` was applied to the configured Neon Core development database. Both partial indexes were valid and both foreign keys were validated. A locally running Core app against that database created a temporary account using Better Auth. Cookie and bearer resolution returned its account, profile, organisation, role and stored expiry. The resolver accepted the rotation token, rejected invalid credentials, and persisted a fallback without changing expiry. The fixture was removed and C1 verification passed again.
-- Mobile passed 65 tests and lint reported zero errors. The hosted API and mobile release are separate rollout steps. The test process enabled `AUTH_REQUIRE_PROFILE` locally. See the [Step 2 rollout instructions](../../tradie-mate-api/src/db/README.md#step-2-session-profile-rollout).
+- Mobile passed 65 tests and lint reported zero errors. The hosted API and mobile release are separate rollout steps. The test process enabled `AUTH_REQUIRE_PROFILE` locally. See the [Step 2 rollout instructions](../../tradie-kite-api/src/db/README.md#step-2-session-profile-rollout).
 
 ## 5. Human Sign-off
 

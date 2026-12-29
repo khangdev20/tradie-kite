@@ -3,7 +3,7 @@
 Status: **APPROVED** (see [ADR-0047](../decisions/2026-12-05-b8-launch-slices-1-2-trust-and-expenses-tax.md))  
 Date: 2026-12-05  
 Approver: Khang Vo  
-Scope: `tradie-mate-app`, `tradie-mate-api` (`earnings` routes), `packages/contracts`  
+Scope: `tradie-kite-app`, `tradie-kite-api` (`earnings` routes), `packages/contracts`\
 Out of scope: Quotes write/send (Slice 4), Xero, receipt OCR / Textract, Stripe Connect onboarding, new route groups / tables / providers (ADR-0015). **Allowed:** additive `expenses.deleted_at` column.
 
 Delivery: **Slice 1 first** → verify app → **STOP** until human “continue” → Slice 2.

@@ -2,7 +2,7 @@
 
 Status: DRAFT (needs an ADR and human approval before code)
 Date: 2026-12-04
-Scope: `tradie-mate-business/panel` only. Replace sample data (`src/app/dashboard/_data/*.ts`) with calls to the Business API for the screens whose routes exist. No API changes.
+Scope: `tradie-kite-business/panel` only. Replace sample data (`src/app/dashboard/_data/*.ts`) with calls to the Business API for the screens whose routes exist. No API changes.
 Builds on: `docs/specs/2026-12-02-business-panel-modules.md` (what each module shows), `docs/specs/2026-12-02-business-panel-api.md` (routes), `docs/specs/2026-12-02-panel-api-completion-and-core-wiring.md`, ADR-0035, ADR-0036, ADR-0037
 Governed by: ADR-0015 (scope freeze), ADR-0017
 
@@ -130,7 +130,7 @@ Insights (all four tabs), Digest, Team, Integrations, Settings, Plan, Customer t
 
 ## 10. Testing and verification
 
-The Panel has no test runner today. Add one as a dev tool (`vitest`, `@testing-library/react`, `jsdom`) in `tradie-mate-business/panel` only. Local dev tools do not need scope approval under ADR-0015 section 2.3, but list them in the ADR.
+The Panel has no test runner today. Add one as a dev tool (`vitest`, `@testing-library/react`, `jsdom`) in `tradie-kite-business/panel` only. Local dev tools do not need scope approval under ADR-0015 section 2.3, but list them in the ADR.
 
 Per wired screen:
 - Adapter unit tests: API model to component shape, including empty and edge values (zero, null, long text).
@@ -139,10 +139,10 @@ Per wired screen:
 - Contract check: a test parses a fixture with the `@tradiemate/contracts` schema, so a schema change fails the test.
 
 Per batch:
-- `npm run type-check`, `npm run lint`, `npm run build` in `tradie-mate-business/panel`.
+- `npm run type-check`, `npm run lint`, `npm run build` in `tradie-kite-business/panel`.
 - Run the Panel against the Business API locally (`npm run dev:business`) and walk each wired screen once, signed in as an owner and as a manager. State plainly if this could not be run.
 - `grep` shows no import of a deleted `_data` file.
-- No change to `packages/ui`, `tradie-mate-business/api` or `tradie-mate-api` (report the need instead).
+- No change to `packages/ui`, `tradie-kite-business/api` or `tradie-kite-api` (report the need instead).
 
 ## 11. Delivery plan
 

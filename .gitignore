@@ -44,16 +44,16 @@ temp/
 .vscode/
 
 # React Native generated output
-tradie-mate-app/ios/build/
-tradie-mate-app/ios/build-device/
-tradie-mate-app/scratch/TestApp/
+tradie-kite-app/ios/build/
+tradie-kite-app/ios/build-device/
+tradie-kite-app/scratch/TestApp/
 
 # AI Agent directories
 .gemini/
 # Kilo local session/tooling state (not product source)
 .kilo/
 # Claude local tooling state (not product source)
-tradie-mate-app/.claude/
+tradie-kite-app/.claude/
 
 
 design/.backup/
@@ -61,4 +61,4 @@ design/*.rejected.html
 
 # Local QA credentials and redirected iOS signing output
 /docs/qa/test-credentials.csv
-/tradie-mate-app/-
+/tradie-kite-app/-

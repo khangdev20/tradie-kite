@@ -126,9 +126,9 @@ One repository, separate deployable apps, separate databases. Shared code is lib
 
 ```text
 tradie-mate/
-  tradie-mate-api/      Core API (Fastify), own deploy, core database
-  tradie-mate-app/      Mobile app (React Native)
-  tradie-mate-web/      Landing, free profile, customer pages (Next.js)
+  tradie-kite-api/      Core API (Fastify), own deploy, core database
+  tradie-kite-app/      Mobile app (React Native)
+  tradie-kite-web/      Landing, free profile, customer pages (Next.js)
   business/             Website service, own deploys, own database
     panel/              Next.js: business panel and editor, at sites.<app domain>
     sites/              Astro: published sites, at <slug>.<site domain> and custom domains
@@ -144,10 +144,10 @@ tradie-mate/
     auth/               New: Better Auth session check for the website service
 ```
 
-- Apps import only from `packages/*`. `business/*` never imports `tradie-mate-api`, and the reverse, enforced by an ESLint `no-restricted-imports` rule.
+- Apps import only from `packages/*`. `business/*` never imports `tradie-kite-api`, and the reverse, enforced by an ESLint `no-restricted-imports` rule.
 - Packages never import an app.
 - Each side has its own `DATABASE_URL` and R2 bucket. Neither connects to the other's database.
-- `site-schema` and `site-sections` are used by the free profile in `tradie-mate-web`, the published sites in `business/sites` and the editor preview in `business/panel`, so a section looks the same in all three.
+- `site-schema` and `site-sections` are used by the free profile in `tradie-kite-web`, the published sites in `business/sites` and the editor preview in `business/panel`, so a section looks the same in all three.
 - The root `package.json` adds `business/*` to `workspaces`. CI deploys by path: a change in `business/**` deploys only the website service; a change in `packages/**` rebuilds both, and each deploys on its own.
 - The panel's Customers, Schedule and Payments screens read from the core API. They do not copy that data into the website database.
 - If a separate team takes over the website service later, `packages/*` can be published to a private registry and `business/` moved to its own repository without changing the boundaries.

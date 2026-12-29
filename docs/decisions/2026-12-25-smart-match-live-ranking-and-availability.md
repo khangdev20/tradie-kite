@@ -29,11 +29,11 @@
 
 | Thành phần | Đã có | Khoảng trống |
 | --- | --- | --- |
-| [Smart Match](../../tradie-mate-web/app/match/MatchClient.tsx) | Bốn bước, kết quả, so sánh | Chấm điểm `DEMO_TRADIES`, cộng điểm khi đúng nghề nên vẫn có thể trả sai nghề. Suburb và mô tả không ảnh hưởng thứ hạng. Các liên kết dùng `preview=sample`. |
-| [Danh bạ Core](../../tradie-mate-api/src/routes/public/directory.ts) | Nghề, vùng, đánh giá, phí, vị trí công khai, khoảng cách khi có tọa độ | `suburb` còn tìm theo tên người và doanh nghiệp. `availableToday` đọc `availableNow`. Danh sách chưa lọc theo `acceptsRequests`. Xếp lại trang đầu trên web có thể bỏ sót người phù hợp hơn. |
-| [Form](../../tradie-mate-web/app/book/JobRequest.tsx) và [dịch vụ nhận việc](../../tradie-mate-api/src/services/public-request.service.ts) | Kiểm tra người nhận, đồng ý chia sẻ, chống trùng, job nháp, thông báo | Cần chuyển đúng người và dữ liệu khách đã nhập từ Smart Match. Không cần thêm API gửi việc. |
-| [App](../../tradie-mate-app/src/screens/profile/PublicProfileScreen.tsx) và [API sửa hồ sơ](../../tradie-mate-api/src/routes/tradies/public-profile.ts) | Thợ khai vùng, phí, trạng thái hiện tại và nhận việc khẩn. [App đã có nhận/từ chối](../../tradie-mate-app/src/components/jobs/RequestActions.tsx). | Chưa sửa được chuyên môn ở màn này. Chưa có giờ làm riêng cho Smart Match hoặc quyền dùng lịch. |
-| [Thợ](../../tradie-mate-api/src/db/schema/tradies.ts) và [công việc](../../tradie-mate-api/src/db/schema/jobs.ts) | Có `tradeSpecialties`, `busyUntil`, `scheduledAt`, `estimatedDurationMin` | Việc có thể thiếu giờ hoặc thời lượng. Lịch cá nhân không bao quát lịch Business, việc ngoài app và thời gian di chuyển. |
+| [Smart Match](../../tradie-kite-web/app/match/MatchClient.tsx) | Bốn bước, kết quả, so sánh | Chấm điểm `DEMO_TRADIES`, cộng điểm khi đúng nghề nên vẫn có thể trả sai nghề. Suburb và mô tả không ảnh hưởng thứ hạng. Các liên kết dùng `preview=sample`. |
+| [Danh bạ Core](../../tradie-kite-api/src/routes/public/directory.ts) | Nghề, vùng, đánh giá, phí, vị trí công khai, khoảng cách khi có tọa độ | `suburb` còn tìm theo tên người và doanh nghiệp. `availableToday` đọc `availableNow`. Danh sách chưa lọc theo `acceptsRequests`. Xếp lại trang đầu trên web có thể bỏ sót người phù hợp hơn. |
+| [Form](../../tradie-kite-web/app/book/JobRequest.tsx) và [dịch vụ nhận việc](../../tradie-kite-api/src/services/public-request.service.ts) | Kiểm tra người nhận, đồng ý chia sẻ, chống trùng, job nháp, thông báo | Cần chuyển đúng người và dữ liệu khách đã nhập từ Smart Match. Không cần thêm API gửi việc. |
+| [App](../../tradie-kite-app/src/screens/profile/PublicProfileScreen.tsx) và [API sửa hồ sơ](../../tradie-kite-api/src/routes/tradies/public-profile.ts) | Thợ khai vùng, phí, trạng thái hiện tại và nhận việc khẩn. [App đã có nhận/từ chối](../../tradie-kite-app/src/components/jobs/RequestActions.tsx). | Chưa sửa được chuyên môn ở màn này. Chưa có giờ làm riêng cho Smart Match hoặc quyền dùng lịch. |
+| [Thợ](../../tradie-kite-api/src/db/schema/tradies.ts) và [công việc](../../tradie-kite-api/src/db/schema/jobs.ts) | Có `tradeSpecialties`, `busyUntil`, `scheduledAt`, `estimatedDurationMin` | Việc có thể thiếu giờ hoặc thời lượng. Lịch cá nhân không bao quát lịch Business, việc ngoài app và thời gian di chuyển. |
 
 ## 2. Phương án và đánh đổi
 
@@ -43,7 +43,7 @@ Giữ cách khách nhập nhu cầu và tự chọn thợ. Core quyết định 
 
 ### Đợt 1 — Từ nhu cầu đến yêu cầu thật
 
-**Web.** Bỏ nội dung điền sẵn và hồ sơ mẫu trong hành trình thật. Bốn bước gồm công việc, suburb, thời gian mong muốn và ưu tiên. Nghề dùng [enum Core](../../tradie-mate-api/src/db/schema/enums.ts), ví dụ Air conditioning ứng với `HVAC`. Không tự gán Landscaping sang `OTHER`. Tách yêu cầu khẩn khỏi lựa chọn hôm nay. Mô tả và vật tư có sẵn dùng để điền form. Chỉ hỏi tên và điện thoại khi gửi yêu cầu.
+**Web.** Bỏ nội dung điền sẵn và hồ sơ mẫu trong hành trình thật. Bốn bước gồm công việc, suburb, thời gian mong muốn và ưu tiên. Nghề dùng [enum Core](../../tradie-kite-api/src/db/schema/enums.ts), ví dụ Air conditioning ứng với `HVAC`. Không tự gán Landscaping sang `OTHER`. Tách yêu cầu khẩn khỏi lựa chọn hôm nay. Mô tả và vật tư có sẵn dùng để điền form. Chỉ hỏi tên và điện thoại khi gửi yêu cầu.
 
 **Core.** Đề xuất thêm `POST /public/tradies/match` chỉ đọc trong nhóm public hiện có, dùng chung điều kiện và các trường công khai với danh bạ. Dùng body để tránh đưa tọa độ đợt 2 vào URL. Giữ nguyên ngữ nghĩa `GET /public/tradies` cho khách duyệt bản đồ.
 
@@ -143,7 +143,7 @@ Nếu đợt 2 có vấn đề, tắt tính năng nâng cao ở Core và web, ng
 
 ### Ghi nhận triển khai và kiểm thử ngày 25/12/2026
 
-- Đã kiểm thử [migration 0017](../../tradie-mate-api/drizzle/0017_smart_match_hours.sql) trên PostgreSQL cô lập và áp dụng vào database Core từ xa ngày 25/12/2026. Đã xác minh lịch sử Drizzle, quyền đọc và cập nhật của Core, cùng giá trị `NULL` trên toàn bộ hồ sơ ngay sau migration. Thợ tự bật chia sẻ lịch trong app. Khi chưa bật, API trả `timeFit=unknown`.
+- Đã kiểm thử [migration 0017](../../tradie-kite-api/drizzle/0017_smart_match_hours.sql) trên PostgreSQL cô lập và áp dụng vào database Core từ xa ngày 25/12/2026. Đã xác minh lịch sử Drizzle, quyền đọc và cập nhật của Core, cùng giá trị `NULL` trên toàn bộ hồ sơ ngay sau migration. Thợ tự bật chia sẻ lịch trong app. Khi chưa bật, API trả `timeFit=unknown`.
 - [Danh mục chuyên môn](../../packages/domain/trade-specialties.json) dùng cùng giá trị cho web và Core. App nhận các tùy chọn theo nghề từ API chủ hồ sơ. Để tắt phần nâng cao, đặt `SMART_MATCH_ADVANCED_ENABLED=false` trên Core và build lại web với `NEXT_PUBLIC_SMART_MATCH_ADVANCED_ENABLED=false`. Giữ cột dữ liệu và quyền tắt chia sẻ của thợ.
 - Kiểm thử Chrome 1440 và 390 px với dữ liệu cô lập, bao gồm từ chối định vị, gợi ý cần xác nhận, bảng so sánh, giờ mong muốn, thử gửi lại và phản hồi từ tài khoản thợ. Đã xem cây accessibility. Chưa thử VoiceOver/TalkBack trên thiết bị.
 - Đo local với 8 thợ đã bật lịch, 40 lượt tìm, tối đa 4 lượt đồng thời. p95 là 58 ms. Khi khóa bảng jobs trong DB thử nghiệm, API trả HTTP 200 với tín hiệu chưa xác định sau khoảng 1,3 giây. Các số liệu này chỉ mô tả fixture local.

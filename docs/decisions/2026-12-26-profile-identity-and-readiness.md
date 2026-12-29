@@ -16,7 +16,7 @@
 ## Metadata
 
 - **Date created:** 2026-12-26
-- **Scope of impact:** Hai route ProfileMain và Account của [AccountScreen](../../tradie-mate-app/src/screens/profile/AccountScreen.tsx). Đề xuất bổ sung cho một màn thuộc đợt 4, tách khỏi thẻ Today ở ADR-0086.
+- **Scope of impact:** Hai route ProfileMain và Account của [AccountScreen](../../tradie-kite-app/src/screens/profile/AccountScreen.tsx). Đề xuất bổ sung cho một màn thuộc đợt 4, tách khỏi thẻ Today ở ADR-0086.
 - **Related spec:** [Quy tắc mobile và đợt 4](../specs/2026-12-25-mobile-construction-style.md), [ADR-0062](2026-12-21-profile-screen-visual-and-ux-upgrade.md), [ADR-0085](2026-12-25-mobile-construction-style-rollout.md), [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md).
 
 ## 1. Context & Problem to Solve

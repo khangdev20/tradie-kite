@@ -1,4 +1,4 @@
-# tradie-mate-business/panel — Business Panel and API
+# tradie-kite-business/panel — Business Panel and API
 
 `app/` contains the Panel UI and `server/` contains its server-only Business HTTP code. The Node entry point `server.ts` serves both on port `4200` by default. Panel browser requests use relative `/v1` URLs. Use `npm run dev -w @tradiemate/business-panel` in development and `npm run start -w @tradiemate/business-panel` after a production build.
 

@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11 (updated post-ADR-0051 Slices 1–6 verification)  
 **Branch:** `feat/app-design-parity-audit-and-polish` (branched from `feat/app-design-parity-and-fixes` @ `d3d3d96`)  
-**Scope:** Full inventory of all **70 `"App ·"` boards** in `docs/design/canvas.json` (**35 Light + 35 Dark**, 390×844) compared against `tradie-mate-app` (Release build on iPhone 17 simulator, Light + Dark) and `tradie-mate-api`.  
+**Scope:** Full inventory of all **70 `"App ·"` boards** in `docs/design/canvas.json` (**35 Light + 35 Dark**, 390×844) compared against `tradie-kite-app` (Release build on iPhone 17 simulator, Light + Dark) and `tradie-kite-api`.\
 **Ground truth order:** (1) `docs/design/*.dc.html` + `docs/design/canvas.json`, (2) `docs/design/design-rules.json` (v2.2), (3) `packages/ui-native` (`@tradiemate/ui-native`), (4) `docs/decisions/` (ADR-0015 scope freeze, ADR-0047 expenses/tax, ADR-0049 app design parity, ADR-0050 app launch screens wiring, ADR-0051 Option A Slices 1–6).
 
 ---
@@ -11,12 +11,12 @@
 
 - Filtered `docs/design/canvas.json` strictly by title prefix `"App ·"` → **70 boards (35 light/dark pairs)**. Confirmed all `Web ·`, `Control panel ·`, and `Site builder ·` boards are excluded.
 - Rendered all 70 `.dc.html` boards at `390×844` (`@2x`) via headless Chrome and inspected HTML/CSS/`DCLogic` directly for interactive boards (`Earnings`, `Jobs`, `Settings`, `PayoutSetup`, `TapToPay`, `SignInEmail`, `SignUp`, `ForgotPassword`, `NewPassword`, `Verify`, `Invite`).
-- Built and installed `tradie-mate-app` Release on iPhone 17 simulator (`AE561EA7-2AED-499B-8063-3278D51BE8A3`, signed in as Neon test account `Mia`), ran read-only Maestro flows in **both Light and Dark appearance** (`xcrun simctl ui <udid> appearance light|dark`), and compared screenshots side-by-side against rendered boards. **Zero writes** were performed.
-- Scanned every route registered in `tradie-mate-api/src/app.ts` (`src/routes/*`) against every `api.get/post/put/patch/delete` call in `tradie-mate-app/src`.
+- Built and installed `tradie-kite-app` Release on iPhone 17 simulator (`AE561EA7-2AED-499B-8063-3278D51BE8A3`, signed in as Neon test account `Mia`), ran read-only Maestro flows in **both Light and Dark appearance** (`xcrun simctl ui <udid> appearance light|dark`), and compared screenshots side-by-side against rendered boards. **Zero writes** were performed.
+- Scanned every route registered in `tradie-kite-api/src/app.ts` (`src/routes/*`) against every `api.get/post/put/patch/delete` call in `tradie-kite-app/src`.
 - Post-ADR-0051 checks verified:
   - `packages/ui-native`: `npx jest` → **43/43 suites, 395/395 tests PASS** (including `contrast.test.ts` and `parity.test.ts`).
-  - `tradie-mate-app`: `npm run type-check` PASS, `npm run lint` **0 errors** (27 warnings), `npm test -- --runInBand` → **32/32 suites, 281/281 tests PASS**.
-  - `tradie-mate-api`: `npm run type-check` PASS, `npm test` → **41 passed | 13 skipped (DB-gated integration), 210 passed | 61 skipped**.
+  - `tradie-kite-app`: `npm run type-check` PASS, `npm run lint` **0 errors** (27 warnings), `npm test -- --runInBand` → **32/32 suites, 281/281 tests PASS**.
+  - `tradie-kite-api`: `npm run type-check` PASS, `npm test` → **41 passed | 13 skipped (DB-gated integration), 210 passed | 61 skipped**.
 
 ---
 
@@ -27,7 +27,7 @@
    - **Verified on iPhone 17 simulator Dark mode:** zero white bottom home-indicator bars across all captured screens.
 2. **Legacy `constants/colors.ts` eliminated from ALL screens (0/0 remaining):**
    - Migrated all 9 legacy screens (`Documents`, `Earnings`, `Notifications`, `Signature`, `Language`, `Calendar`, `Team`, `Supplies`, `Reviews`) plus `SyncIndicator` to `@tradiemate/ui-native` tokens.
-   - Verified `grep -rn "constants/colors" tradie-mate-app/src/screens/` returns **0 matches**.
+   - Verified `grep -rn "constants/colors" tradie-kite-app/src/screens/` returns **0 matches**.
 3. **Profile tab now mounts real-data `AccountScreen.tsx` (`ProfileMain`):**
    - Replaced legacy `ProfileScreen` at tab root with `AccountScreen` (real user name `Mia Carter`, readiness status `Plumber · 3 of 4 ready for jobs`, 4 quick tiles, real customer count, real business name, optional multi-profile switcher via `POST /auth/profile`, guarded Sign out), while preserving `ProfileScreen` at route `BillingPlan` (`Plan & billing`).
    - Wired `ReadinessScreen.tsx` to real `GET /onboarding/status` + `GET /documents` (consistent expiry calculation with `DocumentsScreen`).
@@ -80,7 +80,7 @@
 
 ---
 
-## 4. API Cross-Reference (`tradie-mate-api` vs `tradie-mate-app`)
+## 4. API Cross-Reference (`tradie-kite-api` vs `tradie-kite-app`)
 
 ### 4.1 Đã nối đầy đủ trên nhánh hiện tại
 - **Auth & Onboarding:** `/auth/otp/send`, `/auth/otp/verify`, `/auth/email/register`, `/auth/email/login`, `/auth/email/forgot-password`, `/auth/email/reset-password`, `/auth/social`, `/auth/me`, `/auth/profile` (mới nối ở Slice 5 khi có >1 profile), `/auth/logout`, `/onboarding/abn/validate`, `/onboarding/profile`, `/onboarding/status` (mới nối ở `AccountScreen` & `ReadinessScreen`).

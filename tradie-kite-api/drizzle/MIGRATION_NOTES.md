@@ -22,7 +22,7 @@ Both are now greater than `0003_remarkable_lila_cheney.when`
 Against a disposable Postgres database only (never production):
 
 ```bash
-cd tradie-mate-api
+cd tradie-kite-api
 DIRECT_DATABASE_URL='postgresql://...' DATABASE_URL='postgresql://...' npm run db:migrate
 ```
 

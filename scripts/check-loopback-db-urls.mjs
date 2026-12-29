@@ -42,8 +42,8 @@ function isScannedConfig(path, name) {
 
 const files = [
   ...walk(join(root, '.github'), (path, name) => /\.ya?ml$/i.test(name)),
-  ...walk(join(root, 'tradie-mate-api'), isScannedConfig),
-  ...walk(join(root, 'tradie-mate-business'), isScannedConfig),
+  ...walk(join(root, 'tradie-kite-api'), isScannedConfig),
+  ...walk(join(root, 'tradie-kite-business'), isScannedConfig),
   ...walk(join(root, 'scripts'), (_path, name) => /\.m?js$/i.test(name) && name !== 'check-loopback-db-urls.mjs'),
 ]
 

@@ -28,12 +28,12 @@ Rà mã hiện tại và ảnh kiểm thử có sẵn ngày 26–27/12. Có 52 l
 
 | Nhóm | Quan sát | Đề xuất |
 | --- | --- | --- |
-| Today, Jobs, Invoices, Profile | Bốn tab gốc không có màn cha trong stack. Today và Profile có thanh thu gọn khi cuộn. ProfileMain và Account dùng chung [AccountScreen](../../tradie-mate-app/src/screens/profile/AccountScreen.tsx#L268), chỉ Account hiện Back. | Giữ phân biệt theo đường vào. |
+| Today, Jobs, Invoices, Profile | Bốn tab gốc không có màn cha trong stack. Today và Profile có thanh thu gọn khi cuộn. ProfileMain và Account dùng chung [AccountScreen](../../tradie-kite-app/src/screens/profile/AccountScreen.tsx#L268), chỉ Account hiện Back. | Giữ phân biệt theo đường vào. |
 | Customers, Supplies, Expenses, Notifications, Calendar | [NavHeader](../../packages/ui-native/src/components/ds/NavHeader.tsx#L98) chuyển sang trái khi tỷ lệ chữ từ 1,4 hoặc vùng giữa còn dưới 120 pt. Kết quả thấy rõ ở nhóm 03 của bảng ảnh. | Giữ giữa nếu đủ chỗ. Đưa hành động dài như Mark all read xuống dòng riêng khi cần, cho phép tiêu đề dài xuống dòng. |
 | New job, Quick Job, Add expense, Snap a docket | Cả bốn dùng × với goBack trong stack. Add customer và tạo Invoice cùng kiểu mở nhưng dùng mũi tên. | Chuẩn hóa theo cách mở. Dùng mũi tên khi quay về màn trước. |
-| Edit customer | [Nút trái](../../tradie-mate-app/src/screens/customers/CustomerDetailScreen.tsx#L276) đọc Cancel editing nhưng hiện mũi tên. Nhấn để thoát chỉnh sửa và ở lại hồ sơ. | Đổi thành × khi đang sửa. Giữ Back ở chế độ xem. |
-| Account & Plan | [BillingPlan](../../tradie-mate-app/src/screens/profile/ProfileScreen.tsx#L245) ẩn Back và hiện Sign Out khi canGoBack() trả về false. Ảnh kiểm thử có Back. | Kiểm tra đường vào trực tiếp trước khi đổi. Không hiển thị Back vô hiệu. |
-| Auth và onboarding | Register và Forgot password dùng mũi tên có nền. OTP dùng thanh trống với mũi tên, ABN căn giữa. TradeType, VerifyMobile và DocumentUpload có thể là bước bắt đầu khi khôi phục phiên qua [AuthNavigator](../../tradie-mate-app/src/app/navigation/AuthNavigator.tsx#L17). | Đồng bộ nút trên bước có thể quay lại. Giữ lối đăng xuất hoặc trở lại đăng nhập khi không có lịch sử. |
+| Edit customer | [Nút trái](../../tradie-kite-app/src/screens/customers/CustomerDetailScreen.tsx#L276) đọc Cancel editing nhưng hiện mũi tên. Nhấn để thoát chỉnh sửa và ở lại hồ sơ. | Đổi thành × khi đang sửa. Giữ Back ở chế độ xem. |
+| Account & Plan | [BillingPlan](../../tradie-kite-app/src/screens/profile/ProfileScreen.tsx#L245) ẩn Back và hiện Sign Out khi canGoBack() trả về false. Ảnh kiểm thử có Back. | Kiểm tra đường vào trực tiếp trước khi đổi. Không hiển thị Back vô hiệu. |
+| Auth và onboarding | Register và Forgot password dùng mũi tên có nền. OTP dùng thanh trống với mũi tên, ABN căn giữa. TradeType, VerifyMobile và DocumentUpload có thể là bước bắt đầu khi khôi phục phiên qua [AuthNavigator](../../tradie-kite-app/src/app/navigation/AuthNavigator.tsx#L17). | Đồng bộ nút trên bước có thể quay lại. Giữ lối đăng xuất hoặc trở lại đăng nhập khi không có lịch sử. |
 
 ## 2. Proposed Options & Trade-offs
 

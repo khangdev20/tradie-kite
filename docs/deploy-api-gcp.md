@@ -42,7 +42,7 @@ git status --short
 
 Ghi lại `OLD` trước khi tiếp tục. Nếu traffic đang chia nhiều revision, giữ nguyên và kiểm tra kế hoạch rollout. Biến GCP chỉ có hiệu lực trong shell này.
 
-**Bản build dưới đây chỉ lấy HEAD đã commit.** Kiểm tra thay đổi local trước, đặc biệt khi code đang chạy đã được deploy từ working tree. Đừng deploy HEAD cũ làm mất thay đổi trên dev. So sánh migration với DB đích và [ghi chú migration](../tradie-mate-api/drizzle/MIGRATION_NOTES.md). Nếu thiếu schema, xử lý riêng trước khi chuyển traffic. Lệnh kiểm tra migration không xác nhận trạng thái DB. API yêu cầu role hạn chế `tm_core_runtime` khi boot.
+**Bản build dưới đây chỉ lấy HEAD đã commit.** Kiểm tra thay đổi local trước, đặc biệt khi code đang chạy đã được deploy từ working tree. Đừng deploy HEAD cũ làm mất thay đổi trên dev. So sánh migration với DB đích và [ghi chú migration](../tradie-kite-api/drizzle/MIGRATION_NOTES.md). Nếu thiếu schema, xử lý riêng trước khi chuyển traffic. Lệnh kiểm tra migration không xác nhận trạng thái DB. API yêu cầu role hạn chế `tm_core_runtime` khi boot.
 
 ## 2. Build và test trong thư mục riêng
 
@@ -53,15 +53,15 @@ mkdir "$D/src" "$D/image"
 git archive HEAD | tar -x -C "$D/src"
 (
   cd "$D/src"
-  npm ci -w packages/domain -w packages/contracts -w tradie-mate-api
+  npm ci -w packages/domain -w packages/contracts -w tradie-kite-api
   npm run check:migrations
   npm run build -w packages/domain
   npm run build -w packages/contracts
-  npm run type-check -w tradie-mate-api
-  npm test -w tradie-mate-api
-  npm run build -w tradie-mate-api
+  npm run type-check -w tradie-kite-api
+  npm test -w tradie-kite-api
+  npm run build -w tradie-kite-api
   cp package.json package-lock.json "$D/image/"
-  for w in packages/domain packages/contracts tradie-mate-api; do
+  for w in packages/domain packages/contracts tradie-kite-api; do
     mkdir -p "$D/image/$w"
     cp -R "$w/dist" "$w/package.json" "$D/image/$w/"
   done
@@ -79,9 +79,9 @@ cat > "$D/image/Dockerfile" <<'DOCKER'
 FROM node:24-bookworm-slim
 WORKDIR /app
 COPY . .
-RUN npm ci --omit=dev --no-audit --no-fund -w packages/domain -w packages/contracts -w tradie-mate-api
+RUN npm ci --omit=dev --no-audit --no-fund -w packages/domain -w packages/contracts -w tradie-kite-api
 USER node
-WORKDIR /app/tradie-mate-api
+WORKDIR /app/tradie-kite-api
 CMD ["node","--require","../bootstrap.cjs","dist/server.js"]
 DOCKER
 (cd "$D/image" && gcloud meta list-files-for-upload)
@@ -122,11 +122,11 @@ Mặc định giữ nguyên phiên bản secret đang mount. Chỉnh `.env` trê
 SECRET_FLAGS=()
 ```
 
-**Tùy chọn, chỉ chạy khi cần đồng bộ lại env local.** Rà soát tên biến trong `tradie-mate-api/.env` trước. Dùng đúng vault dev, không bật shell tracing. Khối sau chỉ gửi JSON qua stdin. Cloud Run tự đặt PORT. Không đưa credential migration vào runtime. Kiểm tra riêng URL web, callback OAuth và webhook vì localhost trên Cloud Run không trỏ về máy cá nhân.
+**Tùy chọn, chỉ chạy khi cần đồng bộ lại env local.** Rà soát tên biến trong `tradie-kite-api/.env` trước. Dùng đúng vault dev, không bật shell tracing. Khối sau chỉ gửi JSON qua stdin. Cloud Run tự đặt PORT. Không đưa credential migration vào runtime. Kiểm tra riêng URL web, callback OAuth và webhook vì localhost trên Cloud Run không trỏ về máy cá nhân.
 
 ```bash
 VERSION=$(
-  cd tradie-mate-api
+  cd tradie-kite-api
   op run --env-file=.env -- node -e '
     const keys = Object.keys(require("node:util").parseEnv(require("node:fs").readFileSync(".env","utf8")))
     const skip = new Set(["PORT","NODE_ENV","AUTH_DEV_MOCK","DIRECT_DATABASE_URL","BETTER_AUTH_URL","REDIS_URL"])

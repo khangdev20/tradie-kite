@@ -2,7 +2,7 @@
 
 ## Bổ sung đợt 4 · Edit customer
 
-Phạm vi dự kiến gồm Account & Plan, Public profile, Documents, Ready for jobs và **Edit customer**. Đợt 2 chỉ chỉnh lịch sử trong Customer details. [Form chỉnh sửa](../../../tradie-mate-app/src/screens/customers/CustomerDetailScreen.tsx#L148) là một trạng thái riêng của màn này và dùng chung với Add customer.
+Phạm vi dự kiến gồm Account & Plan, Public profile, Documents, Ready for jobs và **Edit customer**. Đợt 2 chỉ chỉnh lịch sử trong Customer details. [Form chỉnh sửa](../../../tradie-kite-app/src/screens/customers/CustomerDetailScreen.tsx#L148) là một trạng thái riêng của màn này và dùng chung với Add customer.
 
 | [Đầu form](edit-customer/edit.png) | [Cuối form](edit-customer/edit-bottom.png) | [Sau khi chạm Notes](edit-customer/notes-keyboard.png) |
 | --- | --- | --- |
@@ -32,17 +32,17 @@ Phạm vi dự kiến gồm Account & Plan, Public profile, Documents, Ready for
 
 | Màn và bằng chứng | Điều gây khó đọc | Đề xuất trong phạm vi hẹp |
 | --- | --- | --- |
-| 1. [Calendar](shots/Today-Calendar.png) · [code](../../../tradie-mate-app/src/screens/calendar/CalendarScreen.tsx#L243) | Sau khối lịch tháng, mỗi việc có một khung, đồng hồ, ghim và mũi tên. Giờ nằm lẫn trong dòng thời lượng. | Giữ lịch tháng và ngày chọn. Dùng biến thể agenda đã có của ScheduleCard cho các việc trong ngày, giữ trạng thái và đích chạm. |
-| 2. [Today](shots/Today-Dashboard.png) · [code](../../../tradie-mate-app/src/screens/dashboard/DashboardScreen.tsx#L754) | Các việc phía dưới dùng thẻ cũ và lặp ký hiệu. | Chỉ thay danh sách Later today hoặc More jobs today. Giữ thẻ việc chính, phiếu tiền và tiến độ. Không tự thêm thao tác của Jobs. |
-| 3. [Expenses](shots/Profile-Expenses.png) · [code](../../../tradie-mate-app/src/screens/expenses/ExpensesScreen.tsx#L293) | Ngày Sun 27 Dec lặp ở từng khoản. Nút xóa đỏ cạnh mọi số tiền tạo thành một cột nổi bật. | Một tiêu đề cho mỗi ngày chi, tên cửa hàng trái, số tiền và GST phải. Giữ xóa có xác nhận, giảm độ nổi khi chưa chạm. Kiểm tra trường hợp cùng ngày qua hai trang dữ liệu. |
-| 4. [Offline & sync](shots/Profile-SyncHealth.png) · [code](../../../tradie-mate-app/src/screens/settings/SyncHealthScreen.tsx#L72) | Khi hàng đợi trống, hai biểu tượng đồng bộ và hai đoạn văn cùng báo đã xong. Sync now vẫn chiếm cuối màn dù bị vô hiệu. | Dùng một trạng thái gọn với hai ý riêng là kết nối và số thay đổi đang chờ. Khi có hàng đợi, giữ danh sách, thao tác thử lại và lỗi. |
-| 5. [Customer details](shots/Profile-CustomerDetail.png) · [code](../../../tradie-mate-app/src/screens/customers/CustomerDetailScreen.tsx#L455) | Phần Invoices và Job history có khung riêng, cách ghi ngày và trạng thái khác hai màn gốc. Lịch sử công việc vừa có chữ trạng thái vừa có chấm đứng riêng. | Giữ liên hệ, tổng tiền và lối tắt. Đồng bộ cách căn tiền, ngày, tên việc và trạng thái trong hai danh sách. Giữ mã hóa đơn làm định danh vì đã biết khách. |
+| 1. [Calendar](shots/Today-Calendar.png) · [code](../../../tradie-kite-app/src/screens/calendar/CalendarScreen.tsx#L243) | Sau khối lịch tháng, mỗi việc có một khung, đồng hồ, ghim và mũi tên. Giờ nằm lẫn trong dòng thời lượng. | Giữ lịch tháng và ngày chọn. Dùng biến thể agenda đã có của ScheduleCard cho các việc trong ngày, giữ trạng thái và đích chạm. |
+| 2. [Today](shots/Today-Dashboard.png) · [code](../../../tradie-kite-app/src/screens/dashboard/DashboardScreen.tsx#L754) | Các việc phía dưới dùng thẻ cũ và lặp ký hiệu. | Chỉ thay danh sách Later today hoặc More jobs today. Giữ thẻ việc chính, phiếu tiền và tiến độ. Không tự thêm thao tác của Jobs. |
+| 3. [Expenses](shots/Profile-Expenses.png) · [code](../../../tradie-kite-app/src/screens/expenses/ExpensesScreen.tsx#L293) | Ngày Sun 27 Dec lặp ở từng khoản. Nút xóa đỏ cạnh mọi số tiền tạo thành một cột nổi bật. | Một tiêu đề cho mỗi ngày chi, tên cửa hàng trái, số tiền và GST phải. Giữ xóa có xác nhận, giảm độ nổi khi chưa chạm. Kiểm tra trường hợp cùng ngày qua hai trang dữ liệu. |
+| 4. [Offline & sync](shots/Profile-SyncHealth.png) · [code](../../../tradie-kite-app/src/screens/settings/SyncHealthScreen.tsx#L72) | Khi hàng đợi trống, hai biểu tượng đồng bộ và hai đoạn văn cùng báo đã xong. Sync now vẫn chiếm cuối màn dù bị vô hiệu. | Dùng một trạng thái gọn với hai ý riêng là kết nối và số thay đổi đang chờ. Khi có hàng đợi, giữ danh sách, thao tác thử lại và lỗi. |
+| 5. [Customer details](shots/Profile-CustomerDetail.png) · [code](../../../tradie-kite-app/src/screens/customers/CustomerDetailScreen.tsx#L455) | Phần Invoices và Job history có khung riêng, cách ghi ngày và trạng thái khác hai màn gốc. Lịch sử công việc vừa có chữ trạng thái vừa có chấm đứng riêng. | Giữ liên hệ, tổng tiền và lối tắt. Đồng bộ cách căn tiền, ngày, tên việc và trạng thái trong hai danh sách. Giữ mã hóa đơn làm định danh vì đã biết khách. |
 
 ## 5 màn chỉ cần chỉnh một phần
 
 | Màn | Nhận xét |
 | --- | --- |
-| [Earnings](shots/Profile-Earnings.png) | Giữ tổng và biểu đồ. [Recent](../../../tradie-mate-app/src/screens/earnings/EarningsScreen.tsx#L545) và [Payouts](../../../tradie-mate-app/src/screens/earnings/EarningsScreen.tsx#L627) dùng hai kiểu hàng tiền khác nhau. Căn cùng trục tiền, giữ rõ ngày trả, ngày dự kiến và trạng thái. |
+| [Earnings](shots/Profile-Earnings.png) | Giữ tổng và biểu đồ. [Recent](../../../tradie-kite-app/src/screens/earnings/EarningsScreen.tsx#L545) và [Payouts](../../../tradie-kite-app/src/screens/earnings/EarningsScreen.tsx#L627) dùng hai kiểu hàng tiền khác nhau. Căn cùng trục tiền, giữ rõ ngày trả, ngày dự kiến và trạng thái. |
 | [Reviews](shots/Profile-Reviews.png) | Đã nhóm ngày, giờ ở phải. Thử bỏ vòng sao cạnh điểm 5/5 và thu gọn Reply. Giữ điểm, bộ lọc và phần phản hồi. |
 | [Customers](shots/Profile-Customers.png) | Đã nhóm A–Z. Khách nhập tay có thêm một hàng chỉ cho nguồn và Invite. Đưa nguồn về gần thông tin phụ, giữ nút mời riêng và avatar. |
 | [Nearby Supplies](shots/Profile-Supplies.png) | Khoảng cách đã thẳng hàng. Có thể bỏ viền từng cửa hàng và dùng đường phân cách, giữ chỉ đường và trạng thái mở cửa. |
@@ -50,8 +50,8 @@ Phạm vi dự kiến gồm Account & Plan, Public profile, Documents, Ready for
 
 ## Hai điểm dễ hiểu nhầm ngoài bố cục
 
-- [Invite](shots/Profile-Invite.png) chọn sẵn hai người và ghi Send to 2 customers. [Mã hiện tại](../../../tradie-mate-app/src/screens/profile/InviteScreen.tsx#L21) chỉ bật xem trước. Nên ghi rõ trước khi bấm.
-- [Your website](shots/Profile-Website.png) đặt giá cạnh Set up my website. [Thông báo coming soon](../../../tradie-mate-app/src/screens/profile/WebsiteScreen.tsx#L52) chỉ hiện sau khi bấm. Nên công bố trạng thái xem trước ngay lúc vào màn.
+- [Invite](shots/Profile-Invite.png) chọn sẵn hai người và ghi Send to 2 customers. [Mã hiện tại](../../../tradie-kite-app/src/screens/profile/InviteScreen.tsx#L21) chỉ bật xem trước. Nên ghi rõ trước khi bấm.
+- [Your website](shots/Profile-Website.png) đặt giá cạnh Set up my website. [Thông báo coming soon](../../../tradie-kite-app/src/screens/profile/WebsiteScreen.tsx#L52) chỉ hiện sau khi bấm. Nên công bố trạng thái xem trước ngay lúc vào màn.
 
 ## Giới hạn thay đổi
 

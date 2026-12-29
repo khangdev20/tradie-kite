@@ -11,11 +11,12 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readBaseMigration } from './read-base-migration.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const journals = [
-  { journal: 'tradie-mate-api/drizzle/meta/_journal.json', directory: 'tradie-mate-api/drizzle' },
-  { journal: 'tradie-mate-business/db/drizzle/meta/_journal.json', directory: 'tradie-mate-business/db/drizzle' },
+  { journal: 'tradie-kite-api/drizzle/meta/_journal.json', directory: 'tradie-kite-api/drizzle' },
+  { journal: 'tradie-kite-business/db/drizzle/meta/_journal.json', directory: 'tradie-kite-business/db/drizzle' },
 ]
 
 export function hash(content) {
@@ -36,7 +37,7 @@ export function checkMigrationImmutability({
   base,
   transitions = loadTransitions(),
   readWorking = (relativePath) => readFileSync(join(root, relativePath), 'utf8'),
-  readBase = (relativePath) => gitShow(base, relativePath),
+  readBase = (relativePath) => readBaseMigration(base, relativePath),
   journalSpecs = journals,
   exists = (relativePath) => existsSync(join(root, relativePath)),
 } = {}) {
@@ -91,16 +92,6 @@ function resolveBaseRef() {
     }
   }
   throw new Error('Set MIGRATION_IMMUTABILITY_BASE to the PR base SHA or a base branch.')
-}
-
-function gitShow(ref, path) {
-  try {
-    return execFileSync('git', ['show', `${ref}:${path}`], {
-      cwd: root, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
-    })
-  } catch {
-    return null
-  }
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]

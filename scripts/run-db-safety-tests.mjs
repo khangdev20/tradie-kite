@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const allowlist = new Set(JSON.parse(readFileSync(join(root, 'scripts/known-skipped-tests.json'), 'utf8')))
 
 const suites = [
-  { name: 'core', workspace: 'tradie-mate-api' },
+  { name: 'core', workspace: 'tradie-kite-api' },
   { name: 'business-api', workspace: '@tradiemate/business-panel', script: 'test:server' },
   { name: 'business-worker', workspace: '@tradiemate/business-worker' },
 ]

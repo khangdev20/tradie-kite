@@ -1,6 +1,6 @@
 /**
  * OpenAPI 3 document for Business Panel Native routes (generated from the zod contracts in panel-api.ts).
- * Served by tradie-mate-business/api at /docs.
+ * Served by tradie-kite-business/panel at /docs.
  */
 import type { ZodTypeAny } from 'zod'
 import { zodToJsonSchema } from 'zod-to-json-schema'

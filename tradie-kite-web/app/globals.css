@@ -5,8 +5,8 @@
 
 /* ════════════════════════════════════════════════════════════════════════
    TradieKite Web — Stitch Brand Pack 01A (Lift)
-   ADR-0076: Scoped to tradie-mate-web. Overrides @tradiemate/ui --tm-* tokens
-   for web surfaces without mutating packages/ui or tradie-mate-business/panel.
+   ADR-0076: Scoped to tradie-kite-web. Overrides @tradiemate/ui --tm-* tokens
+   for web surfaces without mutating packages/ui or tradie-kite-business/panel.
    ════════════════════════════════════════════════════════════════════════ */
 
 :root {
@@ -34,7 +34,7 @@
   --tk-success: #17503D;
   --tk-error: #BA1A1A;
 
-  /* ═══ Override @tradiemate/ui --tm-* tokens for tradie-mate-web ═══ */
+  /* ═══ Override @tradiemate/ui --tm-* tokens for tradie-kite-web ═══ */
   --tm-canvas: #FFFDF2;
   --tm-surface: #FFFFFF;
   --tm-fill: #F5F1E6;

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { readBaseMigration } from './read-base-migration.mjs'
 import {
   allowedTransition,
   checkMigrationImmutability,
@@ -12,27 +12,21 @@ import {
 } from './check-migration-immutability.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const path0013 = 'tradie-mate-api/drizzle/0013_phase_2_org_tenancy.sql'
-const path0014 = 'tradie-mate-api/drizzle/0014_phase_3_partner_foundation.sql'
-const path0015 = 'tradie-mate-api/drizzle/0015_phase2_invoice_counters_cleanup.sql'
-const path0008 = 'tradie-mate-api/drizzle/0008_schema_alignment_expand.sql'
-const journal = 'tradie-mate-api/drizzle/meta/_journal.json'
+const path0013 = 'tradie-kite-api/drizzle/0013_phase_2_org_tenancy.sql'
+const path0014 = 'tradie-kite-api/drizzle/0014_phase_3_partner_foundation.sql'
+const path0015 = 'tradie-kite-api/drizzle/0015_phase2_invoice_counters_cleanup.sql'
+const path0008 = 'tradie-kite-api/drizzle/0008_schema_alignment_expand.sql'
+const journal = 'tradie-kite-api/drizzle/meta/_journal.json'
 
 const tip0013 = readFileSync(join(root, path0013), 'utf8')
 const tip0014 = readFileSync(join(root, path0014), 'utf8')
 const tip0015 = readFileSync(join(root, path0015), 'utf8')
 const tip0008 = readFileSync(join(root, path0008), 'utf8')
-const originDev0014 = execFileSync(
-  'git',
-  ['show', 'origin/dev:tradie-mate-api/drizzle/0014_phase_3_partner_foundation.sql'],
-  { cwd: root, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 },
-)
 
 const FROM_0014 = 'eb07d71c3fda7f44619cff4aa95ab6ff436cf1c2d2019725de856d501a3f1f85'
 const TO_0014 = 'a01e995d171b59657eb9d1fa031969422c5f784f2b1039b9a8110f71f4c59a9c'
 
 assert.equal(hash(tip0014), TO_0014)
-assert.equal(hash(originDev0014), FROM_0014)
 
 const transitions = loadTransitions()
 
@@ -75,7 +69,7 @@ function runCheck({ working = {}, baseFiles = {}, include0015InBase = false } = 
     },
     readBase: (path) => (path in baseMap ? baseMap[path] : null),
     exists: (path) => path in workingMap,
-    journalSpecs: [{ journal, directory: 'tradie-mate-api/drizzle' }],
+    journalSpecs: [{ journal, directory: 'tradie-kite-api/drizzle' }],
   })
 }
 
@@ -88,8 +82,11 @@ describe('migration immutability transitions (ADR-0046)', () => {
     assert.match(transitions[0].reason, /applied hash on Neon/)
   })
 
-  it('allows the recorded 0014 transition from origin/dev hash to Neon-applied hash', () => {
-    const result = runCheck({ baseFiles: { [path0014]: originDev0014 } })
+  it('reads the pre-rename 0014 at its original commit and allows the Neon-applied transition', () => {
+    const original0014 = readBaseMigration('3d8a823', path0014)
+    assert.ok(original0014, 'Expected Core 0014 in commit 3d8a823')
+    assert.equal(hash(original0014), FROM_0014)
+    const result = runCheck({ baseFiles: { [path0014]: original0014 } })
     assert.deepEqual(result.failures, [])
     assert.equal(result.applied.length, 1)
     assert.match(result.applied[0], /allowed one-time transition/)

@@ -3,7 +3,7 @@ import type { LayoutSection, SectionType, SiteDocument } from '@tradiemate/site-
 
 /**
  * Renders site sections without client-side JavaScript (ADR-0006).
- * Shared by free profiles (tradie-mate-web), published sites
+ * Shared by free profiles (tradie-kite-web), published sites
  * (business/sites, static Astro builds), and editor previews (business/panel),
  * so sections look the same in all three.
  *

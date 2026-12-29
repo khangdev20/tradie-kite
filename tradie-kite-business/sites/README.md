@@ -1,4 +1,4 @@
-# tradie-mate-business/sites — Published sites (Astro, statically built per site)
+# tradie-kite-business/sites — Published sites (Astro, statically built per site)
 
 Served at `<slug>.<site domain>` and custom domains. The domain is registered
 **separately** from the app (to isolate cookies/scripts).

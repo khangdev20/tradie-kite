@@ -93,6 +93,6 @@ Core dùng PostgreSQL tách biệt với các vai trò giới hạn và Redis lo
 
 ## Phạm vi vận hành
 
-Chỉ bật trong tiến trình Core thử với `NODE_ENV=development`. Các biến ở [cấu hình mẫu](../../tradie-mate-api/.env.example) mặc định tắt. Không đặt khoá trong app. AI-01 cần `AI_INVOICE_ENABLED`, `OPENAI_INVOICE_API_KEY`, `AI_INVOICE_ALLOWLIST` theo đúng cặp tổ chức và hồ sơ thử cùng sổ Redis đã dùng. Đã lưu bộ đếm sau thử nghiệm. Không khởi tạo lại sổ khi mất kết nối. Tắt cờ để chặn yêu cầu mới và bỏ kết quả cũ. Phần lập hoá đơn thủ công vẫn dùng được.
+Chỉ bật trong tiến trình Core thử với `NODE_ENV=development`. Các biến ở [cấu hình mẫu](../../tradie-kite-api/.env.example) mặc định tắt. Không đặt khoá trong app. AI-01 cần `AI_INVOICE_ENABLED`, `OPENAI_INVOICE_API_KEY`, `AI_INVOICE_ALLOWLIST` theo đúng cặp tổ chức và hồ sơ thử cùng sổ Redis đã dùng. Đã lưu bộ đếm sau thử nghiệm. Không khởi tạo lại sổ khi mất kết nối. Tắt cờ để chặn yêu cầu mới và bỏ kết quả cũ. Phần lập hoá đơn thủ công vẫn dùng được.
 
 OCR cần khoá riêng `OPENAI_OCR_API_KEY`, `AI_OCR_ALLOWLIST`, hai cờ riêng `AI_RECEIPT_OCR_ENABLED` và `AI_DOCUMENT_OCR_ENABLED` cùng bộ đếm độc lập của Core và worker. Đợt này chưa cấp lượt thật. Trước khi dùng ảnh thật cần đánh giá chất lượng, chi phí ảnh, điều kiện lưu giữ, thông báo quyền riêng tư [còn ghi Textract](../legal/privacy-policy.md) và kiểm tra trên thiết bị thật.

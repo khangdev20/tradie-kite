@@ -3,7 +3,7 @@
 > **Status: DRAFT.** This is a skeleton, not an approved contract. It lists what the Panel needs from the API, what already exists, and what is open. Nothing here authorises code. New endpoints need an ADR first (`AGENTS.md` §2) and, for anything outside the approved Business scope, scope approval under [ADR-0015](../decisions/2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) §5.
 
 - **Date:** 2026-12-02
-- **Applies to:** `tradie-mate-business/api` (Fastify), `tradie-mate-business/panel` (Next.js), core internal API
+- **Applies to:** `tradie-kite-business/api` (Fastify), `tradie-kite-business/panel` (Next.js), core internal API
 - **Related:** [Business website and panel spec](2026-11-28-business-website-and-panel.md), [Auth flow spec](2026-11-30-auth-flow.md), [ADR-0006](../decisions/2026-11-28-business-website-service-architecture.md), [ADR-0009](../decisions/2026-11-29-business-init.md), [ADR-0013](../decisions/2026-11-30-auth-step-2-session-profiles.md), [ADR-0016/ADR-0017 launch sequence](../decisions/2026-12-01-launch-delivery-sequence.md)
 - **Design:** `docs/design/Site*.dc.html` (30 control panel and site builder boards)
 
@@ -14,13 +14,13 @@
 **Purpose.** Give the Panel one place to read and change everything it shows, with one error shape, one auth model and one rule for who owns which data.
 
 **Non-goals**
-- Not the mobile app API (`tradie-mate-api` routes under `/jobs`, `/invoices`, ...).
+- Not the mobile app API (`tradie-kite-api` routes under `/jobs`, `/invoices`, ...).
 - Not the public site ingest (visitors posting enquiries or page views). Listed in §8 only so the two sides agree on tables.
 - Not a schema or UI change. Missing columns are listed in §9 as gaps, not designed here.
 
 ## 2. What exists today
 
-Verified against `tradie-mate-business/api/src` on 2026-12-02.
+Verified against `tradie-kite-business/api/src` on 2026-12-02.
 
 | Endpoint | Status | Notes |
 | --- | --- | --- |
@@ -282,7 +282,7 @@ Neither exists yet. Build them with Enquiries and Traffic so the Panel never sho
 4. **Quotes, Reviews, Reports**, then Insights and Digest once Q2 and Q4 are settled.
 5. **Team, Integrations, Plan** last (frozen or phase 2 and 3).
 
-Each step ships with route tests in `tradie-mate-business/api/test` and a Panel page switched from `_data/*.ts` sample data to the API.
+Each step ships with route tests in `tradie-kite-business/api/test` and a Panel page switched from `_data/*.ts` sample data to the API.
 
 ## 12. Acceptance for this skeleton
 

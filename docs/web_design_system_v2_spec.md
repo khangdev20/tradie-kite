@@ -1,7 +1,7 @@
 # TradieMate Web — Design System v2 Implementation Spec
 
 Canonical source: `docs/TradieMate_Design_System.html` (2443 lines; single `<style>` block L8–936; CSS-token copy L1947–1981; design rules L1985–2010; hidden SVG sprite L942+).
-Audited code: `tradie-mate-web/src/**` (28 files) and `packages/ui/src/**` (7 files).
+Audited code: `tradie-kite-web/src/**` (28 files) and `packages/ui/src/**` (7 files).
 All values below are transcribed verbatim from the canonical HTML; hex is case-exact as written in the file.
 
 ## 1. Tokens (verbatim from docs/TradieMate_Design_System.html)
@@ -117,7 +117,7 @@ Shared interaction CSS (L117–123): all interactive elements (`button, .btn, .c
 
 ### 5.1 Root cause — two competing themes
 
-`tradie-mate-web/src/app/globals.css` carries a **Material-3 warm theme** (`@theme` L3–89 + `:root` L91–94: `--color-background: #fcf9f8`, `--foreground: #1c1b1b`, rust `--color-primary: #a5360d` L18, olive `--color-secondary: #3e6a00` L14, teal `--color-tertiary: #006482` L24) **side by side with** a few v2-colored utility classes (`.tradie-card` #EDECEA/.5px #E8E6E0 L102–106, `.hairline-border` L108–110) **and rust re-coloured `.btn-primary`/`.btn-secondary`** (L112–138, #D85A30/#C0481E — rust, not forest green). The v2 spec's CTA is `#2E6B45`; nothing on the landing page except inline `#2E6B45` (TrackPage marker) uses it for buttons. `packages/ui/src/tokens.ts` is a third, half-converted palette (spec-near background/cta, off everywhere else).
+`tradie-kite-web/src/app/globals.css` carries a **Material-3 warm theme** (`@theme` L3–89 + `:root` L91–94: `--color-background: #fcf9f8`, `--foreground: #1c1b1b`, rust `--color-primary: #a5360d` L18, olive `--color-secondary: #3e6a00` L14, teal `--color-tertiary: #006482` L24) **side by side with** a few v2-colored utility classes (`.tradie-card` #EDECEA/.5px #E8E6E0 L102–106, `.hairline-border` L108–110) **and rust re-coloured `.btn-primary`/`.btn-secondary`** (L112–138, #D85A30/#C0481E — rust, not forest green). The v2 spec's CTA is `#2E6B45`; nothing on the landing page except inline `#2E6B45` (TrackPage marker) uses it for buttons. `packages/ui/src/tokens.ts` is a third, half-converted palette (spec-near background/cta, off everywhere else).
 
 ### 5.2 Token & utility truth table (globals.css `@theme`)
 
@@ -175,7 +175,7 @@ Shared interaction CSS (L117–123): all interactive elements (`button, .btn, .c
 ## 7. Recommended execution order
 
 1. Replace `packages/ui/src/tokens.ts` with the full v2 token set (§1a light + §1b dark as a `dark` export), correcting every off value (§5.5); keep field names camelCased, add `surface`, `borderStrong`, `textSubtle`, `ctaDark/ctaLight`, `successPale`, `stone*`, radii/spacing/shadow/fonts.
-2. Rewrite `tradie-mate-web/src/app/globals.css`: delete the M3 `@theme` colour block (keep only tokens in actual use per §5.2 truth table), declare real `:root` CSS variables from §1a verbatim, and purge the rust `.btn-primary/.btn-secondary` rules.
+2. Rewrite `tradie-kite-web/src/app/globals.css`: delete the M3 `@theme` colour block (keep only tokens in actual use per §5.2 truth table), declare real `:root` CSS variables from §1a verbatim, and purge the rust `.btn-primary/.btn-secondary` rules.
 3. Add Tailwind-v4 theme mappings `--color-cta/-cta-dark/-cta-light/-cta-pale/…`, `--radius-sm/md/lg`, `--font-*` semantic families (`font-body`, `font-headline-md/…` so the ~65 no-op classes start working), `--text-*` scale from §2, and set `color-scheme: light` on `:root`/`html`.
 4. `app/layout.tsx`: drop the Material Symbols stylesheet (L24–27) once icons are swapped (§7 step 7); body classes → `bg-bg-base text-text-primary` equivalents.
 5. Port spec recipes as CSS classes in globals.css (`.btn-*`, `.badge *`, `.card`, `.input`, `.chip`, `.li`, `.tm-empty-state`, `.av`) per §3 so markup can be updated with recipe fidelity before design-polish.
@@ -192,5 +192,5 @@ Shared interaction CSS (L117–123): all interactive elements (`button, .btn, .c
 16. Add hover/focus/active states from §3 to all interactive elements (spec transitions + `scale(0.975)` + input focus rings); confirm no `:disabled` recipe needed or add one deliberately.
 17. Accessibility pass: aria-labels on icon-only buttons, focus-visible rings on links/buttons, contrast spot-checks of badges (warning-text on warning-pale etc.).
 18. Remove `.material-symbols-outlined` CSS (globals.css L140–154) and any obsolete M3 utilities still referenced after step 2 (audit via grep each remaining class).
-19. Visual regression: re-verify every hex in `tradie-mate-web/src` and `packages/ui/src` against §1a list (grep for `#[0-9A-Fa-f]{6}`), flagging any survivor (allowlisted: #fff icon fills, map marker if kept).
+19. Visual regression: re-verify every hex in `tradie-kite-web/src` and `packages/ui/src` against §1a list (grep for `#[0-9A-Fa-f]{6}`), flagging any survivor (allowlisted: #fff icon fills, map marker if kept).
 20. Cross-check the four "loading / empty / error" screen states against the empty-state + skeleton recipes and the map/network bars documented for track flows; sign off vs the design HTML screens (Dashboard/Jobs/Field/Invoices anatomy) where marketing surface intends to mirror product UI.

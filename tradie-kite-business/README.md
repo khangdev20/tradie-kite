@@ -1,4 +1,4 @@
-# tradie-mate-business/ — TradieKite Business (website add-on + business panel)
+# tradie-kite-business/ — TradieKite Business (website add-on + business panel)
 
 The Business Panel serves its UI, Business HTTP endpoints and published site requests on one listener. Business uses its own database and shares sign-in, entitlements and payments with Core through the existing API contracts.
 
@@ -16,7 +16,7 @@ Spec: [`docs/specs/2026-11-28-business-website-and-panel.md`](../docs/specs/2026
 
 ## Boundaries (enforced via ESLint `no-restricted-imports`)
 
-- `tradie-mate-business/*` must **not** import `tradie-mate-api`, and vice versa.
+- `tradie-kite-business/*` must **not** import `tradie-kite-api`, and vice versa.
 - Only import shared data from `packages/*`.
 - Business uses `BUSINESS_DATABASE_URL` and its own R2 bucket. It accesses Core data through the Core API.
 

@@ -1,4 +1,4 @@
-// Outline icon geometry shared with tradie-mate-app/src/components/ds/Icon.tsx.
+// Outline icon geometry shared with packages/ui-native/src/components/ds/Icon.tsx.
 // 24px grid, stroke 1.75, round caps. Keep both files in sync.
 export type Shape =
   | { d: string }

@@ -2,7 +2,7 @@
 
 Status: DRAFT (needs human review)
 Date: 2026-12-02
-Scope: UI behaviour and data for the 8 Panel modules in `tradie-mate-business/panel`
+Scope: UI behaviour and data for the 8 Panel modules in `tradie-kite-business/panel`
 Sources: `docs/design/Site*.dc.html` (OS-style boards), `docs/specs/2026-12-02-business-panel-api.md`
 Related: ADR-0015 (scope freeze), ADR-0017 (launch sequence)
 

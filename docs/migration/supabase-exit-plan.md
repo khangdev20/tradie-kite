@@ -2,7 +2,7 @@
 
 **Goal:** Replace Supabase with **Better Auth** (login) + **Cloudflare R2** (file storage) + **Managed Postgres** (database). Once done, the project no longer calls Supabase anywhere.
 
-Date drafted: 2026-11-28. Scope: `tradie-mate-api` and `tradie-mate-app`.
+Date drafted: 2026-11-28. Scope: `tradie-kite-api` and `tradie-kite-app`.
 
 ---
 

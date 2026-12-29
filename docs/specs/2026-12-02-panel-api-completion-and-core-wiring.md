@@ -2,7 +2,7 @@
 
 Status: DRAFT (needs ADRs and human approval before code)
 Date: 2026-12-02
-Scope: finish the Business API (`tradie-mate-business/api`), add the core internal routes it depends on (`tradie-mate-api`), and define the contract between them (`packages/contracts`). Panel UI wiring is out of scope.
+Scope: finish the Business API (`tradie-kite-business/api`), add the core internal routes it depends on (`tradie-kite-api`), and define the contract between them (`packages/contracts`). Panel UI wiring is out of scope.
 Builds on: `docs/specs/2026-12-02-business-panel-api.md` (skeleton), `docs/specs/2026-12-02-business-panel-modules.md` (what each module needs), ADR-0035 (Native routes, approved)
 Governed by: ADR-0006 (business and core boundary), ADR-0007 and `2026-11-28-core-outbox-and-internal-entitlements-api.md` (internal API), ADR-0015 (scope freeze), ADR-0017 (launch sequence)
 
@@ -36,7 +36,7 @@ Decision for the ADR: **Internal API v2.** Core exposes a small, org-scoped, aud
 6. **Personal data only where a board shows it**, and never in logs.
 7. **No new tables unless a spec row needs one** (B3, B5 in ADR-0015). Each new table gets approval.
 
-## 4. Core internal API v2 (`tradie-mate-api/src/routes/internal`)
+## 4. Core internal API v2 (`tradie-kite-api/src/routes/internal`)
 
 All routes sit under `/internal/orgs/:orgId/...`. Existing protections stay: bearer service token (current and next, constant-time compare), optional IP allowlist, `Cache-Control: no-store`.
 
@@ -96,7 +96,7 @@ Rules:
 - Log the message id and purpose, never the number or the body.
 - Store a delivery record only if the existing notification tables already cover it. No new table.
 
-## 5. Business API completion (`tradie-mate-business/api`)
+## 5. Business API completion (`tradie-kite-business/api`)
 
 ### 5.1 Native gaps
 
@@ -154,12 +154,12 @@ No cache layer, no GraphQL, no generic proxy, no background sync of core data in
 
 ## 8. Testing and verification
 
-Core (`tradie-mate-api`):
+Core (`tradie-kite-api`):
 - Route tests for every internal route: 401 without token, 403 from a blocked IP, 404 unknown org, cross-org isolation (data from org B never appears for org A), validation errors, idempotent replay returns the same result.
 - Service tests for SMS rules (consent, quiet hours, rate limit, opt-out) and for `from-enquiry` (customer match by phone, no duplicate on replay).
 - `npm run type-check`, `npm test`.
 
-Business (`tradie-mate-business/api`):
+Business (`tradie-kite-business/api`):
 - Route tests with a stubbed core: happy path, 401, 403, 404, 422, core timeout, core 5xx, core 409 passthrough, cross-tenant.
 - Contract test: run business route handlers against the real core route handlers in process (no network) using the shared zod schemas.
 

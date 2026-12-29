@@ -2,7 +2,7 @@
 
 Status: APPROVED 2026-12-05 (see [ADR-0042](../decisions/2026-12-05-panel-api-gaps-v2.md))
 Date: 2026-12-05
-Scope: `tradie-mate-api` (Internal API v2), `tradie-mate-business/api` (facade and native routes), `tradie-mate-business/worker` (nothing new), `packages/contracts`, `tradie-mate-business/panel`, one prop-only change in `packages/ui`.
+Scope: `tradie-kite-api` (Internal API v2), `tradie-kite-business/api` (facade and native routes), `tradie-kite-business/worker` (nothing new), `packages/contracts`, `tradie-kite-business/panel`, one prop-only change in `packages/ui`.
 Builds on: [Panel API wiring](2026-12-04-panel-api-wiring.md) (ADR-0039), [Panel API completion](2026-12-02-panel-api-completion-and-core-wiring.md) (ADR-0036, ADR-0037), [Panel modules](2026-12-02-business-panel-modules.md)
 Governed by: ADR-0015 (scope freeze), ADR-0040 (tenant isolation), ADR-0041 (organisation tenancy)
 

@@ -23,7 +23,7 @@
 
 ## 1. Context & Problem to Solve
 
-[Invoices](../../tradie-mate-app/src/screens/invoices/InvoiceListScreen.tsx) chỉ mở báo giá, chứng từ có sẵn và thanh toán. Stack có đăng ký `InvoiceBuilder` nhưng danh sách chưa điều hướng tới đó. Từ Jobs → Done → việc đã hoàn tất → Generate invoice, [biểu mẫu](../../tradie-mate-app/src/screens/invoices/InvoiceScreen.tsx) chỉ hiện Draft from notes khi Core cho phép. Core đang phục vụ app chưa bật thử nghiệm và chưa có danh sách hồ sơ được phép. [Lần kiểm tra trước](../qa/2026-12-29-ai-openai-verification.md) mở trực tiếp biểu mẫu nên chưa kiểm chứng đường vào.
+[Invoices](../../tradie-kite-app/src/screens/invoices/InvoiceListScreen.tsx) chỉ mở báo giá, chứng từ có sẵn và thanh toán. Stack có đăng ký `InvoiceBuilder` nhưng danh sách chưa điều hướng tới đó. Từ Jobs → Done → việc đã hoàn tất → Generate invoice, [biểu mẫu](../../tradie-kite-app/src/screens/invoices/InvoiceScreen.tsx) chỉ hiện Draft from notes khi Core cho phép. Core đang phục vụ app chưa bật thử nghiệm và chưa có danh sách hồ sơ được phép. [Lần kiểm tra trước](../qa/2026-12-29-ai-openai-verification.md) mở trực tiếp biểu mẫu nên chưa kiểm chứng đường vào.
 
 ## 2. Proposed Options & Trade-offs
 

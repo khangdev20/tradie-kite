@@ -4,12 +4,12 @@ Status: DRAFT (needs an ADR and human approval before any code moves)
 Date: 2026-12-02
 Scope: a shared React Native component library in `packages/`, built from the mobile design boards
 Sources: `docs/design/*.dc.html` (35 light and 35 dark mobile boards), `docs/design/design-rules.json` (v2.2),
-`tradie-mate-app/src/components/ds/` and `src/theme/` (the current in-app implementation),
+`tradie-kite-app/src/components/ds/` and `src/theme/` (the current in-app implementation),
 `docs/decisions/2026-11-28-mobile-ui-component-library.md`
 
 ## 1. Purpose
 
-Move the mobile design system out of `tradie-mate-app` into `packages/`, so it has one home, one test suite, and one set of rules. The package contains only presentational components that follow the design boards, in light and dark.
+Move the mobile design system out of `tradie-kite-app` into `packages/`, so it has one home, one test suite, and one set of rules. The package contains only presentational components that follow the design boards, in light and dark.
 
 This spec defines: what the package is, what it contains, how it is consumed, what each component must do, and how to prove it matches the design. It does not define screens, navigation, API calls or business logic.
 
@@ -34,9 +34,9 @@ Decision needed in the ADR: create `packages/ui-native` (recommended) rather tha
 
 Why source and not `dist`: the other packages build with `tsc` to `dist`, but React Native needs Babel and Metro to handle JSX, `react-native` imports and platform files. Shipping source avoids a second build step and stale `dist` problems.
 
-Wiring in `tradie-mate-app` (the app is not in the root npm workspaces and has its own lockfile):
+Wiring in `tradie-kite-app` (the app is not in the root npm workspaces and has its own lockfile):
 - Metro: add the package folder to `watchFolders` and the app `node_modules` to `resolver.nodeModulesPaths`, and set `resolver.disableHierarchicalLookup` if duplicate React copies appear.
-- Install: either add `tradie-mate-app` to the root workspaces, or depend on `file:../packages/ui-native`. The ADR must pick one. Recommendation: workspace, so there is a single React copy.
+- Install: either add `tradie-kite-app` to the root workspaces, or depend on `file:../packages/ui-native`. The ADR must pick one. Recommendation: workspace, so there is a single React copy.
 - TypeScript: add a `paths` entry or rely on the workspace link.
 - Jest: add the package to `transformIgnorePatterns` exceptions so Babel transforms it.
 
@@ -216,14 +216,14 @@ Per package:
 - Jest passes with coverage reported for `src/`.
 - Palette test passes against `docs/design/design-rules.json`.
 - Parity test against `packages/ui/src/tokens.ts` shared keys passes.
-- Lint boundary: extend `eslint.config.boundaries.mjs` so `packages/ui-native/src/**` cannot import `tradie-mate-app`, `tradie-mate-api`, `tradie-mate-business` or `@tradiemate/ui`.
+- Lint boundary: extend `eslint.config.boundaries.mjs` so `packages/ui-native/src/**` cannot import `tradie-kite-app`, `tradie-kite-api`, `tradie-kite-business` or `@tradiemate/ui`.
 - Contrast check: a script computes the ratio for every text and background pair in both palettes and fails below 4.5 for text and 3 for non-text.
 
 Against the design:
 - The catalog screen shows every component in both schemes. A reviewer compares it side by side with the matching mobile boards. Record the result in the PR as a checklist with one line per component.
 
 Against the app:
-- `tradie-mate-app` type-check, lint and tests pass. The app launches on iOS and Android and the catalog screen renders.
+- `tradie-kite-app` type-check, lint and tests pass. The app launches on iOS and Android and the catalog screen renders.
 
 ## 11. Delivery plan
 
@@ -244,7 +244,7 @@ Against the app:
 4. Which gap components in section 7 are in scope now? Recommendation: `JobCard`, `ContactBar`, `StarRating`, `Toast`.
 5. When is Inter bundled, and who owns that step?
 6. Do the business apps ever need these components (React Native Web), or is this mobile only? If yes, the package needs web-safe checks in CI.
-7. Does `tradie-mate-app/DESIGN.md` (the older "TradieFlow Pro" neo-brutalist notes) get deleted? It contradicts the current design and could mislead agents.
+7. Does `tradie-kite-app/DESIGN.md` (the older "TradieFlow Pro" neo-brutalist notes) get deleted? It contradicts the current design and could mislead agents.
 
 ## 13. Acceptance
 

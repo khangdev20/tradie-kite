@@ -12,13 +12,13 @@ Trong **48 màn người dùng**, có **8 màn nên sửa trước**, **18 màn 
 | --- | --- | --- |
 | ![Giờ đè lên nhãn bước 1](shots/Auth-TradeType.png) | ![Tiến độ nằm dưới thanh điều hướng](shots/Auth-ABN.png) | ![Số giấy tờ trùng với pin](shots/Auth-DocumentUpload.png) |
 
-**1. Sửa phần đầu onboarding.** Trên iPhone 14, giờ và pin che nội dung bước 1 và 3. Tái hiện qua AuthNavigator. [Screen](../../../packages/ui-native/src/components/ds/Screen.tsx) mặc định không cộng lề trên khi có header. [TradeType](../../../tradie-mate-app/src/screens/auth/TradeTypeScreen.tsx) và [DocumentUpload](../../../tradie-mate-app/src/screens/onboarding/DocumentUploadScreen.tsx) tự dựng header với padding cố định. Đề xuất cùng một vùng tiến độ có tính lề an toàn. Kiểm tra cả ba bước khi chữ lớn.
+**1. Sửa phần đầu onboarding.** Trên iPhone 14, giờ và pin che nội dung bước 1 và 3. Tái hiện qua AuthNavigator. [Screen](../../../packages/ui-native/src/components/ds/Screen.tsx) mặc định không cộng lề trên khi có header. [TradeType](../../../tradie-kite-app/src/screens/auth/TradeTypeScreen.tsx) và [DocumentUpload](../../../tradie-kite-app/src/screens/onboarding/DocumentUploadScreen.tsx) tự dựng header với padding cố định. Đề xuất cùng một vùng tiến độ có tính lề an toàn. Kiểm tra cả ba bước khi chữ lớn.
 
 | Invite customers | Your website | Snap a docket · đối chiếu |
 | --- | --- | --- |
 | ![Nút gửi cho hai khách](shots/Profile-Invite.png) | ![Giá và nút thiết lập website](shots/Profile-Website.png) | ![Nhãn dữ liệu mẫu có trước nút xem trước](shots/Invoices-SnapDocket.png) |
 
-**2. Nói rõ đây là bản xem trước ngay khi mở.** [Invite](../../../tradie-mate-app/src/screens/profile/InviteScreen.tsx) chọn sẵn hai người và dùng nhãn Send. [Website](../../../tradie-mate-app/src/screens/profile/WebsiteScreen.tsx) hiển thị giá và nút thiết lập. Cả hai chỉ đổi trạng thái xem trước cục bộ. Đề xuất ghi rõ giới hạn trước khi bấm, dùng “Preview invitation” và “Website preview”, đưa tin mẫu và mô tả giá vào nội dung cuộn.
+**2. Nói rõ đây là bản xem trước ngay khi mở.** [Invite](../../../tradie-kite-app/src/screens/profile/InviteScreen.tsx) chọn sẵn hai người và dùng nhãn Send. [Website](../../../tradie-kite-app/src/screens/profile/WebsiteScreen.tsx) hiển thị giá và nút thiết lập. Cả hai chỉ đổi trạng thái xem trước cục bộ. Đề xuất ghi rõ giới hạn trước khi bấm, dùng “Preview invitation” và “Website preview”, đưa tin mẫu và mô tả giá vào nội dung cuộn.
 
 | Gói cước | Đồng bộ | Giấy tờ | Hồ sơ công khai |
 | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ Trong **48 màn người dùng**, có **8 màn nên sửa trước**, **18 màn 
 | --- | --- | --- |
 | ![Save job](shots/Jobs-NewJob.png) | ![Add Quick Job](shots/Jobs-QuickJob.png) | ![Done](shots/Invoices-Signature.png) |
 
-Đo từ cạnh dưới nút chính đến đáy ảnh ở tỷ lệ 3 pixel/pt. [AppTabBar](../../../tradie-mate-app/src/app/navigation/AppTabBar.tsx) thêm HomeIndicatorSpace cho một số màn đã dùng [ScreenFooter](../../../packages/ui-native/src/components/ds/Screen.tsx). Trên máy này, phần lề 34 pt được cộng hai lần. Bảy màn là **Quick Job, Signature, Documents, Customer details, AI Voice Agent, Expenses và Add expense**. Signature có hai đường vào, nên có tám ảnh cho thấy cùng vấn đề.
+Đo từ cạnh dưới nút chính đến đáy ảnh ở tỷ lệ 3 pixel/pt. [AppTabBar](../../../tradie-kite-app/src/app/navigation/AppTabBar.tsx) thêm HomeIndicatorSpace cho một số màn đã dùng [ScreenFooter](../../../packages/ui-native/src/components/ds/Screen.tsx). Trên máy này, phần lề 34 pt được cộng hai lần. Bảy màn là **Quick Job, Signature, Documents, Customer details, AI Voice Agent, Expenses và Add expense**. Signature có hai đường vào, nên có tám ảnh cho thấy cùng vấn đề.
 
 Đề xuất để một thành phần phụ trách vùng an toàn tại mỗi thời điểm. Giữ lề khi footer không xuất hiện, nhất là khi tải dữ liệu và khi có lỗi. Đối chiếu lại với New job, Invoice detail và Payment. Các màn này đã được tính trong phân loại bên dưới.
 

@@ -4,30 +4,30 @@ Nov 29, 2026 · @Khang Vo
 
 ## Goal
 
-Init turns the empty `tradie-mate-business/` folders into five running apps with one end-to-end path working: a plan change in core unlocks publishing a site built from a template, and a visitor can open it. Templates are in the data model from the first migration, because the template store sells them later and changing the site format after real sites exist is costly. No product screens are built here; each screen still gets its own UI ADR (AGENTS.md, stage 2).
+Init turns the empty `tradie-kite-business/` folders into five running apps with one end-to-end path working: a plan change in core unlocks publishing a site built from a template, and a visitor can open it. Templates are in the data model from the first migration, because the template store sells them later and changing the site format after real sites exist is costly. No product screens are built here; each screen still gets its own UI ADR (AGENTS.md, stage 2).
 
 This spec is the input for an implementation ADR at `STATUS: PENDING_HUMAN_APPROVAL`. It builds on ADR-0006 (architecture) and ADR-0007 (core outbox), both approved.
 
 **Done when**
 
 - [ ] `npm install` at the root installs all five apps as workspaces, and `npm run dev:business` starts api, panel and worker together.
-- [ ] `tradie-mate-business/db` migrates a fresh Postgres with the nine first tables and seeds the three free templates.
+- [ ] `tradie-kite-business/db` migrates a fresh Postgres with the nine first tables and seeds the three free templates.
 - [ ] The API answers `GET /health` and rejects a request with no valid core session (401).
 - [ ] A signed `entitlements.changed` event from the core worker lands in `entitlements_cache`; a repeat or older version changes nothing.
 - [ ] With the website flag on, `POST /sites/:id/publish` builds the site with Astro, uploads it to R2, and the page opens on `<slug>.<site domain>` in staging.
 - [ ] With the flag off, publish returns 403 PLAN\_REQUIRED; with a stale cache and core not answering, it returns 503 CORE\_UNREACHABLE. Both carry a reason.
 - [ ] The panel shows one page, signed in through core, listing the org's sites. No other screens.
 - [ ] Lint boundaries pass for the renamed folder, and type-check and tests pass in every app.
-- [ ] CI deploys only the business apps when only `tradie-mate-business/**` changes.
+- [ ] CI deploys only the business apps when only `tradie-kite-business/**` changes.
 - [ ] A site switches template and keeps every piece of its content; switching back restores the layout.
 - [ ] Publishing with a paid template the org has not bought returns 403 TEMPLATE\_REQUIRED.
 
 ## Folder layout
 
-The folder is already renamed to `tradie-mate-business/` and the root workspaces list `tradie-mate-business/*`. Each app is its own npm workspace named `@tradiemate/business-<app>`.
+The folder is already renamed to `tradie-kite-business/` and the root workspaces list `tradie-kite-business/*`. Each app is its own npm workspace named `@tradiemate/business-<app>`.
 
 ```text
-tradie-mate-business/
+tradie-kite-business/
   api/                    @tradiemate/business-api
     src/
       app.ts              Fastify instance, plugins, routes
@@ -66,7 +66,7 @@ tradie-mate-business/
 packages/site-schema/     changed at init: SiteDocument v2 (layout + content), TemplatePreset
 ```
 
-The link from the API to the worker is a Redis queue, not an import. The API and the worker both import `@tradiemate/business-db`; nothing in the folder imports `tradie-mate-api`.
+The link from the API to the worker is a Redis queue, not an import. The API and the worker both import `@tradiemate/business-db`; nothing in the folder imports `tradie-kite-api`.
 
 ## Templates from day one
 
@@ -110,7 +110,7 @@ Everything matches core unless there is a reason not to, so one person can work 
 | ORM and migrations | Drizzle, `drizzle-kit` | Proposed | Same as core |
 | Queue | BullMQ on its own Redis database | Proposed | Same as core; separate Redis keeps queues apart |
 | Published sites | Astro, `output: static` | Decided | ADR-0006: one static build per site |
-| Panel | Next.js 16, React 19, React Query | Proposed | Same as `tradie-mate-web`, shares `@tradiemate/ui` |
+| Panel | Next.js 16, React 19, React Query | Proposed | Same as `tradie-kite-web`, shares `@tradiemate/ui` |
 | File storage | Cloudflare R2, own bucket | Decided | ADR-0006 |
 | Custom hostnames | Cloudflare for SaaS | Decided | ADR-0006; not used until the domain phase |
 | Tests | Vitest | Proposed | Same as core |
@@ -229,13 +229,13 @@ Each app checks its env with Zod at start and exits on a missing or bad value, l
 
 1. Start Postgres 16 and Redis as AGENTS.md describes, then create a second database, `tradiemate_business`.
 2. `npm run db:migrate -w @tradiemate/business-db`.
-3. Start core (`npm run dev:api`, `npm run queue:worker -w tradie-mate-api`) with `BUSINESS_WEBHOOK_URL=http://localhost:4100/events/core`.
+3. Start core (`npm run dev:api`, `npm run queue:worker -w tradie-kite-api`) with `BUSINESS_WEBHOOK_URL=http://localhost:4100/events/core`.
 4. `npm run dev:business` starts the business API on 4100, the panel on 4200 and the worker.
 5. R2 in dev: a local folder behind the same storage interface, switched by `STORAGE_DRIVER=local`.
 
 **CI** (`.github/workflows`)
 
-- A `business` workflow runs on changes to `tradie-mate-business/**` or `packages/**`: install, lint with the boundary rules, type-check, Vitest, `next build`, an Astro test build of a fixture site.
+- A `business` workflow runs on changes to `tradie-kite-business/**` or `packages/**`: install, lint with the boundary rules, type-check, Vitest, `next build`, an Astro test build of a fixture site.
 - A migration check runs every migration against an empty Postgres service container.
 - Deploy jobs run only on `main`, one per app, each with its own Dockerfile.
 

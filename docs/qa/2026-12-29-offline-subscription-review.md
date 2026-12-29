@@ -16,12 +16,12 @@ Dùng hai máy ảo riêng, iPhone 17 Pro Max và Pixel 9 Pro XL. Mỗi lượt 
 | Mở lại và gửi thành công | 7 → 0, giữ đủ 7 khóa | 7 → 0, giữ đủ 7 khóa |
 | PostgreSQL trước và sau lần gửi lại | 1 việc INVOICED, 1 hóa đơn PAID đã ký, 1 bút toán | 1 việc INVOICED, 1 hóa đơn PAID đã ký, 1 bút toán |
 
-Kiểm tra riêng trong [offlineAuth](../../tradie-mate-app/__tests__/hooks/offlineAuth.test.ts) và [accountReadiness](../../tradie-mate-app/__tests__/screens/accountReadiness.test.tsx) bao gồm đổi hồ sơ khi đang gửi, giữ dữ liệu khi thiếu xác nhận, chia lô, sửa trong lúc đồng bộ, dừng thử tự động, bỏ dữ liệu có xác nhận và kiểm tra lại các doanh nghiệp trước khi đăng xuất.
+Kiểm tra riêng trong [offlineAuth](../../tradie-kite-app/__tests__/hooks/offlineAuth.test.ts) và [accountReadiness](../../tradie-kite-app/__tests__/screens/accountReadiness.test.tsx) bao gồm đổi hồ sơ khi đang gửi, giữ dữ liệu khi thiếu xác nhận, chia lô, sửa trong lúc đồng bộ, dừng thử tự động, bỏ dữ liệu có xác nhận và kiểm tra lại các doanh nghiệp trước khi đăng xuất.
 
 ## Gói Free và Solo
 
 - Core dùng khách hàng thử, chữ ký webhook do SDK tạo với khóa local, dữ liệu thuê bao và phiên Checkout mô phỏng. Đã kiểm tra URL trả về, giá, số lượng, khách hàng, phiên còn mở, gia hạn giá sáng lập A$19 khi giá mới lên A$29, hết hạn thanh toán, khôi phục và hủy cuối kỳ. Gói cũ gửi sự kiện muộn sau khi đăng ký lại không làm mất gói mới.
-- Liên kết trả về chỉ yêu cầu đọc lại quyền từ Core. Thử cả trường hợp kết quả đến sau liên kết, quay lại từ trang quản lý, hủy, mở lạnh và đổi hồ sơ. [Kiểm thử nhận liên kết](../../tradie-mate-app/__tests__/services/billingReturn.test.ts) và [kiểm thử Core](../../tradie-mate-api/tests/integration/free-activation.test.ts) ghi lại các tình huống này.
+- Liên kết trả về chỉ yêu cầu đọc lại quyền từ Core. Thử cả trường hợp kết quả đến sau liên kết, quay lại từ trang quản lý, hủy, mở lạnh và đổi hồ sơ. [Kiểm thử nhận liên kết](../../tradie-kite-app/__tests__/services/billingReturn.test.ts) và [kiểm thử Core](../../tradie-kite-api/tests/integration/free-activation.test.ts) ghi lại các tình huống này.
 - Cơ sở đối chiếu gồm [webhook thuê bao](https://docs.stripe.com/billing/subscriptions/webhooks), [khóa chống ghi trùng](https://docs.stripe.com/api/idempotent_requests) và [hủy cuối kỳ](https://docs.stripe.com/billing/subscriptions/cancel).
 
 ## Xét duyệt

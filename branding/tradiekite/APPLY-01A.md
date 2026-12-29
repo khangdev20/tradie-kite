@@ -20,9 +20,9 @@ Inspect branding/tradiekite/01a/Preview.png, README.md and 07-Brand/colours.json
 
 ## Apply to every relevant surface
 
-1. Mobile — update launch, sign-in, onboarding, headers, settings, permission text and accessibility labels in tradie-mate-app. Use 02-App-Icon as master, merge 03-iOS into the current AppIcon catalog and 04-Android into existing launcher resources. Verify legacy, round, adaptive and monochrome variants. Keep target names and manifest references working.
-2. Web — audit tradie-mate-web marketing, auth, customer links, booking, payment, tracking, error pages, titles and social metadata. Merge 05-Web icons and manifest settings with existing Next.js metadata. Preserve install identity, scope and start URL. Avoid duplicate favicons. Use 06-Social only when any address printed in the image is confirmed live, otherwise use a logo-only preview.
-3. Business — update the Business Panel and first-party attribution in tradie-mate-business. Preserve tenant logos, colours, domains and business names, including fallback states.
+1. Mobile — update launch, sign-in, onboarding, headers, settings, permission text and accessibility labels in tradie-kite-app. Use 02-App-Icon as master, merge 03-iOS into the current AppIcon catalog and 04-Android into existing launcher resources. Verify legacy, round, adaptive and monochrome variants. Keep target names and manifest references working.
+2. Web — audit tradie-kite-web marketing, auth, customer links, booking, payment, tracking, error pages, titles and social metadata. Merge 05-Web icons and manifest settings with existing Next.js metadata. Preserve install identity, scope and start URL. Avoid duplicate favicons. Use 06-Social only when any address printed in the image is confirmed live, otherwise use a logo-only preview.
+3. Business — update the Business Panel and first-party attribution in tradie-kite-business. Preserve tenant logos, colours, domains and business names, including fallback states.
 4. API and communications — check user-facing API docs, email, SMS, push notifications, quote and invoice PDFs, receipts and payment copy. Replace only references to the software. Preserve payee identity, legal entities, ABNs, banking details, transaction data and previously issued documents.
 5. Shared packages and docs — align current design references, fixtures, tests, screenshots and guides. Keep historical ADRs intact. Check asset generation scripts for stale defaults. Package only files each target consumes.
 

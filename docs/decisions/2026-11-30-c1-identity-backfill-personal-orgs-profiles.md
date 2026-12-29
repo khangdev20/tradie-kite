@@ -78,7 +78,7 @@ The rollout preflight confirmed the configured development target had zero Bette
 
 `--apply` and a separate `--verify` both exited successfully. The `accounts`, `owners`, and `memberships` checkpoints all completed and processed zero rows. Final counts remained zero across the source and profile tables, and the verifier reported zero issues. This confirms migration and reconciliation on the configured empty target. The earlier disposable-database tests cover populated data.
 
-Repeat the [C1 rollout and verification](../../tradie-mate-api/src/db/README.md#c1-identity-backfill-rollout) independently on any other target before enabling its Step 2 read switch.
+Repeat the [C1 rollout and verification](../../tradie-kite-api/src/db/README.md#c1-identity-backfill-rollout) independently on any other target before enabling its Step 2 read switch.
 
 ## 5. Human Sign-off
 

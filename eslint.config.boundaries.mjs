@@ -1,13 +1,13 @@
-// Cross-import boundaries between tradie-mate-business/ and the core API (ADR-0006).
-// tradie-mate-business/* MUST NOT import tradie-mate-api and vice versa; share only via packages/*.
-// Usage: npx eslint -c eslint.config.boundaries.mjs "packages/ui/src/**/*.{ts,tsx}" "packages/ui-native/src/**/*.{ts,tsx}" "tradie-mate-business/**/*.{ts,tsx}" "tradie-mate-api/**/*.{ts,tsx}"
-// (Each app in tradie-mate-business/ and core should also extend this rule in its own
+// Cross-import boundaries between tradie-kite-business/ and the core API (ADR-0006).
+// tradie-kite-business/* MUST NOT import tradie-kite-api and vice versa; share only via packages/*.
+// Usage: npx eslint -c eslint.config.boundaries.mjs "packages/ui/src/**/*.{ts,tsx}" "packages/ui-native/src/**/*.{ts,tsx}" "tradie-kite-business/**/*.{ts,tsx}" "tradie-kite-api/**/*.{ts,tsx}"
+// (Each app in tradie-kite-business/ and core should also extend this rule in its own
 //  eslint config when scaffolded, so it runs in that app's CI.)
 
 import tsParser from '@typescript-eslint/parser'
 
 const forbidCoreFromBusiness = {
-  files: ['tradie-mate-business/**/*.{ts,tsx}'],
+  files: ['tradie-kite-business/**/*.{ts,tsx}'],
   languageOptions: { parser: tsParser },
   rules: {
     'no-restricted-imports': [
@@ -15,9 +15,9 @@ const forbidCoreFromBusiness = {
       {
         patterns: [
           {
-            group: ['**/tradie-mate-api', 'tradiemate-backend'],
+            group: ['**/tradie-kite-api', 'tradiemate-backend'],
             message:
-              'tradie-mate-business/* must not import tradie-mate-api. Share via packages/* (contracts, auth, domain).',
+              'tradie-kite-business/* must not import tradie-kite-api. Share via packages/* (contracts, auth, domain).',
           },
         ],
       },
@@ -26,7 +26,7 @@ const forbidCoreFromBusiness = {
 }
 
 const forbidBusinessFromCore = {
-  files: ['tradie-mate-api/**/*.{ts,tsx}'],
+  files: ['tradie-kite-api/**/*.{ts,tsx}'],
   languageOptions: { parser: tsParser },
   rules: {
     'no-restricted-imports': [
@@ -34,9 +34,9 @@ const forbidBusinessFromCore = {
       {
         patterns: [
           {
-            group: ['**/tradie-mate-business', '@tradiemate/business-*'],
+            group: ['**/tradie-kite-business', '@tradiemate/business-*'],
             message:
-              'tradie-mate-api must not import tradie-mate-business/*. Communicate via webhook/outbox + internal API.',
+              'tradie-kite-api must not import tradie-kite-business/*. Communicate via webhook/outbox + internal API.',
           },
         ],
       },
@@ -55,10 +55,10 @@ const forbidAppsFromUi = {
           {
             group: [
               '@/**',
-              '**/tradie-mate-api',
-              '**/tradie-mate-app',
-              '**/tradie-mate-business',
-              '**/tradie-mate-web',
+              '**/tradie-kite-api',
+              '**/tradie-kite-app',
+              '**/tradie-kite-business',
+              '**/tradie-kite-web',
               '@tradiemate/business-*',
               'tradiemate-backend',
             ],
@@ -81,10 +81,10 @@ const forbidAppsFromUiNative = {
           {
             group: [
               '@/**',
-              '**/tradie-mate-api',
-              '**/tradie-mate-app',
-              '**/tradie-mate-business',
-              '**/tradie-mate-web',
+              '**/tradie-kite-api',
+              '**/tradie-kite-app',
+              '**/tradie-kite-business',
+              '**/tradie-kite-web',
               '@tradiemate/ui',
               '@tradiemate/business-*',
               'tradiemate-backend',

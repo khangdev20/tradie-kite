@@ -1,4 +1,4 @@
-# tradie-mate-business/worker — Business background jobs
+# tradie-kite-business/worker — Business background jobs
 
 Responsibilities:
 - Receive HMAC-signed webhooks from the core (`@tradiemate/contracts` events + signing), upsert

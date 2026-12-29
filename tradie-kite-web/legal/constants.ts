@@ -1,4 +1,4 @@
-/** Must match tradie-mate-api/src/domain/legal.ts CURRENT_LEGAL_VERSIONS */
+/** Must match tradie-kite-api/src/domain/legal.ts CURRENT_LEGAL_VERSIONS */
 export const LEGAL_VERSIONS = {
   terms: '2026-11-29',
   privacy: '2026-11-29',

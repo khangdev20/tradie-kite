@@ -2,7 +2,7 @@
 
 Status: APPROVED 2026-12-05 as design only; not built in this round (see [ADR-0043](../decisions/2026-12-05-panel-editor-wiring.md))
 Date: 2026-12-05
-Scope: `/edit-site` in `tradie-mate-business/panel`, the sites and assets routes in `tradie-mate-business/api`, `packages/contracts`.
+Scope: `/edit-site` in `tradie-kite-business/panel`, the sites and assets routes in `tradie-kite-business/api`, `packages/contracts`.
 Related: ADR-0019 (template packs in Puck), the Puck editor ADR (2026-11-29), ADR-0035, ADR-0039, ADR-0015
 
 ## 1. Where things stand (checked 2026-12-05)

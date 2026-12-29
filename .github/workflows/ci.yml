@@ -124,7 +124,7 @@ jobs:
         env:
           DATABASE_URL: postgres://c1_test:ci@127.0.0.1:5432/tm_core_ci
           DIRECT_DATABASE_URL: postgres://c1_test:ci@127.0.0.1:5432/tm_core_ci
-        run: npm run db:migrate -w tradie-mate-api
+        run: npm run db:migrate -w tradie-kite-api
 
       - name: Migrate Business
         env:
@@ -171,10 +171,10 @@ jobs:
           npm run build -w @tradiemate/contracts
 
       - name: Build API
-        run: npm run build -w tradie-mate-api
+        run: npm run build -w tradie-kite-api
 
       - name: Type-check API
-        run: npm run type-check -w tradie-mate-api
+        run: npm run type-check -w tradie-kite-api
         env:
           NODE_ENV: test
           DATABASE_URL: postgres://test:test@127.0.0.1:5432/tradiemate_test
@@ -191,10 +191,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: tradie-mate-app/package-lock.json
+          cache-dependency-path: tradie-kite-app/package-lock.json
 
       - name: Install mobile dependencies
-        working-directory: tradie-mate-app
+        working-directory: tradie-kite-app
         run: npm ci --no-audit --no-fund
 
       # file:../packages/ui-native resolves outside the app tree; install its peer/dev
@@ -204,15 +204,15 @@ jobs:
         run: npm install --no-audit --no-fund --ignore-scripts
 
       - name: Type-check mobile
-        working-directory: tradie-mate-app
+        working-directory: tradie-kite-app
         run: npm run type-check
 
       - name: Run mobile tests
-        working-directory: tradie-mate-app
+        working-directory: tradie-kite-app
         run: npm test -- --runInBand
 
       - name: Lint mobile
-        working-directory: tradie-mate-app
+        working-directory: tradie-kite-app
         run: npm run lint
 
   web:
@@ -230,13 +230,13 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Build web
-        run: npm run build -w tradie-mate-web
+        run: npm run build -w tradie-kite-web
 
       - name: Type-check web
-        run: npm run type-check -w tradie-mate-web
+        run: npm run type-check -w tradie-kite-web
 
       - name: Lint web
-        run: npm run lint -w tradie-mate-web
+        run: npm run lint -w tradie-kite-web
 
   auto-merge:
     name: Auto-merge labeled PR

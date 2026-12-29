@@ -329,7 +329,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         const payload = {
           ...data,
           legal_consent: {
-            // Must match tradie-mate-api/src/domain/legal.ts CURRENT_LEGAL_VERSIONS
+            // Must match tradie-kite-api/src/domain/legal.ts CURRENT_LEGAL_VERSIONS
             terms_version: '2026-11-29',
             privacy_version: '2026-11-29',
             disclaimer_version: '2026-11-29',

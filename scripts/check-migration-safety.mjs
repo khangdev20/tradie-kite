@@ -4,9 +4,10 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readBaseMigration } from './read-base-migration.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const migrationDirectories = ['tradie-mate-api/drizzle', 'tradie-mate-business/db/drizzle']
+const migrationDirectories = ['tradie-kite-api/drizzle', 'tradie-kite-business/db/drizzle']
 const files = process.argv.slice(2)
 if (files.length === 0) {
   for (const directory of migrationDirectories) {
@@ -35,16 +36,6 @@ function resolveBaseRef() {
     }
   }
   return null
-}
-
-function gitShow(ref, path) {
-  try {
-    return execFileSync('git', ['show', `${ref}:${path}`], {
-      cwd: root, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
-    })
-  } catch {
-    return null
-  }
 }
 
 function hash(content) {
@@ -124,7 +115,7 @@ for (const file of files) {
     const relativePath = relative(root, file)
     const sql = readFileSync(file, 'utf8')
     if (base) {
-      const baseContent = gitShow(base, relativePath)
+      const baseContent = readBaseMigration(base, relativePath)
       if (baseContent !== null && hash(baseContent) === hash(sql)) {
         skipped++
         continue

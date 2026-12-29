@@ -48,7 +48,7 @@
 
 ### Phạm vi tối thiểu
 
-1. Thợ Free hoặc Solo có quyền lập hoá đơn chọn phần [ghi chú](../../tradie-mate-app/src/screens/jobs/JobDetailScreen.tsx) tiếng Việt hoặc tiếng Anh của **một việc đã hoàn tất** để dùng trong [hoá đơn](../../tradie-mate-app/src/screens/invoices/InvoiceScreen.tsx). Chỉ dùng nội dung thợ vừa kiểm tra. Loại lịch sử khách, ảnh, chữ ký, giá vốn và trao đổi riêng.
+1. Thợ Free hoặc Solo có quyền lập hoá đơn chọn phần [ghi chú](../../tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx) tiếng Việt hoặc tiếng Anh của **một việc đã hoàn tất** để dùng trong [hoá đơn](../../tradie-kite-app/src/screens/invoices/InvoiceScreen.tsx). Chỉ dùng nội dung thợ vừa kiểm tra. Loại lịch sử khách, ảnh, chữ ký, giá vốn và trao đổi riêng.
 2. Đề xuất từng dòng gồm mô tả ngắn bằng tiếng Anh Úc, số lượng, đơn vị và đơn giá AUD nếu có căn cứ. Thợ xem được đoạn gốc tương ứng. Chỉ dùng giá thợ ghi rõ hoặc chủ động chọn từ mẫu. Không suy giá bán từ giá mua.
 3. Tách hạng mục chưa rõ để thợ bổ sung hoặc bỏ qua. Thiếu giá khác với miễn phí. Không tự làm tròn số giờ, chuyển giá trọn gói thành giá theo giờ hay cộng GST lần nữa khi chưa rõ giá đã gồm thuế.
 4. Thợ có thể sửa, chọn hoặc bỏ từng dòng. Giữ các dòng đã nhập tay, cảnh báo dòng có thể trùng. Thử lại không tự cộng thêm số lượng. Chỉ các dòng hợp lệ được thợ chọn mới vào phép tính.
@@ -79,7 +79,7 @@ Căn cứ gồm [ADR-0119 về hoá đơn và công nợ](../decisions/2026-12-2
 
 **Nhu cầu.** Sau cuộc gọi, tôi muốn đọc lại thông tin một lần để lên lịch khi đang ở nơi an toàn. Tôi vẫn tự chọn khách và xác nhận giờ hẹn.
 
-- Thử trước ở [New Job](../../tradie-mate-app/src/screens/jobs/NewJobScreen.tsx), nơi có cả mô tả việc và thời lượng. Chỉ ghi khi thợ chủ động bắt đầu, tối đa 30 giây mỗi lượt, có thể dừng hoặc huỷ. Chỉ nhận lời thợ tự đọc bằng tiếng Việt hoặc tiếng Anh. Không thu cuộc gọi hay mở trợ lý trực điện thoại.
+- Thử trước ở [New Job](../../tradie-kite-app/src/screens/jobs/NewJobScreen.tsx), nơi có cả mô tả việc và thời lượng. Chỉ ghi khi thợ chủ động bắt đầu, tối đa 30 giây mỗi lượt, có thể dừng hoặc huỷ. Chỉ nhận lời thợ tự đọc bằng tiếng Việt hoặc tiếng Anh. Không thu cuộc gọi hay mở trợ lý trực điện thoại.
 - Thợ kiểm tra bản chép lời và các trường đề xuất gồm tên, điện thoại, địa chỉ, việc cần làm, ngày giờ theo múi giờ nơi làm việc, thời lượng và ghi chú. Chỉ điền dữ kiện đã nghe rõ. Phân biệt giá trị mặc định của biểu mẫu với giá trị nghe được.
 - Không gộp khách theo tên. Nếu trùng tên, thiếu số nhà, chưa rõ số điện thoại hoặc chỉ có khoảng thời gian, thợ phải xác nhận. Không ghi khách, giữ lịch, bật tracking, gửi SMS hoặc trừ lượt tạo việc khi mới đọc nháp.
 
@@ -94,7 +94,7 @@ Căn cứ gồm [ADR-0119 về hoá đơn và công nợ](../decisions/2026-12-2
 
 **Nhu cầu.** Sau khi mua vật tư, tôi muốn kiểm tra nhanh số tiền trên biên lai và gắn vào việc vừa làm để đỡ nhập lại cuối tuần.
 
-- Chỉ dành cho người có quyền ghi chi phí trên Solo trong phạm vi phát hành này. Đọc một ảnh biên lai nhà cung cấp do thợ chọn cho [Add Expense](../../tradie-mate-app/src/screens/expenses/AddExpenseScreen.tsx). Phân biệt với [Snap a docket](2026-12-25-mobile-construction-style.md) cho chứng từ bán ra và biên nhận khách đã thanh toán.
+- Chỉ dành cho người có quyền ghi chi phí trên Solo trong phạm vi phát hành này. Đọc một ảnh biên lai nhà cung cấp do thợ chọn cho [Add Expense](../../tradie-kite-app/src/screens/expenses/AddExpenseScreen.tsx). Phân biệt với [Snap a docket](2026-12-25-mobile-construction-style.md) cho chứng từ bán ra và biên nhận khách đã thanh toán.
 - Đề xuất nhà cung cấp, ngày mua, tổng đã trả bằng AUD và GST in trên ảnh nếu đọc được. Giữ ảnh để đối chiếu trong lúc duyệt. Người dùng tự xác nhận danh mục, việc liên quan nếu có và lựa chọn GST. Core quyết định số GST ghi sổ theo quy tắc hiện hành.
 - Cảnh báo khoản chi có cùng nhà cung cấp, ngày và số tiền trong cùng doanh nghiệp. Thợ phân biệt hai lần mua thật với việc quét lại. Không tự xoá, gộp, ghi sổ hoặc nộp BAS.
 
