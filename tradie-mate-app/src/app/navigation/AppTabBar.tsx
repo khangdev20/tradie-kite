@@ -1,4 +1,5 @@
 import React from 'react'
+import { useAppTranslation } from '../../i18n'
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs'
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native'
 import { Platform, StyleSheet, UIManager, View } from 'react-native'
@@ -6,11 +7,11 @@ import { useDockLayout } from '../../hooks/useDockLayout'
 import { BottomTabBar, useTheme, type IconName, type TabItem, type BottomTabBarProps as DockProps } from '@tradiemate/ui-native'
 import { HomeIndicatorSpace } from '../../components/shared/HomeIndicatorSpace'
 
-const TAB_META: Record<string, { label: string; icon: IconName }> = {
-  Today: { label: 'Today', icon: 'home' },
-  Jobs: { label: 'Jobs', icon: 'briefcase' },
-  Invoices: { label: 'Invoices', icon: 'receipt' },
-  Profile: { label: 'Profile', icon: 'user' },
+const TAB_ICONS: Record<string, IconName> = {
+  Today: 'home',
+  Jobs: 'briefcase',
+  Invoices: 'receipt',
+  Profile: 'user',
 }
 
 /** The only screens that show the tab bar. */
@@ -23,7 +24,7 @@ const TAB_ROOTS = new Set(['Dashboard', 'JobList', 'InvoiceList', 'ProfileMain']
 const NEEDS_BOTTOM_SPACE = new Set([
   'Notifications', 'Calendar', 'Knockoff', 'Quote',
   'SyncHealth', 'Earnings', 'Team', 'Customers', 'Reviews',
-  'Supplies', 'Integrations', 'Language', 'TaxReport',
+  'Supplies', 'Integrations', 'SettingsInfo', 'Language', 'TaxReport',
   'BillingPlan', 'DesignCatalog',
 ])
 
@@ -35,13 +36,9 @@ export function renderTabBar({ state, navigation }: BottomTabBarProps) {
     return NEEDS_BOTTOM_SPACE.has(screen) ? <HomeIndicatorSpace /> : null
   }
 
-  const items: TabItem[] = state.routes.map((route) => {
-    const meta = TAB_META[route.name] ?? { label: route.name, icon: 'home' as IconName }
-    return { key: route.key, label: meta.label, icon: meta.icon }
-  })
   return (
     <FloatingDock
-      items={items}
+      routes={state.routes}
       activeKey={active.key}
       onSelect={(key) => {
         const route = state.routes.find((r) => r.key === key)
@@ -61,7 +58,17 @@ const GlassDock = Platform.OS === 'ios' && UIManager.hasViewManagerConfig('TMGla
 
 const styles = StyleSheet.create({ overlay: { position: 'absolute' } })
 
-function FloatingDock({ items, activeKey, onSelect }: DockProps) {
+type FloatingDockProps = Pick<DockProps, 'activeKey' | 'onSelect'> & {
+  routes: BottomTabBarProps['state']['routes']
+}
+
+function FloatingDock({ routes, activeKey, onSelect }: FloatingDockProps) {
+  const { t } = useAppTranslation()
+  const items: TabItem[] = routes.map(({ key, name }) => ({
+    key,
+    label: t(`tabs.${name}`, { defaultValue: name }),
+    icon: TAB_ICONS[name] ?? 'home',
+  }))
   const { colors, scheme } = useTheme()
   const { bottom, height, left, right } = useDockLayout()
   return (

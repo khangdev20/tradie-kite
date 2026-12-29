@@ -1,6 +1,6 @@
 import Geolocation from '@react-native-community/geolocation'
 import api, { ApiError } from '../../src/services/apiService'
-import { startTracking, stopTracking } from '../../src/services/location'
+import { getCurrentPosition, startTracking, stopTracking } from '../../src/services/location'
 
 jest.mock('../../src/services/apiService', () => {
   class MockApiError extends Error {
@@ -19,6 +19,7 @@ jest.mock('@react-native-community/geolocation', () => ({
   __esModule: true,
   default: {
     requestAuthorization: jest.fn(),
+    getCurrentPosition: jest.fn(),
     setRNConfiguration: jest.fn(),
     watchPosition: jest.fn(() => 7),
     clearWatch: jest.fn(),
@@ -49,6 +50,16 @@ describe('commute GPS tracking (ADR-0055)', () => {
   })
   afterEach(async () => {
     await stopTracking()
+  })
+
+  it('handles GPS denial once through the native callback and identifies the affected job', async () => {
+    const denial = { code: 1, message: 'Denied', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }
+    jest.mocked(Geolocation.getCurrentPosition).mockImplementationOnce((_, reject) => reject?.(denial))
+    await expect(getCurrentPosition('job-1')).rejects.toEqual(denial)
+    expect(Geolocation.requestAuthorization).not.toHaveBeenCalled()
+    expect(mockPost).toHaveBeenCalledTimes(1)
+    expect(mockPost).toHaveBeenCalledWith('/maps/location-event',
+      expect.objectContaining({ jobId: 'job-1', eventType: 'PERMISSION_DENIED' }))
   })
 
   it('enables iOS background updates and only watches once per job', async () => {

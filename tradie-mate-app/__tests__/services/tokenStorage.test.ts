@@ -2,7 +2,8 @@ import { MMKV } from 'react-native-mmkv'
 import * as Keychain from 'react-native-keychain'
 import { TokenStorage } from '../../src/services/tokenStorage'
 
-const legacy = jest.mocked(MMKV).mock.results[0].value
+const storage = jest.mocked(MMKV).mock
+const legacy = storage.results[storage.calls.findIndex(([config]) => config?.id === 'auth-tokens')].value
 const credential = { token: 'test-session', tradieId: 'tradie-a' }
 const keychainOptions = { service: 'com.tradiemate.session' }
 

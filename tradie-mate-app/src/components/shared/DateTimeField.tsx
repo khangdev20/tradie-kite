@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Keyboard, Platform, View } from 'react-native'
+import { Keyboard, Platform, View, useWindowDimensions } from 'react-native'
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import { ListRow, useTheme } from '@tradiemate/ui-native'
 import { format } from 'date-fns'
@@ -16,6 +16,9 @@ interface DateTimeFieldProps {
 /** A "When" row that opens the system date and time picker. */
 export function DateTimeField({ label, value, onChange, mode = 'datetime' }: DateTimeFieldProps) {
   const { colors, scheme } = useTheme()
+  const { width, fontScale } = useWindowDimensions()
+  const stacked = width / fontScale < (mode === 'date' ? 380 : 440)
+  const display = mode === 'date' ? format(value, 'EEE d MMM yyyy') : formatWhen(value)
   const [open, setOpen] = useState(false)
 
   const pick = () => {
@@ -39,7 +42,10 @@ export function DateTimeField({ label, value, onChange, mode = 'datetime' }: Dat
     <View>
       <ListRow
         title={label}
-        value={mode === 'date' ? format(value, 'EEE d MMM yyyy') : formatWhen(value)}
+        accessibilityLabel={`${label}, ${display}`}
+        value={stacked ? undefined : display}
+        subtitle={stacked ? display : undefined}
+        subtitleTone="default"
         chevron
         accessibilityHint={mode === 'date' ? 'Opens date picker' : 'Opens date and time picker'}
         onPress={pick}

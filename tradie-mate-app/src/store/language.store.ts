@@ -1,11 +1,13 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import { getLocales } from 'react-native-localize'
-import { resolveInitialLocale, SupportedLocale } from '../i18n/locale'
+import { matchSupportedLocale, resolveInitialLocale, SupportedLocale } from '../i18n/locale'
 import { LanguageStorage } from '../services/languageStorage'
 import { i18n } from '../i18n'
 
 type LanguageStore = {
   language: SupportedLocale
+  followsSystem: boolean
+  syncDeviceLanguage: () => void
   setLanguage: (language: SupportedLocale) => void
   resetLanguage: () => void
 }
@@ -28,18 +30,26 @@ export function createLanguageStore(
 ): UseBoundStore<StoreApi<LanguageStore>> {
   const initialLanguage = changeService.language as SupportedLocale
 
-  return create<LanguageStore>((set) => ({
+  return create<LanguageStore>((set, get) => ({
+    followsSystem: matchSupportedLocale(persistence.getLanguage() ?? '') === null,
+    syncDeviceLanguage: () => {
+      if (!get().followsSystem) return
+      const language = resolveDeviceLanguage()
+      if (language === get().language) return
+      changeService.changeLanguage(language)
+      set({ language })
+    },
     language: initialLanguage,
     setLanguage: (language) => {
       persistence.setLanguage(language)
       changeService.changeLanguage(language)
-      set({ language })
+      set({ language, followsSystem: false })
     },
     resetLanguage: () => {
       const deviceLanguage = resolveDeviceLanguage()
       persistence.clearLanguage()
       changeService.changeLanguage(deviceLanguage)
-      set({ language: deviceLanguage })
+      set({ language: deviceLanguage, followsSystem: true })
     },
   }))
 }

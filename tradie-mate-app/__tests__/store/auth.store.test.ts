@@ -91,7 +91,9 @@ describe('auth store (ADR-0020)', () => {
     it('deletes the FCM token while the session is still valid', async () => {
       await signIn()
       await useAuthStore.getState().logout()
-      expect(mockDelete).toHaveBeenCalledWith('/devices/fcm-token', { data: { token: 'test-fcm-token-1234567890' } })
+      expect(mockDelete).toHaveBeenCalledWith('/devices/fcm-token', {
+        headers: { Authorization: 'Bearer tok' }, data: { token: 'test-fcm-token-1234567890' }, timeout: 3000,
+      })
       const deleteOrder = mockDelete.mock.invocationCallOrder[0]
       const logoutOrder = mockPost.mock.invocationCallOrder[mockPost.mock.calls.findIndex(([url]) => url === '/auth/logout')]
       expect(deleteOrder).toBeLessThan(logoutOrder)

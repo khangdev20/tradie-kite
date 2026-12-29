@@ -1,5 +1,6 @@
 import { MMKV } from 'react-native-mmkv'
 import * as Keychain from 'react-native-keychain'
+import { forgetSnapshots } from '../offline/storage'
 
 const authStorage = new MMKV({
   id: 'auth-tokens',
@@ -120,6 +121,7 @@ export const TokenStorage = {
 
   clearSession: (expectedToken?: string) => {
     if (expectedToken && activeCredential?.token !== expectedToken) return Promise.resolve()
+    if (activeCredential?.tradieId) forgetSnapshots(activeCredential.tradieId)
     activeCredential = null
     return serialize(async () => {
       if (expectedToken && activeCredential?.token && activeCredential.token !== expectedToken) return

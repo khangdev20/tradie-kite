@@ -1,4 +1,5 @@
 import React from 'react'
+import { useStackOptions } from './useStackOptions'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { OTPScreen } from '../../screens/auth/OTPScreen'
 import { TradeTypeScreen } from '../../screens/auth/TradeTypeScreen'
@@ -15,6 +16,7 @@ import { useAuthStore } from '../../store/auth.store'
 const Stack = createNativeStackNavigator()
 
 export function AuthNavigator() {
+  const screenOptions = useStackOptions()
   const { isAuthenticated, resumeStep } = useAuthStore()
 
   let initialRoute = 'Login'
@@ -27,7 +29,7 @@ export function AuthNavigator() {
 
   return (
     <Stack.Navigator
-      screenOptions={{ headerShown: false }}
+      screenOptions={screenOptions}
       initialRouteName={initialRoute}
     >
       <Stack.Screen name="Login" component={LoginScreen} />

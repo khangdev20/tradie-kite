@@ -13,7 +13,7 @@ export function useScreenRead<T>(
   fallback?: () => Promise<T | undefined>,
 ) {
   const { tradieId, profileContext } = useAuthStore()
-  const owner = JSON.stringify([tradieId, profileContext?.activeProfile?.id])
+  const owner = JSON.stringify([tradieId, profileContext?.activeProfile?.orgId, profileContext?.activeProfile?.id])
   const [snapshot, setSnapshot] = useState<Snapshot<T>>({ owner, loading: 'auto', failed: false })
   const headingRef = useRef<Text>(null)
   const generation = useRef<symbol | null>(null)

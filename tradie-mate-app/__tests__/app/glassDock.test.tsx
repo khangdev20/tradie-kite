@@ -1,5 +1,6 @@
 import React from 'react'
 import { UIManager } from 'react-native'
+import { i18n } from '../../src/i18n'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { ThemeProvider } from '@tradiemate/ui-native'
 
@@ -22,6 +23,10 @@ it('keeps native dock selection controlled by navigation, including re-taps and 
   const config = JSON.parse(dock.props.configuration)
   expect(config).toMatchObject({ dark: true, activeKey: 'Jobs-key' })
   expect(config.items.map((item: { label: string }) => item.label)).toEqual(routes.map(route => route.name))
+  act(() => { i18n.changeLanguage('zh-Hans') })
+  const translated = JSON.parse(dock.props.configuration)
+  expect(translated.activeKey).toBe('Jobs-key')
+  expect(translated.items.map((item: { label: string }) => item.label)).toEqual(['今天', '工作', '发票', '我的'])
   const select = (routeKey: string) => dock.props.onTabSelect({ nativeEvent: { routeKey } })
   select('missing')
   expect(navigation.emit).not.toHaveBeenCalled()
@@ -33,4 +38,5 @@ it('keeps native dock selection controlled by navigation, including re-taps and 
   select('Profile-key')
   expect(navigation.navigate).toHaveBeenCalledWith('Profile', undefined)
   act(() => tree.unmount())
+  i18n.changeLanguage('en-AU')
 })

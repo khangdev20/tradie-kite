@@ -8,18 +8,14 @@ function normalizeLanguageTag(locale: string): string {
   return locale.trim().replace('_', '-').toLowerCase()
 }
 
-function matchSupportedLocale(locale: string): SupportedLocale | null {
+export function matchSupportedLocale(locale: string): SupportedLocale | null {
   const normalized = normalizeLanguageTag(locale)
 
-  if (SUPPORTED_LOCALES.includes(normalized as SupportedLocale)) {
-    return normalized as SupportedLocale
-  }
-
-  if (normalized.startsWith('zh')) {
+  if (normalized === 'zh' || normalized.startsWith('zh-')) {
     return 'zh-Hans'
   }
 
-  if (normalized.startsWith('en')) {
+  if (normalized === 'en' || normalized.startsWith('en-')) {
     return 'en-AU'
   }
 

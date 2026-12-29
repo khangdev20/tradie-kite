@@ -35,14 +35,23 @@ export type TodayStackParamList = {
   Calendar: undefined
 }
 
+export type SignatureParams = {
+  invoiceId: string
+  amountCents: number
+  gstCents?: number
+  customerName?: string
+  jobTitle?: string
+  items?: { description: string; quantity?: number; amountCents: number }[]
+}
+
 export type JobsStackParamList = {
   JobList: undefined
   JobDetail: { jobId: string }
   NewJob: { customer?: { id?: string; name?: string; phone?: string; address?: string } } | undefined
   QuickJob: undefined
   Invoice: { jobId: string }
-  Signature: { invoiceId: string }
-  Payment: { invoiceId: string; amountCents: number }
+  Signature: SignatureParams
+  Payment: { invoiceId: string; amountCents: number; gstCents?: number }
   Knockoff: undefined
   Deadlines: undefined
 }
@@ -50,10 +59,12 @@ export type JobsStackParamList = {
 export type InvoicesStackParamList = {
   InvoiceList: undefined
   InvoiceDetail: { invoice: InvoiceSummary }
-  InvoiceBuilder: { jobId: string }
-  Signature: { invoiceId: string; amountCents: number }
-  Payment: { invoiceId: string; amountCents: number }
-  Quote: undefined
+  InvoiceBuilder: { jobId: string; draftFromNotes?: { profileId: string; hasNotes: boolean } }
+  AIInvoice: undefined
+  AIInvoiceSample: undefined
+  Signature: SignatureParams
+  Payment: { invoiceId: string; amountCents: number; gstCents?: number }
+  Quote: { quoteId: string; edit?: boolean } | { create: true; gstRegistered: boolean } | undefined
   SnapDocket: undefined
 }
 
@@ -79,6 +90,7 @@ export type ProfileStackParamList = {
   Invite: undefined
   Account: undefined
   Settings: undefined
+  SettingsInfo: { page: 'help' | 'terms' | 'privacy' | 'community' }
   Appearance: undefined
   PublicProfile: undefined
   Website: undefined

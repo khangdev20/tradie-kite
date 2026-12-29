@@ -1,7 +1,9 @@
-import React, { useEffect, useRef } from 'react'
-import { Animated, Easing, Modal, PanResponder, Pressable, ScrollView, View } from 'react-native'
+import { useAppTranslation } from '../../i18n'
+import React from 'react'
+import { Animated, Modal, useWindowDimensions, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AppText, Button, Icon, makeStyles, useReducedMotion, useTheme, type IconName } from '@tradiemate/ui-native'
+import { AppText, Button, Icon, makeStyles, useTheme, type IconName } from '@tradiemate/ui-native'
+import { useSheetMotion } from './useSheetMotion'
 
 export interface ActionSheetOption {
   label: string
@@ -30,60 +32,13 @@ interface ActionSheetProps {
  * swipe down and Android back.
  */
 export function ActionSheet({ scrollOptions = false, visible, title, subtitle, options, onClose }: ActionSheetProps) {
+  const { t } = useAppTranslation()
   const styles = useStyles()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
-  const reduced = useReducedMotion()
-  const close = useRef(onClose)
-  close.current = onClose
-
-  const enterY = useRef(new Animated.Value(0)).current
-  const dragY = useRef(new Animated.Value(0)).current
-  const translateY = useRef(Animated.add(enterY, dragY)).current
-
-  useEffect(() => {
-    dragY.setValue(0)
-    if (!visible) return
-    if (reduced) {
-      enterY.setValue(0)
-      return
-    }
-    enterY.setValue(48)
-    const anim = Animated.timing(enterY, {
-      toValue: 0,
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    })
-    anim.start()
-    return () => {
-      anim.stop()
-    }
-  }, [visible, reduced, enterY, dragY])
-
-  const swipe = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 10,
-      onPanResponderMove: (_, g) => {
-        if (g.dy > 0) dragY.setValue(g.dy)
-      },
-      onPanResponderRelease: (_, g) => {
-        if (g.dy > 60) {
-          close.current()
-        } else {
-          Animated.timing(dragY, {
-            toValue: 0,
-            duration: 150,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }).start()
-        }
-      },
-      onPanResponderTerminate: () => {
-        dragY.setValue(0)
-      },
-    }),
-  ).current
+  const { translateY, panHandlers, animationType } = useSheetMotion(visible, onClose)
+  const { fontScale, height } = useWindowDimensions()
+  const scrollable = scrollOptions || fontScale > 1.2 || height < 550
 
   const hasDescriptions = options.some((o) => !!o.description)
 
@@ -127,27 +82,34 @@ export function ActionSheet({ scrollOptions = false, visible, title, subtitle, o
           key={option.label}
           label={option.label}
           size="lg"
+          wrapLabel
           variant={i === 0 ? 'primary' : 'secondary'}
           onPress={option.onPress}
         />
       ))
   return (
-    <Modal visible={visible} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
-      <View style={[styles.root, scrollOptions && { paddingTop: insets.top }]}>
+    <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType={animationType} onRequestClose={onClose}>
+      <View style={[styles.root, scrollable && { paddingTop: insets.top }]}>
         {/* Cancel is the spoken way out, so the backdrop stays out of the reading order. */}
-        <Pressable style={styles.backdrop} onPress={onClose} accessible={false} />
+        <Pressable
+          accessible={false}
+          focusable={false}
+          importantForAccessibility="no-hide-descendants"
+          style={styles.backdrop}
+          onPress={onClose}
+        />
         <Animated.View
-          {...(scrollOptions ? {} : swipe.panHandlers)}
+          {...(scrollable ? {} : panHandlers)}
           onAccessibilityEscape={onClose}
           accessibilityViewIsModal
           style={[
             styles.sheet,
-            scrollOptions && styles.scrollSheet,
+            scrollable && styles.scrollSheet,
             { paddingBottom: Math.max(insets.bottom, 16) + 8, transform: [{ translateY }] },
           ]}
         >
-          <View style={styles.grabber} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-          <View style={styles.header} {...(scrollOptions ? swipe.panHandlers : {})}>
+          <View collapsable={false} style={styles.header} {...(scrollable ? panHandlers : {})}>
+            <View style={styles.grabber} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             <AppText variant="navTitle" accessibilityRole="header" align="center">
               {title}
             </AppText>
@@ -158,14 +120,14 @@ export function ActionSheet({ scrollOptions = false, visible, title, subtitle, o
             ) : null}
           </View>
 
-          {scrollOptions ? (
+          {scrollable ? (
             <ScrollView style={styles.options} contentContainerStyle={styles.optionList}>
               {choices}
             </ScrollView>
           ) : (
             choices
           )}
-          <Button label="Cancel" size="md" variant="text" onPress={onClose} style={styles.cancel} />
+          <Button label={t('auth.cancel')} size="md" variant="text" onPress={onClose} style={styles.cancel} />
         </Animated.View>
       </View>
     </Modal>
@@ -183,6 +145,8 @@ const useStyles = makeStyles((t) => ({
     marginBottom: t.space.xs,
   },
   header: {
+    minHeight: 48,
+    justifyContent: 'center',
     gap: 4,
     marginBottom: t.space.xs,
   },

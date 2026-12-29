@@ -1,10 +1,12 @@
+import { useAppTranslation } from '../../i18n'
 import React, { useRef, useState } from 'react'
-import { AccessibilityInfo, Keyboard, Modal, Platform, Pressable, ScrollView, View } from 'react-native'
+import { AccessibilityInfo, Animated, Keyboard, Modal, Platform, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import DateTimePicker from '@react-native-community/datetimepicker'
 import Svg, { Path } from 'react-native-svg'
 import { format, startOfDay } from 'date-fns'
-import { AppText, Button, Icon, makeStyles, useReducedMotion, useTheme } from '@tradiemate/ui-native'
+import { AppText, Button, Icon, makeStyles, useTheme } from '@tradiemate/ui-native'
+import { useSheetMotion } from './useSheetMotion'
 import type { Heading, Selection } from './activity'
 
 export function GroupHeading({ item }: { item: Heading }) {
@@ -76,8 +78,9 @@ export function ActivityFilters({
   onClear,
 }: Props) {
   const s = useStyles()
+  const { t, language, isChinese: chinese } = useAppTranslation()
   const { colors, scheme } = useTheme()
-  const reduced = useReducedMotion()
+  const shortDate = chinese ? 'yyyy/M/d' : 'dd/MM/yy'
   const insets = useSafeAreaInsets()
   const [panel, setPanel] = useState<number | null>(null)
   const [draft, setDraft] = useState(selection)
@@ -102,6 +105,7 @@ export function ActivityFilters({
       }
     })
   }
+  const { panHandlers, translateY, animationType } = useSheetMotion(panel !== null, close)
   const changed =
     !!searching ||
     selection.period.kind !== 'all' ||
@@ -113,8 +117,8 @@ export function ActivityFilters({
     period.kind === 'all'
       ? dateLabel
       : period.kind === 'week'
-      ? 'This week'
-      : format(period.from, 'dd/MM/yy') + ' – ' + format(period.to, 'dd/MM/yy')
+      ? t('filters.week')
+      : format(period.from, shortDate) + ' – ' + format(period.to, shortDate)
   React.useEffect(() => {
     const frame = requestAnimationFrame(() => {
       if (period.kind === 'all') chipStrip.current?.scrollTo({ x: 0, animated: false })
@@ -133,7 +137,7 @@ export function ActivityFilters({
       accessibilityRole="button"
       accessibilityLabel={title === value ? title : title + ', ' + value}
       accessibilityState={{ selected }}
-      style={s.target}
+      style={({ pressed }) => [s.target, pressed && s.pressed]}
       onPress={() => open(index)}
     >
       <View style={[s.pill, selected && s.active]}>
@@ -152,9 +156,10 @@ export function ActivityFilters({
       <Pressable
         key={label}
         accessibilityRole="radio"
+        accessibilityLabel={label}
         accessibilityState={{ checked: selected }}
         onPress={choose}
-        style={[s.option, selected && s.selected]}
+        style={({ pressed }) => [s.option, selected && s.selected, pressed && s.pressed]}
       >
         <AppText variant="body" style={s.flex}>
           {label}
@@ -170,8 +175,8 @@ export function ActivityFilters({
           triggers.current[0] = v
         }}
         accessibilityRole="button"
-        accessibilityLabel="All filters"
-        style={s.all}
+        accessibilityLabel={t('filters.all')}
+        style={({ pressed }) => [s.all, pressed && s.pressed]}
         onPress={() => open(-1)}
       >
         <Svg width={22} height={22} viewBox="0 0 24 24">
@@ -195,30 +200,36 @@ export function ActivityFilters({
         )}
         {dateLabel && chip(dateIndex, dateLabel, dateName!, period.kind !== 'all')}
         {changed && (
-          <Pressable accessibilityRole="button" onPress={onClear} style={s.target}>
+          <Pressable accessibilityRole="button" onPress={onClear} style={({ pressed }) => [s.target, pressed && s.pressed]}>
             <AppText variant="label" weight="600" tone="accent">
-              Clear all
+              {t('filters.clear')}
             </AppText>
           </Pressable>
         )}
       </ScrollView>
       {panel !== null && (
-        <Modal transparent visible animationType={reduced ? 'none' : 'slide'} onRequestClose={close}>
+        <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType={animationType} onRequestClose={close}>
           <View style={[s.overlay, { paddingTop: insets.top + 12 }]}>
-            <Pressable accessible={false} style={s.flex} onPress={close} />
-            <View
-              style={[s.sheet, { paddingBottom: insets.bottom + 12 }]}
+            <Pressable
+              accessible={false}
+              focusable={false}
+              importantForAccessibility="no-hide-descendants"
+              style={s.flex}
+              onPress={close}
+            />
+            <Animated.View
+              style={[s.sheet, { paddingBottom: insets.bottom + 12, transform: [{ translateY }] }]}
               accessibilityViewIsModal
               onAccessibilityEscape={close}
             >
-              <View style={s.top}>
+              <View collapsable={false} style={s.top} {...panHandlers}>
                 <AppText variant="subtitle" accessibilityRole="header">
-                  Filters
+                  {t('filters.title')}
                 </AppText>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Close filters"
-                  style={s.all}
+                  accessibilityLabel={t('filters.close')}
+                  style={({ pressed }) => [s.all, pressed && s.pressed]}
                   onPress={close}
                 >
                   <Icon name="close" />
@@ -252,13 +263,13 @@ export function ActivityFilters({
                     <AppText variant="label" tone="muted" accessibilityRole="header">
                       {dateTitle}
                     </AppText>
-                    {option('All dates', draft.period.kind === 'all', () =>
+                    {option(t('filters.dates'), draft.period.kind === 'all', () =>
                       setDraft({ ...draft, period: { kind: 'all' } }),
                     )}
-                    {option('This week', draft.period.kind === 'week', () =>
+                    {option(t('filters.week'), draft.period.kind === 'week', () =>
                       setDraft({ ...draft, period: { kind: 'week' } }),
                     )}
-                    {option('Custom range', draft.period.kind === 'custom', () => {
+                    {option(t('filters.custom'), draft.period.kind === 'custom', () => {
                       const today = new Date()
                       if (draft.period.kind !== 'custom')
                         setDraft({
@@ -273,14 +284,14 @@ export function ActivityFilters({
                           <Pressable
                             key={k}
                             accessibilityRole="button"
-                            style={[s.option, s.dateRow]}
+                            style={({ pressed }) => [s.option, s.dateRow, pressed && s.pressed]}
                             onPress={() => setPicker(k)}
                           >
                             <AppText variant="body" tone="muted">
-                              {k === 'from' ? 'From' : 'To'}
+                              {k === 'from' ? t('filters.from') : t('filters.to')}
                             </AppText>
                             <AppText variant="body" tabular weight="500" style={s.dateValue}>
-                              {draft.period.kind === 'custom' && format(draft.period[k], 'd MMM yyyy')}
+                              {draft.period.kind === 'custom' && format(draft.period[k], chinese ? 'yyyy年M月d日' : 'd MMM yyyy')}
                             </AppText>
                           </Pressable>
                         ))}
@@ -291,6 +302,7 @@ export function ActivityFilters({
                             value={draft.period[picker]}
                             mode="date"
                             display={Platform.OS === 'ios' ? 'inline' : 'default'}
+                            locale={Platform.OS === 'ios' ? language : undefined}
                             themeVariant={scheme}
                             onDismiss={() => setPicker(null)}
                             onValueChange={(_, date) => {
@@ -305,7 +317,7 @@ export function ActivityFilters({
                         )}
                         {invalid && (
                           <AppText variant="label" tone="danger">
-                            End date must be on or after start date.
+                            {t('filters.invalid')}
                           </AppText>
                         )}
                       </>
@@ -315,7 +327,7 @@ export function ActivityFilters({
               </ScrollView>
               <View style={s.actions}>
                 <Pressable
-                  style={s.target}
+                  style={({ pressed }) => [s.target, pressed && s.pressed]}
                   accessibilityRole="button"
                   onPress={() => {
                     onClear()
@@ -323,12 +335,13 @@ export function ActivityFilters({
                   }}
                 >
                   <AppText variant="label" weight="600">
-                    Clear all
+                    {t('filters.clear')}
                   </AppText>
                 </Pressable>
                 <View style={s.flex}>
                   <Button
-                    label="Apply"
+                    label={t('filters.apply')}
+                    wrapLabel
                     disabled={invalid}
                     onPress={() => {
                       onApply(draft)
@@ -337,7 +350,7 @@ export function ActivityFilters({
                   />
                 </View>
               </View>
-            </View>
+            </Animated.View>
           </View>
         </Modal>
       )}
@@ -372,6 +385,7 @@ const useStyles = makeStyles(t => ({
     justifyContent: 'center',
   },
   chips: { gap: 8, alignItems: 'center', paddingRight: 8 },
+  pressed: { opacity: 0.65 },
   target: { minHeight: 48, minWidth: 48, justifyContent: 'center' },
   pill: {
     minHeight: 36,

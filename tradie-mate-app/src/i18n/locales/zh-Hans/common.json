@@ -1,4 +1,11 @@
 {
+  "appName": "TradieKite",
+  "language": {
+    "title": "语言",
+    "english": "英语（澳大利亚）",
+    "chineseSimplified": "简体中文",
+    "systemDefault": "跟随系统"
+  },
   "auth": {
     "phoneLabel": "手机号码",
     "phoneAccessibleLabel": "澳大利亚手机号码，国家代码加六十一",
@@ -32,7 +39,7 @@
     "syncFirst": "立即同步",
     "signOutDiscard": "丢弃并退出登录",
     "cancel": "取消",
-    "syncFailed": "部分工作尚未同步。联网后可以重试。",
+    "syncFailed": "部分工作尚未同步。请重新联网，切换到保存该工作的企业后重试。",
     "tagline": "报价、干活、收款。",
     "signInWith": "登录方式",
     "tabMobile": "手机",
@@ -75,7 +82,8 @@
     "setupHeading": "我们来帮你设置",
     "setupDescription": "你的姓名会显示在报价单和发票上。",
     "nameLabel": "你的姓名",
-    "namePlaceholder": "例如：张伟",
+    "namePlaceholder": "张伟",
+    "registerEmailExample": "dave@trade.com.au",
     "nameInvalid": "请输入姓名。",
     "mobileHeading": "你的手机",
     "mobileDescription": "我们会发送验证码来确认是你本人，客户也可以拨打这个号码。",

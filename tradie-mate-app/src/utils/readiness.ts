@@ -5,6 +5,7 @@ export interface ReadinessItem {
   name: string
   detail: string
   status: string
+  warning?: { key: 'review' | 'days' | 'soon' | 'rejected' | 'checkStatus'; count?: number }
   state: ReadinessState
   route?: 'Documents' | 'PayoutSetup'
 }
@@ -93,6 +94,7 @@ export function buildReadinessChecklist(
       name: 'ABN',
       detail: tradie.business_name || 'Manual check in progress',
       status: 'In review',
+      warning: { key: 'review' },
       state: 'warning',
     })
   } else {
@@ -168,6 +170,9 @@ export function buildReadinessChecklist(
         key: `doc-${docType}`,
         name: label,
         detail: expiryText ? `Expires ${expiryText}` : 'Expiring soon',
+        warning: computedDaysUntilExpiry !== null
+          ? { key: 'days', count: Math.max(1, computedDaysUntilExpiry) }
+          : { key: 'soon' },
         status: computedDaysUntilExpiry !== null ? `${Math.max(1, computedDaysUntilExpiry)} days left` : 'Expiring soon',
         state: 'warning',
         route: 'Documents',
@@ -181,6 +186,7 @@ export function buildReadinessChecklist(
         name: label,
         detail: expiryText ? `To ${expiryText}` : 'Submitted for check',
         status: 'In review',
+        warning: { key: 'review' },
         state: 'warning',
         route: 'Documents',
       })
@@ -193,6 +199,7 @@ export function buildReadinessChecklist(
         key: `doc-${docType}`,
         name: label,
         detail: status === 'REJECTED' ? 'Review and resubmit this document' : 'Check document status',
+        warning: { key: status === 'REJECTED' ? 'rejected' : 'checkStatus' },
         status: status === 'REJECTED' ? 'Rejected' : 'Check status',
         state: 'warning',
         route: 'Documents',

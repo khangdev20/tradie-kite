@@ -16,15 +16,18 @@ export function formatWhen(date: Date, now: Date = new Date()): string {
 }
 
 /** "45 min", "1 hr", "1 hr 30 min". */
-export function formatDuration(minutes: number): string {
+export function formatDuration(minutes: number, language = 'en-AU'): string {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
+  if (language === 'zh-Hans') {
+    return [hours ? `${hours}小时` : '', rest ? `${rest}分钟` : ''].join('')
+  }
   return [hours ? `${hours} hr` : '', rest ? `${rest} min` : ''].filter(Boolean).join(' ')
 }
 
-/** 12-hour clock used across the app, as on the boards: "8:00 AM". */
-export function formatClock(date: Date): string {
-  return format(date, 'h:mm a')
+/** Use the local clock format without changing the scheduled instant. */
+export function formatClock(date: Date, language = 'en-AU'): string {
+  return format(date, language === 'zh-Hans' ? 'HH:mm' : 'h:mm a')
 }
 
 /** Next Up card: "4:30 PM" today, "Tomorrow 9:00 AM", "Fri 18 Dec 9:00 AM" later. */
@@ -78,8 +81,9 @@ export function applyTimeKeepingDay(current: Date, hours: number, minutes: numbe
 }
 
 /** "Ends 10:00 AM · 1 hr" for schedule preview rows. */
-export function formatJobWindow(start: Date, durationMin: number): string {
+export function formatJobWindow(start: Date, durationMin: number, language = 'en-AU'): string {
   const safeMin = Number.isFinite(durationMin) && durationMin > 0 ? durationMin : 60
   const end = addMinutes(start, safeMin)
+  if (language === 'zh-Hans') return `${formatClock(end, language)} 结束 · ${formatDuration(safeMin, language)}`
   return `Ends ${formatClock(end)} · ${formatDuration(safeMin)}`
 }

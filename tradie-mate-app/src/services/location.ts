@@ -45,15 +45,16 @@ export async function requestForegroundLocationPermission() {
     return true
   }
 
-  Geolocation.requestAuthorization()
+  // On iOS getCurrentPosition/watchPosition request permission natively and
+  // deliver denials to our error callbacks. A second request logs a RedBox.
   return true
 }
 
-export async function getCurrentPosition(): Promise<LatLng & { accuracy: number }> {
+export async function getCurrentPosition(jobId?: string): Promise<LatLng & { accuracy: number }> {
   const granted = await requestForegroundLocationPermission()
   if (!granted) {
     await api.post('/maps/location-event', {
-      eventType: 'PERMISSION_DENIED',
+      jobId, eventType: 'PERMISSION_DENIED',
       metadata: { scope: 'foreground' },
     }).catch(() => undefined)
     throw new Error('Location permission denied')
@@ -68,9 +69,9 @@ export async function getCurrentPosition(): Promise<LatLng & { accuracy: number 
           accuracy: position.coords.accuracy,
         })
       },
-      async (error) => {
-        await api.post('/maps/location-event', {
-          eventType: 'STALE_LOCATION',
+      (error) => {
+        api.post('/maps/location-event', {
+          jobId, eventType: error.code === 1 ? 'PERMISSION_DENIED' : 'STALE_LOCATION',
           metadata: { message: error.message },
         }).catch(() => undefined)
         reject(error)
@@ -182,7 +183,7 @@ export async function startTracking(jobId: string) {
     (error) => {
       api.post('/maps/location-event', {
         jobId,
-        eventType: 'STALE_LOCATION',
+        eventType: error.code === 1 ? 'PERMISSION_DENIED' : 'STALE_LOCATION',
         metadata: { code: error.code, message: error.message },
       }).catch(() => undefined)
     },

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { documentHeaders } from '../services/documentConsent'
 import { TokenStorage, type ProfileContext } from '../services/tokenStorage'
 import api, { ApiError } from '../services/apiService'
 import { i18n } from '../i18n'
@@ -51,8 +52,9 @@ interface AuthState {
   onboardingStatus: string | null
   resumeStep: string | null
   onboardingBlockers: string[]
+  onboardingStatusFailed: boolean
   requiredDocuments: string[]
-  uploadedDocuments: Array<{ doc_type: string; status: string; expires_at?: string }>
+  uploadedDocuments: Array<{ doc_type: string; status: string; expires_at?: string; rejection_reason?: string }>
 
   // Actions
   sendOtp: (phone: string) => Promise<void>
@@ -72,7 +74,7 @@ interface AuthState {
 
   register: (data: RegisterData) => Promise<void>
   submitOnboardingProfile: (data: any) => Promise<void>
-  uploadOnboardingDocument: (docType: string, file: any) => Promise<void>
+  uploadOnboardingDocument: (docType: string, file: any) => Promise<boolean>
   fetchOnboardingStatus: () => Promise<void>
   restoreSession: () => Promise<void>
   refreshProfileContext: (notice?: ProfileNotice) => Promise<void>
@@ -90,7 +92,10 @@ const unwrapApiData = <T = any>(response: any): T => {
   return response as T
 }
 
-const normalisePhone = (phone: string) => (phone.startsWith('0') ? '+61' + phone.slice(1) : phone)
+const normalisePhone = (value: string) => {
+  const phone = value.replace(/[\s()-]/g, '')
+  return phone.startsWith('0') ? '+61' + phone.slice(1) : phone
+}
 
 /** OTP routes are public, so the interceptor adds no token. Attach mode sends the session on purpose. */
 function attachHeaders(): { headers: { Authorization: string } } | undefined {
@@ -112,11 +117,13 @@ const signedOutState = {
   onboardingStatus: null,
   resumeStep: null,
   onboardingBlockers: [],
+  onboardingStatusFailed: false,
   requiredDocuments: [],
   uploadedDocuments: [],
 }
 
 export const useAuthStore = create<AuthState>((set, get) => {
+  let statusRequest = 0
   let inFlight: { token: string; notice?: ProfileNotice; request: Promise<void> } | undefined
 
   async function acceptSignIn(result: SignInResponse, provider: AuthProvider) {
@@ -329,7 +336,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
             accepted_at: new Date().toISOString(),
           }
         }
-        const result = unwrapApiData(await api.post('/onboarding/profile', payload))
+        const result = unwrapApiData(await api.post('/onboarding/profile', { ...payload, phone: normalisePhone(payload.phone) }))
 
         const token = TokenStorage.getAccessToken()
         if (result.tradie_id && token && get().tradieId !== result.tradie_id) {
@@ -350,13 +357,16 @@ export const useAuthStore = create<AuthState>((set, get) => {
       set({ isLoading: true, error: null })
       try {
         const mimeType = file.type || 'image/jpeg'
+        const profileId = get().profileContext?.activeProfile.id
+        const headers = await documentHeaders(profileId, docType, mimeType, file.size)
+        if (!headers || profileId !== get().profileContext?.activeProfile.id) return false
 
         // Step 1: request a presigned URL from the API (creates a PENDING record).
         const presign = unwrapApiData(await api.post('/documents/presign', {
           documentType: docType,
           mimeType,
           fileSize: file.size,
-        }) as any)
+        }, { headers }) as any)
 
         // Step 2: PUT the file directly to R2, bypassing the API and omitting the Authorization header.
         const blob = await (await fetch(file.uri)).blob()
@@ -369,10 +379,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
           throw new Error(`Upload to storage failed (${putRes.status})`)
         }
 
-        // Step 3: notify the API to confirm the upload and trigger OCR.
-        await api.post(`/documents/${presign.documentId}/complete`, {})
-
+        // Step 3: confirm this upload for manual review, including the one-time scan choice.
+        await api.post(`/documents/${presign.documentId}/complete`, {}, { headers })
         await get().fetchOnboardingStatus()
+        return true
       } catch (err: any) {
         set({ error: err.message })
         throw err
@@ -384,9 +394,11 @@ export const useAuthStore = create<AuthState>((set, get) => {
     fetchOnboardingStatus: async () => {
       const token = TokenStorage.getAccessToken()
       if (!token) return
+      const request = ++statusRequest
+      const current = () => request === statusRequest && TokenStorage.getAccessToken() === token
       try {
         const result = unwrapApiData(await api.get('/onboarding/status'))
-        if (TokenStorage.getAccessToken() !== token) return
+        if (!current()) return
         const status = {
           isOnboarded: result.can_access_app,
           onboardingStatus: result.onboarding_status,
@@ -397,11 +409,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
         set({
           ...status,
           onboardingBlockers: result.blockers || [],
+          onboardingStatusFailed: false,
           requiredDocuments: result.required_documents || [],
           uploadedDocuments: result.documents || [],
         })
       } catch {
         // Retain the last known onboarding state when offline.
+        if (current()) set({ onboardingStatusFailed: true })
       }
     },
 

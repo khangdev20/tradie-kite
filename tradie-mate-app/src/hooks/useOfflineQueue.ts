@@ -1,16 +1,35 @@
+import { useMemo } from 'react'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import { MMKV } from 'react-native-mmkv'
+import { offlineStorage as storage } from '../offline/storage'
+import { localId } from '../offline/snapshots'
+import { clearPhotos, stagePhoto, replayJobPhoto } from '../offline/jobPhotos'
+import { replayExpense } from '../offline/replayExpense'
 import api, { ApiError } from '../services/apiService'
 import { TokenStorage } from '../services/tokenStorage'
 import { useAuthStore } from '../store/auth.store'
 
-const storage = new MMKV({
-  id: 'offline-sync-queue',
-  encryptionKey: 'tradiemate-offline-key-secure' // Encrypted MMKV key usage
-})
-
 const MAX_RETRIES = 5
+type SyncResponse = { success: boolean; data: {
+  results: { status: string; action?: string; serverId?: string; error?: string }[]
+} }
+
+// Leave space for the envelope and UTF-8 expansion under Core's 1 MiB limit.
+// A signature may be much larger than a note. Preserve dependency order.
+function syncBatches(items: QueueItem[]) {
+  const batches: QueueItem[][] = []
+  let size = 0
+  for (const item of items) {
+    const length = JSON.stringify(item).length
+    if (!batches.length || size + length > 240_000) {
+      batches.push([])
+      size = 0
+    }
+    batches[batches.length - 1].push(item)
+    size += length
+  }
+  return batches
+}
 
 // Custom storage wrapper for Zustand
 const zustandStorage = {
@@ -32,7 +51,7 @@ export interface QueueItem {
   tradieId?: string
   orgId?: string
   profileId?: string
-  action: 'UPDATE_STATUS' | 'CREATE_INVOICE' | 'CREATE_JOB' | 'PAY_INVOICE' | 'RECORD_CASH_PAYMENT' | 'SAVE_SIGNATURE'
+  action: 'UPDATE_STATUS' | 'UPDATE_NOTES' | 'ADD_JOB_PHOTO' | 'CREATE_INVOICE' | 'CREATE_JOB' | 'CREATE_EXPENSE' | 'PAY_INVOICE' | 'RECORD_CASH_PAYMENT' | 'SAVE_SIGNATURE'
   payload: any
   timestamp: string
   retryCount?: number
@@ -40,6 +59,7 @@ export interface QueueItem {
 
 interface OfflineQueueState {
   queue: QueueItem[]
+  aliases: Record<string, string>
   addToQueue: (action: QueueItem['action'], payload: any) => boolean
   removeFromQueue: (id: string) => void
   clearQueue: () => void
@@ -48,18 +68,38 @@ interface OfflineQueueState {
 }
 
 type SyncResult = { success: boolean; syncedCount: number }
-let activeSync: { token: string; result: Promise<SyncResult> } | undefined
+// Transient, shared with the sync screen. A restart must never restore a busy flag.
+const useSyncActivity = create<{ scope: string | null }>(() => ({ scope: null }))
+let activeSync: { token: string; scope: string; result: Promise<SyncResult> } | undefined
+
+function aliasKey(accountId: string, orgId: string, profileId: string, id: string) {
+  return `${accountId}:${orgId}:${profileId}:${id}`
+}
+
+function remap(payload: any, resolve: (id: string) => string) {
+  return {
+    ...payload,
+    ...(payload.jobId && { jobId: resolve(payload.jobId) }),
+    ...(payload.invoiceId && { invoiceId: resolve(payload.invoiceId) }),
+  }
+}
 
 export const useOfflineQueueStore = create<OfflineQueueState>()(
   persist(
     (set, get) => ({
       queue: [],
+      aliases: {},
 
       addToQueue: (action, payload) => {
         const accountId = TokenStorage.getTradieId()
         const context = useAuthStore.getState().profileContext
         if (!accountId || context?.account.id !== accountId) return false
         const { id: profileId, orgId } = context.activeProfile
+        payload = remap(payload, id => get().aliases[aliasKey(accountId, orgId, profileId, id)] ?? id)
+        if (action === 'CREATE_JOB' && !payload.id) payload.id = localId('job')
+        if (action === 'CREATE_INVOICE' && get().queue.some(item =>
+          item.action === action && item.tradieId === accountId && item.orgId === orgId &&
+          item.profileId === profileId && item.payload.jobId === payload.jobId)) return false
         const newItem: QueueItem = {
           id: Math.random().toString(36).substring(2, 15),
           tradieId: accountId,
@@ -70,92 +110,155 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
           payload,
           timestamp: new Date().toISOString(),
         }
-        set((state) => ({ queue: [...state.queue, newItem] }))
+        if (action === 'ADD_JOB_PHOTO') {
+          newItem.payload = { jobId: payload.jobId }
+          stagePhoto(newItem, payload.dataUrl)
+        }
+        // Offline notes are last-write-wins. A new ID also protects an edit made during a sync.
+        set((state) => ({ queue: [...state.queue.filter(item => action !== 'UPDATE_NOTES' ||
+          item.action !== action || item.tradieId !== accountId || item.orgId !== orgId ||
+          item.profileId !== profileId || item.payload.jobId !== payload.jobId), newItem] }))
         return true
       },
 
       removeFromQueue: (id) => {
+        const removed = get().queue.filter(item => item.id === id)
         set((state) => ({ queue: state.queue.filter((item) => item.id !== id) }))
+        clearPhotos(removed)
       },
 
       clearQueue: () => {
-        set({ queue: [] })
+        const removed = get().queue
+        set({ queue: [], aliases: {} })
+        clearPhotos(removed)
       },
 
       clearAccountQueue: (tradieId) => {
-        set((state) => ({ queue: state.queue.filter((item) => item.tradieId !== tradieId) }))
+        const removed = get().queue.filter(item => item.tradieId === tradieId)
+        set((state) => ({
+          queue: state.queue.filter((item) => item.tradieId !== tradieId),
+          aliases: Object.fromEntries(Object.entries(state.aliases).filter(([key]) => !key.startsWith(tradieId + ':'))),
+        }))
+        clearPhotos(removed)
       },
 
       syncQueue: async (retryPaused = false) => {
         const tradieId = TokenStorage.getTradieId()
         const token = TokenStorage.getAccessToken()
         if (!tradieId || !token) return { success: false, syncedCount: 0 }
-        if (activeSync?.token === token) return activeSync.result
 
         if (!get().queue.some(item => item.tradieId === tradieId)) return { success: true, syncedCount: 0 }
+        const auth = useAuthStore.getState()
+        if (retryPaused && !auth.profileContextCurrent && auth.profileNotice !== 'writePaused') {
+          await auth.refreshProfileContext()
+        }
         const { profileContext, profileContextCurrent, profileNotice } = useAuthStore.getState()
-        if (profileContext?.account.id !== tradieId || !profileContextCurrent || profileNotice === 'writePaused') {
+        if (TokenStorage.getAccessToken() !== token || profileContext?.account.id !== tradieId ||
+            auth.profileContext?.activeProfile.id !== profileContext.activeProfile.id ||
+            !profileContextCurrent || profileNotice === 'writePaused') {
           return { success: false, syncedCount: 0 }
         }
 
         const { id: profileId, orgId } = profileContext.activeProfile
-        const queue = get().queue.filter((item) => item.tradieId === tradieId &&
-          item.orgId === orgId && item.profileId === profileId && (retryPaused || (item.retryCount ?? 0) < MAX_RETRIES))
-        if (queue.length === 0) return { success: true, syncedCount: 0 }
-
-        const incrementRetries = (failedIds: Set<string>) => {
-          set((state) => ({
-            queue: state.queue.map((item) => failedIds.has(item.id)
-              ? { ...item, retryCount: Math.min(MAX_RETRIES, (item.retryCount ?? 0) + 1) }
-              : item),
-          }))
+        const scope = aliasKey(tradieId, orgId, profileId, '')
+        if (activeSync?.token === token && activeSync.scope === scope) return activeSync.result
+        const belongs = (item: QueueItem) => item.tradieId === tradieId && item.orgId === orgId && item.profileId === profileId
+        const current = () => {
+          const state = useAuthStore.getState()
+          return TokenStorage.getAccessToken() === token && state.profileContextCurrent && state.profileNotice !== 'writePaused' &&
+            state.profileContext?.account.id === tradieId && state.profileContext.activeProfile.id === profileId &&
+            state.profileContext.activeProfile.orgId === orgId
         }
+        const queue = get().queue.filter(item => belongs(item) && (retryPaused || (item.retryCount ?? 0) < MAX_RETRIES))
+        if (queue.length === 0) return { success: !get().queue.some(belongs), syncedCount: 0 }
 
         const result = (async () => {
-          try {
-            const response = (await api.post('/sync', {
-              orgId,
-              profileId,
-              queue: queue.map((item) => ({
-                action: item.action,
-                payload: {
-                  ...item.payload,
-                  timestamp: item.payload?.timestamp ?? item.timestamp,
-                  localOperationId: item.id,
-                },
-                idempotencyKey: item.idempotencyKey,
-              })),
-            }, { headers: { Authorization: `Bearer ${token}`, 'X-Expected-Profile-Id': profileId } })) as any
-
-            if (!response?.success) return { success: false, syncedCount: 0 }
-            const results = response.data?.results ?? []
-            const failedIds = new Set<string>()
-            let syncedCount = 0
-            queue.forEach((item, index) => {
-              const status = results[index]?.status
-              if (status === 'SUCCESS' || status === 'SKIPPED') {
-                get().removeFromQueue(item.id)
-                syncedCount++
-              } else {
-                failedIds.add(item.id)
-              }
-            })
-            if (failedIds.size > 0) incrementRetries(failedIds)
-            return { success: failedIds.size === 0, syncedCount }
-          } catch (error) {
-            if (error instanceof ApiError && error.status &&
-                error.status >= 400 && error.status < 500 &&
-                ![401, 403, 408, 429].includes(error.status) && error.code !== 'PROFILE_ENDED') {
-              incrementRetries(new Set(queue.map((item) => item.id)))
+          const separate = (item: QueueItem) => item.action === 'CREATE_EXPENSE' || item.action === 'ADD_JOB_PHOTO'
+          const headers = { Authorization: `Bearer ${token}`, 'X-Expected-Profile-Id': profileId }
+          const succeeded = new Set<string>()
+          const failed = new Set<string>()
+          const ids: Record<string, string> = {}
+          const key = (id: string) => aliasKey(tradieId, orgId, profileId, id)
+          const resolve = (id: string) => ids[key(id)] ?? id
+          const permanent = (error: unknown) => error instanceof ApiError && !!error.status &&
+            error.status >= 400 && error.status < 500 &&
+            ![401, 403, 408, 429].includes(error.status) && error.code !== 'PROFILE_ENDED'
+          for (const batch of syncBatches(queue.filter(item => !separate(item)))) {
+            if (!current()) break
+            let response
+            try {
+              response = await api.post<unknown, SyncResponse>('/sync', {
+                orgId,
+                profileId,
+                queue: batch.map((item) => ({
+                  action: item.action,
+                  payload: {
+                    ...remap(item.payload, resolve),
+                    timestamp: item.payload?.timestamp ?? item.timestamp,
+                    localOperationId: item.id,
+                  },
+                  idempotencyKey: item.idempotencyKey,
+                })),
+              }, { headers })
+            } catch (error) {
+              if (permanent(error)) batch.forEach(item => failed.add(item.id))
+              break
             }
-            return { success: false, syncedCount: 0 }
+            if (!response?.success || response.data?.results?.length !== batch.length) break
+            batch.forEach((item, index) => {
+              const row = response.data?.results?.[index]
+              if (row?.action && row.action !== item.action) return
+              if (row?.status !== 'SUCCESS' && !(row?.status === 'SKIPPED' && row.error === 'Already processed')) {
+                failed.add(item.id)
+                return
+              }
+              const temporary = item.action === 'CREATE_JOB' ? item.payload.id :
+                item.action === 'CREATE_INVOICE' ? item.payload.invoiceId : undefined
+              if (typeof temporary === 'string' && temporary.startsWith('local-') && !row.serverId) return
+              if (temporary && row.serverId) ids[key(temporary)] = row.serverId
+              succeeded.add(item.id)
+            })
           }
+          for (const item of queue.filter(separate)) {
+            if (!current()) break
+            try {
+              const payload = remap(item.payload, resolve)
+              if (payload.jobId?.startsWith('local-job-')) continue
+              const options = { ...headers, 'Idempotency-Key': item.idempotencyKey }
+              if (item.action === 'ADD_JOB_PHOTO') await replayJobPhoto(item, payload.jobId, options)
+              else await replayExpense(payload, options)
+              succeeded.add(item.id)
+            } catch (error) {
+              if (permanent(error)) failed.add(item.id)
+            }
+          }
+
+          // Persist the aliases, acknowledgements and dependent IDs together. A crash
+          // before this write replays the original idempotency keys on reconnect.
+          if (!get().queue.some(belongs)) return { success: false, syncedCount: 0 }
+          set(state => ({
+            aliases: { ...state.aliases, ...ids },
+            queue: state.queue.flatMap(item => {
+              if (item.tradieId !== tradieId || item.orgId !== orgId || item.profileId !== profileId) return [item]
+              if (succeeded.has(item.id)) return []
+              return [{
+                ...item, payload: remap(item.payload, resolve),
+                ...(failed.has(item.id) && { retryCount: Math.min(MAX_RETRIES, (item.retryCount ?? 0) + 1) }),
+              }]
+            }),
+          }))
+          clearPhotos(queue.filter(item => succeeded.has(item.id)))
+          return { success: current() && !get().queue.some(belongs), syncedCount: succeeded.size }
         })()
-        activeSync = { token, result }
+        activeSync = { token, scope, result }
+        useSyncActivity.setState({ scope })
         try {
           return await result
         } finally {
-          if (activeSync?.result === result) activeSync = undefined
+          if (activeSync?.result === result) {
+            activeSync = undefined
+            useSyncActivity.setState({ scope: null })
+          }
         }
       },
     }),
@@ -168,5 +271,21 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
 
 export function useOfflineQueue() {
   const store = useOfflineQueueStore()
-  return store
+  const { tradieId, profileContext } = useAuthStore()
+  const profile = profileContext?.activeProfile
+  const syncing = useSyncActivity(state => !!tradieId && !!profile &&
+    state.scope === aliasKey(tradieId, profile.orgId, profile.id, ''))
+  const queue = useMemo(() => store.queue.filter(item => !!tradieId && !!profile &&
+    item.tradieId === tradieId && item.orgId === profile.orgId && item.profileId === profile.id),
+  [tradieId, profile, store.queue])
+  return {
+    ...store, queue, syncing,
+    resolveId: (id: string) => tradieId && profile
+      ? store.aliases[aliasKey(tradieId, profile.orgId, profile.id, id)] ?? id : id,
+    clearQueue: () => {
+      const ids = new Set(queue.map(item => item.id))
+      useOfflineQueueStore.setState(state => ({ queue: state.queue.filter(item => !ids.has(item.id)) }))
+      clearPhotos(queue)
+    },
+  }
 }

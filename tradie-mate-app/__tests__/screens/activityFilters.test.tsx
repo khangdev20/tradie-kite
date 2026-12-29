@@ -59,6 +59,8 @@ it('discards unconfirmed choices and clears an incompatible invoice date when st
     act(() => button.props.onPress())
   }
   press('All filters')
+  const backdrop = tree.root.findAll(node => node.props.accessible === false && typeof node.props.onPress === 'function')[0]
+  expect(backdrop?.props).toMatchObject({ focusable: false, importantForAccessibility: 'no-hide-descendants' })
   press('Paid')
   press('Close filters')
   expect(onApply).not.toHaveBeenCalled()

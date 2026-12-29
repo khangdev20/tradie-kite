@@ -1,6 +1,7 @@
 // ADR-0049 — the tab bar lives on the four tab roots only.
 import React from 'react'
 import ReactTestRenderer, { act } from 'react-test-renderer'
+import { i18n } from '../../src/i18n'
 import { ThemeProvider } from '@tradiemate/ui-native'
 import { HomeIndicatorSpace } from '../../src/components/shared/HomeIndicatorSpace'
 import { renderTabBar } from '../../src/app/navigation/AppTabBar'
@@ -71,6 +72,16 @@ describe('app tab bar', () => {
   it('keeps home indicator space on screens without an action footer', () => {
     const { r } = setup(0, ['Dashboard', 'Calendar'])
     expect(r.root.findAllByType(HomeIndicatorSpace)).toHaveLength(1)
+  })
+
+  it('updates labels without changing the destination of the JS dock', () => {
+    const { r, tab, navigation } = setup(0)
+    act(() => { i18n.changeLanguage('zh-Hans') })
+    act(() => tab('发票').props.onPress())
+    expect(navigation.navigate).toHaveBeenCalledWith('Invoices', undefined)
+    act(() => { i18n.changeLanguage('en-AU') })
+    expect(tab('Invoices')).toBeDefined()
+    act(() => r.unmount())
   })
 
   it('switches to another tab unless the press was handled', () => {

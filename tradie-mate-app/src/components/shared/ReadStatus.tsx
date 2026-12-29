@@ -1,3 +1,4 @@
+import { useAppTranslation } from '../../i18n'
 import React, { useEffect, useRef } from 'react'
 import { AccessibilityInfo, type StyleProp, type Text, View, type ViewStyle } from 'react-native'
 import {
@@ -39,6 +40,7 @@ export function ReadStatus({
   padded = false,
   style,
 }: ReadStatusProps) {
+  const { t } = useAppTranslation()
   const styles = useStyles()
   const { colors } = useTheme()
   const { isConnected } = useNetworkState()
@@ -46,23 +48,23 @@ export function ReadStatus({
   const failedBefore = useRef(false)
   const offline = isConnected === false
 
-  const title = offline ? "You're offline" : `Couldn’t load ${label}`
+  const title = offline ? t('read.offline') : t('read.failed', { label })
   const body = saved
-    ? `Showing saved ${label}. They may be out of date.`
+    ? t('read.saved', { label })
     : offline
-      ? `Reconnect to load ${label}.`
-      : 'Check your connection and try again.'
+      ? t('read.reconnect', { label })
+      : t('read.retryMessage')
 
   useEffect(() => {
     if (read.failed !== failedBefore.current) {
-      AccessibilityInfo.announceForAccessibility(read.failed ? `${title}. ${body}` : `${label} updated.`)
+      AccessibilityInfo.announceForAccessibility(read.failed ? `${title}. ${body}` : t('read.updated', { label }))
       if (!read.failed && retried.current && read.headingRef.current) {
         AccessibilityInfo.sendAccessibilityEvent(read.headingRef.current, 'focus')
       }
       retried.current = false
       failedBefore.current = read.failed
     }
-  }, [read.failed, read.headingRef, title, body, label])
+  }, [read.failed, read.headingRef, title, body, label, t])
 
   const handleRetry = () => {
     retried.current = true
@@ -75,12 +77,12 @@ export function ReadStatus({
         <Banner
           tone="warning"
           dot
-          title={`Showing saved ${label}`}
-          message={offline ? "You're offline — these may be out of date." : "Couldn’t refresh right now. They may be out of date."}
+          title={t('read.showing', { label })}
+          message={offline ? t('read.offlineMessage') : t('read.stale')}
         />
         <Button
-          label="Try again"
-          accessibilityLabel={`Retry loading ${label}`}
+          label={t('read.retry')}
+          accessibilityLabel={t('read.retryLabel', { label })}
           variant="secondary"
           wrapLabel
           size="sm"
@@ -111,8 +113,8 @@ export function ReadStatus({
             {body}
           </AppText>
           <Button
-            label="Try again"
-            accessibilityLabel={`Retry loading ${label}`}
+            label={t('read.retry')}
+            accessibilityLabel={t('read.retryLabel', { label })}
             variant="secondary"
             wrapLabel
             size="md"
@@ -129,7 +131,7 @@ export function ReadStatus({
   if (read.pending && !saved) {
     return (
       <View style={[padded && styles.padded, styles.wrap, style]}>
-        {skeleton ?? <SkeletonList rows={3} accessibilityLabel={`Loading ${label}`} />}
+        {skeleton ?? <SkeletonList rows={3} accessibilityLabel={t('read.loading', { label })} />}
       </View>
     )
   }

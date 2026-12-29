@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native'
+import { useStackOptions } from './useStackOptions'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../store/auth.store'
@@ -13,6 +14,7 @@ import { linking } from './linking'
 const RootStack = createNativeStackNavigator()
 
 export function RootNavigator() {
+  const screenOptions = useStackOptions()
   const { t } = useTranslation('common')
   const styles = useStyles()
   const { scheme, colors } = useTheme()
@@ -68,7 +70,7 @@ export function RootNavigator() {
 
   return (
     <NavigationContainer linking={linking} theme={navTheme}>
-      <RootStack.Navigator screenOptions={{ headerShown: false }}>
+      <RootStack.Navigator screenOptions={screenOptions}>
         {isAuthenticated && tradieId && isOnboarded ? (
           <RootStack.Screen name="App" component={AppNavigator} />
         ) : (

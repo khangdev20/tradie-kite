@@ -1,16 +1,18 @@
 import { stopTracking } from '../services/location'
 import React from 'react'
-import { StatusBar, Linking, View } from 'react-native'
+import { AppState, StatusBar, Linking, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { I18nextProvider, useTranslation } from 'react-i18next'
 import * as Sentry from '@sentry/react-native'
 import { i18n } from '../i18n'
+import { useLanguageStore } from '../store/language.store'
 import { RootNavigator } from './navigation/RootNavigator'
 import { initializeStripe } from '../services/stripe'
+import { watchBillingReturns } from '../services/billingReturn'
 import {
-  registerDeviceForPushNotifications,
+  watchPushRegistration,
   setupFCMHandlers,
   setupNotificationChannels,
 } from '../services/notifications'
@@ -46,8 +48,15 @@ function AppContent() {
   useAutoSync()
   const { scheme } = useTheme()
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
+  const accountId = useAuthStore((state) => state.tradieId)
   const activeProfileId = useAuthStore((state) => state.profileContext?.activeProfile.id)
   const previousProfile = React.useRef(activeProfileId)
+
+  React.useEffect(() => {
+    if (isAuthenticated && accountId && activeProfileId) {
+      return watchBillingReturns(queryClient, accountId, activeProfileId)
+    }
+  }, [isAuthenticated, accountId, activeProfileId])
 
   React.useEffect(() => {
     if (previousProfile.current === activeProfileId) return
@@ -74,14 +83,14 @@ function AppContent() {
   }, [])
 
   React.useEffect(() => {
+    if (isAuthenticated && accountId) return watchPushRegistration()
+  }, [isAuthenticated, accountId])
+
+  React.useEffect(() => {
     if (!isAuthenticated) {
       stopTracking(false).catch(() => {})
       return
     }
-
-    registerDeviceForPushNotifications().catch((error) => {
-      console.warn('Push notification registration failed:', error)
-    })
 
     trackEvent('app_opened')
 
@@ -149,6 +158,15 @@ const useProfileStyles = makeStyles((t) => ({
 }))
 
 function App() {
+  React.useEffect(() => {
+    const { syncDeviceLanguage } = useLanguageStore.getState()
+    syncDeviceLanguage()
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') syncDeviceLanguage()
+    })
+    return () => subscription.remove()
+  }, [])
+
   const themeId = useThemeStore((s) => s.themeId)
   const scheme = useThemeStore((s) => s.scheme)
 
