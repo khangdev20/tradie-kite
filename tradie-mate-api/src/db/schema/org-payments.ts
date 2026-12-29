@@ -16,6 +16,10 @@ export const expenses = pgTable('expenses', {
   id: uuid('id').defaultRandom().primaryKey(),
   orgId: uuid('org_id').notNull().references(() => organisations.id),
   supplier: text('supplier').notNull(),
+  xeroPending: boolean('xero_pending').notNull().default(false),
+  xeroTransactionId: text('xero_transaction_id').unique(),
+  category: text('category', { enum: ['MATERIALS', 'TOOLS', 'VEHICLE', 'SUBCONTRACTORS', 'INSURANCE', 'OFFICE', 'OTHER'] })
+    .default('OTHER').notNull(),
   amountCents: integer('amount_cents').notNull(),
   gstCents: integer('gst_cents').default(0).notNull(),
   currency: text('currency').default('AUD').notNull(),
@@ -30,8 +34,10 @@ export const expenses = pgTable('expenses', {
   unique('expenses_org_id_id_key').on(t.orgId, t.id),
   index('expenses_org_id_spent_on_idx').on(t.orgId, t.spentOn),
   index('expenses_org_id_deleted_at_idx').on(t.orgId, t.deletedAt),
+  index('expenses_xero_pending_idx').on(t.orgId, t.updatedAt).where(sql`${t.xeroPending}`),
   foreignKey({ name: 'expenses_job_fk', columns: [t.orgId, t.jobId], foreignColumns: [jobs.orgId, jobs.id] }),
   check('expenses_gst_cents_check', sql`${t.gstCents} between 0 and ${t.amountCents}`),
+  check('expenses_category_check', sql`${t.category} in ('MATERIALS', 'TOOLS', 'VEHICLE', 'SUBCONTRACTORS', 'INSURANCE', 'OFFICE', 'OTHER')`),
 ])
 
 export const paymentProviderAccounts = pgTable('payment_provider_accounts', {
@@ -58,6 +64,7 @@ export const paymentAttempts = pgTable('payment_attempts', {
   providerAccountId: uuid('provider_account_id').notNull(),
   provider: text('provider').notNull(),
   externalId: text('external_id'),
+  checkoutSessionId: text('checkout_session_id').unique(),
   amountCents: integer('amount_cents').notNull(),
   currency: text('currency').default('AUD').notNull(),
   method: text('method').notNull(),

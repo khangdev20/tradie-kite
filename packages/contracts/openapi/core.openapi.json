@@ -79,6 +79,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "quoteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedGstRegistered": {
+            "type": "boolean"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -91,7 +98,8 @@
                 "quantity": {
                   "type": "number",
                   "exclusiveMinimum": true,
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 9999999.999
                 },
                 "unitPriceCents": {
                   "type": "integer",
@@ -125,6 +133,265 @@
         "required": [
           "jobId",
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "OcrSettings": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "canScan": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "canScan"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "ReceiptSuggestion": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "supplier": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "nullable": true
+              },
+              "spentOn": {
+                "type": "string",
+                "format": "date",
+                "nullable": true
+              },
+              "amountCents": {
+                "type": "integer",
+                "exclusiveMinimum": true,
+                "minimum": 0,
+                "maximum": 2147483647,
+                "nullable": true
+              },
+              "printedGstCents": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647,
+                "nullable": true
+              },
+              "possibleDuplicate": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "supplier",
+              "spentOn",
+              "amountCents",
+              "printedGstCents",
+              "possibleDuplicate"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "InvoiceSettings": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "hasAbn": {
+                "type": "boolean"
+              },
+              "gstRegistered": {
+                "type": "boolean"
+              },
+              "acceptedQuotes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                }
+              },
+              "canSuggestInvoiceLines": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "hasAbn",
+              "gstRegistered"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "InvoiceSuggestionRequest": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "jobUpdatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quoteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "excerpts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "minItems": 1,
+            "maxItems": 8
+          }
+        },
+        "required": [
+          "jobId",
+          "jobUpdatedAt",
+          "excerpts"
+        ],
+        "additionalProperties": false,
+        "description": "Up to 8 distinct exact excerpts from the saved job notes, 2,000 characters total."
+      },
+      "InvoiceSuggestionResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sourceIndex": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 7
+                    },
+                    "description": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "quantity": {
+                      "type": "number",
+                      "exclusiveMinimum": true,
+                      "minimum": 0,
+                      "maximum": 9999999.999,
+                      "nullable": true
+                    },
+                    "unit": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32,
+                      "nullable": true
+                    },
+                    "unitPriceCents": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "minimum": 0,
+                      "maximum": 2147483647,
+                      "nullable": true
+                    },
+                    "reviewReasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "CHECK_QUANTITY",
+                          "CHECK_UNIT",
+                          "CHECK_PRICE",
+                          "CHECK_GST",
+                          "POSSIBLE_DUPLICATE"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "sourceIndex",
+                    "description",
+                    "quantity",
+                    "unit",
+                    "unitPriceCents",
+                    "reviewReasons"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 8
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "CHECK_SOURCE",
+                    "NOT_BILLABLE",
+                    "POSSIBLE_DUPLICATE"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "lines",
+              "warnings"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "success",
+          "data"
         ],
         "additionalProperties": false
       },
@@ -360,6 +627,418 @@
     }
   },
   "paths": {
+    "/documents/ocr-settings": {
+      "get": {
+        "operationId": "getDocumentScanSettings",
+        "tags": [
+          "OCR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current trial eligibility only. Never cache.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/upload": {
+      "post": {
+        "operationId": "uploadDocument",
+        "tags": [
+          "Documents"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Optional OCR consent must accompany both presign and completion. All submissions require human review.",
+        "parameters": [
+          {
+            "name": "X-OCR-Consent",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "openai"
+              ]
+            },
+            "description": "Only after explicit consent for this upload. Omit to request manual review."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Private document upload"
+          }
+        }
+      }
+    },
+    "/documents/presign": {
+      "post": {
+        "operationId": "presignDocument",
+        "tags": [
+          "Documents"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Optional OCR consent must accompany both presign and completion. All submissions require human review.",
+        "parameters": [
+          {
+            "name": "X-OCR-Consent",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "openai"
+              ]
+            },
+            "description": "Only after explicit consent for this upload. Omit to request manual review."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Private document upload"
+          }
+        }
+      }
+    },
+    "/documents/{id}/complete": {
+      "post": {
+        "operationId": "completeDocument",
+        "tags": [
+          "Documents"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Optional OCR consent must accompany both presign and completion. All submissions require human review.",
+        "parameters": [
+          {
+            "name": "X-OCR-Consent",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "openai"
+              ]
+            },
+            "description": "Only after explicit consent for this upload. Omit to request manual review."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private document upload"
+          }
+        }
+      }
+    },
+    "/earnings/expenses/receipt-scan": {
+      "get": {
+        "operationId": "getReceiptScanSettings",
+        "tags": [
+          "OCR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current trial eligibility only. Never cache.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrSettings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "suggestReceiptFields",
+        "tags": [
+          "OCR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-OCR-Consent",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "openai"
+              ]
+            },
+            "description": "Only after explicit consent for this upload. Omit to request manual review.",
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JPEG or PNG up to 5 MiB.",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview only. No expense saved or GST decision made.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptSuggestion"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Not eligible or missing consent"
+          },
+          "409": {
+            "description": "Request already used"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "422": {
+            "description": "Unclear receipt or invalid input"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "504": {
+            "description": "Timed out"
+          }
+        }
+      }
+    },
+    "/invoices/settings": {
+      "get": {
+        "operationId": "getInvoiceSettings",
+        "tags": [
+          "Invoices"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Recheck a previously reserved suggestion before applying. Does not reserve another call.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Missing suggestion permission means disabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invoices/line-suggestions": {
+      "post": {
+        "operationId": "suggestInvoiceLines",
+        "tags": [
+          "Invoices"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Internal preview only. No invoice, numbering, payment, or ledger writes.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceSuggestionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Private, no-store. Review before adding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceSuggestionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoreError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not eligible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoreError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Job or quote unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoreError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State changed or request already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoreError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid selection or key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoreError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoreError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Preview unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoreError"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Preview timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoreError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/invoices": {
       "post": {
         "operationId": "createInvoice",

@@ -39,7 +39,7 @@ export const listCursorMetaSchema = z.object({
 
 export const invoiceLineItemSchema = z.object({
   description: z.string().trim().min(1),
-  quantity: z.number().positive().finite(),
+  quantity: z.number().positive().finite().max(9999999.999).refine(n => Number(n.toFixed(3)) === n),
   unitPriceCents: z.number().int().nonnegative(),
   unit: z.string().trim().min(1).max(32).optional(),
   discountCents: z.number().int().nonnegative().optional(),
@@ -57,9 +57,39 @@ export const invoiceLineItemSchema = z.object({
 export const invoiceCreateBodySchema = z.object({
   jobId: uuid,
   customerId: uuid.optional(),
+  // When present, the accepted quote's lines precede any additional work.
+  quoteId: uuid.optional(),
+  // Guards against organisation settings changing between preview and issue.
+  expectedGstRegistered: z.boolean().optional(),
   items: z.array(invoiceLineItemSchema).min(1),
 })
 export type InvoiceCreateBody = z.infer<typeof invoiceCreateBodySchema>
+
+export const invoiceSuggestionRequestSchema = z.object({
+  jobId: uuid, jobUpdatedAt: z.string().datetime({ offset: true }), quoteId: uuid.optional(),
+  excerpts: z.array(z.string().min(1).max(2000)).min(1).max(8),
+}).strict().refine(({ excerpts }) =>
+  excerpts.every(s => s.trim().length > 0) && new Set(excerpts).size === excerpts.length &&
+  excerpts.join('').length <= 2000)
+export type InvoiceSuggestionRequest = z.infer<typeof invoiceSuggestionRequestSchema>
+
+export const invoiceSuggestionResultSchema = z.object({
+  lines: z.array(z.object({
+    sourceIndex: z.number().int().min(0).max(7),
+    description: z.string().trim().min(1).max(160),
+    quantity: z.number().positive().max(9999999.999).refine(n => Number(n.toFixed(3)) === n).nullable(),
+    unit: z.string().min(1).max(32).nullable(),
+    unitPriceCents: z.number().int().positive().max(2147483647).nullable(),
+    reviewReasons: z.array(z.enum(['CHECK_QUANTITY', 'CHECK_UNIT', 'CHECK_PRICE', 'CHECK_GST', 'POSSIBLE_DUPLICATE'])),
+  }).strict()).max(8),
+  warnings: z.array(z.enum(['CHECK_SOURCE', 'NOT_BILLABLE', 'POSSIBLE_DUPLICATE'])),
+}).strict()
+export type InvoiceSuggestionResult = z.infer<typeof invoiceSuggestionResultSchema>
+
+export const invoiceSettingsSchema = z.object({
+  hasAbn: z.boolean(), gstRegistered: z.boolean(), acceptedQuotes: z.array(z.object({}).passthrough()).optional(),
+  canSuggestInvoiceLines: z.boolean().optional(),
+})
 
 export const jobStatusSchema = z.enum([
   'DRAFT', 'UPCOMING', 'COMMUTING', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED',
@@ -131,11 +161,27 @@ export const partnerWebhookPayloadSchema = z.object({
 
 const dayYmd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD')
 
+export const ocrSettingsSchema = z.object({ canScan: z.boolean() }).strict()
+export const receiptSuggestionSchema = z.object({
+  supplier: z.string().trim().min(1).max(200).nullable(),
+  spentOn: z.string().date().nullable(),
+  amountCents: z.number().int().positive().max(2147483647).nullable(),
+  printedGstCents: z.number().int().nonnegative().max(2147483647).nullable(),
+  possibleDuplicate: z.boolean(),
+}).strict()
+export type ReceiptSuggestion = z.infer<typeof receiptSuggestionSchema>
+
+export const expenseCategorySchema = z.enum([
+  'MATERIALS', 'TOOLS', 'VEHICLE', 'SUBCONTRACTORS', 'INSURANCE', 'OFFICE', 'OTHER',
+])
+export type ExpenseCategory = z.infer<typeof expenseCategorySchema>
+
 /** Client sends GST-inclusive total + explicit claimable flag; never client gstCents. */
 export const expenseCreateBodySchema = z.object({
   supplier: z.string().trim().min(1).max(200),
-  spentOn: dayYmd,
-  amountCents: z.number().int().positive(),
+  category: expenseCategorySchema.optional(),
+  spentOn: z.string().date(),
+  amountCents: z.number().int().positive().max(2147483647),
   /** Explicit labelled toggle on the app — required, no hidden default. */
   gstClaimable: z.boolean(),
   jobId: uuid.nullish(),
@@ -145,6 +191,9 @@ export type ExpenseCreateBody = z.infer<typeof expenseCreateBodySchema>
 export const expenseSchema = z.object({
   id: uuid,
   supplier: z.string(),
+  category: expenseCategorySchema,
+  hasReceipt: z.boolean(),
+  jobTitle: z.string().nullable().optional(),
   spentOn: dayYmd,
   amountCents: z.number().int().nonnegative(),
   gstCents: z.number().int().nonnegative(),
@@ -158,6 +207,7 @@ export type Expense = z.infer<typeof expenseSchema>
 export const expenseListResponseSchema = z.object({
   expenses: z.array(expenseSchema),
   nextCursor: z.string().nullable(),
+  canWrite: z.boolean(),
 })
 export type ExpenseListResponse = z.infer<typeof expenseListResponseSchema>
 
@@ -175,6 +225,13 @@ export const taxReportResponseSchema = z.object({
   period: z.string(),
   from: dayYmd,
   to: dayYmd,
+  totals: z.object({
+    incomeCents: z.number().int(),
+    expensesCents: z.number().int(),
+    gstCollectedCents: z.number().int(),
+    gstOnExpensesCents: z.number().int(),
+    gstBalanceCents: z.number().int(),
+  }),
   bas: z.object({
     from: dayYmd,
     to: dayYmd,

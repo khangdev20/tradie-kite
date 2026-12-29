@@ -93,20 +93,3 @@ export const jobs = pgTable('jobs', {
   index('jobs_tracking_token_idx').on(table.trackingToken),
   index('jobs_status_scheduled_idx').on(table.status, table.scheduledAt),
 ])
-
-export const customerLinkTokens = pgTable('customer_link_tokens', {
-  tokenHash: text('token_hash').primaryKey(),
-  orgId: uuid('org_id').notNull().references(() => organisations.id),
-  targetId: uuid('target_id').notNull(),
-  purpose: text('purpose', { enum: ['track', 'review'] }).notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-  revokedAt: timestamp('revoked_at', { withTimezone: true }),
-  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
-}, table => [
-  foreignKey({ name: 'customer_links_org_job_fk', columns: [table.orgId, table.targetId],
-    foreignColumns: [jobs.orgId, jobs.id] }).onDelete('cascade'),
-  check('customer_link_tokens_purpose_check', sql`${table.purpose} IN ('track','review')`),
-  check('customer_link_tokens_token_hash_check', sql`${table.tokenHash} ~ '^[0-9a-f]{64}$'`),
-  index('customer_links_target').on(table.orgId, table.targetId, table.purpose).where(sql`${table.revokedAt} IS NULL`),
-]).enableRLS()

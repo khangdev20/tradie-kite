@@ -29,7 +29,7 @@ export const tradiesRelations = relations(tradies, ({ many, one }) => ({
 export const jobsRelations = relations(jobs, ({ one, many }) => ({
   tradie:       one(tradies, { fields: [jobs.tradieId], references: [tradies.id] }),
   customer:     one(customers, { fields: [jobs.customerId], references: [customers.id] }),
-  invoice:      one(invoices, { fields: [jobs.id], references: [invoices.jobId] }),
+  invoices:     many(invoices),
   locationPings: many(locationPings),
 }))
 

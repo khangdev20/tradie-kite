@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { db, type DbTransaction } from '../config/db'
-import { customerLinkTokens } from '../db/schema/jobs'
+import { customerLinkTokens } from '../db/schema/customer-links'
 import { AppError } from '../utils/errors'
 
 type Purpose = 'track' | 'review'
@@ -21,6 +21,31 @@ export async function issueLink(tx: DbTransaction, orgId: string, jobId: string,
   const expiresAt = new Date(Date.now() + (purpose === 'track' ? 4 : 14 * 24) * 3600000)
   await tx.insert(customerLinkTokens).values({ orgId, targetId: jobId, purpose, tokenHash: digest(token), expiresAt })
   return { token, expiresAt }
+}
+
+type DocumentPurpose = 'quote' | 'pay'
+
+export async function issueDocumentLink(
+  tx: DbTransaction, orgId: string, targetId: string, purpose: DocumentPurpose, until?: Date,
+) {
+  const token = randomBytes(32).toString('base64url')
+  const limit = Date.now() + (purpose === 'pay' ? 30 : 14) * 24 * 60 * 60 * 1000
+  const expiresAt = new Date(Math.min(until?.getTime() ?? limit, limit))
+  if (expiresAt.getTime() <= Date.now()) throw new AppError('This document has expired.', 409, 'DOCUMENT_EXPIRED')
+  await tx.insert(customerLinkTokens).values({
+    orgId, purpose, tokenHash: digest(token), expiresAt,
+    ...(purpose === 'pay' ? { invoiceId: targetId } : { quoteId: targetId }),
+  })
+  return { token, expiresAt }
+}
+
+export async function resolveDocumentLink(token: unknown, purpose: DocumentPurpose) {
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null
+  const hash = digest(token)
+  const [row] = await db.execute<{ org_id: string; target_id: string }>(
+    sql`select * from app_private.resolve_document_link(${hash}, ${purpose})`,
+  )
+  return row ? { orgId: row.org_id, targetId: row.target_id, hash } : null
 }
 
 export async function requireReviewable(tx: DbTransaction, orgId: string, jobId: string) {

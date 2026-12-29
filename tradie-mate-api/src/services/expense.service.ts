@@ -24,6 +24,8 @@ function toExpense(row: typeof expenses.$inferSelect): Expense {
   return {
     id: row.id,
     supplier: row.supplier,
+    category: row.category,
+    hasReceipt: !!row.receiptFile,
     spentOn,
     amountCents: row.amountCents,
     gstCents: row.gstCents,
@@ -59,16 +61,17 @@ export class ExpenseService {
     }
 
     const rows = await db
-      .select()
+      .select({ expense: expenses, jobTitle: jobs.title })
       .from(expenses)
+      .leftJoin(jobs, and(eq(jobs.id, expenses.jobId), eq(jobs.orgId, expenses.orgId)))
       .where(and(...conditions))
       .orderBy(desc(expenses.createdAt), desc(expenses.id))
       .limit(opts.limit + 1)
 
     const page = rows.slice(0, opts.limit)
-    const last = page[page.length - 1]
+    const last = page[page.length - 1]?.expense
     return {
-      expenses: page.map(toExpense),
+      expenses: page.map(({ expense, jobTitle }) => ({ ...toExpense(expense), jobTitle })),
       nextCursor: rows.length > opts.limit && last
         ? `${last.createdAt.toISOString()}|${last.id}`
         : null,
@@ -122,32 +125,35 @@ export class ExpenseService {
         gstRegistered,
       })
 
-      const [row] = await db.insert(expenses).values({
-        orgId: params.orgId,
-        supplier: input.supplier,
-        amountCents: input.amountCents,
-        gstCents,
-        spentOn: input.spentOn,
-        jobId: input.jobId ?? null,
-        currency: 'AUD',
-      }).returning()
+      return await db.transaction(async (tx) => {
+        const [row] = await tx.insert(expenses).values({
+          orgId: params.orgId,
+          supplier: input.supplier,
+          category: input.category ?? 'OTHER',
+          amountCents: input.amountCents,
+          gstCents,
+          spentOn: input.spentOn,
+          jobId: input.jobId ?? null,
+          currency: 'AUD',
+        }).returning()
 
-      const expense = toExpense(row)
-      await InternalAuditService.write({
-        orgId: params.orgId,
-        accountId: params.accountId,
-        profileId: params.profileId,
-        action: 'expense.create',
-        entity: 'expense',
-        entityId: expense.id,
-        requestId: params.requestId,
-        source: 'app',
-        changes: { after: expense, gstClaimable: input.gstClaimable },
+        const expense = toExpense(row)
+        await InternalAuditService.write({
+          orgId: params.orgId,
+          accountId: params.accountId,
+          profileId: params.profileId,
+          action: 'expense.create',
+          entity: 'expense',
+          entityId: expense.id,
+          requestId: params.requestId,
+          source: 'app',
+          changes: { after: expense, gstClaimable: input.gstClaimable },
+        }, tx)
+
+        const response = { statusCode: 201 as const, body: { success: true as const, data: { expense } } }
+        await InternalIdempotency.complete(scope, key, response, tx)
+        return { ...response, replay: false }
       })
-
-      const response = { statusCode: 201 as const, body: { success: true as const, data: { expense } } }
-      await InternalIdempotency.complete(scope, key, response)
-      return { ...response, replay: false }
     } catch (err) {
       await InternalIdempotency.fail(scope, key)
       throw err
@@ -191,9 +197,13 @@ export class ExpenseService {
 /** Active (non-deleted) expense filter for BAS / lists. */
 export const activeExpense = isNull(expenses.deletedAt)
 
-export async function sumActiveExpenseGst(orgId: string, fromDay: string, days: number): Promise<number> {
+export async function activeExpenseTotals(orgId: string, fromDay: string, days: number) {
   const [spent] = await db
-    .select({ gst: sql<string>`coalesce(sum(${expenses.gstCents}), 0)::bigint` })
+    .select({
+      count: sql<number>`count(*)`.mapWith(Number),
+      total: sql<number>`coalesce(sum(${expenses.amountCents}), 0)::bigint`.mapWith(Number),
+      gst: sql<number>`coalesce(sum(${expenses.gstCents}), 0)::bigint`.mapWith(Number),
+    })
     .from(expenses)
     .where(and(
       eq(expenses.orgId, orgId),
@@ -201,8 +211,11 @@ export async function sumActiveExpenseGst(orgId: string, fromDay: string, days: 
       sql`${expenses.spentOn} >= ${fromDay}::date`,
       sql`${expenses.spentOn} < (${fromDay}::date + ${days}::int)`,
     ))
-  const n = Number(spent?.gst ?? 0)
-  return Number.isFinite(n) ? n : 0
+  return spent ?? { count: 0, total: 0, gst: 0 }
+}
+
+export async function sumActiveExpenseGst(orgId: string, fromDay: string, days: number): Promise<number> {
+  return (await activeExpenseTotals(orgId, fromDay, days)).gst
 }
 
 export async function orgHasActiveExpense(orgId: string): Promise<boolean> {

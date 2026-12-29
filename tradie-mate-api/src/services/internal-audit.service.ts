@@ -86,8 +86,8 @@ export class InternalIdempotency {
     throw new AppError('This request is already being processed. Try again shortly.', 409, 'IDEMPOTENCY_IN_PROGRESS')
   }
 
-  static async complete(scope: string, key: string, response: unknown) {
-    await db
+  static async complete(scope: string, key: string, response: unknown, exec: typeof db | DbTransaction = db) {
+    await exec
       .update(idempotencyKeys)
       .set({ status: 'completed', response })
       .where(and(eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, key)))

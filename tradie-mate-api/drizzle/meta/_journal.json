@@ -141,6 +141,34 @@
       "when": 1798243200001,
       "tag": "0019_account_document_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798416000000,
+      "tag": "0020_invoice_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798416000001,
+      "tag": "0021_document_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798416000002,
+      "tag": "0022_expense_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798416000003,
+      "tag": "0023_xero_delivery",
+      "breakpoints": true
     }
   ]
 }

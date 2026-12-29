@@ -1,6 +1,6 @@
 import {
   pgTable, uuid, text, integer, decimal,
-  timestamp, varchar, unique, foreignKey, index, boolean, pgEnum,
+  timestamp, varchar, unique, uniqueIndex, foreignKey, index, boolean, pgEnum,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import { tradies } from './tradies'
@@ -12,7 +12,7 @@ import { organisations } from './teams'
 export const invoices = pgTable('invoices', {
   id:             uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   tradieId:       uuid('tradie_id').notNull().references(() => tradies.id),
-  jobId:          uuid('job_id').unique().references(() => jobs.id),
+  jobId:          uuid('job_id').references(() => jobs.id),
   customerId:     uuid('customer_id').references(() => customers.id),
 
   // Invoice numbering is sequential within each organisation.
@@ -24,7 +24,7 @@ export const invoices = pgTable('invoices', {
 
   // ALL FINANCIAL VALUES IN INTEGER CENTS — NEVER FLOAT
   subtotalCents:  integer('subtotal_cents').notNull(),
-  gstCents:       integer('gst_cents').notNull(),     // exactly 10% of subtotal
+  gstCents:       integer('gst_cents').notNull(),     // zero for a non-registered issuer
   totalCents:     integer('total_cents').notNull(),   // subtotal + gst
   paidCents:      integer('paid_cents').default(0).notNull(),
   currency:       varchar('currency', { length: 3 }).default('AUD').notNull(),
@@ -52,6 +52,7 @@ export const invoices = pgTable('invoices', {
   xeroInvoiceId:  text('xero_invoice_id').unique(),
   xeroSyncedAt:   timestamp('xero_synced_at', { withTimezone: true }),
   xeroSyncError:  text('xero_sync_error'),
+  xeroPending: boolean('xero_pending').notNull().default(false),
 
   notes: text('notes'),
 
@@ -59,9 +60,13 @@ export const invoices = pgTable('invoices', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).default(sql`now()`).notNull(),
   orgId: uuid('org_id').notNull(),
   gstRegisteredAtIssue: boolean('gst_registered_at_issue'),
+  abnAtIssue: text('abn_at_issue'),
+  issuerNameAtIssue: text('issuer_name_at_issue'),
   lockedAt: timestamp('locked_at', { withTimezone: true }),
 }, (table) => [
   unique('invoices_org_id_id_key').on(table.orgId, table.id),
+  uniqueIndex('invoices_active_job_key').on(table.jobId).where(sql`${table.status} <> 'VOID'`),
+  index('invoices_org_customer_history_idx').on(table.orgId, table.customerId, table.createdAt, table.id),
   index('invoices_org_id_created_at_idx').on(table.orgId, table.createdAt),
   foreignKey({ name: 'invoices_organisations_fk', columns: [table.orgId], foreignColumns: [organisations.id] }),
   foreignKey({ name: 'invoices_org_job_fk', columns: [table.orgId, table.jobId], foreignColumns: [jobs.orgId, jobs.id] }),
@@ -71,6 +76,7 @@ export const invoices = pgTable('invoices', {
   index('invoices_tradie_created_idx').on(table.tradieId, table.createdAt),
   index('invoices_stripe_idx').on(table.stripePaymentIntentId),
   index('invoices_status_due_idx').on(table.status, table.dueAt),
+  index('invoices_xero_pending_idx').on(table.orgId, table.updatedAt).where(sql`${table.xeroPending}`),
 ])
 
 export const invoiceItemKind = pgEnum('invoice_item_kind', ['labour', 'material', 'call_out'])
