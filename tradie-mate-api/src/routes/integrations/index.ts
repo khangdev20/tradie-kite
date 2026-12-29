@@ -4,17 +4,18 @@ import { EntitlementService } from '../../services/entitlement.service'
 import { db } from '../../config/db'
 import { xeroConnections } from '../../db/schema/xero'
 import { redisConnection } from '../../config/redis'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull, or } from 'drizzle-orm'
+import { requireTenant } from '../../utils/tenant'
+import { xeroOwner, xeroPending, xeroToken } from '../../services/xero-sync.service'
+import { xeroCredentials, xeroRedirectUri } from '../../config/integrations'
+import { z } from 'zod'
 import { AppError } from '../../utils/errors'
 import { Queue } from 'bullmq'
 import crypto from 'crypto'
 import { VapiCallPayload } from '../../services/call-to-job.service'
 import { WebhookInboxService } from '../../services/webhook-inbox.service'
 
-const XERO_CLIENT_ID = process.env.XERO_CLIENT_ID || ''
-const XERO_CLIENT_SECRET = process.env.XERO_CLIENT_SECRET || ''
-const XERO_REDIRECT_URI = process.env.XERO_REDIRECT_URI || 'https://api.tradiemate.com.au/api/v1/integrations/xero/callback'
-const XERO_SCOPES = 'openid profile email accounting.transactions accounting.contacts offline_access'
+const XERO_SCOPES = 'accounting.invoices accounting.payments accounting.banktransactions accounting.contacts offline_access'
 
 export async function integrationRoutes(fastify: FastifyInstance) {
   // Routes called by third parties (Xero redirect, Vapi webhook) carry no
@@ -32,22 +33,22 @@ export async function integrationRoutes(fastify: FastifyInstance) {
    * Module 3.2 — Returns the Xero OAuth authorization URL.
    * Requires xeroSyncEnabled entitlement.
    */
-  fastify.get('/xero/connect', async (request) => {
+  fastify.get('/xero/connect', async (request, reply) => {
     const tradieId = request.tradie.id
+    const { orgId } = requireTenant(request)
+    await xeroOwner(orgId, tradieId)
     await EntitlementService.requireEntitlement(tradieId, 'xeroSyncEnabled')
 
+    const { clientId } = xeroCredentials()
+    const redirectUri = xeroRedirectUri()
+    reply.header('Cache-Control', 'no-store')
     const state = crypto.randomBytes(16).toString('hex')
-    // Store state temporarily in Redis (expires 10 min) — use tradie ID as lookup
-    try {
-      await redisConnection.set(`xero_oauth_state:${state}`, tradieId, 'EX', 600)
-    } catch (redisErr) {
-      fastify.log.warn({ redisErr }, 'Redis unavailable — Xero state verification disabled')
-    }
+    await redisConnection.set(`xero_oauth_state:${state}`, JSON.stringify({ tradieId, orgId }), 'EX', 600)
 
     const params = new URLSearchParams({
       response_type: 'code',
-      client_id: XERO_CLIENT_ID,
-      redirect_uri: XERO_REDIRECT_URI,
+      client_id: clientId,
+      redirect_uri: redirectUri,
       scope: XERO_SCOPES,
       state,
     })
@@ -69,95 +70,44 @@ export async function integrationRoutes(fastify: FastifyInstance) {
   }>('/xero/callback', { config: { public: true } }, async (request, reply) => {
     const { code, state, error } = request.query
 
-    if (error) {
-      return reply.redirect(`tradiemate://integrations/xero?error=${encodeURIComponent(error)}`)
-    }
-
-    if (!code || !state) {
+    reply.header('Cache-Control', 'no-store').header('Referrer-Policy', 'no-referrer')
+    if (!state || (!error && (!code || typeof code !== 'string'))) {
       throw new AppError('Missing code or state in Xero callback.', 400, 'INVALID_CALLBACK')
     }
-
-    // Validate state from Redis
-    let tradieId: string | null = null
-    try {
-      tradieId = await redisConnection.get(`xero_oauth_state:${state}`)
-      if (tradieId) {
-        await redisConnection.del(`xero_oauth_state:${state}`)
-      }
-    } catch (redisErr) {
-      fastify.log.warn({ redisErr }, 'Redis unavailable — cannot validate Xero OAuth state')
-    }
-
-    // The state is the only proof of which tradie started this OAuth flow.
-    if (!tradieId) {
+    if (typeof state !== 'string' || !/^[a-f0-9]{32}$/.test(state)) {
       return reply.redirect('tradiemate://integrations/xero?error=invalid_state')
     }
 
-    // Exchange code for tokens
-    const tokenRes = await fetch('https://identity.xero.com/connect/token', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Authorization: `Basic ${Buffer.from(`${XERO_CLIENT_ID}:${XERO_CLIENT_SECRET}`).toString('base64')}`,
-      },
-      body: new URLSearchParams({
-        grant_type: 'authorization_code',
-        code,
-        redirect_uri: XERO_REDIRECT_URI,
-      }),
-    })
-
-    if (!tokenRes.ok) {
-      const errBody = await tokenRes.text()
-      fastify.log.error({ errBody }, 'Xero token exchange failed')
-      throw new AppError('Failed to exchange Xero authorization code.', 502, 'XERO_TOKEN_EXCHANGE_FAILED')
-    }
-
-    const tokenData = await tokenRes.json() as any
-    const { access_token, refresh_token, expires_in } = tokenData
-    const expiresAt = new Date(Date.now() + (expires_in || 1800) * 1000)
-
-    // Fetch connected tenants (Xero organizations)
+    const saved = await redisConnection.getdel(`xero_oauth_state:${state}`)
+    const flow = z.object({ orgId: z.string().uuid(), tradieId: z.string().uuid() })
+      .safeParse(saved?.startsWith('{') ? JSON.parse(saved) : null)
+    if (!flow.success) return reply.redirect('tradiemate://integrations/xero?error=invalid_state')
+    if (error) return reply.redirect('tradiemate://integrations/xero?error=cancelled')
+    const { tradieId, orgId } = flow.data
+    await xeroOwner(orgId, tradieId)
+    await EntitlementService.requireEntitlement(tradieId, 'xeroSyncEnabled')
+    const token = await xeroToken({ grant_type: 'authorization_code', code, redirect_uri: xeroRedirectUri() })
     const tenantsRes = await fetch('https://api.xero.com/connections', {
-      headers: { Authorization: `Bearer ${access_token}` },
+      headers: { Authorization: `Bearer ${token.accessToken}` }, signal: AbortSignal.timeout(8000),
     })
-
-    let tenantId = ''
-    let tenantName = ''
-    if (tenantsRes.ok) {
-      const tenants = await tenantsRes.json() as any[]
-      if (tenants.length > 0) {
-        tenantId = tenants[0].tenantId
-        tenantName = tenants[0].tenantName
-      }
-    }
-
-    // Upsert Xero connection
-    await db
-      .insert(xeroConnections)
-      .values({
-        tradieId,
-        tenantId,
-        tenantName,
-        accessToken: access_token,
-        refreshToken: refresh_token,
-        tokenExpiresAt: expiresAt,
-        connectedAt: new Date(),
-      })
+    if (!tenantsRes.ok) throw new AppError('Could not verify Xero organisation.', 502, 'XERO_TENANT_ERROR')
+    const tenants = z.array(z.object({ tenantId: z.string().uuid(), tenantName: z.string().min(1) }))
+      .length(1).safeParse(await tenantsRes.json())
+    if (!tenants.success) return reply.redirect('tradiemate://integrations/xero?error=select_one_organisation')
+    const { tenantId, tenantName } = tenants.data[0]
+    // A reconnect must not silently reroute an existing ledger to another tenant.
+    const fields = { ...token, orgId, tenantId, tenantName, connectedAt: new Date(),
+      disconnectedAt: null, retryAt: null, syncError: null, failures: 0 }
+    const [savedConnection] = await db.insert(xeroConnections).values({ tradieId, ...fields })
       .onConflictDoUpdate({
-        target: [xeroConnections.tradieId],
-        set: {
-          tenantId,
-          tenantName,
-          accessToken: access_token,
-          refreshToken: refresh_token,
-          tokenExpiresAt: expiresAt,
-          disconnectedAt: null,
-        },
-      })
+        target: xeroConnections.tradieId, set: fields,
+        setWhere: and(or(isNull(xeroConnections.orgId), eq(xeroConnections.orgId, orgId)),
+          or(eq(xeroConnections.tenantId, tenantId), eq(xeroConnections.tenantId, ''))),
+      }).returning({ id: xeroConnections.id })
+    if (!savedConnection) return reply.redirect('tradiemate://integrations/xero?error=wrong_organisation')
 
     // Redirect back to app
-    return reply.redirect(`tradiemate://integrations/xero?success=true&tenant=${encodeURIComponent(tenantName)}`)
+    return reply.redirect('tradiemate://integrations/xero?success=true')
   })
 
   /**
@@ -167,10 +117,11 @@ export async function integrationRoutes(fastify: FastifyInstance) {
   fastify.delete('/xero', async (request) => {
     const tradieId = request.tradie.id
 
-    await db
-      .update(xeroConnections)
-      .set({ disconnectedAt: new Date() })
-      .where(eq(xeroConnections.tradieId, tradieId))
+    const { orgId } = requireTenant(request)
+    await xeroOwner(orgId, tradieId)
+    await db.update(xeroConnections)
+      .set({ disconnectedAt: new Date(), accessToken: '', refreshToken: '' })
+      .where(and(eq(xeroConnections.tradieId, tradieId), eq(xeroConnections.orgId, orgId)))
 
     return {
       success: true,
@@ -185,6 +136,7 @@ export async function integrationRoutes(fastify: FastifyInstance) {
   fastify.get('/xero/status', async (request) => {
     const tradieId = request.tradie.id
 
+    const { orgId } = requireTenant(request)
     const [conn] = await db
       .select({
         tenantName: xeroConnections.tenantName,
@@ -194,7 +146,7 @@ export async function integrationRoutes(fastify: FastifyInstance) {
         syncError: xeroConnections.syncError,
       })
       .from(xeroConnections)
-      .where(eq(xeroConnections.tradieId, tradieId))
+      .where(and(eq(xeroConnections.tradieId, tradieId), eq(xeroConnections.orgId, orgId)))
       .limit(1)
 
     const isConnected = !!conn && !conn.disconnectedAt
@@ -203,12 +155,25 @@ export async function integrationRoutes(fastify: FastifyInstance) {
       success: true,
       data: {
         isConnected,
-        tenantName: conn?.tenantName || null,
-        connectedAt: conn?.connectedAt || null,
-        lastSyncAt: conn?.lastSyncAt || null,
-        syncError: conn?.syncError || null,
+        tenantName: isConnected ? conn.tenantName : null,
+        connectedAt: isConnected ? conn.connectedAt : null,
+        lastSyncAt: isConnected ? conn.lastSyncAt : null,
+        syncError: isConnected ? conn.syncError : null,
+        pending: isConnected ? await xeroPending(orgId) : 0,
       },
     }
+  })
+
+  fastify.post('/xero/retry', async (request) => {
+    const { orgId } = requireTenant(request)
+    const tradieId = request.tradie.id
+    await xeroOwner(orgId, tradieId)
+    await EntitlementService.requireEntitlement(tradieId, 'xeroSyncEnabled')
+    const [queued] = await db.update(xeroConnections).set({ retryAt: null, syncError: null })
+      .where(and(eq(xeroConnections.orgId, orgId), eq(xeroConnections.tradieId, tradieId),
+        isNull(xeroConnections.disconnectedAt))).returning({ id: xeroConnections.id })
+    if (!queued) throw new AppError('Connect Xero to retry.', 409, 'XERO_DISCONNECTED')
+    return { success: true, data: { pending: await xeroPending(orgId) } }
   })
 
   // ─── Vapi AI Voice ─────────────────────────────────────────────────────────

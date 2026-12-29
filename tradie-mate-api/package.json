@@ -15,13 +15,14 @@
     "db:studio": "node ../scripts/with-1password.mjs -- drizzle-kit studio",
     "db:seed": "node ../scripts/with-1password.mjs -- tsx src/db/seed.ts",
     "db:verify": "node ../scripts/with-1password.mjs -- tsx scripts/db-verify.ts",
-    "queue:worker": "node ../scripts/with-1password.mjs -- tsx src/queues/worker.ts",
+    "queue:worker": "node ../scripts/with-1password.mjs --dotenv=.env --dotenv=.env.worker -- tsx src/queues/worker.ts",
+    "queue:start": "node ../scripts/with-1password.mjs --dotenv=.env --dotenv=.env.worker -- node dist/queues/worker.js",
+    "check:delivery": "node ../scripts/with-1password.mjs --dotenv=.env --dotenv=.env.worker -- tsx scripts/check-delivery.ts",
     "twilio:test": "node ../scripts/with-1password.mjs -- tsx scripts/test-twilio.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1070.0",
     "@aws-sdk/client-ses": "^3.1181.0",
-    "@aws-sdk/client-textract": "^3.1070.0",
     "@aws-sdk/s3-request-presigner": "^3.1070.0",
     "@fastify/cors": "^10.0.0",
     "@fastify/multipart": "^9.0.0",
@@ -46,6 +47,7 @@
     "openai": "^4.80.0",
     "pdfkit": "^0.15.0",
     "postgres": "^3.4.5",
+    "sharp": "^0.35.4",
     "stripe": "^17.0.0",
     "twilio": "^5.4.0",
     "zod": "^3.23.0"

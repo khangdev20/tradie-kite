@@ -14,9 +14,14 @@ import {
   getOrganisationStripeStatus,
   updateOrganisationPayoutSchedule,
 } from '../../services/stripe-account.service'
+import { canScanReceipt, suggestReceipt } from '../../services/receipt-scan.service'
+import { scanLimit } from '../../services/openai-ocr.service'
 import { ExpenseService } from '../../services/expense.service'
+import { attachReceipt, readReceipt } from '../../services/expense-receipt.service'
+import { EntitlementService } from '../../services/entitlement.service'
 import { InternalOrgService } from '../../services/internal-org.service'
 import { buildAppTaxReport } from '../../services/tax-report.service'
+import { exportTaxReport } from '../../services/tax-report-pdf.service'
 import { requireInvoiceKey } from '../../services/invoice-write.service'
 import { eq, and, gte, inArray, lt, sql } from 'drizzle-orm'
 import { AppError } from '../../utils/errors'
@@ -34,6 +39,12 @@ function requireOwner(role: string) {
   if (role !== 'owner') {
     throw new AppError('Only the owner can view the tax report.', 403, 'FORBIDDEN')
   }
+}
+
+async function requireBookkeepingPlan(orgId: string) {
+  const org = await InternalOrgService.requireActiveOrg(orgId)
+  await EntitlementService.requireActiveSubscription(org.ownerId)
+  return org
 }
 
 const connectSessionBodySchema = z
@@ -355,8 +366,13 @@ export async function earningsRoutes(fastify: FastifyInstance) {
     requireBookkeeper(role)
     const limitRaw = Number(request.query.limit ?? 25)
     const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(Math.trunc(limitRaw), 1), 100) : 25
-    const data = await ExpenseService.list(orgId, { cursor: request.query.cursor, limit })
-    return { success: true, data }
+    // Previous records and receipts remain readable if the organisation downgrades.
+    const org = await InternalOrgService.requireActiveOrg(orgId)
+    const [data, plan] = await Promise.all([
+      ExpenseService.list(orgId, { cursor: request.query.cursor, limit }),
+      EntitlementService.getEffectiveEntitlements(org.ownerId),
+    ])
+    return { success: true, data: { ...data, canWrite: plan.planCode !== 'FREE' } }
   })
 
   /**
@@ -365,6 +381,7 @@ export async function earningsRoutes(fastify: FastifyInstance) {
   fastify.post('/expenses', async (request, reply) => {
     const { orgId, accountId, profileId, role } = requireTenant(request)
     requireBookkeeper(role)
+    await requireBookkeepingPlan(orgId)
     const result = await ExpenseService.create({
       orgId,
       accountId,
@@ -377,12 +394,56 @@ export async function earningsRoutes(fastify: FastifyInstance) {
     return reply.status(result.statusCode).send(result.body)
   })
 
+  const receiptLimit = scanLimit
+  fastify.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: receiptLimit },
+    (_request, body, done) => done(null, body))
+  fastify.get('/expenses/receipt-scan', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    return { success: true, data: { canScan: await canScanReceipt(request) } }
+  })
+  fastify.post<{ Body: Buffer }>('/expenses/receipt-scan', { bodyLimit: scanLimit }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const controller = new AbortController()
+    const cancel = () => controller.abort()
+    reply.raw.once('close', cancel)
+    const deadline = setTimeout(cancel, 12000)
+    try {
+      const data = await suggestReceipt(request, controller.signal)
+      if (controller.signal.aborted) throw new AppError('Timed out.', 504, 'OCR_TIMEOUT')
+      return { success: true, data }
+    } catch (error) {
+      const failure = controller.signal.aborted ? new AppError('Timed out.', 504, 'OCR_TIMEOUT')
+        : error instanceof AppError ? error : new AppError('Enter the receipt manually.', 503, 'OCR_UNAVAILABLE')
+      return reply.code(failure.statusCode).send({ success: false, error: { code: failure.code, message: failure.message } })
+    } finally {
+      clearTimeout(deadline)
+      reply.raw.off('close', cancel)
+    }
+  })
+  fastify.put<{ Params: { id: string }; Body: Buffer }>('/expenses/:id/receipt', {
+    bodyLimit: receiptLimit,
+  }, async request => {
+    const { orgId, accountId, profileId, role } = requireTenant(request)
+    requireBookkeeper(role)
+    await requireBookkeepingPlan(orgId)
+    await attachReceipt({ orgId, accountId, profileId, requestId: String(request.id), expenseId: request.params.id }, request.body)
+    return { success: true, data: { hasReceipt: true } }
+  })
+
+  fastify.get<{ Params: { id: string } }>('/expenses/:id/receipt', async (request, reply) => {
+    const { orgId, role } = requireTenant(request)
+    requireBookkeeper(role)
+    reply.header('Cache-Control', 'private, no-store')
+    return { success: true, data: await readReceipt({ orgId, expenseId: request.params.id }) }
+  })
+
   /**
    * DELETE /earnings/expenses/:id — soft delete (sets deleted_at). Owner/manager only.
    */
   fastify.delete<{ Params: { id: string } }>('/expenses/:id', async (request) => {
     const { orgId, accountId, profileId, role } = requireTenant(request)
     requireBookkeeper(role)
+    await requireBookkeepingPlan(orgId)
     const data = await ExpenseService.softDelete({
       orgId,
       accountId,
@@ -396,15 +457,28 @@ export async function earningsRoutes(fastify: FastifyInstance) {
   /**
    * GET /earnings/tax-report — OWNER ONLY (ADR-0047). Manager/tradie → 403.
    */
-  fastify.get<{ Querystring: { period?: string } }>('/tax-report', async (request) => {
+  fastify.get<{ Querystring: { period?: string } }>('/tax-report', async (request, reply) => {
     const { orgId, role } = requireTenant(request)
     requireOwner(role)
     const parsed = taxReportQuerySchema.safeParse(request.query)
     if (!parsed.success) {
       throw new AppError('Invalid tax report period.', 422, 'VALIDATION_ERROR', parsed.error.issues)
     }
-    const org = await InternalOrgService.requireActiveOrg(orgId)
+    const org = await requireBookkeepingPlan(orgId)
+    reply.header('Cache-Control', 'private, no-store')
     const data = await buildAppTaxReport(org, parsed.data.period)
     return { success: true, data }
+  })
+
+  fastify.post('/tax-report/export', async (request, reply) => {
+    const { orgId, role } = requireTenant(request)
+    requireOwner(role)
+    const org = await requireBookkeepingPlan(orgId)
+    const parsed = taxReportQuerySchema.safeParse(request.body)
+    if (!parsed.success) throw new AppError('Invalid tax report period.', 422, 'VALIDATION_ERROR')
+    const report = await buildAppTaxReport(org, parsed.data.period)
+    if (report.empty) throw new AppError('No paid invoices or expenses in this period.', 409, 'REPORT_EMPTY')
+    reply.header('Cache-Control', 'private, no-store')
+    return { success: true, data: await exportTaxReport(org, report) }
   })
 }

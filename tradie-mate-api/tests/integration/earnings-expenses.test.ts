@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import postgres from 'postgres'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 /**
  * ADR-0047 Slice 2: expense CRUD + owner-only tax report on earnings routes.
@@ -35,7 +35,7 @@ describe.skipIf(!fixtureUrl)('ADR-0047 earnings expenses + tax-report', () => {
     await sql?.end()
   })
 
-  async function owner(): Promise<Actor> {
+  async function owner(solo = true): Promise<Actor> {
     const result = await api.inject({
       method: 'POST', url: '/auth/email/register',
       payload: {
@@ -49,6 +49,8 @@ describe.skipIf(!fixtureUrl)('ADR-0047 earnings expenses + tax-report', () => {
     await sql`update tradies set is_onboarded = true where id = ${accountId}`
     const [profile] = await sql`select id, org_id from profiles where account_id = ${accountId}`
     await sql`update organisations set gst_registered = true where id = ${profile.org_id}`
+    if (solo) await sql`insert into tradie_subscriptions (tradie_id, plan_code, status, current_period_end)
+      values (${accountId}, 'SOLO', 'ACTIVE', now() + interval '1 month')`
     return {
       id: accountId as string,
       orgId: profile.org_id as string,
@@ -97,6 +99,97 @@ describe.skipIf(!fixtureUrl)('ADR-0047 earnings expenses + tax-report', () => {
       ...overrides,
     }
   }
+
+  it('requires the organisation owner’s plan to write and export, keeping older records readable', async () => {
+    const actor = await owner(false)
+    const headers = actor.auth
+    const create = await api.inject({ method: 'POST', url: '/earnings/expenses',
+      headers: { ...headers, 'idempotency-key': randomUUID() }, payload: createBody() })
+    expect(create.statusCode).toBe(403)
+    expect(create.json().error.code).toBe('SUBSCRIPTION_REQUIRED')
+    expect((await api.inject({ method: 'GET', url: '/earnings/tax-report', headers })).statusCode).toBe(403)
+    expect((await api.inject({ method: 'POST', url: '/earnings/tax-report/export', headers, payload: {} })).statusCode).toBe(403)
+    await sql`insert into expenses (org_id, supplier, amount_cents, spent_on)
+      values (${actor.orgId}, 'Older record', 100, current_date)`
+    const list = await api.inject({ method: 'GET', url: '/earnings/expenses', headers })
+    expect(list.json().data).toMatchObject({ canWrite: false, expenses: [{ supplier: 'Older record', category: 'OTHER' }] })
+  })
+
+  it('validates jobs, keeps receipts private to the organisation and opens only the owner’s report PDF', async () => {
+    const boss = await owner()
+    const other = await owner()
+    const manager = await withRole(boss, 'manager')
+    const [job] = await sql`insert into jobs (org_id, tradie_id, title, address)
+      values (${boss.orgId}, ${boss.id}, 'New tap', 'Test St') returning id`
+    const [date] = await sql`select to_char(now() at time zone timezone, 'YYYY-MM-DD') as today from organisations where id = ${boss.orgId}`
+    const add = (actor: Actor) => api.inject({ method: 'POST', url: '/earnings/expenses',
+      headers: { ...actor.auth, 'idempotency-key': randomUUID() },
+      payload: createBody({ category: 'MATERIALS', jobId: job.id, spentOn: date.today }) })
+    expect((await add(other)).statusCode).toBe(404)
+    const created = await add(manager)
+    expect(created.statusCode, created.body).toBe(201)
+    const expense = created.json().data.expense
+    expect(expense).toMatchObject({ category: 'MATERIALS', jobId: job.id, hasReceipt: false })
+    const url = `/earnings/expenses/${expense.id}/receipt`
+    const put = (actor: Actor, payload: Buffer) => api.inject({ method: 'PUT', url, payload,
+      headers: { ...actor.auth, 'content-type': 'application/octet-stream' } })
+    const pdf = (actor: Actor) => api.inject({ method: 'POST', url: '/earnings/tax-report/export',
+      headers: actor.auth, payload: { period: 'year' } })
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
+    expect((await put(other, png)).statusCode).toBe(404)
+    expect((await put(boss, Buffer.from('bad data'))).statusCode).toBe(422)
+    expect((await pdf(manager)).statusCode).toBe(403)
+    const storage = await import('../../src/services/s3.service')
+    const r2 = await import('../../src/config/r2')
+    vi.spyOn(r2, 'getR2Client').mockReturnValue({} as NonNullable<ReturnType<typeof r2.getR2Client>>)
+    const uploads = vi.spyOn(storage, 'uploadToS3').mockImplementation(async key => key)
+    const signed = vi.spyOn(storage, 'getSignedS3Url').mockResolvedValue('https://files.example.test/signed')
+    try {
+      expect((await put(manager, png)).statusCode).toBe(200)
+      expect((await put(manager, png)).statusCode).toBe(200)
+      expect(uploads).toHaveBeenCalledTimes(1)
+      expect((await api.inject({ method: 'GET', url, headers: other.auth })).statusCode).toBe(404)
+      const receipt = await api.inject({ method: 'GET', url, headers: boss.auth })
+      expect(receipt.headers['cache-control']).toContain('no-store')
+      expect(signed).toHaveBeenCalledWith(expect.stringContaining(`expenses/${boss.orgId}/${expense.id}/`), 60, expect.any(Object))
+      const list = (await api.inject({ method: 'GET', url: '/earnings/expenses', headers: manager.auth })).json().data
+      expect(list.expenses[0]).toMatchObject({ hasReceipt: true, jobTitle: 'New tap' })
+      expect(list.expenses[0]).not.toHaveProperty('receiptFile')
+      expect((await pdf(boss)).statusCode).toBe(200)
+      expect(uploads.mock.calls[1]![1].subarray(0, 5).toString()).toBe('%PDF-')
+      expect(signed).toHaveBeenLastCalledWith(expect.stringContaining(`tax-reports/${boss.orgId}/`), 60, expect.any(Object))
+      await api.inject({ method: 'DELETE', url: `/earnings/expenses/${expense.id}`, headers: boss.auth })
+      expect((await api.inject({ method: 'GET', url, headers: boss.auth })).statusCode).toBe(404)
+      expect((await pdf(boss)).statusCode).toBe(409)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('separates the Australian financial year from the current BAS quarter and counts zero-GST expenses', async () => {
+    const actor = await owner()
+    const { buildAppTaxReport } = await import('../../src/services/tax-report.service')
+    const org = { orgId: actor.orgId, ownerId: actor.id, timezone: 'Australia/Brisbane', name: 'Fixture', isActive: true }
+    await sql`insert into invoices (org_id, tradie_id, invoice_number, sequence_number,
+      subtotal_cents, gst_cents, total_cents, status, paid_at)
+      values (${actor.orgId}, ${actor.id}, 'BEFORE-FY', 1, 10000, 1000, 11000, 'PAID', '2026-06-30T13:59Z'),
+             (${actor.orgId}, ${actor.id}, 'JULY', 2, 10000, 1000, 11000, 'PAID', '2026-06-30T14:01Z'),
+             (${actor.orgId}, ${actor.id}, 'OCT', 3, 10000, 1000, 11000, 'PAID', '2026-09-30T14:01Z')`
+    await sql`insert into expenses (org_id, supplier, amount_cents, gst_cents, spent_on)
+      values (${actor.orgId}, 'July', 2200, 200, '2026-07-01'), (${actor.orgId}, 'Oct', 1100, 100, '2026-10-01'),
+             (${actor.orgId}, 'Nov', 6500, 0, '2026-11-30')`
+    const now = new Date('2026-11-30T03:00Z')
+    const report = await buildAppTaxReport(org, 'year', now)
+    expect(report).toMatchObject({
+      from: '2026-07-01', to: '2026-11-30',
+      totals: { incomeCents: 22000, expensesCents: 9800, gstCollectedCents: 2000, gstOnExpensesCents: 300, gstBalanceCents: 1700 },
+      bas: { from: '2026-10-01', gstCollectedCents: 1000, gstOnExpensesCents: 100, basGstToPayCents: 900 },
+    })
+    await sql`update organisations set gst_registered = false where id = ${actor.orgId}`
+    expect(await buildAppTaxReport(org, 'month', now)).toMatchObject({
+      from: '2026-11-01', bas: null, empty: false, totals: { incomeCents: 0, expensesCents: 6500, gstOnExpensesCents: 0 },
+    })
+  })
 
   it('creates, lists, soft-deletes expenses with Core GST and Idempotency-Key replay', async () => {
     const actor = await owner()

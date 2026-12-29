@@ -7,7 +7,7 @@ vi.mock('bullmq', () => ({
   Queue: vi.fn().mockImplementation(() => ({ add: queueAdd })),
 }))
 vi.mock('../../src/config/db', () => ({ db: {} }))
-vi.mock('../../src/config/redis', () => ({ redisConnection: { get: vi.fn(), del: vi.fn() } }))
+vi.mock('../../src/config/redis', () => ({ redisConnection: { getdel: vi.fn() } }))
 vi.mock('../../src/config/auth', () => ({
   auth: {
     handler: vi.fn(),
@@ -114,7 +114,7 @@ describe('integration routes auth', () => {
   })
 
   it('lets the Xero OAuth redirect in but rejects an unknown state', async () => {
-    vi.mocked(redisConnection.get).mockResolvedValueOnce(null)
+    vi.mocked(redisConnection.getdel).mockResolvedValueOnce(null)
 
     const res = await app.inject({
       method: 'GET',

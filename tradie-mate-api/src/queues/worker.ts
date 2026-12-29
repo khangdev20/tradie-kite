@@ -1,9 +1,9 @@
 import { sweepDeletedAccounts } from '../services/account-cleanup.service'
-import { withTenant } from '@tradiemate/contracts/tenant-db'
+import { dueXeroConnections, syncXero } from '../services/xero-sync.service'
 /**
  * TradieKite BullMQ Worker
  * Handles all background queue jobs:
- *   - document-ocr: Async OCR/verification of uploaded documents
+ *   - document-ocr: Opt-in hints for manual review
  *   - xero-sync: Syncing invoices to Xero
  *   - vapi-transcript: Processing Vapi.ai call transcripts
  *   - licence-verify: Automated licence verification via state registries
@@ -17,11 +17,9 @@ import { Worker, Queue, Job } from 'bullmq'
 import { redisConnection } from '../config/redis'
 import { assertCoreRole, db } from '../config/db'
 import { tradeDocuments } from '../db/schema/documents'
-import { invoices } from '../db/schema/invoices'
-import { xeroConnections } from '../db/schema/xero'
 import { licenceAutomationRuns } from '../db/schema/licenceAutomation'
-import { eq, and, or, isNull, lt, sql } from 'drizzle-orm'
-import { extractDocumentFields, evaluateOcrForDocumentType } from '../services/textract.service'
+import { eq, and, or, isNull, lt } from 'drizzle-orm'
+import { processDocumentOcr } from '../services/document-ocr.service'
 import { checkLicenceRegistry } from '../services/licence-registry.service'
 import { CallToJobService, VapiCallPayload } from '../services/call-to-job.service'
 import { DocumentExpiryService, LicenceVerifyJob } from '../services/document-expiry.service'
@@ -33,101 +31,23 @@ import { PartnerWebhookService } from '../services/partner-webhook.service'
 
 const documentOcrWorker = new Worker(
   'document-ocr',
-  async (job: Job) => {
-    const { documentId, storagePath, storageUrl, documentType } = job.data
-
-    console.log(`[OCR] Processing document ${documentId} (${documentType})`)
-
-    try {
-      const storageRef = storagePath || storageUrl
-      const ocr = await extractDocumentFields(storageRef, documentType)
-      const status = evaluateOcrForDocumentType(ocr, documentType)
-
-      await db
-        .update(tradeDocuments)
-        .set({
-          status,
-          ocrPayload: JSON.stringify(ocr),
-          docNumber: ocr.licenceNumber,
-          updatedAt: new Date(),
-        })
-        .where(eq(tradeDocuments.id, documentId))
-
-      console.log(`[OCR] Document ${documentId} → ${status}`)
-    } catch (err) {
-      console.error(`[OCR] Failed to process document ${documentId}:`, err)
-      throw err
-    }
-  },
+  async (job: Job) => processDocumentOcr(job.data),
   { connection: redisConnection, autorun: false, concurrency: 5 }
 )
 
 // ─── Xero Sync Worker ──────────────────────────────────────────────────────
 
-const xeroSyncWorker = new Worker(
-  'xero-sync',
-  async (job: Job) => {
-    const { invoiceId, tradieId } = job.data
-
-    console.log(`[Xero] Syncing invoice ${invoiceId} for tradie ${tradieId}`)
-
-    try {
-      // Load Xero connection
-      const [xeroConn] = await db
-        .select()
-        .from(xeroConnections)
-        .where(and(eq(xeroConnections.tradieId, tradieId)))
-        .limit(1)
-
-      if (!xeroConn || xeroConn.disconnectedAt) {
-        console.warn(`[Xero] No active connection for tradie ${tradieId}`)
-        return
-      }
-
-      // Refresh token if expired
-      let accessToken = xeroConn.accessToken
-      if (new Date(xeroConn.tokenExpiresAt) <= new Date()) {
-        const refreshed = await refreshXeroToken(xeroConn.refreshToken, xeroConn.tradieId)
-        accessToken = refreshed
-      }
-
-      // Fetch invoice details
-      const [mapping] = await db.execute<{ org_id: string | null }>(
-        sql`select app_private.invoice_actor_org(${invoiceId}::uuid, ${tradieId}::uuid) as org_id`,
-      )
-      if (!mapping?.org_id) return
-      const [invoice] = await withTenant(mapping.org_id, () => db
-        .select()
-        .from(invoices)
-        .where(eq(invoices.id, invoiceId))
-        .limit(1))
-
-      if (!invoice) {
-        console.warn(`[Xero] Invoice ${invoiceId} not found`)
-        return
-      }
-
-      // Push to Xero API
-      await syncInvoiceToXero(accessToken, xeroConn.tenantId, invoice)
-
-      // Update last sync time
-      await db
-        .update(xeroConnections)
-        .set({ lastSyncAt: new Date() })
-        .where(eq(xeroConnections.tradieId, tradieId))
-
-      console.log(`[Xero] Invoice ${invoiceId} synced successfully`)
-    } catch (err) {
-      console.error(`[Xero] Sync failed for invoice ${invoiceId}:`, err)
-      await db
-        .update(xeroConnections)
-        .set({ syncError: String(err), lastSyncAt: new Date() })
-        .where(eq(xeroConnections.tradieId, tradieId))
-      throw err
-    }
-  },
-  { connection: redisConnection, autorun: false, concurrency: 3 }
-)
+const xeroQueue = new Queue('xero-sync', { connection: redisConnection })
+const xeroSyncWorker = new Worker('xero-sync', async (job: Job<{ orgId?: string }>) => {
+  if (job.name === 'deliver' && job.data.orgId) return syncXero(job.data.orgId)
+  for (const { orgId } of await dueXeroConnections()) {
+    if (!orgId) continue
+    await xeroQueue.add('deliver', { orgId }, {
+      jobId: `xero-${orgId}`, removeOnComplete: true, removeOnFail: true,
+      attempts: 3, backoff: { type: 'exponential', delay: 10_000 },
+    })
+  }
+}, { connection: redisConnection, autorun: false, concurrency: 3 })
 
 // ─── Vapi Transcript Worker ────────────────────────────────────────────────
 
@@ -255,6 +175,9 @@ async function registerSchedules() {
     { every: 5 * 60 * 1000 },
     { name: 'replay' },
   )
+  await xeroQueue.upsertJobScheduler('xero-pending', { every: 15_000 }, {
+    name: 'pending', opts: { removeOnComplete: 20, removeOnFail: 20 },
+  })
   await outboxDispatchQueue.upsertJobScheduler(
     'outbox-dispatch-every-10-sec',
     { every: 10 * 1000 },
@@ -263,66 +186,6 @@ async function registerSchedules() {
 }
 
 
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-async function refreshXeroToken(refreshToken: string, tradieId: string): Promise<string> {
-  const res = await fetch('https://identity.xero.com/connect/token', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: `Basic ${Buffer.from(`${process.env.XERO_CLIENT_ID}:${process.env.XERO_CLIENT_SECRET}`).toString('base64')}`,
-    },
-    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }),
-  })
-
-  if (!res.ok) throw new Error('Xero token refresh failed')
-  const data = await res.json() as any
-
-  await db
-    .update(xeroConnections)
-    .set({
-      accessToken: data.access_token,
-      refreshToken: data.refresh_token,
-      tokenExpiresAt: new Date(Date.now() + data.expires_in * 1000),
-    })
-    .where(eq(xeroConnections.tradieId, tradieId))
-
-  return data.access_token
-}
-
-async function syncInvoiceToXero(accessToken: string, tenantId: string, invoice: any) {
-  const xeroInvoice = {
-    Type: 'ACCREC',
-    Reference: invoice.invoiceNumber,
-    Status: invoice.status === 'PAID' ? 'PAID' : 'AUTHORISED',
-    LineItems: [
-      {
-        Description: `TradieKite Invoice ${invoice.invoiceNumber}`,
-        Quantity: 1,
-        UnitAmount: (invoice.subtotalCents / 100).toFixed(2),
-        TaxType: 'OUTPUT2', // Australian GST
-        AccountCode: '200', // Standard sales account
-      },
-    ],
-    DueDateString: invoice.dueAt ? new Date(invoice.dueAt).toISOString().split('T')[0] : undefined,
-  }
-
-  const res = await fetch('https://api.xero.com/api.xro/2.0/Invoices', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Xero-tenant-id': tenantId,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ Invoices: [xeroInvoice] }),
-  })
-
-  if (!res.ok) {
-    const errBody = await res.text()
-    throw new Error(`Xero API error ${res.status}: ${errBody}`)
-  }
-}
 
 // ─── Webhook Replay Worker ─────────────────────────────────────────────────
 
@@ -350,37 +213,50 @@ const outboxDispatchWorker = new Worker(
 
 // ─── Start All Workers ────────────────────────────────────────────────────
 
-console.log('🚀 TradieKite BullMQ Worker started')
-async function startWorkers() {
-  await assertCoreRole('tm_core_worker')
-  await registerSchedules()
-  for (const worker of [
-    documentOcrWorker, xeroSyncWorker, vapiTranscriptWorker, licenceVerifyWorker,
-    cleanupWorker, licenceScheduleWorker, webhookReplayWorker, outboxDispatchWorker,
-  ]) {
-    worker.run().catch((err) => console.error('Core worker stopped', { queue: worker.name, error: err.name }))
+const workers = [
+  documentOcrWorker, xeroSyncWorker, vapiTranscriptWorker, licenceVerifyWorker,
+  cleanupWorker, licenceScheduleWorker, webhookReplayWorker, outboxDispatchWorker,
+]
+const queues = [xeroQueue, cleanupQueue, licenceVerifyQueue, licenceScheduleQueue, webhookReplayQueue, outboxDispatchQueue]
+let stopping = false
+
+async function shutdown(code: number) {
+  if (stopping) return
+  stopping = true
+  const deadline = setTimeout(() => process.exit(1), 30_000)
+  deadline.unref()
+  try {
+    // A running job may still need to enqueue a delivery before it can finish.
+    await Promise.all(workers.map(worker => worker.close()))
+    await Promise.all(queues.map(queue => queue.close()))
+    await redisConnection.quit()
+    process.exit(code)
+  } catch {
+    process.exit(1)
   }
 }
+
+async function startWorkers() {
+  await assertCoreRole('tm_core_worker')
+  await Promise.all(workers.map(worker => worker.waitUntilReady()))
+  await registerSchedules()
+  if (stopping) return
+  for (const worker of workers) {
+    worker.on('failed', (job, error) => {
+      console.error('Core job failed', { queue: worker.name, attempt: job?.attemptsMade, error: error.name })
+    })
+    worker.on('error', error => console.error('Core worker error', { queue: worker.name, error: error.name }))
+    worker.run().catch((err) => {
+      console.error('Core worker stopped', { queue: worker.name, error: err.name })
+      return shutdown(1)
+    })
+  }
+  console.log('Core worker ready', workers.map(worker => worker.name).join(', '))
+}
 startWorkers().catch((err) => {
-  console.error('Core worker startup failed', err)
+  console.error('Core worker startup failed. Check tm_core_worker and Redis.', { error: err.name })
   process.exit(1)
 })
 
-console.log('  Workers: account-document-cleanup, document-ocr, xero-sync, vapi-transcript, licence-verify, licence-schedule, webhook-replay, outbox-dispatch')
-
-// Graceful shutdown
-process.on('SIGTERM', async () => {
-  console.log('Shutting down workers...')
-  await Promise.all([
-    documentOcrWorker.close(),
-    xeroSyncWorker.close(),
-    vapiTranscriptWorker.close(),
-    licenceVerifyWorker.close(),
-    cleanupWorker.close(),
-    cleanupQueue.close(),
-    licenceScheduleWorker.close(),
-    webhookReplayWorker.close(),
-    outboxDispatchWorker.close(),
-  ])
-  process.exit(0)
-})
+process.once('SIGTERM', () => shutdown(0))
+process.once('SIGINT', () => shutdown(0))

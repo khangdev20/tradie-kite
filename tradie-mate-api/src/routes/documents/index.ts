@@ -2,19 +2,17 @@ import { FastifyInstance, FastifyRequest } from 'fastify'
 import { requireAuth } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
 import { tradeDocuments } from '../../db/schema/documents'
-import { redisConnection } from '../../config/redis'
+import { canScan, scanLimit } from '../../services/openai-ocr.service'
+import { objectName, submitForReview } from '../../services/document-ocr.service'
 import {
   uploadToS3,
   getPresignedUploadUrl,
-  headObjectSize,
+  headPrivateObject,
   getObjectBuffer,
 } from '../../services/s3.service'
 import { normalizeR2Key } from '../../config/r2'
 import { AppError } from '../../utils/errors'
-import path from 'path'
-import crypto from 'crypto'
-import { Queue } from 'bullmq'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 const VALID_DOC_TYPES = [
   'TRADE_LICENCE',
@@ -52,8 +50,19 @@ function sanitizeDocumentRow(doc: typeof tradeDocuments.$inferSelect) {
   }
 }
 
+async function consent(request: FastifyRequest, mime: string, type: string, size = 0) {
+  const scope = request.authProfileContext
+  if (!scope || request.headers['x-ocr-consent'] !== 'openai' || !mime.startsWith('image/') ||
+      type === 'OTHER' || size > scanLimit || !await canScan('document', scope)) return
+  return scope
+}
+
 export async function documentRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', requireAuth)
+  fastify.get('/ocr-settings', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    return { success: true, data: { canScan: await canScan('document', request.authProfileContext) } }
+  })
 
   /**
    * POST /api/v1/documents/upload
@@ -92,14 +101,15 @@ export async function documentRoutes(fastify: FastifyInstance) {
     const fileBuffer = Buffer.concat(chunks)
     const fileSizeBytes = fileBuffer.length
 
-    const ext = path.extname(data.filename || '').toLowerCase() || mimeToExt(data.mimetype)
-    const storagePath = `documents/${tradieId}/${documentType}/${crypto.randomUUID()}${ext}`
+    const scan = await consent(request, data.mimetype, documentType, fileSizeBytes)
+    const ext = mimeToExt(data.mimetype)
+    const storagePath = `documents/${tradieId}/${documentType}/${objectName(scan)}${ext}`
 
     try {
       await uploadToS3(storagePath, fileBuffer, data.mimetype)
     } catch (storageErr) {
       if (storageErr instanceof AppError) throw storageErr
-      fastify.log.error({ storageErr, storagePath }, 'R2 Storage upload failed')
+      fastify.log.error('R2 Storage upload failed')
       throw new AppError('File storage failed. Please try again.', 502, 'STORAGE_ERROR')
     }
 
@@ -118,22 +128,13 @@ export async function documentRoutes(fastify: FastifyInstance) {
       })
       .returning()
 
-    try {
-      const ocrQueue = new Queue('document-ocr', { connection: redisConnection })
-      await ocrQueue.add(
-        'verify',
-        { documentId: doc.id, tradieId, storagePath, documentType },
-        { attempts: 3, backoff: { type: 'exponential', delay: 5000 } },
-      )
-    } catch (queueErr) {
-      fastify.log.warn({ queueErr, docId: doc.id }, 'OCR queue not available — document will remain PENDING')
-    }
+    const status = await submitForReview(doc, scan)
 
     return reply.status(202).send({
       success: true,
       data: {
         documentId: doc.id,
-        status: doc.status,
+        status,
         filePath: `/api/v1/documents/${doc.id}/file`,
       },
     })
@@ -168,15 +169,16 @@ export async function documentRoutes(fastify: FastifyInstance) {
       throw new AppError('File exceeds maximum allowed size of 20 MB.', 413, 'FILE_TOO_LARGE')
     }
 
+    const scan = await consent(request, mimeType, documentType, fileSize)
     const ext = mimeToExt(mimeType)
-    const storagePath = `documents/${tradieId}/${documentType}/${crypto.randomUUID()}${ext}`
+    const storagePath = `documents/${tradieId}/${documentType}/${objectName(scan)}${ext}`
 
     let uploadUrl: string
     try {
       uploadUrl = await getPresignedUploadUrl(storagePath, mimeType, 300)
     } catch (err) {
       if (err instanceof AppError) throw err
-      fastify.log.error({ err, storagePath }, 'R2 presign failed')
+      fastify.log.error('R2 presign failed')
       throw new AppError('Could not create upload URL. Please try again.', 502, 'STORAGE_ERROR')
     }
 
@@ -189,7 +191,8 @@ export async function documentRoutes(fastify: FastifyInstance) {
         storageUrl: null,
         storagePath,
         mimeType,
-        fileSizeBytes: typeof fileSize === 'number' ? fileSize : 0,
+        // Capture actual bytes only at completion. Abandoned PUTs are not submissions.
+        fileSizeBytes: 0,
         createdAt: new Date(),
         updatedAt: new Date(),
       })
@@ -222,35 +225,31 @@ export async function documentRoutes(fastify: FastifyInstance) {
       throw new AppError('Document has no storage path.', 409, 'NO_STORAGE_PATH')
     }
 
-    const size = await headObjectSize(doc.storagePath)
-    if (size === null) {
+    if (doc.status !== 'PENDING' || doc.fileSizeBytes) {
+      return { success: true, data: { documentId: doc.id, status: doc.status,
+        filePath: `/api/v1/documents/${doc.id}/file` } }
+    }
+    const object = await headPrivateObject(doc.storagePath)
+    const size = object?.size
+    if (!size) {
       throw new AppError('Upload not found on storage. Please upload the file first.', 409, 'UPLOAD_NOT_FOUND')
     }
     if (size > MAX_FILE_SIZE_BYTES) {
       throw new AppError('File exceeds maximum allowed size of 20 MB.', 413, 'FILE_TOO_LARGE')
     }
 
-    await db
-      .update(tradeDocuments)
-      .set({ fileSizeBytes: size, updatedAt: new Date() })
-      .where(eq(tradeDocuments.id, doc.id))
-
-    try {
-      const ocrQueue = new Queue('document-ocr', { connection: redisConnection })
-      await ocrQueue.add(
-        'verify',
-        { documentId: doc.id, tradieId, storagePath: doc.storagePath, documentType: doc.docType },
-        { attempts: 3, backoff: { type: 'exponential', delay: 5000 } },
-      )
-    } catch (queueErr) {
-      fastify.log.warn({ queueErr, docId: doc.id }, 'OCR queue not available — document will remain PENDING')
-    }
+    const [uploaded] = await db.update(tradeDocuments).set({ fileSizeBytes: size, updatedAt: new Date() })
+      .where(and(eq(tradeDocuments.id, doc.id), eq(tradeDocuments.tradieId, tradieId),
+        eq(tradeDocuments.status, 'PENDING'), eq(tradeDocuments.fileSizeBytes, 0))).returning()
+    if (!uploaded) throw new AppError('Upload already completed.', 409, 'UPLOAD_COMPLETE')
+    const scan = object.etag ? await consent(request, doc.mimeType ?? '', doc.docType, size) : undefined
+    const status = await submitForReview(uploaded, scan, object.etag)
 
     return reply.status(200).send({
       success: true,
       data: {
         documentId: doc.id,
-        status: doc.status,
+        status,
         filePath: `/api/v1/documents/${doc.id}/file`,
       },
     })
