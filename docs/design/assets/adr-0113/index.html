@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Biểu mẫu · So sánh giao diện đợt 2</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:24px 16px 60px;max-width:1040px;background:#eef2ef;color:#102f27;font:16px/1.45 system-ui,sans-serif}
+h1{font-size:clamp(24px,4vw,32px);margin:0}
+p{max-width:80ch;margin:10px 0 20px}
+nav{display:flex;flex-wrap:wrap;gap:12px}
+label{display:grid;gap:4px;font-weight:600}
+select{font:inherit;color:inherit;background:white;padding:12px 16px;border:1px solid #96a8a0;border-radius:10px;max-width:100%}
+main,section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:20px}
+figure{margin:0}
+figcaption{font-weight:600;padding:8px 0}
+img{display:block;width:100%;border-radius:14px;box-shadow:0 3px 15px #172f2512}
+@media(max-width:720px){main,section{grid-template-columns:1fr}}
+</style>
+<h1>Biểu mẫu · Đợt 2</h1>
+<p>Chọn màn và thiết bị để so sánh. Bấm vào ảnh để xem độ phân giải gốc. Hình chụp từ simulator và emulator dùng dữ liệu mẫu. Bàn phím, ngày và giờ có thể khác nhau giữa hai lần chụp.</p>
+<nav>
+<label>Màn hình
+<select id="screen">
+<option value="Jobs-NewJob">New Job</option>
+<option value="Jobs-QuickJob">Quick Job</option>
+<option value="Invoices-InvoiceBuilder">Create Invoice</option>
+<option value="Profile-AddExpense">Add Expense</option>
+<option value="Auth-Register">Register</option>
+<option value="Auth-TradeType">Trade Type</option>
+<option value="Auth-ABN">ABN</option>
+<option value="Auth-DocumentUpload">Document Upload</option>
+</select></label>
+<label>Thiết bị
+<select id="device">
+<option value="plus">iPhone 14 Plus · 428 × 926 pt · sáng</option>
+<option value="pixel">Android · 412 × 915 dp · tối</option>
+<option value="large">iPhone 14 Plus · chữ lớn</option>
+<option value="android">Android · 320 dp · chữ 150%</option>
+</select></label>
+</nav>
+<p id="note" hidden></p>
+<main aria-live="polite">
+<figure><figcaption>Trước</figcaption><a><img></a></figure>
+<figure><figcaption>Sau</figcaption><a><img></a></figure>
+</main>
+<h2>Nhập liệu trên Android</h2>
+<p>Màn hình 320 dp, cỡ chữ 150%. Có thể cuộn biểu mẫu phía trên thanh hành động khi mở bàn phím.</p>
+<section>
+<figure><figcaption>Ngày mua và các lựa chọn nhanh</figcaption><a href="date2.jpg"><img loading="lazy" src="date2.jpg" alt="Ngày mua và các lựa chọn nhanh"></a></figure>
+<figure><figcaption>Nhập nhà cung cấp</figcaption><a href="supplier2.jpg"><img loading="lazy" src="supplier2.jpg" alt="Nhập nhà cung cấp"></a></figure>
+<figure><figcaption>Nhập họ dài</figcaption><a href="surname.jpg"><img loading="lazy" src="surname.jpg" alt="Nhập họ dài"></a></figure>
+<figure><figcaption>Email sai định dạng</figcaption><a href="email4.jpg"><img loading="lazy" src="email4.jpg" alt="Email sai định dạng"></a></figure>
+<figure><figcaption>Nhập đơn giá trước GST</figcaption><a href="invoice2.jpg"><img loading="lazy" src="invoice2.jpg" alt="Nhập đơn giá trước GST"></a></figure>
+<figure><figcaption>Giữ lại đơn giá sai để sửa</figcaption><a href="invoice3.jpg"><img loading="lazy" src="invoice3.jpg" alt="Giữ lại đơn giá sai để sửa"></a></figure>
+</section>
+<script>
+const screenPicker = document.querySelector('#screen')
+const device = document.querySelector('#device')
+function show() {
+  const file = device.value + '-' + screenPicker.value + '.jpg'
+  const large = device.value === 'large'
+  const onlyAfter = large && !['Auth-ABN','Profile-AddExpense'].includes(screenPicker.value)
+  const note = document.querySelector('#note')
+  note.hidden = !large
+  note.textContent = onlyAfter ? 'Bản audit chưa có ảnh trước ở cỡ chữ này.' : 'Ảnh trước trên iPhone 14. Ảnh sau trên iPhone 14 Plus. Cả hai dùng Accessibility Medium.'
+  const urls = ['../../2026-12-28-react-native-audit/images/' + file, file]
+  document.querySelectorAll('main figure').forEach((figure, index) => {
+    figure.hidden = onlyAfter && index === 0
+    if (figure.hidden) return
+    const img = figure.querySelector('img')
+    img.alt = [figure.querySelector('figcaption').textContent, screenPicker.selectedOptions[0].text, device.selectedOptions[0].text].join(' · ')
+    img.src = figure.querySelector('a').href = urls[index]
+  })
+}
+screenPicker.onchange = device.onchange = show
+show()
+</script>
+</html>

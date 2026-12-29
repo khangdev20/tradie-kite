@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Giao diện mobile · Đợt 3</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:24px 16px 60px;max-width:1040px;background:#eef2ef;color:#102f27;font:16px/1.45 system-ui,sans-serif}
+h1{font-size:clamp(24px,4vw,32px);margin:0}
+p{max-width:80ch;margin:10px 0 20px}
+nav{display:flex;flex-wrap:wrap;gap:12px}
+label{display:grid;gap:4px;font-weight:600}
+select{font:inherit;color:inherit;background:white;padding:12px 16px;border:1px solid #96a8a0;border-radius:10px;max-width:100%}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:20px}
+figure{margin:0}
+figcaption{font-weight:600;padding:8px 0}
+img{display:block;width:100%;border-radius:14px;box-shadow:0 3px 15px #172f2512}
+@media(max-width:720px){main{grid-template-columns:1fr}}
+video{display:block;max-width:100%;width:428px;margin:18px auto}label{min-width:0}summary{cursor:pointer;padding:14px 0;font-weight:600}</style>
+<h1>Tương tác và trợ năng · Đợt 3</h1>
+<p>Ảnh và video từ iOS Simulator và Android Emulator với dữ liệu mẫu. Chọn trường hợp rồi bấm vào ảnh để xem ở độ phân giải gốc.</p>
+<details><summary>Xem video Today trên Android · 8 giây</summary>
+<p>Chạm nút cộng. Vuốt ngắn rồi vuốt dài để đóng bảng. Cuộn đến cuối danh sách và chạm Today để về đầu trang.</p>
+<video controls muted playsinline preload="none" src="today.mp4"></video></details>
+<nav><label>Trường hợp<select id="view"></select></label></nav>
+<main aria-live="polite">
+<figure><figcaption></figcaption><a><img></a></figure>
+<figure><figcaption></figcaption><a><img></a></figure>
+</main><p id="note"></p>
+<script>
+const pages = [
+  [
+    "Today · iPhone 14 Plus · 428 × 926 pt",
+    "Ảnh trước lấy từ đợt rà soát ban đầu. Dữ liệu mẫu, ngày và giờ có thể khác nhau.",
+    [
+      "Trước",
+      "../../2026-12-28-react-native-audit/images/plus-Today-Dashboard.jpg"
+    ],
+    [
+      "Sau",
+      "plus-Today-Dashboard.jpg"
+    ]
+  ],
+  [
+    "Today · Android · 412 × 915 dp",
+    "Ảnh trước lấy từ đợt rà soát ban đầu. Dữ liệu mẫu, ngày và giờ có thể khác nhau.",
+    [
+      "Trước",
+      "../../2026-12-28-react-native-audit/images/pixel-Today-Dashboard.jpg"
+    ],
+    [
+      "Sau",
+      "pixel-Today-Dashboard.jpg"
+    ]
+  ],
+  [
+    "Today · Android · 320 dp · chữ 150%",
+    "Ảnh trước lấy từ đợt rà soát ban đầu. Dữ liệu mẫu, ngày và giờ có thể khác nhau.",
+    [
+      "Trước",
+      "../../2026-12-28-react-native-audit/images/android-Today-Dashboard.jpg"
+    ],
+    [
+      "Sau",
+      "android-Today-Dashboard.jpg"
+    ]
+  ],
+  [
+    "Today · iPhone 14 Plus · chữ trợ năng",
+    "Ảnh trước dùng iPhone 14, ảnh sau dùng iPhone 14 Plus với tên dài. Cả hai dùng Accessibility Medium.",
+    [
+      "Trước",
+      "../../2026-12-28-react-native-audit/images/large-Today-Dashboard.jpg"
+    ],
+    [
+      "Sau",
+      "large-Today-Dashboard.jpg"
+    ]
+  ],
+  [
+    "Xero · iPhone 14 Plus · 428 × 926 pt",
+    "Ảnh trước lấy từ đợt rà soát ban đầu. Dữ liệu mẫu, ngày và giờ có thể khác nhau.",
+    [
+      "Trước",
+      "../../2026-12-28-react-native-audit/images/plus-Profile-Integrations.jpg"
+    ],
+    [
+      "Sau",
+      "plus-Profile-Integrations.jpg"
+    ]
+  ],
+  [
+    "Xero · Android · 412 × 915 dp",
+    "Ảnh trước lấy từ đợt rà soát ban đầu. Dữ liệu mẫu, ngày và giờ có thể khác nhau.",
+    [
+      "Trước",
+      "../../2026-12-28-react-native-audit/images/pixel-Profile-Integrations.jpg"
+    ],
+    [
+      "Sau",
+      "pixel-Profile-Integrations.jpg"
+    ]
+  ],
+  [
+    "Xero · Android · 320 dp · chữ 150%",
+    "Ảnh trước lấy từ đợt rà soát ban đầu. Dữ liệu mẫu, ngày và giờ có thể khác nhau.",
+    [
+      "Trước",
+      "../../2026-12-28-react-native-audit/images/android-Profile-Integrations.jpg"
+    ],
+    [
+      "Sau",
+      "android-Profile-Integrations.jpg"
+    ]
+  ],
+  [
+    "Xero · iPhone 14 Plus · chữ trợ năng",
+    "Ảnh trước dùng iPhone 14, ảnh sau dùng iPhone 14 Plus với tên dài. Cả hai dùng Accessibility Medium.",
+    [
+      "Trước",
+      "../../2026-12-28-react-native-audit/images/large-Profile-Integrations.jpg"
+    ],
+    [
+      "Sau",
+      "large-Profile-Integrations.jpg"
+    ]
+  ],
+  [
+    "Invoices · iPhone 14 Plus · 428 × 926 pt",
+    "Ảnh trước lấy từ đợt rà soát ban đầu. Dữ liệu mẫu, ngày và giờ có thể khác nhau.",
+    [
+      "Trước",
+      "../../2026-12-28-react-native-audit/images/plus-Invoices-InvoiceList.jpg"
+    ],
+    [
+      "Sau",
+      "plus-Invoices-InvoiceList.jpg"
+    ]
+  ],
+  [
+    "Invoices · Android · 412 × 915 dp",
+    "Ảnh trước lấy từ đợt rà soát ban đầu. Dữ liệu mẫu, ngày và giờ có thể khác nhau.",
+    [
+      "Trước",
+      "../../2026-12-28-react-native-audit/images/pixel-Invoices-InvoiceList.jpg"
+    ],
+    [
+      "Sau",
+      "pixel-Invoices-InvoiceList.jpg"
+    ]
+  ],
+  [
+    "Jobs · iPhone 14 Plus · 428 × 926 pt",
+    "Ảnh trước lấy từ đợt rà soát ban đầu. Dữ liệu mẫu, ngày và giờ có thể khác nhau.",
+    [
+      "Trước",
+      "../../2026-12-28-react-native-audit/images/plus-Jobs-JobList.jpg"
+    ],
+    [
+      "Sau",
+      "plus-Jobs-JobList.jpg"
+    ]
+  ],
+  [
+    "Jobs · Android · 412 × 915 dp",
+    "Ảnh trước lấy từ đợt rà soát ban đầu. Dữ liệu mẫu, ngày và giờ có thể khác nhau.",
+    [
+      "Trước",
+      "../../2026-12-28-react-native-audit/images/pixel-Jobs-JobList.jpg"
+    ],
+    [
+      "Sau",
+      "pixel-Jobs-JobList.jpg"
+    ]
+  ],
+  [
+    "Today · Tạo việc",
+    "Vuốt ngắn giữ bảng mở. Kéo xuống xa hơn để đóng.",
+    [
+      "Android 412 dp",
+      "addbig.jpg"
+    ],
+    [
+      "Android 320 dp · chữ 150%",
+      "short.jpg"
+    ]
+  ],
+  [
+    "Today · Cuộn",
+    "Có thể chạm vào Today trên thanh thu gọn để về đầu trang.",
+    [
+      "Cuối danh sách",
+      "scroll.jpg"
+    ],
+    [
+      "Trở lại đầu trang",
+      "top.jpg"
+    ]
+  ],
+  [
+    "Today · Các trạng thái",
+    "Khi chưa có việc, chỉ hiện một lời nhắc tạo việc. Khi có lỗi, người dùng có thể thử tải lại.",
+    [
+      "Chưa có việc",
+      "empty-Today-Dashboard.jpg"
+    ],
+    [
+      "Lỗi tải",
+      "error-Today-Dashboard.jpg"
+    ]
+  ],
+  [
+    "Đang tải · iPhone",
+    "Trình đọc màn hình nhận nhãn tải và trạng thái bận.",
+    [
+      "Today",
+      "loading-Today-Dashboard.jpg"
+    ],
+    [
+      "Xero",
+      "loading-Profile-Integrations.jpg"
+    ]
+  ],
+  [
+    "Xero · Chữ lớn",
+    "Khi chưa kiểm tra được kết nối, chỉ hiện thao tác thử lại.",
+    [
+      "Android · Tên tổ chức dài",
+      "xero-long.jpg"
+    ],
+    [
+      "iOS · Lỗi kết nối",
+      "error-Profile-Integrations.jpg"
+    ]
+  ],
+  [
+    "Invoices · Bộ lọc",
+    "Có thể vuốt ngang để xem ngày, kéo tiêu đề xuống để bỏ lựa chọn chưa áp dụng.",
+    [
+      "Sau khi vuốt ngang",
+      "swiped.jpg"
+    ],
+    [
+      "Tất cả bộ lọc",
+      "filters.jpg"
+    ]
+  ],
+  [
+    "Quick Job · Chọn lịch",
+    "Kéo thanh tiêu đề xuống để đóng hoặc bấm Done.",
+    [
+      "Bảng chọn giờ",
+      "schedule.jpg"
+    ],
+    [
+      "Sau khi đóng",
+      "schedule-close.jpg"
+    ]
+  ],
+  [
+    "Job Detail · Vuốt xác nhận",
+    "Dùng trạng thái mô phỏng. Không gửi tin nhắn hay theo dõi vị trí thật.",
+    [
+      "Vuốt ngắn · Confirmed",
+      "partial.jpg"
+    ],
+    [
+      "Vuốt đủ · On the way",
+      "finish.jpg"
+    ]
+  ],
+  [
+    "Today · Ngoại tuyến",
+    "Trên Android 320 dp, tên dài và hai thay đổi chờ đồng bộ vẫn chừa chỗ cho nút tạo việc.",
+    [
+      "Có việc · chữ 150%",
+      "offline.jpg"
+    ],
+    [
+      "Trực tuyến · chữ 150%",
+      "android-Today-Dashboard.jpg"
+    ]
+  ]
+]
+const picker = document.querySelector('#view')
+pages.forEach(([title],i) => picker.add(new Option(title,i)))
+function show(){
+  const [title,note,...pair] = pages[picker.value]
+  document.querySelector('#note').textContent = note
+  document.querySelectorAll('figure').forEach((figure,i) => {
+    const [label,url] = pair[i]
+    figure.querySelector('figcaption').textContent = label
+    const img = figure.querySelector('img')
+    img.alt = title + ' · ' + label
+    img.src = figure.querySelector('a').href = url
+  })
+}
+picker.onchange = show
+show()
+</script></html>

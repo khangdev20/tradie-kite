@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradieKite · Chi phí và thông báo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1000px;padding:32px 20px 72px;background:#eff3f1;color:#122f26;font:16px/1.5 system-ui,sans-serif}
+h1{margin:0;font-size:clamp(24px,4vw,36px);letter-spacing:-.04em}
+h2{margin:0 0 8px;font-size:22px;letter-spacing:-.02em}
+p{max-width:76ch;margin:12px 0}
+a{color:#0c5b43;text-underline-offset:4px}
+a:focus-visible{outline:3px solid #006687;outline-offset:3px}
+nav{display:flex;gap:12px 24px;flex-wrap:wrap;margin:22px 0}
+section{margin:36px auto 0;border-top:1px solid #bacbc5;padding-top:18px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+figure{margin:0;max-width:428px;justify-self:center}
+figcaption{font-weight:600;font-size:15px;padding:8px 0 12px}
+img{display:block;width:100%;height:auto;box-shadow:0 2px 9px #122f2614;border-radius:14px}
+figure a{display:block}
+details{margin-top:18px}
+summary{cursor:pointer;color:#0c5b43;font-weight:600;padding:12px 0}
+footer{margin-top:40px}
+@media(max-width:730px){.pair{grid-template-columns:1fr}}
+</style>
+<header id="start">
+<h1>Chi phí và thông báo</h1>
+<p>Đợt 5 · 28/12/2026 · iPhone 14 Plus 428 × 926 pt và Android 412 × 915 dp. Chọn ảnh để mở bản gốc.</p>
+<p>Dữ liệu, điều hướng và dịch vụ được mô phỏng. iOS dùng Simulator, Android dùng Emulator. Các lần chạy độc lập có thể khác giờ gửi.</p>
+<nav aria-label="Nội dung">
+<a href="#paging">Phân trang</a><a href="#inbox">Thông báo</a><a href="#large-expenses">Chữ lớn</a><a href="#expenses">Cỡ mặc định</a>
+<a href="timings.csv">Số liệu CSV</a><a href="../../../decisions/2026-12-28-mobile-list-performance.md">Phương pháp đo</a>
+</nav>
+</header>
+<main>
+<section id="paging">
+<h2>Expenses · Trước khi tải trang cuối</h2>
+<p>25 khoản đã tải. Ngày 25/12 hiện có một khoản. Tổng tháng chưa xuất hiện.</p>
+<div class="pair">
+<figure><figcaption>iOS · Sáng</figcaption>
+<a href="paging-1.png"><img loading="lazy" src="paging-1.png" width="1284" height="2778" alt="Expenses · Trước khi tải trang cuối, iOS · Sáng"></a></figure>
+<figure><figcaption>Android · Tối</figcaption>
+<a href="paging-2.png"><img loading="lazy" src="paging-2.png" width="1236" height="2745" alt="Expenses · Trước khi tải trang cuối, Android · Tối"></a></figure>
+</div>
+</section>
+<section id="loaded">
+<h2>Expenses · Sau khi nhấn Load more</h2>
+<p>Đối chiếu vị trí TradeLink 25 với ảnh trên. Hai dòng mới xuất hiện bên dưới. Ngày 25/12 có ba khoản.</p>
+<div class="pair">
+<figure><figcaption>iOS · Sáng</figcaption>
+<a href="loaded-1.png"><img loading="lazy" src="loaded-1.png" width="1284" height="2778" alt="Expenses · Sau khi nhấn Load more, iOS · Sáng"></a></figure>
+<figure><figcaption>Android · Tối</figcaption>
+<a href="loaded-2.png"><img loading="lazy" src="loaded-2.png" width="1236" height="2745" alt="Expenses · Sau khi nhấn Load more, Android · Tối"></a></figure>
+</div>
+</section>
+<section id="total">
+<h2>Expenses · Quay lại đầu danh sách</h2>
+<p>Sau khi tải đủ 27 khoản, tổng tháng là $4,314.50 và GST là $392.27 trên cả hai thiết bị.</p>
+<div class="pair">
+<figure><figcaption>iOS · Sáng</figcaption>
+<a href="total-1.png"><img loading="lazy" src="total-1.png" width="1284" height="2778" alt="Expenses · Quay lại đầu danh sách, iOS · Sáng"></a></figure>
+<figure><figcaption>Android · Tối</figcaption>
+<a href="total-2.png"><img loading="lazy" src="total-2.png" width="1236" height="2745" alt="Expenses · Quay lại đầu danh sách, Android · Tối"></a></figure>
+</div>
+</section>
+<section id="inbox">
+<h2>Notifications · Một ngày có 30 tin</h2>
+<p>Có 12 tin chưa đọc. Số đếm bao gồm các tin ngoài màn hình.</p>
+<div class="pair">
+<figure><figcaption>iOS · Sáng</figcaption>
+<a href="inbox-1.png"><img loading="lazy" src="inbox-1.png" width="1284" height="2778" alt="Notifications · Một ngày có 30 tin, iOS · Sáng"></a></figure>
+<figure><figcaption>Android · Tối</figcaption>
+<a href="inbox-2.png"><img loading="lazy" src="inbox-2.png" width="1236" height="2745" alt="Notifications · Một ngày có 30 tin, Android · Tối"></a></figure>
+</div>
+</section>
+<section id="end">
+<h2>Notifications · Tin cuối</h2>
+<p>Sau khi đánh dấu tất cả đã đọc và kéo đến tin 30, các thao tác nhận việc và mở chi tiết vẫn nằm trong vùng chạm.</p>
+<div class="pair">
+<figure><figcaption>iOS · Sáng</figcaption>
+<a href="end-1.png"><img loading="lazy" src="end-1.png" width="1284" height="2778" alt="Notifications · Tin cuối, iOS · Sáng"></a></figure>
+<figure><figcaption>Android · Tối</figcaption>
+<a href="end-2.png"><img loading="lazy" src="end-2.png" width="1236" height="2745" alt="Notifications · Tin cuối, Android · Tối"></a></figure>
+</div>
+</section>
+<section id="return">
+<h2>Notifications · Quay lại đầu danh sách</h2>
+<p>Trạng thái đã đọc được giữ nguyên khi quay lại đầu danh sách.</p>
+<div class="pair">
+<figure><figcaption>iOS · Sáng</figcaption>
+<a href="return-1.png"><img loading="lazy" src="return-1.png" width="1284" height="2778" alt="Notifications · Quay lại đầu danh sách, iOS · Sáng"></a></figure>
+<figure><figcaption>Android · Tối</figcaption>
+<a href="return-2.png"><img loading="lazy" src="return-2.png" width="1236" height="2745" alt="Notifications · Quay lại đầu danh sách, Android · Tối"></a></figure>
+</div>
+</section>
+<section id="stress">
+<h2>Notifications · Kiểm tra riêng trên Android</h2>
+<p>Bên trái, trạng thái Accepted của tin 30 sau khi cuộn lên đầu rồi quay lại. Bên phải, cuộn đến tin cuối trong bộ dữ liệu thử 250 tin cùng ngày.</p>
+<div class="pair">
+<figure><figcaption>Android · Nhận việc</figcaption>
+<a href="stress-1.png"><img loading="lazy" src="stress-1.png" width="1236" height="2745" alt="Notifications · Kiểm tra riêng trên Android, Android · Nhận việc"></a></figure>
+<figure><figcaption>Android · Tin 250</figcaption>
+<a href="stress-2.png"><img loading="lazy" src="stress-2.png" width="1236" height="2745" alt="Notifications · Kiểm tra riêng trên Android, Android · Tin 250"></a></figure>
+</div>
+</section>
+<section id="large-expenses">
+<h2>Expenses · Chữ lớn</h2>
+<p>Mở màn từ đầu, kiểm tra tổng tháng, tên nhà cung cấp và nút thêm.</p>
+<div class="pair">
+<figure><figcaption>iOS · Accessibility Medium</figcaption>
+<a href="large-expenses-1.png"><img loading="lazy" src="large-expenses-1.png" width="1284" height="2778" alt="Expenses · Chữ lớn, iOS · Accessibility Medium"></a></figure>
+<figure><figcaption>Android · 150%</figcaption>
+<a href="large-expenses-2.png"><img loading="lazy" src="large-expenses-2.png" width="1236" height="2745" alt="Expenses · Chữ lớn, Android · 150%"></a></figure>
+</div>
+</section>
+<section id="large-notifications">
+<h2>Notifications · Chữ lớn</h2>
+<p>Khi chữ lớn, giờ gửi nằm dưới tiêu đề tin, nút Mark all read nằm ở hàng riêng.</p>
+<div class="pair">
+<figure><figcaption>iOS · Accessibility Medium</figcaption>
+<a href="large-notifications-1.png"><img loading="lazy" src="large-notifications-1.png" width="1284" height="2778" alt="Notifications · Chữ lớn, iOS · Accessibility Medium"></a></figure>
+<figure><figcaption>Android · 150%</figcaption>
+<a href="large-notifications-2.png"><img loading="lazy" src="large-notifications-2.png" width="1236" height="2745" alt="Notifications · Chữ lớn, Android · 150%"></a></figure>
+</div>
+</section>
+<section id="expenses">
+<h2>Expenses · Cỡ chữ mặc định</h2>
+<p>Đối chiếu thẻ tổng tháng, báo cáo thuế và các hàng cùng ngày.</p>
+<div class="pair">
+<figure><figcaption>iOS · Sáng</figcaption>
+<a href="expenses-1.png"><img loading="lazy" src="expenses-1.png" width="1284" height="2778" alt="Expenses · Cỡ chữ mặc định, iOS · Sáng"></a></figure>
+<figure><figcaption>Android · Tối</figcaption>
+<a href="expenses-2.png"><img loading="lazy" src="expenses-2.png" width="1236" height="2745" alt="Expenses · Cỡ chữ mặc định, Android · Tối"></a></figure>
+</div>
+</section>
+<section id="notifications">
+<h2>Notifications · Cỡ chữ mặc định</h2>
+<p>Đối chiếu thời gian, nhóm ngày và các nút theo loại tin.</p>
+<div class="pair">
+<figure><figcaption>iOS · Sáng</figcaption>
+<a href="notifications-1.png"><img loading="lazy" src="notifications-1.png" width="1284" height="2778" alt="Notifications · Cỡ chữ mặc định, iOS · Sáng"></a></figure>
+<figure><figcaption>Android · Tối</figcaption>
+<a href="notifications-2.png"><img loading="lazy" src="notifications-2.png" width="1236" height="2745" alt="Notifications · Cỡ chữ mặc định, Android · Tối"></a></figure>
+</div>
+</section>
+</main>
+<footer><a href="#start">Lên đầu trang</a></footer>
+</html>

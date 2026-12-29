@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Profile · So sánh giao diện đợt 1</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:24px 16px 60px;max-width:1040px;background:#eef2ef;color:#102f27;font:16px/1.45 system-ui,sans-serif}
+h1{font-size:clamp(24px,4vw,32px);margin:0}
+p{max-width:80ch;margin:10px 0 20px}
+nav{display:flex;flex-wrap:wrap;gap:12px}
+label{display:grid;gap:4px;font-weight:600}
+select{font:inherit;color:inherit;background:white;padding:12px 16px;border:1px solid #96a8a0;border-radius:10px;max-width:100%}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:20px}
+figure{margin:0}
+figcaption{font-weight:600;padding:8px 0}
+img{display:block;width:100%;border-radius:14px;box-shadow:0 3px 15px #172f2512}
+@media(max-width:720px){main{grid-template-columns:1fr}}
+</style>
+<h1>Profile · Đợt 1</h1>
+<p>Chọn màn và thiết bị để so sánh. Bấm vào ảnh để xem độ phân giải gốc. Hình chụp từ simulator và emulator dùng dữ liệu mẫu. Giá gói, hạn mức và thông tin khách hàng chỉ dùng để kiểm tra bố cục.</p>
+<nav>
+<label>Màn hình
+<select id="screen">
+<option value="BillingPlan">Account &amp; Plan</option>
+<option>Integrations</option>
+<option>Team</option>
+<option>Settings</option>
+<option>Appearance</option>
+<option value="Website">Your website</option>
+</select></label>
+<label>Thiết bị
+<select id="device">
+<option value="plus">iPhone 14 Plus · 428 × 926 pt · sáng</option>
+<option value="pixel">Android · 412 × 915 dp · tối</option>
+<option value="large">iPhone 14 Plus · chữ lớn</option>
+<option value="android">Android · 320 dp · chữ 150%</option>
+</select></label>
+</nav>
+<p id="note" hidden></p>
+<main aria-live="polite">
+<figure><figcaption>Trước</figcaption><a><img></a></figure>
+<figure><figcaption>Sau</figcaption><a><img></a></figure>
+</main>
+<script>
+const screenPicker = document.querySelector('#screen')
+const device = document.querySelector('#device')
+function show() {
+  const file = device.value + '-Profile-' + screenPicker.value + '.jpg'
+  const large = device.value === 'large'
+  const onlyAfter = large && !['Integrations','Settings','Team'].includes(screenPicker.value)
+  const note = document.querySelector('#note')
+  note.hidden = !large
+  note.textContent = onlyAfter ? 'Bản audit chưa có ảnh trước ở cỡ chữ này.' : 'Ảnh trước trên iPhone 14. Ảnh sau trên iPhone 14 Plus. Cả hai dùng Accessibility Medium.'
+  const urls = ['../../2026-12-28-react-native-audit/images/' + file, file]
+  document.querySelectorAll('figure').forEach((figure, index) => {
+    figure.hidden = onlyAfter && index === 0
+    if (figure.hidden) return
+    const img = figure.querySelector('img')
+    img.alt = [figure.querySelector('figcaption').textContent, screenPicker.selectedOptions[0].text, device.selectedOptions[0].text].join(' · ')
+    img.src = figure.querySelector('a').href = urls[index]
+  })
+}
+screenPicker.onchange = device.onchange = show
+show()
+</script>
+</html>

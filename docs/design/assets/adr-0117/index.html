@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradieKite · Kiểm tra trợ năng</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1040px;padding:36px 24px 64px;background:#f4f7f6;color:#122f26;font:16px/1.55 system-ui,sans-serif}
+h1,h2{line-height:1.2;text-wrap:balance;letter-spacing:-.025em}
+h1{margin:.3em 0;font-size:clamp(28px,4vw,38px)}
+h2{margin:0 0 8px;font-size:23px}
+p{max-width:76ch;margin:12px 0}
+a{color:#0c5b43;text-underline-offset:4px}
+a:focus-visible{outline:3px solid #006687;outline-offset:3px}
+nav{display:flex;gap:0 24px;flex-wrap:wrap;margin:22px 0}
+nav a,footer a{padding:12px 0;display:inline-block;font-weight:600}
+section{margin:32px auto 0;border-top:1px solid #bacbc5;padding-top:24px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+figure{margin:0;width:100%;max-width:428px;justify-self:center}
+figcaption{font-weight:600;padding:8px 0 12px}
+img{display:block;width:100%;height:auto;box-shadow:0 2px 9px #122f2614;border-radius:14px}
+figure a{display:block}
+footer{margin-top:36px}
+@media(max-width:740px){.pair{grid-template-columns:1fr}body{padding:24px 16px}}
+</style>
+</head>
+<body>
+<header id="start">
+<strong>TradieKite · ADR-0117 · 28/12/2026</strong>
+<h1>Trợ năng trên iOS và Android</h1>
+<p>Chọn ảnh để mở bản gốc. Các ảnh dùng dữ liệu mẫu trên iPhone 14 Plus Simulator 1.284 × 2.778 px và Pixel 6 Emulator 1.236 × 2.745 px. Kết quả kiểm tra iPhone thật được ghi riêng trong ADR để bảo vệ thông tin trên thiết bị.</p>
+<nav aria-label="Nội dung">
+<a href="#voiceover">VoiceOver trên Job Detail</a>
+<a href="#talkback">TalkBack và giảm chuyển động</a>
+<a href="#filter">Tiêu điểm khi mở bộ lọc hóa đơn</a>
+<a href="#state">Lựa chọn và vị trí sau khi áp dụng</a>
+<a href="#month">Đổi tháng với TalkBack</a>
+<a href="#calendar">Lịch khi dùng tiếng Trung giản thể</a>
+<a href="#signature">Thứ tự đọc ở vùng ký</a>
+<a href="#large">Danh sách với chữ lớn</a>
+<a href="#invoices">Hóa đơn với chữ lớn</a>
+</nav>
+</header>
+<main>
+<section aria-labelledby="voiceover">
+<h2 id="voiceover">VoiceOver trên Job Detail</h2>
+<p>Dùng chạm hai lần khi tiêu điểm ở thanh xác nhận. Trước khi sửa, công việc vẫn ở trạng thái Confirmed. Sau khi sửa, dịch vụ thử nhận đúng một yêu cầu và màn hình hiện On the way.</p>
+<div class="pair">
+<figure>
+<figcaption>Trước · Chưa chuyển trạng thái</figcaption>
+<a href="vo-before.png"><img alt="Mở ảnh gốc · VoiceOver trên Job Detail · Trước · Chưa chuyển trạng thái" src="vo-before.png" width="1284" height="2778" loading="lazy"></a>
+</figure>
+<figure>
+<figcaption>Sau · Đã bắt đầu di chuyển</figcaption>
+<a href="vo-after.png"><img alt="Mở ảnh gốc · VoiceOver trên Job Detail · Sau · Đã bắt đầu di chuyển" src="vo-after.png" width="1284" height="2778" loading="lazy"></a>
+</figure>
+</div>
+</section>
+<section aria-labelledby="talkback">
+<h2 id="talkback">TalkBack và giảm chuyển động</h2>
+<p>Trên Android, khung xanh đánh dấu phần TalkBack đang chọn. Chạm hai lần vào vị trí khác trên màn hình vẫn kích hoạt đúng thanh xác nhận. Dữ liệu mẫu không gửi tin nhắn cho khách.</p>
+<div class="pair">
+<figure>
+<figcaption>Đang chọn Start commute</figcaption>
+<a href="tb-start.png"><img alt="Mở ảnh gốc · TalkBack và giảm chuyển động · Đang chọn Start commute" src="tb-start.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+<figure>
+<figcaption>Đã chuyển sang On the way</figcaption>
+<a href="tb-travel.png"><img alt="Mở ảnh gốc · TalkBack và giảm chuyển động · Đã chuyển sang On the way" src="tb-travel.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+</div>
+</section>
+<section aria-labelledby="filter">
+<h2 id="filter">Tiêu điểm khi mở bộ lọc hóa đơn</h2>
+<p>Trước đây, TalkBack dừng ở vùng phủ phía sau bảng. Sau khi sửa, nút Close filters nhận tiêu điểm. Có thể đóng bảng bằng nút này hoặc phím Back.</p>
+<div class="pair">
+<figure>
+<figcaption>Trước · Vùng nền không tên</figcaption>
+<a href="filter-before.png"><img alt="Mở ảnh gốc · Tiêu điểm khi mở bộ lọc hóa đơn · Trước · Vùng nền không tên" src="filter-before.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+<figure>
+<figcaption>Sau · Nút đóng trong bảng</figcaption>
+<a href="filter-after.png"><img alt="Mở ảnh gốc · Tiêu điểm khi mở bộ lọc hóa đơn · Sau · Nút đóng trong bảng" src="filter-after.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+</div>
+</section>
+<section aria-labelledby="state">
+<h2 id="state">Lựa chọn và vị trí sau khi áp dụng</h2>
+<p>Chọn Paid, kiểm tra dấu chọn rồi bấm Apply. Tiêu điểm quay về đúng nút mở bộ lọc, nhãn ngày và kết quả đổi theo trạng thái đã chọn.</p>
+<div class="pair">
+<figure>
+<figcaption>Đang chọn Paid</figcaption>
+<a href="filter-choice.png"><img alt="Mở ảnh gốc · Lựa chọn và vị trí sau khi áp dụng · Đang chọn Paid" src="filter-choice.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+<figure>
+<figcaption>Đã lọc và trả tiêu điểm</figcaption>
+<a href="filter-paid.png"><img alt="Mở ảnh gốc · Lựa chọn và vị trí sau khi áp dụng · Đã lọc và trả tiêu điểm" src="filter-paid.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+</div>
+</section>
+<section aria-labelledby="month">
+<h2 id="month">Đổi tháng với TalkBack</h2>
+<p>Ở cỡ chữ 135%, chọn Next month để sang tháng 1 năm 2027. Chọn Previous month để trở lại tháng 12. Đổi tháng giữ nguyên ngày đang chọn.</p>
+<div class="pair">
+<figure>
+<figcaption>Tháng 1 năm 2027</figcaption>
+<a href="next-month.png"><img alt="Mở ảnh gốc · Đổi tháng với TalkBack · Tháng 1 năm 2027" src="next-month.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+<figure>
+<figcaption>Tiêu điểm ở Previous month</figcaption>
+<a href="previous-month.png"><img alt="Mở ảnh gốc · Đổi tháng với TalkBack · Tiêu điểm ở Previous month" src="previous-month.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+</div>
+</section>
+<section aria-labelledby="calendar">
+<h2 id="calendar">Lịch khi dùng tiếng Trung giản thể</h2>
+<p>Nhãn lịch và ngày có việc dùng ngôn ngữ đã chọn. Tên công việc, khách hàng và địa điểm lấy từ dữ liệu mẫu.</p>
+<div class="pair">
+<figure>
+<figcaption>iOS · Sáng</figcaption>
+<a href="calendar-ios.png"><img alt="Mở ảnh gốc · Lịch khi dùng tiếng Trung giản thể · iOS · Sáng" src="calendar-ios.png" width="1284" height="2778" loading="lazy"></a>
+</figure>
+<figure>
+<figcaption>Android · Tối</figcaption>
+<a href="calendar-android.png"><img alt="Mở ảnh gốc · Lịch khi dùng tiếng Trung giản thể · Android · Tối" src="calendar-android.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+</div>
+</section>
+<section aria-labelledby="signature">
+<h2 id="signature">Thứ tự đọc ở vùng ký</h2>
+<p>Từ Clear, vuốt sang phải đi tới vùng ký, rồi đến Done. Khi chưa có chữ ký, Done bị vô hiệu hóa. Trong bài thử riêng, vẽ một nét rồi xóa đã bật và tắt lại Done.</p>
+<div class="pair">
+<figure>
+<figcaption>Vùng ký chưa có chữ ký</figcaption>
+<a href="sign-pad.png"><img alt="Mở ảnh gốc · Thứ tự đọc ở vùng ký · Vùng ký chưa có chữ ký" src="sign-pad.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+<figure>
+<figcaption>Nút Done đang tắt</figcaption>
+<a href="sign-done.png"><img alt="Mở ảnh gốc · Thứ tự đọc ở vùng ký · Nút Done đang tắt" src="sign-done.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+</div>
+</section>
+<section aria-labelledby="large">
+<h2 id="large">Danh sách với chữ lớn</h2>
+<p>Cỡ Accessibility Medium trên iOS và 135% trên Android. Kiểm tra tên việc dài, nhóm ngày, thời lượng và thao tác gọi, chỉ đường.</p>
+<div class="pair">
+<figure>
+<figcaption>iPhone 14 Plus · Accessibility Medium</figcaption>
+<a href="jobs-ios.png"><img alt="Mở ảnh gốc · Danh sách với chữ lớn · iPhone 14 Plus · Accessibility Medium" src="jobs-ios.png" width="1284" height="2778" loading="lazy"></a>
+</figure>
+<figure>
+<figcaption>Android · 135%</figcaption>
+<a href="jobs-android.png"><img alt="Mở ảnh gốc · Danh sách với chữ lớn · Android · 135%" src="jobs-android.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+</div>
+</section>
+<section aria-labelledby="invoices">
+<h2 id="invoices">Hóa đơn với chữ lớn</h2>
+<p>Kiểm tra số tiền, thông tin quá hạn và thao tác thu tiền khi dòng thông tin cần xuống hàng.</p>
+<div class="pair">
+<figure>
+<figcaption>iPhone 14 Plus · Accessibility Medium</figcaption>
+<a href="invoices-ios.png"><img alt="Mở ảnh gốc · Hóa đơn với chữ lớn · iPhone 14 Plus · Accessibility Medium" src="invoices-ios.png" width="1284" height="2778" loading="lazy"></a>
+</figure>
+<figure>
+<figcaption>Android · 135%</figcaption>
+<a href="invoices-android.png"><img alt="Mở ảnh gốc · Hóa đơn với chữ lớn · Android · 135%" src="invoices-android.png" width="1236" height="2745" loading="lazy"></a>
+</figure>
+</div>
+</section>
+</main>
+<footer><a href="#start">Về đầu trang</a></footer>
+</body>
+</html>
