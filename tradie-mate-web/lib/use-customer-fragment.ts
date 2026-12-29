@@ -10,7 +10,10 @@ export function useCustomerFragment() {
 }
 
 // Never forward a customer credential to a redirect or a production localhost fallback.
-export function customerRequest(path: "/reviews" | "/public/track/live", token: string, init: RequestInit) {
+type CustomerPath = "/reviews" | "/public/track/live" | "/public/invoice" | "/public/invoice/checkout"
+  | "/public/quote" | "/public/quote/decision";
+
+export function customerRequest(path: CustomerPath, token: string, init: RequestInit) {
   const base = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:3032" : "");
   if (!base) throw new Error("Customer service unavailable");
   const headers = new Headers(init.headers);
