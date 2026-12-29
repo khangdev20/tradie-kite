@@ -7,13 +7,10 @@ import { StitchKiteMark } from "@/components/stitch/StitchLogo";
 import { StitchIcon } from "@/components/stitch/StitchIcon";
 import {
   IndustriesGallery,
-  TeamWaitlistButton,
   WalkthroughSection,
 } from "@/components/stitch/HomepageInteractive";
 import {
-  AppStoreBadges,
   PaymentMethodLogos,
-  SupplierLogos,
 } from "@/components/stitch/PartnerLogos";
 
 export const metadata: Metadata = {
@@ -33,35 +30,35 @@ const FAQ_ITEMS = [
   },
   {
     q: "Can I use it without internet?",
-    a: "Yes. You can view your schedule, add job notes, and save photos offline. Everything syncs automatically once you're back in reception.",
+    a: "Open a saved schedule, add notes and take job photos offline. Reopen the app when reception returns to check pending changes. Card payments need a connection.",
   },
   {
     q: "Can I send GST invoices?",
-    a: "Yes. TradieKite formats Australian tax invoices with your ABN, 10% GST breakdown, and Australian dollar totals.",
+    a: "If your business is registered for GST, invoices show your ABN, the GST amount and the total in Australian dollars. Issue the invoice, then share its private link.",
   },
   {
     q: "How do customers pay me?",
-    a: "Customers pay you directly via secure card or Apple Pay links on your invoices, or in person via Tap to Pay where supported. TradieKite takes 0% of your customer payments.",
+    a: "Once you connect Stripe, share a link for card payment. Solo also supports Tap to Pay on eligible devices. You can record cash or a bank transfer after you receive it. TradieKite takes 0%. Stripe fees may apply.",
   },
   {
     q: "Does it work with Xero?",
-    a: "Yes. Solo connects directly to Xero so your invoices, payments, and scanned expenses stay up to date for BAS and tax time.",
+    a: "On Solo, connect your Xero organisation to sync invoices, payments and expenses in the background. Check the connection and sync status before relying on your figures.",
   },
   {
-    q: "Can I use my own business logo?",
-    a: "Yes. Upload your logo once and it appears on your quotes, tax invoices, and online booking page.",
+    q: "How does a booking request work?",
+    a: "Publish your profile to receive enquiries. After you accept a request, contact the customer to agree on a time and street address, then save the appointment.",
   },
   {
     q: "Can I cancel anytime?",
-    a: "Yes. There are no lock-in contracts — you can downgrade or cancel from your Business Panel at any time.",
+    a: "Yes. Use the billing portal for your Solo subscription. You can keep using Free after your paid period ends.",
   },
   {
-    q: "Is my business information secure?",
-    a: "Yes. All data is encrypted in transit and at rest, and card payments are processed through PCI-compliant Stripe infrastructure.",
+    q: "Can customers see my location all day?",
+    a: "No. With Solo, a customer can follow an active trip using a private link. Once you end the trip, the link stops showing your location.",
   },
   {
     q: "Can I use TradieKite on both iPhone and Android?",
-    a: "Yes. TradieKite runs on iPhone, Android, and desktop browsers via the Business Panel.",
+    a: "Yes. You can manage jobs and invoices on iPhone and Android. Tap to Pay depends on device and account eligibility.",
   },
 ];
 
@@ -123,7 +120,7 @@ export default function HomePage() {
                   href="/find"
                   className="inline-flex min-h-[44px] items-center gap-1 text-forest-green underline decoration-border underline-offset-4 hover:decoration-forest-green"
                 >
-                  <span>Need a verified local tradie? Find one</span>
+                  <span>Need a local tradie? Find one</span>
                   <StitchIcon name="arrow-right" size={14} />
                 </Link>
               </div>
@@ -206,7 +203,7 @@ export default function HomePage() {
                     Jobs and scheduling
                   </h3>
                   <p className="max-w-md text-[16px] text-ink">
-                    See your week at a glance, reschedule with a drag, and keep job notes handy even when reception drops out.
+                    Check your week, confirm appointments and add job notes even when reception drops out.
                   </p>
                 </div>
                 <div className="flex flex-col divide-y divide-border rounded-t-2xl border-x border-t border-border bg-surface-elevated p-5 shadow-card">
@@ -240,7 +237,7 @@ export default function HomePage() {
                     Quotes and invoices
                   </h3>
                   <p className="text-[16px] text-ink">
-                    Turn a quote into a compliant Australian GST invoice in one tap.
+                    Share an itemised quote for approval. After the job, create an invoice and check the GST before you issue it.
                   </p>
                 </div>
                 <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface-elevated p-5 shadow-card">
@@ -278,7 +275,7 @@ export default function HomePage() {
                     Payments
                   </h3>
                   <p className="text-[16px] text-ink">
-                    Get paid before you reverse out of the driveway with card links and instant receipts. 0% TradieKite cut.
+                    Share a card payment link. Once payment is confirmed, the customer can save a receipt from the same link.
                   </p>
                 </div>
                 <div className="flex flex-col gap-4 border-t border-border pt-4">
@@ -288,10 +285,10 @@ export default function HomePage() {
                       <p className="font-title text-[20px] font-bold tabular-nums text-forest-green">
                         $485.00 Paid
                       </p>
-                      <p className="text-[14px] text-muted-green">Apple Pay · Automatic receipt sent</p>
+                      <p className="text-[14px] text-muted-green">Card · Receipt available</p>
                     </div>
                   </div>
-                  <PaymentMethodLogos compact />
+                  <PaymentMethodLogos />
                 </div>
               </article>
 
@@ -302,37 +299,27 @@ export default function HomePage() {
                     Expenses and receipts
                   </h3>
                   <p className="max-w-lg text-[16px] text-ink">
-                    Snap hardware receipts at the counter. TradieKite reads the supplier, date, and GST automatically so BAS time takes minutes.
+                    On Solo, enter the supplier, date and amount, attach a receipt and check the GST. See a BAS estimate for the current quarter.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 items-center gap-6 border-t border-border pt-5 sm:grid-cols-2">
                   <div className="flex items-center gap-3">
                     <StitchIcon name="receipt" size={28} className="text-forest-green" />
                     <div>
-                      <p className="text-[15px] font-semibold text-forest-green">Receipt scanned</p>
+                      <p className="text-[15px] font-semibold text-forest-green">Receipt attached</p>
                       <p className="text-[14px] tabular-nums text-muted-green">21/12/2026 · 10:14 am</p>
                     </div>
                   </div>
                   <div className="flex flex-col gap-2 sm:border-l sm:border-border sm:pl-6">
                     <div className="flex items-center justify-between gap-3">
                       <div>
-                        <p className="text-[12px] font-semibold text-muted-green">Extracted expense</p>
-                        <p className="font-title text-[19px] font-bold text-ink">Reece Plumbing Supplies</p>
+                        <p className="text-[12px] font-semibold text-muted-green">Expense recorded</p>
+                        <p className="font-title text-[19px] font-bold text-ink">Plumbing supplies</p>
                         <p className="text-[14px] tabular-nums text-forest-green">
                           $84.50 AUD (incl. $7.68 GST)
                         </p>
                       </div>
-                      <span className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg border border-border bg-white px-2.5">
-                        <Image
-                          src="/landing/logos/reece.png"
-                          alt="Reece"
-                          width={58}
-                          height={21}
-                          className="h-auto max-h-5 w-auto object-contain"
-                        />
-                      </span>
                     </div>
-                    <SupplierLogos />
                   </div>
                 </div>
               </article>
@@ -344,7 +331,7 @@ export default function HomePage() {
                     Customer communication
                   </h3>
                   <p className="text-[16px] text-ink">
-                    Let customers know when you&apos;re on your way with a live arrival link — no awkward phone tag.
+                    On Solo, start a trip and share a private tracking link. Location sharing ends when you finish the trip.
                   </p>
                 </div>
                 <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
@@ -352,10 +339,10 @@ export default function HomePage() {
                     <StitchIcon name="sms" size={22} className="text-forest-green" />
                     <div>
                       <p className="text-[15px] font-semibold text-forest-green">
-                        On my way — arriving in 12 mins
+                        On my way · Track my arrival
                       </p>
                       <p className="text-[14px] tabular-nums text-muted-green">
-                        Sent to Sarah Mitchell (0412 348 910)
+                        Tracking link for Sarah Mitchell
                       </p>
                     </div>
                   </div>
@@ -404,7 +391,7 @@ export default function HomePage() {
             <div className="flex flex-col gap-6 lg:col-span-6">
               <div className="inline-flex items-center gap-2 self-start rounded-full border border-kite-gold/40 bg-deep-forest px-3.5 py-1.5">
                 <span className="text-[13px] font-semibold text-kite-gold">
-                  Tap to Pay · Rolling out across Australia
+                  Tap to Pay · Solo
                 </span>
               </div>
 
@@ -417,7 +404,7 @@ export default function HomePage() {
                 Get paid on the spot.
               </h2>
               <p className="max-w-prose text-[18px] leading-[1.6] text-warm-ivory/90 text-pretty">
-                No chasing overdue invoices on Sunday night. Take payment right from your phone before you pack up the ute — with 0% TradieKite platform cut.
+                Connect Stripe to take card payments. TradieKite takes 0% of each payment. Stripe processing fees may apply.
               </p>
 
               <ul className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
@@ -425,22 +412,22 @@ export default function HomePage() {
                   {
                     icon: "contactless" as const,
                     title: "Tap to Pay",
-                    desc: "Accept contactless cards on your phone (subject to device eligibility).",
+                    desc: "Take contactless payments on Solo with an eligible phone and a connection.",
                   },
                   {
                     icon: "link" as const,
                     title: "Payment links",
-                    desc: "Send an SMS or email invoice link for instant card payment.",
+                    desc: "Choose how to share a private invoice link from your phone.",
                   },
                   {
                     icon: "card" as const,
-                    title: "Online invoice payments",
-                    desc: "Visa, Mastercard, Apple Pay, and Google Pay ready.",
+                    title: "Cash and bank transfers",
+                    desc: "Record cash or a transfer once you receive the money.",
                   },
                   {
                     icon: "receipt" as const,
-                    title: "Automatic records",
-                    desc: "Every payment marks the invoice paid and logs GST.",
+                    title: "Receipts",
+                    desc: "Share a receipt once the invoice shows as paid.",
                   },
                 ].map((item) => (
                   <li key={item.title} className="flex items-start gap-3">
@@ -459,7 +446,7 @@ export default function HomePage() {
                     href="/join"
                     className="inline-flex min-h-[52px] items-center justify-center rounded-xl bg-kite-gold px-7 py-3.5 text-[15px] font-semibold text-forest-green transition-colors hover:bg-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kite-gold focus-visible:ring-offset-2 focus-visible:ring-offset-forest-green"
                   >
-                    Explore payments
+                    Start free
                   </Link>
                 </div>
                 <PaymentMethodLogos showStripe />
@@ -491,7 +478,7 @@ export default function HomePage() {
                 Your business, organised.
               </h2>
               <p className="text-[17px] leading-[1.6] text-ink text-pretty sm:text-[19px]">
-                Run jobs from your phone on site, then see the whole picture on your laptop at home with the TradieKite Business Panel.
+                Check jobs, invoices and payments on your phone. This example shows how a busy afternoon might look.
               </p>
             </div>
 
@@ -506,7 +493,7 @@ export default function HomePage() {
                   <span className="text-[13px] font-semibold text-muted-green">
                     app.tradiekite.com.au/panel
                   </span>
-                  <span className="text-[13px] font-semibold text-forest-green">Synced live</span>
+                  <span className="text-[13px] font-semibold text-forest-green">Example</span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-12">
@@ -554,7 +541,7 @@ export default function HomePage() {
                         </p>
                       </div>
                       <div className="sm:border-l sm:border-border sm:pl-6">
-                        <p className="text-[13px] font-semibold text-muted-green">Online bookings</p>
+                        <p className="text-[13px] font-semibold text-muted-green">Booking requests</p>
                         <p className="mt-1 font-display text-[30px] font-extrabold tabular-nums text-forest-green">
                           4 new
                         </p>
@@ -617,7 +604,7 @@ export default function HomePage() {
                     <p className="text-[14px] text-muted-green">3:30 pm · Bardon, QLD</p>
                   </div>
                   <div className="flex items-center justify-between border-t border-border pt-2.5">
-                    <span className="text-[13px] font-semibold text-forest-green">Synced with Panel</span>
+                    <span className="text-[13px] font-semibold text-forest-green">On your schedule</span>
                     <StitchIcon name="sync" size={16} className="text-forest-green" />
                   </div>
                 </div>
@@ -648,11 +635,11 @@ export default function HomePage() {
               {[
                 {
                   title: "GST & ABN ready",
-                  desc: "Automatic 10% GST calculation, Australian dollar formatting, and your ABN on every tax invoice.",
+                  desc: "Invoices use your business GST setting and show your ABN and totals in Australian dollars.",
                 },
                 {
                   title: "Xero integration",
-                  desc: "Sync invoices, payments, and scanned expenses straight to Xero for effortless BAS prep.",
+                  desc: "Connect Xero on Solo to sync invoices, payments and expenses in the background.",
                 },
                 {
                   title: "Licence & insurance reminders",
@@ -660,7 +647,7 @@ export default function HomePage() {
                 },
                 {
                   title: "Works offline on site",
-                  desc: "Keep checking job notes, snapping photos, and logging items in basements or rural blocks.",
+                  desc: "Save job notes and photos offline. Check for pending uploads when you reconnect.",
                 },
               ].map((pillar) => (
                 <div key={pillar.title} className="border-t border-forest-green/25 pt-5">
@@ -755,13 +742,13 @@ export default function HomePage() {
                     </p>
                   </div>
                   <p className="text-[16px] text-warm-ivory/90">
-                    Unlimited jobs and full business automation for sole traders.
+                    Unlimited jobs, live trip tracking and expense records for sole traders.
                   </p>
                   <ul className="flex flex-col gap-3 border-t border-warm-ivory/20 pt-4 text-[15px] text-warm-ivory">
                     {[
                       "Unlimited jobs and invoices",
-                      "Receipt scanning & Xero sync",
-                      "Online booking & business website",
+                      "Expense receipts & Xero sync",
+                      "Tap to Pay on eligible phones",
                       "Licence & insurance reminders",
                     ].map((feat) => (
                       <li key={feat} className="flex items-center gap-2.5">
@@ -772,10 +759,10 @@ export default function HomePage() {
                   </ul>
                 </div>
                 <Link
-                  href="/join?plan=solo"
+                  href="/join"
                   className="inline-flex min-h-[52px] w-full items-center justify-center rounded-xl bg-kite-gold px-6 py-3 text-[15px] font-semibold text-forest-green transition-colors hover:bg-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kite-gold focus-visible:ring-offset-2 focus-visible:ring-offset-forest-green"
                 >
-                  Get Solo
+                  Start free, then upgrade
                 </Link>
               </article>
 
@@ -805,7 +792,6 @@ export default function HomePage() {
                     ))}
                   </ul>
                 </div>
-                <TeamWaitlistButton />
               </article>
             </div>
 
@@ -838,7 +824,7 @@ export default function HomePage() {
                         <td className="py-3">Unlimited</td>
                       </tr>
                       <tr>
-                        <td className="py-3">GST invoicing &amp; quotes</td>
+                        <td className="py-3">Invoices &amp; quotes</td>
                         <td className="py-3">Included</td>
                         <td className="py-3 font-semibold text-forest-green">Included</td>
                         <td className="py-3">Included</td>
@@ -850,7 +836,7 @@ export default function HomePage() {
                         <td className="py-3">Included</td>
                       </tr>
                       <tr>
-                        <td className="py-3">Receipt scanning</td>
+                        <td className="py-3">Expense receipts</td>
                         <td className="py-3 text-muted-green">—</td>
                         <td className="py-3 font-semibold text-forest-green">Included</td>
                         <td className="py-3">Included</td>
@@ -894,7 +880,7 @@ export default function HomePage() {
                 A Tuesday on the tools without the 8 pm paperwork.
               </h2>
               <p className="text-[17px] leading-[1.6] text-ink text-pretty sm:text-[19px]">
-                Imagine wrapping up four suburban plumbing jobs by 4:15 pm. Each quote was approved by SMS at lunch, the hardware receipt was snapped at the trade counter, and Sarah Mitchell&apos;s $485.00 invoice was paid before you pulled out of the driveway.
+                Sarah accepts the quote online. You pick up a new tap, attach the receipt to an expense and fit the mixer. Before you leave, you share the $485.00 invoice link. Sarah pays by card and saves her receipt.
               </p>
               <p className="text-[15px] text-muted-green">
                 Sole trader · Plumbing &amp; gas · Brisbane, QLD (illustrative workflow)
@@ -975,9 +961,6 @@ export default function HomePage() {
                 >
                   Explore TradieKite
                 </Link>
-              </div>
-              <div className="pt-2">
-                <AppStoreBadges href="/join" />
               </div>
             </div>
           </div>

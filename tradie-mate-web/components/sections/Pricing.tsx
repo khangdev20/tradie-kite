@@ -20,8 +20,8 @@ const PLANS: Plan[] = [
     popular: false,
     features: [
       "1 tradie account",
-      "10 jobs per month",
-      "5 invoices per month",
+      "30 jobs per month",
+      "Unlimited invoices",
       "Basic invoicing & GST",
     ],
     cta: "Start for Free",
@@ -40,7 +40,6 @@ const PLANS: Plan[] = [
       "Live customer tracking",
       "Tap-to-pay on site",
       "Licence & document alerts",
-      "7-day free trial, no card needed",
     ],
     cta: "Claim the founding price",
     ctaClass: "btn-p",

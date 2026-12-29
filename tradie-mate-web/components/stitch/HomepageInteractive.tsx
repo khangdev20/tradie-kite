@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { StitchIcon } from "./StitchIcon";
@@ -19,62 +19,62 @@ interface WalkthroughStep {
 const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     step: 1,
-    title: "Book the job",
+    title: "Check the request",
     description:
-      "Log Sarah Mitchell's tap replacement in Paddington in 20 seconds while on the phone.",
-    badge: "Step 1 · Scheduled",
-    cardTitle: "Scheduled window",
+      "Sarah needs a new mixer tap in Paddington. Call to agree on the address, timing and finish.",
+    badge: "Step 1 · Enquiry",
+    cardTitle: "Preferred time",
     cardSub: "1:30 pm – 3:00 pm",
     cardBody:
       "Replace leaking kitchen mixer tap. Customer noted brass finish preference.",
-    cta: "Next: Send a quote",
+    cta: "Next · Share a quote",
   },
   {
     step: 2,
-    title: "Send a quote",
+    title: "Share a quote",
     description:
-      "Send a clear $485.00 GST-included quote by SMS so she can approve it in one tap.",
-    badge: "Step 2 · Quote sent",
+      "Share a private quote link from your phone. Sarah can review the price and accept or decline online.",
+    badge: "Step 2 · Quote shared",
     cardTitle: "Quote #QT-0148",
-    cardSub: "Sent via SMS",
+    cardSub: "Awaiting a decision",
     cardBody:
-      "Tap supply ($220.00) + Licensed labour ($220.91) + GST ($44.09). Awaiting 1-tap approval.",
-    cta: "Next: Complete the work",
+      "Tap $220.00 · Labour $220.91 · GST $44.09",
+    cta: "Next · Complete the work",
   },
   {
     step: 3,
     title: "Complete the work",
     description:
-      "Send an arrival ETA, add site photos and notes even without reception, and mark complete.",
-    badge: "Step 3 · On site (Offline ready)",
+      "Once Sarah accepts, open the job. Save site notes and photos offline, then check sync when reception returns.",
+    badge: "Step 3 · On site",
     cardTitle: "Job completed",
     cardSub: "2:45 pm · 2 photos saved",
     cardBody:
       "Installed new brushed brass mixer tap, tested pressure, and cleaned under-sink area.",
-    cta: "Next: Send an invoice",
+    cta: "Next · Create an invoice",
   },
   {
     step: 4,
-    title: "Send an invoice",
+    title: "Create an invoice",
     description:
-      "Convert the approved quote into a compliant Australian tax invoice with your ABN.",
-    badge: "Step 4 · Tax Invoice",
+      "Create an invoice for the work done. Check the items and GST before you issue it.",
+    badge: "Step 4 · Tax invoice",
     cardTitle: "Invoice #INV-0148",
     cardSub: "ABN 48 192 840 311",
     cardBody:
-      "Converted from Quote #QT-0148 in one tap. Payment link included via SMS.",
-    cta: "Next: Get paid",
+      "Share the invoice link with Sarah using your preferred messaging app.",
+    cta: "Next · Get paid",
   },
   {
     step: 5,
     title: "Get paid",
     description:
-      "Take payment on the driveway or via payment link, and sync straight to Xero.",
+      "Sarah pays by card online. Once the payment is confirmed, she can save a receipt from the same link.",
     badge: "Step 5 · Paid in full",
     cardTitle: "Payment received",
-    cardSub: "Apple Pay · Synced to Xero",
+    cardSub: "Card payment confirmed",
     cardBody:
-      "$485.00 AUD settled directly to your account. Receipt emailed to Sarah Mitchell automatically.",
+      "Invoice #INV-0148 is paid. With Xero connected on Solo, the invoice and payment sync in the background.",
     cta: "Restart walkthrough",
   },
 ];
@@ -140,7 +140,7 @@ export function WalkthroughSection() {
             One job. From start to paid.
           </h2>
           <p className="text-[17px] leading-[1.6] text-ink text-pretty sm:text-[19px]">
-            Follow one real job from the morning booking to money in your account — all from your phone.
+            Follow a sample plumbing job from the first call to a paid invoice.
           </p>
         </div>
 
@@ -350,120 +350,5 @@ export function IndustriesGallery() {
         </div>
       </div>
     </section>
-  );
-}
-
-export function TeamWaitlistButton() {
-  const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    inputRef.current?.focus();
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open]);
-
-  function closeModal() {
-    setOpen(false);
-    triggerRef.current?.focus();
-  }
-
-  return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => {
-          setSubmitted(false);
-          setOpen(true);
-        }}
-        className="inline-flex min-h-[52px] w-full items-center justify-center rounded-xl bg-soft-sage px-6 py-3 text-[15px] font-semibold text-forest-green transition-colors hover:bg-warm-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-green"
-      >
-        Join the waitlist
-      </button>
-
-      {open && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="waitlist-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-deep-forest/60 p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeModal();
-          }}
-        >
-          <div className="w-full max-w-md rounded-[20px] border border-border bg-surface-elevated p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between gap-4">
-              <h3 id="waitlist-dialog-title" className="font-title text-[22px] font-bold text-forest-green">
-                Join the Team waitlist
-              </h3>
-              <button
-                type="button"
-                aria-label="Close dialog"
-                onClick={closeModal}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-ink hover:bg-soft-sage"
-              >
-                <StitchIcon name="close" size={20} />
-              </button>
-            </div>
-
-            <p className="mb-4 text-[14px] text-muted-green">
-              Team features (multi-tradie dispatch and shared calendars) are in development. Leave your email and we&apos;ll notify you when early access opens.
-            </p>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (email.trim()) setSubmitted(true);
-              }}
-              className="flex flex-col gap-4"
-            >
-              <div>
-                <label htmlFor="waitlist-email" className="mb-1.5 block text-[13px] font-semibold text-ink">
-                  Work email
-                </label>
-                <input
-                  ref={inputRef}
-                  id="waitlist-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="sam@brisbaneplumbing.com.au"
-                  className="input"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-forest-green px-6 py-3 text-[15px] font-semibold text-warm-ivory transition-colors hover:bg-deep-forest"
-              >
-                Notify me when Team launches
-              </button>
-
-              {submitted && (
-                <p
-                  role="status"
-                  aria-live="polite"
-                  className="rounded-xl bg-soft-sage p-3 text-[14px] font-medium text-forest-green"
-                >
-                  You&apos;re on the preview waitlist ({email}). No spam — just a note when Team opens.
-                </p>
-              )}
-            </form>
-          </div>
-        </div>
-      )}
-    </>
   );
 }

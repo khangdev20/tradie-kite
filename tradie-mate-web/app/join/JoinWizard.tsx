@@ -70,9 +70,9 @@ const TRADES: Array<{ value: TradeType; label: string }> = [
 ];
 
 const DOC_ROWS: Array<{ type: DocType; title: string; hint: string }> = [
-  { type: "TRADE_LICENCE", title: "Trade licence", hint: "QBCC or state equivalent" },
-  { type: "PUBLIC_LIABILITY_INSURANCE", title: "Public liability insurance", hint: "Certificate of currency" },
-  { type: "WHITE_CARD", title: "White Card", hint: "Construction induction card" },
+  { type: "TRADE_LICENCE", title: "Trade licence", hint: "Required · QBCC or state equivalent" },
+  { type: "PUBLIC_LIABILITY_INSURANCE", title: "Public liability insurance", hint: "Required · Certificate of currency" },
+  { type: "WHITE_CARD", title: "White Card", hint: "Optional · Construction induction card" },
 ];
 
 const DOC_ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
@@ -98,13 +98,13 @@ function docStatus(doc: DocState): { label: string; tone: StatusTone } | undefin
     case "uploading":
       return { label: "Uploading…", tone: "neutral" };
     case "uploaded":
-      return { label: "Uploaded", tone: "positive" };
+      return { label: "Uploaded for review", tone: "neutral" };
     case "failed":
       return { label: "Upload failed, try again", tone: "danger" };
     case "onfile":
-      if (doc.review === "VERIFIED") return { label: "Checked", tone: "positive" };
+      if (doc.review === "VERIFIED" || doc.review === "EXPIRING_SOON") return { label: "Checked", tone: "positive" };
       if (doc.review === "REJECTED" || doc.review === "EXPIRED") return { label: "Needs a new file", tone: "danger" };
-      return { label: "Uploaded", tone: "positive" };
+      return { label: "Under review", tone: "neutral" };
     default:
       return undefined;
   }
@@ -204,7 +204,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
       focusHeading.current = false;
       headingRef.current?.focus();
     }
-  }, [phase, step]);
+  }, [phase, step, alreadySetUp]);
 
   useEffect(() => {
     if (!focusInvalid.current) return;
@@ -241,7 +241,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
   /** Sends a signed-in user to the right place. Returns false when the profile is not started. */
   const resume = useCallback(
     (data: OnboardingStatus) => {
-      if (data.can_access_app || data.onboarding_status === "APPROVED_FOR_BETA") {
+      if (data.can_access_app) {
         setAlreadySetUp(true);
         goTo("done");
         return true;
@@ -251,7 +251,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
           const next = { ...current };
           for (const doc of data.documents) {
             const type = doc.doc_type as DocType;
-            if (type in next && doc.status !== "MISSING") next[type] = { state: "onfile", review: doc.status };
+            if (type in next) next[type] = doc.status === "MISSING" ? { state: "idle" } : { state: "onfile", review: doc.status };
           }
           return next;
         });
@@ -594,18 +594,35 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
           <Icon name="check" size={52} strokeWidth={2} />
         </span>
         <h2 ref={headingRef} tabIndex={-1} className="mt-7 text-[32px] font-semibold tracking-[-0.5px] outline-none">
-          {alreadySetUp ? "You’re already set up" : "You’re in"}
+          {alreadySetUp ? "You’re already set up" : "Business details saved"}
         </h2>
         <p className="mt-2.5 text-tm-body text-tm-muted">
-          {alreadySetUp ? "Your account is ready to use." : "Next: invite your first customers from your dashboard."}
+          {alreadySetUp
+            ? "Your account is ready to use."
+            : "Before you can start work, we need to verify your ABN, trade licence and public liability insurance. Check your status to see which documents still need attention."}
         </p>
         <div className="mt-8 w-full">
-          <ButtonLink href={panelOrigin} size="lg" fullWidth>
-            Open your dashboard
-          </ButtonLink>
-          <ButtonLink href="/#app" size="lg" variant="secondary" fullWidth className="mt-2.5">
-            Get the app
-          </ButtonLink>
+          {alreadySetUp ? (
+            <ButtonLink href={panelOrigin} size="lg" fullWidth>
+              Open your dashboard
+            </ButtonLink>
+          ) : (
+            <>
+              <ErrorSummary summaryRef={summaryRef} message={formError} fields={fieldErrors} />
+              <Button
+                type="button"
+                size="lg"
+                fullWidth
+                loading={busy}
+                onClick={() => void run(async () => {
+                  const data = await loadStatus();
+                  if (!data || !resume(data)) goTo(0);
+                }, "Couldn’t check your status. Try again.")}
+              >
+                Check status and documents
+              </Button>
+            </>
+          )}
         </div>
         {statusRegion}
       </div>
@@ -860,7 +877,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
           />
         ))}
         <p className="mt-4 text-[13px] text-tm-muted">
-          JPEG, PNG, WEBP or PDF, up to 20 MB each. We check these within 1 to 2 business days. You can add them later in the app.
+          JPEG, PNG, WEBP or PDF, up to 20 MB each. You can return later to upload documents. Required documents must pass review before you can start work.
         </p>
         <div className="mt-4">
           <ErrorSummary summaryRef={summaryRef} message={formError} fields={fieldErrors} />

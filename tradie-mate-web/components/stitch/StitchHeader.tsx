@@ -117,7 +117,7 @@ export function StitchHeader() {
                       </span>
                       <div>
                         <p className="font-title text-[14px] font-bold text-forest-green">Jobs &amp; scheduling</p>
-                        <p className="text-[13px] leading-snug text-muted-green">Book jobs, plan your day, and work offline on site.</p>
+                        <p className="text-[13px] leading-snug text-muted-green">Plan your day and save job notes offline.</p>
                       </div>
                     </Link>
                     <Link
@@ -130,7 +130,7 @@ export function StitchHeader() {
                       </span>
                       <div>
                         <p className="font-title text-[14px] font-bold text-forest-green">Customer arrival tracking</p>
-                        <p className="text-[13px] leading-snug text-muted-green">Send live ETA updates with one tap before you drive.</p>
+                        <p className="text-[13px] leading-snug text-muted-green">Share a live trip link on Solo. See the demo.</p>
                       </div>
                     </Link>
                   </div>
@@ -149,7 +149,7 @@ export function StitchHeader() {
                       </span>
                       <div>
                         <p className="font-title text-[14px] font-bold text-forest-green">Quotes &amp; GST invoices</p>
-                        <p className="text-[13px] leading-snug text-muted-green">Send itemised quotes and convert them to invoices fast.</p>
+                        <p className="text-[13px] leading-snug text-muted-green">Share quotes and issue invoices for the work done.</p>
                       </div>
                     </Link>
                     <Link
@@ -162,7 +162,7 @@ export function StitchHeader() {
                       </span>
                       <div>
                         <p className="font-title text-[14px] font-bold text-forest-green">Payments &amp; Tap to Pay</p>
-                        <p className="text-[13px] leading-snug text-muted-green">Accept cards, Apple Pay, and online payment links.</p>
+                        <p className="text-[13px] leading-snug text-muted-green">Share a card payment link or tap on eligible phones.</p>
                       </div>
                     </Link>
                   </div>
@@ -180,8 +180,8 @@ export function StitchHeader() {
                         <StitchIcon name="search" size={22} />
                       </span>
                       <div>
-                        <p className="font-title text-[14px] font-bold text-forest-green">Find a verified tradie</p>
-                        <p className="text-[13px] leading-snug text-muted-green">Browse local licence-checked tradies with real availability.</p>
+                        <p className="font-title text-[14px] font-bold text-forest-green">Find a local tradie</p>
+                        <p className="text-[13px] leading-snug text-muted-green">Compare local profiles and request a booking.</p>
                       </div>
                     </Link>
                     <Link
@@ -194,7 +194,7 @@ export function StitchHeader() {
                       </span>
                       <div>
                         <p className="font-title text-[14px] font-bold text-forest-green">Smart Matching</p>
-                        <p className="text-[13px] leading-snug text-muted-green">Tell us what needs doing and compare your top 3 matches.</p>
+                        <p className="text-[13px] leading-snug text-muted-green">Describe your job and compare up to three matches.</p>
                       </div>
                     </Link>
                   </div>

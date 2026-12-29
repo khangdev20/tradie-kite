@@ -33,21 +33,21 @@ export default async function JoinPage() {
 
         <div className="my-10 flex flex-col gap-6">
           <span className="inline-flex w-fit rounded-full border border-kite-gold/40 bg-deep-forest px-3 py-1 text-[12px] font-semibold text-kite-gold">
-            Phase A · Workspace setup
+            Workspace setup
           </span>
           <h1 className="font-display text-[34px] font-extrabold leading-[1.1] tracking-[-0.025em] text-warm-ivory text-balance sm:text-[44px]">
-            Get set up in about 10 minutes.
+            Set up your free account.
           </h1>
           <p className="text-[17px] leading-[1.6] text-warm-ivory/85">
-            Quotes, Australian GST invoices, and direct customer payments built for independent tradies.
+            Have your mobile, ABN, trade licence and public liability insurance details ready. Your account opens for work once the checks are complete.
           </p>
 
           <ul className="mt-2 flex flex-col gap-4 text-[15px] text-warm-ivory">
             {[
-              "Get paid straight to your bank — 0% TradieKite cut",
-              "Quotes, tax invoices, and 10% GST done for you",
-              "Automatic ABN & trade licence verification ready",
-              "Works offline on site and syncs to Business Panel",
+              "Share card payment links with Stripe connected",
+              "Issue invoices using your business GST setting",
+              "Upload your licence and insurance for review",
+              "Save job notes offline and sync when you reconnect",
             ].map((item) => (
               <li key={item} className="flex items-start gap-3">
                 <StitchIcon name="check-circle" size={20} className="mt-0.5 text-kite-gold" />

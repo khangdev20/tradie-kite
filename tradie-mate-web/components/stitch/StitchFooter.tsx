@@ -27,9 +27,9 @@ export function StitchFooter() {
             <ul className="flex flex-col gap-2.5 text-[14px] text-warm-ivory/80">
               <li><Link href="/find" className="hover:text-warm-ivory">Find a Tradie</Link></li>
               <li><Link href="/match" className="hover:text-warm-ivory">Smart Match</Link></li>
-              <li><Link href="/p/daves-plumbing-co" className="hover:text-warm-ivory">Sample profile</Link></li>
+              <li><Link href="/p/daves-plumbing-co?preview=sample" className="hover:text-warm-ivory">Sample profile</Link></li>
               <li><Link href="/book" className="hover:text-warm-ivory">Request a booking</Link></li>
-              <li><Link href="/track/demo-tk-4821" className="hover:text-warm-ivory">Live tracking</Link></li>
+              <li><Link href="/track/demo-tk-4821" className="hover:text-warm-ivory">Tracking demo</Link></li>
             </ul>
           </div>
 

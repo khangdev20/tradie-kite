@@ -4,7 +4,7 @@ import Link from "next/link";
 import { StitchHeader } from "@/components/stitch/StitchHeader";
 import { StitchFooter } from "@/components/stitch/StitchFooter";
 import { StitchIcon } from "@/components/stitch/StitchIcon";
-import { AppStoreBadges, PaymentMethodLogos } from "@/components/stitch/PartnerLogos";
+import { PaymentMethodLogos } from "@/components/stitch/PartnerLogos";
 
 export const metadata: Metadata = {
   title: "For Tradies — Run your trade. Grow your business. | TradieKite",
@@ -31,14 +31,14 @@ export default function ForTradiesPage() {
                 Grow your business.
               </h1>
               <p className="max-w-xl text-[18px] leading-[1.6] text-warm-ivory/90 sm:text-[19px]">
-                Manage jobs, quotes, GST invoices, and direct customer payments from your ute — with 0% cut on customer payments and no lock-in contracts.
+                Manage jobs, share quotes and issue invoices from your phone. TradieKite takes 0% of customer payments. Stripe processing fees may apply.
               </p>
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 <Link
                   href="/join"
                   className="inline-flex min-h-[54px] items-center justify-center rounded-xl bg-kite-gold px-8 text-[15px] font-semibold text-forest-green transition-colors hover:bg-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kite-gold"
                 >
-                  Start free — takes 2 mins
+                  Start free
                 </Link>
                 <Link
                   href="/sign-in"
@@ -75,7 +75,7 @@ export default function ForTradiesPage() {
                 id="dual-track-heading"
                 className="font-headline text-[32px] font-extrabold leading-[1.15] tracking-[-0.025em] text-forest-green text-balance sm:text-[44px]"
               >
-                Start with business admin. Add local discovery when you want more work.
+                Manage your jobs. Get found locally when you’re ready.
               </h2>
             </div>
 
@@ -83,20 +83,20 @@ export default function ForTradiesPage() {
               <article className="flex flex-col justify-between gap-6 rounded-[24px] bg-warm-sand p-8">
                 <div>
                   <span className="inline-flex rounded-full bg-surface-elevated px-3 py-1 text-[12px] font-semibold text-forest-green">
-                    Phase 1 · Everyday ops
+                    On the job
                   </span>
                   <h3 className="mt-4 font-headline text-[30px] font-bold text-forest-green">
                     Run your business
                   </h3>
                   <p className="mt-2 text-[16px] text-ink">
-                    Everything you need on site and at home to keep cash flow moving without late-night spreadsheets.
+                    Keep the schedule, paperwork and payment record together for each job.
                   </p>
                   <ul className="mt-6 flex flex-col gap-3.5 text-[15px] text-ink">
                     {[
-                      "Offline-ready mobile schedule, job notes, and site photos",
-                      "1-tap quotes converted into ABN & GST tax invoices",
-                      "Direct Stripe card & Apple Pay links with 0% TradieKite cut",
-                      "Receipt scanning and clean Xero sync for BAS time",
+                      "Check saved jobs offline and sync notes and photos when you reconnect",
+                      "Share a quote link for approval, then create an invoice after the job",
+                      "Connect Stripe to share a link for online card payments",
+                      "On Solo, record expenses and attach receipts for your BAS estimate",
                       "Automatic trade licence & insurance renewal reminders",
                     ].map((item) => (
                       <li key={item} className="flex items-start gap-3">
@@ -115,7 +115,7 @@ export default function ForTradiesPage() {
                         className="h-6 w-6 rounded-full"
                       />
                       <span className="text-[13px] font-semibold text-muted-green">
-                        Works with Xero, Stripe, and major AU payment methods
+                        On Solo, connect Xero to sync invoices, payments and expenses in the background.
                       </span>
                     </div>
                     <PaymentMethodLogos showStripe />
@@ -129,21 +129,21 @@ export default function ForTradiesPage() {
               <article className="flex flex-col justify-between gap-6 rounded-[24px] bg-soft-sage p-8">
                 <div>
                   <span className="inline-flex rounded-full bg-surface-elevated px-3 py-1 text-[12px] font-semibold text-forest-green">
-                    Phase 2 · Optional growth
+                    Optional public profile
                   </span>
                   <h3 className="mt-4 font-headline text-[30px] font-bold text-forest-green">
                     Grow your business
                   </h3>
                   <p className="mt-2 text-[16px] text-ink">
-                    Turn on your verified public profile and instant booking slots whenever you have gaps in your week.
+                    Publish your profile to receive requests. Contact the customer to agree on the time and address before saving an appointment.
                   </p>
                   <ul className="mt-6 flex flex-col gap-3.5 text-[15px] text-ink">
                     {[
-                      "Your own clean tradie webpage with verified licence badges",
-                      "Live arrival ETA texts that build 5-star local reviews",
-                      "No bidding wars, no pay-per-lead junk enquiries",
-                      "Control your own suburbs, hourly rate, and available hours",
-                      "Customers pay you directly — never held in platform escrow",
+                      "A shareable profile with your trade and service areas",
+                      "On Solo, share a tracking link while you’re on the way",
+                      "Accept or decline each request",
+                      "Share a private review link after payment",
+                      "Customers can pay you directly by card, cash or bank transfer",
                     ].map((item) => (
                       <li key={item} className="flex items-start gap-3">
                         <StitchIcon name="check-circle" size={20} className="mt-0.5 text-forest-green" />
@@ -152,7 +152,7 @@ export default function ForTradiesPage() {
                     ))}
                   </ul>
                 </div>
-                <Link href="/p/daves-plumbing-co" className="btn btn-o w-full sm:w-fit">
+                <Link href="/p/daves-plumbing-co?preview=sample" className="btn btn-o w-full sm:w-fit">
                   See a sample public profile
                 </Link>
               </article>
@@ -167,25 +167,25 @@ export default function ForTradiesPage() {
               id="faster-heading"
               className="mb-12 font-headline text-[32px] font-extrabold text-forest-green sm:text-[42px]"
             >
-              Designed to get you on the tools faster.
+              Getting started
             </h2>
 
             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
               {[
                 {
                   num: "01",
-                  title: "Set up your workspace in under 2 minutes",
-                  desc: "Verify your mobile, pick your trade, and check your ABN automatically.",
+                  title: "Create your free account",
+                  desc: "Verify your mobile, choose your trade and enter your ABN.",
                 },
                 {
                   num: "02",
-                  title: "Use your Business Panel straight away",
-                  desc: "Start logging jobs, sending GST quotes, and taking direct Stripe payments immediately.",
+                  title: "Submit your documents",
+                  desc: "Upload your trade licence and public liability cover for review. Check your status before starting work.",
                 },
                 {
                   num: "03",
                   title: "Publish your public profile when ready",
-                  desc: "Upload your trade licence & insurance to unlock verified badges and shareable booking links.",
+                  desc: "Once approved, add your service suburbs. Choose when to make your profile visible to customers.",
                 },
               ].map((step) => (
                 <div key={step.num} className="rounded-[20px] border border-border bg-surface-elevated p-7">
@@ -223,7 +223,6 @@ export default function ForTradiesPage() {
                 Compare plans
               </Link>
             </div>
-            <AppStoreBadges href="/join" />
           </div>
         </section>
       </main>
