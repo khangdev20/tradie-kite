@@ -99,7 +99,7 @@ body {
   * { animation: none !important; transition: none !important; }
 }
 
-/* Puck editor chrome on TradieMate tokens (design/SiteEditor.dc.html, ADR-0033).
+/* Puck editor chrome on TradieKite tokens (design/SiteEditor.dc.html, ADR-0033).
    Puck reads its palette from --puck-* variables; remap them to --tm-* here. */
 .tm-editor {
   --puck-color-white: var(--tm-surface);

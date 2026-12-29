@@ -49,7 +49,7 @@ async function request<T>(path: string, init?: RequestInit, opts?: RequestOption
       ...init, credentials: 'include', cache: 'no-store', headers, signal: AbortSignal.timeout(12_000),
     })
   } catch {
-    throw new PanelApiError('Couldn’t reach TradieMate Business. Try again.', 503)
+    throw new PanelApiError('Couldn’t reach TradieKite Business. Try again.', 503)
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null)

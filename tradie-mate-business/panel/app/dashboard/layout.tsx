@@ -10,8 +10,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "TradieMate Business",
-    template: "%s | TradieMate Business",
+    default: "TradieKite Business",
+    template: "%s | TradieKite Business",
   },
 };
 

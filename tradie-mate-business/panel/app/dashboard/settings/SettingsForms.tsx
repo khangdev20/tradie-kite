@@ -109,8 +109,8 @@ export function SettingsForms() {
                   </div>
                 </li>
                 <li className="flex items-center justify-between gap-2">
-                  <div><p>iPhone, TradieMate app</p><p className="text-[13px] text-tm-muted">Brisbane · 2 hours ago</p></div>
-                  <SampleAction size="sm" variant="text" className="min-w-11 shrink-0 text-tm-danger-text! motion-reduce:transition-none" aria-label="Sign out of iPhone, TradieMate app">Sign out</SampleAction>
+                  <div><p>iPhone, TradieKite app</p><p className="text-[13px] text-tm-muted">Brisbane · 2 hours ago</p></div>
+                  <SampleAction size="sm" variant="text" className="min-w-11 shrink-0 text-tm-danger-text! motion-reduce:transition-none" aria-label="Sign out of iPhone, TradieKite app">Sign out</SampleAction>
                 </li>
               </ul>
             </section>

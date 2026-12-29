@@ -142,7 +142,7 @@ test('one Worker serves the Panel, tenant-scoped Business API, webhook and gated
     const call = (path, options = {}) => fetchHost(worker.port, panelHost, path, options)
     const page = await call('/sites')
     assert.equal(page.status, 200, page.text)
-    assert.match(page.text, /TradieMate Business/)
+    assert.match(page.text, /TradieKite Business/)
     const script = page.text.match(/src="(\/_next\/static\/[^" ]+\.js)"/)?.[1]
     assert.ok(script, 'Expected a Panel JavaScript bundle')
     assert.equal((await call(script)).status, 200)

@@ -6,7 +6,7 @@ export const metadata = { title: "Plan and billing" };
 
 export default function PlanPage() {
   return (
-    <DashboardPage currentHref="/dashboard/plan" title="Plan and billing" actions={<SampleDataTag />} lead="One plan, one bill. The website is an add-on to your TradieMate plan.">
+    <DashboardPage currentHref="/dashboard/plan" title="Plan and billing" actions={<SampleDataTag />} lead="One plan, one bill. The website is an add-on to your TradieKite plan.">
       <PlanBoard />
     </DashboardPage>
   );

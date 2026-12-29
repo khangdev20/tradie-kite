@@ -44,7 +44,7 @@ export default function PublishedSitePage() {
             <LeaderRow key={item} label={item} value={<StatusText>Checked 12 Nov</StatusText>} />
           ))}
         </div>
-        <p className="mt-3 text-[13px] text-tm-muted">Supplied by Dave. Documents checked by TradieMate on 12 Nov. This is not a recommendation.</p>
+        <p className="mt-3 text-[13px] text-tm-muted">Supplied by Dave. Documents checked by TradieKite on 12 Nov. This is not a recommendation.</p>
       </TornPanel>}>
       <section id="services" className="grid gap-5 border-t border-tm-hairline pt-6 sm:grid-cols-[1fr_2fr]">
         <div><h2 className="text-2xl font-semibold tracking-tight">What I do</h2><p className="mt-2 text-tm-small text-tm-muted">Prices are a guide. You get a fixed quote before any work starts.</p></div>
@@ -66,7 +66,7 @@ export default function PublishedSitePage() {
         <DashCard className="grid items-center gap-6 sm:grid-cols-2">
           <div><h2 className="text-2xl font-semibold tracking-tight">Book a job or pay an invoice</h2><p className="mt-2 text-tm-small text-tm-muted">Tell Dave what needs fixing and when. Already had work done? Pay your invoice by card here.</p>
             <div className="mt-4 flex flex-wrap gap-2"><SampleAction size="sm">Request booking</SampleAction><SampleAction variant="outline" size="sm">Pay an invoice</SampleAction></div></div>
-          <div><DashInput label="Invoice number" defaultValue="INV 1042" /><p className="mt-2 text-[13px] text-tm-muted">You pay Dave directly, not TradieMate.</p></div>
+          <div><DashInput label="Invoice number" defaultValue="INV 1042" /><p className="mt-2 text-[13px] text-tm-muted">You pay Dave directly, not TradieKite.</p></div>
         </DashCard>
       </section>
       <section className="mt-12 grid gap-5 sm:grid-cols-2">
@@ -75,8 +75,8 @@ export default function PublishedSitePage() {
       </section>
       <footer className="mt-12 border-t border-tm-hairline pt-4 text-[13px] text-tm-muted">
         <p className="font-semibold text-tm-ink">Dave&apos;s Plumbing · ABN 51 824 753 556</p>
-        <p className="mt-1">Dave&apos;s Plumbing is an independent business. Documents shown are supplied by Dave and checked by TradieMate on the date shown.</p>
-        <div className="mt-1 flex flex-wrap gap-x-5"><span>Privacy</span><span>Terms</span><span>Website by TradieMate</span></div>
+        <p className="mt-1">Dave&apos;s Plumbing is an independent business. Documents shown are supplied by Dave and checked by TradieKite on the date shown.</p>
+        <div className="mt-1 flex flex-wrap gap-x-5"><span>Privacy</span><span>Terms</span><span>Website by TradieKite</span></div>
       </footer>
     </DashboardPage>
   );

@@ -99,7 +99,7 @@ export function PaymentTables() {
             <PlainStatus key="status" tone={tones[status] ?? "neutral"}>{status}</PlainStatus>,
           ])} />
           <p className="mt-3.5 max-w-[620px] text-[13px] leading-[19px] text-tm-os-muted">
-            Customers pay the business, and Stripe pays out to the business bank account each Monday. TradieMate never holds your money. Individual tradies do not see payouts unless you give them access.
+            Customers pay the business, and Stripe pays out to the business bank account each Monday. TradieKite never holds your money. Individual tradies do not see payouts unless you give them access.
           </p>
         </div>
       )}

@@ -173,7 +173,7 @@ export function DomainSetup() {
                 {selected.status === "active" && (
                   <div className="mt-4 border-t border-tm-os-line pt-3">
                     <StatusText>DOMAIN LIVE</StatusText>
-                    <p className="mt-1 text-[13px] text-tm-muted">The old TradieMate address now sends people to your domain.</p>
+                    <p className="mt-1 text-[13px] text-tm-muted">The old TradieKite address now sends people to your domain.</p>
                   </div>
                 )}
               </DashCard>
@@ -201,7 +201,7 @@ export function DomainSetup() {
       >
         {pending?.kind === "create" && <>We&apos;ll show the DNS records to add at your provider for <strong>{pending.hostname}</strong>. It is not live until verified.</>}
         {pending?.kind === "primary" && <>Visitors to your other domains will be sent to <strong>{selected?.hostname}</strong>.</>}
-        {pending?.kind === "remove" && <>Visitors will no longer reach your site at <strong>{selected?.hostname}</strong>. The TradieMate address keeps working.</>}
+        {pending?.kind === "remove" && <>Visitors will no longer reach your site at <strong>{selected?.hostname}</strong>. The TradieKite address keeps working.</>}
       </ConfirmDialog>
     </div>
   );

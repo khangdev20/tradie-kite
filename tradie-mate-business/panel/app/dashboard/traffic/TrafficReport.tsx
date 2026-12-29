@@ -13,7 +13,7 @@ const periods = [
 ] as const;
 
 const SOURCE_LABELS: Record<string, string> = {
-  google: "Google search", direct: "Typed your address", facebook: "Facebook", profile: "Your TradieMate profile",
+  google: "Google search", direct: "Typed your address", facebook: "Facebook", profile: "Your TradieKite profile",
 };
 
 export function TrafficReport() {

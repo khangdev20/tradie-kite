@@ -191,7 +191,7 @@ const cursorQuery = {
 export const panelOpenApiDocument = {
   openapi: '3.0.3',
   info: {
-    title: 'TradieMate Business Panel API',
+    title: 'TradieKite Business Panel API',
     version: '0.3.0',
     description:
       'Native and Facade Panel routes (ADR-0035 / ADR-0036). Schemas are generated from the zod contracts in @tradiemate/contracts (panel-api.ts, core-internal.ts).',

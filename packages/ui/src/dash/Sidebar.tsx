@@ -182,10 +182,8 @@ function OsSidebar({ groups, backHref = "/", currentHref, workspace = dashboardW
     <aside className="tm-os-sb shrink-0 border-b border-tm-os-sidebar-line bg-tm-os-sidebar px-2.5 py-3 md:flex md:h-full md:w-[224px] md:flex-col md:overflow-y-auto md:border-b-0 md:border-r">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 px-2 pt-1 pb-2.5">
-          <span aria-hidden className="inline-flex size-6 shrink-0 items-center justify-center rounded-[7px] bg-tm-cta text-tm-surface">
-            <Icon name="briefcase" size={14} />
-          </span>
-          <span className="text-[14px] font-semibold">TradieMate</span>
+          <KiteMark size={24} />
+          <span className="text-[14px] font-semibold text-tm-ink">TradieKite</span>
         </div>
         <button
           type="button"
@@ -287,14 +285,23 @@ export function Sidebar({ groups: baseGroups, backHref = "/", currentHref, densi
   );
 }
 
+/** Canonical TradieKite 01A (Lift) kite mark — branding/tradiekite/01a/01-Logos/mark/tradiekite-mark-on-light.svg */
+function KiteMark({ size = 28 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className="shrink-0">
+      <path d="M42 69 C39 79 24 68 19 81" fill="none" stroke="#104B38" strokeWidth="6.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path fill="#104B38" d="M14 37 L84 13 L44 51 L35 42 L29 48 L45.5 64.5 L40 70 Z" />
+      <path fill="#EFAE22" d="M40 70 L77 32 L68 74 Z" />
+    </svg>
+  );
+}
+
 function SidebarBrand() {
   return (
     <div className="flex items-center gap-2.5 px-3">
-      <span aria-hidden className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-[10px] bg-tm-cta text-white">
-        <Icon name="briefcase" size={18} />
-      </span>
+      <KiteMark size={32} />
       <span className="leading-tight">
-        <span className="block text-[16px] font-semibold tracking-[-0.2px]">TradieMate</span>
+        <span className="block text-[16px] font-semibold tracking-[-0.2px] text-tm-ink">TradieKite</span>
         <span className="block text-[12px] text-tm-muted">Business</span>
       </span>
     </div>

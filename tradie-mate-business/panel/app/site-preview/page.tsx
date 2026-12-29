@@ -5,7 +5,7 @@ import { createPuckConfig } from "../../components/site-editor/puck.config";
 import { PAGE_KEYS, getPack, packPageToData, type PackPageKey } from "../../components/site-editor/packs";
 
 export const metadata: Metadata = {
-  title: "Site preview | TradieMate",
+  title: "Site preview | TradieKite",
   description: "Preview a tradie website template pack.",
   robots: { index: false, follow: false },
 };

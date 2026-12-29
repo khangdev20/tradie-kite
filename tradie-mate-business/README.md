@@ -1,4 +1,4 @@
-# tradie-mate-business/ — TradieMate Business (website add-on + business panel)
+# tradie-mate-business/ — TradieKite Business (website add-on + business panel)
 
 The Business Panel serves its UI, Business HTTP endpoints and published site requests on one listener. Business uses its own database and shares sign-in, entitlements and payments with Core through the existing API contracts.
 

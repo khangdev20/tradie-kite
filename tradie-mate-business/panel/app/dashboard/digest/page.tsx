@@ -1,4 +1,4 @@
-import { CardHeading, DashboardPage, TextLink, ButtonLink, Icon } from "@tradiemate/ui";
+import { CardHeading, DashboardPage, TextLink, ButtonLink } from "@tradiemate/ui";
 import { SampleDataTag } from "../../../components/states";
 
 export const metadata = { title: "Weekly digest" };
@@ -18,7 +18,14 @@ export default function DigestPage() {
       beforeHeader={
         <div className="px-5 pt-6 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="flex items-center gap-2 font-semibold"><span className="grid size-7 place-items-center rounded-lg bg-tm-cta text-tm-surface"><Icon name="briefcase" size={16} /></span>TradieMate</p>
+            <p className="flex items-center gap-2 font-semibold text-tm-ink">
+              <svg width={24} height={24} viewBox="0 0 100 100" aria-hidden="true" className="shrink-0">
+                <path d="M42 69 C39 79 24 68 19 81" fill="none" stroke="#104B38" strokeWidth="6.8" strokeLinecap="round" strokeLinejoin="round" />
+                <path fill="#104B38" d="M14 37 L84 13 L44 51 L35 42 L29 48 L45.5 64.5 L40 70 Z" />
+                <path fill="#EFAE22" d="M40 70 L77 32 L68 74 Z" />
+              </svg>
+              <span>TradieKite</span>
+            </p>
             <p className="text-[13px] text-tm-muted">Monday 1 December</p>
           </div>
           <p className="mt-3 text-tm-small text-tm-muted">Dave&apos;s Plumbing · last week</p>

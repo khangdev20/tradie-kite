@@ -9,7 +9,7 @@ export default function IntegrationsPage() {
     <DashboardPage currentHref="/dashboard/integrations" title="Integrations" actions={<SampleDataTag />}
       lead="Connect the tools the business already uses. You stay in control, and can disconnect any time.">
       <IntegrationsBoard />
-      <p className="mt-5 max-w-[640px] text-[13px] leading-[19px] text-tm-muted">TradieMate only asks for the access each tool needs. Accounting tools get invoices and payments. Calendars get job times, not customer details.</p>
+      <p className="mt-5 max-w-[640px] text-[13px] leading-[19px] text-tm-muted">TradieKite only asks for the access each tool needs. Accounting tools get invoices and payments. Calendars get job times, not customer details.</p>
     </DashboardPage>
   );
 }

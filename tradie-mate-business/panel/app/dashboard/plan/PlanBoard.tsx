@@ -15,7 +15,7 @@ export function PlanBoard() {
           <p className="text-[13px] text-tm-muted">Next bill 1 Dec</p>
         </div>
         <div className="pt-2">
-          <LeaderRow label="TradieMate Solo" value="$19.00" />
+          <LeaderRow label="TradieKite Solo" value="$19.00" />
           {on ? <LeaderRow label="Website add-on" value="$15.00" /> : <p className="py-1.5 text-[13px] text-tm-muted">No website add-on</p>}
           <LeaderRow label="GST included" value={on ? "$3.09" : "$1.73"} />
           <LeaderRow label="Total a month" value={on ? "$34.00" : "$19.00"} strong />

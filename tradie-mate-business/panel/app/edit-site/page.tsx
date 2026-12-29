@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Editor } from "./Editor";
 
 export const metadata: Metadata = {
-  title: "Edit your site | TradieMate",
+  title: "Edit your site | TradieKite",
   robots: { index: false, follow: false },
 };
 

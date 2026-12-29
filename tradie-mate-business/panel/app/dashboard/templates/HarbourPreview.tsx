@@ -118,7 +118,7 @@ function PurchaseDialog({ onClose }: { onClose: (paid: boolean) => void }) {
           <LeaderRow label="Harbour template" value="$9.00" /><LeaderRow label="Includes GST" value="$0.82" />
           <LeaderRow label="Total" value="A$9.00" strong className="mt-2 border-t border-tm-ink" />
         </div>
-        <p className="mt-3 text-[13px] text-tm-muted">Paid to TradieMate, not taken from your customers&apos; payments. Changed your mind before publishing? We refund it.</p>
+        <p className="mt-3 text-[13px] text-tm-muted">Paid to TradieKite, not taken from your customers&apos; payments. Changed your mind before publishing? We refund it.</p>
         <div className="mt-4 space-y-2">
           <Button fullWidth onClick={() => onClose(true)}>Pay A$9.00 and publish</Button>
           <Button fullWidth variant="secondary" onClick={() => onClose(false)}>Not now</Button>

@@ -177,7 +177,7 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
         )}
         {status === 'unavailable' && (
           <>
-            <p className="panel-sub">TradieMate couldn’t confirm your access. Check your connection and try again.</p>
+            <p className="panel-sub">TradieKite couldn’t confirm your access. Check your connection and try again.</p>
             <button type="button" className="panel-btn" onClick={() => void refresh(true)}>Try again</button>
           </>
         )}
