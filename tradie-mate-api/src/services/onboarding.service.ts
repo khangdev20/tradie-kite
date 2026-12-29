@@ -1,6 +1,7 @@
 import { organisations } from '../db/schema/teams'
-import { and, eq } from 'drizzle-orm'
-import { db } from '../config/db'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { db, type DbTransaction } from '../config/db'
+import { user } from '../db/schema/better-auth'
 import { tradies, tradieAuthMethods, onboardingEvents } from '../db/schema/tradies'
 import { tradeDocuments } from '../db/schema/documents'
 import { ABNService } from './abn.service'
@@ -54,6 +55,7 @@ export interface OnboardingStatusResult {
     status: string
     file_name?: string
     expires_at?: string
+    rejection_reason?: string
   }>
   required_documents: string[]
   can_access_app: boolean
@@ -61,6 +63,44 @@ export interface OnboardingStatusResult {
 }
 
 const REQUIRED_DOCS = ['TRADE_LICENCE', 'PUBLIC_LIABILITY_INSURANCE']
+const REVIEW_STEPS = ['PROFILE_SUBMITTED', 'DOCS_IN_PROGRESS', 'DOCS_SUBMITTED']
+
+// A fresh presign alone is not an upload. A newer completed submission replaces
+// the prior decision, even if a previous document had already been approved.
+export function currentDocuments(rows: (typeof tradeDocuments.$inferSelect)[], now = Date.now()) {
+  return REQUIRED_DOCS.map(docType => {
+    const doc = rows.find(row => row.docType === docType && (row.status !== 'PENDING' || row.fileSizeBytes))
+    if (!doc) return { doc_type: docType, status: 'MISSING' }
+    const expired = doc.expiresAt && doc.expiresAt.getTime() <= now
+    // Old OCR workers used to set VERIFIED from text length alone.
+    const ocrOnly = doc.ocrPayload && !doc.verifiedAt && !doc.verifiedBy
+    return {
+      doc_type: doc.docType,
+      status: expired ? 'EXPIRED' : ocrOnly && doc.status === 'VERIFIED' ? 'UNDER_REVIEW' : doc.status,
+      expires_at: doc.expiresAt?.toISOString(),
+      ...(!expired && doc.status === 'REJECTED' && doc.rejectionReason
+        ? { rejection_reason: doc.rejectionReason } : {}),
+    }
+  })
+}
+
+export async function initialisePersonalOrg(tx: DbTransaction, tradieId: string, abn: string, registered: boolean) {
+  // Only seed GST when the personal organisation first receives an ABN.
+  // Never overwrite the registration of an existing business.
+  await tx.update(organisations).set({
+    abn,
+    gstRegistered: sql`case when ${organisations.abn} is null and ${organisations.gstRegistered} is not true
+                       then ${registered} else ${organisations.gstRegistered} end`,
+  }).where(and(eq(organisations.ownerId, tradieId), eq(organisations.kind, 'personal'),
+    sql`(${organisations.abn} is null or ${organisations.abn} = ${abn})`))
+}
+
+async function verifiedPhone(authUserId: string, phone: string, exec: DbTransaction | typeof db) {
+  const [identity] = await exec.select({ id: user.id }).from(user).where(and(
+    eq(user.id, authUserId), eq(user.phoneNumber, phone), eq(user.phoneNumberVerified, true),
+  )).limit(1)
+  return !!identity
+}
 
 const VALID_TRADE_TYPES = [
   'PLUMBER', 'ELECTRICIAN', 'CARPENTER',
@@ -107,6 +147,12 @@ export class OnboardingService {
         next_url: '/tradie-tracking',
         already_existed: true,
       }
+    }
+
+    if (!await verifiedPhone(authUserId, phone, db)) {
+      throw Object.assign(new Error('Enter the mobile number you verified by SMS.'), {
+        code: 'PHONE_NOT_VERIFIED', status: 403,
+      })
     }
 
     // 2. Validate trade_type
@@ -181,8 +227,12 @@ export class OnboardingService {
         const [updated] = await tx
           .update(tradies)
           .set(profileValues)
-          .where(eq(tradies.id, existing.id))
+          .where(and(eq(tradies.id, existing.id), eq(tradies.isActive, true),
+            inArray(tradies.onboardingStatus, ['PHONE_PENDING', 'PHONE_VERIFIED'])))
           .returning()
+        if (!updated) throw Object.assign(new Error('Profile changed. Refresh and try again.'), {
+          code: 'PROFILE_CHANGED', status: 409,
+        })
         account = updated
       } else {
         const [created] = await tx
@@ -196,9 +246,9 @@ export class OnboardingService {
         account = created
       }
 
-      await tx.update(organisations).set({
-        name: business_name, ...(abnVerifiedAt ? { abn: ABNService.clean(abn) } : {}),
-      }).where(and(eq(organisations.ownerId, account.id), eq(organisations.kind, 'personal')))
+      await tx.update(organisations).set({ name: business_name })
+        .where(and(eq(organisations.ownerId, account.id), eq(organisations.kind, 'personal')))
+      if (abnVerifiedAt) await initialisePersonalOrg(tx, account.id, profileValues.abn, abnGstRegistered)
 
       // 7. Record phone auth method
       await tx.insert(tradieAuthMethods).values({
@@ -256,47 +306,34 @@ export class OnboardingService {
       }
     }
 
-    // Get uploaded documents
-    const uploadedDocs = await db
-      .select()
-      .from(tradeDocuments)
+    // A person may have submitted documents before this activation path shipped.
+    // Recheck on login and explicit refresh, not just when a worker finishes.
+    if (!tradie.isOnboarded && REVIEW_STEPS.includes(tradie.onboardingStatus)) {
+      return db.transaction(tx => this.evaluateSubmission(tradie.id, tx))
+    }
+    return this.readStatus(tradie, db)
+  }
+
+  private static async readStatus(tradie: typeof tradies.$inferSelect, exec: typeof db | DbTransaction) {
+    const uploadedDocs = await exec.select().from(tradeDocuments)
       .where(eq(tradeDocuments.tradieId, tradie.id))
-
-    // Build document list with MISSING synthesized
-    const docMap = new Map(uploadedDocs.map(d => [d.docType, d]))
-    const documents = REQUIRED_DOCS.map(docType => {
-      const doc = docMap.get(docType as any)
-      if (!doc) return { doc_type: docType, status: 'MISSING' }
-      return {
-        doc_type: doc.docType,
-        status: doc.status,
-        expires_at: doc.expiresAt?.toISOString(),
-      }
-    })
-
-    // Derive onboarding status
-    const rawStatus = tradie.onboardingStatus as OnboardingStatus
-    const missingDocs = documents.filter(d => d.status === 'MISSING')
-    const allDocsUploaded = missingDocs.length === 0
-
-    let derivedStatus: OnboardingStatus = rawStatus
-    if (rawStatus === 'PROFILE_SUBMITTED' && uploadedDocs.length > 0) {
-      derivedStatus = allDocsUploaded ? 'DOCS_SUBMITTED' : 'DOCS_IN_PROGRESS'
-    }
-
-    // Determine resume step
-    const resumeStep = OnboardingService.deriveResumeStep(derivedStatus)
-
-    // Compute blockers
+      .orderBy(desc(tradeDocuments.createdAt), desc(tradeDocuments.id))
+    const documents = currentDocuments(uploadedDocs)
     const blockers: string[] = []
-    if (tradie.abnVerificationStatus === 'PENDING_MANUAL_REVIEW') blockers.push('ABN_MANUAL_REVIEW')
-    for (const doc of documents) {
-      if (doc.status === 'MISSING') blockers.push(`DOC_${doc.doc_type}_MISSING`)
+    const status = tradie.onboardingStatus as OnboardingStatus
+    if (status === 'MANUAL_REVIEW') blockers.push('MANUAL_REVIEW')
+    if (!tradie.isOnboarded && REVIEW_STEPS.includes(status)) {
+      if (!tradie.phone || !await verifiedPhone(tradie.authUserId, tradie.phone, exec)) blockers.push('PHONE_NOT_VERIFIED')
+      if (!tradie.abn || !tradie.abnVerifiedAt || tradie.abnVerificationStatus !== 'VERIFIED') blockers.push('ABN_MANUAL_REVIEW')
+      if (!tradie.termsAcceptedAt || !tradie.privacyAcceptedAt || !tradie.disclaimerAcceptedAt) blockers.push('CONSENT_REQUIRED')
+      if (!tradie.isActive) blockers.push('ACCOUNT_INACTIVE')
     }
-
+    for (const doc of documents) {
+      if (!['VERIFIED', 'EXPIRING_SOON'].includes(doc.status)) blockers.push(`DOC_${doc.doc_type}_${doc.status}`)
+    }
     return {
-      onboarding_status: derivedStatus,
-      resume_step: resumeStep,
+      onboarding_status: status,
+      resume_step: blockers.includes('PHONE_NOT_VERIFIED') ? 'verify' as const : this.deriveResumeStep(status),
       tradie: {
         first_name: tradie.firstName,
         last_name: tradie.lastName,
@@ -310,6 +347,31 @@ export class OnboardingService {
       can_access_app: tradie.isOnboarded,
       blockers,
     }
+  }
+
+  static async evaluateSubmission(tradieId: string, tx: DbTransaction): Promise<OnboardingStatusResult> {
+    const [tradie] = await tx.select().from(tradies).where(eq(tradies.id, tradieId)).for('update')
+    if (!tradie) throw new Error('Unknown account')
+    const result = await this.readStatus(tradie, tx)
+    // Renewals and expired credentials have separate booking rules. Never
+    // demote a working account or override a manual hold via this path.
+    if (tradie.isOnboarded || !REVIEW_STEPS.includes(tradie.onboardingStatus)) return result
+
+    const submitted = result.documents.filter(doc => doc.status !== 'MISSING').length
+    const ready = result.blockers.length === 0
+    const next = ready ? 'APPROVED_FOR_BETA' : submitted === REQUIRED_DOCS.length
+      ? 'DOCS_SUBMITTED' : submitted ? 'DOCS_IN_PROGRESS' : 'PROFILE_SUBMITTED'
+    if (next !== tradie.onboardingStatus) {
+      await tx.update(tradies).set({ onboardingStatus: next, isOnboarded: ready, updatedAt: new Date() })
+        .where(eq(tradies.id, tradieId))
+      if (ready) {
+        // Earlier versions captured verified ABNs without initialising the personal organisation.
+        if (tradie.abn) await initialisePersonalOrg(tx, tradieId, tradie.abn, tradie.abnGstRegistered === true)
+        await tx.insert(onboardingEvents).values({ tradieId, step: next })
+      }
+    }
+    return { ...result, onboarding_status: next, can_access_app: ready,
+      resume_step: result.resume_step === 'verify' ? 'verify' : this.deriveResumeStep(next) }
   }
 
   private static deriveResumeStep(status: OnboardingStatus): ResumeStep {
@@ -329,27 +391,6 @@ export class OnboardingService {
    * Update onboarding status when documents change.
    */
   static async refreshDocumentStatus(tradieId: string) {
-    const docs = await db
-      .select()
-      .from(tradeDocuments)
-      .where(eq(tradeDocuments.tradieId, tradieId))
-
-    const uploadedRequiredTypes = docs
-      .filter(d => REQUIRED_DOCS.includes(d.docType))
-      .map(d => d.docType)
-
-    const allRequiredUploaded = REQUIRED_DOCS.every(t => uploadedRequiredTypes.includes(t as any))
-
-    if (allRequiredUploaded) {
-      await db
-        .update(tradies)
-        .set({ onboardingStatus: 'DOCS_SUBMITTED', updatedAt: new Date() })
-        .where(eq(tradies.id, tradieId))
-    } else if (docs.length > 0) {
-      await db
-        .update(tradies)
-        .set({ onboardingStatus: 'DOCS_IN_PROGRESS', updatedAt: new Date() })
-        .where(eq(tradies.id, tradieId))
-    }
+    return db.transaction(tx => this.evaluateSubmission(tradieId, tx))
   }
 }

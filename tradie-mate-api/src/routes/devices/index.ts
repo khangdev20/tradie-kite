@@ -3,7 +3,7 @@ import { requireAuth } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
 import { tradies } from '../../db/schema/tradies'
 import { fcmTokens } from '../../db/schema/notifications'
-import { eq, and } from 'drizzle-orm'
+import { eq, and, ne, sql } from 'drizzle-orm'
 import { AppError } from '../../utils/errors'
 
 export async function deviceRoutes(fastify: FastifyInstance) {
@@ -12,43 +12,30 @@ export async function deviceRoutes(fastify: FastifyInstance) {
   fastify.post('/fcm-token', async (request: FastifyRequest<{
     Body: { token: string; platform?: 'ios' | 'android'; deviceId?: string }
   }>, reply) => {
-    const { token, platform, deviceId } = request.body
+    const { token, platform, deviceId } = request.body ?? {}
     const tradieId = request.tradie.id
 
-    if (!token?.trim()) {
+    if (typeof token !== 'string' || !token.trim() || token.length > 4096 ||
+        (platform !== undefined && platform !== 'ios' && platform !== 'android') ||
+        (deviceId !== undefined && (typeof deviceId !== 'string' || deviceId.length > 120))) {
       throw new AppError('FCM token is required.', 400, 'VALIDATION_ERROR')
     }
 
     const trimmedToken = token.trim()
 
-    await db
-      .insert(fcmTokens)
-      .values({
-        tradieId,
-        token: trimmedToken,
-        platform: platform ?? null,
-        deviceId: deviceId ?? null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: [fcmTokens.tradieId, fcmTokens.token],
-        set: {
-          platform: platform ?? null,
-          deviceId: deviceId ?? null,
-          updatedAt: new Date(),
-        },
-      })
-
-    // Keep legacy single-token column in sync for existing notification code
-    await db
-      .update(tradies)
-      .set({
-        fcmToken: trimmedToken,
-        fcmTokenUpdatedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(tradies.id, tradieId))
+    await db.transaction(async tx => {
+      // A shared phone can sign back in as someone else after an offline logout.
+      // The existing unique constraint covers (tradie, token), not token alone.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${trimmedToken}, 1))`)
+      await tx.delete(fcmTokens).where(and(eq(fcmTokens.token, trimmedToken), ne(fcmTokens.tradieId, tradieId)))
+      await tx.update(tradies).set({ fcmToken: null, fcmTokenUpdatedAt: null })
+        .where(and(eq(tradies.fcmToken, trimmedToken), ne(tradies.id, tradieId)))
+      const fields = { platform: platform ?? null, deviceId: deviceId ?? null, updatedAt: new Date() }
+      await tx.insert(fcmTokens).values({ tradieId, token: trimmedToken, ...fields })
+        .onConflictDoUpdate({ target: [fcmTokens.tradieId, fcmTokens.token], set: fields })
+      await tx.update(tradies).set({ fcmToken: trimmedToken, fcmTokenUpdatedAt: fields.updatedAt })
+        .where(eq(tradies.id, tradieId))
+    })
 
     return reply.status(200).send({
       success: true,
@@ -74,16 +61,19 @@ export async function deviceRoutes(fastify: FastifyInstance) {
   fastify.delete('/fcm-token', async (request: FastifyRequest<{
     Body: { token: string }
   }>) => {
-    const { token } = request.body
+    const { token } = request.body ?? {}
     const tradieId = request.tradie.id
 
-    if (!token?.trim()) {
+    if (typeof token !== 'string' || !token.trim()) {
       throw new AppError('FCM token is required.', 400, 'VALIDATION_ERROR')
     }
 
-    await db
-      .delete(fcmTokens)
-      .where(and(eq(fcmTokens.tradieId, tradieId), eq(fcmTokens.token, token.trim())))
+    await db.transaction(async tx => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${token.trim()}, 1))`)
+      await tx.delete(fcmTokens).where(and(eq(fcmTokens.tradieId, tradieId), eq(fcmTokens.token, token.trim())))
+      await tx.update(tradies).set({ fcmToken: null, fcmTokenUpdatedAt: null })
+        .where(and(eq(tradies.id, tradieId), eq(tradies.fcmToken, token.trim())))
+    })
 
     return {
       success: true,

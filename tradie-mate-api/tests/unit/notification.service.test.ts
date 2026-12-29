@@ -53,6 +53,7 @@ describe('NotificationService.notifyTradie', () => {
     expect(result.sent).toBe(2)
     const message = vi.mocked(fcm.sendEachForMulticast).mock.calls[0][0]
     expect(message.tokens).toEqual(['tok-a', 'tok-b'])
+    expect(message.android?.notification?.channelId).toBe('payments')
     expect(message.data).toMatchObject({ type: 'PAYMENT_RECEIVED', invoiceId: 'inv-1', notificationId: 'notif-1' })
     expect(db.delete).not.toHaveBeenCalled()
   })
@@ -71,6 +72,8 @@ describe('NotificationService.notifyTradie', () => {
     await NotificationService.notifyTradie('tradie-1', notification)
 
     expect(db.delete).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(db.update).mock.results[0].value.set)
+      .toHaveBeenCalledWith({ fcmToken: null, fcmTokenUpdatedAt: null })
   })
 
   it('still stores the notification when the tradie has no devices', async () => {

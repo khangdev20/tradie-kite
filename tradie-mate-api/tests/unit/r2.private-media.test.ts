@@ -18,7 +18,7 @@ describe('ADR-0054: Private R2 media storage & short-lived invoice PDF', () => {
 
       // Legacy full R2 URLs (endpoint form & custom domain form)
       expect(
-        r2.normalizeR2Key('https://acct.r2.cloudflarestorage.com/tradiemate-docs/invoices/t1/inv-1.pdf'),
+        r2.normalizeR2Key(`https://acct.r2.cloudflarestorage.com/${r2.R2_BUCKET}/invoices/t1/inv-1.pdf`),
       ).toBe('invoices/t1/inv-1.pdf')
       expect(r2.normalizeR2Key('https://cdn.example.com/documents/t1/a.jpg')).toBe('documents/t1/a.jpg')
 

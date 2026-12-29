@@ -2,6 +2,7 @@ import { hashPassword } from 'better-auth/crypto'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
 import { db } from '../config/db'
+import { SOLO_ENTITLEMENTS } from '../services/entitlement.service'
 import { subscriptionPlans, planEntitlements } from './schema/subscriptions'
 import { tradies, tradieAuthMethods } from './schema/tradies'
 import { customers } from './schema/customers'
@@ -127,6 +128,8 @@ async function getOrCreateTestUser() {
 
   // Personal org + owner profile for panel session resolution (C1).
   await db.execute(sql`select * from public.ensure_personal_org_and_owner_profile(${updated.id}::uuid)`)
+  await db.execute(sql`update organisations set abn = ${updated.abn}, gst_registered = ${updated.abnGstRegistered}
+    where owner_id = ${updated.id} and kind = 'personal' and abn is null`)
 
   console.log(`✓ Test tradie ready: ${updated.firstName} ${updated.lastName}`)
   console.log(`   Email    ${SEED_TEST_EMAIL}`)
@@ -167,125 +170,14 @@ async function seedPublicDirectory(daveId: string) {
 async function seed() {
   console.log('🌱 Starting subscription plans seed...')
 
-  const plans = [
-    {
-      code: 'SOLO_STARTER',
-      displayName: 'Solo Starter',
-      description: 'Perfect for new solo operators.',
-      priceCents: 2900,
-      currency: 'AUD',
-      billingInterval: 'MONTH' as const,
-      stripePriceId: 'price_starter_mock',
-      isPublic: true,
-      sortOrder: 1,
-    },
-    {
-      code: 'SOLO_PRO',
-      displayName: 'Solo Pro',
-      description: 'The complete toolkit for serious solo tradies.',
-      priceCents: 4900,
-      currency: 'AUD',
-      billingInterval: 'MONTH' as const,
-      stripePriceId: 'price_pro_mock',
-      isPublic: true,
-      sortOrder: 2,
-    },
-    {
-      code: 'TEAM',
-      displayName: 'Team Pro',
-      description: 'Scale your business and onboard multiple staff.',
-      priceCents: 8900,
-      currency: 'AUD',
-      billingInterval: 'MONTH' as const,
-      stripePriceId: 'price_team_mock',
-      isPublic: true,
-      sortOrder: 3,
-    },
-  ]
-
-  const entitlements = [
-    {
-      planCode: 'SOLO_STARTER',
-      entitlements: {
-        maxJobsPerMonth: 15,
-        maxInvoicesPerMonth: 10,
-        tapToPayEnabled: false,
-        customerTrackingEnabled: false,
-        reviewRequestsEnabled: false,
-        xeroSyncEnabled: false,
-        teamMembersLimit: 1,
-        callToJobEnabled: false,
-        aiVoiceEnabled: false,
-      },
-    },
-    {
-      planCode: 'SOLO_PRO',
-      entitlements: {
-        maxJobsPerMonth: 100,
-        maxInvoicesPerMonth: 100,
-        tapToPayEnabled: true,
-        customerTrackingEnabled: true,
-        reviewRequestsEnabled: true,
-        xeroSyncEnabled: true,
-        teamMembersLimit: 1,
-        callToJobEnabled: false,
-        aiVoiceEnabled: false,
-      },
-    },
-    {
-      planCode: 'TEAM',
-      entitlements: {
-        maxJobsPerMonth: 9999,
-        maxInvoicesPerMonth: 9999,
-        tapToPayEnabled: true,
-        customerTrackingEnabled: true,
-        reviewRequestsEnabled: true,
-        xeroSyncEnabled: true,
-        teamMembersLimit: 5,
-        callToJobEnabled: true,
-        aiVoiceEnabled: true,
-      },
-    },
-  ]
-
-  // Upsert plans
-  for (const p of plans) {
-    const [existing] = await db
-      .select()
-      .from(subscriptionPlans)
-      .where(eq(subscriptionPlans.code, p.code))
-      .limit(1)
-
-    if (!existing) {
-      await db.insert(subscriptionPlans).values(p)
-      console.log(`Plan ${p.code} created.`)
-    } else {
-      await db
-        .update(subscriptionPlans)
-        .set(p)
-        .where(eq(subscriptionPlans.code, p.code))
-      console.log(`Plan ${p.code} updated.`)
-    }
-  }
-
-  // Upsert entitlements
-  for (const e of entitlements) {
-    const [existing] = await db
-      .select()
-      .from(planEntitlements)
-      .where(eq(planEntitlements.planCode, e.planCode))
-      .limit(1)
-
-    if (!existing) {
-      await db.insert(planEntitlements).values(e)
-      console.log(`Entitlements for ${e.planCode} created.`)
-    } else {
-      await db
-        .update(planEntitlements)
-        .set({ entitlements: e.entitlements })
-        .where(eq(planEntitlements.planCode, e.planCode))
-      console.log(`Entitlements for ${e.planCode} updated.`)
-    }
+  // Never invent a sellable Stripe price or overwrite a configured price.
+  await db.insert(subscriptionPlans).values({
+    code: 'SOLO', displayName: 'Solo', currency: 'AUD', billingInterval: 'MONTH',
+    priceCents: 2900, stripePriceId: '', isPublic: false, sortOrder: 1,
+  }).onConflictDoNothing()
+  const [solo] = await db.select().from(planEntitlements).where(eq(planEntitlements.planCode, 'SOLO')).limit(1)
+  if (!solo) {
+    await db.insert(planEntitlements).values({ planCode: 'SOLO', entitlements: SOLO_ENTITLEMENTS })
   }
 
   // --- ACCOUNT LEVEL SEEDING ---

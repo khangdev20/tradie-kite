@@ -4,6 +4,7 @@ import { FastifyInstance, FastifyRequest } from 'fastify'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
 import { jobs } from '../../db/schema/jobs'
+import { invoices } from '../../db/schema/invoices'
 import { customers } from '../../db/schema/customers'
 import { trackingSessions } from '../../db/schema/location'
 import { eq, and, asc, count, desc, lt, or, sql } from 'drizzle-orm'
@@ -18,12 +19,15 @@ import { issueLink, requireReviewable } from '../../services/customer-link.servi
 import { listCursorQuerySchema, jobCreateBodySchema, jobTransitionBodySchema } from '@tradiemate/contracts'
 import { decodeCreatedCursor, nextCreatedCursor } from '../../utils/cursor'
 import { customerUrl } from '../../utils/tracking-link'
+import { customerWebOrigin } from '../../config/integrations'
+import { registerJobPhotos } from './photos'
 
 const twilioClient = twilio(env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN)
 
 export async function jobRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', requireAuth)
   fastify.addHook('preHandler', requireOnboarded)
+  registerJobPhotos(fastify)
 
   // 1. List jobs — cursor pagination (ADR-0044); legacy offset still accepted.
   fastify.get<{ Querystring: { status?: string; limit?: number; offset?: number; cursor?: string } }>('/', async (request) => {
@@ -42,7 +46,11 @@ export async function jobRoutes(fastify: FastifyInstance) {
       conditions.push(eq(jobs.status, normalizedStatus as any))
     }
     if (cursor) {
-      const createdAt = new Date(cursor.createdAt)
+      if (!z.string().datetime().safeParse(cursor.createdAt).success || !z.string().uuid().safeParse(cursor.id).success) {
+        throw new AppError('Invalid cursor.', 422, 'VALIDATION_ERROR')
+      }
+      // Keep PostgreSQL microseconds intact. A JS Date loses rows on timestamp ties.
+      const createdAt = sql`${cursor.createdAt}::timestamptz`
       conditions.push(or(
         lt(jobs.createdAt, createdAt),
         and(eq(jobs.createdAt, createdAt), lt(jobs.id, cursor.id)),
@@ -56,19 +64,21 @@ export async function jobRoutes(fastify: FastifyInstance) {
       .where(and(eq(jobs.orgId, orgId), status ? eq(jobs.status, JobService.normalizeStatus(status) as any) : sql`true`))
 
     const jobRows = await db
-      .select({ job: jobs, customer: customers })
+      .select({ job: jobs, customer: customers,
+        cursorTime: sql<string>`to_char(${jobs.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+      })
       .from(jobs)
       .leftJoin(customers, and(eq(jobs.customerId, customers.id), eq(customers.orgId, orgId)))
       .where(whereClause)
       .orderBy(desc(jobs.createdAt), desc(jobs.id))
-      .limit(limit)
+      .limit(limit + 1)
       .offset(cursor ? 0 : offset)
 
-    const jobList = jobRows.map((row) => JobService.formatJobResponse(row.job, row.customer))
-    const nextCursor = nextCreatedCursor(jobList.map((j) => ({
-      id: j.id,
-      createdAt: j.createdAt,
-    })), limit)
+    const page = jobRows.slice(0, limit)
+    const jobList = page.map(row => JobService.formatJobResponse(row.job, row.customer))
+    const nextCursor = jobRows.length > limit
+      ? nextCreatedCursor(page.map(row => ({ id: row.job.id, createdAt: row.cursorTime })), limit)
+      : null
 
     return {
       success: true,
@@ -86,10 +96,25 @@ export async function jobRoutes(fastify: FastifyInstance) {
 
   // 2. Get job by ID
   fastify.get<{ Params: { id: string } }>('/:id', async (request) => {
-    const job = await JobService.getJobInOrg(request.params.id, requireTenant(request).orgId)
+    const { orgId } = requireTenant(request)
+    const job = await JobService.getJobInOrg(request.params.id, orgId)
+    const [invoice] = job.status === 'COMPLETED' || job.status === 'INVOICED'
+      ? await db.select({
+        id: invoices.id, invoiceNumber: invoices.invoiceNumber, status: invoices.status,
+        subtotalCents: invoices.subtotalCents, gstCents: invoices.gstCents, totalCents: invoices.totalCents,
+        gstRegisteredAtIssue: invoices.gstRegisteredAtIssue, jobId: invoices.jobId, customerId: invoices.customerId,
+        createdAt: invoices.createdAt, dueAt: invoices.dueAt, paidAt: invoices.paidAt,
+        sentAt: invoices.sentAt, signedAt: invoices.signedAt,
+      }).from(invoices).where(and(
+        eq(invoices.orgId, orgId), eq(invoices.jobId, job.id), sql`${invoices.status} <> 'VOID'`,
+      )).limit(1)
+      : []
+    const plan = job.status === 'UPCOMING' || job.status === 'COMMUTING'
+      ? await EntitlementService.getEffectiveEntitlements(request.tradie.id) : null
+    const canTrack = !!plan && plan.planCode !== 'FREE' && plan.entitlements.customerTrackingEnabled
     return {
       success: true,
-      data: job,
+      data: { ...job, invoice: invoice ?? null, canTrack },
     }
   })
 
@@ -102,15 +127,11 @@ export async function jobRoutes(fastify: FastifyInstance) {
     }
     const body = parsed.data
 
-    await EntitlementService.requireUsageLimit(tradieId, 'jobsCreated', 'maxJobsPerMonth')
-
     const newJob = await JobService.createJob(tradieId, {
       ...body,
       title: body.title.trim(),
       address: body.address.trim(),
     }, requireTenant(request).orgId)
-
-    await EntitlementService.incrementUsage(tradieId, 'jobsCreated')
 
     return reply.status(201).send({
       success: true,
@@ -134,6 +155,20 @@ export async function jobRoutes(fastify: FastifyInstance) {
 
   fastify.patch<{ Params: { id: string } }>('/:id/request-decision', async (request) => {
     const data = await decidePublicRequest(requireTenant(request).orgId, request.tradie.id, request.params.id, request.body)
+    return { success: true, data }
+  })
+
+  // Accepting a public request only confirms interest. The tradie supplies
+  // the agreed address and time after speaking with the customer.
+  const schedule = jobCreateBodySchema.pick({ address: true, scheduledAt: true, estimatedDurationMin: true })
+    .required().extend({ expectedVersion: jobTransitionBodySchema.shape.expectedVersion.unwrap() })
+  fastify.patch<{ Params: { id: string } }>('/:id/schedule', async request => {
+    const body = schedule.safeParse(request.body)
+    if (!body.success || !z.string().uuid().safeParse(request.params.id).success) {
+      throw new AppError('Check the job, time and address.', 422, 'VALIDATION_ERROR')
+    }
+    const data = await JobService.scheduleRequest(request.params.id, requireTenant(request).orgId,
+      request.tradie.id, body.data)
     return { success: true, data }
   })
 
@@ -175,6 +210,7 @@ export async function jobRoutes(fastify: FastifyInstance) {
     if (!z.string().uuid().safeParse(jobId).success) throw new AppError('Invalid job.', 400, 'INVALID_JOB')
     const tradieId = request.tradie.id
     if (purpose === 'track') await EntitlementService.requireEntitlement(tradieId, 'customerTrackingEnabled')
+    customerWebOrigin() // Check before revoking a previous link.
     const link = await db.transaction(async tx => {
       const [job] = await tx.select().from(jobs).where(and(eq(jobs.orgId, orgId), eq(jobs.id, jobId),
         eq(jobs.tradieId, tradieId))).for('update')
@@ -209,6 +245,7 @@ export async function jobRoutes(fastify: FastifyInstance) {
     }
 
     const orgId = requireTenant(request).orgId
+    customerWebOrigin() // A missing host must not leave the job marked as commuting.
     const { token, expiresAt } = await db.transaction(async tx => {
       // Serialize competing starts, including two jobs for the same tradie.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${tradieId}, 0))`)
@@ -218,6 +255,7 @@ export async function jobRoutes(fastify: FastifyInstance) {
           (current.enquiryId && current.source === 'CUSTOMER_BOOKING' && current.status !== 'UPCOMING')) {
         throw new AppError('Job is not available for this trip.', 409, 'INVALID_TRIP')
       }
+      JobService.requireScheduledRequest(current)
       const previous = await tx.delete(trackingSessions)
         .where(or(eq(trackingSessions.tradieId, tradieId), eq(trackingSessions.jobId, jobId)))
         .returning({ jobId: trackingSessions.jobId })

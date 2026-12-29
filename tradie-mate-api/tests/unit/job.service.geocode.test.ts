@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({ values: vi.fn(), geocode: vi.fn() }))
 
 vi.mock('../../src/config/db', () => ({
   db: {
+    transaction(this: unknown, work: (tx: unknown) => Promise<unknown>) { return work(this) },
     insert: () => ({
       values: (row: unknown) => {
         mocks.values(row)
@@ -12,6 +13,7 @@ vi.mock('../../src/config/db', () => ({
     }),
   },
 }))
+vi.mock('../../src/services/entitlement.service', () => ({ EntitlementService: { consumeJobSlot: vi.fn() } }))
 vi.mock('../../src/services/mapbox.service', () => ({ MapboxService: { geocodeAddress: mocks.geocode } }))
 vi.mock('../../src/services/partner-webhook.service', () => ({ PartnerWebhookService: { enqueue: async () => 0 } }))
 

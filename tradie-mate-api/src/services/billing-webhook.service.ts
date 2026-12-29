@@ -5,6 +5,8 @@ import { tradieSubscriptions, subscriptionPlans } from '../db/schema/subscriptio
 import { organisations } from '../db/schema/teams'
 import { tradies } from '../db/schema/tradies'
 import { OutboxService } from './outbox.service'
+import { linkedSubscription, matchesSoloPrice } from './plan-checkout.service'
+import { AppError } from '../utils/errors'
 
 type Executor = DB | DbTransaction
 
@@ -27,16 +29,11 @@ export async function upsertTradieSubscription(
   const priceId = subscription.items.data[0]?.price.id
   const metadata = subscription.metadata ?? {}
 
-  const planCode = metadata.planCode ?? metadata.plan_code ?? fallback?.planCode ?? (await getPlanCodeForPrice(priceId, exec))
   const tradieId =
     metadata.tradieId ?? metadata.tradie_id ?? fallback?.tradieId ?? (await getTradieIdForCustomer(stripeCustomerId, exec))
 
-  if (!planCode || !tradieId) {
-    console.warn(
-      `[billing] Could not resolve tradie/plan for customer=${stripeCustomerId} sub=${stripeSubscriptionId}`
-    )
-    return { changed: false as const, tradieId: null }
-  }
+  const ignored = { changed: false as const, tradieId: null }
+  if (!tradieId) return ignored
 
   if (exec !== db) {
     await exec.select({ id: tradies.id }).from(tradies).where(eq(tradies.id, tradieId)).for('no key update')
@@ -44,19 +41,47 @@ export async function upsertTradieSubscription(
       .where(eq(organisations.ownerId, tradieId)).orderBy(organisations.id).for('no key update')
   }
 
+  const current = await linkedSubscription(tradieId, exec)
+  const sameSubscription = current?.stripeSubscriptionId === stripeSubscriptionId
+  const planCode = metadata.planCode ?? metadata.plan_code ?? fallback?.planCode ??
+    (sameSubscription ? current.planCode : await getPlanCodeForPrice(priceId, exec))
+  if (!planCode) return ignored
+  const status = mapStripeSubscriptionStatus(subscription.status)
+  const mismatch = () => new AppError('Subscription does not match the billing account.', 422, 'PAYMENT_MISMATCH')
+  if ((current?.stripeCustomerId && current.stripeCustomerId !== stripeCustomerId) ||
+      (fallback?.tradieId && fallback.tradieId !== tradieId)) throw mismatch()
+
+  // A canceled subscription is terminal. An old event cannot replace a newer
+  // subscription or resurrect one that was canceled while the event was in flight.
+  if (current?.stripeSubscriptionId && !sameSubscription &&
+      (status === 'CANCELED' || current.status !== 'CANCELED')) return ignored
+  if (sameSubscription && current.status === 'CANCELED') return ignored
+  if (planCode === 'SOLO') {
+    if (current?.stripeCustomerId !== stripeCustomerId) throw mismatch()
+    if (status === 'ACTIVE' || status === 'TRIALING' || status === 'PAST_DUE') {
+      const [line] = subscription.items.data
+      if (subscription.items.data.length !== 1 || line.quantity !== 1 ||
+          (metadata.priceId && metadata.priceId !== priceId)) throw mismatch()
+      const [solo] = await exec.select().from(subscriptionPlans).where(eq(subscriptionPlans.code, 'SOLO')).limit(1)
+      // A founding renewal can still be on the A$19 price after the catalogue moves to A$29.
+      const expectedCents = solo && priceId === solo.stripePriceId ? solo.priceCents :
+        sameSubscription && current.planCode === 'SOLO' ? 1900 : 0
+      if (!matchesSoloPrice(line.price, expectedCents)) throw mismatch()
+    }
+  }
+
+  const item = subscription.items.data[0] as { current_period_start?: number; current_period_end?: number } | undefined
+  const periodStart = item?.current_period_start ?? subscriptionAny.current_period_start
+  const periodEnd = item?.current_period_end ?? subscriptionAny.current_period_end
   const values = {
     tradieId,
     planCode,
-    status: mapStripeSubscriptionStatus(subscription.status),
+    status,
     stripeCustomerId,
     stripeSubscriptionId,
     trialEndsAt: subscription.trial_end ? new Date(subscription.trial_end * 1000) : null,
-    currentPeriodStart: subscriptionAny.current_period_start
-      ? new Date(subscriptionAny.current_period_start * 1000)
-      : null,
-    currentPeriodEnd: subscriptionAny.current_period_end
-      ? new Date(subscriptionAny.current_period_end * 1000)
-      : null,
+    currentPeriodStart: periodStart ? new Date(periodStart * 1000) : null,
+    currentPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : null,
     cancelAtPeriodEnd: subscription.cancel_at_period_end,
     updatedAt: new Date(),
   }
@@ -67,19 +92,14 @@ export async function upsertTradieSubscription(
     .where(eq(tradieSubscriptions.stripeSubscriptionId, stripeSubscriptionId))
     .limit(1)
 
-  if (existingBySub) {
-    await exec.update(tradieSubscriptions).set(values).where(eq(tradieSubscriptions.id, existingBySub.id))
-    return { changed: true as const, tradieId }
-  }
-
-  const [existingByTradie] = await exec
-    .select()
-    .from(tradieSubscriptions)
-    .where(eq(tradieSubscriptions.tradieId, tradieId))
-    .limit(1)
-
-  if (existingByTradie) {
-    await exec.update(tradieSubscriptions).set(values).where(eq(tradieSubscriptions.id, existingByTradie.id))
+  if (existingBySub && existingBySub.tradieId !== tradieId) throw mismatch()
+  if (current) {
+    if (sameSubscription && current.planCode === planCode && current.status === status &&
+        current.cancelAtPeriodEnd === values.cancelAtPeriodEnd &&
+        current.currentPeriodStart?.getTime() === values.currentPeriodStart?.getTime() &&
+        current.currentPeriodEnd?.getTime() === values.currentPeriodEnd?.getTime() &&
+        current.trialEndsAt?.getTime() === values.trialEndsAt?.getTime()) return ignored
+    await exec.update(tradieSubscriptions).set(values).where(eq(tradieSubscriptions.id, current.id))
     return { changed: true as const, tradieId }
   }
 
@@ -131,10 +151,13 @@ function mapStripeSubscriptionStatus(status: Stripe.Subscription.Status): Subscr
     case 'active':
       return 'ACTIVE'
     case 'past_due':
-    case 'unpaid':
       return 'PAST_DUE'
     case 'canceled':
+    case 'incomplete_expired':
       return 'CANCELED'
+    case 'unpaid':
+    case 'paused':
+      return 'INCOMPLETE'
     default:
       return 'INCOMPLETE'
   }

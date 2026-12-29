@@ -62,7 +62,7 @@ export async function buildApp() {
   })
 
   fastify.addHook('onSend', async (_request, reply, payload) => {
-    reply.header('Referrer-Policy', 'strict-origin-when-cross-origin')
+    if (!reply.hasHeader('Referrer-Policy')) reply.header('Referrer-Policy', 'strict-origin-when-cross-origin')
     return payload
   })
 
@@ -83,6 +83,14 @@ export async function buildApp() {
   })
 
   await fastify.register(swagger, {
+    transform({ schema, url }) {
+      // Keep versioned and unversioned paths together in the Core reference.
+      const path = url.replace(/^\/api(?:\/v1)?\//, '/')
+      const module = path.startsWith('/invoices/quotes') ? 'quotes' : path.split('/')[1]
+      const tag = module.replace(/(^|-)([a-z])/g, (_, separator, letter) =>
+        (separator ? ' ' : '') + letter.toUpperCase())
+      return { url, schema: { ...schema, tags: [tag] } }
+    },
     openapi: {
       openapi: '3.0.0',
       info: {

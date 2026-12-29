@@ -7,7 +7,8 @@ import { db } from '../../config/db'
 import { reviews } from '../../db/schema/reviews'
 import { jobs } from '../../db/schema/jobs'
 import { tradies } from '../../db/schema/tradies'
-import { eq, and, avg, count, sql } from 'drizzle-orm'
+import { eq, and, avg, count, sql, isNull } from 'drizzle-orm'
+import { requireTenant } from '../../utils/tenant'
 import { AppError } from '../../utils/errors'
 
 export async function reviewRoutes(fastify: FastifyInstance) {
@@ -55,10 +56,11 @@ export async function reviewRoutes(fastify: FastifyInstance) {
     preHandler: [requireAuth],
   }, async (request) => {
     const { id: reviewId } = request.params
-    const { responseText } = request.body
+    const { orgId } = requireTenant(request)
+    const responseText = request.body?.responseText
     const tradieId = request.tradie.id
 
-    if (!responseText || responseText.trim().length < 1) {
+    if (typeof responseText !== 'string' || !responseText.trim()) {
       throw new AppError('Response text is required.', 400, 'MISSING_RESPONSE')
     }
 
@@ -66,7 +68,7 @@ export async function reviewRoutes(fastify: FastifyInstance) {
     const [review] = await db
       .select()
       .from(reviews)
-      .where(and(eq(reviews.id, reviewId), eq(reviews.tradieId, tradieId)))
+      .where(and(eq(reviews.id, reviewId), eq(reviews.orgId, orgId), eq(reviews.tradieId, tradieId)))
       .limit(1)
 
     if (!review) {
@@ -80,8 +82,11 @@ export async function reviewRoutes(fastify: FastifyInstance) {
         repliedAt: new Date(),
         updatedAt: new Date(),
       })
-      .where(eq(reviews.id, reviewId))
+      .where(and(eq(reviews.id, reviewId), eq(reviews.orgId, orgId), eq(reviews.tradieId, tradieId),
+        isNull(reviews.repliedAt), isNull(reviews.replyBody)))
       .returning()
+
+    if (!updated) throw new AppError('This review already has a reply.', 409, 'REVIEW_ALREADY_REPLIED')
 
     return {
       success: true,

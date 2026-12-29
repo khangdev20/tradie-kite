@@ -1,3 +1,4 @@
+import { EntitlementService } from './entitlement.service'
 import { createHash, randomUUID } from 'node:crypto'
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { withTenant } from '@tradiemate/contracts/tenant-db'
@@ -230,6 +231,7 @@ export async function decidePublicRequest(orgId: string, tradieId: string, jobId
     }
     const now = new Date()
     const accepted = decision === 'ACCEPTED'
+    if (accepted) await EntitlementService.consumeJobSlot(tradieId, tx)
     await tx
       .update(jobs)
       .set({ status: accepted ? 'UPCOMING' : 'CANCELLED', version: job.version + 1, updatedAt: now })

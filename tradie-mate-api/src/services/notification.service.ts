@@ -75,7 +75,7 @@ export class NotificationService {
         tokens,
         notification: { title: notification.title, body: notification.body },
         data: { ...data, type: notification.type, notificationId },
-        android: { priority: 'high' },
+        android: { priority: 'high', notification: { channelId: notification.type === 'PAYMENT_RECEIVED' ? 'payments' : 'jobs' } },
         apns: { payload: { aps: { sound: 'default' } } },
       })
 
@@ -84,6 +84,8 @@ export class NotificationService {
         .filter((token): token is string => token !== null)
       if (deadTokens.length > 0) {
         await db.delete(fcmTokens).where(inArray(fcmTokens.token, deadTokens))
+        await db.update(tradies).set({ fcmToken: null, fcmTokenUpdatedAt: null })
+          .where(inArray(tradies.fcmToken, deadTokens))
       }
 
       const firstMessageId = response.responses.find((res) => res.success)?.messageId

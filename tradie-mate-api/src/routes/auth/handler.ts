@@ -143,7 +143,13 @@ export const verifyOtpHandler = async (request: FastifyRequest<{ Body: { phone: 
   if (status === 400 && String(data?.message ?? data?.code ?? '').toLowerCase().includes('exist')) {
     return reply.status(409).send({ code: 'PHONE_EXISTS', error: 'That mobile number already has an account.' })
   }
-  if (status >= 400 || !data?.user || !token) {
+  // Attaching an OTP updates the existing Better Auth session. It may not
+  // issue a new signed token. Only reuse this request's validated bearer
+  // after confirming that the provider verified the same identity and phone.
+  const attached = attachMode && data?.user?.id === sessionUserId &&
+    data.user.phoneNumber === phone && data.user.phoneNumberVerified === true
+  const signedToken = token ?? (attached ? request.headers.authorization?.match(/^Bearer ([^\s,]+)$/i)?.[1] : null)
+  if (status >= 400 || !data?.user || !signedToken || (attachMode && !attached)) {
     return reply.status(status === 403 || status === 429 ? 429 : 401).send({ error: data?.message || 'Invalid OTP', code: 'OTP_INVALID' })
   }
 
@@ -160,7 +166,7 @@ export const verifyOtpHandler = async (request: FastifyRequest<{ Body: { phone: 
       .where(and(eq(tradieAuthMethods.tradieId, tradie.id), eq(tradieAuthMethods.provider, attachMode ? 'email' : 'phone')))
   }
 
-  return sessionResponse(token, tradie, !tradie || ['PHONE_PENDING', 'PHONE_VERIFIED'].includes(tradie.onboardingStatus))
+  return sessionResponse(signedToken, tradie, !tradie || ['PHONE_PENDING', 'PHONE_VERIFIED'].includes(tradie.onboardingStatus))
 }
 
 // ─── Email + password ─────────────────────────────────────────────────────

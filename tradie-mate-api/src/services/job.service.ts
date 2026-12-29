@@ -1,4 +1,7 @@
-import { db } from '../config/db'
+import { createHash } from 'node:crypto'
+import { db, type DbTransaction } from '../config/db'
+import { idempotencyKeys } from '../db/schema/audit'
+import { EntitlementService } from './entitlement.service'
 import { jobs } from '../db/schema/jobs'
 import { customers } from '../db/schema/customers'
 import { eq, and, sql } from 'drizzle-orm'
@@ -18,7 +21,7 @@ export type JobStatus =
 
 const VALID_TRANSITIONS: Record<JobStatus, JobStatus[]> = {
   DRAFT: ['UPCOMING', 'CANCELLED'],
-  UPCOMING: ['COMMUTING', 'CANCELLED'],
+  UPCOMING: ['COMMUTING', 'IN_PROGRESS', 'CANCELLED'],
   COMMUTING: ['ARRIVED', 'IN_PROGRESS', 'CANCELLED'],
   ARRIVED: ['IN_PROGRESS', 'CANCELLED'],
   IN_PROGRESS: ['COMPLETED', 'CANCELLED'],
@@ -71,11 +74,12 @@ export class JobService {
     tradieId: string,
     name: string,
     phone: string,
-    address?: string
+    address?: string,
+    exec: DbTransaction | typeof db = db,
   ) {
     const normalizedPhone = phone.replace(/\s/g, '')
 
-    const [existing] = await db
+    const [existing] = await exec
       .select()
       .from(customers)
       .where(and(eq(customers.orgId, orgId), eq(customers.phone, normalizedPhone)))
@@ -83,7 +87,7 @@ export class JobService {
 
     if (existing) {
       if (address && !existing.address) {
-        await db
+        await exec
           .update(customers)
           .set({ address, updatedAt: new Date() })
           .where(and(eq(customers.id, existing.id), eq(customers.orgId, orgId)))
@@ -91,7 +95,7 @@ export class JobService {
       return existing
     }
 
-    const [created] = await db
+    const [created] = await exec
       .insert(customers)
       .values({
         tradieId,
@@ -108,20 +112,11 @@ export class JobService {
     return created
   }
 
-  static async createJob(tradieId: string, input: CreateJobInput, orgId: string) {
+  static async createJob(tradieId: string, input: CreateJobInput, orgId: string, sync?: { profileId: string; key: string }) {
     let customerId = input.customerId ?? null
     let customerRecord: typeof customers.$inferSelect | null = null
 
-    if (!customerId && input.customerName && input.customerPhone) {
-      customerRecord = await this.findOrCreateCustomer(
-        orgId,
-        tradieId,
-        input.customerName,
-        input.customerPhone,
-        input.address
-      )
-      customerId = customerRecord.id
-    } else if (customerId) {
+    if (customerId) {
       const [customer] = await db
         .select()
         .from(customers)
@@ -137,53 +132,83 @@ export class JobService {
       customerRecord = customer ?? null
     }
 
-    // No real match means no coordinates; never store a made-up point.
-    let lat: string | null = null
-    let lng: string | null = null
-    try {
-      const geocode = await MapboxService.geocodeAddress(input.address)
-      if (geocode) {
-        lat = geocode.latitude.toString()
-        lng = geocode.longitude.toString()
+    const { lat, lng } = await this.coordinates(input.address)
+
+    const { newJob, replay } = await db.transaction(async tx => {
+      // Offline retries may arrive together or after a lost HTTP response. The claim,
+      // job, quota use and returned ID must commit in the same transaction.
+      let claimId: string | undefined
+      if (sync) {
+        const scope = `job.sync:${orgId}:${sync.profileId}`
+        const requestHash = createHash('sha256').update(JSON.stringify(input)).digest('hex')
+        const [claim] = await tx.insert(idempotencyKeys).values({
+          orgId, scope, key: sync.key, requestHash, expiresAt: new Date(Date.now() + 30 * 86_400_000),
+        }).onConflictDoNothing().returning({ id: idempotencyKeys.id })
+        if (!claim) {
+          const [previous] = await tx.select().from(idempotencyKeys).where(and(
+            eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, sync.key),
+          ))
+          if (previous?.requestHash !== requestHash || typeof previous.response !== 'string') {
+            throw new AppError('This operation was used for another job.', 409, 'IDEMPOTENCY_CONFLICT')
+          }
+          const [existing] = await tx.select().from(jobs).where(and(
+            eq(jobs.id, previous.response), eq(jobs.orgId, orgId), eq(jobs.tradieId, tradieId),
+          ))
+          if (!existing) throw new AppError('Job unavailable.', 409, 'JOB_NOT_FOUND')
+          return { newJob: existing, replay: true }
+        }
+        claimId = claim.id
       }
-    } catch (err) {
-      console.warn('Geocoding failed for job address:', err)
-    }
+      await EntitlementService.consumeJobSlot(tradieId, tx)
+      if (!customerId && input.customerName && input.customerPhone) {
+        customerRecord = await this.findOrCreateCustomer(
+          orgId, tradieId, input.customerName, input.customerPhone, input.address, tx,
+        )
+        customerId = customerRecord.id
+      }
 
-    const [newJob] = await db
-      .insert(jobs)
-      .values({
-        tradieId,
-        orgId,
-        customerId,
-        title: input.title,
-        description: input.description ?? null,
-        jobType: input.jobType ?? 'Repair',
-        status: 'UPCOMING',
-        urgency: input.urgency ?? 'FLEXIBLE',
-        source: input.source ?? 'MANUAL',
-        scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : new Date(),
-        estimatedDurationMin: input.estimatedDurationMin ?? 60,
-        address: input.address,
-        notes: input.notes ?? null,
-        lat,
-        lng,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .returning()
-
-    if (customerId) {
-      await db
-        .update(customers)
-        .set({
-          totalJobs: sql`total_jobs + 1`,
-          lastJobAt: new Date(),
+      const [job] = await tx
+        .insert(jobs)
+        .values({
+          tradieId,
+          orgId,
+          customerId,
+          title: input.title,
+          description: input.description ?? null,
+          jobType: input.jobType ?? 'Repair',
+          status: 'UPCOMING',
+          urgency: input.urgency ?? 'FLEXIBLE',
+          source: input.source ?? 'MANUAL',
+          scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : new Date(),
+          estimatedDurationMin: input.estimatedDurationMin ?? 60,
+          address: input.address,
+          notes: input.notes ?? null,
+          lat,
+          lng,
+          createdAt: new Date(),
           updatedAt: new Date(),
         })
-        .where(and(eq(customers.id, customerId), eq(customers.orgId, orgId)))
-    }
+        .returning()
 
+      if (customerId) {
+        await tx
+          .update(customers)
+          .set({
+            totalJobs: sql`total_jobs + 1`,
+            lastJobAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(and(eq(customers.id, customerId), eq(customers.orgId, orgId)))
+      }
+
+      if (claimId) {
+        await tx.update(idempotencyKeys).set({ status: 'completed', response: job.id })
+          .where(and(eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.id, claimId)))
+      }
+      return { newJob: job, replay: false }
+    })
+
+    if (replay) return this.formatJobResponse(newJob, customerRecord)
     await PartnerWebhookService.enqueue(db, {
       orgId,
       type: 'job.created',
@@ -221,6 +246,55 @@ export class JobService {
     return updated
   }
 
+  private static async coordinates(address: string) {
+    // Unresolved addresses remain editable and never get a fabricated map pin.
+    const match = await MapboxService.geocodeAddress(address).catch(() => null)
+    return match
+      ? { lat: match.latitude.toString(), lng: match.longitude.toString() }
+      : { lat: null, lng: null }
+  }
+
+  private static requiresAppointment(job: typeof jobs.$inferSelect) {
+    // A quote accepted online creates a job directly, without an enquiry.
+    return (job.source === 'CUSTOMER_BOOKING' && !!job.enquiryId) ||
+      (job.source === 'WEBSITE' && !job.enquiryId)
+  }
+
+  static requireScheduledRequest(job: typeof jobs.$inferSelect) {
+    if (this.requiresAppointment(job) &&
+        (!job.scheduledAt || !job.address?.trim() || job.address.trim().toLowerCase() === job.suburb?.trim().toLowerCase())) {
+      throw new AppError('Confirm the job time and street address first.', 409, 'SCHEDULE_REQUIRED')
+    }
+  }
+
+  static async scheduleRequest(jobId: string, orgId: string, tradieId: string,
+    input: { scheduledAt: string; address: string; estimatedDurationMin: number; expectedVersion: number }) {
+    const job = await this.getJobInOrg(jobId, orgId)
+    if (!this.requiresAppointment(job) || job.tradieId !== tradieId) {
+      throw new AppError('Request not found.', 404, 'NOT_FOUND')
+    }
+    if (job.status !== 'UPCOMING') {
+      throw new AppError('Only accepted, upcoming requests can be scheduled.', 409, 'INVALID_JOB_TRANSITION')
+    }
+    const address = input.address.trim()
+    if (address.toLowerCase() === job.suburb?.trim().toLowerCase() || !/\S+\s+\S+/.test(address)) {
+      throw new AppError('Enter the street address, including the suburb.', 422, 'ADDRESS_REQUIRED')
+    }
+    const scheduledAt = new Date(input.scheduledAt)
+    // Retrying after a lost response is safe if the exact booking is already present.
+    if (job.scheduledAt?.getTime() === scheduledAt.getTime() && job.address === address &&
+        job.estimatedDurationMin === input.estimatedDurationMin) return job
+
+    const coords = await this.coordinates(address)
+    const [updated] = await db.update(jobs).set({
+      address, scheduledAt, ...coords, estimatedDurationMin: input.estimatedDurationMin, reminderSentAt: null,
+      version: sql`${jobs.version} + 1`, updatedAt: new Date(),
+    }).where(and(eq(jobs.orgId, orgId), eq(jobs.id, jobId), eq(jobs.tradieId, tradieId),
+      eq(jobs.status, 'UPCOMING'), eq(jobs.version, input.expectedVersion))).returning()
+    if (!updated) throw new AppError('This booking changed. Check the latest details.', 409, 'VERSION_CONFLICT')
+    return updated
+  }
+
   static async transitionStatus(
     jobId: string,
     orgId: string,
@@ -234,6 +308,9 @@ export class JobService {
 
     if (job.source === 'CUSTOMER_BOOKING' && job.enquiryId && currentStatus === 'DRAFT') {
       throw new AppError('Respond to this request in Notifications.', 409, 'REQUEST_DECISION_REQUIRED')
+    }
+    if (currentStatus === 'UPCOMING' && ['COMMUTING', 'IN_PROGRESS'].includes(normalizedTarget)) {
+      this.requireScheduledRequest(job)
     }
     if (!this.validateTransition(currentStatus, normalizedTarget)) {
       throw new AppError(

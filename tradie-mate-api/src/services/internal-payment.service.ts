@@ -1,38 +1,12 @@
 import { eq } from 'drizzle-orm'
 import type { StartPaymentBody } from '@tradiemate/contracts'
 import { db } from '../config/db'
-import { subscriptionPlans, tradieSubscriptions } from '../db/schema/subscriptions'
+import { billingCustomer, startPlanCheckout } from './plan-checkout.service'
 import { tradies } from '../db/schema/tradies'
-import { StripeService } from './stripe.service'
 import { PaymentService } from './payment.service'
 import type { ResolvedOrg } from './internal-org.service'
 import { AppError } from '../utils/errors'
 import { stripe } from '../config/stripe'
-
-async function linkStripeCustomer(tradieId: string, stripeCustomerId: string) {
-  const [existing] = await db
-    .select()
-    .from(tradieSubscriptions)
-    .where(eq(tradieSubscriptions.tradieId, tradieId))
-    .limit(1)
-
-  if (existing) {
-    await db
-      .update(tradieSubscriptions)
-      .set({ stripeCustomerId, updatedAt: new Date() })
-      .where(eq(tradieSubscriptions.id, existing.id))
-    return
-  }
-
-  await db.insert(tradieSubscriptions).values({
-    tradieId,
-    planCode: 'FREE',
-    status: 'INCOMPLETE',
-    stripeCustomerId,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  })
-}
 
 export class InternalPaymentService {
   static async start(org: ResolvedOrg, body: StartPaymentBody, requestId: string): Promise<{ clientSecret?: string; url?: string }> {
@@ -46,30 +20,11 @@ export class InternalPaymentService {
     const [tradie] = await db.select().from(tradies).where(eq(tradies.id, org.ownerId)).limit(1)
     if (!tradie) throw new AppError('Organisation owner not found.', 404, 'ORG_NOT_FOUND')
 
-    const stripeCustomerId = await StripeService.getOrCreateCustomer(
-      tradie.email || `${tradie.id}@tradiemate.com.au`,
-      `${tradie.firstName ?? ''} ${tradie.lastName ?? ''}`.trim() || org.name,
-    )
-    await linkStripeCustomer(tradie.id, stripeCustomerId)
-
     if (body.purpose === 'plan') {
-      const [plan] = await db
-        .select()
-        .from(subscriptionPlans)
-        .where(eq(subscriptionPlans.code, body.planCode))
-        .limit(1)
-      if (!plan) throw new AppError('Plan not found.', 404, 'PLAN_NOT_FOUND')
-
-      const url = await StripeService.createCheckoutSession(
-        plan.stripePriceId,
-        stripeCustomerId,
-        body.successUrl,
-        body.cancelUrl,
-        { tradieId: tradie.id, planCode: body.planCode },
-      )
-      if (!url) throw new AppError('Checkout session missing URL.', 502, 'STRIPE_ERROR')
-      return { url }
+      return { url: await startPlanCheckout(tradie, body) }
     }
+
+    const stripeCustomerId = await billingCustomer(tradie)
 
     // template — one-time Stripe Checkout; entitlement arrives later via entitlements.changed
     const amountCents = body.amountCents ?? 1500

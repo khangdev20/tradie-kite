@@ -5,12 +5,12 @@ import {
   entitlementOverrides,
   usageCounters
 } from '../db/schema/subscriptions'
-import { eq, and, gt, or, isNull, sql } from 'drizzle-orm'
+import { eq, and, gt, or, isNull, sql, lt, desc } from 'drizzle-orm'
 import { AppError } from '../utils/errors'
 
 export interface EntitlementsPayload {
-  maxJobsPerMonth: number
-  maxInvoicesPerMonth: number
+  maxJobsPerMonth: number | null
+  maxInvoicesPerMonth: number | null
   tapToPayEnabled: boolean
   customerTrackingEnabled: boolean
   reviewRequestsEnabled: boolean
@@ -21,9 +21,9 @@ export interface EntitlementsPayload {
   [key: string]: any
 }
 
-const DEFAULT_ENTITLEMENTS: EntitlementsPayload = {
-  maxJobsPerMonth: 10,
-  maxInvoicesPerMonth: 5,
+export const FREE_ENTITLEMENTS: EntitlementsPayload = {
+  maxJobsPerMonth: 30,
+  maxInvoicesPerMonth: null,
   tapToPayEnabled: false,
   customerTrackingEnabled: false,
   reviewRequestsEnabled: false,
@@ -31,6 +31,22 @@ const DEFAULT_ENTITLEMENTS: EntitlementsPayload = {
   teamMembersLimit: 1,
   callToJobEnabled: false,
   aiVoiceEnabled: false,
+}
+
+export const SOLO_ENTITLEMENTS: EntitlementsPayload = {
+  ...FREE_ENTITLEMENTS,
+  maxJobsPerMonth: null,
+  tapToPayEnabled: true,
+  customerTrackingEnabled: true,
+  reviewRequestsEnabled: true,
+  xeroSyncEnabled: true,
+}
+
+// Australian launch uses Brisbane civil months, independent of the host TZ.
+export function freeUsagePeriod(now: Date) {
+  const brisbane = new Date(now.getTime() + 10 * 3600_000)
+  const startOf = (delta: number) => Date.UTC(brisbane.getUTCFullYear(), brisbane.getUTCMonth() + delta, 1, -10)
+  return { start: new Date(startOf(0)), end: new Date(startOf(1) - 1000) }
 }
 
 const GRACE_PERIOD_DAYS = 7
@@ -44,7 +60,7 @@ export class EntitlementService {
   }
 
   static isSubscriptionActive(status: string, currentPeriodEnd: Date): boolean {
-    if (status === 'ACTIVE' || status === 'TRIALING') return true
+    if (status === 'ACTIVE' || status === 'TRIALING') return currentPeriodEnd > new Date()
     if (status === 'PAST_DUE') {
       const graceEnd = new Date(currentPeriodEnd)
       graceEnd.setDate(graceEnd.getDate() + GRACE_PERIOD_DAYS)
@@ -66,32 +82,35 @@ export class EntitlementService {
   static async getEffectiveEntitlements(tradieId: string, exec: DB | DbTransaction = db): Promise<{
     planCode: string
     status: string
+    canManageBilling: boolean
+    cancelAtPeriodEnd: boolean
     currentPeriodStart: Date
     currentPeriodEnd: Date
     entitlements: EntitlementsPayload
   }> {
     // 1. Get active subscription (including past-due grace)
-    const [sub] = await exec
+    const [candidate] = await exec
       .select()
       .from(tradieSubscriptions)
-      .where(
-        and(
-          eq(tradieSubscriptions.tradieId, tradieId),
-          sql`${tradieSubscriptions.status} IN ('ACTIVE', 'TRIALING', 'PAST_DUE')`
-        )
-      )
+      .where(eq(tradieSubscriptions.tradieId, tradieId))
+      .orderBy(desc(tradieSubscriptions.updatedAt))
       .limit(1)
 
+    const expiresAt = candidate?.status === 'TRIALING'
+      ? candidate.trialEndsAt ?? candidate.currentPeriodEnd : candidate?.currentPeriodEnd
+    const sub = candidate && candidate.planCode !== 'FREE' && expiresAt &&
+      this.isSubscriptionActive(candidate.status, expiresAt) ? candidate : null
     const planCode = sub ? sub.planCode : 'FREE'
     const status = sub ? sub.status : 'CANCELED'
 
     // Calculate current billing period dates
     const now = new Date()
-    const currentPeriodStart = sub?.currentPeriodStart ?? new Date(now.getFullYear(), now.getMonth(), 1)
-    const currentPeriodEnd = sub?.currentPeriodEnd ?? new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59)
+    const month = freeUsagePeriod(now)
+    const currentPeriodStart = sub?.currentPeriodStart ?? month.start
+    const currentPeriodEnd = sub && expiresAt ? expiresAt : month.end
 
     // 2. Fetch base plan entitlements
-    let baseEntitlements = { ...DEFAULT_ENTITLEMENTS }
+    let baseEntitlements = { ...(planCode === 'SOLO' ? SOLO_ENTITLEMENTS : FREE_ENTITLEMENTS) }
     if (sub) {
       const [planEnt] = await exec
         .select()
@@ -101,6 +120,10 @@ export class EntitlementService {
 
       if (planEnt && planEnt.entitlements) {
         baseEntitlements = { ...baseEntitlements, ...(planEnt.entitlements as object) }
+      }
+      if (planCode === 'SOLO') {
+        baseEntitlements.maxJobsPerMonth = null
+        baseEntitlements.maxInvoicesPerMonth = null
       }
     }
 
@@ -126,6 +149,9 @@ export class EntitlementService {
     return {
       planCode,
       status,
+      // A lapsed subscription can still need a payment update in the portal.
+      canManageBilling: !!candidate?.stripeCustomerId && !!candidate.stripeSubscriptionId && candidate.status !== 'CANCELED',
+      cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
       currentPeriodStart,
       currentPeriodEnd,
       entitlements: mergedEntitlements,
@@ -133,14 +159,35 @@ export class EntitlementService {
   }
 
   static async requireEntitlement(tradieId: string, entitlementKey: keyof EntitlementsPayload) {
-    await this.requireActiveSubscription(tradieId)
-    const { entitlements } = await this.getEffectiveEntitlements(tradieId)
+    const { entitlements, planCode } = await this.getEffectiveEntitlements(tradieId)
+    if (planCode === 'FREE') {
+      throw new AppError('An active subscription is required for this action.', 403, 'SUBSCRIPTION_REQUIRED')
+    }
     const value = entitlements[entitlementKey]
 
     if (!value) {
       throw new AppError(`This action requires the ${String(entitlementKey)} entitlement.`, 403)
     }
     return value
+  }
+
+  // The reservation and the corresponding job write share a transaction.
+  // The upsert guard serialises the last slot even when two devices submit.
+  static async consumeJobSlot(tradieId: string, tx: DbTransaction) {
+    const { entitlements, currentPeriodStart, currentPeriodEnd } = await this.getEffectiveEntitlements(tradieId, tx)
+    const limit = entitlements.maxJobsPerMonth
+    const exhausted = () => new AppError(
+      'Monthly job limit reached. Review your plan to add more jobs.', 403, 'SUBSCRIPTION_LIMIT_REACHED',
+    )
+    if (limit !== null && limit <= 0) throw exhausted()
+    const [claimed] = await tx.insert(usageCounters).values({
+      tradieId, key: 'jobsCreated', periodStart: currentPeriodStart, periodEnd: currentPeriodEnd, count: 1,
+    }).onConflictDoUpdate({
+      target: [usageCounters.tradieId, usageCounters.key, usageCounters.periodStart, usageCounters.periodEnd],
+      set: { count: sql`${usageCounters.count} + 1`, updatedAt: new Date() },
+      setWhere: limit === null ? undefined : lt(usageCounters.count, limit),
+    }).returning({ id: usageCounters.id })
+    if (!claimed) throw exhausted()
   }
 
   static async getUsageCount(

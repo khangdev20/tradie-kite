@@ -35,24 +35,6 @@ export class StripeService {
     })
   }
 
-  static async getOrCreateCustomer(email: string, name: string): Promise<string> {
-    try {
-      const customers = await stripe.customers.list({ email, limit: 1 })
-      if (customers.data.length > 0) {
-        return customers.data[0].id
-      }
-
-      const customer = await stripe.customers.create({
-        email,
-        name,
-      })
-      return customer.id
-    } catch (err: any) {
-      console.error('Failed to get/create customer:', err)
-      throw new AppError(err.message || 'Stripe customer operation failed', 500)
-    }
-  }
-
   static async createCheckoutSession(
     stripePriceId: string,
     stripeCustomerId: string,
@@ -61,12 +43,36 @@ export class StripeService {
     metadata: { tradieId: string; planCode: string }
   ) {
     try {
+      // A second tap or a delayed webhook must not open a second subscription.
+      const sessions = await stripe.checkout.sessions.list({ customer: stripeCustomerId, limit: 1 })
+      let cursor: string | undefined
+      do {
+        const page = await stripe.subscriptions.list({
+          customer: stripeCustomerId, status: 'all', limit: 100, starting_after: cursor,
+        })
+        if (page.data.some(sub => sub.status !== 'canceled' && sub.status !== 'incomplete_expired')) {
+          throw new AppError('Manage the current subscription in billing.', 409, 'ALREADY_SUBSCRIBED')
+        }
+        cursor = page.has_more ? page.data[page.data.length - 1].id : undefined
+      } while (cursor)
+      // A more recent expired session can hide an earlier, still payable one.
+      const recent = sessions.data[0]
+      const open = recent?.mode === 'subscription' && recent.status === 'open' ? recent :
+        recent && (await stripe.checkout.sessions.list({ customer: stripeCustomerId, status: 'open', limit: 100 }))
+          .data.find(s => s.mode === 'subscription')
+      if (open) {
+        if (open.url && open.metadata?.tradieId === metadata.tradieId && open.metadata?.priceId === stripePriceId &&
+            open.success_url === successUrl && open.cancel_url === cancelUrl) return open.url
+        throw new AppError('A different checkout is already open.', 409, 'CHECKOUT_PENDING')
+      }
+      // A completed or expired session starts a new attempt. Concurrent calls
+      // reading the same previous session share Stripe's idempotency key.
+      const previous = sessions.data[0]?.id ?? 'first'
       const session = await stripe.checkout.sessions.create({
         customer: stripeCustomerId,
         mode: 'subscription',
-        metadata,
-        subscription_data: { metadata },
-        payment_method_types: ['card'],
+        metadata: { ...metadata, priceId: stripePriceId },
+        subscription_data: { metadata: { ...metadata, priceId: stripePriceId } },
         line_items: [
           {
             price: stripePriceId,
@@ -75,12 +81,12 @@ export class StripeService {
         ],
         success_url: successUrl,
         cancel_url: cancelUrl,
-      })
+      }, { idempotencyKey: `plan:${stripeCustomerId}:${stripePriceId}:${previous}` })
 
       return session.url
-    } catch (err: any) {
-      console.error('Failed to create checkout session:', err)
-      throw new AppError(err.message || 'Stripe checkout session failed', 400)
+    } catch (err) {
+      if (err instanceof AppError) throw err
+      throw new AppError('Checkout is temporarily unavailable.', 502, 'STRIPE_ERROR')
     }
   }
 
@@ -91,9 +97,8 @@ export class StripeService {
         return_url: returnUrl,
       })
       return session.url
-    } catch (err: any) {
-      console.error('Failed to create portal session:', err)
-      throw new AppError(err.message || 'Stripe portal session failed', 400)
+    } catch {
+      throw new AppError('Billing is temporarily unavailable.', 502, 'STRIPE_ERROR')
     }
   }
 }

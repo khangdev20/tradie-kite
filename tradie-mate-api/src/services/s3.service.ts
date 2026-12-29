@@ -94,11 +94,15 @@ export async function getPresignedUploadUrl(
  * Return its size in bytes, or null if missing.
  */
 export async function headObjectSize(key: string): Promise<number | null> {
+  return (await headPrivateObject(key))?.size ?? null
+}
+
+export async function headPrivateObject(key: string) {
   const client = getR2Client()
   if (!client) return null
   try {
     const res = await client.send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key: key }))
-    return res.ContentLength ?? 0
+    return { size: res.ContentLength ?? 0, etag: res.ETag }
   } catch {
     return null
   }
@@ -107,7 +111,7 @@ export async function headObjectSize(key: string): Promise<number | null> {
 /**
  * Fetch a private object from R2 for authenticated Tier 1 API streaming.
  */
-export async function getObjectBuffer(keyOrUrl: string): Promise<StoredObjectBuffer> {
+export async function getObjectBuffer(keyOrUrl: string, guard?: { size: number; etag?: string }): Promise<StoredObjectBuffer> {
   const key = normalizeR2Key(keyOrUrl)
   if (!key) {
     throw new AppError('File not found.', 404, 'FILE_NOT_FOUND')
@@ -118,7 +122,11 @@ export async function getObjectBuffer(keyOrUrl: string): Promise<StoredObjectBuf
   }
 
   try {
-    const res = await client.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: key }))
+    const res = await client.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: key, IfMatch: guard?.etag }))
+    if (guard && (res.ContentLength !== guard.size || (guard.etag && res.ETag !== guard.etag))) {
+      res.Body?.transformToWebStream().cancel().catch(() => undefined)
+      throw new AppError('File changed.', 409, 'FILE_CHANGED')
+    }
     const bytes = await res.Body?.transformToByteArray()
     if (!bytes) {
       throw new AppError('File not found.', 404, 'FILE_NOT_FOUND')

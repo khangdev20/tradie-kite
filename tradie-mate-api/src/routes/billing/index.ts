@@ -1,9 +1,10 @@
 import { FastifyInstance, FastifyRequest } from 'fastify'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
-import { subscriptionPlans, planEntitlements, tradieSubscriptions } from '../../db/schema/subscriptions'
+import { subscriptionPlans } from '../../db/schema/subscriptions'
 import { eq } from 'drizzle-orm'
-import { EntitlementService } from '../../services/entitlement.service'
+import { configuredSolo, linkedSubscription, startPlanCheckout } from '../../services/plan-checkout.service'
+import { EntitlementService, FREE_ENTITLEMENTS, SOLO_ENTITLEMENTS } from '../../services/entitlement.service'
 import { StripeService } from '../../services/stripe.service'
 import { AppError } from '../../utils/errors'
 
@@ -15,6 +16,8 @@ function entitlementsToFeatures(entitlements: Record<string, unknown>): string[]
   if (typeof entitlements.maxInvoicesPerMonth === 'number') {
     features.push(`${entitlements.maxInvoicesPerMonth} invoices/month`)
   }
+  if (entitlements.maxJobsPerMonth === null) features.push('Unlimited jobs')
+  if (entitlements.maxInvoicesPerMonth === null) features.push('Unlimited invoices')
   if (entitlements.tapToPayEnabled) features.push('Tap to Pay')
   if (entitlements.customerTrackingEnabled) features.push('Customer live tracking')
   if (entitlements.reviewRequestsEnabled) features.push('Review requests')
@@ -26,54 +29,22 @@ function entitlementsToFeatures(entitlements: Record<string, unknown>): string[]
   return features
 }
 
-async function linkStripeCustomer(tradieId: string, stripeCustomerId: string) {
-  const [existing] = await db
-    .select()
-    .from(tradieSubscriptions)
-    .where(eq(tradieSubscriptions.tradieId, tradieId))
-    .limit(1)
-
-  if (existing) {
-    await db
-      .update(tradieSubscriptions)
-      .set({ stripeCustomerId, updatedAt: new Date() })
-      .where(eq(tradieSubscriptions.id, existing.id))
-    return
-  }
-
-  await db.insert(tradieSubscriptions).values({
-    tradieId,
-    planCode: 'FREE',
-    status: 'INCOMPLETE',
-    stripeCustomerId,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  })
-}
-
 export async function billingRoutes(fastify: FastifyInstance) {
   // Public route to fetch subscription plans
   fastify.get('/plans', async () => {
-    const plans = await db
-      .select()
-      .from(subscriptionPlans)
-      .where(eq(subscriptionPlans.isPublic, true))
-      .orderBy(subscriptionPlans.sortOrder)
-
-    const planEntRows = await db.select().from(planEntitlements)
-    const entByPlan = Object.fromEntries(
-      planEntRows.map((row) => [row.planCode, row.entitlements as Record<string, unknown>])
-    )
-
-    const plansWithFeatures = plans.map((plan) => ({
-      ...plan,
-      features: entitlementsToFeatures(entByPlan[plan.code] ?? {}),
-    }))
-
-    return {
-      success: true,
-      data: { plans: plansWithFeatures },
+    const [solo] = await db.select().from(subscriptionPlans).where(eq(subscriptionPlans.code, 'SOLO')).limit(1)
+    const plans = [{
+      code: 'FREE', displayName: 'Free', priceCents: 0, currency: 'AUD', billingInterval: 'MONTH',
+      features: entitlementsToFeatures(FREE_ENTITLEMENTS), checkoutAvailable: false,
+    }]
+    if (configuredSolo(solo)) {
+      plans.push({
+        code: 'SOLO', displayName: solo.priceCents === 1900 ? 'Solo (founding)' : 'Solo',
+        priceCents: solo.priceCents, currency: solo.currency, billingInterval: solo.billingInterval,
+        features: entitlementsToFeatures(SOLO_ENTITLEMENTS), checkoutAvailable: true,
+      })
     }
+    return { success: true, data: { plans } }
   })
 
   // Protected routes
@@ -103,8 +74,10 @@ export async function billingRoutes(fastify: FastifyInstance) {
       return {
         success: true,
         data: {
-          status: effective.status,
+          status: effective.planCode === 'FREE' ? 'ACTIVE' : effective.status,
           planCode: effective.planCode,
+          canManageBilling: effective.canManageBilling,
+          cancelAtPeriodEnd: effective.cancelAtPeriodEnd,
           currentPeriodEnd: effective.currentPeriodEnd,
           entitlements: effective.entitlements,
           usage: {
@@ -119,39 +92,14 @@ export async function billingRoutes(fastify: FastifyInstance) {
     instance.post('/checkout-session', async (request: FastifyRequest<{
       Body: { planCode: string; successUrl: string; cancelUrl: string }
     }>) => {
-      const { planCode, successUrl, cancelUrl } = request.body
+      const { planCode, successUrl, cancelUrl } = request.body ?? {}
       const tradie = request.tradie
 
-      if (!planCode || !successUrl || !cancelUrl) {
-        throw new AppError('Plan code, success URL, and cancel URL are required.', 400)
+      if (!planCode || successUrl !== 'tradiemate://billing/success' || cancelUrl !== 'tradiemate://billing/cancel') {
+        throw new AppError('Use the app billing return links.', 400, 'INVALID_BILLING_RETURN')
       }
 
-      // Fetch plan price ID
-      const [plan] = await db
-        .select()
-        .from(subscriptionPlans)
-        .where(eq(subscriptionPlans.code, planCode))
-        .limit(1)
-
-      if (!plan) {
-        throw new AppError('Plan not found', 404)
-      }
-
-      // Get or create Stripe Customer
-      const stripeCustomerId = await StripeService.getOrCreateCustomer(
-        tradie.email || `${tradie.id}@tradiemate.com.au`,
-        `${tradie.firstName} ${tradie.lastName}`
-      )
-
-      await linkStripeCustomer(tradie.id, stripeCustomerId)
-
-      const checkoutUrl = await StripeService.createCheckoutSession(
-        plan.stripePriceId,
-        stripeCustomerId,
-        successUrl,
-        cancelUrl,
-        { tradieId: tradie.id, planCode }
-      )
+      const checkoutUrl = await startPlanCheckout(tradie, { planCode, successUrl, cancelUrl })
 
       return {
         success: true,
@@ -163,21 +111,16 @@ export async function billingRoutes(fastify: FastifyInstance) {
     instance.post('/portal-session', async (request: FastifyRequest<{
       Body: { returnUrl?: string } | undefined
     }>) => {
-      const { returnUrl } = request.body ?? {}
+      const { returnUrl = 'tradiemate://billing/portal' } = request.body ?? {}
       const tradie = request.tradie
+      if (returnUrl !== 'tradiemate://billing/portal' && returnUrl !== 'tradiemate://billing') {
+        throw new AppError('Use the app billing return link.', 400, 'INVALID_BILLING_RETURN')
+      }
 
-      // Get or create Stripe Customer
-      const stripeCustomerId = await StripeService.getOrCreateCustomer(
-        tradie.email || `${tradie.id}@tradiemate.com.au`,
-        `${tradie.firstName} ${tradie.lastName}`
-      )
+      const stripeCustomerId = (await linkedSubscription(tradie.id))?.stripeCustomerId
+      if (!stripeCustomerId) throw new AppError('No billing account is linked.', 409, 'BILLING_ACCOUNT_MISSING')
 
-      await linkStripeCustomer(tradie.id, stripeCustomerId)
-
-      const portalUrl = await StripeService.createPortalSession(
-        stripeCustomerId,
-        returnUrl ?? 'tradiemate://billing'
-      )
+      const portalUrl = await StripeService.createPortalSession(stripeCustomerId, returnUrl)
 
       return {
         success: true,

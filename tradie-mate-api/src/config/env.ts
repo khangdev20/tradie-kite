@@ -20,6 +20,7 @@ if (process.env.NODE_ENV === 'test') {
   process.env.TWILIO_FROM_NUMBER ??= '+61400000000'
   process.env.XERO_CLIENT_ID ??= 'test-xero-client-id'
   process.env.XERO_CLIENT_SECRET ??= 'test-xero-client-secret'
+  process.env.XERO_REDIRECT_URI ??= 'http://localhost:3032/api/v1/integrations/xero/callback'
   process.env.ATO_ABN_API_GUID ??= 'test-ato-guid'
   process.env.OUTBOX_WEBHOOK_SECRET ??= 'test-outbox-secret-at-least-32-characters'
   process.env.API_KEY_PEPPER ??= 'test-api-key-pepper-at-least-32-characters'
@@ -74,10 +75,17 @@ const envSchema = z.object({
 
   // OpenAI
   OPENAI_API_KEY: z.string().optional(),
+  OPENAI_INVOICE_API_KEY: z.string().optional(),
+  AI_INVOICE_ENABLED: z.string().optional(),
+  AI_INVOICE_ALLOWLIST: z.string().optional(),
+  OPENAI_OCR_API_KEY: z.string().optional(),
+  AI_RECEIPT_OCR_ENABLED: z.string().optional(),
+  AI_DOCUMENT_OCR_ENABLED: z.string().optional(),
+  AI_OCR_ALLOWLIST: z.string().optional(),
 
   // Xero
-  XERO_CLIENT_ID: z.string(),
-  XERO_CLIENT_SECRET: z.string(),
+  XERO_CLIENT_ID: z.string().optional(),
+  XERO_CLIENT_SECRET: z.string().optional(),
 
   // Sentry
   SENTRY_DSN: z.string().url().optional(),
@@ -85,7 +93,7 @@ const envSchema = z.object({
   // ATO ABN lookup
   ATO_ABN_API_GUID: z.string(),
 
-  // AWS Textract (OCR) — kept on AWS; R2 has no OCR service
+  // Optional SES email driver
   AWS_REGION: z.string().default('ap-southeast-2'),
   AWS_ACCESS_KEY_ID: z.string().optional(),
   AWS_SECRET_ACCESS_KEY: z.string().optional(),

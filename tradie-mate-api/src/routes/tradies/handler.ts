@@ -4,9 +4,8 @@ import { FastifyReply, FastifyRequest } from 'fastify'
 import { db } from '../../config/db'
 import { jobs, invoices, tradies } from '../../db/schema'
 import { customers } from '../../db/schema/customers'
-import { tradieSubscriptions } from '../../db/schema/subscriptions'
 import { eq, and, or, inArray, count, gte, lt, sql } from 'drizzle-orm'
-import { startOfDay, endOfDay, addDays } from 'date-fns'
+import { startOfDay, endOfDay } from 'date-fns'
 import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 import { validateLegalConsent } from '../../domain/legal'
 import { ABNService } from '../../services/abn.service'
@@ -14,7 +13,6 @@ import { JobService } from '../../services/job.service'
 import { AppError } from '../../utils/errors'
 
 const AEST = 'Australia/Sydney'
-const TRIAL_DAYS = 14
 
 export async function getDashboardStats(orgId: string, now: Date = new Date()) {
   const aestNow = toZonedTime(now, AEST)
@@ -43,6 +41,7 @@ export async function getDashboardStats(orgId: string, now: Date = new Date()) {
     db
       .select({
         pendingCount: sql<number>`count(*) filter (where status in ('DRAFT', 'SENT', 'OVERDUE'))`,
+        outstanding: sql<number>`coalesce(sum(total_cents) filter (where status in ('SENT', 'OVERDUE')), 0)`,
         todayRevenue: sql<number>`coalesce(sum(total_cents) filter (where status = 'PAID' and paid_at >= ${todayStart.toISOString()} and paid_at < ${todayEnd.toISOString()}), 0)`,
       })
       .from(invoices)
@@ -77,6 +76,7 @@ export async function getDashboardStats(orgId: string, now: Date = new Date()) {
     jobs_today: Number(jobStats[0]?.total ?? 0),
     completed_today: Number(jobStats[0]?.completed ?? 0),
     pending_invoices: Number(invoiceStats[0]?.pendingCount ?? 0),
+    outstanding_cents: Number(invoiceStats[0]?.outstanding ?? 0),
     estimated_revenue_today_cents: Number(invoiceStats[0]?.todayRevenue ?? 0),
     next_job: nextJob,
   }
@@ -161,20 +161,7 @@ export const registerTradieHandler = async (
     })
     .returning()
 
-  const trialEndsAt = addDays(new Date(), TRIAL_DAYS)
-  const periodEnd = addDays(new Date(), TRIAL_DAYS)
-
-  await db.insert(tradieSubscriptions).values({
-    tradieId: newTradie.id,
-    planCode: 'SOLO_STARTER',
-    status: 'TRIALING',
-    trialEndsAt,
-    currentPeriodStart: new Date(),
-    currentPeriodEnd: periodEnd,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  })
-
+  // Accounts without a paid subscription receive the standard Free entitlements.
   return {
     success: true,
     data: {

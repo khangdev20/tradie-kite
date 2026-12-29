@@ -475,6 +475,39 @@ describe.skipIf(!runtime)('public directory under the Core runtime role', () => 
     expect((await decide(nextItem.data.jobId, accepted ? 'DECLINED' : 'ACCEPTED')).statusCode).toBe(200)
     expect((await view(nextItem.data.jobId)).status).toBe(accepted ? 'CANCELLED' : 'UPCOMING')
 
+    const approvedId = accepted ? jobId : nextItem.data.jobId
+    const requestJob = await view(approvedId)
+    const start = () => app.inject({
+      method: 'PATCH', url: '/jobs/' + approvedId + '/status', headers: owner, payload: { status: 'IN_PROGRESS' },
+    })
+    expect((await start()).statusCode).toBe(409)
+    const scheduledAt = new Date(Date.now() + 86_400_000).toISOString()
+    const schedule = (address: string, headers = owner) => app.inject({
+      method: 'PATCH', url: '/jobs/' + approvedId + '/schedule', headers,
+      payload: { address, scheduledAt, estimatedDurationMin: 75, expectedVersion: requestJob.version },
+    })
+    const { MapboxService } = await import('../../src/services/mapbox.service')
+    const pin = vi.spyOn(MapboxService, 'geocodeAddress').mockResolvedValue({
+      formattedAddress: '1 Example Street, Bardon', latitude: -27.47, longitude: 153.01, confidence: 98,
+    })
+    try {
+      expect((await schedule('10 Example Street, Bardon', other)).statusCode).toBe(404)
+      expect((await schedule(suburb)).statusCode).toBe(422)
+      expect(pin).not.toHaveBeenCalled()
+      const address = '1 Example Street, Bardon'
+      const confirmed = await schedule(address)
+      expect(confirmed.statusCode, confirmed.body).toBe(200)
+      expect(await view(approvedId)).toMatchObject({
+        address, scheduledAt, estimatedDurationMin: 75, version: requestJob.version + 1,
+      })
+      expect(pin).toHaveBeenCalledWith(address)
+      expect((await schedule(address)).statusCode).toBe(200)
+      expect((await schedule('Another address, Bardon')).statusCode).toBe(409)
+      expect((await start()).statusCode).toBe(200)
+    } finally {
+      pin.mockRestore()
+    }
+
     await db.insert(tradeDocuments).values({ tradieId: profileId, docType: 'WHITE_CARD', status: 'EXPIRED' })
     expect((await profile()).acceptsRequests).toBe(false)
     expect(await matched()).toBeUndefined()
