@@ -61,7 +61,7 @@ export function SnapDocketScreen({ navigation }: Props) {
         scrollRef={scroll}
         scroll
         contentStyle={[styles.content, width < 360 && styles.narrow]}
-        header={<NavHeader title="Snap a docket" leading="close" onLeadingPress={navigation.goBack} />}
+        header={<NavHeader title="Snap a docket" onLeadingPress={navigation.goBack} />}
         footer={
           <ScreenFooter divider>
             <Button

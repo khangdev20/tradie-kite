@@ -4,7 +4,7 @@ import Svg, { Circle, G, Path } from 'react-native-svg'
 import { AppText, Icon, makeStyles, useTheme } from '@tradiemate/ui-native'
 import { formatAUD } from '../../utils/gst'
 
-const presets = [
+export const presets = [
   { label: 'Labour 1hr', price: 9500, icon: 'wrench' },
   { label: 'Tap washer', price: 800, icon: 'washer' },
   { label: 'Pipe fitting', price: 2200, icon: 'pipe' },

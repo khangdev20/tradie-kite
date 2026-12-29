@@ -1,7 +1,7 @@
-// WatermelonDB is disabled for login testing due to RN 0.85 incompatibility.
-// Offline writes are a no-op. Amount calculations still work.
-// Restore the original implementation after upgrading WatermelonDB (see Git history).
-import { calculateGST } from '../../utils/gst'
+import type { QueueItem } from '../../hooks/useOfflineQueue'
+import type { InvoiceSummary } from '../../screens/invoices/InvoiceDetailScreen'
+import { localId } from '../snapshots'
+import { calculateGST, lineAmountCents, parseQuantity } from '../../utils/gst'
 
 export interface OfflineLineItem {
   description: string
@@ -25,10 +25,12 @@ export function calculateInvoiceTotals(
 ): InvoiceTotals {
   const gstRegistered = options.gstRegistered !== false
   const subtotalCents = items.reduce((sum, item) => {
-    if (!Number.isInteger(item.qty) || !Number.isInteger(item.unitPriceCents)) {
-      throw new Error('qty and unitPriceCents must be integers (cents)')
+    if (parseQuantity(String(item.qty)) !== item.qty || !Number.isInteger(item.unitPriceCents) ||
+        item.unitPriceCents < 0 || item.unitPriceCents > 2147483647) {
+      throw new Error('Invalid invoice quantity or unit price')
     }
-    const gross = item.unitPriceCents * item.qty
+    const gross = lineAmountCents(item.qty, item.unitPriceCents)
+    if (gross > 2147483647) throw new Error('Invoice line amount is too large')
     let discount = 0
     if (item.discountCents !== undefined && item.discountPercent !== undefined) {
       throw new Error('Cannot combine discountCents and discountPercent')
@@ -51,24 +53,37 @@ export function calculateInvoiceTotals(
   }, 0)
 
   const { gst, total } = calculateGST(subtotalCents, gstRegistered)
+  if (total > 2147483647) throw new Error('Invoice total is too large')
   return { subtotalCents, gstCents: gst, totalCents: total, gstRegistered }
 }
 
-export async function saveOfflineInvoice(params: {
+// Store the lines once, in the durable queue. Never give an offline draft a tax invoice number.
+export function saveOfflineInvoice(params: {
   jobId: string
-  customerId?: string | null
-  invoiceNumber?: string | null
+  quoteId?: string
   items: OfflineLineItem[]
-  gstRegistered?: boolean
-}): Promise<{ localId: string } & InvoiceTotals> {
-  // Offline storage is disabled. Return the calculated result without saving it locally.
+  gstRegistered: boolean
+}, enqueue: (action: 'CREATE_INVOICE', payload: unknown) => boolean) {
   const totals = calculateInvoiceTotals(params.items, { gstRegistered: params.gstRegistered })
-  return { localId: params.jobId, ...totals }
+  const invoiceId = localId('invoice')
+  const saved = enqueue('CREATE_INVOICE', {
+    invoiceId, jobId: params.jobId, expectedGstRegistered: params.gstRegistered,
+    ...(params.quoteId ? { quoteId: params.quoteId } : {}),
+    items: params.items.map(({ qty, ...line }) => ({ ...line, quantity: qty })),
+  })
+  return saved ? { localId: invoiceId, ...totals } : null
 }
 
-export async function saveOfflineSignature(
-  _invoiceId: string,
-  _signatureData: string,
-): Promise<void> {
-  // No-op while offline storage is disabled.
+export function queuedInvoices(queue: QueueItem[]): InvoiceSummary[] {
+  return queue.flatMap(({ action, payload, timestamp }) => {
+    if (action !== 'CREATE_INVOICE' || !payload.invoiceId?.startsWith('local-invoice-')) return []
+    const lines = payload.items.map(({ quantity, ...item }: OfflineLineItem & { quantity: number }) =>
+      ({ ...item, qty: quantity }))
+    return [{
+      ...calculateInvoiceTotals(lines, { gstRegistered: payload.expectedGstRegistered }),
+      id: payload.invoiceId, createdAt: timestamp, invoiceNumber: 'Waiting to sync',
+      status: 'DRAFT', jobId: payload.jobId, jobTitle: lines[0]?.description,
+      dueAt: null, paidAt: null,
+    }]
+  })
 }

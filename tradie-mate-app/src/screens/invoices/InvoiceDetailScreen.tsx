@@ -1,12 +1,15 @@
+import type { TFunction } from 'i18next'
+import { i18n } from '../../i18n'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Alert, AppState, Linking, Platform, Pressable, Share, View, useWindowDimensions } from 'react-native'
+import Svg, { Line, Path } from 'react-native-svg'
 import { differenceInCalendarDays, format } from 'date-fns'
 import {
   AppText,
   Avatar,
   Banner,
   Button,
-  Card,
+  useTheme,
   Icon,
   IconButton,
   NavHeader,
@@ -17,13 +20,15 @@ import {
   type StatusTone,
 } from '@tradiemate/ui-native'
 import { InvoiceTotalCard } from './InvoiceTotalCard'
+import { shareInvoiceLink } from './InvoiceLink'
 import { useInvoiceScrollDivider } from './useInvoiceScrollDivider'
 import { InvoiceShortcuts, type InvoiceAction } from './InvoiceShortcuts'
 import api from '../../services/apiService'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
+import { saveSnapshot, snapshot, snapshotOwner } from '../../offline/snapshots'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { ActionSheet } from '../../components/shared/ActionSheet'
-import { formatAUD } from '../../utils/gst'
+import { formatAUD, lineAmountCents } from '../../utils/gst'
 
 export interface InvoiceLineItem {
   id: string
@@ -40,6 +45,7 @@ export interface InvoiceSummary {
   status: 'DRAFT' | 'SENT' | 'PAID' | 'VOID' | 'OVERDUE'
   subtotalCents: number
   gstCents: number
+  gstRegisteredAtIssue?: boolean | null
   totalCents: number
   jobId: string | null
   customerId?: string | null
@@ -78,21 +84,22 @@ export const INVOICE_STATUS_TONES: Record<InvoiceSummary['status'], StatusTone> 
 export function invoiceStatusDisplay(
   invoice: Pick<InvoiceSummary, 'status' | 'dueAt'>,
   now: Date = new Date(),
+  t: TFunction = i18n.t,
 ): { label: string; tone: StatusTone } {
   const tone = INVOICE_STATUS_TONES[invoice.status] ?? 'neutral'
   switch (invoice.status) {
     case 'OVERDUE': {
       const days = invoice.dueAt ? differenceInCalendarDays(now, new Date(invoice.dueAt)) : 0
-      return { label: days > 0 ? `Overdue ${days} ${days === 1 ? 'day' : 'days'}` : 'Overdue', tone }
+      return { label: days > 0 ? t('invoices.days', { count: days }) : t('invoices.overdue'), tone }
     }
     case 'SENT':
-      return { label: 'Awaiting payment', tone }
+      return { label: t('invoices.awaiting'), tone }
     case 'PAID':
-      return { label: 'Paid', tone }
+      return { label: t('invoices.paid'), tone }
     case 'DRAFT':
-      return { label: 'Draft', tone }
+      return { label: t('invoices.draft'), tone }
     case 'VOID':
-      return { label: 'Void', tone }
+      return { label: t('invoices.void'), tone }
     default:
       return { label: String(invoice.status), tone: 'neutral' }
   }
@@ -103,7 +110,7 @@ const day = (iso: string) => format(new Date(iso), 'd MMM yyyy')
 function formatQty(qty: string | number): string {
   const n = typeof qty === 'number' ? qty : parseFloat(qty)
   if (!Number.isFinite(n)) return String(qty)
-  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)))
+  return String(n)
 }
 
 type ManualMethod = 'CASH' | 'BANK_TRANSFER'
@@ -119,9 +126,32 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   SQUARE: 'Square',
 }
 
+// Draw the tear edge once, independent of the invoice length.
+const tearEdge = 'M0 0.5' + 'l5 4 5 -4'.repeat(36)
+
+function ReceiptTrim({ edge = false }: { edge?: boolean }) {
+  const { colors } = useTheme()
+  return (
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {edge ? (
+        <Svg width="100%" height={5} viewBox="0 0 360 5" preserveAspectRatio="none">
+          <Path d={`${tearEdge}V5H0Z`} fill={colors.bg} />
+          <Path d={tearEdge} fill="none" stroke={colors.hairline} strokeWidth={0.8} />
+        </Svg>
+      ) : (
+        <Svg width="100%" height={1}>
+          <Line x1="0" x2="100%" y1={0.5} y2={0.5} stroke={colors.textMuted} strokeOpacity={0.55} strokeDasharray="5 4" />
+        </Svg>
+      )}
+    </View>
+  )
+}
+
 export function InvoiceDetailScreen({ navigation, route }: any) {
   const styles = useStyles()
-  const { queue } = useOfflineQueue()
+  const { queue, resolveId } = useOfflineQueue()
+  const id = resolveId?.(route.params.invoice.id) ?? route.params.invoice.id
+  const localDraft = queue.find(item => item.action === 'CREATE_INVOICE' && item.payload.invoiceId === id)
   const { onScroll, divider } = useInvoiceScrollDivider()
   const [invoice, setInvoice] = useState<InvoiceSummary>(route.params.invoice)
   const [items, setItems] = useState<InvoiceLineItem[]>([])
@@ -136,7 +166,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
   const [markingPaid, setMarkingPaid] = useState(false)
   const [xeroConnected, setXeroConnected] = useState(false)
   const { isConnected } = useNetworkState()
-  const offline = isConnected === false
+  const offline = isConnected === false || !!localDraft
   const { fontScale, width } = useWindowDimensions()
 
   // Only cancellation returns to the trigger. Selecting an option may open a confirmation.
@@ -169,16 +199,24 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
 
   const refresh = useCallback(
     async (allowListFallback = false) => {
-      const id = route.params.invoice.id
+      const owner = snapshotOwner()
       try {
+        if (localDraft) {
+          setItems(localDraft.payload.items.map((line: InvoiceLineItem & { quantity: number }, index: number) => ({
+            ...line, id: String(index), qty: line.quantity, lineTotalCents: lineAmountCents(line.quantity, line.unitPriceCents),
+          })))
+          return
+        }
         let detailRes: { success?: boolean; data?: InvoiceDetailPayload } | undefined
         try {
           detailRes = (await api.get(`/invoices/${id}`)) as any
         } catch {
-          detailRes = undefined
+          detailRes = { success: true, data: snapshot<InvoiceDetailPayload>('invoice:' + id) }
         }
+        if (owner !== snapshotOwner()) return
         if (detailRes?.success && detailRes.data && detailRes.data.id === id) {
           const d = detailRes.data
+          saveSnapshot(owner, 'invoice:' + id, d)
           setInvoice((prev) => ({
             ...prev,
             ...d,
@@ -204,7 +242,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
         setLoadingDetail(false)
       }
     },
-    [route.params.invoice.id],
+    [id, localDraft],
   )
 
   // Load full invoice details (line items, customer, job) on mount and when returning from Payment/Signature.
@@ -273,7 +311,8 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
           sentAt: res.data.sentAt ?? current.sentAt,
           dueAt: res.data.dueAt ?? current.dueAt,
         }))
-        AccessibilityInfo.announceForAccessibility(`${invoice.invoiceNumber} marked as sent.`)
+        AccessibilityInfo.announceForAccessibility(`${invoice.invoiceNumber} issued. Choose how to share it.`)
+        await shareInvoiceLink(invoice.id, false)
       }
       await refresh(true)
     } catch (err: any) {
@@ -285,8 +324,12 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
 
   const shareSummary = async () => {
     setSheet(null)
+    if (invoice.status !== 'DRAFT' && invoice.status !== 'VOID') {
+      await shareInvoiceLink(invoice.id, invoice.status === 'PAID')
+      return
+    }
     const statusText = invoiceStatusDisplay(invoice).label
-    const dueLine = invoice.dueAt && invoice.status !== 'PAID' ? ` (due ${day(invoice.dueAt)})` : ''
+    const dueLine = invoice.dueAt ? ` (due ${day(invoice.dueAt)})` : ''
     const greeting = invoice.customerName ? `Hi ${invoice.customerName.split(/\s+/)[0]}, ` : ''
     const message = `${greeting}here is your invoice ${invoice.invoiceNumber} for ${formatAUD(invoice.totalCents)}${dueLine} — ${statusText}.`
     try {
@@ -345,7 +388,8 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
   const unpaid = invoice.status !== 'PAID' && invoice.status !== 'VOID'
   const isDraft = invoice.status === 'DRAFT'
   const canCollect = unpaid && !cashQueued
-  const canSign = canCollect && !invoice.signedAt
+  const canSign = canCollect && !invoice.signedAt &&
+    !queue.some(item => item.action === 'SAVE_SIGNATURE' && item.payload.invoiceId === invoice.id)
   const status = invoiceStatusDisplay(invoice)
   const largeText = fontScale > 1.3
   const stackContact = largeText || width < 360
@@ -357,17 +401,17 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
     label: 'Collect payment',
     icon: 'card',
     disabled: busy,
-    onPress: () => navigation.navigate('Payment', { invoiceId: invoice.id, amountCents: invoice.totalCents }),
+    onPress: () => navigation.navigate('Payment', { invoiceId: invoice.id, amountCents: invoice.totalCents, gstCents: invoice.gstCents }),
   }
   const send: InvoiceAction = {
     label: 'Send invoice',
     icon: 'share',
     disabled: offline || busy,
     loading: sending,
-    accessibilityHint: offline ? 'Connect to send this invoice' : 'Marks this draft as sent to the customer',
+    accessibilityHint: offline ? 'Connect to send this invoice' : 'Issues this invoice and opens sharing for a private customer link',
     onPress: sendInvoice,
   }
-  const primary = !canCollect ? pdf : isDraft ? send : collect
+  const primary = !canCollect ? pdf : isDraft && !offline ? send : collect
   const shortcuts: InvoiceAction[] = []
   if (canSign) {
     shortcuts.push({
@@ -375,7 +419,12 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
       icon: 'pen',
       disabled: busy,
       accessibilityHint: 'Opens the signature pad for the customer',
-      onPress: () => navigation.navigate('Signature', { invoiceId: invoice.id, amountCents: invoice.totalCents }),
+      onPress: () => navigation.navigate('Signature', {
+        invoiceId: invoice.id, amountCents: invoice.totalCents, gstCents: invoice.gstCents,
+        ...(items.length > 0 && { items: items.map(item => ({
+          description: item.description, quantity: Number(item.qty), amountCents: item.lineTotalCents,
+        })) }),
+      }),
     })
   }
   if (canCollect) {
@@ -391,9 +440,10 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
     })
   }
 
+  const total = formatAUD(invoice.totalCents)
   const totals: Array<[string, string]> = [
     ['Subtotal', formatAUD(invoice.subtotalCents)],
-    ['GST (10%)', formatAUD(invoice.gstCents)],
+    [(invoice.gstRegisteredAtIssue ?? invoice.gstCents > 0) ? 'GST (10%)' : 'GST', formatAUD(invoice.gstCents)],
   ]
   const details: Array<[string, string]> = [
     ['Created', day(invoice.createdAt)],
@@ -445,124 +495,138 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
         </ScreenFooter>
       }
     >
-      <InvoiceTotalCard
-        number={invoice.invoiceNumber}
-        status={status}
-        total={formatAUD(invoice.totalCents)}
-        syncsToXero={unpaid && xeroConnected}
-      />
+      <View style={styles.receipt}>
+        <InvoiceTotalCard
+          number={invoice.invoiceNumber}
+          status={status}
+          total={total}
+          syncsToXero={unpaid && xeroConnected}
+        />
 
-      {unpaid && cashQueued ? (
-        <Banner title="Cash payment queued" message="It will be recorded when you are back online." />
-      ) : null}
+        {unpaid && cashQueued ? (
+          <Banner title="Cash payment queued" message="It will be recorded when you are back online." />
+        ) : null}
 
-      {hasContext ? (
-        <Card tone="surface" padding="sm" style={styles.contextCard}>
-          {invoice.customerName ? (
-            <View style={stackContact ? styles.stackedContact : styles.contact}>
+        <ReceiptTrim />
+        {hasContext ? (
+          <View style={styles.contextCard}>
+            {invoice.customerName ? (
+              <View style={stackContact ? styles.stackedContact : styles.contact}>
+                <Pressable
+                  accessibilityRole={invoice.customerId ? 'button' : 'text'}
+                  accessibilityHint={invoice.customerId ? 'Opens customer details' : undefined}
+                  disabled={!invoice.customerId}
+                  style={({ pressed }) => [styles.customer, !stackContact && styles.flex, pressed && styles.pressed]}
+                  onPress={() => navigation.navigate('Profile', {
+                    screen: 'CustomerDetail',
+                    initial: false,
+                    params: { customerId: invoice.customerId },
+                  })}
+                >
+                  {!largeText ? <Avatar name={invoice.customerName} size={44} tone="soft" /> : null}
+                  <View style={styles.flex}>
+                    <AppText variant="navTitle">{invoice.customerName}</AppText>
+                    {contact ? <AppText variant="label" tone="muted">{contact}</AppText> : null}
+                  </View>
+                </Pressable>
+                {invoice.customerPhone ? (
+                  <View style={styles.quickContact}>
+                    <IconButton
+                      icon="phone"
+                      style={styles.contactButton}
+                      accessibilityLabel={`Call ${invoice.customerName}`}
+                      onPress={() => Linking.openURL(`tel:${invoice.customerPhone}`)}
+                    />
+                    <IconButton
+                      icon="message"
+                      style={styles.contactButton}
+                      accessibilityLabel={`Message ${invoice.customerName}`}
+                      onPress={() => Linking.openURL(`sms:${invoice.customerPhone}`)}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+            {invoice.jobId ? (
               <Pressable
-                accessibilityRole={invoice.customerId ? 'button' : 'text'}
-                accessibilityHint={invoice.customerId ? 'Opens customer details' : undefined}
-                disabled={!invoice.customerId}
-                style={({ pressed }) => [styles.customer, !stackContact && styles.flex, pressed && styles.pressed]}
-                onPress={() => navigation.navigate('Profile', {
-                  screen: 'CustomerDetail',
+                accessibilityRole="button"
+                accessibilityHint="View job details"
+                style={({ pressed }) => [styles.job, pressed && styles.pressed]}
+                onPress={() => navigation.navigate('Jobs', {
+                  screen: 'JobDetail',
                   initial: false,
-                  params: { customerId: invoice.customerId },
+                  params: { jobId: invoice.jobId },
                 })}
               >
-                {!largeText ? <Avatar name={invoice.customerName} size={44} tone="soft" /> : null}
-                <View style={styles.flex}>
-                  <AppText variant="navTitle">{invoice.customerName}</AppText>
-                  {contact ? <AppText variant="label" tone="muted">{contact}</AppText> : null}
-                </View>
+                <Icon name="briefcase" size={18} />
+                <AppText variant="bodySm" weight="500" style={styles.flex}>{invoice.jobTitle ?? 'Linked job'}</AppText>
+                <Icon name="chevronRight" size={18} />
               </Pressable>
-              {invoice.customerPhone ? (
-                <View style={styles.quickContact}>
-                  <IconButton
-                    icon="phone"
-                    style={styles.contactButton}
-                    accessibilityLabel={`Call ${invoice.customerName}`}
-                    onPress={() => Linking.openURL(`tel:${invoice.customerPhone}`)}
-                  />
-                  <IconButton
-                    icon="message"
-                    style={styles.contactButton}
-                    accessibilityLabel={`Message ${invoice.customerName}`}
-                    onPress={() => Linking.openURL(`sms:${invoice.customerPhone}`)}
-                  />
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-          {invoice.jobId ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityHint="View job details"
-              style={({ pressed }) => [styles.job, !!invoice.customerName && styles.divider, pressed && styles.pressed]}
-              onPress={() => navigation.navigate('Jobs', {
-                screen: 'JobDetail',
-                initial: false,
-                params: { jobId: invoice.jobId },
-              })}
-            >
-              <Icon name="briefcase" size={18} />
-              <AppText variant="bodySm" weight="500" style={styles.flex}>{invoice.jobTitle ?? 'Linked job'}</AppText>
-              <Icon name="chevronRight" size={18} />
-            </Pressable>
-          ) : null}
-        </Card>
-      ) : null}
-
-      <Card tone="surface" padding="sm" style={[styles.itemsCard, canCollect && styles.withPdf]}>
-        <View style={styles.row}>
-          <View style={styles.itemHeading}>
-            <AppText variant="navTitle" accessibilityRole="header">
-              {loadingDetail || items.length ? 'Line items' : 'Summary'}
-            </AppText>
-            {!loadingDetail && items.length > 0 ? (
-              <AppText
-                variant="caption"
-                weight="600"
-                tone="ctaTint"
-                accessibilityLabel={`${items.length} ${items.length === 1 ? 'item' : 'items'}`}
-                style={styles.count}
-              >
-                {items.length}
-              </AppText>
             ) : null}
           </View>
-          {canCollect ? <Button {...pdf} variant="text" size="sm" wrapLabel style={styles.pdf} /> : null}
-        </View>
-        {loadingDetail ? <SkeletonList rows={2} accessibilityLabel="Loading line items" /> : null}
-        {items.map((item) => (
-          <View key={item.id} accessible style={styles.row}>
-            <View style={styles.item}>
-              <AppText variant="bodyStrong">{item.description}</AppText>
-              <AppText variant="label" tone="muted">
-                {formatQty(item.qty)} × {formatAUD(item.unitPriceCents)}
+        ) : null}
+
+        <View style={styles.itemsCard}>
+          <View style={[styles.row, hasContext && styles.rule, !canCollect && styles.headingInset]}>
+            <View style={styles.itemHeading}>
+              <AppText variant="navTitle" accessibilityRole="header">
+                {loadingDetail || items.length ? 'Line items' : 'Summary'}
               </AppText>
+              {!loadingDetail && items.length > 0 ? (
+                <AppText
+                  variant="caption"
+                  weight="600"
+                  tone="ctaTint"
+                  accessibilityLabel={`${items.length} ${items.length === 1 ? 'item' : 'items'}`}
+                  style={styles.count}
+                >
+                  {items.length}
+                </AppText>
+              ) : null}
             </View>
-            <AppText variant="navTitle" align="right">{formatAUD(item.lineTotalCents)}</AppText>
+            {canCollect ? <Button {...pdf} variant="text" size="sm" wrapLabel style={styles.pdf} /> : null}
           </View>
-        ))}
-        <View style={[styles.summary, (loadingDetail || items.length > 0) && styles.divider]}>
-          {totals.map(([title, value]) => (
-            <View key={title} accessible accessibilityLabel={`${title}, ${value}`} style={styles.row}>
-              <AppText variant="bodySm">{title}</AppText>
-              <AppText variant="bodySm" weight="500" align="right">{value}</AppText>
+          {loadingDetail ? <SkeletonList rows={2} accessibilityLabel="Loading line items" /> : null}
+          {items.map((item) => (
+            <View
+              key={item.id}
+              accessible
+              accessibilityLabel={`${item.description}, ${formatQty(item.qty)} × ${formatAUD(item.unitPriceCents)}, ${formatAUD(item.lineTotalCents)}`}
+              style={largeText ? styles.stackedLine : [styles.row, styles.lineRow]}
+            >
+              <View style={!largeText && styles.item}>
+                <AppText variant="bodyStrong">{item.description}</AppText>
+                <AppText variant="label" tone="muted">
+                  {formatQty(item.qty)} × {formatAUD(item.unitPriceCents)}
+                </AppText>
+              </View>
+              <AppText variant="navTitle" tabular align="right" style={styles.price}>{formatAUD(item.lineTotalCents)}</AppText>
             </View>
           ))}
-          <View style={[styles.divider, styles.details, dateColumns && styles.row]}>
-            {details.map(([title, value]) => (
-              <View key={title} accessible accessibilityLabel={`${title}, ${value}`} style={!dateColumns && styles.row}>
-                <AppText variant={dateColumns ? 'caption' : 'bodySm'} tone="muted">{title}</AppText>
-                <AppText variant={dateColumns ? 'label' : 'bodySm'} weight="500">{value}</AppText>
+          <ReceiptTrim />
+          <View style={styles.summary}>
+            {totals.map(([title, value]) => (
+              <View key={title} accessible accessibilityLabel={`${title}, ${value}`} style={styles.row}>
+                <AppText variant="bodySm">{title}</AppText>
+                <AppText variant="bodySm" weight="500" tabular align="right" style={styles.price}>{value}</AppText>
               </View>
             ))}
+            <View accessible accessibilityLabel={`Invoice total, ${total}`} style={[styles.row, styles.grandTotal]}>
+              <AppText variant="navTitle">Total</AppText>
+              <AppText variant="stat" weight="600" tabular align="right" style={styles.price}>{total}</AppText>
+            </View>
+            <View style={[styles.divider, styles.details, dateColumns && styles.row]}>
+              {details.map(([title, value]) => (
+                <View key={title} accessible accessibilityLabel={`${title}, ${value}`} style={!dateColumns && styles.row}>
+                  <AppText variant={dateColumns ? 'caption' : 'bodySm'} tone="muted">{title}</AppText>
+                  <AppText variant={dateColumns ? 'label' : 'bodySm'} weight="500">{value}</AppText>
+                </View>
+              ))}
+            </View>
           </View>
         </View>
-      </Card>
+        <ReceiptTrim edge />
+      </View>
 
       {shortcuts.length > 0 ? <InvoiceShortcuts compact actions={shortcuts} /> : null}
       {canCollect && isDraft ? (
@@ -602,8 +666,8 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
         title={invoice.invoiceNumber}
         options={[
           {
-            label: unpaid ? 'Share payment reminder' : 'Share invoice summary',
-            description: 'Send details via SMS, email, or WhatsApp',
+            label: invoice.status === 'PAID' ? 'Share receipt' : unpaid && !isDraft ? 'Share payment reminder' : 'Share invoice summary',
+            description: isDraft || invoice.status === 'VOID' ? 'Share details only' : 'Private link, valid for 30 days',
             icon: 'share',
             onPress: shareSummary,
           },
@@ -629,7 +693,13 @@ const useStyles = makeStyles((t) => ({
   content: { gap: t.space.sm, paddingTop: t.space.sm, paddingBottom: t.space.s },
   primary: { minHeight: 48, paddingHorizontal: t.space.s },
   moreButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  contextCard: { paddingVertical: t.space.s, gap: t.space.s },
+  receipt: {
+    backgroundColor: t.colors.surface,
+    borderTopLeftRadius: t.radius.card,
+    borderTopRightRadius: t.radius.card,
+    overflow: 'hidden',
+  },
+  contextCard: { paddingHorizontal: t.space.m, paddingTop: t.space.sm, gap: t.space.xs },
   contact: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
   stackedContact: { gap: t.space.s },
   customer: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
@@ -644,8 +714,13 @@ const useStyles = makeStyles((t) => ({
   },
   job: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: t.space.s },
   pressed: { opacity: 0.7 },
-  itemsCard: { gap: t.space.sm },
-  withPdf: { paddingTop: t.space.xs },
+  itemsCard: { paddingHorizontal: t.space.m, paddingBottom: t.space.m, gap: t.space.sm },
+  rule: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
+  headingInset: { paddingTop: t.space.sm },
+  lineRow: { alignItems: 'baseline' },
+  stackedLine: { gap: t.space.xs },
+  price: { marginLeft: 'auto', maxWidth: '100%' },
+  grandTotal: { marginTop: t.space.xs },
   itemHeading: { flexDirection: 'row', alignItems: 'center', gap: t.space.s, flexWrap: 'wrap' },
   count: {
     backgroundColor: t.colors.ctaTint,

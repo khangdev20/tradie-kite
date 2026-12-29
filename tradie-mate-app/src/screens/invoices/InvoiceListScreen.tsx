@@ -1,18 +1,26 @@
-import { ActivityFilters, ActivityRow, GroupHeading } from '../../components/shared/ActivityFilters'
+import { ActivityFilters, GroupHeading } from '../../components/shared/ActivityFilters'
 import {
-  allPages,
   grouped,
   dateLabel,
   matchesPeriod,
   type Period,
   type Heading,
 } from '../../components/shared/activity'
+import { useAppTranslation } from '../../i18n'
 import React, { useRef, useState } from 'react'
-import { AccessibilityInfo, FlatList, Pressable, RefreshControl, View, useWindowDimensions } from 'react-native'
-import { format, startOfWeek } from 'date-fns'
+import {
+  AccessibilityInfo,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  View,
+  useWindowDimensions,
+} from 'react-native'
+import { zhCN } from 'date-fns/locale/zh-CN'
+import { startOfWeek, format } from 'date-fns'
 import {
   AppText,
-  Banner,
+  Button,
   EmptyState,
   Icon,
   LargeTitle,
@@ -20,85 +28,58 @@ import {
   SearchField,
   SkeletonList,
   SkeletonStatStrip,
-  StatusText,
   makeStyles,
   useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
 import { ReadStatus } from '../../components/shared/ReadStatus'
 import { useScreenRead } from '../../hooks/useScreenRead'
+import { useRefreshAfterSync } from '../../hooks/useRefreshAfterSync'
+import { useActiveRole } from '../../hooks/useActiveRole'
+import { useOfflineQueue } from '../../hooks/useOfflineQueue'
+import { queuedInvoices } from '../../offline/repositories/invoiceRepository'
+import { snapshot } from '../../offline/snapshots'
 import { useDockLayout } from '../../hooks/useDockLayout'
 import { useTabScrollToTop } from '../../hooks/useTabScrollToTop'
 import { formatAUD } from '../../utils/gst'
-import api from '../../services/apiService'
+import { readInvoices } from '../../services/invoiceListRead'
 import { invoiceStatusDisplay, type InvoiceSummary as Invoice } from './InvoiceDetailScreen'
+import { invoiceDateLine } from './invoiceDateLine'
 import { useInvoiceScrollDivider } from './useInvoiceScrollDivider'
 
 type InvoiceTab = 'unpaid' | 'paid' | 'drafts'
 
-const INVOICE_SEGMENTS: Array<{ value: InvoiceTab; label: string }> = [
-  { value: 'unpaid', label: 'Unpaid' },
-  { value: 'paid', label: 'Paid' },
-  { value: 'drafts', label: 'Drafts' },
-]
+const INVOICE_TABS: InvoiceTab[] = ['unpaid', 'paid', 'drafts']
 
-const PAGE_SIZE = 100
-const INVOICES_URL = `/invoices?limit=${PAGE_SIZE}`
+const InvoiceDraftEntry = __DEV__
+  ? (require('./debug/InvoiceDraftEntry') as typeof import('./debug/InvoiceDraftEntry')).InvoiceDraftEntry
+  : null
 
-async function readInvoices(): Promise<Invoice[]> {
-  return allPages<Invoice>(async cursor => {
-    const response = (await api.get(
-      cursor ? INVOICES_URL + '&cursor=' + encodeURIComponent(cursor) : INVOICES_URL,
-    )) as any
-    const rows = response?.data?.invoices
-    if (
-      response?.success !== true ||
-      !Array.isArray(rows) ||
-      !rows.every(
-        row =>
-          typeof row?.id === 'string' &&
-          !!row.id &&
-          typeof row.invoiceNumber === 'string' &&
-          Number.isSafeInteger(row.totalCents) &&
-          ['DRAFT', 'SENT', 'PAID', 'VOID', 'OVERDUE'].includes(row.status) &&
-          Number.isFinite(Date.parse(row.createdAt)) &&
-          [row.dueAt, row.paidAt].every(value => value == null || Number.isFinite(Date.parse(value))),
-      )
-    ) {
-      throw new Error('Invalid invoices')
-    }
-    return { rows, next: response.data.meta?.nextCursor }
-  })
-}
-
-function invoiceDateLine(item: Invoice): string {
-  if (item.status === 'PAID' && !item.paidAt) return 'Payment date unavailable'
-  if (item.status === 'PAID' && item.paidAt) {
-    return `Paid ${format(new Date(item.paidAt), 'd MMM yyyy')}`
-  }
-  if (item.dueAt && item.status !== 'DRAFT') {
-    return `Due ${format(new Date(item.dueAt), 'd MMM yyyy')}`
-  }
-  return `Created ${format(new Date(item.createdAt), 'd MMM yyyy')}`
+async function savedInvoices() {
+  return snapshot<Invoice[]>('invoices')
 }
 
 function InvoiceOverview({ outstanding, paid }: { outstanding: string; paid: string }) {
+  const { t } = useAppTranslation()
   const styles = useStyles()
   return (
     <View style={styles.overview}>
-      {[
-        ['To collect', outstanding],
-        ['Paid this week', paid],
-      ].map(([label, value]) => (
-        <View key={label} accessible accessibilityLabel={label + ', ' + value}>
-          <AppText variant="label" tone="muted">
-            {label}
-          </AppText>
-          <AppText variant="stat" tabular>
-            {value}
-          </AppText>
-        </View>
-      ))}
+      <View accessible accessibilityLabel={`${t('invoices.collectTotal')}, ${outstanding}`}>
+        <AppText variant="label" tone="muted">
+          {t('invoices.collectTotal')}
+        </AppText>
+        <AppText variant="title" tabular>
+          {outstanding}
+        </AppText>
+      </View>
+      <View accessible accessibilityLabel={`${t('invoices.weekTotal')}, ${paid}`} style={styles.paidTotal}>
+        <AppText variant="label" tone="muted">
+          {t('invoices.weekTotal')}
+        </AppText>
+        <AppText variant="navTitle" tabular>
+          {paid}
+        </AppText>
+      </View>
     </View>
   )
 }
@@ -114,12 +95,13 @@ interface InvoiceRowProps {
 
 function InvoiceRow({ invoice, now, searching, largeText, onPress, onQuickCollect }: InvoiceRowProps) {
   const { colors } = useTheme()
+  const { t, language } = useAppTranslation()
   const styles = useStyles()
   const { invoiceNumber, customerName, jobTitle } = invoice
   const title = customerName || jobTitle || invoiceNumber
   const secondaryJob = customerName && jobTitle ? jobTitle : null
-  const dateLine = invoiceDateLine(invoice)
-  const status = invoiceStatusDisplay(invoice, now)
+  const dateLine = invoiceDateLine(invoice, t, language)
+  const status = invoiceStatusDisplay(invoice, now, t)
   const amount = formatAUD(invoice.totalCents)
   const stacked = largeText || amount.length > 11
   const reference = title === invoiceNumber ? null : invoiceNumber
@@ -128,117 +110,104 @@ function InvoiceRow({ invoice, now, searching, largeText, onPress, onQuickCollec
     accessibilityLabel: [title, secondaryJob, reference, amount, status.label, dateLine]
       .filter(Boolean)
       .join(', '),
-    accessibilityHint: 'Opens invoice details',
+    accessibilityHint: t('invoices.open'),
     onPress,
   }
 
   const overdue = invoice.status === 'OVERDUE'
-  if (overdue || invoice.status === 'SENT') {
-    const showStatus = overdue || searching || !invoice.dueAt
-    const metadata = [reference, showStatus && dateLine].filter(Boolean).join(' · ')
-    return (
-      <ActivityRow compact={largeText} icon={overdue ? 'clock' : 'receipt'}>
-        <View style={styles.unpaidCard}>
-          <Pressable {...details} style={({ pressed }) => [styles.unpaidInfo, pressed && styles.cardPressed]}>
-            <View style={stacked ? styles.stacked : styles.row}>
-              <AppText variant="navTitle" style={!stacked && styles.flex}>
-                {title}
-              </AppText>
-              <AppText variant="stat" tabular>
-                {amount}
-              </AppText>
-            </View>
-            {secondaryJob ? (
-              <AppText variant="label" tone="muted">
-                {secondaryJob}
-              </AppText>
-            ) : null}
-          </Pressable>
-          <View style={largeText ? styles.stacked : styles.row}>
-            <View
-              style={[styles.deadline, !largeText && styles.flex]}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            >
-              <View style={styles.deadlineLine}>
-                <AppText
-                  variant="label"
-                  tone={overdue ? 'danger' : 'default'}
-                  weight={overdue ? '600' : '500'}
-                  style={styles.flex}
-                >
-                  {showStatus ? status.label : dateLine}
-                </AppText>
-              </View>
-              {metadata ? (
-                <AppText variant="caption" tone="muted">
-                  {metadata}
-                </AppText>
-              ) : null}
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={[
-                'Collect payment for ' + invoiceNumber,
-                title !== invoiceNumber && title,
-                amount,
-              ]
-                .filter(Boolean)
-                .join(', ')}
-              accessibilityHint="Opens payment"
-              onPress={onQuickCollect}
-              style={({ pressed }) => [styles.collectPill, pressed && styles.cardPressed]}
-            >
-              <Icon name="card" size={18} color={colors.ctaTintText} />
-              <AppText variant="label" weight="600" tone="ctaTint">
-                Collect
-              </AppText>
-            </Pressable>
-          </View>
-        </View>
-      </ActivityRow>
-    )
-  }
+  const collectible = overdue || invoice.status === 'SENT'
+  const draft = invoice.status === 'DRAFT'
+  const showStatus = invoice.status !== 'SENT' || searching || !invoice.dueAt
+  // Dated groups carry the date unless the user needs a self-contained search result.
+  const showDate = searching || overdue || (collectible && !invoice.dueAt)
+  const metadata = [reference, showDate && dateLine].filter(Boolean).join(' · ')
+  const [focus, setFocus] = useState<'details' | 'collect' | null>(null)
+  const info = (
+    <View
+      style={[styles.metadata, !stacked && styles.flex]}
+      accessibilityElementsHidden={collectible}
+      importantForAccessibility={collectible ? 'no-hide-descendants' : 'auto'}
+    >
+      {showStatus ? (
+        <AppText variant="label" tone={overdue ? 'danger' : 'default'} weight="600">
+          {status.label}
+        </AppText>
+      ) : null}
+      {metadata ? (
+        <AppText variant="caption" tone="muted">
+          {metadata}
+        </AppText>
+      ) : null}
+    </View>
+  )
 
   return (
-    <ActivityRow compact={largeText} icon="receipt">
-      <Pressable {...details} style={({ pressed }) => [styles.cardInner, pressed && styles.cardPressed]}>
-        <View style={styles.row}>
-          <AppText variant="caption" weight="600" tone="muted">
-            {invoiceNumber}
-          </AppText>
-          <StatusText label={status.label} tone={status.tone} size="sm" />
-        </View>
+    <View style={styles.invoice}>
+      <Pressable
+        {...details}
+        onFocus={() => setFocus('details')}
+        onBlur={() => setFocus(null)}
+        style={({ pressed }) => [
+          styles.details,
+          focus === 'details' && styles.focus,
+          pressed && styles.cardPressed,
+        ]}
+      >
         <View style={stacked ? styles.stacked : styles.row}>
-          <View style={!stacked && styles.flex}>
-            <AppText variant="navTitle" numberOfLines={largeText ? undefined : 2}>
-              {title}
-            </AppText>
-            {secondaryJob ? (
-              <AppText variant="label" tone="muted">
-                {secondaryJob}
-              </AppText>
-            ) : null}
-          </View>
+          <AppText variant="navTitle" style={!stacked && styles.flex}>
+            {title}
+          </AppText>
           <AppText variant="subtitle" tabular>
             {amount}
           </AppText>
         </View>
-        <View style={[styles.row, styles.tierFooter]}>
+        {secondaryJob ? (
           <AppText variant="label" tone="muted">
-            {dateLine}
+            {secondaryJob}
           </AppText>
-          <View style={styles.viewHint}>
-            {invoice.status === 'DRAFT' ? (
+        ) : null}
+        {!collectible ? (
+          <View style={stacked ? styles.stacked : styles.row}>
+            {info}
+            {draft ? (
               <AppText variant="label" weight="600" tone="accent">
-                Review
+                {t('invoices.review')}
               </AppText>
             ) : null}
-            <Icon name="chevronRight" size={16} color={colors.textSubtle} />
           </View>
-        </View>
+        ) : null}
       </Pressable>
-    </ActivityRow>
+      {collectible ? (
+        <View style={stacked ? styles.stacked : styles.row}>
+          {info}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={[
+              t('invoices.collectFor', { number: invoiceNumber }),
+              title !== invoiceNumber && title,
+              amount,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            accessibilityHint={t('invoices.payment')}
+            onPress={onQuickCollect}
+            onFocus={() => setFocus('collect')}
+            onBlur={() => setFocus(null)}
+            style={({ pressed }) => [
+              styles.collect,
+              stacked && styles.stackedCollect,
+              focus === 'collect' && styles.focus,
+              pressed && styles.cardPressed,
+            ]}
+          >
+            <Icon name="card" size={16} color={colors.accentText} />
+            <AppText variant="label" weight="600" tone="accent">
+              {t('invoices.collect')}
+            </AppText>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
   )
 }
 
@@ -247,6 +216,7 @@ type InvoiceListRow = 'filters' | 'results' | Invoice | Heading
 
 export function InvoiceListScreen({ navigation }: any) {
   const { colors } = useTheme()
+  const { t, language } = useAppTranslation()
   const styles = useStyles()
   const { fontScale, width } = useWindowDimensions()
   const largeText = fontScale > 1.25 || width < 360
@@ -260,8 +230,11 @@ export function InvoiceListScreen({ navigation }: any) {
   const [period, setPeriod] = useState<Period>({ kind: 'all' })
   const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState('')
-  const read = useScreenRead(navigation, readInvoices)
-  const invoices = read.data ?? []
+  const { queue = [] } = useOfflineQueue()
+  const read = useScreenRead(navigation, readInvoices, savedInvoices)
+  useRefreshAfterSync(queue.length, read)
+  const queued = queue.some(item => item.action === 'CREATE_INVOICE') ? queuedInvoices(queue) : []
+  const invoices = [...queued, ...(read.data ?? [])]
 
   const handlePressInvoice = (invoice: Invoice) => {
     navigation.navigate('InvoiceDetail', { invoice })
@@ -271,6 +244,7 @@ export function InvoiceListScreen({ navigation }: any) {
     navigation.navigate('Payment', {
       invoiceId: invoice.id,
       amountCents: invoice.totalCents,
+      gstCents: invoice.gstCents,
     })
   }
 
@@ -287,7 +261,8 @@ export function InvoiceListScreen({ navigation }: any) {
     .reduce((sum, inv) => sum + inv.totalCents, 0)
 
   const q = search.trim().toLowerCase()
-  const dateFor = (inv: Invoice) => (tab === 'paid' ? inv.paidAt : tab === 'drafts' ? inv.createdAt : inv.dueAt)
+  const dateFor = (inv: Invoice) =>
+    tab === 'paid' ? inv.paidAt : tab === 'drafts' ? inv.createdAt : inv.dueAt
   const filteredInvoices = invoices.filter(inv => {
     const matchesTab =
       tab === 'paid'
@@ -306,6 +281,13 @@ export function InvoiceListScreen({ navigation }: any) {
 
   const overdueInvoices = filteredInvoices.filter(i => i.status === 'OVERDUE')
   const overdueTotal = overdueInvoices.reduce((sum, i) => sum + i.totalCents, 0)
+  const datePrefix = tab === 'paid' ? t('invoices.paid') : tab === 'drafts' ? t('invoices.created') : t('invoices.due')
+  const groupDate = (date?: string | null) => {
+    if (!date || !Number.isFinite(Date.parse(date))) return t('invoices.unknownDate')
+    return language === 'zh-Hans'
+      ? format(new Date(date), 'yyyy年M月d日 EEE', { locale: zhCN })
+      : dateLabel(date)
+  }
   const rows = grouped(
     filteredInvoices.sort((a, b) => {
       const x = dateFor(a),
@@ -318,10 +300,10 @@ export function InvoiceListScreen({ navigation }: any) {
       inv.status === 'OVERDUE'
         ? 'Overdue'
         : dateFor(inv)
-        ? dateLabel(dateFor(inv))
+        ? `${datePrefix} ${groupDate(dateFor(inv))}`
         : tab === 'paid'
-        ? 'Payment date unavailable'
-        : 'No due date',
+        ? t('invoices.noPayment')
+        : t('invoices.noDue'),
   )
   const reset = () => listRef.current?.scrollToOffset({ offset: 0, animated: false })
   const clear = () => {
@@ -351,9 +333,9 @@ export function InvoiceListScreen({ navigation }: any) {
         <ActivityFilters
           fields={[
             {
-              label: 'Status',
-              options: INVOICE_SEGMENTS,
-              dateByValue: { unpaid: 'Due date', paid: 'Payment date', drafts: 'Created date' },
+              label: t('invoices.status'),
+              options: INVOICE_TABS.map(value => ({ value, label: t(`invoices.${value}`) })),
+              dateByValue: { unpaid: t('invoices.dueDate'), paid: t('invoices.paymentDate'), drafts: t('invoices.createdDate') },
             },
           ]}
           selection={{ values: [tab], period }}
@@ -369,28 +351,34 @@ export function InvoiceListScreen({ navigation }: any) {
     }
     if (item === 'results') {
       const count = filteredInvoices.length
+      const filtered = tab !== 'unpaid' || period.kind !== 'all'
+      if (!count || (!filtered && !searchOpen)) return null
       return (
-        <View style={styles.listHeader}>
-          {tab === 'unpaid' && overdueInvoices.length > 0 ? (
-            <Banner
-              tone="danger"
-              icon="clock"
-              style={styles.notice}
-              title={`${overdueInvoices.length} overdue ${
-                overdueInvoices.length === 1 ? 'invoice' : 'invoices'
-              } · ${formatAUD(overdueTotal)} past due`}
-            />
-          ) : null}
-          {count > 0 && (
-            <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">
-              {count} {count === 1 ? 'invoice' : 'invoices'}
-              {!searchOpen && (tab !== 'unpaid' || period.kind !== 'all') ? ' · Totals include all invoices' : ''}
-            </AppText>
-          )}
+        <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">
+          {t('invoices.count', { count })}
+          {!searchOpen && filtered ? ` · ${t('invoices.totals')}` : ''}
+        </AppText>
+      )
+    }
+    if ('heading' in item) {
+      if (item.heading !== 'Overdue') return <GroupHeading item={item} />
+      const pastDue = t('invoices.pastDue', { amount: formatAUD(overdueTotal) })
+      return (
+        <View
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={t('invoices.overdueCount', { count: item.count, amount: pastDue })}
+          style={[styles.row, styles.overdueHeading]}
+        >
+          <AppText variant="label" weight="600" tone="danger">
+            {t('invoices.overdue')} · {item.count}
+          </AppText>
+          <AppText variant="label" weight="600" tone="danger">
+            {pastDue}
+          </AppText>
         </View>
       )
     }
-    if ('heading' in item) return <GroupHeading item={item} />
     return (
       <InvoiceRow
         invoice={item}
@@ -403,30 +391,49 @@ export function InvoiceListScreen({ navigation }: any) {
     )
   }
 
-  const hasData = !!read.data && (!read.failed || invoices.length > 0)
+  const hasData = (!!read.data && !read.failed) || invoices.length > 0
+  const role = useActiveRole()
+  const readStatus = (
+    <ReadStatus
+      label={t('invoices.list')}
+      read={read}
+      saved={invoices.length > 0}
+      skeleton={<SkeletonList rows={5} accessibilityLabel={t('invoices.loading')} />}
+    />
+  )
 
   return (
     <Screen padded={false}>
       <View style={styles.pinnedHeader}>
         <LargeTitle
           headingRef={read.headingRef}
-          title="Invoices"
+          title={t('tabs.Invoices')}
           right={
-            <Pressable
-              ref={searchButton}
-              accessibilityRole="button"
-              accessibilityLabel={searchOpen ? 'Close search' : 'Search invoices'}
-              onPress={toggleSearch}
-              style={({ pressed }) => [styles.searchButton, pressed && styles.cardPressed]}
-            >
-              <Icon name={searchOpen ? 'close' : 'search'} />
-            </Pressable>
+            <View style={styles.row}>
+              {(role === 'owner' || role === 'manager') && !searchOpen ? (
+                <Button
+                  label={t('quotes.title')}
+                  size="sm"
+                  variant="text"
+                  onPress={() => navigation.navigate('Quote')}
+                />
+              ) : null}
+              <Pressable
+                ref={searchButton}
+                accessibilityRole="button"
+                accessibilityLabel={searchOpen ? t('jobs.closeSearch') : t('invoices.search')}
+                onPress={toggleSearch}
+                style={({ pressed }) => [styles.searchButton, pressed && styles.cardPressed]}
+              >
+                <Icon name={searchOpen ? 'close' : 'search'} />
+              </Pressable>
+            </View>
           }
         />
         {searchOpen ? (
           <SearchField
-            accessibilityLabel="Search invoices by customer, job, or number"
-            placeholder="Search customer, job, or INV number…"
+            accessibilityLabel={t('invoices.searchHint')}
+            placeholder={t('invoices.placeholder')}
             value={search}
             onChangeText={value => {
               setSearch(value)
@@ -452,32 +459,33 @@ export function InvoiceListScreen({ navigation }: any) {
         keyboardDismissMode="on-drag"
         refreshControl={
           read.data ? (
-            <RefreshControl refreshing={read.refreshing} onRefresh={read.onRefresh} tintColor={colors.accent} />
+            <RefreshControl
+              refreshing={read.refreshing}
+              onRefresh={read.onRefresh}
+              tintColor={colors.accent}
+            />
           ) : undefined
         }
         ListHeaderComponent={
           <View>
             {read.pending && !read.data ? (
-              <SkeletonStatStrip columns={2} borderless accessibilityLabel="Loading invoice totals" />
+              <SkeletonStatStrip columns={2} borderless accessibilityLabel={t('invoices.loadingTotals')} />
             ) : null}
-            <ReadStatus
-              label="invoices"
-              read={read}
-              saved={invoices.length > 0}
-              skeleton={<SkeletonList rows={5} accessibilityLabel="Loading invoices" />}
-            />
+            {hasData ? readStatus : null}
             {hasData && !searchOpen ? (
               <InvoiceOverview outstanding={formatAUD(totalToCollect)} paid={formatAUD(paidThisWeek)} />
             ) : null}
+            {__DEV__ && InvoiceDraftEntry && !searchOpen ? <InvoiceDraftEntry navigation={navigation} /> : null}
+            {!hasData ? readStatus : null}
           </View>
         }
         ListFooterComponent={
           !hasData || filteredInvoices.length || read.failed ? null : q || period.kind !== 'all' ? (
             <EmptyState
               icon="search"
-              title="No matching invoices"
-              message="Try another date or search term."
-              actionLabel="Clear all"
+              title={t('invoices.noMatching')}
+              message={t('invoices.trySearch')}
+              actionLabel={t('filters.clear')}
               onActionPress={clear}
             />
           ) : (
@@ -485,19 +493,19 @@ export function InvoiceListScreen({ navigation }: any) {
               icon="receipt"
               title={
                 tab === 'unpaid'
-                  ? 'No unpaid invoices'
+                  ? t('invoices.emptyUnpaid')
                   : tab === 'paid'
-                  ? 'No paid invoices yet'
-                  : 'No draft invoices'
+                  ? t('invoices.emptyPaid')
+                  : t('invoices.emptyDrafts')
               }
               message={
                 tab === 'unpaid'
-                  ? 'Everything you have sent has been paid.'
+                  ? t('invoices.paidAll')
                   : tab === 'paid'
-                  ? 'Paid invoices will appear here once customers settle up.'
-                  : 'Start an invoice from any completed job.'
+                  ? t('invoices.paidHelp')
+                  : t('invoices.draftHelp')
               }
-              actionLabel={tab === 'paid' ? undefined : 'View jobs'}
+              actionLabel={tab === 'paid' ? undefined : t('invoices.viewJobs')}
               onActionPress={tab === 'paid' ? undefined : () => navigation.navigate('Jobs')}
             />
           )
@@ -530,21 +538,21 @@ const useStyles = makeStyles(t => ({
     borderBottomWidth: 1,
     borderBottomColor: t.colors.hairline,
   },
-  listHeader: { gap: 8, paddingBottom: 8 },
-  notice: {
-    paddingVertical: t.space.sm,
-    paddingHorizontal: t.space.sm,
-    borderRadius: t.radius.control,
-  },
+  paidTotal: { alignItems: 'flex-end', justifyContent: 'space-between' },
+  overdueHeading: { paddingTop: t.space.m },
   listContent: {
     paddingHorizontal: t.size.screenPadding,
     paddingBottom: t.space.xxl,
   },
-  unpaidCard: { paddingVertical: t.space.sm, gap: t.space.s },
-  unpaidInfo: { minHeight: 48, justifyContent: 'center' },
-  deadline: { gap: t.space.xs },
-  deadlineLine: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
-  cardInner: { paddingTop: t.space.sm, gap: t.space.s, minHeight: 48 },
+  invoice: {
+    paddingTop: t.space.sm,
+    paddingBottom: t.space.s,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
+  },
+  details: { minHeight: 48, gap: t.space.xs, justifyContent: 'center' },
+  metadata: { gap: t.space.xs, paddingVertical: t.space.xs },
+  focus: { outlineWidth: 2, outlineColor: t.colors.accentText },
   cardPressed: { opacity: 0.72 },
   row: {
     flexDirection: 'row',
@@ -554,23 +562,12 @@ const useStyles = makeStyles(t => ({
     gap: t.space.s,
   },
   stacked: { gap: t.space.xs },
-  tierFooter: {
-    marginTop: t.space.s,
-    paddingVertical: t.space.xs,
+  stackedCollect: { alignSelf: 'flex-start' },
+  collect: {
     minHeight: 48,
-    borderTopWidth: 1,
-    borderTopColor: t.colors.hairline,
-  },
-  collectPill: {
-    justifyContent: 'center',
-    minWidth: 96,
+    minWidth: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 48,
-    paddingHorizontal: t.space.sm,
-    borderRadius: t.radius.control,
-    backgroundColor: t.colors.ctaTint,
   },
-  viewHint: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
 }))

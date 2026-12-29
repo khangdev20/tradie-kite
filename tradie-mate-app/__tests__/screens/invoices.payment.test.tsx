@@ -3,6 +3,9 @@ import { AccessibilityInfo, StyleSheet } from 'react-native'
 import ReactTestRenderer, { act, type ReactTestRenderer as Renderer } from 'react-test-renderer'
 import { ThemeProvider } from '@tradiemate/ui-native'
 import { PaymentScreen } from '../../src/screens/invoices/PaymentScreen'
+import api from '../../src/services/apiService'
+
+jest.mock('../../src/services/apiService', () => ({ __esModule: true, default: { post: jest.fn() } }))
 
 const mockQueue = jest.fn()
 const mockCollect = jest.fn()
@@ -72,6 +75,22 @@ it('announces pending confirmation and offers an accessible status check', async
   expect(mockReadStatus).toHaveBeenCalledWith('invoice-1', 'profile-1')
   expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith('Invoice paid')
   expect(button('Done')).toBeDefined()
+})
+
+it('shares a private QR and waits for Core before offering a receipt', async () => {
+  const url = 'https://example.test/invoice#' + 'q'.repeat(43)
+  ;(api.post as jest.Mock).mockResolvedValueOnce({ data: { url } })
+  mockReadStatus.mockResolvedValueOnce('SENT').mockResolvedValueOnce('PAID')
+  await mount()
+  await act(async () => { await button('Payment link or QR').props.onPress() })
+  expect(api.post).toHaveBeenCalledWith('/payments/invoice-link', { invoiceId: 'invoice-1' })
+  expect(button('Share invoice link')).toBeDefined()
+  expect(button('Record cash payment')).toBeUndefined()
+  await act(async () => button('Check payment status').props.onPress())
+  expect(button('Share receipt')).toBeUndefined()
+  await act(async () => button('Check payment status').props.onPress())
+  expect(button('Share receipt')).toBeDefined()
+  expect(button('Share invoice link')).toBeUndefined()
 })
 
 it('offers offline cash without claiming it was posted', async () => {

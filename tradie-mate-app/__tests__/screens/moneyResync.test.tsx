@@ -10,6 +10,7 @@ import api from '../../src/services/apiService'
 import { InvoiceListScreen } from '../../src/screens/invoices/InvoiceListScreen'
 import { InvoiceDetailScreen, invoiceStatusDisplay } from '../../src/screens/invoices/InvoiceDetailScreen'
 import { InvoiceShortcuts } from '../../src/screens/invoices/InvoiceShortcuts'
+import { RoofFrame } from '../../src/components/shared/RoofFrame'
 import { InvoiceScreen } from '../../src/screens/invoices/InvoiceScreen'
 import { AccountScreen } from '../../src/screens/profile/AccountScreen'
 import { DocumentsScreen } from '../../src/screens/documents/DocumentsScreen'
@@ -200,6 +201,15 @@ describe('Invoice detail', () => {
   const open = (over: Record<string, unknown> = {}) =>
     render(<InvoiceDetailScreen navigation={navigation} route={{ params: { invoice: invoice(over) } }} />)
 
+  it('retains the roof and repeats the same invoice total at large text sizes', async () => {
+    jest.mocked(useWindowDimensions).mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 1.6 })
+    const r = await open({ totalCents: 123456789 })
+    expect(r.root.findAllByType(RoofFrame)).toHaveLength(1)
+    for (const prefix of ['Total', 'Invoice total']) {
+      expect(r.root.findByProps({ accessibilityLabel: `${prefix}, $1,234,567.89` })).toBeDefined()
+    }
+  })
+
   it.each([
     ['DRAFT', 'Send invoice', ['Get signature', 'Mark as paid']],
     ['SENT', 'Collect payment', ['Get signature', 'Mark as paid']],
@@ -283,11 +293,11 @@ describe('Invoice detail', () => {
     await act(async () => {
       pressable(r, 'Get signature').props.onPress()
     })
-    expect(navigation.navigate).toHaveBeenCalledWith('Signature', { invoiceId: 'i1', amountCents: 28600 })
+    expect(navigation.navigate).toHaveBeenCalledWith('Signature', { invoiceId: 'i1', amountCents: 28600, gstCents: 2600 })
     await act(async () => {
       pressable(r, 'Collect payment').props.onPress()
     })
-    expect(navigation.navigate).toHaveBeenCalledWith('Payment', { invoiceId: 'i1', amountCents: 28600 })
+    expect(navigation.navigate).toHaveBeenCalledWith('Payment', { invoiceId: 'i1', amountCents: 28600, gstCents: 2600 })
     expect(pressable(r, 'View PDF')).toBeDefined()
     expect(pressable(r, 'Mark INV-0042 as paid')).toBeDefined()
   })
@@ -314,6 +324,7 @@ describe('Invoice detail', () => {
 
 describe('Invoice builder', () => {
   it('is titled Invoice, shows a total incl. GST and one Create invoice action', async () => {
+    serve({ '/invoices/settings': { gstRegistered: true, hasAbn: true } })
     const r = await render(<InvoiceScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
     expect(hasText(r, 'Invoice Builder')).toBe(false)
     expect(texts(r)).toContain('Invoice')

@@ -15,6 +15,7 @@ import {
   useHaptics,
 } from '@tradiemate/ui-native'
 import { MoneyTotal } from '../../components/shared/MoneyTotal'
+import { InvoiceLink, invoiceLink, shareInvoiceLink } from './InvoiceLink'
 import { formatAUD } from '../../utils/gst'
 import api from '../../services/apiService'
 import { useNetworkState } from '../../hooks/useNetworkState'
@@ -29,7 +30,7 @@ import {
 } from '../../services/stripeTerminal'
 
 type Props = {
-  route: { params: { invoiceId: string; amountCents: number } }
+  route: { params: { invoiceId: string; amountCents: number; gstCents?: number } }
   navigation: { goBack: () => void; popToTop: () => void }
 }
 type CollectCard = (invoiceId: string, onStatus: (status: string) => void) => Promise<'paid' | 'pending'>
@@ -66,10 +67,12 @@ function PaymentView({
   profileId,
   collectCard,
 }: Props & { profileId?: string; collectCard?: CollectCard }) {
-  const { invoiceId, amountCents } = route.params
-  const { isConnected } = useNetworkState()
+  const { amountCents, gstCents } = route.params
+  const { isConnected: online } = useNetworkState()
   const { hasEntitlement } = useEntitlements()
-  const { addToQueue } = useOfflineQueue()
+  const { addToQueue, resolveId } = useOfflineQueue()
+  const invoiceId = resolveId?.(route.params.invoiceId) ?? route.params.invoiceId
+  const isConnected = online && !invoiceId.startsWith('local-invoice-')
   const { triggerSuccess } = useHaptics()
   const styles = useStyles()
   const { width } = useWindowDimensions()
@@ -84,6 +87,7 @@ function PaymentView({
   }
   const [paidMethod, setPaidMethod] = useState<'card' | 'cash' | null>(null)
   const [message, setMessage] = useState('')
+  const [link, setLink] = useState<string>()
 
   const announce = (text: string) => {
     setMessage(text)
@@ -139,6 +143,60 @@ function PaymentView({
     }
   }
 
+  const openLink = async (issue = false) => {
+    if (!profileId || !isConnected || currentStep.current !== 'ready') return
+    setStep('working')
+    announce('Preparing invoice link')
+    try {
+      if (issue) await api.patch(`/invoices/${invoiceId}/send`, {}, { headers: { 'X-Expected-Profile-Id': profileId } })
+      const url = await invoiceLink(invoiceId)
+      setLink(url)
+      setMessage('')
+      AccessibilityInfo.announceForAccessibility('Invoice QR code ready. You can also share the link.')
+    } catch (error) {
+      if (!issue && (error as { code?: string })?.code === 'INVOICE_NOT_ISSUED') {
+        setMessage('')
+        Alert.alert('Issue this invoice?', 'This will finalise the draft and create a private link for your customer.', [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Issue invoice', onPress: () => openLink(true) },
+        ])
+      } else {
+        announce('Couldn’t prepare the invoice link. Check the invoice and try again.')
+      }
+    } finally {
+      setStep('ready')
+    }
+  }
+
+  const closeCheckout = async () => {
+    if (!profileId || !isConnected || currentStep.current !== 'ready') return
+    setStep('working')
+    announce('Closing online checkout')
+    try {
+      await api.post('/payments/close-checkout', { invoiceId }, { headers: { 'X-Expected-Profile-Id': profileId } })
+      setLink(undefined)
+      setMessage('')
+    } catch {
+      announce('Couldn’t close checkout. Check payment status before collecting again.')
+    } finally {
+      setStep('ready')
+    }
+  }
+
+  const checkOnline = async () => {
+    if (!profileId || !isConnected || currentStep.current !== 'ready') return
+    setStep('working')
+    announce('Checking payment status')
+    const status = await readPaymentStatus(invoiceId, profileId).catch(() => undefined)
+    if (status === 'PAID') {
+      setLink(undefined)
+      showStatus('paid')
+    } else {
+      setStep('ready')
+      announce(status ? 'No payment confirmed yet. Check again before collecting.' : 'Couldn’t check this payment. Try again.')
+    }
+  }
+
   const checkPayment = async () => {
     if (!profileId || !isConnected || currentStep.current !== 'pending') return
     setStep('working')
@@ -163,7 +221,7 @@ function PaymentView({
     step === 'paid'
       ? paidMethod === 'cash'
         ? 'Paid in cash'
-        : 'Paid by card'
+        : paidMethod === 'card' ? 'Paid by card' : 'Payment confirmed'
       : step === 'cashQueued'
       ? 'Cash payment queued'
       : pending
@@ -186,7 +244,6 @@ function PaymentView({
       ? ''
       : reason || 'Accept a contactless card, phone or watch using this device.'
   const isError = (step === 'ready' && message) || (pending && message !== 'Payment confirmation pending' && message)
-  const gstIncludedCents = Math.round(amountCents / 11)
 
   return (
     <Screen
@@ -199,11 +256,11 @@ function PaymentView({
             size="sm"
             style={styles.action}
             wrapLabel
-            label={done ? 'Done' : working ? message : pending ? 'Check payment status' : 'Start Tap to Pay'}
-            icon={step === 'ready' ? 'contactless' : undefined}
-            disabled={pending ? !profileId || !isConnected : step === 'ready' && !!reason}
+            label={done ? 'Done' : working ? message : pending || link ? 'Check payment status' : 'Start Tap to Pay'}
+            icon={step === 'ready' && !link ? 'contactless' : undefined}
+            disabled={pending || !!link ? !profileId || !isConnected : step === 'ready' && !!reason}
             loading={working}
-            onPress={done ? navigation.popToTop : pending ? checkPayment : beginCard}
+            onPress={done ? navigation.popToTop : pending ? checkPayment : link ? checkOnline : beginCard}
           />
         </ScreenFooter>
       }
@@ -213,6 +270,13 @@ function PaymentView({
         amount={formatAUD(amountCents)}
       />
       <Card tone="surface" style={styles.methods}>
+        {link ? (
+          <InvoiceLink url={link} readOnly={working || !isConnected} onBack={() => Alert.alert(
+            'Switch payment method?',
+            'This closes any open Stripe checkout. Your customer can still reopen the invoice link.',
+            [{ text: 'Cancel', style: 'cancel' }, { text: 'Switch method', onPress: closeCheckout }],
+          )} />
+        ) : (
         <View
           style={styles.status}
           accessible
@@ -236,12 +300,17 @@ function PaymentView({
             ) : null}
           </View>
         </View>
+        )}
         {isError ? (
           <AppText tone="danger" variant="bodySm">
             {isError}
           </AppText>
         ) : null}
-        {step === 'ready' || pending ? (
+        {step === 'ready' && !link ? (
+          <Button label="Payment link or QR" icon="share" variant="secondary" size="sm" wrapLabel
+            style={styles.action} disabled={!profileId || !isConnected} onPress={() => openLink()} />
+        ) : null}
+        {(!link && step === 'ready') || pending ? (
           <Button
             label={pending ? 'Resume Tap to Pay' : 'Record cash payment'}
             size="sm"
@@ -257,14 +326,16 @@ function PaymentView({
         <View>
           <ListGroup>
             <ListRow title={paidMethod === 'cash' ? 'Cash received' : 'Amount paid'} value={formatAUD(amountCents)} />
-            <ListRow title="GST included" value={formatAUD(gstIncludedCents)} />
-            <ListRow
+            {gstCents != null ? <ListRow title="GST included" value={formatAUD(gstCents)} /> : null}
+            {paidMethod ? <ListRow
               title="Card fee"
               value={paidMethod === 'cash' ? '$0.00' : 'Charged by Stripe'}
               valueTone={paidMethod === 'cash' ? 'accent' : 'muted'}
-            />
+            /> : null}
             <ListRow title="Counted in" value="Earnings and tax report" divider={false} />
           </ListGroup>
+          <Button label="Share receipt" icon="share" variant="text" wrapLabel
+            disabled={!isConnected} onPress={() => shareInvoiceLink(invoiceId, true)} />
         </View>
       ) : null}
     </Screen>

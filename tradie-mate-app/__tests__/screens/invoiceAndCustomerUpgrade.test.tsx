@@ -1,9 +1,11 @@
 import React from 'react'
-import { Alert, Linking } from 'react-native'
+import { Alert, Linking, TextInput } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Banner, SearchField, SkeletonCard, SkeletonList, TextField, ThemeProvider } from '@tradiemate/ui-native'
+import { Banner, NavHeader, SearchField, SkeletonCard, SkeletonList, TextField, ThemeProvider } from '@tradiemate/ui-native'
+import { ActivityFilters } from '../../src/components/shared/ActivityFilters'
 import api from '../../src/services/apiService'
+import { TokenStorage } from '../../src/services/tokenStorage'
 import { InvoiceListScreen } from '../../src/screens/invoices/InvoiceListScreen'
 import { InvoiceDetailScreen } from '../../src/screens/invoices/InvoiceDetailScreen'
 import { InvoiceScreen } from '../../src/screens/invoices/InvoiceScreen'
@@ -23,8 +25,9 @@ let mockOnline = true
 jest.mock('../../src/hooks/useNetworkState', () => ({
   useNetworkState: () => ({ status: mockOnline ? 'online' : 'offline', isConnected: mockOnline }),
 }))
+const mockEnqueue = jest.fn()
 jest.mock('../../src/hooks/useOfflineQueue', () => ({
-  useOfflineQueue: () => ({ queue: [], addToQueue: jest.fn() }),
+  useOfflineQueue: () => ({ queue: [], addToQueue: mockEnqueue }),
 }))
 const mockAuthState = {
   tradieId: 't1',
@@ -105,7 +108,42 @@ afterEach(async () => {
 
 describe('ADR-0063: Invoice & Customer management upgrades', () => {
   describe('InvoiceListScreen', () => {
-    it('shows customer name as primary title, overdue danger banner, and filters via SearchField', async () => {
+    it('scopes past due amounts to the date filter and limits Collect to unpaid rows', async () => {
+      const navigation = { navigate: jest.fn(), addListener: jest.fn(() => jest.fn()) }
+      const base = { createdAt: '2026-12-01T12:00:00', totalCents: 12000, status: 'OVERDUE' }
+      const invoices = [
+        { ...base, id: '1', invoiceNumber: 'INV-1', dueAt: '2026-12-08T12:00:00' },
+        { ...base, id: '2', invoiceNumber: 'INV-2', dueAt: '2026-12-09T12:00:00' },
+        { ...base, id: '3', invoiceNumber: 'INV-3', status: 'PAID', paidAt: '2026-12-10T12:00:00' },
+        { ...base, id: '4', invoiceNumber: 'INV-4', status: 'DRAFT' },
+      ]
+      mockApi.get.mockResolvedValue({ success: true, data: { invoices } })
+      const r = await render(<InvoiceListScreen navigation={navigation} />)
+      const apply = async (value: string, day?: Date) => {
+        await act(async () => {
+          r.root.findByType(ActivityFilters).props.onApply({
+            values: [value],
+            period: day ? { kind: 'custom', from: day, to: day } : { kind: 'all' },
+          })
+        })
+      }
+      expect(hasText(r, '$240.00 past due')).toBe(true)
+      await apply('unpaid', new Date(2026, 11, 8))
+      expect(hasText(r, '$120.00 past due')).toBe(true)
+      expect(hasText(r, 'Totals include all invoices')).toBe(true)
+      expect(texts(r)).toContain('$240.00')
+      await apply('paid')
+      expect(hasText(r, 'Paid Thu, 10 Dec 2026')).toBe(true)
+      expect(texts(r)).not.toContain('Collect')
+      await apply('drafts')
+      expect(hasText(r, 'Created Tue, 1 Dec 2026')).toBe(true)
+      expect(texts(r)).toContain('Review')
+      expect(texts(r)).not.toContain('Collect')
+      await press(r, 'INV-4, $120.00, Draft, Created 1 Dec 2026')
+      expect(navigation.navigate).toHaveBeenCalledWith('InvoiceDetail', { invoice: invoices[3] })
+    })
+
+    it('shows customer name as primary title, overdue group total, and filters via SearchField', async () => {
       const navigation: any = {
         navigate: jest.fn(),
         goBack: jest.fn(),
@@ -157,13 +195,13 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       expect(hasText(r, 'Sarah Jenkins')).toBe(true)
       expect(hasText(r, 'Tap washer')).toBe(true)
 
-      const overdueBanner = r.root.findByType(Banner)
-      expect(overdueBanner.props.tone).toBe('danger')
-      expect(overdueBanner.props.title).toContain('1 overdue invoice')
-
-      expect(hasText(r, 'Overdue')).toBe(true)
+      expect(r.root.findAllByType(Banner)).toHaveLength(0)
+      expect(r.root.findByProps({ accessibilityRole: 'header', accessibilityLabel: '1 overdue invoice, $330.00 past due' })).toBeDefined()
+      expect(hasText(r, '2 invoices')).toBe(false)
       expect(texts(r).indexOf('Tom Reilly')).toBeLessThan(texts(r).indexOf('Sarah Jenkins'))
-      expect(hasText(r, 'Due 22 Dec 2026')).toBe(true)
+      expect(hasText(r, 'Due Tue, 22 Dec 2026')).toBe(true)
+      expect(hasText(r, 'Due 22 Dec 2026')).toBe(false)
+      expect(byLabel(r, 'Sarah Jenkins, Tap washer, INV-0011, $110.00, Awaiting payment, Due 22 Dec 2026')).toBeDefined()
       const collectPill = byLabel(r, 'Collect payment for INV-0010, Tom Reilly, $330.00')
       await act(async () => {
         collectPill.props.onPress()
@@ -172,6 +210,7 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       expect(navigation.navigate).toHaveBeenCalledWith('Payment', {
         invoiceId: 'inv-1',
         amountCents: 33000,
+        gstCents: 3000,
       })
 
       // Open search and filter
@@ -182,6 +221,7 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       })
       expect(hasText(r, 'Sarah Jenkins')).toBe(true)
       expect(hasText(r, 'Tom Reilly')).toBe(false)
+      expect(hasText(r, 'past due')).toBe(false)
       expect(hasText(r, 'Awaiting payment')).toBe(true)
       expect(hasText(r, 'INV-0011 · Due 22 Dec 2026')).toBe(true)
 
@@ -285,6 +325,119 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
   })
 
   describe('InvoiceScreen (builder)', () => {
+    const approved = {
+      id: 'q1', createdAt: '2026-12-28T01:00:00Z', totalCents: 11000, gstCents: 1000,
+      items: [
+        { description: 'Mixer installation', kind: 'labour', quantity: 1.5, unitPriceCents: 5000, lineTotalCents: 7500 },
+        { description: 'Valve', kind: 'material', quantity: 2, unitPriceCents: 1250, lineTotalCents: 2500 },
+      ],
+    }
+
+    beforeEach(() => {
+      mockApi.get.mockResolvedValue({ success: true, data: { gstRegistered: true, hasAbn: true } })
+    })
+
+    it('keeps accepted lines fixed and adds fractional work without changing the quoted price', async () => {
+      mockApi.get.mockResolvedValueOnce({ data: { gstRegistered: true, hasAbn: true, acceptedQuotes: [approved] } })
+      const navigation = { navigate: jest.fn(), goBack: jest.fn() }
+      const r = await render(<InvoiceScreen navigation={navigation} route={{ params: { jobId: 'job1' } }} />)
+      expect(mockApi.get).toHaveBeenCalledWith('/invoices/settings', {
+        params: { jobId: 'job1' }, headers: { 'X-Expected-Profile-Id': 'p1' },
+      })
+      expect(hasText(r, 'Accepted quote')).toBe(true)
+      expect(hasText(r, '1.5 × $50.00')).toBe(true)
+      expect(hasText(r, 'Create invoice · $110.00')).toBe(true)
+      expect(r.root.findAllByProps({ accessibilityLabel: 'Remove Valve' })).toHaveLength(0)
+      await press(r, 'Add Labour 1hr, $95')
+      const quantity = r.root.findByType(TextInput)
+      for (const value of ['', '0', '-1', '1.0001', '1,2.3']) {
+        await act(async () => quantity.props.onChangeText(value))
+        expect(byLabel(r, 'Create invoice').props.disabled).toBe(true)
+      }
+      await act(async () => quantity.props.onChangeText('0,5'))
+      expect(hasText(r, 'Create invoice · $162.25')).toBe(true)
+      await press(r, 'Increase quantity for Labour 1hr')
+      await press(r, 'Decrease quantity for Labour 1hr')
+      mockApi.post.mockResolvedValueOnce({ success: true, data: { id: 'i1', totalCents: 16225, gstCents: 1475 } })
+      await press(r, 'Create invoice')
+      expect(mockApi.post.mock.calls[0][1]).toEqual({
+        jobId: 'job1', expectedGstRegistered: true, quoteId: 'q1',
+        items: [
+          { description: 'Mixer installation', quantity: 1.5, unitPriceCents: 5000 },
+          { description: 'Valve', quantity: 2, unitPriceCents: 1250 },
+          { description: 'Labour 1hr', quantity: 0.5, unitPriceCents: 9500 },
+        ],
+      })
+      expect(navigation.navigate).toHaveBeenCalledWith('Signature', {
+        invoiceId: 'i1', amountCents: 16225, gstCents: 1475,
+        items: [
+          { description: 'Mixer installation', quantity: 1.5, amountCents: 7500 },
+          { description: 'Valve', quantity: 2, amountCents: 2500 },
+          { description: 'Labour 1hr', quantity: 0.5, amountCents: 4750 },
+        ],
+      })
+    })
+
+    it('does not send a different amount to the signature pad', async () => {
+      mockApi.get.mockResolvedValueOnce({ data: { gstRegistered: true, hasAbn: true, acceptedQuotes: [approved] } })
+      mockApi.post.mockResolvedValueOnce({ success: true, data: { id: 'i1', totalCents: 11001, gstCents: 1000 } })
+      const navigation = { navigate: jest.fn() }
+      const alert = jest.spyOn(Alert, 'alert')
+      const r = await render(<InvoiceScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
+      await press(r, 'Create invoice')
+      expect(alert).toHaveBeenCalledWith('Check invoice total', expect.any(String))
+      expect(navigation.navigate).not.toHaveBeenCalled()
+      alert.mockRestore()
+    })
+
+    it('requires a single choice for multiple approvals and calls out changed tax before issue', async () => {
+      mockApi.get.mockResolvedValueOnce({ data: {
+        gstRegistered: false, hasAbn: true, acceptedQuotes: [approved, { ...approved, id: 'q2' }],
+      } })
+      const r = await render(<InvoiceScreen navigation={{}} route={{ params: { jobId: 'job2' } }} />)
+      expect(hasText(r, 'Choose an accepted quote')).toBe(true)
+      expect(byLabel(r, 'Create invoice').props.disabled).toBe(true)
+      const options = r.root.findAll(n => n.props.accessibilityRole === 'radio' && !!n.props.onPress && typeof n.type !== 'string')
+      await act(async () => options[options.length - 1].props.onPress())
+      expect(hasText(r, 'GST has changed')).toBe(true)
+      expect(hasText(r, 'Create invoice · $100.00')).toBe(true)
+      await press(r, 'Create invoice')
+      expect(mockApi.post.mock.calls[0][1].quoteId).toBe('q2')
+      expect(mockApi.post.mock.calls[0][1].items).toHaveLength(2)
+    })
+
+    it('keeps GST at zero for a non-registered business and reuses the request key after a lost response', async () => {
+      mockApi.get.mockResolvedValueOnce({ success: true, data: { gstRegistered: false, hasAbn: true } })
+      const navigation = { navigate: jest.fn(), goBack: jest.fn() }
+      const r = await render(<InvoiceScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
+      await press(r, 'Add Labour 1hr, $95')
+      expect(hasText(r, 'Create invoice · $95.00')).toBe(true)
+      expect(hasText(r, 'No GST')).toBe(true)
+      expect(hasText(r, 'GST (10%)')).toBe(false)
+      mockApi.post.mockRejectedValueOnce(new Error('Lost response'))
+        .mockResolvedValueOnce({ success: true, data: { id: 'inv-5', totalCents: 9500, gstCents: 0 } })
+      await press(r, 'Create invoice')
+      await press(r, 'Create invoice')
+      expect(mockApi.post.mock.calls[0][1].expectedGstRegistered).toBe(false)
+      expect(mockApi.post.mock.calls[0][2]).toEqual(mockApi.post.mock.calls[1][2])
+      expect(navigation.navigate).toHaveBeenCalledWith('Signature', {
+        invoiceId: 'inv-5', amountCents: 9500, gstCents: 0,
+        items: [{ description: 'Labour 1hr', quantity: 1, amountCents: 9500 }],
+      })
+    })
+
+    it('requires the business ABN and retries without dropping line items', async () => {
+      mockApi.get.mockResolvedValueOnce({ success: true, data: { gstRegistered: false, hasAbn: false } })
+      const navigation = { navigate: jest.fn(), goBack: jest.fn() }
+      const r = await render(<InvoiceScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
+      await press(r, 'Add Labour 1hr, $95')
+      expect(hasText(r, 'Verify your business ABN before creating an invoice.')).toBe(true)
+      expect(byLabel(r, 'Create invoice').props.disabled).toBe(true)
+      expect(mockApi.post).not.toHaveBeenCalled()
+      await press(r, 'Try again')
+      expect(hasText(r, 'Create invoice · $104.50')).toBe(true)
+    })
+
     it('shows empty guidance card, validates custom items inline, and updates CTA with running total', async () => {
       const navigation: any = { navigate: jest.fn(), goBack: jest.fn() }
       const r = await render(<InvoiceScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
@@ -317,18 +470,40 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       expect(hasText(r, '$255.00')).toBe(true)
       expect(hasText(r, '$25.50')).toBe(true)
       expect(hasText(r, 'Create invoice · $280.50')).toBe(true)
-      mockApi.post.mockResolvedValue({ success: true, data: { id: 'inv-4', totalCents: 28050 } })
+      mockApi.post.mockResolvedValue({ success: true, data: { id: 'inv-4', totalCents: 28050, gstCents: 2550 } })
       const create = byLabel(r, 'Create invoice').props.onPress
       await act(async () => { await Promise.all([create(), create()]) })
       expect(mockApi.post).toHaveBeenCalledTimes(1)
       expect(mockApi.post).toHaveBeenCalledWith('/invoices', {
         jobId: 'j1',
+        expectedGstRegistered: true,
         items: [
           { description: 'Labour 1hr', quantity: 2, unitPriceCents: 9500 },
           { description: 'Call-out Fee', quantity: 1, unitPriceCents: 6500 },
         ],
-      }, { headers: { 'Idempotency-Key': 'invoice:j1' } })
-      expect(navigation.navigate).toHaveBeenCalledWith('Signature', { invoiceId: 'inv-4', amountCents: 28050 })
+      }, { headers: { 'Idempotency-Key': expect.stringMatching(/^invoice:j1:.+/), 'X-Expected-Profile-Id': 'p1' } })
+      expect(navigation.navigate).toHaveBeenCalledWith('Signature', {
+        invoiceId: 'inv-4', amountCents: 28050, gstCents: 2550,
+        items: [
+          { description: 'Labour 1hr', quantity: 2, amountCents: 19000 },
+          { description: 'Call-out Fee', quantity: 1, amountCents: 6500 },
+        ],
+      })
+    })
+
+    it.each(['15.50.2', '12abc', '1.999'])('keeps an invalid unit price %s editable instead of adding a partial amount', async (value) => {
+      const navigation = { navigate: jest.fn(), goBack: jest.fn() }
+      const r = await render(<InvoiceScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
+      await press(r, 'Add item')
+      const [desc, price] = r.root.findAllByType(TextField)
+      await act(async () => {
+        desc.props.onChangeText('Pipe fitting')
+        price.props.onChangeText(value)
+      })
+      await press(r, 'Add')
+      expect(hasText(r, 'Use a price like 15.50')).toBe(true)
+      expect(r.root.findAllByType(TextField).map(field => field.props.value)).toEqual(['Pipe fitting', value])
+      expect(mockApi.post).not.toHaveBeenCalled()
     })
 
     it('adds a custom line priced in cents and keeps the draft after a failed create', async () => {
@@ -365,7 +540,47 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       expect(hasText(r, 'Create invoice · $192.50')).toBe(true)
     })
 
-    it('retains the items and blocks submission when offline', async () => {
+    it('restores a quote offline only for the matching job, role and business', async () => {
+      const navigation = { navigate: jest.fn(), goBack: jest.fn() }
+      const open = (jobId: string) => render(<InvoiceScreen navigation={navigation} route={{ params: { jobId } }} />)
+      const original = mockAuthState.profileContext.activeProfile
+      const switchTo = (id: string, role: 'owner' | 'tradie') => {
+        const profile = { ...original, id, role, orgId: `org-${id}` }
+        mockAuthState.profileContext.activeProfile = profile
+        TokenStorage.setProfileContext({
+          account: { id: 't1', firstName: 'Dave', lastName: 'Test' }, profiles: [profile], activeProfile: profile,
+        })
+      }
+      TokenStorage.activateSession({ tradieId: 't1', token: 'test-token' })
+      try {
+        switchTo('p1', 'owner')
+        mockApi.get.mockResolvedValueOnce({ data: { gstRegistered: true, hasAbn: true, acceptedQuotes: [approved] } })
+        await open('job1')
+        mockOnline = false
+        const r = await open('job1')
+        expect(hasText(r, 'Create invoice · $110.00')).toBe(true)
+        mockEnqueue.mockReturnValueOnce(true)
+        await press(r, 'Create invoice')
+        expect(mockEnqueue).toHaveBeenCalledWith('CREATE_INVOICE', expect.objectContaining({
+          jobId: 'job1', quoteId: 'q1', items: [expect.objectContaining({ quantity: 1.5 }), expect.anything()],
+        }))
+        expect(navigation.navigate).toHaveBeenCalledWith('Signature', expect.objectContaining({ amountCents: 11000, gstCents: 1000 }))
+        const otherJob = await open('job2')
+        expect(hasText(otherJob, 'No saved quote')).toBe(true)
+        expect(hasText(otherJob, 'Mixer installation')).toBe(false)
+        switchTo('p1', 'tradie')
+        expect(hasText(await open('job1'), 'Mixer installation')).toBe(false)
+        switchTo('p2', 'owner')
+        expect(hasText(await open('job1'), 'Mixer installation')).toBe(false)
+        expect(mockApi.get).toHaveBeenCalledTimes(1)
+        expect(mockApi.post).not.toHaveBeenCalled()
+      } finally {
+        mockAuthState.profileContext.activeProfile = original
+        await TokenStorage.clearSession()
+      }
+    })
+
+    it('retains the items and blocks submission when offline without cached settings', async () => {
       mockOnline = false
       const navigation = { navigate: jest.fn(), goBack: jest.fn() }
       const r = await render(<InvoiceScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
@@ -375,7 +590,8 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       expect(alert).toHaveBeenCalledWith('No internet connection', expect.stringContaining('Nothing was saved'))
       alert.mockRestore()
       expect(mockApi.post).not.toHaveBeenCalled()
-      expect(hasText(r, 'Create invoice · $24.20')).toBe(true)
+      expect(hasText(r, 'Pipe fitting')).toBe(true)
+      expect(hasText(r, 'Connect to the internet to check your invoice total.')).toBe(true)
     })
   })
 
@@ -485,7 +701,15 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
                 totalCents: 22000,
                 jobId: 'j1',
                 createdAt: '2026-12-20T00:00:00.000Z',
-                dueAt: '2026-12-27T00:00:00.000Z',
+                dueAt: '2026-12-27T12:00:00',
+                paidAt: null,
+              },
+              {
+                id: 'inv-2',
+                invoiceNumber: 'INV-0009',
+                status: 'PAID',
+                totalCents: 44000,
+                createdAt: '2026-12-01T12:00:00',
                 paidAt: null,
               },
             ],
@@ -529,10 +753,9 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       })
 
       // Tapping an invoice navigates to Invoices -> InvoiceDetail
-      const invRow = r.root.find((n) => n.props.title === 'INV-0010' && typeof n.props.onPress === 'function')
-      await act(async () => {
-        invRow.props.onPress()
-      })
+      expect(hasText(r, 'Payment date unavailable')).toBe(true)
+      expect(hasText(r, 'Due 27 Dec 2026')).toBe(true)
+      await press(r, 'INV-0010, $220.00, Awaiting payment, Due 27 Dec 2026')
       expect(navigation.navigate).toHaveBeenCalledWith(
         'Invoices',
         expect.objectContaining({
@@ -545,10 +768,8 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       )
 
       // Tapping a job navigates to Jobs -> JobDetail
-      const jobRow = r.root.find((n) => n.props.title === 'Hot water service' && typeof n.props.onPress === 'function')
-      await act(async () => {
-        jobRow.props.onPress()
-      })
+      expect(texts(r).filter(text => text === 'Done')).toHaveLength(1)
+      await press(r, 'Hot water service, 20 Dec 2026, Done')
       expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
         screen: 'JobDetail',
         initial: false,
@@ -562,6 +783,12 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       mockApi.get.mockResolvedValue({ data: { id: 'c1', name: 'Ava Lee', phone: '0412345678', jobs: [] } })
       const r = await render(<CustomerDetailScreen navigation={navigation} route={route} />, true)
       const name = () => r.root.findAllByType(TextField).find(f => f.props.label === 'Name (required)')!
+      expect(r.root.findByType(NavHeader).props.leading).toBe('back')
+      await press(r, 'Edit')
+      expect(r.root.findByType(NavHeader).props.leading).toBe('close')
+      await press(r, 'Cancel editing')
+      expect(navigation.goBack).not.toHaveBeenCalled()
+      expect(r.root.findByType(NavHeader).props.leading).toBe('back')
       await press(r, 'Edit')
       await act(async () => { name().props.onChangeText('') })
       await press(r, 'Save customer')

@@ -1,7 +1,7 @@
 import React from 'react'
 import { View, useWindowDimensions } from 'react-native'
 import { RoofFrame } from '../../components/shared/RoofFrame'
-import { AppText, BRAND_01A, Card, makeStyles, useTheme, type StatusTone } from '@tradiemate/ui-native'
+import { AppText, BRAND_01A, makeStyles, useTheme, type StatusTone } from '@tradiemate/ui-native'
 
 interface InvoiceTotalCardProps {
   number: string
@@ -23,13 +23,13 @@ export function InvoiceTotalCard({ number, total, status, syncsToXero }: Invoice
     positive: dark ? colors.positiveDot : colors.ctaTint,
     danger: colors.dangerDot,
   }[status.tone]
-  // Leave at least 104 pt for the illustration after the tabular amount and card padding.
   const available = width - 2 * size.screenPadding - 32
-  const showFrame = fontScale <= 1.2 && available - total.length * 22 * fontScale >= 104
-  const compactAmount = total.length * 22 * Math.min(fontScale, 1.3) > available
+  const amountWidth = total.length * 22 * Math.min(fontScale, 1.3)
+  const compactAmount = amountWidth > available
+  const stackFrame = available - amountWidth < 84
 
   return (
-    <Card style={styles.hero}>
+    <View style={styles.hero}>
       <View style={styles.heading}>
         <AppText style={styles.ink} variant="navTitle">
           {number}
@@ -41,7 +41,7 @@ export function InvoiceTotalCard({ number, total, status, syncsToXero }: Invoice
           </AppText>
         </View>
       </View>
-      <View style={styles.amountRow}>
+      <View style={stackFrame ? styles.stacked : styles.amountRow}>
         <View style={styles.shrink} accessible accessibilityLabel={`Total, ${total}`}>
           <AppText variant="bodySm" weight="500" style={styles.ink}>
             Total
@@ -50,14 +50,16 @@ export function InvoiceTotalCard({ number, total, status, syncsToXero }: Invoice
             {total}
           </AppText>
         </View>
-        {showFrame ? <RoofFrame ink={ink} /> : null}
+        <View style={stackFrame ? styles.smallFrame : styles.frame}>
+          <RoofFrame ink={ink} />
+        </View>
       </View>
       {syncsToXero ? (
         <AppText variant="label" style={styles.ink}>
           Syncs to Xero when paid
         </AppText>
       ) : null}
-    </Card>
+    </View>
   )
 }
 
@@ -79,5 +81,8 @@ const useStyles = makeStyles((t) => ({
   status: { flexDirection: 'row', alignItems: 'center', gap: t.space.s, maxWidth: '100%' },
   dot: { height: 8, width: 8, borderRadius: 4 },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
+  frame: { flex: 1, minWidth: 76 },
+  stacked: { gap: t.space.xs },
+  smallFrame: { alignSelf: 'flex-end', width: 88, height: 62 },
   shrink: { flexShrink: 1 },
 }))

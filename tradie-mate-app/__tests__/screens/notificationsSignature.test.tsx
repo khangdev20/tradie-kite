@@ -1,17 +1,18 @@
 import React from 'react'
-import { Alert } from 'react-native'
+import { Alert, FlatList } from 'react-native'
+import { format, isSameYear, startOfDay, subMinutes } from 'date-fns'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
 import { NotificationsScreen } from '../../src/screens/notifications/NotificationsScreen'
 import { SignatureScreen } from '../../src/screens/invoices/SignatureScreen'
-import { saveOfflineSignature } from '../../src/offline/repositories/invoiceRepository'
 
 type Renderer = ReactTestRenderer.ReactTestRenderer
 
 let mockConnected = true
+let mockProfile = { id: 'p1', orgId: 'org-1' }
 jest.mock('../../src/store/auth.store',()=>({
-  useAuthStore:(select:any)=>select({profileContext:{activeProfile:{id:'p1',orgId:'org-1'}}}),
+  useAuthStore:(select:any)=>select({profileContext:{activeProfile: mockProfile}}),
 }))
 const mockAddToQueue = jest.fn(() => true)
 
@@ -24,9 +25,6 @@ jest.mock('../../src/hooks/useNetworkState', () => ({
 }))
 jest.mock('../../src/hooks/useOfflineQueue', () => ({
   useOfflineQueue: () => ({ queue: [], addToQueue: mockAddToQueue }),
-}))
-jest.mock('../../src/offline/repositories/invoiceRepository', () => ({
-  saveOfflineSignature: jest.fn(() => Promise.resolve()),
 }))
 
 const mockApi = api as unknown as { get: jest.Mock; patch: jest.Mock }
@@ -63,6 +61,7 @@ const pressable = (r: Renderer, name: string) =>
 beforeEach(() => {
   jest.clearAllMocks()
   mockConnected = true
+  mockProfile = { id: 'p1', orgId: 'org-1' }
   mockAddToQueue.mockReturnValue(true)
 })
 
@@ -103,7 +102,7 @@ describe('NotificationsScreen (ADR-0051 Slice 3)', () => {
     expect(pressable(screen, 'Decline')).toBeUndefined()
   })
 
-  it('renders Inbox header, Today/Earlier sections, and marks items read in Light and Dark', async () => {
+  it('renders Inbox header, day headings, and marks items read in Light and Dark', async () => {
     mockApi.get.mockResolvedValue({
       success: true,
       data: {
@@ -132,7 +131,9 @@ describe('NotificationsScreen (ADR-0051 Slice 3)', () => {
     const r = await render(<NotificationsScreen navigation={navigation} />, 'light')
     expect(hasText(r, 'Notifications')).toBe(true)
     expect(hasText(r, 'Today')).toBe(true)
-    expect(hasText(r, 'Earlier')).toBe(true)
+    const earlier = new Date(threeDaysAgoIso)
+    expect(texts(r)).toContain(format(earlier, isSameYear(earlier, new Date()) ? 'EEE, d MMM' : 'EEE, d MMM yyyy'))
+    expect(texts(r)).not.toContain('Earlier')
     expect(hasText(r, 'New job assigned')).toBe(true)
     expect(hasText(r, 'New 5-star review')).toBe(true)
 
@@ -146,6 +147,103 @@ describe('NotificationsScreen (ADR-0051 Slice 3)', () => {
     const dark = await render(<NotificationsScreen navigation={navigation} />, 'dark')
     expect(hasText(dark, 'Notifications')).toBe(true)
     expect(hasText(dark, 'Today')).toBe(true)
+  })
+
+  it('groups by local day, preserves order within a day and updates the group count on read', async () => {
+    const today = startOfDay(new Date())
+    const yesterday = subMinutes(today, 1)
+    const item = (title: string, createdAt: string) => ({
+      id: title, title, createdAt, isRead: false, type: 'PAYMENT_RECEIVED', body: 'Payment',
+    })
+    mockApi.get.mockResolvedValueOnce({ data: { notifications: [
+      item('Missing', 'invalid'),
+      item('Old', new Date(2000, 0, 1, 12).toISOString()),
+      item('Late', yesterday.toISOString()),
+      item('First', today.toISOString()),
+      item('Second', today.toISOString()),
+    ] } })
+    mockApi.patch.mockResolvedValueOnce({ success: true })
+    const r = await render(<NotificationsScreen navigation={navigation} />)
+    const titles = ['First', 'Second', 'Late', 'Old', 'Missing']
+    const order = () => texts(r).filter(text => titles.includes(text))
+    expect(order()).toEqual(titles)
+    expect(texts(r)).toEqual(expect.arrayContaining([
+      'Today', '2 unread', '12:00 AM', 'Yesterday', '11:59 PM', 'Sat, 1 Jan 2000', 'Earlier',
+    ]))
+    expect(texts(r)).not.toContain('Unread')
+    const stamp = format(today, 'd MMM yyyy, h:mm a')
+    await act(async () => {
+      pressable(r, 'Unread. First. Payment. ' + stamp).props.onPress()
+    })
+    expect(order()).toEqual(titles)
+    expect(texts(r)).not.toContain('2 unread')
+    expect(r.root.findByProps({ accessibilityRole: 'header', accessibilityLabel: 'Today, 1 unread' })).toBeDefined()
+    expect(r.root.findByProps({ accessibilityRole: 'text', accessibilityLabel: 'Read. First. Payment. ' + stamp })).toBeDefined()
+  })
+
+  it('virtualizes messages within a single day and counts unread messages outside the window', async () => {
+    const notifications = Array.from({ length: 100 }, (_, i) => ({
+      id: 'id-' + i, title: 'Update ' + i, body: 'Paid', type: 'PAYMENT_RECEIVED', isRead: false, createdAt: nowIso,
+    }))
+    mockApi.get.mockResolvedValueOnce({ data: { notifications } })
+    mockApi.patch.mockResolvedValueOnce({ success: true })
+    const r = await render(<NotificationsScreen navigation={navigation} />)
+    const list = () => r.root.findByType(FlatList).props
+    const rows = list().data
+    expect(rows).toHaveLength(101)
+    expect(hasText(r, '100 unread')).toBe(true)
+    expect(hasText(r, 'Update 0')).toBe(true)
+    expect(hasText(r, 'Update 99')).toBe(false)
+    await act(async () => { list().onScroll({ nativeEvent: { contentOffset: { y: 60 } } }) })
+    expect(list().data).toBe(rows)
+    await act(async () => { await pressable(r, 'Mark all read').props.onPress() })
+    expect(list().data[100].isRead).toBe(true)
+    expect(pressable(r, 'Mark all read')).toBeUndefined()
+  })
+
+  it('keeps a pending request locked when its row unmounts and comes back', async () => {
+    const request = {
+      id: 'n1', title: 'Tap repair', body: 'Milton', type: 'JOB_ASSIGNED', isRead: false, createdAt: nowIso,
+      data: { kind: 'PUBLIC_REQUEST', orgId: 'org-1', jobId: 'j1', decision: 'PENDING' },
+    }
+    const notice = { data: { notifications: [request] } }
+    mockApi.get
+      .mockResolvedValueOnce(notice)
+      .mockResolvedValueOnce({ data: { notifications: [] } })
+      .mockResolvedValueOnce(notice)
+      .mockResolvedValueOnce({ data: { notifications: [{ ...request, data: { ...request.data, decision: 'ACCEPTED' } }] } })
+    let finish!: (value: unknown) => void
+    mockApi.patch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const r = await render(<NotificationsScreen navigation={navigation} />)
+    const refresh = () => act(async () => { r.root.findByType(FlatList).props.refreshControl.props.onRefresh() })
+    await act(async () => { pressable(r, 'Accept').props.onPress() })
+    await refresh()
+    expect(pressable(r, 'Accept')).toBeUndefined()
+    await refresh()
+    expect(pressable(r, 'Accept').props.loading).toBe(true)
+    expect(pressable(r, 'Decline').props.disabled).toBe(true)
+    await act(async () => { pressable(r, 'Decline').props.onPress() })
+    expect(mockApi.patch).toHaveBeenCalledTimes(1)
+    await act(async () => { finish({ data: { decision: 'ACCEPTED' } }) })
+    expect(hasText(r, 'Accepted')).toBe(true)
+  })
+
+  it('drops late results from the previous profile when the inbox switches business', async () => {
+    const notice = (title: string) => ({ data: { notifications: [{
+      id: 'n1', title, body: 'Paid', type: 'PAYMENT_RECEIVED', isRead: false, createdAt: nowIso,
+    }] } })
+    let finish!: (value: unknown) => void
+    mockApi.get
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      .mockResolvedValueOnce(notice('Current profile'))
+    const r = await render(<NotificationsScreen navigation={navigation} />)
+    mockProfile = { id: 'p2', orgId: 'org-2' }
+    await act(async () => {
+      r.update(<ThemeProvider scheme="light"><NotificationsScreen navigation={navigation} /></ThemeProvider>)
+    })
+    await act(async () => { finish(notice('Previous profile')) })
+    expect(hasText(r, 'Current profile')).toBe(true)
+    expect(hasText(r, 'Previous profile')).toBe(false)
   })
 
   it('marks a single unread notification read on press', async () => {
@@ -189,7 +287,7 @@ describe('NotificationsScreen (ADR-0051 Slice 3)', () => {
     expect(hasText(r, 'Switch to your personal profile')).toBe(true)
     expect(hasText(r, 'Private address')).toBe(false)
     for (const action of ['Accept', 'Decline', 'View details']) expect(pressable(r, action)).toBeUndefined()
-    expect(hasText(r, 'Unread')).toBe(true)
+    expect(hasText(r, '1 unread')).toBe(true)
   })
 
   it('keeps the unread label on failure and allows retrying a single update', async () => {
@@ -202,9 +300,9 @@ describe('NotificationsScreen (ADR-0051 Slice 3)', () => {
     await act(async () => { await Promise.all([mark(), mark()]) })
     expect(mockApi.patch).toHaveBeenCalledTimes(1)
     expect(hasText(r, 'Couldn’t mark as read')).toBe(true)
-    expect(hasText(r, 'Unread')).toBe(true)
+    expect(hasText(r, '1 unread')).toBe(true)
     await act(async () => { await mark() })
-    expect(hasText(r, 'Unread')).toBe(false)
+    expect(hasText(r, '1 unread')).toBe(false)
   })
 
   it('shows empty state and error banner gracefully', async () => {
@@ -259,10 +357,14 @@ describe('SignatureScreen (ADR-0051 Slice 3)', () => {
 
     const canvas = r.root.findAll((n) => typeof n.props.onOK === 'function' && typeof n.props.onEnd === 'function')[0]
     expect(canvas).toBeDefined()
+    const pad = () => r.root.findByProps({ accessibilityLabel: 'Signature pad' })
+    expect(pad().props.accessibilityValue.text).toBe('No signature yet')
+    expect(canvas.props.webviewProps.importantForAccessibility).toBe('no-hide-descendants')
 
     await act(async () => {
       canvas.props.onEnd()
     })
+    expect(pad().props.accessibilityValue.text).toBe('Signature added')
     await act(async () => {
       await canvas.props.onOK(validSig)
     })
@@ -288,7 +390,7 @@ describe('SignatureScreen (ADR-0051 Slice 3)', () => {
     await act(async () => {
       await canvasOff.props.onOK(validSig)
     })
-    expect(saveOfflineSignature).toHaveBeenCalledWith('inv-2', validSig)
+    expect(mockAddToQueue).toHaveBeenCalledTimes(1)
     expect(mockAddToQueue).toHaveBeenCalledWith(
       'SAVE_SIGNATURE',
       expect.objectContaining({ invoiceId: 'inv-2', signatureData: validSig }),
@@ -307,11 +409,11 @@ it('rejects blank signatures and keeps the drawing available for retry after an 
     const pad = r.root.findAll((n) => n.props.onOK && n.props.onEnd)[0]
     await act(async () => pad.props.onEnd())
     await act(async () => pad.props.onOK(''))
-    expect(saveOfflineSignature).not.toHaveBeenCalled()
-    ;(saveOfflineSignature as jest.Mock).mockRejectedValueOnce(new Error('Storage full'))
+    expect(mockAddToQueue).not.toHaveBeenCalled()
+    mockAddToQueue.mockImplementationOnce(() => { throw new Error('Storage full') })
     await act(async () => pad.props.onOK('ink'))
     expect(alert).toHaveBeenCalledWith('Save Failed', 'Storage full')
-    expect(mockAddToQueue).not.toHaveBeenCalled()
+    expect(mockAddToQueue).toHaveBeenCalledTimes(1)
     expect(navigation.navigate).not.toHaveBeenCalled()
     await act(async () => pad.props.onOK('ink'))
     expect(mockAddToQueue).toHaveBeenCalledWith('SAVE_SIGNATURE', expect.objectContaining({ invoiceId: 'inv-x' }))

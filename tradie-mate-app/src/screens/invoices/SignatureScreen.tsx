@@ -3,38 +3,31 @@ import { AccessibilityInfo, Alert, Pressable, ScrollView, View, useWindowDimensi
 import SignatureCanvas from 'react-native-signature-canvas'
 import { AppText, Button, NavHeader, Screen, ScreenFooter, makeStyles, useTheme } from '@tradiemate/ui-native'
 import api from '../../services/apiService'
+import { useAppTranslation } from '../../i18n'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
-import { saveOfflineSignature } from '../../offline/repositories/invoiceRepository'
-
-interface SignatureLineItem {
-  description: string
-  amountCents: number
-}
+import type { SignatureParams } from '../../app/navigation/types'
 
 function formatAud(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`
 }
 
 export function SignatureScreen({ route, navigation }: any) {
+  const { t } = useAppTranslation()
   const styles = useStyles()
   const { width, fontScale } = useWindowDimensions()
   const { colors } = useTheme()
   const {
-    invoiceId,
+    invoiceId: originalId,
     amountCents = 0,
+    gstCents,
     customerName,
     jobTitle,
     items,
-  } = (route?.params ?? {}) as {
-    invoiceId: string
-    amountCents?: number
-    customerName?: string
-    jobTitle?: string
-    items?: SignatureLineItem[]
-  }
+  } = (route?.params ?? {}) as SignatureParams
   const { isConnected } = useNetworkState()
-  const { addToQueue } = useOfflineQueue()
+  const { addToQueue, resolveId } = useOfflineQueue()
+  const invoiceId = resolveId?.(originalId) ?? originalId
 
   const canvasRef = useRef<any>(null)
   const saving = useRef(false)
@@ -70,8 +63,7 @@ export function SignatureScreen({ route, navigation }: any) {
     saving.current = true
     setLoading(true)
     try {
-      if (!isConnected) {
-        await saveOfflineSignature(invoiceId, signature)
+      if (!isConnected || invoiceId.startsWith('local-invoice-')) {
         if (!addToQueue('SAVE_SIGNATURE', payload)) {
           Alert.alert('Signature not queued', 'Open your organisation profile before saving a signature offline.')
           return
@@ -79,7 +71,7 @@ export function SignatureScreen({ route, navigation }: any) {
         Alert.alert('Offline Signature', 'Signature queued for sync. You can record cash offline.', [
           {
             text: 'OK',
-            onPress: () => navigation.navigate('Payment', { invoiceId, amountCents }),
+            onPress: () => navigation.navigate('Payment', { invoiceId, amountCents, gstCents }),
           },
         ])
         return
@@ -88,7 +80,7 @@ export function SignatureScreen({ route, navigation }: any) {
       const res = (await api.patch(`/invoices/${invoiceId}/signature`, payload)) as any
       if (!res?.success) throw new Error('Unable to update signature.')
       AccessibilityInfo.announceForAccessibility('Signature saved')
-      navigation.navigate('Payment', { invoiceId, amountCents })
+      navigation.navigate('Payment', { invoiceId, amountCents, gstCents })
     } catch (err: any) {
       Alert.alert('Save Failed', err?.message || 'Unable to update signature.')
     } finally {
@@ -152,13 +144,19 @@ export function SignatureScreen({ route, navigation }: any) {
               {items.map((item, idx) => (
                 <View key={`${item.description}-${idx}`} style={styles.lineRow}>
                   <AppText variant="label" tone="muted" style={styles.lineDesc}>
-                    {item.description}
+                    {item.quantity !== undefined ? `${item.quantity} × ` : ''}{item.description}
                   </AppText>
                   <AppText variant="label" tone="muted" tabular>
                     {formatAud(item.amountCents)}
                   </AppText>
                 </View>
               ))}
+              {gstCents !== undefined && (
+                <View style={styles.lineRow}>
+                  <AppText variant="label" tone="muted" style={styles.lineDesc}>GST</AppText>
+                  <AppText variant="label" tone="muted" tabular>{formatAud(gstCents)}</AppText>
+                </View>
+              )}
             </View>
           ) : null}
         </ScrollView>
@@ -179,7 +177,15 @@ export function SignatureScreen({ route, navigation }: any) {
             </AppText>
           </Pressable>
         </View>
-        <View style={styles.padCard} pointerEvents={loading ? 'none' : 'auto'}>
+        <View
+          style={styles.padCard}
+          pointerEvents={loading ? 'none' : 'auto'}
+          accessible
+          accessibilityLabel={t('signature.pad')}
+          accessibilityValue={{ text: t(hasSigned ? 'signature.signed' : 'signature.empty') }}
+          accessibilityHint={t('signature.hint')}
+          accessibilityState={{ disabled: loading }}
+        >
           <SignatureCanvas
             ref={canvasRef}
             onOK={handleOK}
@@ -188,6 +194,7 @@ export function SignatureScreen({ route, navigation }: any) {
               Alert.alert('Details Required', 'Please draw a signature first.')
             }}
             onEnd={handleEnd}
+            webviewProps={{ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' }}
             penColor={colors.ink}
             backgroundColor={colors.surface}
             descriptionText="Sign above the line"
@@ -195,7 +202,7 @@ export function SignatureScreen({ route, navigation }: any) {
             confirmText="Done"
             webStyle={webStyle}
           />
-          <View style={styles.baselineWrap} pointerEvents="none">
+          <View style={styles.baselineWrap} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <View style={styles.baseline} />
             <AppText variant="caption" tone="subtle">
               Sign above the line
