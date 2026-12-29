@@ -189,7 +189,7 @@ export function DeadlinesScreen({ navigation }: Props) {
           <AppText variant="caption" tone="muted">
             Sample dates and local entries only. Reminders are off.
           </AppText>
-          <View style={styles.list}>
+          <View>
             {deadlines.map((deadline, index) => (
               <View
                 key={index}
@@ -203,13 +203,11 @@ export function DeadlinesScreen({ navigation }: Props) {
                 accessibilityLiveRegion="polite"
                 style={[styles.row, index > 0 && styles.divider]}
               >
+                <AppText variant="navTitle">{deadline.title}</AppText>
                 <View style={styles.line}>
-                  <AppText variant="navTitle">{deadline.date}</AppText>
+                  <AppText variant="label" tone="muted">{deadline.date}</AppText>
                   <StatusText label={deadline.status} tone={deadline.soon ? 'warning' : 'neutral'} size="sm" />
                 </View>
-                <AppText variant="label" tone="muted">
-                  {deadline.title}
-                </AppText>
               </View>
             ))}
           </View>
@@ -235,7 +233,6 @@ const useStyles = makeStyles((t) => ({
   section: { gap: t.space.s },
   form: { backgroundColor: t.colors.surface, padding: t.space.m, borderRadius: t.radius.card, gap: t.space.sm },
   group: { backgroundColor: t.colors.surface, padding: t.space.m, borderRadius: t.radius.card, gap: t.space.xs },
-  list: { backgroundColor: t.colors.surface, paddingHorizontal: t.space.m, borderRadius: t.radius.card },
   row: { paddingVertical: t.space.sm, gap: t.space.xs },
   line: {
     flexDirection: 'row',

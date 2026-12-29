@@ -3,6 +3,7 @@ import { Alert, Share, RefreshControl } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { format, subDays } from 'date-fns'
 import { SkeletonCard, SkeletonList, ThemeProvider } from '@tradiemate/ui-native'
+import { ScheduleCard } from '../../src/components/jobs/ScheduleCard'
 import api from '../../src/services/apiService'
 import { CalendarScreen } from '../../src/screens/calendar/CalendarScreen'
 import { QuickJobScreen } from '../../src/screens/jobs/QuickJobScreen'
@@ -26,7 +27,7 @@ jest.mock('../../src/hooks/useNetworkState', () => ({
 }))
 jest.mock('../../src/services/analytics', () => ({ trackEvent: jest.fn() }))
 jest.mock('../../src/store/auth.store', () => ({
-  useAuthStore: (select: (s: unknown) => unknown) =>
+  useAuthStore: (select: (s: unknown) => unknown = state => state) =>
     select({ profileContext: { activeProfile: { id: 'p1', orgId: 'o1', orgName: 'Dave Plumbing', role: 'owner' } } }),
 }))
 
@@ -87,6 +88,34 @@ afterEach(async () => {
 
 describe('ADR-0068: Batch 1 Daily Core screens upgrade', () => {
   describe('CalendarScreen', () => {
+    it('provides separate month buttons and keeps the screen reader month adjustment', async () => {
+      mockApi.get.mockResolvedValueOnce({ success: true, data: { jobs: [] } })
+      const r = await render(<CalendarScreen navigation={navigation} />)
+      const month = () => r.root.findByProps({ accessibilityRole: 'adjustable' })
+      const current = format(new Date(), 'MMMM yyyy')
+      expect(month().props.accessibilityLabel).toBe(current)
+      await press(r, 'Next month')
+      expect(month().props.accessibilityLabel).not.toBe(current)
+      await press(r, 'Previous month')
+      expect(month().props.accessibilityLabel).toBe(current)
+      await act(async () => { month().props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } }) })
+      expect(month().props.accessibilityLabel).not.toBe(current)
+      await act(async () => { month().props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }) })
+      expect(month().props.accessibilityLabel).toBe(current)
+    })
+
+    it('reads the next page before deciding whether today has any jobs', async () => {
+      const now = new Date().toISOString()
+      const row = { id: 'second', title: 'Late page appointment', status: 'UPCOMING', scheduledAt: now }
+      mockApi.get
+        .mockResolvedValueOnce({ success: true, data: { jobs: [{ ...row, id: 'first', scheduledAt: null }], meta: { nextCursor: 'page-2' } } })
+        .mockResolvedValueOnce({ success: true, data: { jobs: [row], meta: { nextCursor: null } } })
+      const r = await render(<CalendarScreen navigation={navigation} />)
+      expect(mockApi.get).toHaveBeenCalledWith('/jobs', { params: { limit: 100, cursor: 'page-2' } })
+      expect(hasText(r, row.title)).toBe(true)
+      expect(hasText(r, 'No jobs scheduled')).toBe(false)
+    })
+
     it('keeps the loaded schedule on refresh failure and rejects malformed dates', async () => {
       const job = { id: 'j1', title: 'Existing appointment', status: 'UPCOMING', scheduledAt: new Date().toISOString() }
       mockApi.get.mockResolvedValueOnce({ success: true, data: { jobs: [job] } })
@@ -108,7 +137,7 @@ describe('ADR-0068: Batch 1 Daily Core screens upgrade', () => {
       expect(hasText(r, 'No jobs scheduled')).toBe(true)
     })
 
-    it('shows card skeletons while loading, honest EmptyState on error, and unified sorted Job Cards when loaded', async () => {
+    it('shows card skeletons while loading, honest EmptyState on error, and sorted agenda rows when loaded', async () => {
       mockApi.get.mockReturnValue(new Promise(() => {}))
       const loadingView = await render(<CalendarScreen navigation={navigation} />)
       expect(loadingView.root.findAllByType(SkeletonCard).length).toBeGreaterThan(0)
@@ -122,7 +151,7 @@ describe('ADR-0068: Batch 1 Daily Core screens upgrade', () => {
       expect(hasText(errorView, 'Couldn’t load schedule')).toBe(true)
       alertSpy.mockRestore()
 
-      // Populated today jobs sorted chronologically with unified card info
+      // Calendar and Jobs share the same agenda layout.
       const morning = new Date()
       morning.setHours(9, 0, 0, 0)
       const afternoon = new Date()
@@ -156,6 +185,14 @@ describe('ADR-0068: Batch 1 Daily Core screens upgrade', () => {
       for (const scheme of ['light', 'dark'] as const) {
         const r = await render(<CalendarScreen navigation={navigation} />, scheme)
         const all = texts(r)
+        const rows = r.root.findAllByType(ScheduleCard)
+        expect(rows.map(row => row.props.job.id)).toEqual(['j-early', 'j-late'])
+        expect(rows.every(row => row.props.agenda && !row.props.children)).toBe(true)
+        expect(all).toContain('45 min')
+        await press(r, 'Afternoon pipe check, 2:30 PM, 45 min, Bardon · Tom Reilly, Confirmed')
+        expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
+          screen: 'JobDetail', initial: false, params: { jobId: 'j-late' },
+        })
         expect(all.indexOf('Morning tap fix')).toBeLessThan(all.indexOf('Afternoon pipe check'))
         expect(hasText(r, 'Paddington · Sarah Jenkins')).toBe(true)
         expect(hasText(r, 'On the way')).toBe(true)

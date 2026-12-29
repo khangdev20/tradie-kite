@@ -2,6 +2,7 @@ import React from 'react'
 import { Linking } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { ProgressSegments, ThemeProvider } from '@tradiemate/ui-native'
+import { ScheduleCard } from '../../src/components/jobs/ScheduleCard'
 import api from '../../src/services/apiService'
 import { DashboardScreen } from '../../src/screens/dashboard/DashboardScreen'
 
@@ -80,6 +81,28 @@ afterEach(async () => {
   live.length = 0
 })
 
+describe('Today header actions', () => {
+  it.each([
+    { isRead: true, label: 'Notifications' },
+    { isRead: false, label: 'Notifications, 1 unread' },
+  ])('opens sync, calendar and $label', async ({ isRead, label }) => {
+    mockApi.get.mockImplementation((url: string) => {
+      if (url === '/tradies/dashboard') {
+        return body({ jobs_today: 0, pending_invoices: 0, estimated_revenue_today_cents: 0, next_job: null })
+      }
+      if (url === '/notifications') return body({ notifications: [{ isRead: true }, { isRead }] })
+      return body({ jobs: [] })
+    })
+    const r = await render(<DashboardScreen navigation={navigation} />)
+    await press(r, 'Sync status: Online')
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Profile', { screen: 'SyncHealth', initial: false })
+    await press(r, 'Calendar')
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Calendar')
+    await press(r, label)
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Notifications')
+  })
+})
+
 describe('ADR-0067: Today Command Center upgrade', () => {
   it('shows Active job Command Card, Today progress bento, Message/Open job dock, and honest "More jobs today" label', async () => {
     const earlierToday = new Date()
@@ -124,11 +147,20 @@ describe('ADR-0067: Today Command Center upgrade', () => {
       const r = await render(<DashboardScreen navigation={navigation} />, scheme)
       expect(hasText(r, 'ACTIVE JOB')).toBe(true)
       expect(hasText(r, 'On the way')).toBe(true)
-      expect(hasText(r, '1 of 3 jobs done')).toBe(true)
+      expect(hasText(r, '1 of 3 done')).toBe(true)
       expect(r.root.findAllByType(ProgressSegments).length).toBe(1)
       expect(hasText(r, 'More jobs today')).toBe(true)
       expect(hasText(r, 'Confirmed')).toBe(true)
       expect(hasText(r, 'Fortitude Valley · Sarah Jenkins')).toBe(true)
+
+      const row = r.root.findByType(ScheduleCard)
+      expect(row.props.agenda).toBe(true)
+      expect(row.props.children).toBeUndefined()
+      expect(row.props.job.id).toBe('j-other')
+      await act(async () => { row.props.onPress() })
+      expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
+        screen: 'JobDetail', initial: false, params: { jobId: 'j-other' },
+      })
 
       await press(r, 'Message Sarah Jenkins')
       expect(openUrlSpy).toHaveBeenCalledWith('sms:0412000111')
@@ -266,9 +298,11 @@ describe('ADR-0086: In-progress job on Today', () => {
     }
   })
 
-  it('labels the day when the estimate crosses midnight', async () => {
+  it('separates the day from the clock but announces the full estimate across midnight', async () => {
     const r = await runningJob({ scheduledAt: slot(23) })
-    expect(hasText(r, 'Tomorrow 12:15 AM')).toBe(true)
+    expect(texts(r)).toEqual(expect.arrayContaining(['Tomorrow', '12:15 AM']))
+    const label = 'Active job Kitchen Mixer & Pipe Leak Repair, In progress, Estimated end Tomorrow 12:15 AM, 45 Brunswick St, Fortitude Valley QLD 4006, Sarah Jenkins'
+    expect(byLabel(r, label)).toBeDefined()
   })
 
   it.each([null, 0, -10])('shows the scheduled start when duration is %s', async (estimatedDurationMin) => {

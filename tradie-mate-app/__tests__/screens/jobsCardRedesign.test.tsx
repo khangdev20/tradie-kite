@@ -78,7 +78,21 @@ afterEach(async () => {
   live.length = 0
 })
 
-describe('ADR-0064: JobListScreen 3-tier flat Job Cards', () => {
+describe('ADR-0100: Jobs agenda', () => {
+  it('keeps unscheduled work accessible and opens its detail', async () => {
+    const job = { id: 'j-unscheduled', title: 'Inspect pump', status: 'UPCOMING', scheduledAt: null }
+    mockApi.get.mockResolvedValue({ success: true, data: { jobs: [job] } })
+    const r = await render(<JobListScreen navigation={navigation} />)
+    expect(texts(r)).toContain('Unscheduled')
+    const row = r.root.findAll(n =>
+      n.props.accessibilityRole === 'button' &&
+      typeof n.props.onPress === 'function' &&
+      n.props.accessibilityLabel?.includes('Inspect pump, Unscheduled'),
+    )[0]
+    await act(async () => { row.props.onPress() })
+    expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: job.id })
+  })
+
   it('highlights an active COMMUTING job with sibling Directions & Call actions alongside an upcoming Next job', async () => {
     const now = Date.now()
     const in80Min = new Date(now + 80 * 60 * 1000).toISOString()
@@ -120,7 +134,7 @@ describe('ADR-0064: JobListScreen 3-tier flat Job Cards', () => {
       expect(hasText(r, 'Install Bathroom Shower Head')).toBe(true)
       expect(hasText(r, 'Fortitude Valley · Sarah Jenkins')).toBe(true)
       expect(hasText(r, 'Brisbane City · Tom Reilly')).toBe(true)
-      expect(hasText(r, '· 45 min')).toBe(true)
+      expect(hasText(r, '45 min')).toBe(true)
       expect(hasText(r, 'On the way')).toBe(true)
 
       // Quick actions appear on the active job and invoke maps / tel links

@@ -1,7 +1,11 @@
 import api from './apiService'
-import type { LocalJobInput } from '../offline/repositories/jobRepository'
+import { allPages } from '../components/shared/activity'
+import { snapshotOwner } from '../offline/snapshots'
+import { getLocalJobs, saveLocalJobs, type LocalJobInput } from '../offline/repositories/jobRepository'
 
 export type ListedJob = LocalJobInput & {
+  source?: string | null
+  enquiryId?: string | null
   suburb?: string | null
   estimatedDurationMin?: number | null
   customerPhone?: string | null
@@ -19,9 +23,40 @@ export function validJob(job: ListedJob) {
   )
 }
 
-export async function readJobs(limit?: number): Promise<ListedJob[]> {
-  const response = (limit ? await api.get('/jobs', { params: { limit } }) : await api.get('/jobs')) as any
-  const jobs = response?.data?.jobs
-  if (response?.success !== true || !Array.isArray(jobs) || !jobs.every(validJob)) throw new Error('Invalid jobs')
+export async function savedJobs(): Promise<ListedJob[] | undefined> {
+  const rows = await getLocalJobs()
+  return rows.length && rows.every(validJob) ? rows : undefined
+}
+
+// Jobs and Calendar filter and sort locally. Never publish or cache half a
+// schedule if a later page fails or the user changes business during a read.
+async function fetchJobs(status?: 'COMPLETED'): Promise<ListedJob[]> {
+  const owner = snapshotOwner()
+  const jobs = await allPages<ListedJob>(async cursor => {
+    const response = await api.get<unknown, {
+      success: boolean
+      data: { jobs: ListedJob[]; meta?: { nextCursor?: string | null } }
+    }>('/jobs', { params: { limit: 100, ...(status && { status }), ...(cursor && { cursor }) } })
+    if (owner !== snapshotOwner()) throw new Error('Profile changed')
+    const rows = response?.data?.jobs
+    const next = response?.data?.meta?.nextCursor
+    if (response?.success !== true || !Array.isArray(rows) || !rows.every(validJob) ||
+        (next != null && (typeof next !== 'string' || !next))) throw new Error('Invalid jobs')
+    return { rows, next }
+  })
+  if (owner !== snapshotOwner()) throw new Error('Profile changed')
+  return jobs
+}
+
+// A filtered read must not overwrite the full offline schedule.
+export function readCompletedJobs() {
+  return fetchJobs('COMPLETED')
+}
+
+export async function readJobs(): Promise<ListedJob[]> {
+  const owner = snapshotOwner()
+  const jobs = await fetchJobs()
+  if (owner !== snapshotOwner()) throw new Error('Profile changed')
+  await saveLocalJobs(jobs).catch(() => console.warn('Could not save jobs locally'))
   return jobs
 }

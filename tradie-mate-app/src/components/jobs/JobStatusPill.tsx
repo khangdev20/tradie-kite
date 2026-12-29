@@ -1,3 +1,4 @@
+import { useAppTranslation } from '../../i18n'
 import React from 'react'
 import { View } from 'react-native'
 import { AppText, BRAND_01A, darkPalette, makeStyles, useTheme } from '@tradiemate/ui-native'
@@ -34,16 +35,19 @@ export function jobPillColors(status: string, scheme: 'light' | 'dark') {
   return { backgroundColor, color, dot: tone === 'working' ? darkPalette.positiveDot : color }
 }
 
-export function JobStatusPill({ status }: { status: string }) {
+export function JobStatusPill({ status, compact = false }: { status: string; compact?: boolean }) {
+  const { t } = useAppTranslation()
   const { scheme } = useTheme()
   const styles = useStyles()
-  const { label } = jobStatusDisplay(status)
+  const { label, emphasis } = jobStatusDisplay(status, t)
   if (!label) return null
   const { backgroundColor, color, dot } = jobPillColors(status, scheme)
+  const quiet = compact && emphasis === 'quiet'
+  const fill = quiet ? (scheme === 'dark' ? '#192630' : '#EDF4FB') : backgroundColor
   return (
-    <View style={[styles.pill, { backgroundColor }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[styles.pill, compact && styles.compact, { backgroundColor: fill }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={[styles.dot, { backgroundColor: dot }]} />
-      <AppText variant="caption" weight="600" style={[styles.label, { color }]}>{label}</AppText>
+      <AppText variant="caption" weight={quiet ? '500' : '600'} style={[styles.label, { color }]}>{label}</AppText>
     </View>
   )
 }
@@ -58,6 +62,7 @@ const useStyles = makeStyles(t => ({
     borderRadius: t.radius.pill,
     gap: 6,
   },
+  compact: { paddingHorizontal: t.space.s, paddingVertical: t.space.xxs, gap: t.space.xs },
   dot: { width: 6, height: 6, borderRadius: 3 },
   label: { flexShrink: 1 },
 }))

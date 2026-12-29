@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Pressable, RefreshControl, useWindowDimensions, View } from 'react-native'
+import { Alert, FlatList, Pressable, RefreshControl, useWindowDimensions, View } from 'react-native'
 import {
   AppText,
   Banner,
   Button,
   EmptyState,
-  StatusDot,
   NavHeader,
   Screen,
   SkeletonList,
@@ -15,9 +14,11 @@ import {
   useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
+import { format, isSameDay, isSameYear, startOfDay, subDays } from 'date-fns'
+import { formatClock } from '../../utils/when'
 import { useAuthStore } from '../../store/auth.store'
 import api from '../../services/apiService'
-import { RequestActions } from '../../components/jobs/RequestActions'
+import { RequestButtons, useRequestDecisions } from '../../components/jobs/RequestActions'
 
 interface Notification {
   id: string
@@ -45,7 +46,10 @@ function idFrom(data: Record<string, unknown> | undefined, ...keys: string[]): s
   return null
 }
 
-export function notificationTarget(item: { type: string; data?: Record<string, unknown> | null }): NotificationTarget {
+export function notificationTarget(item: {
+  type: string
+  data?: Record<string, unknown> | null
+}): NotificationTarget {
   const data = item.data ?? undefined
   if (DOCUMENT_TYPES.has(item.type)) return { kind: 'documents' }
   const jobId = idFrom(data, 'jobId', 'job_id')
@@ -68,12 +72,20 @@ function InlineAction({
   onPress: () => void
 }) {
   const styles = useStyles()
+  const [focused, setFocused] = useState(false)
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       onPress={onPress}
-      style={({ pressed }) => [styles.inlineAction, flush && styles.flush, pressed && styles.pressed]}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={({ pressed }) => [
+        styles.inlineAction,
+        flush && styles.flush,
+        focused && styles.focus,
+        pressed && styles.pressed,
+      ]}
     >
       <AppText variant="bodySm" weight="500" tone={tone}>
         {label}
@@ -82,25 +94,119 @@ function InlineAction({
   )
 }
 
-function isSameCalendarDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+type DayHeading = { id: string; day: number; unread: number }
+type InboxRow = DayHeading | Notification
+
+function groupByDay(notifications: Notification[]) {
+  const days = new Map<number, { heading: DayHeading; items: Notification[] }>()
+  let unreadCount = 0
+  for (const item of notifications) {
+    const date = new Date(item.createdAt)
+    // Keep missing timestamps together after all dated groups.
+    const day = item.createdAt && Number.isFinite(date.getTime()) ? startOfDay(date).getTime() : -Infinity
+    let group = days.get(day)
+    if (!group) {
+      group = { heading: { id: 'day-' + day, day, unread: 0 }, items: [] }
+      days.set(day, group)
+    }
+    group.items.push(item)
+    if (!item.isRead) {
+      group.heading.unread++
+      unreadCount++
+    }
+  }
+  // A busy day can span many screens. Virtualize individual messages, not whole days.
+  const rows = [...days.values()]
+    .sort((a, b) => b.heading.day - a.heading.day)
+    .flatMap<InboxRow>(({ heading, items }) => [heading, ...items])
+  return { rows, unreadCount }
 }
 
-function formatNotificationTime(dateStr: string, now: Date): string {
-  const date = new Date(dateStr)
-  if (Number.isNaN(date.getTime())) return ''
-  const diffMin = Math.floor((now.getTime() - date.getTime()) / 60000)
-  if (isSameCalendarDay(date, now)) {
-    if (diffMin < 1) return 'Just now'
-    if (diffMin < 60) return `${diffMin} min`
-    return date.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true })
-  }
-  const diffDays = Math.floor((now.getTime() - date.getTime()) / (24 * 60 * 60 * 1000))
-  if (diffDays < 7) {
-    return date.toLocaleDateString('en-AU', { weekday: 'short' })
-  }
-  return date.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })
+function dayLabel(day: number, now: Date) {
+  if (!Number.isFinite(day)) return 'Earlier'
+  if (isSameDay(day, now)) return 'Today'
+  if (isSameDay(day, subDays(now, 1))) return 'Yesterday'
+  return format(day, isSameYear(day, now) ? 'EEE, d MMM' : 'EEE, d MMM yyyy')
 }
+
+const NotificationRow = React.memo(function NotificationRow({
+  item, divider, narrow, lineHeight, openItem, renderActions,
+}: {
+  item: Notification
+  divider: boolean
+  narrow: boolean
+  lineHeight: number
+  openItem: (item: Notification) => void
+  renderActions: (item: Notification, context: string) => React.ReactNode
+}) {
+  const styles = useStyles()
+  const [focused, setFocused] = useState(false)
+  const date = new Date(item.createdAt)
+  const time = item.createdAt && Number.isFinite(date.getTime()) ? formatClock(date) : ''
+  const timestamp = time ? `${format(date, 'd MMM yyyy')}, ${time}` : ''
+  const spoken = [item.isRead ? 'Read' : 'Unread', item.title, item.body, timestamp]
+    .filter(Boolean)
+    .join('. ')
+  const actions = renderActions(
+    item,
+    [item.title, item.type === 'CALL_JOB_CREATED' ? item.body : timestamp].filter(Boolean).join(', '),
+  )
+  const interactive = !!actions || !item.isRead
+  const hint = actions
+    ? notificationTarget(item)?.kind === 'job'
+      ? 'Opens the job'
+      : 'Opens documents'
+    : 'Marks notification as read'
+  return (
+    <View style={[styles.row, divider && styles.divider]}>
+      <Pressable
+        accessible
+        focusable={interactive}
+        accessibilityRole={interactive ? 'button' : 'text'}
+        accessibilityLabel={spoken}
+        accessibilityHint={interactive ? hint : undefined}
+        onPress={interactive ? () => openItem(item) : undefined}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={({ pressed }) => [
+          styles.body,
+          interactive && focused && styles.focus,
+          interactive && pressed && styles.pressed,
+        ]}
+      >
+        <View
+          style={[styles.gutter, { height: lineHeight }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {!item.isRead ? <View style={styles.dot} /> : null}
+        </View>
+        <View style={styles.copy}>
+          <View style={narrow ? styles.stacked : styles.titleLine}>
+            <AppText
+              variant="body"
+              weight={item.isRead ? '500' : '600'}
+              style={!narrow && styles.title}
+            >
+              {item.title}
+            </AppText>
+            {time ? (
+              <AppText variant="caption" tone="muted" tabular style={!narrow && styles.time}>
+                {time}
+              </AppText>
+            ) : null}
+          </View>
+          {item.body ? (
+            <AppText variant="label" tone="muted">
+              {item.body}
+            </AppText>
+          ) : null}
+        </View>
+      </Pressable>
+      {actions && <View style={styles.actions}>{actions}</View>}
+    </View>
+  )
+})
 
 export function NotificationsScreen({ navigation }: any) {
   const profile = useAuthStore((s) => s.profileContext?.activeProfile)
@@ -115,7 +221,7 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
   const patching = useRef(new Set<string>())
   const [readError, setReadError] = useState(false)
   const styles = useStyles()
-  const { colors } = useTheme()
+  const { colors, type } = useTheme()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -176,7 +282,7 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
     setMarkingAll(true)
     try {
       await api.patch('/notifications/read-all')
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+      setNotifications((prev) => prev.map((n) => n.isRead ? n : { ...n, isRead: true }))
     } catch {
       setReadError(true)
     } finally {
@@ -231,7 +337,8 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
     [markRead],
   )
 
-  const renderActions = (item: Notification, context: string) => {
+  const { pending, respond } = useRequestDecisions(fetchNotifications)
+  const renderActions = useCallback((item: Notification, context: string) => {
     const target = notificationTarget(item)
     if (!target) return undefined
     if (target.kind === 'documents') {
@@ -256,7 +363,12 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
             onPress={() => openItem(item)}
           />
           {decision === 'PENDING' ? (
-            <RequestActions contextLabel={context} jobId={target.jobId} onRefresh={fetchNotifications} />
+            <RequestButtons
+              contextLabel={context}
+              jobId={target.jobId}
+              pending={pending.get(target.jobId)}
+              respond={respond}
+            />
           ) : decision === 'ACCEPTED' || decision === 'DECLINED' ? (
             <StatusText
               label={decision === 'ACCEPTED' ? 'Accepted' : 'Declined'}
@@ -293,29 +405,49 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
         />
       </>
     )
-  }
+  }, [acceptJob, accepted, accepting, openItem, pending, respond, styles])
 
   const onRefresh = useCallback(() => {
     setRefreshing(true)
     fetchNotifications()
   }, [fetchNotifications])
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length
-
-  const { todayItems, earlierItems } = useMemo(() => {
-    const now = new Date()
-    const today: Notification[] = []
-    const earlier: Notification[] = []
-    for (const item of notifications) {
-      const created = new Date(item.createdAt)
-      if (!Number.isNaN(created.getTime()) && isSameCalendarDay(created, now)) {
-        today.push(item)
-      } else {
-        earlier.push(item)
-      }
+  const { rows, unreadCount } = useMemo(() => groupByDay(notifications), [notifications])
+  const lineHeight = type.body.lineHeight * fontScale
+  const renderRow = useCallback(({ item, index }: { item: InboxRow; index: number }) => {
+    if ('day' in item) {
+      const { day, unread } = item
+      const label = dayLabel(day, new Date())
+      return (
+        <View
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={unread ? `${label}, ${unread} unread` : label}
+          style={[styles.heading, index > 0 && styles.nextDay]}
+        >
+          <AppText variant="label" tone="muted" weight="600">
+            {label}
+          </AppText>
+          {unread > 0 ? (
+            <AppText variant="caption" tone="accent" weight="600">
+              {unread} unread
+            </AppText>
+          ) : null}
+        </View>
+      )
     }
-    return { todayItems: today, earlierItems: earlier }
-  }, [notifications])
+
+    return (
+      <NotificationRow
+        item={item}
+        divider={index > 0 && !('day' in rows[index - 1])}
+        narrow={narrow}
+        lineHeight={lineHeight}
+        openItem={openItem}
+        renderActions={renderActions}
+      />
+    )
+  }, [rows, styles, narrow, lineHeight, openItem, renderActions])
 
   const header = (
     <NavHeader
@@ -323,7 +455,7 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
       divider="onScroll"
       scrolled={scrollHeader.scrolled}
       onLeadingPress={() => navigation.goBack()}
-      actionLabel={!narrow && unreadCount > 0 ? 'Mark all read' : undefined}
+      actionLabel={unreadCount > 0 ? 'Mark all read' : undefined}
       actionDisabled={markingAll}
       actionLoading={markingAll}
       onActionPress={markAllRead}
@@ -333,93 +465,18 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
   if (loading) {
     return (
       <Screen scroll={false} header={header}>
-        <SkeletonList rows={5} trailing={false} accessibilityLabel="Loading notifications" style={styles.skeleton} />
+        <SkeletonList
+          rows={5}
+          trailing={false}
+          accessibilityLabel="Loading notifications"
+          style={styles.skeleton}
+        />
       </Screen>
     )
   }
 
-  const now = new Date()
-
-  const renderSection = (label: string, items: Notification[]) => {
-    if (!items.length) return null
-    return (
-      <View style={styles.section}>
-        <AppText variant="headline" accessibilityRole="header">
-          {label}
-        </AppText>
-        <View style={styles.list}>
-          {items.map((item, index) => {
-            const time = formatNotificationTime(item.createdAt, now)
-            const spoken = [!item.isRead ? 'Unread' : null, item.title, item.body, time].filter(Boolean).join('. ')
-            const actions = renderActions(
-              item,
-              [item.title, item.type === 'CALL_JOB_CREATED' ? item.body : time].filter(Boolean).join(', '),
-            )
-            const interactive = !!actions || !item.isRead
-            const body = (
-              <>
-                <View style={styles.line}>
-                  {!item.isRead && (
-                    <View style={styles.line}>
-                      <StatusDot tone="positive" />
-                      <AppText variant="caption" tone="accent" weight="600">
-                        Unread
-                      </AppText>
-                    </View>
-                  )}
-                  <AppText variant="caption" tone="muted">
-                    {time}
-                  </AppText>
-                </View>
-                <AppText variant="navTitle" weight={item.isRead ? '500' : '600'}>
-                  {item.title}
-                </AppText>
-                <AppText variant="label" tone="muted">
-                  {item.body}
-                </AppText>
-              </>
-            )
-            return (
-              <View key={item.id} style={[styles.row, index > 0 && styles.divider]}>
-                {interactive ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={spoken}
-                    accessibilityHint={
-                      actions
-                        ? notificationTarget(item)?.kind === 'job'
-                          ? 'Opens the job'
-                          : 'Opens documents'
-                        : 'Marks notification as read'
-                    }
-                    onPress={() => openItem(item)}
-                    style={({ pressed }) => [styles.body, pressed && styles.pressed]}
-                  >
-                    {body}
-                  </Pressable>
-                ) : (
-                  <View accessible accessibilityLabel={spoken} style={styles.body}>
-                    {body}
-                  </View>
-                )}
-                {actions && <View style={styles.actions}>{actions}</View>}
-              </View>
-            )
-          })}
-        </View>
-      </View>
-    )
-  }
-
-  return (
-    <Screen
-      scroll
-      onScroll={scrollHeader.onScroll}
-      scrollEventThrottle={scrollHeader.scrollEventThrottle}
-      header={header}
-      contentStyle={[styles.content, width < 360 && styles.narrow]}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
-    >
+  const warnings = readError || error ? (
+    <View style={styles.warnings}>
       {readError && (
         <AppText accessibilityRole="alert" tone="danger">
           Couldn’t mark as read. Please try again.
@@ -433,23 +490,35 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
           onPress={refreshing ? undefined : onRefresh}
         />
       ) : null}
-      {narrow && unreadCount > 0 && (
-        <Button variant="text" wrapLabel label="Mark all read" loading={markingAll} onPress={markAllRead} />
-      )}
-      {!error && notifications.length === 0 ? (
-        <View style={styles.emptyWrap}>
-          <EmptyState
-            icon="bell"
-            title="You're all caught up"
-            message="Job updates, payments, and reminders show up here."
-          />
-        </View>
-      ) : (
-        <>
-          {renderSection('Today', todayItems)}
-          {renderSection('Earlier', earlierItems)}
-        </>
-      )}
+    </View>
+  ) : null
+
+  return (
+    <Screen header={header} padded={false}>
+      <FlatList
+        data={rows}
+        keyExtractor={item => item.id}
+        renderItem={renderRow}
+        windowSize={7}
+        contentContainerStyle={[styles.content, width < 360 && styles.narrow]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        onScroll={scrollHeader.onScroll}
+        scrollEventThrottle={scrollHeader.scrollEventThrottle}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
+        }
+        ListHeaderComponent={warnings}
+        ListEmptyComponent={!error ? (
+          <View style={styles.emptyWrap}>
+            <EmptyState
+              icon="bell"
+              title="You're all caught up"
+              message="Job updates, payments, and reminders show up here."
+            />
+          </View>
+        ) : null}
+      />
     </Screen>
   )
 }
@@ -458,24 +527,39 @@ const useStyles = makeStyles((t) => ({
   skeleton: {
     marginTop: t.space.m,
   },
-  content: { paddingVertical: t.space.m, gap: t.space.ml },
+  content: { paddingHorizontal: t.size.screenPadding, paddingVertical: t.space.m },
+  warnings: { gap: t.space.ml, paddingBottom: t.space.ml },
+  nextDay: { paddingTop: t.space.ml },
   narrow: { paddingHorizontal: t.space.m },
   emptyWrap: { paddingTop: t.space.xxl },
-  section: { gap: t.space.s },
-  list: { backgroundColor: t.colors.surface, borderRadius: t.radius.card, paddingHorizontal: t.space.m },
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: t.space.s,
+    paddingBottom: t.space.xs,
+  },
   row: { paddingVertical: t.space.sm },
-  line: {
+  body: { flexDirection: 'row', minHeight: 48 },
+  focus: { outlineWidth: 2, outlineColor: t.colors.text, outlineOffset: 2 },
+  gutter: { width: t.space.m, justifyContent: 'center' },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.accentText },
+  copy: { flex: 1, gap: t.space.xs },
+  titleLine: { flexDirection: 'row', gap: t.space.sm },
+  stacked: { gap: t.space.xs },
+  title: { flex: 1 },
+  time: { marginTop: 3 },
+  divider: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
+  actions: {
+    marginLeft: t.space.m,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: t.space.s,
   },
-  body: { minHeight: 48, gap: t.space.xs },
-  divider: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space.s, marginTop: t.space.xs },
   pressed: { opacity: 0.72 },
-  inlineAction: { minHeight: 48, justifyContent: 'center', paddingHorizontal: t.space.sm },
+  inlineAction: { minHeight: 48, minWidth: 48, justifyContent: 'center', paddingHorizontal: t.space.sm },
   flush: { paddingHorizontal: 0 },
   requestActions: { flex: 1, alignItems: 'flex-start' },
   accepted: { minHeight: 48, paddingHorizontal: t.space.sm },

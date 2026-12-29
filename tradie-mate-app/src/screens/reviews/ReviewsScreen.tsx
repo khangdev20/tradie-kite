@@ -1,4 +1,4 @@
-import { ActivityFilters, ActivityRow, GroupHeading } from '../../components/shared/ActivityFilters'
+import { ActivityFilters, GroupHeading } from '../../components/shared/ActivityFilters'
 import { dateLabel, grouped, matchesPeriod, type Heading, type Selection } from '../../components/shared/activity'
 import { format } from 'date-fns'
 import React, { useCallback, useEffect, useState } from 'react'
@@ -18,6 +18,7 @@ import {
   AppText,
   Button,
   EmptyState,
+  Icon,
   NavHeader,
   Screen,
   SkeletonCard,
@@ -300,62 +301,58 @@ export function ReviewsScreen({ navigation }: any) {
           'heading' in item ? (
             <GroupHeading item={item} />
           ) : (
-            <ActivityRow icon="star" compact={compact}>
-              <View style={styles.reviewRow}>
-                <View style={styles.reviewHeader}>
-                  <View style={styles.ratingLine}>
-                    <AppText variant="navTitle" tabular>
-                      {item.rating}/5
-                    </AppText>
-                    {item.jobType && (
-                      <AppText variant="label" tone="muted">
-                        {item.jobType}
-                      </AppText>
-                    )}
+            <View style={styles.reviewRow}>
+              <View style={styles.reviewHeader}>
+                <View style={styles.ratingLine}>
+                  <View accessible accessibilityLabel={`${item.rating} out of 5 stars`} style={styles.score}>
+                    <Icon name="star" size={16} color={colors.warnText} />
+                    <AppText variant="navTitle" tabular>{item.rating}/5</AppText>
                   </View>
-                  <AppText variant="caption" tone="muted">
-                    {Number.isFinite(Date.parse(item.createdAt)) ? format(new Date(item.createdAt), 'h:mm a') : ''}
-                  </AppText>
-                </View>
-                {item.title ? (
-                  <AppText variant="bodyStrong" style={styles.reviewTitle}>
-                    {item.title}
-                  </AppText>
-                ) : null}
-                {!!item.body && (
-                  <AppText variant="bodySm" style={styles.reviewBody}>
-                    {item.body.length > 140 && !expanded.includes(item.id)
-                      ? item.body.slice(0, 140) + '…'
-                      : item.body}
-                  </AppText>
-                )}
-                {item.body && item.body.length > 140 && (
-                  <Button
-                    variant="secondary"
-                    fullWidth={false}
-                    label={expanded.includes(item.id) ? 'Show less' : 'Show more'}
-                    onPress={() =>
-                      setExpanded(prev =>
-                        prev.includes(item.id) ? prev.filter(id => id !== item.id) : [...prev, item.id],
-                      )
-                    }
-                  />
-                )}
-                {item.replyBody ? (
-                  <View style={styles.replyBox}>
-                    <AppText variant="caption" weight="500" tone="accent">
-                      Your Reply
-                    </AppText>
+                  {!!item.jobType && (
                     <AppText variant="label" tone="muted">
-                      {item.replyBody}
+                      {item.jobType}
                     </AppText>
-                  </View>
-                ) : (
-                  <View style={styles.replyBtnWrap}>
+                  )}
+                </View>
+                <AppText variant="caption" tone="muted">
+                  {Number.isFinite(Date.parse(item.createdAt)) ? format(new Date(item.createdAt), 'h:mm a') : ''}
+                </AppText>
+              </View>
+              {item.title ? (
+                <AppText variant="bodyStrong" style={styles.reviewTitle}>
+                  {item.title}
+                </AppText>
+              ) : null}
+              {!!item.body && (
+                <AppText variant="bodySm" style={styles.reviewBody}>
+                  {item.body.length > 140 && !expanded.includes(item.id)
+                    ? item.body.slice(0, 140) + '…'
+                    : item.body}
+                </AppText>
+              )}
+              {(!item.replyBody || (!!item.body && item.body.length > 140)) && (
+                <View style={styles.reviewActions}>
+                  {!!item.body && item.body.length > 140 && (
+                    <Button
+                      variant="text"
+                      size="sm"
+                      style={styles.action}
+                      fullWidth={false}
+                      wrapLabel
+                      label={expanded.includes(item.id) ? 'Show less' : 'Show more'}
+                      onPress={() =>
+                        setExpanded(prev =>
+                          prev.includes(item.id) ? prev.filter(id => id !== item.id) : [...prev, item.id],
+                        )
+                      }
+                    />
+                  )}
+                  {!item.replyBody && (
                     <Button
                       label="Reply"
                       accessibilityLabel={'Reply to Review, ' + (item.title || dateLabel(item.createdAt))}
-                      variant="secondary"
+                      variant="text"
+                      wrapLabel
                       size="sm"
                       style={styles.action}
                       fullWidth={false}
@@ -364,10 +361,20 @@ export function ReviewsScreen({ navigation }: any) {
                         setReplyText('')
                       }}
                     />
-                  </View>
-                )}
-              </View>
-            </ActivityRow>
+                  )}
+                </View>
+              )}
+              {item.replyBody ? (
+                <View style={styles.replyBox}>
+                  <AppText variant="caption" weight="500" tone="accent">
+                    Your Reply
+                  </AppText>
+                  <AppText variant="label" tone="muted">
+                    {item.replyBody}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
           )
         }
       />
@@ -425,11 +432,13 @@ const useStyles = makeStyles(t => ({
     flexDirection: 'row',
     gap: 2,
   },
-  action: { minHeight: 48 },
+  action: { minWidth: 48, minHeight: 48 },
+  score: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
   stack: { flexDirection: 'column' },
   full: { flex: 0, width: '100%' },
   result: { paddingVertical: 10 },
   ratingLine: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -480,14 +489,15 @@ const useStyles = makeStyles(t => ({
   emptyWrap: {
     paddingTop: t.space.xl,
   },
-  list: {
-    marginTop: t.space.m,
-  },
   reviewRow: {
-    paddingVertical: t.space.m,
+    paddingTop: t.space.sm,
+    paddingBottom: t.space.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
     gap: t.space.xs,
   },
   reviewHeader: {
+    gap: t.space.s,
     flexWrap: 'wrap',
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -499,19 +509,13 @@ const useStyles = makeStyles(t => ({
   reviewBody: {
     marginTop: 2,
   },
-  jobType: {
-    marginTop: t.space.xs,
-  },
+  reviewActions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.m },
   replyBox: {
-    marginTop: t.space.s,
+    marginVertical: t.space.s,
     padding: t.space.sm,
     borderRadius: t.radius.control,
     backgroundColor: t.colors.fill,
     gap: 2,
-  },
-  replyBtnWrap: {
-    marginTop: t.space.s,
-    alignItems: 'flex-end',
   },
   modalOverlay: {
     flex: 1,

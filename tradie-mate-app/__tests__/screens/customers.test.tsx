@@ -84,7 +84,7 @@ describe('CustomersScreen (ADR-0051 Slice 1)', () => {
       expect(hasText(r, 'Sarah Jenkins')).toBe(true)
       expect(r.root.findAllByType(Pill)).toHaveLength(0)
       expect(hasText(r, 'Other sources')).toBe(true)
-      expect(hasText(r, 'Added manually')).toBe(true)
+      expect(hasText(r, 'Paddington · 2 jobs · Added manually')).toBe(true)
       expect(texts(r).indexOf('Sarah Jenkins')).toBeLessThan(texts(r).indexOf('Tom Reilly'))
     }
   })
@@ -112,6 +112,7 @@ describe('CustomersScreen (ADR-0051 Slice 1)', () => {
       await invite.props.onPress()
     })
 
+    expect(navigation.navigate).not.toHaveBeenCalled()
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('Hi Sarah') }))
     share.mockRestore()
   })

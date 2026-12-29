@@ -16,6 +16,7 @@ import { useIsFocused } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useQuery } from '@tanstack/react-query'
+import { saveSnapshot, snapshot, snapshotOwner } from '../../offline/snapshots'
 import type { ProfileStackParamList } from '../../app/navigation/types'
 import {
   AppText,
@@ -49,7 +50,8 @@ const otherSource = (customer: Customer) => customer.source !== 'MANUAL'
 const customerCount = (count: number) => `${count} ${count === 1 ? 'customer' : 'customers'}`
 
 async function fetchCustomers(search: string, filter: Filter, signal: AbortSignal) {
-  return allPages<Customer>(async cursor => {
+  const owner = snapshotOwner()
+  const rows = await allPages<Customer>(async cursor => {
     const response = await api.get<unknown, { data: { customers: Customer[]; meta?: { nextCursor?: string } } }>(
       '/customers',
       {
@@ -61,12 +63,14 @@ async function fetchCustomers(search: string, filter: Filter, signal: AbortSigna
         signal,
       },
     )
-    if (!Array.isArray(response.data?.customers)) throw new Error('Could not load customers')
+    if (owner !== snapshotOwner() || !Array.isArray(response.data?.customers)) throw new Error('Could not load customers')
     return {
       rows: response.data.customers,
       next: response.data.meta?.nextCursor,
     }
   })
+  if (filter === 'all' && !search) saveSnapshot(owner, 'customers', rows)
+  return rows
 }
 
 async function inviteCustomer(name: string) {
@@ -106,11 +110,21 @@ export function CustomersScreen({ navigation }: Props) {
   const allCustomers = useQuery({
     queryKey: [...listKey, '', 'all'],
     queryFn: ({ signal }) => fetchCustomers('', 'all', signal),
+    initialData: () => snapshot<Customer[]>('customers'),
+    initialDataUpdatedAt: 0,
+    networkMode: 'offlineFirst',
     staleTime: 30_000,
   })
   const filteredCustomers = useQuery({
     queryKey: [...listKey, searchTerm, filter],
     queryFn: ({ signal }) => fetchCustomers(searchTerm, filter, signal),
+    initialData: () => allCustomers.data?.filter(customer =>
+      (filter === 'all' || otherSource(customer) === (filter === 'on_app')) &&
+      (!searchTerm || [customer.name, customer.phone, customer.suburb].some(
+        field => field?.toLowerCase().includes(searchTerm.toLowerCase()),
+      ))),
+    initialDataUpdatedAt: 0,
+    networkMode: 'offlineFirst',
     enabled: isFiltered,
     staleTime: 30_000,
   })
@@ -233,7 +247,7 @@ export function CustomersScreen({ navigation }: Props) {
             results.refetch()
           }}
           ListHeaderComponent={
-            results.isError && results.data?.length ? (
+            (results.isError || results.isPaused) && results.data?.length ? (
               <Banner
                 tone="warning"
                 title="Showing saved customers. This list may be out of date."
@@ -250,61 +264,43 @@ export function CustomersScreen({ navigation }: Props) {
             const jobs = `${item.totalJobs} ${item.totalJobs === 1 ? 'job' : 'jobs'}`
             const spend = item.totalSpentCents > 0 ? formatAUD(item.totalSpentCents) : null
             const subtitle = [item.suburb, jobs].filter(Boolean).join(' · ')
-            const identity = [item.name, item.phone].filter(Boolean).join(', ')
+            const identity = [item.name, item.phone || item.email].filter(Boolean).join(', ')
+            const stackAmount = compact || (spend?.length ?? 0) > 11
             return (
               <View style={styles.customerRow}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={[identity, subtitle, spend, status].filter(Boolean).join(', ')}
                   accessibilityHint="Opens customer details"
-                  onPress={() =>
-                    navigation.navigate('CustomerDetail', {
-                      customerId: item.id,
-                    })
-                  }
+                  onPress={() => navigation.navigate('CustomerDetail', { customerId: item.id })}
                   style={({ pressed }) => [styles.customer, pressed && styles.pressed]}
                 >
-                  <View style={styles.contact}>
-                    <Avatar name={item.name} size={44} />
-                    <View style={styles.identity}>
-                      <AppText variant="navTitle">{item.name}</AppText>
-                      <AppText variant="label" tone="muted">
-                        {item.phone || item.email}
-                      </AppText>
-                    </View>
-                    {spend && !compact && (
-                      <AppText variant="bodyStrong" tabular>
-                        {spend}
-                      </AppText>
-                    )}
+                  <Avatar name={item.name} size={44} />
+                  <View style={styles.identity}>
+                    <AppText variant="navTitle">{item.name}</AppText>
+                    <AppText variant="label" tone="muted">{item.phone || item.email}</AppText>
+                    {spend && stackAmount && <AppText variant="bodyStrong" tabular>{spend}</AppText>}
                   </View>
-                  {spend && compact && (
-                    <AppText variant="bodyStrong" tabular>
-                      {spend}
-                    </AppText>
-                  )}
-                  <AppText variant="caption" tone="muted">
-                    {other ? subtitle + ' · ' + status : subtitle}
-                  </AppText>
+                  {spend && !stackAmount && <AppText variant="bodyStrong" tabular>{spend}</AppText>}
                 </Pressable>
-                {!other && (
-                  <View style={styles.inviteRow}>
-                    <AppText variant="caption" tone="muted">
-                      {status}
-                    </AppText>
+                <View style={styles.metadata}>
+                  <AppText variant="caption" tone="muted" style={styles.metaText} accessible={false}>
+                    {subtitle}{compact ? '\n' : ' · '}{status}
+                  </AppText>
+                  {!other && (
                     <Button
                       label="Invite"
                       accessibilityLabel={`Invite ${identity}`}
                       accessibilityHint="Opens the share sheet"
                       size="sm"
                       style={styles.invite}
-                      variant="secondary"
+                      variant="text"
                       fullWidth={false}
                       wrapLabel
                       onPress={() => inviteCustomer(item.name)}
                     />
-                  </View>
-                )}
+                  )}
+                </View>
               </View>
             )
           }}
@@ -319,18 +315,11 @@ const useStyles = makeStyles(t => ({
   narrow: { paddingHorizontal: t.space.m },
   controls: { gap: t.space.xs, paddingTop: t.space.s },
   list: { paddingTop: 8 },
-  customerRow: { borderBottomWidth: 1, borderColor: t.colors.hairline },
-  customer: { minHeight: 48, paddingVertical: 12, gap: 6 },
-  contact: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
+  customerRow: { paddingTop: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.hairline },
+  customer: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
   identity: { flex: 1, gap: 2 },
-  inviteRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: t.space.s,
-    paddingVertical: t.space.xs,
-  },
-  invite: { minHeight: 48, backgroundColor: t.colors.ctaTint },
+  metadata: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
+  metaText: { flex: 1, paddingTop: t.space.xs, paddingBottom: t.space.sm },
+  invite: { minHeight: 48, minWidth: 48, paddingBottom: t.space.s, alignSelf: 'center' },
   pressed: { opacity: 0.75 },
 }))

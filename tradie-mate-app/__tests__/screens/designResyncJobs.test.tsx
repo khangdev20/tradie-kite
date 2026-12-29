@@ -3,8 +3,9 @@ import React from 'react'
 import { Alert, Linking, RefreshControl, Share } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { format } from 'date-fns'
-import { SlideAction, StatStrip, ThemeProvider } from '@tradiemate/ui-native'
+import { ScreenFooter, SlideAction, ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
+import { getCurrentPosition } from '../../src/services/location'
 import { PaymentScreen } from '../../src/screens/invoices/PaymentScreen'
 import { SignatureScreen } from '../../src/screens/invoices/SignatureScreen'
 import { InvoiceScreen } from '../../src/screens/invoices/InvoiceScreen'
@@ -119,7 +120,6 @@ afterEach(async () => {
 describe('customer links after reopening a job', () => {
   it('does not queue or share a customer link while offline', async () => {
     mockOnline = false
-    mockApi.post.mockResolvedValueOnce({ success: true })
     serve({ '/jobs/j1': { id: 'j1', title: 'Repair pump', status: 'COMMUTING' } })
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     try {
@@ -135,15 +135,22 @@ describe('customer links after reopening a job', () => {
 
   it.each([
     ['COMMUTING', 'Share tracking link', 'track'],
-    ['COMPLETED', 'Share review link', 'review'],
+    ['INVOICED', 'Share review link', 'review'],
   ])('issues a fresh link only on explicit share for %s', async (status, label, purpose) => {
-    serve({ '/jobs/j1': { id: 'j1', title: 'Repair pump', address: '1 Test St', status } })
-    mockApi.post.mockResolvedValueOnce({ success: true }) // initial GPS status event
+    serve({ '/jobs/j1': { id: 'j1', title: 'Repair pump', address: '1 Test St', status,
+      invoice: purpose === 'review' ? { id: 'i1', invoiceNumber: 'INV-0001', status: 'PAID' } : null } })
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction })
     try {
       const screen = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
       expect(mockApi.post).not.toHaveBeenCalledWith('/jobs/j1/customer-link', expect.anything())
       mockApi.post.mockImplementationOnce(() => body({ url: 'https://example.test/#fresh' }))
+      if (purpose === 'review') {
+        expect(pressable(screen, 'Generate invoice')).toBeUndefined()
+        await press(screen, 'View paid invoice')
+        expect(navigation.navigate).toHaveBeenCalledWith('Invoices', expect.objectContaining({
+          screen: 'InvoiceDetail', params: { invoice: expect.objectContaining({ id: 'i1', status: 'PAID' }) },
+        }))
+      }
       await press(screen, label)
       expect(mockApi.post).toHaveBeenCalledWith('/jobs/j1/customer-link', { purpose })
       expect(share).toHaveBeenCalledWith({ message: expect.stringContaining('#fresh') })
@@ -177,6 +184,18 @@ describe('row helpers', () => {
 describe('Jobs follows Jobs.dc.html', () => {
   const soon = new Date(Date.now() + 40 * 60 * 1000 + 30 * 1000)
   const sameDay = soon.getDate() === new Date().getDate()
+
+  it('merges the second page without duplicating jobs or losing unscheduled requests', async () => {
+    const first = { id: 'a', title: 'Second visit', status: 'UPCOMING', scheduledAt: at(14).toISOString() }
+    const request = { id: 'b', title: 'New appointment', status: 'UPCOMING', scheduledAt: null,
+      source: 'CUSTOMER_BOOKING', enquiryId: 'request-1' }
+    mockApi.get.mockResolvedValueOnce({ success: true, data: { jobs: [first], meta: { nextCursor: 'next' } } })
+      .mockResolvedValueOnce({ success: true, data: { jobs: [first, request], meta: { nextCursor: null } } })
+    const r = await render(<JobListScreen navigation={navigation} />)
+    expect(hasText(r, request.title)).toBe(true)
+    expect(hasText(r, 'Accepted')).toBe(true)
+    expect(texts(r).filter(text => text === first.title)).toHaveLength(1)
+  })
 
   it('groups by day, sorts by time and marks the soonest job as next', async () => {
     serve({
@@ -238,7 +257,7 @@ describe('Today follows Main.dc.html', () => {
   }
   const serveToday = () =>
     serve({
-      '/tradies/dashboard': { jobs_today: 3, pending_invoices: 2, estimated_revenue_today_cents: 124000, next_job: nextJob },
+      '/tradies/dashboard': { jobs_today: 3, pending_invoices: 2, outstanding_cents: 53598, estimated_revenue_today_cents: 124000, next_job: nextJob },
       '/jobs': {
         jobs: [
           nextJob,
@@ -250,13 +269,31 @@ describe('Today follows Main.dc.html', () => {
   it('uses the board labels for the dashboard figures', async () => {
     serveToday()
     const r = await render(<DashboardScreen navigation={navigation} />)
-    expect(r.root.findByType(StatStrip).props.items).toMatchObject([
-      { value: '3', label: 'Jobs' },
-      { value: '2', label: 'To invoice' },
-      { value: '$1,240', label: 'Expected' },
-    ])
+    expect(texts(r)).toEqual(expect.arrayContaining([
+      'Outstanding', '$535.98', 'Collected today', '$1,240', 'Jobs today', '0 of 3 done',
+    ]))
     expect(texts(r)).toContain(format(new Date(), 'EEEE d MMMM'))
     expect(texts(r)).toContain('Online')
+  })
+
+  it('keeps long outstanding amounts and zero collections distinct in the Today shortcuts', async () => {
+    serve({
+      '/tradies/dashboard': {
+        jobs_today: 0,
+        pending_invoices: 1,
+        outstanding_cents: 1234567899,
+        estimated_revenue_today_cents: 0,
+        next_job: null,
+      },
+      '/jobs': { jobs: [] },
+      '/notifications': { notifications: [] },
+    })
+    const r = await render(<DashboardScreen navigation={navigation} />)
+    expect(texts(r)).toEqual(expect.arrayContaining(['$12,345,678.99', '$0']))
+    await press(r, 'Outstanding, $12,345,678.99 AUD')
+    expect(navigation.navigate).toHaveBeenCalledWith('Invoices')
+    await press(r, 'Collected today, $0 AUD')
+    expect(navigation.navigate).toHaveBeenCalledWith('Profile', { screen: 'Earnings', initial: false })
   })
 
   it('lays out the next job card as the board', async () => {
@@ -295,21 +332,91 @@ describe('Today follows Main.dc.html', () => {
   })
 
   it('lists later jobs with a 12 hour time, "Suburb · Customer" and no status', async () => {
-    serveToday()
-    const r = await render(<DashboardScreen navigation={navigation} />)
-    expect(texts(r)).toContain('Later today')
-    expect(texts(r)).toContain('11:30 PM')
-    expect(texts(r)).toContain('Bondi · Mark T.')
+    // The 11:30 PM fixture becomes past work if the suite runs late at night.
+    jest.useFakeTimers({ now: at(10, 0) })
+    try {
+      serveToday()
+      const r = await render(<DashboardScreen navigation={navigation} />)
+      expect(texts(r)).toContain('Later today')
+      expect(texts(r)).toContain('11:30 PM')
+      expect(texts(r)).toContain('Bondi · Mark T.')
+    } finally {
+      jest.useRealTimers()
+    }
   })
 })
 
 describe('Job detail copy', () => {
+  it('reserves the measured slider area for completion and restores iOS back gestures afterwards', async () => {
+    serve({ '/jobs/j1': { id: 'j1', title: 'Tap', status: 'IN_PROGRESS' } })
+    const setOptions = jest.fn()
+    const r = await render(
+      <JobDetailScreen navigation={{ ...navigation, setOptions }} route={{ params: { jobId: 'j1' } }} />,
+    )
+    const footer = r.root.findByType(ScreenFooter)
+    await act(async () => footer.parent!.props.onLayout({ nativeEvent: { layout: { y: 690 } } }))
+    expect(setOptions).toHaveBeenLastCalledWith({ gestureResponseDistance: { bottom: 690 } })
+    mockApi.patch.mockImplementationOnce(() => body({ status: 'COMPLETED' }))
+    await act(async () => { await r.root.findByType(SlideAction).props.onComplete() })
+    expect(setOptions).toHaveBeenLastCalledWith({ gestureResponseDistance: undefined })
+  })
+
+  it('does not request GPS to book a quote or preview a route without a destination', async () => {
+    const job = { id: 'q1', title: 'Tap', status: 'UPCOMING', source: 'WEBSITE', address: '1 Test St',
+      canTrack: true, version: 1 }
+    jest.mocked(getCurrentPosition).mockClear()
+    serve({ '/jobs/q1': job })
+    const r = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'q1' } }} />)
+    expect(hasText(r, 'Accepted')).toBe(true)
+    expect(r.root.findAllByType(SlideAction)).toHaveLength(0)
+    serve({ '/jobs/q2': { ...job, id: 'q2', scheduledAt: new Date().toISOString() } })
+    const confirmed = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'q2' } }} />)
+    expect(hasText(confirmed, 'Confirmed')).toBe(true)
+    expect(getCurrentPosition).not.toHaveBeenCalled()
+  })
+
+  it('asks for an agreed appointment before starting an accepted customer request', async () => {
+    const job = { id: 'r1', title: 'Replace tap', source: 'CUSTOMER_BOOKING', enquiryId: 'e1',
+      suburb: 'Bardon', address: 'Bardon', status: 'UPCOMING', version: 2 }
+    serve({ '/jobs/r1': job })
+    const r = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'r1' } }} />)
+    expect(hasText(r, 'Accepted')).toBe(true)
+    expect(r.root.findAllByType(SlideAction)).toHaveLength(0)
+    await press(r, 'Save appointment')
+    expect(mockApi.patch).not.toHaveBeenCalled()
+    const address = '14 Hill St, Bardon'
+    const field = r.root.find(n => n.props.label === 'Street address and suburb' && typeof n.props.onChangeText === 'function')
+    await act(async () => { field.props.onChangeText(address) })
+    mockApi.patch.mockImplementationOnce((_url, details) => {
+      serve({ '/jobs/r1': { ...job, ...details, version: 3 } })
+      return body({ ...job, ...details })
+    })
+    await press(r, 'Save appointment')
+    expect(mockApi.patch).toHaveBeenCalledWith('/jobs/r1/schedule', expect.objectContaining({
+      address, expectedVersion: 2, estimatedDurationMin: 60, scheduledAt: expect.any(String),
+    }))
+    expect(hasText(r, 'Confirmed')).toBe(true)
+    expect(r.root.findByType(SlideAction).props.label).toBe('Slide to start job')
+  })
+
+  it('starts a Free job on site without asking for location or sharing a link', async () => {
+    serve({ '/jobs/j1': { id: 'j1', title: 'Fix tap', address: '1 Pipe St', canTrack: false, status: 'UPCOMING' } })
+    mockApi.patch.mockImplementationOnce(() => body({ status: 'IN_PROGRESS' }))
+    const r = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
+    const slide = r.root.findByType(SlideAction)
+    expect(slide.props.label).toBe('Slide to start job')
+    await act(async () => { await slide.props.onComplete() })
+    expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j1/status', { status: 'IN_PROGRESS' })
+    expect(mockApi.post).not.toHaveBeenCalled()
+    expect(r.root.findByType(SlideAction).props.label).toBe('Slide to complete job')
+  })
+
   it.each([
     ['UPCOMING', 'Slide to start commute'],
     ['COMMUTING', 'Slide to arrive and start job'],
     ['IN_PROGRESS', 'Slide to complete job'],
   ])('%s reads "%s"', async (status, label) => {
-    serve({ '/jobs/j1': { id: 'j1', title: 'Fix tap', address: '1 Pipe St', status, scheduledAt: new Date().toISOString() } })
+    serve({ '/jobs/j1': { id: 'j1', title: 'Fix tap', address: '1 Pipe St', canTrack: true, status, scheduledAt: new Date().toISOString() } })
     mockApi.post.mockImplementation(() => body({}))
     const r = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
     expect(r.root.findByType(SlideAction).props.label).toBe(label)
@@ -597,7 +704,7 @@ describe('ADR-0058 recovery and navigation', () => {
     expect(hasText(r, 'Couldn’t load jobs')).toBe(true)
   })
 
-  it('reconnects, opens the job, creates one invoice and reaches payment after signature', async () => {
+  it.each([false, true])('reconnects, opens the job, creates one invoice and reaches payment after signature (quote %s)', async quoted => {
     const nav = { ...navigation, popToTop: jest.fn() }
     const job = { id: 'j1', title: 'Repair pump', address: '1 Test St', scheduledAt: at(12).toISOString(), status: 'UPCOMING' }
     mockOnline = false
@@ -607,6 +714,10 @@ describe('ADR-0058 recovery and navigation', () => {
     serve({
       '/tradies/dashboard': { jobs_today: 1, pending_invoices: 0, estimated_revenue_today_cents: 0, next_job: job },
       '/jobs/j1': { ...job, status: 'COMPLETED' },
+      '/invoices/settings': { hasAbn: true, gstRegistered: true, acceptedQuotes: quoted ? [{
+        id: 'q1', totalCents: 8250, gstCents: 750, createdAt: '2026-12-28T01:00:00Z',
+        items: [{ kind: 'labour', description: 'Pump service', quantity: 1.5, unitPriceCents: 5000, lineTotalCents: 7500 }],
+      }] : [] },
     })
     const retry = pressable(home, "Retry loading today's summary")
     await act(async () => { await Promise.all([retry.props.onPress(), retry.props.onPress()]) })
@@ -616,21 +727,27 @@ describe('ADR-0058 recovery and navigation', () => {
     const params = nav.navigate.mock.calls[0][1].params
     expect(params.jobId).toBe('j1')
     const detail = await render(<JobDetailScreen navigation={nav} route={{ params }} />)
+    expect(pressable(detail, 'Share review link')).toBeUndefined()
     await press(detail, 'Generate invoice')
     expect(nav.navigate).toHaveBeenLastCalledWith('Invoice', { jobId: 'j1' })
     const invoice = await render(<InvoiceScreen navigation={nav} route={{ params: nav.navigate.mock.calls[1][1] }} />)
-    await press(invoice, 'Labour 1hr')
-    mockApi.post.mockResolvedValueOnce({ success: true, data: { id: 'i1', totalCents: 10450 } })
+    if (!quoted) await press(invoice, 'Labour 1hr')
+    const amountCents = quoted ? 8250 : 10450
+    const gstCents = quoted ? 750 : 950
+    const item = quoted ? { description: 'Pump service', quantity: 1.5, amountCents: 7500 }
+      : { description: 'Labour 1hr', quantity: 1, amountCents: 9500 }
+    mockApi.post.mockResolvedValueOnce({ success: true, data: { id: 'i1', totalCents: amountCents, gstCents } })
     await press(invoice, 'Create invoice')
     expect(mockApi.post.mock.calls.filter(([url]) => url === '/invoices')).toHaveLength(1)
-    expect(nav.navigate).toHaveBeenLastCalledWith('Signature', { invoiceId: 'i1', amountCents: 10450 })
+    expect(nav.navigate).toHaveBeenLastCalledWith('Signature', { invoiceId: 'i1', amountCents, gstCents, items: [item] })
     const sign = await render(<SignatureScreen navigation={nav} route={{ params: nav.navigate.mock.calls[2][1] }} />)
+    expect(hasText(sign, item.description)).toBe(true)
     const canvas = sign.root.find(n => !!n.props.onOK && !!n.props.onEnd)
     mockApi.patch.mockResolvedValueOnce({ success: true })
     await act(async () => canvas.props.onEnd())
     await act(async () => canvas.props.onOK('test-signature'))
     expect(mockApi.patch).toHaveBeenCalledTimes(1)
-    expect(nav.navigate).toHaveBeenLastCalledWith('Payment', { invoiceId: 'i1', amountCents: 10450 })
+    expect(nav.navigate).toHaveBeenLastCalledWith('Payment', { invoiceId: 'i1', amountCents, gstCents })
     const payment = await render(<PaymentScreen navigation={nav} route={{ params: nav.navigate.mock.calls[3][1] }} />)
     expect(hasText(payment, 'Collect payment')).toBe(true)
   })

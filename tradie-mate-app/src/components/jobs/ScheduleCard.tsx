@@ -1,9 +1,10 @@
+import { useAppTranslation } from '../../i18n'
 import React from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { AppText, Icon, makeStyles, useTheme } from '@tradiemate/ui-native'
 import type { ListedJob } from '../../services/jobListRead'
 import { formatClock, formatDuration } from '../../utils/when'
-import { jobStatusDisplay } from '../../utils/jobStatus'
+import { jobStatusDisplay, needsAppointment } from '../../utils/jobStatus'
 import { JobStatusPill } from './JobStatusPill'
 
 export const ACTIVE_STATUSES = new Set(['COMMUTING', 'ARRIVED', 'IN_PROGRESS'])
@@ -40,6 +41,7 @@ export function jobSubtitle(job: {
 }
 
 type Props = {
+  agenda?: boolean
   job: ListedJob
   hint?: string | null
   unsynced?: boolean
@@ -48,29 +50,88 @@ type Props = {
 }
 
 /** One reading order across Today, the Jobs list and a selected calendar day. */
-export function ScheduleCard({ job, hint, unsynced, onPress, children }: Props) {
+export function ScheduleCard({ agenda = false, job, hint, unsynced, onPress, children }: Props) {
   const styles = useStyles()
   const { colors } = useTheme()
-  const { fontScale } = useWindowDimensions()
+  const { t, language } = useAppTranslation()
+  const { width, fontScale } = useWindowDimensions()
   const active = ACTIVE_STATUSES.has(job.status)
   const urgent = job.urgency === 'EMERGENCY'
-  const status = jobStatusDisplay(job.status)
-  const time = job.scheduledAt ? formatClock(new Date(job.scheduledAt)) : 'Unscheduled'
+  const displayStatus = needsAppointment(job) ? 'UNSCHEDULED' : job.status
+  const status = jobStatusDisplay(displayStatus, t)
+  const time = job.scheduledAt ? formatClock(new Date(job.scheduledAt), language) : t('jobs.unscheduled')
   const duration =
-    job.estimatedDurationMin && job.estimatedDurationMin > 0 ? formatDuration(job.estimatedDurationMin) : null
+    job.estimatedDurationMin && job.estimatedDurationMin > 0 ? formatDuration(job.estimatedDurationMin, language) : null
   const subtitle = jobSubtitle(job) || job.address?.trim()
   const spoken = [
     job.title,
     time,
     duration,
     hint,
-    urgent && 'Emergency',
+    urgent && t('jobs.emergency'),
     subtitle,
     status.label,
-    unsynced && 'waiting to sync',
+    unsynced && t('jobs.waiting'),
   ]
     .filter(Boolean)
     .join(', ')
+
+  const [focused, setFocused] = React.useState(false)
+  const flags = hint || urgent || unsynced ? (
+    <>
+      {hint ? (
+        <AppText variant="caption" weight="600" style={styles.next}>
+          {hint}
+        </AppText>
+      ) : null}
+      {urgent ? (
+        <AppText variant="caption" weight="600" tone="danger">
+          {t('jobs.emergency')}
+        </AppText>
+      ) : null}
+      {unsynced ? (
+        <AppText variant="caption" weight="600" tone="warning">
+          {t('jobs.sync')}
+        </AppText>
+      ) : null}
+    </>
+  ) : null
+
+  if (agenda) {
+    const stacked = width < 360 || fontScale > 1.15 || !job.scheduledAt
+    const timeWidth = Math.ceil((language === 'zh-Hans' ? 92 : 80) * fontScale)
+    return (
+      <View key={fontScale} style={styles.agendaRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={spoken}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onPress={onPress}
+          style={({ pressed }) => [
+            styles.agendaBody,
+            !stacked && styles.columns,
+            focused && styles.focus,
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={stacked ? styles.time : [styles.timeColumn, { width: timeWidth }]}>
+            <AppText variant="bodySm" weight="600" tabular style={active && styles.activeTime}>{time}</AppText>
+            {duration ? <AppText variant="caption" tone="muted">{duration}</AppText> : null}
+          </View>
+          <View style={[styles.description, !stacked && styles.place]}>
+            <AppText variant="body" weight="600">{job.title}</AppText>
+            {subtitle ? <AppText variant="label" tone="muted">{subtitle}</AppText> : null}
+            <View style={styles.tags}>
+              <JobStatusPill status={displayStatus} compact />
+              {flags}
+            </View>
+          </View>
+        </Pressable>
+        {children ? <View style={!stacked && { marginLeft: timeWidth + styles.columns.gap }}>{children}</View> : null}
+      </View>
+    )
+  }
 
   return (
     // Re-measure the native text layout when Dynamic Type changes while the list is mounted.
@@ -94,7 +155,7 @@ export function ScheduleCard({ job, hint, unsynced, onPress, children }: Props) 
               </AppText>
             ) : null}
           </View>
-          <JobStatusPill status={job.status} />
+          <JobStatusPill status={displayStatus} />
         </View>
         <AppText variant="navTitle" accessibilityRole="header">
           {job.title}
@@ -106,25 +167,7 @@ export function ScheduleCard({ job, hint, unsynced, onPress, children }: Props) 
           </AppText>
           <Icon name="chevronRight" size={16} color={colors.textSubtle} />
         </View>
-        {hint || urgent || unsynced ? (
-          <View style={styles.tags}>
-            {hint ? (
-              <AppText variant="caption" weight="600" style={styles.next}>
-                {hint}
-              </AppText>
-            ) : null}
-            {urgent ? (
-              <AppText variant="caption" weight="600" tone="danger">
-                Emergency
-              </AppText>
-            ) : null}
-            {unsynced ? (
-              <AppText variant="caption" weight="600" tone="warning">
-                Waiting to sync
-              </AppText>
-            ) : null}
-          </View>
-        ) : null}
+        {flags ? <View style={styles.tags}>{flags}</View> : null}
       </Pressable>
       {children}
     </View>
@@ -132,6 +175,13 @@ export function ScheduleCard({ job, hint, unsynced, onPress, children }: Props) 
 }
 
 const useStyles = makeStyles((t) => ({
+  agendaRow: { borderBottomWidth: 1, borderBottomColor: t.colors.hairline, paddingBottom: t.space.sm },
+  agendaBody: { paddingTop: t.space.m, gap: t.space.xs, minHeight: 48 },
+  columns: { flexDirection: 'row', gap: t.space.sm },
+  focus: { outlineWidth: 2, outlineColor: t.colors.text, outlineOffset: 2 },
+  timeColumn: { gap: t.space.xs },
+  activeTime: { color: t.colors.accentText },
+  description: { gap: t.space.xs },
   card: {
     backgroundColor: t.colors.surface,
     borderRadius: t.radius.card,

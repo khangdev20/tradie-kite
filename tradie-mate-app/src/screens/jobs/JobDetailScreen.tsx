@@ -1,3 +1,6 @@
+import { useJobNotes } from './useJobNotes'
+import { RequestSchedule } from '../../components/jobs/RequestSchedule'
+import { useJobFormScroll } from '../../components/jobs/JobForm'
 import { RequestActions } from '../../components/jobs/RequestActions'
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import {
@@ -7,11 +10,9 @@ import {
   useWindowDimensions,
   TextInput,
   Alert,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Share,
-  type ScrollView,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -34,12 +35,15 @@ import {
 import { TradieMapView } from '../../components/maps/TradieMapView'
 import api from '../../services/apiService'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
+import { JobPhotos } from './JobPhotos'
+import { localJob, pendingJobs } from '../../offline/jobs'
+import { saveSnapshot, snapshotOwner } from '../../offline/snapshots'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { startTracking, stopTracking, getCurrentPosition } from '../../services/location'
 import { useHaptics } from '@tradiemate/ui-native'
 import { trackEvent } from '../../services/analytics'
 import { isToday } from 'date-fns'
-import { jobStatusDisplay } from '../../utils/jobStatus'
+import { jobStatusDisplay, needsAppointment } from '../../utils/jobStatus'
 import { formatClock, formatDuration, formatNextUp } from '../../utils/when'
 
 /** JobDetail.dc.html status line: "Today 8:00 AM", "Tomorrow 9:00 AM", "Thu 17 Dec 9:00 AM". */
@@ -48,25 +52,30 @@ function formatJobTime(date: Date): string {
 }
 
 export function JobDetailScreen({ route, navigation }: any) {
-  const { jobId } = route.params
+  const { addToQueue, queue, resolveId } = useOfflineQueue()
+  const jobId = resolveId?.(route.params.jobId) ?? route.params.jobId
+  const pending = useRef(queue)
+  pending.current = queue
+  const local = jobId.startsWith('local-job-')
   const { colors, scheme } = useTheme()
   const { width, fontScale } = useWindowDimensions()
   const ink = scheme === 'dark' ? colors.text : colors.onInverse
   const compact = width < 360 || fontScale > 1.25
   const transitioning = useRef(false)
-  const scrollRef = useRef<ScrollView>(null)
+  const form = useJobFormScroll()
+  const scrollRef = form.scroll
   const scrollHeader = useScrollHeader({ compactThreshold: 64 })
   const styles = useStyles()
   const insets = useSafeAreaInsets()
   const { isConnected } = useNetworkState()
-  const { addToQueue, queue } = useOfflineQueue()
   const { triggerLight, triggerSuccess } = useHaptics()
 
   const [job, setJob] = useState<any>(null)
   const [loading, setLoading] = useState(false)
-  const [notes, setNotes] = useState('')
-  const [notesSaving, setNotesSaving] = useState(false)
-  const notesSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const queuedNotes = queue.some(item => item.action === 'UPDATE_NOTES' && item.payload.jobId === jobId)
+  const { notes, notesSaving, saveFailed, loadNotes, handleNotesChange, saveNotes } = useJobNotes(
+    jobId, !!isConnected && !local && !queuedNotes, text => addToQueue('UPDATE_NOTES', { jobId, notes: text }),
+  )
 
   // Map Routing parameters
   const [tradieCoords, setTradieCoords] = useState<{ latitude: number; longitude: number } | null>(null)
@@ -85,45 +94,46 @@ export function JobDetailScreen({ route, navigation }: any) {
   }, [job?.lat, job?.lng])
 
   const loadJob = useCallback(async () => {
+    const owner = snapshotOwner()
+    const cached = localJob(jobId)
+    const display = (record?: typeof cached) => {
+      if (owner !== snapshotOwner()) return
+      const current = pendingJobs(record ? [record] : [], pending.current).find(row => row.id === jobId)
+      setJob(current ?? null)
+      loadNotes(current?.notes ?? '')
+    }
     try {
       setLoading(true)
-      // Check if job exists in offline queue
-      const offlineJob = queue.find((item) => item.action === 'CREATE_JOB' && item.payload.id === jobId)
-      if (offlineJob) {
-        setJob(offlineJob.payload)
-        setNotes(offlineJob.payload.notes || '')
-        return
-      }
-
+      if (local || (!isConnected && cached)) return display(cached)
       const res = (await api.get(`/jobs/${jobId}`)) as any
-      if (res && res.success) {
-        setJob(res.data)
-        setNotes(res.data.notes || '')
+      if (res?.success && res.data?.id === jobId) {
+        saveSnapshot(owner, 'job:' + jobId, res.data)
+        display(res.data)
       }
-    } catch (error) {
-      console.warn('Failed to load job details:', error)
+    } catch {
+      display(cached)
     } finally {
       setLoading(false)
     }
-  }, [jobId, queue])
+  }, [jobId, local, isConnected, loadNotes])
+
+  // Refresh after creating, voiding or paying in either navigation stack.
+  useEffect(() => navigation.addListener?.('focus', loadJob), [navigation, loadJob])
 
   useEffect(() => {
     loadJob()
     trackEvent('job_detail_opened', { jobId })
-    return () => {
-      // Tracking keeps running when the tradie leaves this screen; it stops on the
-      // next status change (ADR-0055).
-      // Clear any pending notes save timer on unmount
-      if (notesSaveTimerRef.current) clearTimeout(notesSaveTimerRef.current)
-    }
   }, [jobId, loadJob])
 
   // Resume GPS when a commute is already running (app restart, screen reopened).
   const jobStatus = job?.status
+  const awaitingSchedule = needsAppointment(job)
+  const canTrack = !awaitingSchedule && job?.canTrack === true && !!isConnected && !local
+  const offerCommute = canTrack && isConnected && (jobStatus === 'UPCOMING' || jobStatus === 'PENDING')
   useEffect(() => {
-    if (jobStatus !== 'COMMUTING') return
+    if (!canTrack || jobStatus !== 'COMMUTING') return
     startTracking(jobId).catch((err) => console.warn('Could not resume tracking:', err))
-  }, [jobId, jobStatus])
+  }, [jobId, jobStatus, canTrack])
 
   // Request a fresh link only on explicit share. Never persist it in cached job data.
   const shareCustomerLink = async (purpose: 'track' | 'review') => {
@@ -148,42 +158,35 @@ export function JobDetailScreen({ route, navigation }: any) {
     }
   }
 
-  // Debounced notes auto-save (1.5s after user stops typing)
-  const handleNotesChange = useCallback(
-    (text: string) => {
-      setNotes(text)
-      if (notesSaveTimerRef.current) clearTimeout(notesSaveTimerRef.current)
-      notesSaveTimerRef.current = setTimeout(async () => {
-        if (!isConnected) return // skip if offline; notes stored in local state
-        try {
-          setNotesSaving(true)
-          await api.patch(`/jobs/${jobId}/notes`, { notes: text })
-          setJob((current: any) => (current ? { ...current, notes: text } : current))
-        } catch (err) {
-          console.warn('Notes auto-save failed:', err)
-        } finally {
-          setNotesSaving(false)
-        }
-      }, 1500)
-    },
-    [jobId, isConnected],
-  )
+  const openInvoice = async () => {
+    const owner = snapshotOwner()
+    const open = () => {
+      if (snapshotOwner() === owner) navigation.navigate('Invoice', { jobId })
+    }
+    if (await saveNotes()) open()
+    else if (snapshotOwner() === owner) {
+      Alert.alert('Latest notes not saved', 'Try again or enter invoice items manually. Your edits stay here.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Enter manually', onPress: open },
+        { text: 'Retry', onPress: openInvoice },
+      ])
+    }
+  }
+
   useEffect(() => {
-    getCurrentPosition()
+    if (!canTrack || !destinationCoords || (!offerCommute && jobStatus !== 'COMMUTING')) return
+    let cancelled = false
+    getCurrentPosition(jobId)
       .then((coords) => {
+        if (cancelled) return
         setTradieCoords({ latitude: coords.latitude, longitude: coords.longitude })
         setEtaStatus('LIVE')
       })
       .catch(() => {
-        setEtaStatus('STALE')
-        api
-          .post('/maps/location-event', {
-            jobId,
-            eventType: 'STALE_LOCATION',
-          })
-          .catch(() => {})
+        if (!cancelled) setEtaStatus('STALE')
       })
-  }, [jobId])
+    return () => { cancelled = true }
+  }, [jobId, canTrack, destinationCoords, offerCommute, jobStatus])
 
   // Map directions lookup
   useEffect(() => {
@@ -224,12 +227,14 @@ export function JobDetailScreen({ route, navigation }: any) {
 
     triggerLight()
 
-    if (!isConnected) {
-      if (!addToQueue('UPDATE_STATUS', { jobId, status: newStatus, timestamp: new Date().toISOString() })) {
+    if (!isConnected || local) {
+      if (!addToQueue('UPDATE_STATUS', {
+        jobId, status: newStatus, timestamp: new Date().toISOString(), expectedVersion: job.version,
+      })) {
         Alert.alert('Status not saved', 'Open your organisation profile before updating a job offline.')
         return
       }
-      setJob({ ...job, status: newStatus })
+      setJob({ ...job, status: newStatus, version: job.version == null ? undefined : job.version + 1 })
       Alert.alert('Offline status updated', `Waiting to sync · ${jobStatusDisplay(newStatus).label}`)
       return
     }
@@ -262,7 +267,7 @@ export function JobDetailScreen({ route, navigation }: any) {
 
         if (newStatus === 'COMPLETED') {
           Alert.alert('Job Completed', 'Would you like to generate the invoice for this job now?', [
-            { text: 'Create Invoice', onPress: () => navigation.navigate('Invoice', { jobId: job.id }) },
+            { text: 'Create Invoice', onPress: openInvoice },
             { text: 'Later', style: 'cancel' },
           ])
         }
@@ -276,11 +281,13 @@ export function JobDetailScreen({ route, navigation }: any) {
   }
 
   const getSlideTextAndAction = () => {
-    if (!job) return { text: '', action: () => {} }
+    if (!job || awaitingSchedule) return { text: '', action: () => {} }
     switch (job.status) {
       case 'UPCOMING':
       case 'PENDING':
-        return { text: 'Slide to start commute', action: () => handleStatusTransition('COMMUTING') }
+        return offerCommute
+          ? { text: 'Slide to start commute', action: () => handleStatusTransition('COMMUTING') }
+          : { text: 'Slide to start job', action: () => handleStatusTransition('IN_PROGRESS') }
       case 'COMMUTING':
         return { text: 'Slide to arrive and start job', action: () => handleStatusTransition('IN_PROGRESS') }
       case 'IN_PROGRESS':
@@ -290,20 +297,17 @@ export function JobDetailScreen({ route, navigation }: any) {
     }
   }
 
-  const saveNotes = async () => {
-    if (notesSaveTimerRef.current) clearTimeout(notesSaveTimerRef.current)
-    if (!job || notes === (job.notes || '')) return
-    if (!isConnected) return
-
-    try {
-      await api.patch(`/jobs/${jobId}`, { notes })
-      setJob({ ...job, notes })
-    } catch (err) {
-      console.warn('Failed to save notes:', err)
-    }
-  }
-
   const { text: slideText, action: slideAction } = getSlideTextAndAction()
+  // Newer iOS stacks recognise back swipes anywhere. Reserve just the slider's
+  // footer, including its optional button and safe area, for the job action.
+  const [footerTop, setFooterTop] = useState<number>()
+  const swipeLimit = slideText ? footerTop : undefined
+  React.useLayoutEffect(() => {
+    if (Platform.OS !== 'ios') return
+    navigation.setOptions?.({
+      gestureResponseDistance: swipeLimit === undefined ? undefined : { bottom: swipeLimit },
+    })
+  }, [navigation, swipeLimit])
 
   const plainHeader = <NavHeader title="Job" onLeadingPress={() => navigation.goBack()} />
 
@@ -334,9 +338,10 @@ export function JobDetailScreen({ route, navigation }: any) {
     )
   }
 
-  const hasUnsyncedStatus = queue.some((item) => item.action === 'UPDATE_STATUS' && item.payload.jobId === jobId)
+  const hasUnsyncedStatus = local || queue.some(item =>
+    (item.action === 'UPDATE_STATUS' || item.action === 'UPDATE_NOTES') && item.payload.jobId === jobId)
   const photos: string[] = job.photos ?? []
-  const status = jobStatusDisplay(job.status)
+  const status = jobStatusDisplay(awaitingSchedule ? 'UNSCHEDULED' : job.status)
   const timing = [
     job.scheduledAt ? formatJobTime(new Date(job.scheduledAt)) : '',
     job.estimatedDurationMin ? formatDuration(job.estimatedDurationMin) : '',
@@ -347,12 +352,25 @@ export function JobDetailScreen({ route, navigation }: any) {
   // Keep the label clear of the moving handle on small displays with enlarged text.
   const shortSlide = (width - 128) / fontScale < (job.status === 'COMMUTING' ? 215 : 180)
   const compactLabel =
-    job.status === 'IN_PROGRESS' ? 'Slide to finish' : job.status === 'COMMUTING' ? 'Arrive & start' : 'Start commute'
+    job.status === 'IN_PROGRESS' ? 'Slide to finish' : job.status === 'COMMUTING' ? 'Arrive & start' : offerCommute ? 'Start commute' : 'Start job'
   const primaryAction = slideText ? (
     <SlideAction
       label={shortSlide ? compactLabel : slideText}
       accessibilityHint={shortSlide ? slideText + '. Double tap to confirm.' : undefined}
       onComplete={slideAction}
+    />
+  ) : job.invoice ? (
+    <Button
+      label={job.invoice.status === 'PAID' ? 'View paid invoice' : 'View invoice'}
+      accessibilityHint={`Opens ${job.invoice.invoiceNumber}`}
+      wrapLabel
+      size="sm"
+      style={styles.action}
+      onPress={() => navigation.navigate('Invoices', {
+        screen: 'InvoiceDetail',
+        initial: false,
+        params: { invoice: { ...job.invoice, jobTitle: job.title, customerName: job.customerName } },
+      })}
     />
   ) : job.status === 'COMPLETED' ? (
     <Button
@@ -360,7 +378,7 @@ export function JobDetailScreen({ route, navigation }: any) {
       wrapLabel
       size="sm"
       style={styles.action}
-      onPress={() => navigation.navigate('Invoice', { jobId: job.id })}
+      onPress={openInvoice}
     />
   ) : null
 
@@ -392,9 +410,19 @@ export function JobDetailScreen({ route, navigation }: any) {
             }
           />
         }
-        footer={primaryAction ? <ScreenFooter divider>{primaryAction}</ScreenFooter> : undefined}
+        footer={primaryAction ? (
+          <View onLayout={event => setFooterTop(event.nativeEvent.layout.y)}>
+            <ScreenFooter divider>
+              {primaryAction}
+              {offerCommute ? (
+                <Button label="Start without tracking" variant="text" size="sm" wrapLabel
+                  onPress={() => handleStatusTransition('IN_PROGRESS')} />
+              ) : null}
+            </ScreenFooter>
+          </View>
+        ) : undefined}
       >
-        <View style={styles.summary}>
+        <View ref={form.content} collapsable={false} style={styles.summary}>
           <View style={styles.statusRow}>
             <AppText variant="label" style={styles.ink} weight="600">
               {status.label}
@@ -431,7 +459,7 @@ export function JobDetailScreen({ route, navigation }: any) {
             <AppText>{job.description}</AppText>
             {job.status === 'DRAFT' ? (
               <RequestActions jobId={job.id} onRefresh={loadJob} />
-            ) : job.status === 'UPCOMING' && !job.scheduledAt ? (
+            ) : awaitingSchedule ? (
               <AppText tone="muted">Accepted. Contact the customer to agree on a time and address.</AppText>
             ) : null}
           </View>
@@ -476,8 +504,14 @@ export function JobDetailScreen({ route, navigation }: any) {
           </View>
         </View>
 
+        {awaitingSchedule ? (
+          <View style={styles.trackingCard}>
+            <RequestSchedule key={job.id} job={job} form={form} online={!!isConnected} onRefresh={loadJob} />
+          </View>
+        ) : null}
+
         {sharing ? <AppText accessibilityLiveRegion="polite">Preparing link…</AppText> : null}
-        {job.status === 'COMPLETED' || job.status === 'INVOICED' ? (
+        {job.invoice?.status === 'PAID' ? (
           <View style={styles.trackingCard}>
             <SectionLabel label="Customer review" />
             <AppText tone="muted">After payment, send a single-use link valid for 14 days.</AppText>
@@ -509,13 +543,15 @@ export function JobDetailScreen({ route, navigation }: any) {
           </View>
         ) : null}
 
-        <TradieMapView
-          tradieCoords={tradieCoords}
-          destinationCoords={destinationCoords}
-          polyline={routePolyline}
-          etaMins={etaMins}
-          etaStatus={etaStatus}
-        />
+        {!awaitingSchedule && job.status !== 'DRAFT' ? (
+          <TradieMapView
+            tradieCoords={tradieCoords}
+            destinationCoords={destinationCoords}
+            polyline={routePolyline}
+            etaMins={etaMins}
+            etaStatus={etaStatus}
+          />
+        ) : null}
 
         <View style={styles.trackingCard}>
           <View style={styles.notesHeader}>
@@ -531,6 +567,7 @@ export function JobDetailScreen({ route, navigation }: any) {
           <TextInput
             style={styles.notesInput}
             multiline
+            maxLength={5000}
             placeholder="Add specific job issues, requirements, or list materials used..."
             value={notes}
             onChangeText={handleNotesChange}
@@ -538,24 +575,12 @@ export function JobDetailScreen({ route, navigation }: any) {
             placeholderTextColor={colors.textSubtle}
             accessibilityLabel="Job notes"
           />
+          {saveFailed && (
+            <Button label="Notes not saved · Retry" variant="text" wrapLabel onPress={saveNotes} />
+          )}
         </View>
 
-        {photos.length > 0 ? (
-          <View>
-            <SectionLabel label="Photos" style={styles.sectionLabel} />
-            <View style={styles.photoGrid}>
-              {photos.map((uri, i) => (
-                <Image
-                  key={uri}
-                  source={{ uri }}
-                  style={styles.photoItem}
-                  accessible
-                  accessibilityLabel={`Job photo ${i + 1} of ${photos.length}`}
-                />
-              ))}
-            </View>
-          </View>
-        ) : null}
+        <JobPhotos jobId={jobId} photos={photos} reload={loadJob} />
       </Screen>
     </KeyboardAvoidingView>
   )
@@ -641,16 +666,5 @@ const useStyles = makeStyles((t) => ({
     textAlignVertical: 'top',
     fontSize: t.type.bodySm.fontSize,
     color: t.colors.text,
-  },
-  photoGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: t.space.sm,
-  },
-  photoItem: {
-    width: 80,
-    height: 80,
-    borderRadius: t.radius.control,
-    backgroundColor: t.colors.fill,
   },
 }))

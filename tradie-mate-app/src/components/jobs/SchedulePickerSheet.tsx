@@ -1,9 +1,10 @@
-import React, { useEffect, useRef } from 'react'
-import { Animated, Easing, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import React from 'react'
+import { Animated, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import { addDays, format, isSameDay } from 'date-fns'
-import { AppText, Button, Icon, makeStyles, useReducedMotion, useTheme } from '@tradiemate/ui-native'
+import { AppText, Button, Icon, makeStyles, useTheme } from '@tradiemate/ui-native'
+import { useSheetMotion } from '../shared/useSheetMotion'
 import { applyDayKeepingTime, applyTimeKeepingDay, formatClock, formatJobWindow, formatWhen } from '../../utils/when'
 
 const QUICK_TIMES: Array<{ label: string; hours: number; minutes: number }> = [
@@ -36,27 +37,7 @@ export function SchedulePickerSheet({ visible, value, durationMin, onChange, onC
   const insets = useSafeAreaInsets()
   const { width, fontScale } = useWindowDimensions()
   const stack = width / fontScale < 365
-  const reduced = useReducedMotion()
-  const enterY = useRef(new Animated.Value(0)).current
-
-  useEffect(() => {
-    if (!visible) return
-    if (reduced) {
-      enterY.setValue(0)
-      return
-    }
-    enterY.setValue(40)
-    const anim = Animated.timing(enterY, {
-      toValue: 0,
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    })
-    anim.start()
-    return () => {
-      anim.stop()
-    }
-  }, [visible, reduced, enterY])
+  const { translateY, panHandlers, animationType } = useSheetMotion(visible, onClose)
 
   if (!visible) return null
 
@@ -83,7 +64,7 @@ export function SchedulePickerSheet({ visible, value, durationMin, onChange, onC
   }
 
   return (
-    <Modal visible={visible} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType={animationType} onRequestClose={onClose}>
       <View style={styles.root}>
         <Pressable style={styles.backdrop} onPress={onClose} accessible={false} importantForAccessibility="no" />
         <Animated.View
@@ -91,28 +72,30 @@ export function SchedulePickerSheet({ visible, value, durationMin, onChange, onC
           accessibilityViewIsModal
           style={[
             styles.sheet,
-            { paddingBottom: Math.max(insets.bottom, 16) + 8, transform: [{ translateY: enterY }] },
+            { paddingBottom: Math.max(insets.bottom, 16) + 8, transform: [{ translateY }] },
           ]}
         >
-          <View style={styles.handle} accessible={false} />
+          <View collapsable={false} {...panHandlers}>
+            <View style={styles.handle} accessible={false} />
 
-          {/* Header with live formatted window and explicit Done action */}
-          <View style={styles.header}>
-            <View style={styles.headerSummary} accessibilityLiveRegion="polite">
-              <AppText variant="navTitle">{formatWhen(value, now)}</AppText>
-              <AppText variant="caption" tone="muted">
-                {formatJobWindow(value, durationMin)}
-              </AppText>
+            {/* Header with live formatted window and explicit Done action */}
+            <View style={styles.header}>
+              <View style={styles.headerSummary} accessibilityLiveRegion="polite">
+                <AppText variant="navTitle">{formatWhen(value, now)}</AppText>
+                <AppText variant="caption" tone="muted">
+                  {formatJobWindow(value, durationMin)}
+                </AppText>
+              </View>
+              <Button
+                label="Done"
+                style={styles.done}
+                variant="primary"
+                size="sm"
+                fullWidth={false}
+                accessibilityLabel="Done selecting date and time"
+                onPress={onClose}
+              />
             </View>
-            <Button
-              label="Done"
-              style={styles.done}
-              variant="primary"
-              size="sm"
-              fullWidth={false}
-              accessibilityLabel="Done selecting date and time"
-              onPress={onClose}
-            />
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} bounces={false} contentContainerStyle={styles.scrollBody}>

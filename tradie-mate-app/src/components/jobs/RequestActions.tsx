@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useCallback, useRef, useState } from 'react'
 import { Alert, StyleSheet, View } from 'react-native'
 import { Button } from '@tradiemate/ui-native'
 import api from '../../services/apiService'
@@ -10,14 +10,15 @@ type Props = {
   onRefresh: () => Promise<void>
 }
 
-export function RequestActions({ jobId, onRefresh, contextLabel }: Props) {
-  const sending = useRef(false)
-  const [pending, setPending] = useState<Decision | null>(null)
+/** Keep pending decisions with the owning screen, even when a list row is unmounted. */
+export function useRequestDecisions(onRefresh: Props['onRefresh']) {
+  const sending = useRef(new Set<string>())
+  const [pending, setPending] = useState(() => new Map<string, Decision>())
 
-  async function respond(decision: Decision) {
-    if (sending.current) return
-    sending.current = true
-    setPending(decision)
+  const respond = useCallback(async (jobId: string, decision: Decision) => {
+    if (sending.current.has(jobId)) return
+    sending.current.add(jobId)
+    setPending(previous => new Map(previous).set(jobId, decision))
     try {
       const response = await api.patch(`/jobs/${jobId}/request-decision`, { decision })
       if (response.data?.decision !== decision) throw new Error('Could not confirm this decision.')
@@ -27,13 +28,35 @@ export function RequestActions({ jobId, onRefresh, contextLabel }: Props) {
         conflict ? 'Already answered' : 'Could not confirm your response',
         conflict ? 'Another device already responded to this request.' : 'Check the latest status before trying again.',
       )
-    } finally {
-      await onRefresh()
-      sending.current = false
-      setPending(null)
     }
-  }
+    try {
+      await onRefresh()
+    } finally {
+      sending.current.delete(jobId)
+      setPending(previous => {
+        const next = new Map(previous)
+        next.delete(jobId)
+        return next
+      })
+    }
+  }, [onRefresh])
 
+  return { pending, respond }
+}
+
+export function RequestActions({ jobId, onRefresh, contextLabel }: Props) {
+  const { pending, respond } = useRequestDecisions(onRefresh)
+  return (
+    <RequestButtons jobId={jobId} contextLabel={contextLabel} pending={pending.get(jobId)} respond={respond} />
+  )
+}
+
+export function RequestButtons({ jobId, contextLabel, pending, respond }: {
+  jobId: string
+  contextLabel?: string
+  pending?: Decision
+  respond: (jobId: string, decision: Decision) => Promise<void>
+}) {
   return (
     <View style={styles.actions}>
       <Button
@@ -43,7 +66,7 @@ export function RequestActions({ jobId, onRefresh, contextLabel }: Props) {
         fullWidth={false}
         disabled={!!pending}
         loading={pending === 'ACCEPTED'}
-        onPress={() => respond('ACCEPTED')}
+        onPress={() => respond(jobId, 'ACCEPTED')}
       />
       <Button
         label="Decline"
@@ -53,7 +76,7 @@ export function RequestActions({ jobId, onRefresh, contextLabel }: Props) {
         fullWidth={false}
         disabled={!!pending}
         loading={pending === 'DECLINED'}
-        onPress={() => respond('DECLINED')}
+        onPress={() => respond(jobId, 'DECLINED')}
       />
     </View>
   )

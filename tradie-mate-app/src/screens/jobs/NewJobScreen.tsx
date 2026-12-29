@@ -37,6 +37,7 @@ export function NewJobScreen({ navigation, route }: any) {
 
   const phoneRef = useRef<TextInput>(null)
   const jobRef = useRef<TextInput>(null)
+  const notesRef = useRef<TextInput>(null)
   const addressRef = useRef<TextInput>(null)
 
   const [title, setTitle] = useState('')
@@ -185,12 +186,10 @@ export function NewJobScreen({ navigation, route }: any) {
         scrollRef={form.scroll}
         onScroll={scrollHeader.onScroll}
         scrollEventThrottle={scrollHeader.scrollEventThrottle}
-        contentStyle={[styles.content, width < 360 && styles.narrow]}
+        contentStyle={width < 360 ? styles.narrow : undefined}
         header={
           <NavHeader
             title="New job"
-            leading="close"
-            leadingLabel="Cancel"
             divider="onScroll"
             scrolled={scrollHeader.scrolled}
             onLeadingPress={() => navigation.goBack()}
@@ -219,7 +218,7 @@ export function NewJobScreen({ navigation, route }: any) {
                 form={form}
                 ref={customerRef}
                 label="Customer"
-                placeholder="Customer name"
+                placeholder="Sarah Wilson"
                 value={customerName}
                 onChangeText={(text) => {
                   setCustomerName(text)
@@ -257,7 +256,7 @@ export function NewJobScreen({ navigation, route }: any) {
                 form={form}
                 ref={jobRef}
                 label="Job"
-                placeholder="What needs doing?"
+                placeholder="Repair a leaking tap"
                 value={title}
                 onChangeText={(text) => {
                   setTitle(text)
@@ -271,7 +270,7 @@ export function NewJobScreen({ navigation, route }: any) {
                 form={form}
                 ref={addressRef}
                 label="Address"
-                placeholder="Street, suburb"
+                placeholder="12 King St, Milton"
                 value={address}
                 onChangeText={(text) => {
                   setAddress(text)
@@ -279,12 +278,14 @@ export function NewJobScreen({ navigation, route }: any) {
                 }}
                 error={errors.address}
                 autoCapitalize="words"
-                returnKeyType="done"
+                returnKeyType="next"
+                onSubmitEditing={() => notesRef.current?.focus()}
               />
               <FlatField
                 form={form}
+                ref={notesRef}
                 label="Notes (optional)"
-                placeholder="Access code, parts to bring, or site details"
+                placeholder="Access, parts or site notes"
                 value={notes}
                 onChangeText={setNotes}
                 multiline
@@ -310,6 +311,7 @@ export function NewJobScreen({ navigation, route }: any) {
                 }}
                 error={errors.duration}
                 keyboardType="numeric"
+                returnKeyType="done"
                 suffix="min"
                 divider={false}
               />
@@ -335,8 +337,7 @@ export function NewJobScreen({ navigation, route }: any) {
 
 const useStyles = makeStyles((t) => ({
   flex: { flex: 1, backgroundColor: t.colors.bg },
-  content: { paddingTop: t.space.s, paddingBottom: t.space.l },
-  fields: { gap: t.space.m },
+  fields: { paddingTop: t.space.m, paddingBottom: t.space.l, gap: t.space.ml },
   narrow: { paddingHorizontal: t.space.m },
   section: { gap: t.space.s },
   card: { paddingHorizontal: t.space.m, paddingVertical: t.space.xxs },

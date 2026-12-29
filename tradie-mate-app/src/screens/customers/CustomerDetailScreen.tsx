@@ -1,5 +1,5 @@
 import React, { useImperativeHandle, useRef, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Linking, Platform, type TextInput, useWindowDimensions, View } from 'react-native'
+import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, type TextInput, useWindowDimensions, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ProfileStackParamList } from '../../app/navigation/types'
@@ -18,14 +18,14 @@ import {
   SkeletonList,
   Banner,
   useTheme,
-  StatusDot,
-  StatusText,
   TextField,
   makeStyles,
   useScrollHeader,
   type TextFieldProps,
 } from '@tradiemate/ui-native'
 import { useJobFormScroll } from '../../components/jobs/JobForm'
+import { JobStatusPill } from '../../components/jobs/JobStatusPill'
+import { invoiceDateLine } from '../invoices/invoiceDateLine'
 import { InvoiceShortcuts } from '../invoices/InvoiceShortcuts'
 import api from '../../services/apiService'
 import { useAuthStore } from '../../store/auth.store'
@@ -34,6 +34,7 @@ import { formatAUD } from '../../utils/gst'
 import { jobStatusDisplay } from '../../utils/jobStatus'
 import { invoiceStatusDisplay } from '../invoices/InvoiceDetailScreen'
 import { customerKeys, type CustomerDetails } from './customerTypes'
+import { saveSnapshot, snapshot, snapshotOwner } from '../../offline/snapshots'
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'CustomerDetail'>
 type CustomerRecord = Omit<CustomerDetails, 'jobs' | 'invoices' | 'outstandingCents'>
@@ -196,6 +197,27 @@ function CustomerForm({
   )
 }
 
+function HistoryRow({ children, label, onPress }: {
+  children: React.ReactNode
+  label: string
+  onPress: () => void
+}) {
+  const styles = useStyles()
+  const [focused, setFocused] = useState(false)
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={({ pressed }) => [styles.historyRow, focused && styles.focus, pressed && styles.pressed]}
+    >
+      {children}
+    </Pressable>
+  )
+}
+
 export function CustomerDetailScreen(props: Props) {
   const profileId = useAuthStore((s) => s.profileContext?.activeProfile?.id)
   return <CustomerContent key={profileId} {...props} profileId={profileId} />
@@ -216,10 +238,15 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
   const detailKey = customerKeys.detail(tradieId, customerId, profileId)
   const detail = useQuery({
     queryKey: detailKey,
+    initialData: () => customerId ? snapshot<CustomerDetails>('customer:' + customerId) : undefined,
+    initialDataUpdatedAt: 0,
+    networkMode: 'offlineFirst',
     queryFn: async ({ signal }) => {
+      const owner = snapshotOwner()
       const response = await api.get<unknown, { data: CustomerDetails }>(`/customers/${customerId}`, { signal })
-      if (response.data?.id !== customerId || !Array.isArray(response.data?.jobs))
+      if (owner !== snapshotOwner() || response.data?.id !== customerId || !Array.isArray(response.data?.jobs))
         throw new Error('Could not load customer.')
+      saveSnapshot(owner, 'customer:' + customerId, response.data)
       return response.data
     },
     enabled: !!customerId,
@@ -303,6 +330,7 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
         header={
           <NavHeader
             title={isNew ? 'Add customer' : editing ? 'Edit customer' : 'Customer details'}
+            leading={editing ? 'close' : 'back'}
             leadingLabel={editing ? 'Cancel editing' : 'Back to Customers'}
             divider="onScroll"
             scrolled={scrollHeader.scrolled}
@@ -367,7 +395,7 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
           />
         ) : customer ? (
           <>
-            {detail.isError && (
+            {(detail.isError || detail.isPaused) && (
               <Banner
                 tone="warning"
                 title="Showing saved details. They may be out of date."
@@ -458,30 +486,17 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
                   label="Invoices"
                   meta={`${customerInvoices.length} ${customerInvoices.length === 1 ? 'invoice' : 'invoices'}`}
                 />
-                <View style={styles.sectionCard}>
-                  {customerInvoices.map((inv, idx) => {
-                    const invStatus = invoiceStatusDisplay(inv)
-                    const date = formatAEST(new Date(inv.createdAt), 'd MMM yyyy')
+                <View>
+                  {customerInvoices.map((inv) => {
+                    const status = invoiceStatusDisplay(inv)
+                    const date = invoiceDateLine(inv)
                     const amount = formatAUD(inv.totalCents)
-                    const stacked = width / fontScale < 370 || amount.length > 10
+                    const stacked = width / fontScale < 360 || amount.length > 11
+                    const paidWithDate = inv.status === 'PAID' && !!inv.paidAt
                     return (
-                      <ListRow
+                      <HistoryRow
                         key={inv.id}
-                        title={inv.invoiceNumber}
-                        accessibilityLabel={[inv.invoiceNumber, date, amount, invStatus.label].join(', ')}
-                        subtitle={stacked ? [date, amount, invStatus.label].join(' · ') : date}
-                        chevron
-                        divider={idx < customerInvoices.length - 1}
-                        trailing={
-                          stacked ? undefined : (
-                            <View style={styles.invoiceTrailing}>
-                              <AppText variant="bodyStrong" tabular>
-                                {formatAUD(inv.totalCents)}
-                              </AppText>
-                              <StatusText label={invStatus.label} tone={invStatus.tone} size="sm" />
-                            </View>
-                          )
-                        }
+                        label={[inv.invoiceNumber, amount, !paidWithDate && status.label, date].filter(Boolean).join(', ')}
                         onPress={() =>
                           (navigation as any).navigate('Invoices', {
                             screen: 'InvoiceDetail',
@@ -497,7 +512,20 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
                             },
                           })
                         }
-                      />
+                      >
+                        <View style={stacked ? styles.stack : styles.line}>
+                          <AppText variant="navTitle" style={styles.reference}>{inv.invoiceNumber}</AppText>
+                          <AppText variant="subtitle" tabular>{amount}</AppText>
+                        </View>
+                        <View style={stacked ? styles.stack : styles.line}>
+                          <AppText variant="label" tone={paidWithDate ? 'accent' : 'muted'}>{date}</AppText>
+                          {!paidWithDate && (
+                            <AppText variant="label" weight="600" tone={inv.status === 'OVERDUE' ? 'danger' : 'default'}>
+                              {status.label}
+                            </AppText>
+                          )}
+                        </View>
+                      </HistoryRow>
                     )
                   })}
                 </View>
@@ -515,20 +543,13 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
                 }
               />
               {customer.jobs.length > 0 ? (
-                <View style={styles.sectionCard}>
-                  {customer.jobs.map((job, idx) => {
-                    const jobStatus = jobStatusDisplay(job.status)
+                <View>
+                  {customer.jobs.map((job) => {
+                    const date = formatAEST(new Date(job.completedAt ?? job.scheduledAt ?? job.createdAt), 'd MMM yyyy')
                     return (
-                      <ListRow
+                      <HistoryRow
                         key={job.id}
-                        title={job.title}
-                        subtitle={`${formatAEST(
-                          new Date(job.completedAt ?? job.scheduledAt ?? job.createdAt),
-                          'd MMM yyyy',
-                        )} · ${jobStatus.label}`}
-                        trailing={<StatusDot tone={jobStatus.tone} />}
-                        chevron
-                        divider={idx < customer.jobs.length - 1}
+                        label={[job.title, date, jobStatusDisplay(job.status).label].join(', ')}
                         onPress={() =>
                           (navigation as any).navigate('Jobs', {
                             screen: 'JobDetail',
@@ -536,7 +557,13 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
                             params: { jobId: job.id },
                           })
                         }
-                      />
+                      >
+                        <AppText variant="bodyStrong">{job.title}</AppText>
+                        <View style={styles.line}>
+                          <AppText variant="label" tone="muted">{date}</AppText>
+                          <JobStatusPill status={job.status} compact />
+                        </View>
+                      </HistoryRow>
                     )
                   })}
                 </View>
@@ -596,7 +623,24 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radius.card,
   },
   formGroup: { gap: t.space.sm, backgroundColor: t.colors.surface, borderRadius: t.radius.card, padding: t.space.m },
-  invoiceTrailing: { alignItems: 'flex-end', gap: 2 },
+  historyRow: {
+    minHeight: 48,
+    paddingVertical: t.space.sm,
+    gap: t.space.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
+  },
+  line: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: t.space.xs,
+  },
+  stack: { gap: t.space.xs },
+  reference: { flexShrink: 1 },
+  focus: { outlineWidth: 2, outlineColor: t.colors.accentText },
+  pressed: { opacity: 0.72 },
   form: { gap: t.space.m },
   formActions: { gap: t.space.xs, marginTop: t.space.s },
   skeletonWrap: { gap: t.space.ml },

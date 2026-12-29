@@ -1,4 +1,5 @@
 import React from 'react'
+import { useStackOptions } from '../../app/navigation/useStackOptions'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { JobListScreen } from './JobListScreen'
 import { JobDetailScreen } from './JobDetailScreen'
@@ -14,8 +15,9 @@ import { JobsStackParamList } from '../../app/navigation/types'
 const Stack = createNativeStackNavigator<JobsStackParamList>()
 
 export function JobsNavigator() {
+  const screenOptions = useStackOptions()
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen name="JobList" component={JobListScreen} />
       <Stack.Screen name="JobDetail" component={JobDetailScreen} getId={({ params }) => params.jobId} />
       <Stack.Screen name="NewJob" component={NewJobScreen} />

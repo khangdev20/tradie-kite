@@ -1,37 +1,21 @@
-import React, { forwardRef, useMemo, useRef, useState } from 'react'
+import React, { forwardRef, useMemo } from 'react'
 import {
   Keyboard,
   Pressable,
   TextInput,
   View,
   useWindowDimensions,
-  type ScrollView,
   type KeyboardTypeOptions,
   type ReturnKeyTypeOptions,
   type TextInputProps,
 } from 'react-native'
 import { AppText, Icon, makeStyles, useTheme } from '@tradiemate/ui-native'
 import { buildQuickSchedulePresets, formatJobWindow, formatWhen } from '../../utils/when'
+import { useFieldVisibility, useFormScroll } from '../shared/FormField'
 import { useSheetFocus } from '../shared/useSheetFocus'
 import { SchedulePickerSheet } from './SchedulePickerSheet'
 
-export function useJobFormScroll() {
-  const scroll = useRef<ScrollView>(null)
-  const content = useRef<View>(null)
-  return useMemo(
-    () => ({
-      scroll,
-      content,
-      reveal(row: View | null) {
-        if (!row || !content.current) return
-        row.measureLayout(content.current, (_x, y) => {
-          scroll.current?.scrollTo({ y: Math.max(y - 12, 0), animated: false })
-        })
-      },
-    }),
-    [],
-  )
-}
+export const useJobFormScroll = useFormScroll
 
 interface FlatFieldProps {
   /** Visible label above the value, also the spoken name of the input */
@@ -72,19 +56,7 @@ export const FlatField = forwardRef<TextInput, FlatFieldProps>(function FlatFiel
 ) {
   const styles = useStyles()
   const { colors } = useTheme()
-  const [focused, setFocused] = useState(false)
-  const row = useRef<View>(null)
-  // Measure the entire row, including the label and any validation message.
-  React.useEffect(() => {
-    if (!focused) return
-    const reveal = () => form.reveal(row.current)
-    const frame = requestAnimationFrame(reveal)
-    const listener = Keyboard.addListener('keyboardDidShow', reveal)
-    return () => {
-      cancelAnimationFrame(frame)
-      listener.remove()
-    }
-  }, [focused, error, form])
+  const { row, focused, setFocused } = useFieldVisibility(form, error)
 
   return (
     <View
@@ -96,6 +68,7 @@ export const FlatField = forwardRef<TextInput, FlatFieldProps>(function FlatFiel
         accessibilityElementsHidden
         importantForAccessibility="no"
         variant="label"
+        weight="500"
         tone={error ? 'danger' : 'muted'}
       >
         {label}
@@ -107,8 +80,9 @@ export const FlatField = forwardRef<TextInput, FlatFieldProps>(function FlatFiel
           accessibilityHint={error}
           value={value}
           onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={colors.textSubtle}
+          placeholder={error ? undefined : placeholder}
+          placeholderTextColor={colors.textMuted}
+          selectionColor={colors.accentText}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize}
           returnKeyType={returnKeyType}
@@ -291,10 +265,10 @@ const useStyles = makeStyles((t) => ({
   choiceText: { color: t.colors.ctaTintText, flexShrink: 1 },
   chosenText: { color: t.colors.onAccent },
   pressed: { opacity: 0.72 },
-  row: { paddingTop: t.space.s, paddingBottom: t.space.xxs },
-  divider: { borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
-  focused: { borderBottomWidth: 1.5, borderBottomColor: t.colors.accent },
-  rowError: { borderBottomWidth: 1.5, borderBottomColor: t.colors.dangerText },
+  row: { paddingTop: t.space.s, paddingBottom: t.space.xs, borderBottomWidth: 1, borderBottomColor: 'transparent' },
+  divider: { borderBottomColor: t.colors.hairline },
+  focused: { borderBottomColor: t.colors.accentText },
+  rowError: { borderBottomColor: t.colors.dangerText },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
   input: {
     flex: 1,
@@ -302,7 +276,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: 0,
     paddingHorizontal: 0,
     fontSize: t.type.bodyStrong.fontSize,
-    fontWeight: t.type.bodyStrong.fontWeight,
+    fontWeight: '500',
     color: t.colors.text,
   },
   multilineInput: {

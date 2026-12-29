@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Pressable, RefreshControl, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Calendar, type DateData } from 'react-native-calendars'
+import { Calendar, LocaleConfig, type CalendarProps, type DateData } from 'react-native-calendars'
 import { format, parseISO } from 'date-fns'
+import { zhCN } from 'date-fns/locale/zh-CN'
 import {
   AppText,
   Card,
   EmptyState,
-  Icon,
+  IconButton,
   NavHeader,
   Screen,
   SkeletonCard,
@@ -17,10 +18,63 @@ import {
   useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
-import api from '../../services/apiService'
+import { useScreenRead } from '../../hooks/useScreenRead'
+import { useOfflineQueue } from '../../hooks/useOfflineQueue'
+import { pendingJobs } from '../../offline/jobs'
+import { useAppTranslation } from '../../i18n'
 import { trackEvent } from '../../services/analytics'
 import { ScheduleCard } from '../../components/jobs/ScheduleCard'
-import { validJob, type ListedJob } from '../../services/jobListRead'
+import { readJobs, savedJobs } from '../../services/jobListRead'
+
+// The library's default header groups both icon-only arrows into one adjustable view.
+// Give each arrow a native target and keep the month adjustable for swipe users.
+function MonthHeader({ month, addMonth }: Pick<CalendarProps, 'month' | 'addMonth'>) {
+  const { t, isChinese } = useAppTranslation()
+  const { colors } = useTheme()
+  const styles = useStyles()
+  const weekdays: string[] = isChinese
+    ? ['日', '一', '二', '三', '四', '五', '六']
+    : LocaleConfig.locales[LocaleConfig.defaultLocale].dayNamesShort
+  const title = month?.toString(isChinese ? 'yyyy年M月' : 'MMMM yyyy')
+  return (
+    <View>
+      <View style={styles.monthRow}>
+        <IconButton
+          icon="chevronLeft"
+          color={colors.accentText}
+          accessibilityLabel={t('calendar.previous')}
+          onPress={() => addMonth?.(-1)}
+        />
+        <View
+          accessible
+          style={styles.month}
+          accessibilityLabel={title}
+          accessibilityRole="adjustable"
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={({ nativeEvent }) => {
+            if (nativeEvent.actionName === 'increment') addMonth?.(1)
+            if (nativeEvent.actionName === 'decrement') addMonth?.(-1)
+          }}
+        >
+          <AppText variant="body" align="center" weight="600">{title}</AppText>
+        </View>
+        <IconButton
+          icon="chevronRight"
+          color={colors.accentText}
+          accessibilityLabel={t('calendar.next')}
+          onPress={() => addMonth?.(1)}
+        />
+      </View>
+      <View style={styles.week} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {weekdays.map(day => (
+          <AppText key={day} style={styles.weekday} variant="caption" tone="muted" align="center">
+            {day}
+          </AppText>
+        ))}
+      </View>
+    </View>
+  )
+}
 
 interface DayProps {
   date?: DateData
@@ -32,14 +86,22 @@ interface DayProps {
 
 function CalendarDay({ date, marking, onPress, accessibilityLabel, state }: DayProps) {
   const styles = useStyles()
+  const { t, isChinese } = useAppTranslation()
   if (!date) return null
   const selected = !!marking?.selected
   const today = date.dateString === format(new Date(), 'yyyy-MM-dd')
+  const spokenDate = isChinese
+    ? [
+        today && t('jobs.today'),
+        format(parseISO(date.dateString), 'yyyy年M月d日 EEEE', { locale: zhCN }),
+        marking?.marked && t('calendar.scheduled'),
+      ].filter(Boolean).join('，')
+    : accessibilityLabel
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={spokenDate}
       onPress={() => onPress?.(date)}
       style={({ pressed }) => [styles.day, pressed && styles.pressed]}
     >
@@ -60,6 +122,7 @@ function CalendarDay({ date, marking, onPress, accessibilityLabel, state }: DayP
 }
 
 export function CalendarScreen({ navigation }: any) {
+  const { t, isChinese } = useAppTranslation()
   const styles = useStyles()
   const { colors, scheme, space } = useTheme()
   const insets = useSafeAreaInsets()
@@ -69,40 +132,24 @@ export function CalendarScreen({ navigation }: any) {
   const { width } = useWindowDimensions()
   const [month, setMonth] = useState(todayKey.slice(0, 7))
   const [calendarKey, resetCalendar] = useState(0)
-  const [jobs, setJobs] = useState<ListedJob[]>([])
-  const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
-  const [loadError, setLoadError] = useState(false)
+  const read = useScreenRead(navigation, readJobs, savedJobs)
+  const { queue } = useOfflineQueue()
+  const jobs = useMemo(() => pendingJobs(read.data ?? [], queue), [read.data, queue])
+  const loading = read.pending && !read.data && !jobs.length
+  const loadError = read.failed
   const [selectedDate, setSelectedDate] = useState(todayKey)
 
   const away = selectedDate !== todayKey || month !== todayKey.slice(0, 7)
-  const loadJobs = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true)
-    try {
-      const res = (await api.get('/jobs')) as any
-      const rows = res?.data?.jobs ?? res?.data
-      if (res?.success === false || !Array.isArray(rows) || !rows.every(validJob)) throw new Error('Invalid jobs')
-      setJobs(rows)
-      setLoadError(false)
-    } catch {
-      setLoadError(true)
-    } finally {
-      setLoading(false)
-      setRefreshing(false)
-    }
-  }, [])
-
   useEffect(() => {
-    loadJobs(false)
     trackEvent('calendar_viewed')
-  }, [loadJobs])
+  }, [])
 
   const markedDates = useMemo(() => {
     const marks = jobs.reduce(
       (acc: Record<string, { marked?: boolean; selected?: boolean; accessibilityLabel?: string }>, job) => {
         if (!job.scheduledAt) return acc
         const key = format(new Date(job.scheduledAt), 'yyyy-MM-dd')
-        acc[key] = { marked: true, accessibilityLabel: 'Jobs scheduled' }
+        acc[key] = { marked: true, accessibilityLabel: t('calendar.scheduled') }
         return acc
       },
       {},
@@ -110,7 +157,7 @@ export function CalendarScreen({ navigation }: any) {
 
     marks[selectedDate] = { ...marks[selectedDate], selected: true }
     return marks
-  }, [jobs, selectedDate])
+  }, [jobs, selectedDate, t])
 
   const dayJobs = useMemo(
     () =>
@@ -122,12 +169,13 @@ export function CalendarScreen({ navigation }: any) {
 
   const header = (
     <NavHeader
-      title="Schedule"
+      title={t('calendar.title')}
+      leadingLabel={t('auth.back')}
       divider="onScroll"
       scrolled={scrollHeader.scrolled}
       onLeadingPress={() => navigation.goBack()}
-      actionLabel={away ? 'Today' : undefined}
-      actionAccessibilityLabel="Jump to today"
+      actionLabel={away ? t('jobs.today') : undefined}
+      actionAccessibilityLabel={t('calendar.jump')}
       onActionPress={
         away
           ? () => {
@@ -144,8 +192,8 @@ export function CalendarScreen({ navigation }: any) {
     return (
       <Screen scroll={false} header={header}>
         <View style={styles.skeletonWrap}>
-          <SkeletonCard variant="chart" accessibilityLabel="Loading calendar" />
-          <SkeletonList rows={3} trailing={false} accessibilityLabel="Loading scheduled jobs" />
+          <SkeletonCard variant="chart" accessibilityLabel={t('calendar.loading')} />
+          <SkeletonList rows={3} trailing={false} accessibilityLabel={t('calendar.loadingJobs')} />
         </View>
       </Screen>
     )
@@ -157,20 +205,19 @@ export function CalendarScreen({ navigation }: any) {
         <View style={styles.center}>
           <EmptyState
             icon="alert"
-            title="Couldn’t load schedule"
-            message="Check your connection and try again."
-            actionLabel="Try again"
-            onActionPress={() => {
-              setLoading(true)
-              loadJobs(false)
-            }}
+            title={t('calendar.failed')}
+            message={t('read.retryMessage')}
+            actionLabel={t('read.retry')}
+            onActionPress={read.retry}
           />
         </View>
       </Screen>
     )
   }
 
-  const dayHeading = format(parseISO(selectedDate), 'EEEE d MMMM')
+  const dayHeading = isChinese
+    ? format(parseISO(selectedDate), 'M月d日 EEEE', { locale: zhCN })
+    : format(parseISO(selectedDate), 'EEEE d MMMM')
 
   return (
     <Screen
@@ -180,15 +227,15 @@ export function CalendarScreen({ navigation }: any) {
       contentStyle={[styles.content, width < 360 && styles.narrow, { paddingBottom: insets.bottom + space.m }]}
       header={header}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => loadJobs(true)} tintColor={colors.accent} />
+        <RefreshControl refreshing={read.refreshing} onRefresh={read.onRefresh} tintColor={colors.accent} />
       }
     >
       {loadError ? (
         <Banner
           tone="warning"
-          title="Showing saved jobs"
-          message="Couldn’t refresh the schedule. Tap to try again."
-          onPress={() => loadJobs(true)}
+          title={t('read.showing', { label: t('jobs.list') })}
+          message={t('calendar.refresh')}
+          onPress={read.retry}
         />
       ) : null}
       <Card
@@ -200,31 +247,25 @@ export function CalendarScreen({ navigation }: any) {
           key={scheme + calendarKey + colors.accent}
           dayComponent={CalendarDay}
           onMonthChange={(date) => setMonth(date.dateString.slice(0, 7))}
-          renderArrow={(direction) => (
-            <Icon name={direction === 'left' ? 'chevronLeft' : 'chevronRight'} size={20} color={colors.accentText} />
-          )}
+          customHeader={MonthHeader}
           current={selectedDate}
           markedDates={markedDates}
           onDayPress={(day) => setSelectedDate(day.dateString)}
           theme={{
             weekVerticalMargin: 0,
-            textMonthFontWeight: '600',
             backgroundColor: colors.surface,
             calendarBackground: colors.surface,
-            textSectionTitleColor: colors.textMuted,
-            monthTextColor: colors.text,
-            arrowColor: colors.accentText,
           }}
         />
       </Card>
 
       <View style={styles.sectionLabel}>
         <AppText variant="navTitle" accessibilityRole="header">
-          {selectedDate === todayKey ? 'Today · ' + dayHeading : dayHeading}
+          {selectedDate === todayKey ? t('jobs.today') + ' · ' + dayHeading : dayHeading}
         </AppText>
         {dayJobs.length > 0 ? (
           <AppText variant="label" tone="muted">
-            {dayJobs.length + (dayJobs.length === 1 ? ' job' : ' jobs')}
+            {t('jobs.count', { count: dayJobs.length })}
           </AppText>
         ) : null}
       </View>
@@ -233,34 +274,39 @@ export function CalendarScreen({ navigation }: any) {
         loadError ? null : (
           <EmptyState
             icon="calendar"
-            title="No jobs scheduled"
-            message="Tap another date or add a new job for this day."
-            actionLabel="Add job"
+            title={t('calendar.empty')}
+            message={t('calendar.emptyHint')}
+            actionLabel={t('calendar.add')}
             onActionPress={() => navigation.navigate('Jobs', { screen: 'NewJob', initial: false })}
           />
         )
       ) : (
-        <View style={styles.cardStack}>
-          {dayJobs.map((job) => (
-            <ScheduleCard
-              key={job.id}
-              job={job}
-              onPress={() =>
-                navigation.navigate('Jobs', {
-                  screen: 'JobDetail',
-                  initial: false,
-                  params: { jobId: job.id },
-                })
-              }
-            />
-          ))}
-        </View>
+        dayJobs.map((job) => (
+          <ScheduleCard
+            agenda
+            key={job.id}
+            job={job}
+            unsynced={queue.some(item => (item.action === 'CREATE_JOB' && item.payload.id === job.id) ||
+              (['UPDATE_STATUS', 'UPDATE_NOTES'].includes(item.action) && item.payload.jobId === job.id))}
+            onPress={() =>
+              navigation.navigate('Jobs', {
+                screen: 'JobDetail',
+                initial: false,
+                params: { jobId: job.id },
+              })
+            }
+          />
+        ))
       )}
     </Screen>
   )
 }
 
 const useStyles = makeStyles((t) => ({
+  monthRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: t.space.xs, marginTop: t.space.xs },
+  month: { flex: 1, minHeight: t.size.touch, justifyContent: 'center' },
+  week: { flexDirection: 'row', marginTop: t.space.s, marginBottom: t.space.xs },
+  weekday: { flex: 1 },
   skeletonWrap: {
     paddingTop: t.space.m,
     gap: t.space.ml,
@@ -301,5 +347,4 @@ const useStyles = makeStyles((t) => ({
     gap: t.space.xs,
     marginBottom: t.space.s,
   },
-  cardStack: { gap: t.space.sm },
 }))

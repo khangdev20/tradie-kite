@@ -104,12 +104,10 @@ export function QuickJobScreen({ navigation }: any) {
         scrollRef={form.scroll}
         onScroll={scrollHeader.onScroll}
         scrollEventThrottle={scrollHeader.scrollEventThrottle}
-        contentStyle={[styles.content, width < 360 && styles.narrow]}
+        contentStyle={width < 360 ? styles.narrow : undefined}
         header={
           <NavHeader
             title="Quick Job"
-            leading="close"
-            leadingLabel="Cancel"
             divider="onScroll"
             scrolled={scrollHeader.scrolled}
             onLeadingPress={() => navigation.goBack()}
@@ -137,7 +135,7 @@ export function QuickJobScreen({ navigation }: any) {
                 form={form}
                 ref={customerRef}
                 label="Customer Name"
-                placeholder="e.g. Sarah Wilson"
+                placeholder="Sarah Wilson"
                 value={customerName}
                 onChangeText={(text) => {
                   setCustomerName(text)
@@ -153,7 +151,7 @@ export function QuickJobScreen({ navigation }: any) {
                 form={form}
                 ref={phoneRef}
                 label="Customer Phone"
-                placeholder="e.g. 0412 345 678"
+                placeholder="0412 345 678"
                 value={customerPhone}
                 onChangeText={(text) => {
                   setCustomerPhone(text)
@@ -169,7 +167,7 @@ export function QuickJobScreen({ navigation }: any) {
                 form={form}
                 ref={addressRef}
                 label="Street Address"
-                placeholder="Street, suburb"
+                placeholder="12 King St, Milton"
                 value={address}
                 onChangeText={(text) => {
                   setAddress(text)
@@ -197,8 +195,7 @@ export function QuickJobScreen({ navigation }: any) {
 
 const useStyles = makeStyles((t) => ({
   flex: { flex: 1, backgroundColor: t.colors.bg },
-  content: { paddingTop: t.space.s, paddingBottom: t.space.l },
-  fields: { gap: t.space.m },
+  fields: { paddingTop: t.space.m, paddingBottom: t.space.l, gap: t.space.ml },
   narrow: { paddingHorizontal: t.space.m },
   section: { gap: t.space.s },
   card: { paddingHorizontal: t.space.m, paddingVertical: t.space.xxs },

@@ -75,6 +75,9 @@ it.each(['manager', 'tradie'])('hides the tax report for %s', async (role) => {
 it('separates the real tax report from sample dates, cancels and saves one local deadline', async () => {
   await render(<DeadlinesScreen navigation={navigation} route={{} as any} />)
   expect(text()).toContain('Sample data')
+  expect(text()).toContain('Sample dates and local entries only')
+  expect(text()).toContain('Ute registration')
+  expect(text().indexOf('Ute registration')).toBeLessThan(text().indexOf('12 Dec'))
   await press('Tax report')
   expect(navigate).toHaveBeenCalledWith('Profile', { screen: 'TaxReport', initial: false })
   await press('Add a deadline')
@@ -128,6 +131,20 @@ it('opens the correct map and does not classify unknown hours as open', async ()
   expect(text()).toContain('No matching suppliers')
   await press('Show all')
   expect(text()).toContain('Supply shop')
+})
+
+it('keeps directions and hours with the correct store after filtering', async () => {
+  get.mockResolvedValueOnce({ data: { suppliers: [
+    { ...store, openNow: false },
+    { ...store, id: 's2', name: 'Tools', openNow: true, longitude: 152 },
+  ] } })
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true)
+  await render(<SuppliesScreen navigation={navigation} />)
+  expect(action('Supply shop, 400m, 4 Short St, Closed, Trade')).toBeDefined()
+  await press('Open now')
+  expect(text()).not.toContain('Supply shop')
+  await press('Tools, 400m, 4 Short St, Open, Trade')
+  expect(open).toHaveBeenCalledWith('https://maps.google.com/maps?q=-27,152')
 })
 
 it('only shows the empty state on a valid empty search', async () => {

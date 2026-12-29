@@ -1,4 +1,6 @@
+import { useAppTranslation } from '../../i18n'
 import React, { useRef } from 'react'
+import Svg, { Line } from 'react-native-svg'
 import {
   View, ScrollView, Linking, Pressable, RefreshControl, useWindowDimensions,
   type PressableProps, type StyleProp, type ViewStyle,
@@ -10,7 +12,6 @@ import {
   makeStyles,
   Screen,
   Banner,
-  StatStrip,
   Card,
   Button,
   CompactHeaderBar,
@@ -25,7 +26,6 @@ import {
   StatusDot,
   StatusText,
   type StatusTone,
-  IconButton,
   AppText,
   useScrollHeader,
 } from '@tradiemate/ui-native'
@@ -34,14 +34,18 @@ import { ActionSheet } from '../../components/shared/ActionSheet'
 import { addDays, addMinutes, differenceInMinutes, format, isSameDay, isToday } from 'date-fns'
 import { ReadStatus } from '../../components/shared/ReadStatus'
 import { useScreenRead } from '../../hooks/useScreenRead'
+import { useRefreshAfterSync } from '../../hooks/useRefreshAfterSync'
 import { useDockLayout } from '../../hooks/useDockLayout'
 import { useTabScrollToTop } from '../../hooks/useTabScrollToTop'
-import { readJobs, validJob } from '../../services/jobListRead'
+import { readJobs, savedJobs, validJob } from '../../services/jobListRead'
 import api from '../../services/apiService'
-import { formatClock, formatDuration, formatJobWindow, formatNextUp } from '../../utils/when'
+import type { TFunction } from 'i18next'
+import { zhCN } from 'date-fns/locale/zh-CN'
+import { formatClock, formatDuration, formatJobWindow } from '../../utils/when'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { useAuthStore } from '../../store/auth.store'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
+import { pendingJobs } from '../../offline/jobs'
 import { devSample } from '../../sample/devSample'
 import { SAMPLE_NEXT_JOB_TRAVEL_MIN } from '../../sample/jobs'
 import { ScheduleCard, ACTIVE_STATUSES } from '../../components/jobs/ScheduleCard'
@@ -57,6 +61,7 @@ interface DashboardStats {
   jobs_today: number
   completed_today?: number
   pending_invoices: number
+  outstanding_cents?: number
   estimated_revenue_today_cents: number
   next_job: {
     id: string
@@ -86,8 +91,6 @@ async function readStats(): Promise<DashboardStats> {
   return data
 }
 
-const readSchedule = () => readJobs(10)
-
 async function readUnread() {
   const response = (await api.get('/notifications')) as any
   const list = response?.data?.notifications ?? response?.data?.data?.notifications
@@ -95,33 +98,36 @@ async function readUnread() {
 }
 
 // A running job may have no booking time. Never invent a duration or count from "now".
-function inProgressTime(start: Date | null, minutes: number | null | undefined, today: Date) {
+function inProgressTime(start: Date | null, minutes: number | null | undefined, today: Date, t: TFunction, language: string) {
   if (!start) return null
-  if (minutes && Number.isSafeInteger(minutes) && minutes > 0) {
-    const end = addMinutes(start, minutes)
-    if (Number.isFinite(end.getTime())) {
-      return { label: 'Est. end', spoken: 'Estimated end', time: formatNextUp(end, today) }
-    }
+  const end = minutes && Number.isSafeInteger(minutes) && minutes > 0 ? addMinutes(start, minutes) : null
+  const estimate = end && Number.isFinite(end.getTime()) ? end : null
+  const at = estimate ?? start
+  return {
+    label: estimate ? t('today.estimated') : t('today.scheduled'),
+    spoken: estimate ? t('today.end') : t('today.scheduled'),
+    day: nextJobDay(at, today, t, language),
+    time: formatClock(at, language),
   }
-  return { label: 'Scheduled', spoken: 'Scheduled', time: formatNextUp(start, today) }
 }
 
 /** Main.dc.html shows the day only when the next job is not today. */
-function nextJobDay(date: Date, now: Date): string | null {
+function nextJobDay(date: Date, now: Date, t: TFunction, language: string): string | null {
   if (isSameDay(date, now)) return null
-  if (isSameDay(date, addDays(now, 1))) return 'Tomorrow'
-  return format(date, 'EEE d MMM')
+  if (isSameDay(date, addDays(now, 1))) return t('jobs.tomorrow')
+  return language === 'zh-Hans' ? format(date, 'M月d日 EEE', { locale: zhCN }) : format(date, 'EEE d MMM')
 }
 
 /** Header sync state as a dot plus words (Main.dc.html "● Online"). */
 function syncState(
   status: 'online' | 'syncing' | 'offline' | null,
   queued: number,
+  t: TFunction,
 ): { label: string; tone: StatusTone } {
-  if (status === null) return { label: 'Connecting…', tone: 'neutral' }
-  if (status === 'syncing') return { label: 'Syncing…', tone: 'warning' }
-  if (status === 'offline') return { label: queued > 0 ? `Offline · ${queued} to sync` : 'Offline', tone: 'warning' }
-  return queued > 0 ? { label: `${queued} to sync`, tone: 'warning' } : { label: 'Online', tone: 'positive' }
+  if (status === null) return { label: t('today.connecting'), tone: 'neutral' }
+  if (status === 'syncing') return { label: t('today.syncing'), tone: 'warning' }
+  if (status === 'offline') return { label: queued > 0 ? t('today.offlinePending', { count: queued }) : t('today.offline'), tone: 'warning' }
+  return queued > 0 ? { label: t('today.pending', { count: queued }), tone: 'warning' } : { label: t('today.online'), tone: 'positive' }
 }
 
 function buildProgressSegments(total: number, completed: number, hasActive: boolean): Array<StatusTone | 'todo'> {
@@ -136,7 +142,10 @@ function buildProgressSegments(total: number, completed: number, hasActive: bool
   })
 }
 
-function HeroButton({ style, ...props }: Omit<PressableProps, 'style'> & { style: StyleProp<ViewStyle> }) {
+function DashboardButton({ style, onHero = true, ...props }: Omit<PressableProps, 'style'> & {
+  style: StyleProp<ViewStyle>
+  onHero?: boolean
+}) {
   const styles = useStyles()
   const [focused, setFocused] = React.useState(false)
   return (
@@ -145,12 +154,53 @@ function HeroButton({ style, ...props }: Omit<PressableProps, 'style'> & { style
       accessibilityRole="button"
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      style={({ pressed }) => [style, focused && styles.heroFocus, pressed && styles.pressed]}
+      style={({ pressed }) => [style, focused && (onHero ? styles.heroFocus : styles.summaryFocus), pressed && styles.pressed]}
     />
   )
 }
 
+function MoneyRow({ label, value, hint, onPress, primary = false }: {
+  label: string
+  value: string | null
+  hint: string
+  onPress: () => void
+  primary?: boolean
+}) {
+  const { t } = useAppTranslation()
+  const styles = useStyles()
+  const { colors } = useTheme()
+  return (
+    <DashboardButton
+      onHero={false}
+      style={styles.moneyRow}
+      accessibilityLabel={`${label}, ${value === null ? t('today.unavailable') : value + ' AUD'}`}
+      accessibilityHint={hint}
+      onPress={onPress}
+    >
+      <View style={styles.moneyContent}>
+        <AppText variant="bodySm" weight="500" tone={primary ? 'default' : 'muted'}>
+          {label}
+        </AppText>
+        <AppText
+          variant={primary ? 'stat' : 'navTitle'}
+          tabular
+          align="right"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={styles.moneyValue}
+        >
+          {value ?? '—'}
+        </AppText>
+      </View>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Icon name="chevronRight" size={16} color={colors.textMuted} />
+      </View>
+    </DashboardButton>
+  )
+}
+
 export function DashboardScreen({ navigation }: any) {
+  const { t, language } = useAppTranslation()
   const today = new Date()
   const { colors, scheme } = useTheme()
   const ink = scheme === 'dark' ? colors.text : colors.onInverse
@@ -168,14 +218,14 @@ export function DashboardScreen({ navigation }: any) {
 
   const getGreeting = () => {
     const hour = today.getHours()
-    const name = firstName ? `, ${firstName}` : ''
-    if (hour < 12) return `Good morning${name}`
-    if (hour < 17) return `Good afternoon${name}`
-    return `Good evening${name}`
+    const greeting = t(hour < 12 ? 'today.morning' : hour < 17 ? 'today.afternoon' : 'today.evening')
+    return firstName ? t('today.greeting', { greeting, name: firstName }) : greeting
   }
   const { queue } = useOfflineQueue()
   const summary = useScreenRead(navigation, readStats)
-  const schedule = useScreenRead(navigation, readSchedule)
+  const schedule = useScreenRead(navigation, readJobs, savedJobs)
+  useRefreshAfterSync(queue.length, schedule)
+  useRefreshAfterSync(queue.length, summary)
   const notifications = useScreenRead(navigation, readUnread)
   const unreadCount = notifications.data ?? 0
   const stats = summary.data
@@ -211,7 +261,8 @@ export function DashboardScreen({ navigation }: any) {
     Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`)
   }
 
-  const todaySchedule = (schedule.data ?? []).filter((job) => !!job.scheduledAt && isToday(new Date(job.scheduledAt)))
+  const todaySchedule = pendingJobs(schedule.data ?? [], queue)
+    .filter((job) => !!job.scheduledAt && isToday(new Date(job.scheduledAt)))
   const activeTodayJobs = todaySchedule
     .filter((job) => !DONE_STATUSES.includes(job.status))
     .sort((a, b) => new Date(a.scheduledAt!).getTime() - new Date(b.scheduledAt!).getTime())
@@ -238,24 +289,31 @@ export function DashboardScreen({ navigation }: any) {
       ? Math.max(stats.completed_today, completedFromSchedule)
       : completedFromSchedule
 
+  const jobProgress = jobsTodayCount ? t('today.progress', { done: completedTodayCount, total: jobsTodayCount }) : '0'
+  // Older APIs supply a pending invoice count, which includes drafts and is not an amount.
+  const outstanding = typeof stats?.outstanding_cents === 'number' && Number.isSafeInteger(stats.outstanding_cents)
+    ? formatCentsToAUD(stats.outstanding_cents)
+    : null
+  const collected = stats ? formatCentsToAUD(stats.estimated_revenue_today_cents) : null
+
   const nextAt = nextJob?.scheduledAt ? new Date(nextJob.scheduledAt) : null
-  const nextDay = nextAt ? nextJobDay(nextAt, today) : null
+  const nextDay = nextAt ? nextJobDay(nextAt, today, t, language) : null
   const inProgress = nextJob?.status === 'IN_PROGRESS'
   const stackActions = inProgress ? width < 320 || fontScale > 1.15 : compact
   // At 320 dp the three 48 dp shortcuts leave just enough room for the label.
   const showOpenArrow = inProgress && (stackActions || width >= 360 || !nextJob.customerPhone || !nextJob.address)
   const shortcutStyle = [styles.shortcut, inProgress && styles.progressShortcut]
-  const progressTime = inProgress ? inProgressTime(nextAt, nextJob.estimatedDurationMin, today) : null
+  const progressTime = inProgress ? inProgressTime(nextAt, nextJob.estimatedDurationMin, today, t, language) : null
   const isActiveHero = !!nextJob && ACTIVE_STATUSES.has(nextJob.status)
   const isOnSiteHero = !!nextJob && ON_SITE_STATUSES.has(nextJob.status)
-  const heroStatus = nextJob ? jobStatusDisplay(nextJob.status) : null
+  const heroStatus = nextJob ? jobStatusDisplay(nextJob.status, t) : null
 
   const timingPill = (() => {
     if (!nextAt || isActiveHero || !isToday(nextAt)) return null
     const diffMin = differenceInMinutes(nextAt, today)
-    if (diffMin >= 1) return { label: `In ${formatDuration(diffMin)}`, tone: 'cta' as const }
-    if (diffMin >= -10) return { label: 'Starting now', tone: 'cta' as const }
-    return { label: 'Past start', tone: 'warn' as const }
+    if (diffMin >= 1) return { label: t('today.in', { duration: formatDuration(diffMin, language) }), tone: 'cta' as const }
+    if (diffMin >= -10) return { label: t('today.now'), tone: 'cta' as const }
+    return { label: t('today.past'), tone: 'warn' as const }
   })()
 
   // No API gives the drive time before the commute starts: dev builds show the board's sample.
@@ -263,13 +321,13 @@ export function DashboardScreen({ navigation }: any) {
   const nextMeta = nextJob
     ? [
         nextJob.customerName,
-        travelMin !== undefined ? `${travelMin} min away` : null,
-        !inProgress && nextJob.estimatedDurationMin ? `${formatDuration(nextJob.estimatedDurationMin)} job` : null,
+        travelMin !== undefined ? t('today.away', { minutes: travelMin }) : null,
+        !inProgress && nextJob.estimatedDurationMin ? t('today.length', { duration: formatDuration(nextJob.estimatedDurationMin, language) }) : null,
       ]
         .filter(Boolean)
         .join(' · ')
     : ''
-  const sync = syncState(networkStatus, queue.length)
+  const sync = syncState(networkStatus, queue.length, t)
   const bothFailed = summary.failed && !stats && schedule.failed && laterJobs.length === 0
   const combinedRead = {
     headingRef: summary.headingRef,
@@ -281,29 +339,34 @@ export function DashboardScreen({ navigation }: any) {
   const hasPastLaterJob = laterJobs.some(
     (job) => job.scheduledAt && new Date(job.scheduledAt).getTime() < today.getTime(),
   )
-  const scheduleTitle = !stats || summary.failed ? 'Today’s jobs' : hasPastLaterJob ? 'More jobs today' : 'Later today'
+  const scheduleTitle = !stats || summary.failed ? t('today.scheduleTitle') : hasPastLaterJob ? t('today.more') : t('today.later')
 
   const progressSegments = buildProgressSegments(jobsTodayCount, completedTodayCount, isActiveHero)
   const allDoneToday =
     reliableSchedule && !nextJob && laterJobs.length === 0 && (jobsTodayCount > 0 || completedTodayCount > 0)
 
+  // Empty and completed days already have a primary message and action.
+  const daySummarised = reliableSchedule && !nextJob && laterJobs.length === 0
+
   const quickActions = (
     <View style={styles.iconActions}>
-      <IconButton
-        icon="calendar"
-        appearance="soft"
-        accessibilityLabel="Calendar"
+      <DashboardButton
+        onHero={false}
+        style={styles.headerButton}
+        accessibilityLabel={t('today.calendar')}
         onPress={() => navigation.navigate('Calendar')}
-      />
-      <View>
-        <IconButton
-          icon="bell"
-          appearance="soft"
-          accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
-          onPress={() => navigation.navigate('Notifications')}
-        />
+      >
+        <Icon name="calendar" size={20} color={colors.text} />
+      </DashboardButton>
+      <DashboardButton
+        onHero={false}
+        style={styles.headerButton}
+        accessibilityLabel={unreadCount > 0 ? t('today.unread', { count: unreadCount }) : t('today.notifications')}
+        onPress={() => navigation.navigate('Notifications')}
+      >
+        <Icon name="bell" size={20} color={colors.text} />
         {unreadCount > 0 ? <View style={styles.unreadDot} pointerEvents="none" /> : null}
-      </View>
+      </DashboardButton>
     </View>
   )
 
@@ -313,7 +376,8 @@ export function DashboardScreen({ navigation }: any) {
       overlay={
         <CompactHeaderBar
           testID="today-compact-header"
-          title="Today"
+          title={t('tabs.Today')}
+          titlePressLabel={t('profile.top', { title: t('tabs.Today') })}
           visible={scrollHeader.compact}
           right={quickActions}
           onTitlePress={() => scrollHeader.scrollToTop(scrollRef.current)}
@@ -338,36 +402,35 @@ export function DashboardScreen({ navigation }: any) {
             <Pressable
               ref={createButton}
               accessibilityRole="button"
-              accessibilityLabel="Create job"
+              accessibilityLabel={t('today.create')}
               accessibilityState={{ expanded: creating }}
               onPress={() => setCreating(true)}
-              style={({ pressed }) => [styles.create, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
             >
               <View style={styles.add}>
                 <Icon name="plus" size={22} color={colors.onAccent} />
               </View>
             </Pressable>
           }
-          eyebrow={format(today, 'EEEE d MMMM')}
+          eyebrow={language === 'zh-Hans' ? format(today, 'M月d日 EEEE', { locale: zhCN }) : format(today, 'EEEE d MMMM')}
+          wrapEyebrow
           eyebrowRight={
-            <View style={styles.headerActions}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Sync status: ${sync.label}`}
-                accessibilityHint="Opens offline and sync status"
+            <View style={[styles.headerActions, (width < 360 || fontScale >= 1.3) && styles.fullActions]}>
+              <DashboardButton
+                onHero={false}
+                style={styles.syncButton}
+                accessibilityLabel={t('today.syncStatus', { label: sync.label })}
+                accessibilityHint={t('today.syncHint')}
                 onPress={() => navigation.navigate('Profile', { screen: 'SyncHealth', initial: false })}
-                style={({ pressed }) => [
-                  styles.syncPill,
-                  sync.tone === 'positive'
-                    ? styles.syncPillPositive
-                    : sync.tone === 'warning'
-                    ? styles.syncPillWarning
-                    : styles.syncPillNeutral,
-                  pressed && styles.pressed,
-                ]}
               >
-                <StatusText label={sync.label} tone={sync.tone} emphasis="quiet" size="sm" />
-              </Pressable>
+                <StatusText
+                  label={sync.label}
+                  tone={sync.tone}
+                  emphasis="quiet"
+                  size="sm"
+                  style={sync.tone === 'warning' ? styles.syncWarning : undefined}
+                />
+              </DashboardButton>
               {quickActions}
             </View>
           }
@@ -377,11 +440,11 @@ export function DashboardScreen({ navigation }: any) {
           <View style={styles.offlineBanner}>
             <Banner
               tone="warning"
-              title="You're offline"
+              title={t('read.offline')}
               message={
                 queue.length > 0
-                  ? `${queue.length} ${queue.length === 1 ? 'change' : 'changes'} will sync when you're back in range.`
-                  : 'Reconnect to refresh your jobs and invoices.'
+                  ? t('today.offline', { count: queue.length })
+                  : t('today.offlineRefresh')
               }
               onPress={() => navigation.navigate('Profile', { screen: 'SyncHealth', initial: false })}
             />
@@ -389,17 +452,17 @@ export function DashboardScreen({ navigation }: any) {
         ) : null}
 
         {bothFailed ? (
-          <ReadStatus label="today's work" read={combinedRead} />
+          <ReadStatus label={t('today.work')} read={combinedRead} />
         ) : (
           <>
             <ReadStatus
-              label="today's summary"
+              label={t('today.summary')}
               read={summary}
               saved={!!stats}
               skeleton={
                 <View style={styles.summarySkeleton}>
-                  <SkeletonCard variant="hero" accessibilityLabel="Loading next job" />
-                  <SkeletonStatStrip columns={3} accessibilityLabel="Loading today's summary" />
+                  <SkeletonCard variant="hero" accessibilityLabel={t('today.loadNext')} />
+                  <SkeletonStatStrip columns={2} accessibilityLabel={t('today.loadSummary')} />
                 </View>
               }
             />
@@ -414,21 +477,21 @@ export function DashboardScreen({ navigation }: any) {
                       inProgress && width >= 360 && styles.wideCard,
                     ]}
                   >
-                    <HeroButton
+                    <DashboardButton
                       accessibilityLabel={[
                         isActiveHero
-                          ? `Active job ${nextJob.title}${heroStatus ? `, ${heroStatus.label}` : ''}`
-                          : `Next job ${nextJob.title}`,
+                          ? `${t('today.active')} ${nextJob.title}${heroStatus ? `, ${heroStatus.label}` : ''}`
+                          : `${t('today.next')} ${nextJob.title}`,
                         inProgress
-                          ? progressTime && progressTime.spoken + ' ' + progressTime.time
-                          : nextAt && formatNextUp(nextAt, today),
+                          ? progressTime && [progressTime.spoken, progressTime.day, progressTime.time].filter(Boolean).join(' ')
+                          : nextAt && [nextDay, formatClock(nextAt, language)].filter(Boolean).join(' '),
                         timingPill?.label,
                         nextJob.address,
                         nextMeta,
                       ]
                         .filter(Boolean)
                         .join(', ')}
-                      accessibilityHint="Opens the job"
+                      accessibilityHint={t('today.openHint')}
                       onPress={() => openJobDetail(nextJob.id)}
                       style={styles.heroBody}
                     >
@@ -442,10 +505,15 @@ export function DashboardScreen({ navigation }: any) {
                           </View>
                           {progressTime ? (
                             <View style={styles.progressTime}>
-                              <AppText variant="label" weight="500" style={[styles.ink, styles.secondary]}>
+                              <AppText variant="caption" style={[styles.ink, styles.secondary]}>
                                 {progressTime.label}
                               </AppText>
-                              <AppText variant="bodyStrong" weight="600" style={styles.ink}>
+                              {progressTime.day && (
+                                <AppText variant="caption" style={[styles.ink, styles.secondary]}>
+                                  {progressTime.day}
+                                </AppText>
+                              )}
+                              <AppText variant="label" weight="600" style={styles.ink}>
                                 {progressTime.time}
                               </AppText>
                             </View>
@@ -455,7 +523,7 @@ export function DashboardScreen({ navigation }: any) {
                         <>
                           <View style={styles.heroTopRow}>
                             <AppText variant="label" weight="600" style={styles.ink}>
-                              {isActiveHero ? 'ACTIVE JOB' : nextDay ? 'Next job · ' + nextDay : 'Next job'}
+                              {isActiveHero ? t('today.activeJob') : nextDay ? `${t('today.next')} · ${nextDay}` : t('today.next')}
                             </AppText>
                             {isActiveHero && heroStatus ? (
                               <View style={styles.heroStatus}>
@@ -477,11 +545,11 @@ export function DashboardScreen({ navigation }: any) {
                           <View style={styles.timeRow}>
                             <View style={styles.time}>
                               <AppText variant={compact ? 'title' : 'titleLg'} tabular style={styles.ink}>
-                                {formatClock(nextAt)}
+                                {formatClock(nextAt, language)}
                               </AppText>
                               {nextJob.estimatedDurationMin ? (
                                 <AppText variant="label" tabular style={styles.ink}>
-                                  {formatJobWindow(nextAt, nextJob.estimatedDurationMin)}
+                                  {formatJobWindow(nextAt, nextJob.estimatedDurationMin, language)}
                                 </AppText>
                               ) : null}
                             </View>
@@ -492,7 +560,7 @@ export function DashboardScreen({ navigation }: any) {
                       <AppText
                         textBreakStrategy={inProgress ? 'balanced' : undefined}
                         lineBreakStrategyIOS={inProgress ? 'standard' : undefined}
-                        variant={inProgress ? 'heading' : 'subtitle'}
+                        variant="subtitle"
                         style={[styles.ink, inProgress && styles.progressTitle]}
                       >
                         {nextJob.title}
@@ -519,11 +587,11 @@ export function DashboardScreen({ navigation }: any) {
                           </AppText>
                         </View>
                       ) : null}
-                    </HeroButton>
+                    </DashboardButton>
                     {/* Keep the row together so Android Tab reaches the job summary before its actions. */}
                     <View collapsable={!inProgress} style={[styles.actions, stackActions && styles.wrapActions]}>
-                      <HeroButton
-                        accessibilityLabel={isOnSiteHero ? 'Open job' : 'Navigate'}
+                      <DashboardButton
+                        accessibilityLabel={isOnSiteHero ? t('today.open') : t('today.navigate')}
                         disabled={!isOnSiteHero && !nextJob.address}
                         accessibilityState={{ disabled: !isOnSiteHero && !nextJob.address }}
                         onPress={() => {
@@ -542,33 +610,33 @@ export function DashboardScreen({ navigation }: any) {
                           align="center"
                           style={[styles.primaryText, inProgress && styles.progressPrimaryText]}
                         >
-                          {isOnSiteHero ? 'Open job' : 'Navigate'}
+                          {isOnSiteHero ? t('today.open') : t('today.navigate')}
                         </AppText>
                         {showOpenArrow ? (
                           <Icon name="arrowRight" size={22} color={styles.progressPrimaryText.color} />
                         ) : null}
-                      </HeroButton>
+                      </DashboardButton>
                       {nextJob.customerPhone ? (
                         <>
-                          <HeroButton
-                            accessibilityLabel={'Call ' + (nextJob.customerName || 'customer')}
+                          <DashboardButton
+                            accessibilityLabel={t('jobs.callName', { name: nextJob.customerName || t('jobs.customer') })}
                             onPress={() => Linking.openURL('tel:' + nextJob.customerPhone)}
                             style={shortcutStyle}
                           >
                             <Icon name="phone" size={inProgress ? 22 : 20} color={ink} />
-                          </HeroButton>
-                          <HeroButton
-                            accessibilityLabel={'Message ' + (nextJob.customerName || 'customer')}
+                          </DashboardButton>
+                          <DashboardButton
+                            accessibilityLabel={t('today.message', { name: nextJob.customerName || t('jobs.customer') })}
                             onPress={() => Linking.openURL('sms:' + nextJob.customerPhone)}
                             style={shortcutStyle}
                           >
                             <Icon name="message" size={inProgress ? 22 : 20} color={ink} />
-                          </HeroButton>
+                          </DashboardButton>
                         </>
                       ) : null}
                       {!isOnSiteHero || nextJob.address ? (
-                        <HeroButton
-                          accessibilityLabel={isOnSiteHero ? 'Navigate' : 'Open job'}
+                        <DashboardButton
+                          accessibilityLabel={isOnSiteHero ? t('today.navigate') : t('today.open')}
                           onPress={() => {
                             if (!isOnSiteHero) openJobDetail(nextJob.id)
                             else if (nextJob.address) openMaps(nextJob.address)
@@ -578,7 +646,7 @@ export function DashboardScreen({ navigation }: any) {
                           <View style={inProgress && styles.direction}>
                             <Icon name={isOnSiteHero ? 'navigate' : 'briefcase'} size={inProgress ? 22 : 20} color={ink} />
                           </View>
-                        </HeroButton>
+                        </DashboardButton>
                       ) : null}
                     </View>
                   </View>
@@ -594,17 +662,16 @@ export function DashboardScreen({ navigation }: any) {
                       </View>
                       <View style={styles.doneCopy}>
                         <AppText variant="navTitle" style={styles.doneTitle}>
-                          All done for today
+                          {t('today.done')}
                         </AppText>
                         <AppText variant="bodySm" style={styles.doneSub}>
-                          {`${Math.max(completedTodayCount, jobsTodayCount)} ${
-                            Math.max(completedTodayCount, jobsTodayCount) === 1 ? 'job' : 'jobs'
-                          } completed today`}
+                          {t('today.done', { count: Math.max(completedTodayCount, jobsTodayCount) })}
                         </AppText>
                       </View>
                     </View>
                     <Button
-                      label={stats.pending_invoices > 0 ? 'Review invoices' : 'Add a job'}
+                      wrapLabel
+                      label={stats.pending_invoices > 0 ? t('today.review') : t('today.add')}
                       variant="primary"
                       size="md"
                       onPress={() => (stats.pending_invoices > 0 ? navigation.navigate('Invoices') : setCreating(true))}
@@ -613,14 +680,15 @@ export function DashboardScreen({ navigation }: any) {
                 ) : reliableSchedule && !laterJobs.length && jobsTodayCount === 0 ? (
                   <Card tone="fill" padding="lg" style={styles.emptyHeroCard}>
                     <AppText variant="label" tone="muted">
-                      Next job
+                      {t('today.next')}
                     </AppText>
                     <View style={styles.noJobBody}>
                       <AppText tone="muted" align="center">
-                        No jobs booked yet today
+                        {t('today.none')}
                       </AppText>
                       <Button
-                        label="Add a quick job →"
+                        label={t('today.quickAdd')}
+                        wrapLabel
                         variant="text"
                         size="sm"
                         style={styles.quickJobLink}
@@ -629,94 +697,99 @@ export function DashboardScreen({ navigation }: any) {
                     </View>
                   </Card>
                 ) : null}
-                <View style={styles.bentoCard}>
-                  <StatStrip
-                    style={styles.bentoStats}
-                    items={[
-                      {
-                        value: String(jobsTodayCount),
-                        label: 'Jobs',
-                        onPress: () => navigation.navigate('Jobs'),
-                        accessibilityHint: 'Opens jobs',
-                      },
-                      {
-                        value: String(stats.pending_invoices),
-                        label: 'To invoice',
-                        tone: stats.pending_invoices > 0 ? 'accent' : 'default',
-                        onPress: () => navigation.navigate('Invoices'),
-                        accessibilityHint: 'Opens invoices',
-                      },
-                      {
-                        value: formatCentsToAUD(stats.estimated_revenue_today_cents),
-                        label: 'Expected',
-                        onPress: () => navigation.navigate('Profile', { screen: 'Earnings', initial: false }),
-                        accessibilityHint: 'Opens earnings',
-                      },
-                    ]}
-                  />
-                  {jobsTodayCount > 0 ? (
-                    <View style={styles.progressFooter}>
-                      <View style={styles.progressHeader}>
-                        <AppText variant="caption" tone="muted">
-                          Today’s progress
-                        </AppText>
-                        <AppText variant="caption" weight="600" tabular>
-                          {`${completedTodayCount} of ${jobsTodayCount} ${jobsTodayCount === 1 ? 'job' : 'jobs'} done`}
-                        </AppText>
-                      </View>
-                      <ProgressSegments
-                        items={progressSegments}
-                        accessibilityLabel={`${completedTodayCount} of ${jobsTodayCount} jobs done today`}
-                      />
+                <View style={styles.summary}>
+                  <View style={styles.moneySlip}>
+                    <MoneyRow
+                      primary
+                      label={t('today.outstanding')}
+                      value={outstanding}
+                      hint={t('today.invoicesHint')}
+                      onPress={() => navigation.navigate('Invoices')}
+                    />
+                    <View
+                      style={styles.moneyDivider}
+                      pointerEvents="none"
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    >
+                      <Svg width="100%" height={1}>
+                        <Line x1="0" x2="100%" y1={0.5} y2={0.5} stroke={colors.textMuted} strokeOpacity={0.45} strokeDasharray="5 4" />
+                      </Svg>
                     </View>
-                  ) : null}
+                    <MoneyRow
+                      label={t('today.collected')}
+                      value={collected}
+                      hint={t('today.earningsHint')}
+                      onPress={() => navigation.navigate('Profile', { screen: 'Earnings', initial: false })}
+                    />
+                  </View>
+                  <DashboardButton
+                    onHero={false}
+                    style={styles.progressFooter}
+                    accessibilityLabel={`${t('today.jobs')}, ${jobProgress}`}
+                    accessibilityHint={t('today.jobsHint')}
+                    onPress={() => navigation.navigate('Jobs')}
+                  >
+                    <View style={styles.progressHeader}>
+                      <AppText variant="bodySm" weight="500">{t('today.jobs')}</AppText>
+                      <AppText variant="bodySm" tabular>{jobProgress}</AppText>
+                    </View>
+                    {jobsTodayCount > 0 ? (
+                      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                        <ProgressSegments items={progressSegments} accessibilityLabel={jobProgress} />
+                      </View>
+                    ) : null}
+                  </DashboardButton>
                 </View>
               </>
             )}
 
-            {/* Remaining Today Schedule (Unified 3-tier Flat Job Cards) */}
-            <SectionLabel
-              headingRef={schedule.headingRef}
-              label={scheduleTitle}
-              meta={laterJobs.length > 0 ? `${laterJobs.length} ${laterJobs.length === 1 ? 'job' : 'jobs'}` : undefined}
-              actionLabel={laterJobs.length > 0 ? 'See all' : undefined}
-              onActionPress={laterJobs.length > 0 ? () => navigation.navigate('Jobs') : undefined}
-              style={styles.scheduleSectionLabel}
-            />
-            <ReadStatus
-              label="today's schedule"
-              read={schedule}
-              saved={laterJobs.length > 0}
-              skeleton={
-                <SkeletonList
-                  rows={3}
-                  leadingWidth={72}
-                  trailing={false}
-                  accessibilityLabel="Loading today's schedule"
+            {/* Remaining schedule */}
+            {!daySummarised && (
+              <>
+                <SectionLabel
+                  headingRef={schedule.headingRef}
+                  label={scheduleTitle}
+                  meta={laterJobs.length > 0 ? t('jobs.count', { count: laterJobs.length }) : undefined}
+                  actionLabel={laterJobs.length > 0 ? t('today.all') : undefined}
+                  actionAccessibilityLabel={t('today.allJobs')}
+                  onActionPress={laterJobs.length > 0 ? () => navigation.navigate('Jobs') : undefined}
+                  style={laterJobs.length > 0 ? styles.scheduleWithAction : styles.scheduleSectionLabel}
                 />
-              }
-            />
-            {laterJobs.length > 0 ? (
-              <View style={styles.laterStack}>
-                {laterJobs.map((job) => (
-                  <ScheduleCard key={job.id} job={job} onPress={() => openJobDetail(job.id)} />
-                ))}
-              </View>
-            ) : reliableSchedule && !allDoneToday ? (
-              <Card tone="fill" padding="lg" style={[styles.noJobCard, styles.laterEmpty]}>
-                <AppText tone="muted" align="center">
-                  No other jobs scheduled for today
-                </AppText>
-              </Card>
-            ) : null}
+                <ReadStatus
+                  label={t('today.schedule')}
+                  read={schedule}
+                  saved={laterJobs.length > 0}
+                  skeleton={
+                    <SkeletonList
+                      rows={3}
+                      leadingWidth={72}
+                      trailing={false}
+                      accessibilityLabel={t('today.loadSchedule')}
+                    />
+                  }
+                />
+                {laterJobs.length > 0 ? (
+                  laterJobs.map((job) => (
+                    <ScheduleCard key={job.id} agenda job={job} onPress={() => openJobDetail(job.id)} />
+                  ))
+                ) : reliableSchedule ? (
+                  <Card tone="fill" padding="lg" style={[styles.noJobCard, styles.laterEmpty]}>
+                    <AppText tone="muted" align="center">
+                      {t('today.noMore')}
+                    </AppText>
+                  </Card>
+                ) : null}
+              </>
+            )}
           </>
         )}
 
         {queue.length > 0 ? (
           <View style={styles.waitingSection}>
-            <SectionLabel label="Waiting to sync" style={styles.sectionHeader} />
+            <SectionLabel label={t('jobs.sync')} style={styles.sectionHeader} />
             {queue.slice(0, 3).map((item, idx) => {
-              const info = formatQueueAction(item.action)
+              const info = formatQueueAction(item.action, t)
               return (
                 <ListRow
                   key={item.id ?? `${item.action}-${idx}`}
@@ -734,18 +807,18 @@ export function DashboardScreen({ navigation }: any) {
 
       <ActionSheet
         visible={creating}
-        title="Add a job"
-        subtitle="Pick how much detail you want to enter now"
+        title={t('today.add')}
+        subtitle={t('today.choose')}
         options={[
           {
-            label: 'Quick job',
-            description: 'Just the basics — customer, address & time',
+            label: t('today.quick'),
+            description: t('today.quickDetail'),
             icon: 'clock',
             onPress: () => startJob('QuickJob'),
           },
           {
-            label: 'Full job details',
-            description: 'Add description, duration, notes & schedule',
+            label: t('today.full'),
+            description: t('today.fullDetail'),
             icon: 'briefcase',
             onPress: () => startJob('NewJob'),
           },
@@ -762,7 +835,7 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.size.screenPadding,
     paddingBottom: t.space.xxl,
   },
-  create: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  headerButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   add: {
     width: 40,
     height: 40,
@@ -772,60 +845,64 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   headerActions: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: t.space.s,
   },
-  iconActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.space.s,
-  },
-  syncPill: {
-    minHeight: 48,
+  fullActions: { width: '100%', justifyContent: 'space-between' },
+  iconActions: { flexDirection: 'row' },
+  syncButton: { minWidth: 48, minHeight: 48, maxWidth: '100%', justifyContent: 'center' },
+  syncWarning: {
+    backgroundColor: t.colors.warnTint,
     borderRadius: t.radius.pill,
-    justifyContent: 'center',
-    paddingHorizontal: t.space.sm,
+    paddingHorizontal: t.space.s,
+    paddingVertical: t.space.xs,
   },
-  syncPillPositive: { backgroundColor: t.colors.ctaTint },
-  syncPillWarning: { backgroundColor: t.colors.warnTint },
-  syncPillNeutral: { backgroundColor: t.colors.fill },
   unreadDot: {
     position: 'absolute',
-    top: 6,
-    right: 6,
+    top: 9,
+    right: 10,
     width: 10,
     height: 10,
     borderRadius: 5,
     borderWidth: 2,
     borderColor: t.colors.bg,
-    backgroundColor: t.colors.accent,
+    backgroundColor: t.colors.warnDot,
   },
   offlineBanner: { marginTop: t.space.m },
   summarySkeleton: { gap: t.space.ml, marginTop: t.space.m },
 
   // Summary and daily progress
-  bentoCard: {
-    marginTop: t.space.m,
+  summary: { marginTop: t.space.m },
+  summaryFocus: { outlineWidth: 2, outlineOffset: 2, outlineColor: t.colors.text },
+  moneySlip: {
     backgroundColor: t.colors.surface,
+    borderRadius: t.radius.card,
     borderWidth: 1,
     borderColor: t.colors.hairline,
-    borderRadius: t.radius.card,
-    overflow: 'hidden',
   },
-  bentoStats: {
-    borderTopWidth: 0,
-    borderBottomWidth: 0,
+  moneyRow: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.space.s,
     paddingVertical: t.space.sm,
-  },
-  progressFooter: {
-    borderTopWidth: 1,
-    borderTopColor: t.colors.hairline,
     paddingHorizontal: t.space.m,
-    paddingVertical: t.space.sm,
-    gap: t.space.xs,
+    borderRadius: t.radius.card,
   },
+  moneyContent: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: t.space.s,
+    rowGap: t.space.xs,
+  },
+  moneyValue: { marginLeft: 'auto', maxWidth: '100%' },
+  moneyDivider: { marginHorizontal: t.space.m },
+  progressFooter: { minHeight: 48, justifyContent: 'center', paddingVertical: t.space.sm, gap: t.space.s },
   progressHeader: {
     flexWrap: 'wrap',
     flexDirection: 'row',
@@ -843,7 +920,7 @@ const useStyles = makeStyles((t) => ({
   },
   heroFocus: { outlineWidth: 2, outlineOffset: 2, outlineColor: t.scheme === 'dark' ? t.colors.text : t.colors.onInverse },
   progressCard: { gap: t.space.l, borderRadius: t.radius.panel },
-  wideCard: { padding: t.space.ml, marginHorizontal: t.space.m - t.size.screenPadding },
+  wideCard: { padding: t.space.ml },
   progressBadge: {
     paddingVertical: t.space.xs,
     paddingHorizontal: 10,
@@ -853,13 +930,10 @@ const useStyles = makeStyles((t) => ({
   },
   progressDot: { backgroundColor: darkPalette.positiveDot },
   badgeText: { flexShrink: 1, color: t.scheme === 'dark' ? t.colors.text : t.colors.ctaTint },
-  progressTime: { flexDirection: 'row', alignItems: 'center', gap: t.space.s, flexWrap: 'wrap', maxWidth: '100%' },
+  progressTime: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs, flexWrap: 'wrap', maxWidth: '100%' },
   progressTitle: {
     marginTop: t.space.sm,
     marginBottom: t.space.s,
-    fontSize: 25,
-    lineHeight: 28,
-    letterSpacing: -0.7,
   },
   secondary: { opacity: 0.84 },
   progressPrimary: {
@@ -963,14 +1037,11 @@ const useStyles = makeStyles((t) => ({
     alignSelf: 'center',
   },
 
-  // Remaining schedule cards
+  // Remaining schedule
   scheduleSectionLabel: {
     marginTop: t.space.l,
   },
-  laterStack: {
-    marginTop: t.space.s,
-    gap: t.space.sm,
-  },
+  scheduleWithAction: { marginTop: t.space.sm },
   noJobCard: {
     alignItems: 'center',
     justifyContent: 'center',
