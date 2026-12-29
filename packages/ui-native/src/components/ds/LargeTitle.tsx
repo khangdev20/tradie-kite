@@ -13,6 +13,8 @@ export interface LargeTitleProps {
   subtitle?: string
   /** Right side of the eyebrow row (e.g. Online indicator, quick icon buttons) */
   eyebrowRight?: React.ReactNode
+  /** Let the actions move below a long date before squeezing the text. */
+  wrapEyebrow?: boolean
   /** Right side of the title row (e.g. search IconButton, "Mark all read") */
   right?: React.ReactNode
   /** Add the board's top offset (52pt minus safe-area inset). Default true. */
@@ -29,6 +31,7 @@ export function LargeTitle({
   eyebrow,
   subtitle,
   eyebrowRight,
+  wrapEyebrow = false,
   right,
   topSpacing = true,
 }: LargeTitleProps) {
@@ -38,18 +41,23 @@ export function LargeTitle({
   // design-rules.json "top padding 52" is measured from the top of the screen, status bar
   // included. Callers already pad by the safe-area inset (+8), so only add what is left.
   const paddingTop = topSpacing ? Math.max(0, BOARD_TOP - insets.top - 8) : 0
-  const wrapEyebrow = fontScale >= 1.3 || width < 360
+  const canWrap = wrapEyebrow || fontScale >= 1.3 || width < 360
+
+  // Give a wrapped action group an explicit width before Yoga measures its height.
+  const stacked = wrapEyebrow && (width < 360 || fontScale >= 1.3)
 
   return (
     <View style={[styles.container, paddingTop > 0 ? { paddingTop } : null]}>
       {eyebrow || eyebrowRight ? (
-        <View style={[styles.eyebrowRow, wrapEyebrow && styles.eyebrowWrap]}>
+        <View style={[styles.eyebrowRow, stacked ? styles.stacked : canWrap && styles.eyebrowWrap]}>
           {eyebrow ? (
             <AppText variant="label" tone="muted" style={styles.eyebrowText}>
               {eyebrow}
             </AppText>
           ) : null}
-          {eyebrowRight ? <View style={styles.eyebrowRight}>{eyebrowRight}</View> : null}
+          {eyebrowRight ? (
+            <View style={[styles.eyebrowRight, wrapEyebrow && styles.boundedActions]}>{eyebrowRight}</View>
+          ) : null}
         </View>
       ) : null}
       <View style={[styles.row, eyebrow || eyebrowRight ? styles.titleGap : null]}>
@@ -81,6 +89,7 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'space-between',
     gap: t.space.s,
   },
+  stacked: { flexDirection: 'column', alignItems: 'stretch', gap: t.space.xs },
   eyebrowWrap: {
     flexWrap: 'wrap',
     rowGap: t.space.xs,
@@ -93,6 +102,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     flexShrink: 0,
   },
+  boundedActions: { maxWidth: '100%' },
   titleGap: { marginTop: 6 },
   title: { flex: 1, minWidth: 0 },
   subtitle: { marginTop: 6 },

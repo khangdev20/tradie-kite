@@ -9,10 +9,10 @@ export interface IconButtonProps {
   accessibilityLabel: string
   onPress?: () => void
   color?: string
-  /** 'plain' = transparent 44px, 'soft' = 44px circle on fill */
+  /** 'plain' is transparent, 'soft' has a circular fill. */
   appearance?: 'plain' | 'soft'
   disabled?: boolean
-  /** Expands touch target beyond visual 44x44 box (defaults to 4dp on Android for ≥48dp target, 2pt on iOS). */
+  /** Additional tolerance outside the native 44pt / 48dp control. */
   hitSlop?: Insets | number
   style?: StyleProp<ViewStyle>
   testID?: string

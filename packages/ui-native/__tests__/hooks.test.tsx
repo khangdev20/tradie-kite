@@ -84,6 +84,15 @@ describe('useScrollHeader', () => {
       expect(screen.getByLabelText('s:true,c:true')).toBeTruthy()
 
       act(() => {
+        latest?.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 43 } } } as never)
+      })
+      expect(screen.getByLabelText('s:true,c:true')).toBeTruthy()
+      act(() => {
+        latest?.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 37 } } } as never)
+      })
+      expect(screen.getByLabelText('s:true,c:false')).toBeTruthy()
+
+      act(() => {
         latest?.scrollToTop({ scrollTo })
         latest?.scrollToTop({ scrollToOffset })
       })

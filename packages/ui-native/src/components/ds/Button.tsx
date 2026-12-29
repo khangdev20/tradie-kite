@@ -1,6 +1,6 @@
 import React from 'react'
-import { ActivityIndicator, Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
-import { makeStyles, useTheme } from '../../theme'
+import { ActivityIndicator, Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
+import { makeStyles, size as sizes, useTheme } from '../../theme'
 import { useHaptics } from '../../hooks/useHaptics'
 import { AppText } from './AppText'
 import { Icon, type IconName } from './Icon'
@@ -13,7 +13,7 @@ export interface ButtonProps {
   wrapLabel?: boolean
   onPress?: () => void
   variant?: ButtonVariant
-  /** lg = 56 (screen CTA), md = 52 (inside a card), sm = 44 (inline) */
+  /** lg = 56 (screen CTA), md = 52 (inside a card), sm = 44pt / 48dp (inline) */
   size?: ButtonSize
   icon?: IconName
   /** Icon in a circle at the far end, with the label at the start (the sign-in board's button) */
@@ -30,7 +30,7 @@ export interface ButtonProps {
   testID?: string
 }
 
-const HEIGHT = { lg: 56, md: 52, sm: 44 } as const
+const HEIGHT = { lg: sizes.buttonLg, md: sizes.buttonMd, sm: sizes.buttonSm }
 
 export function Button({
   label,
@@ -73,14 +73,14 @@ export function Button({
       }}
       style={({ pressed }) => [
         styles.base,
-        { minHeight: wrapLabel && Platform.OS === 'android' ? Math.max(48, HEIGHT[size]) : HEIGHT[size] },
+        { minHeight: HEIGHT[size] },
         variant === 'primary' && styles.primary,
         variant === 'secondary' && styles.secondary,
         variant === 'text' && styles.text,
         fullWidth && styles.fullWidth,
+        style,
         pressed && !inactive && styles.pressed,
         disabled && styles.disabled,
-        style,
       ]}
     >
       {loading ? (
@@ -104,6 +104,7 @@ export function Button({
 
 const useStyles = makeStyles((t) => ({
   base: {
+    minWidth: t.size.touch,
     borderRadius: t.radius.control,
     alignItems: 'center',
     justifyContent: 'center',

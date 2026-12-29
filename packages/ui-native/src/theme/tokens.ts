@@ -1,5 +1,5 @@
 // Non-colour design tokens. Source: design/design-rules.json (v2.2).
-import type { TextStyle } from 'react-native'
+import { Platform, type TextStyle } from 'react-native'
 
 type TypeStyle = Pick<TextStyle, 'fontSize' | 'lineHeight' | 'fontWeight' | 'letterSpacing'>
 
@@ -59,12 +59,14 @@ export const space = {
   xxl: 32,
 } as const
 
+// hitSlop cannot extend past a parent view. Reserve the minimum native bounds.
+const touch = Platform.OS === 'android' ? 48 : 44
+
 export const size = {
-  /** Minimum touch target */
-  touch: 44,
+  touch,
   buttonLg: 56,
   buttonMd: 52,
-  buttonSm: 44,
+  buttonSm: touch,
   fab: 56,
   row: 60,
   rowLg: 72,

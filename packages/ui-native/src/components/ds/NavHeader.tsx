@@ -18,7 +18,7 @@ export interface NavHeaderProps {
   title: string
   /** Optional concise secondary line under the title (13px muted caption). */
   subtitle?: string
-  /** 'back' shows a chevron, 'close' shows an X (for modals like New job) */
+  /** Use back for a pushed screen and close to dismiss an overlay or local edit mode. */
   leading?: 'back' | 'close' | 'none'
   onLeadingPress?: () => void
   /** Spoken name of the leading button. Defaults to "Back" / "Close". */
@@ -40,14 +40,14 @@ export interface NavHeaderProps {
   scrolled?: boolean
   /** Optional tap handler on the title area (e.g. scroll to top). */
   onTitlePress?: () => void
+  titlePressLabel?: string
   /** Test identifier on the root container. */
   testID?: string
 }
 
 const ACTION_HIT_SLOP = Platform.OS === 'android' ? 4 : 2
-/** Minimum centre lane width (pt) required to keep title optically centred; below this it aligns left. */
-const MIN_CENTER_TITLE_WIDTH = 120
-const LARGE_TEXT_SCALE = 1.4
+/** Leave room for a readable title before moving a wide action to its own row. */
+const MIN_CENTER_TITLE_WIDTH = 100
 
 /** Standard pushed-screen header: 44px back button, optically centred 17px title, optional action. */
 export function NavHeader({
@@ -65,6 +65,7 @@ export function NavHeader({
   divider = true,
   scrolled = false,
   onTitlePress,
+  titlePressLabel,
   testID,
 }: NavHeaderProps) {
   const styles = useStyles()
@@ -97,9 +98,10 @@ export function NavHeader({
 
   const effectiveLeadingW = hasLeading ? Math.max(leadingWidth, size.touch) : 0
   const effectiveTrailingW = hasTrailing ? Math.max(trailingWidth, size.touch) : 0
-  const symmetricSideW = Math.max(effectiveLeadingW, effectiveTrailingW)
-  const centeredAvailable = barWidth - space.sm * 2 - symmetricSideW * 2 - space.xs * 2
-  const useSymmetric = fontScale < LARGE_TEXT_SCALE && centeredAvailable >= MIN_CENTER_TITLE_WIDTH
+  const sideWidth = Math.max(effectiveLeadingW, effectiveTrailingW)
+  const centeredAvailable = barWidth - space.sm * 2 - sideWidth * 2 - space.xs * 4
+  const stackAction = effectiveTrailingW > 48 && centeredAvailable < MIN_CENTER_TITLE_WIDTH * fontScale
+  const slotWidth = stackAction ? effectiveLeadingW : sideWidth
 
   const actionInactive = actionDisabled || actionLoading
   const showDivider = divider === 'onScroll' ? scrolled : divider
@@ -120,38 +122,40 @@ export function NavHeader({
           actionInactive && styles.actionDisabled,
         ]}
       >
+        <AppText
+          variant="bodySm"
+          weight="500"
+          tone={actionInactive ? 'muted' : 'accent'}
+          style={actionLoading && !reducedMotion && styles.hiddenLabel}
+        >
+          {actionLabel}
+        </AppText>
         {actionLoading && !reducedMotion ? (
-          <ActivityIndicator size="small" color={colors.accentText} />
-        ) : (
-          <AppText
-            variant="bodySm"
-            weight="500"
-            tone={actionInactive ? 'muted' : 'accent'}
-            numberOfLines={1}
-          >
-            {actionLabel}
-          </AppText>
-        )}
+          <ActivityIndicator style={styles.spinner} size="small" color={colors.accentText} />
+        ) : null}
       </Pressable>
     ) : null)
 
-  const titleLines = fontScale >= LARGE_TEXT_SCALE ? 2 : 1
+  const action = trailingNode ? (
+    <View style={styles.actionContent} onLayout={handleTrailingLayout}>{trailingNode}</View>
+  ) : null
   const titleContent = (
     <>
-      <AppText
-        variant="navTitle"
-        accessibilityRole="header"
-        numberOfLines={titleLines}
-        style={[styles.titleText, !useSymmetric && styles.titleLeft]}
-      >
-        {title}
-      </AppText>
+      {title ? (
+        <AppText
+          variant="navTitle"
+          accessibilityRole="header"
+          numberOfLines={onTitlePress ? 2 : undefined}
+          style={styles.titleText}
+        >
+          {title}
+        </AppText>
+      ) : null}
       {subtitle ? (
         <AppText
           variant="caption"
           tone="muted"
-          numberOfLines={1}
-          style={[styles.subtitleText, !useSymmetric && styles.titleLeft]}
+          style={styles.subtitleText}
         >
           {subtitle}
         </AppText>
@@ -165,12 +169,7 @@ export function NavHeader({
       style={[styles.root, { paddingTop: insets.top }, showDivider && styles.divider]}
     >
       <View style={styles.bar} onLayout={handleBarLayout}>
-        <View
-          style={[
-            styles.slotStart,
-            useSymmetric ? { minWidth: symmetricSideW } : hasLeading ? { minWidth: size.touch } : null,
-          ]}
-        >
+        <View style={[styles.slotStart, { minWidth: slotWidth }]}>
           {hasLeading ? (
             <View onLayout={handleLeadingLayout}>
               <IconButton
@@ -186,9 +185,9 @@ export function NavHeader({
         {onTitlePress ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${title}, scroll to top`}
+            accessibilityLabel={titlePressLabel ?? `${title}, scroll to top`}
             onPress={onTitlePress}
-            style={({ pressed }) => [styles.titleWrap, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.titleWrap, styles.titleButton, pressed && styles.pressed]}
           >
             {titleContent}
           </Pressable>
@@ -196,17 +195,11 @@ export function NavHeader({
           <View style={styles.titleWrap}>{titleContent}</View>
         )}
 
-        <View
-          style={[
-            styles.slotEnd,
-            useSymmetric ? { minWidth: symmetricSideW } : hasTrailing ? { minWidth: size.touch } : null,
-          ]}
-        >
-          {trailingNode ? (
-            <View onLayout={handleTrailingLayout}>{trailingNode}</View>
-          ) : null}
+        <View style={[styles.slotEnd, { minWidth: slotWidth }]}>
+          {stackAction ? null : action}
         </View>
       </View>
+      {stackAction ? <View style={styles.actionRow}>{action}</View> : null}
     </View>
   )
 }
@@ -222,6 +215,7 @@ export interface CompactHeaderBarProps {
   right?: React.ReactNode
   /** Tapping the compact header title scrolls back to top. */
   onTitlePress?: () => void
+  titlePressLabel?: string
   testID?: string
 }
 
@@ -236,6 +230,7 @@ export function CompactHeaderBar({
   visible,
   right,
   onTitlePress,
+  titlePressLabel,
   testID,
 }: CompactHeaderBarProps) {
   const styles = useStyles()
@@ -267,7 +262,7 @@ export function CompactHeaderBar({
         {onTitlePress ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${title}, scroll to top`}
+            accessibilityLabel={titlePressLabel ?? `${title}, scroll to top`}
             onPress={onTitlePress}
             style={({ pressed }) => [styles.compactTitleWrap, pressed && styles.pressed]}
           >
@@ -327,16 +322,20 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.space.xs,
   },
   titleText: { textAlign: 'center' },
+  titleButton: { minHeight: t.size.touch },
   subtitleText: { textAlign: 'center', marginTop: 1 },
-  titleLeft: { textAlign: 'left' },
+  actionRow: { alignItems: 'flex-end', paddingHorizontal: t.space.sm },
+  actionContent: { maxWidth: '100%' },
   action: {
     minWidth: t.size.touch,
-    minHeight: Platform.OS === 'android' ? 48 : t.size.touch,
+    minHeight: t.size.touch,
     paddingHorizontal: t.space.s,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionDisabled: { opacity: 0.45 },
+  hiddenLabel: { opacity: 0 },
+  spinner: { position: 'absolute' },
   pressed: { opacity: 0.6 },
   compactOverlay: {
     position: 'absolute',

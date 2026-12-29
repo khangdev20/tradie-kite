@@ -20,11 +20,11 @@ export function EmptyState({ title, message, icon, actionLabel, onActionPress, s
   return (
     <View style={[styles.root, style]}>
       {icon ? (
-        <View style={styles.icon}>
+        <View style={styles.icon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Icon name={icon} size={28} color={colors.textMuted} />
         </View>
       ) : null}
-      <AppText variant="bodyStrong" align="center">
+      <AppText variant="bodyStrong" accessibilityRole="header" align="center">
         {title}
       </AppText>
       {message ? (
@@ -33,7 +33,7 @@ export function EmptyState({ title, message, icon, actionLabel, onActionPress, s
         </AppText>
       ) : null}
       {actionLabel ? (
-        <Button label={actionLabel} onPress={onActionPress} variant="secondary" size="sm" fullWidth={false} style={styles.action} />
+        <Button wrapLabel label={actionLabel} onPress={onActionPress} variant="secondary" size="sm" fullWidth={false} style={styles.action} />
       ) : null}
     </View>
   )

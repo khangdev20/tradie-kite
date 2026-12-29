@@ -6,15 +6,20 @@ export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false)
 
   useEffect(() => {
-    let mounted = true
+    let active = true
+    let changed = false
     AccessibilityInfo.isReduceMotionEnabled?.()
       ?.then((value) => {
-        if (mounted) setReduced(value)
+        if (active && !changed) setReduced(value)
       })
       .catch(() => {})
-    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setReduced)
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (value) => {
+      // A live event takes precedence over the initial asynchronous query.
+      changed = true
+      setReduced(value)
+    })
     return () => {
-      mounted = false
+      active = false
       sub?.remove()
     }
   }, [])

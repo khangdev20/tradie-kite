@@ -17,6 +17,16 @@ describe.each(SCHEMES)('SectionLabel (%s)', (scheme) => {
     expect(screen.getByText('$1,240')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
+
+  it('reserves a full touch target and gives a short action a standalone spoken name', () => {
+    renderWithTheme(
+      <SectionLabel label="Later today" actionLabel="See all" actionAccessibilityLabel="See all jobs" onActionPress={jest.fn()} />,
+      scheme,
+    )
+    const action = screen.getByRole('button', { name: 'See all jobs' })
+    expect(screen.getByText('See all')).toBeTruthy()
+    expect(flat(action.props.style)).toMatchObject({ minWidth: 44, minHeight: 44 })
+  })
 })
 
 describe.each(SCHEMES)('ListGroup (%s)', (scheme) => {

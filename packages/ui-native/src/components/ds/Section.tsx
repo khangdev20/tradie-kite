@@ -8,6 +8,7 @@ export interface SectionLabelProps {
   label: string
   /** Right-aligned text action, e.g. "See all" */
   actionLabel?: string
+  actionAccessibilityLabel?: string
   onActionPress?: () => void
   /** Right-aligned plain text, e.g. day total */
   meta?: string
@@ -15,15 +16,20 @@ export interface SectionLabelProps {
 }
 
 /** 14px muted group label ("Later today", "Payments", "Today · Tue 24 Nov"). */
-export function SectionLabel({ headingRef, label, actionLabel, onActionPress, meta, style }: SectionLabelProps) {
+export function SectionLabel({ headingRef, label, actionLabel, actionAccessibilityLabel, onActionPress, meta, style }: SectionLabelProps) {
   const styles = useStyles()
   return (
-    <View style={[styles.row, style]}>
-      <AppText variant="label" tone="muted" ref={headingRef} accessibilityRole="header">
+    <View style={[styles.row, actionLabel ? styles.actionRow : null, style]}>
+      <AppText variant="label" tone="muted" ref={headingRef} accessibilityRole="header" style={styles.heading}>
         {label}
       </AppText>
       {actionLabel ? (
-        <Pressable accessibilityRole="button" onPress={onActionPress} hitSlop={12}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={actionAccessibilityLabel ?? actionLabel}
+          onPress={onActionPress}
+          style={styles.action}
+        >
           <AppText variant="label" weight="500" tone="accent">
             {actionLabel}
           </AppText>
@@ -72,6 +78,15 @@ export function Divider({ label, style }: DividerProps) {
 
 const useStyles = makeStyles((t) => ({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: t.space.s },
+  actionRow: { alignItems: 'center' },
+  heading: { flexShrink: 1 },
+  action: {
+    minWidth: t.size.touch,
+    minHeight: t.size.touch,
+    maxWidth: '60%',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
   top: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
   line: { height: 1, backgroundColor: t.colors.hairline },
   labelled: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },

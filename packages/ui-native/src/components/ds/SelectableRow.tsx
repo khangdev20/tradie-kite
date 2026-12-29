@@ -9,6 +9,7 @@ export interface SelectableRowProps {
   title: string
   subtitle?: string
   selected: boolean
+  accessibilityRole?: 'radio' | 'checkbox'
   onToggle: () => void
   /** Show an initials avatar for the title. Default true. */
   avatar?: boolean
@@ -16,13 +17,13 @@ export interface SelectableRowProps {
   testID?: string
 }
 
-/** Multi-select row with a check circle (Invite customers). */
-export function SelectableRow({ title, subtitle, selected, onToggle, avatar = true, divider = true, testID }: SelectableRowProps) {
+/** Selectable row with a check circle. Use radio for mutually exclusive choices. */
+export function SelectableRow({ title, subtitle, selected, onToggle, accessibilityRole = 'checkbox', avatar = true, divider = true, testID }: SelectableRowProps) {
   const styles = useStyles()
   return (
     <Pressable
       testID={testID}
-      accessibilityRole="checkbox"
+      accessibilityRole={accessibilityRole}
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       accessibilityState={{ checked: selected }}
       onPress={onToggle}

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 import { useReducedMotion } from './useReducedMotion'
 
@@ -23,16 +23,19 @@ export function useScrollHeader({
   compactThreshold = 44,
 }: UseScrollHeaderOptions = {}) {
   const reducedMotion = useReducedMotion()
-  const [scrolled, setScrolled] = useState(false)
-  const [compact, setCompact] = useState(false)
+  // Avoid dispatches during a fling and flicker when resting near the threshold.
+  const flags = useRef({ scrolled: false, compact: false })
+  const [{ scrolled, compact }, setFlags] = useState(flags.current)
 
   const onScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const y = event.nativeEvent.contentOffset.y
       const nextScrolled = y > dividerThreshold
-      const nextCompact = y > compactThreshold
-      setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled))
-      setCompact((prev) => (prev === nextCompact ? prev : nextCompact))
+      const previous = flags.current
+      const nextCompact = y > (previous.compact ? Math.max(0, compactThreshold - 6) : compactThreshold)
+      if (previous.scrolled === nextScrolled && previous.compact === nextCompact) return
+      flags.current = { scrolled: nextScrolled, compact: nextCompact }
+      setFlags(flags.current)
     },
     [dividerThreshold, compactThreshold],
   )

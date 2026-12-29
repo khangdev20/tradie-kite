@@ -39,8 +39,8 @@ export function Skeleton({
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.45, duration: 850, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 1, duration: 850, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.45, duration: 850, isInteraction: false, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration: 850, isInteraction: false, useNativeDriver: true }),
       ]),
     )
     loop.start()

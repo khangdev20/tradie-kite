@@ -2,6 +2,13 @@ import React from 'react'
 import { NavHeader, CompactHeaderBar, AppText, ThemeProvider, lightPalette, darkPalette } from '../src'
 import { renderWithTheme, flat, mockReduceMotion, SCHEMES } from './helpers'
 import { act, fireEvent, screen } from '@testing-library/react-native'
+import { useWindowDimensions } from 'react-native'
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ default: jest.fn() }))
+
+beforeEach(() => {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 })
+})
 
 describe.each(SCHEMES)('NavHeader (%s)', (scheme) => {
   const p = scheme === 'dark' ? darkPalette : lightPalette
@@ -26,6 +33,22 @@ describe.each(SCHEMES)('NavHeader (%s)', (scheme) => {
     renderWithTheme(<NavHeader title="Inbox" leading="none" />, scheme)
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+  })
+
+  it('keeps the title centered with large text and a wide action', () => {
+    jest.mocked(useWindowDimensions).mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 2 })
+    const markRead = jest.fn()
+    renderWithTheme(
+      <NavHeader title="Notifications" actionLabel="Mark all read" onActionPress={markRead} />,
+      scheme,
+    )
+    const action = screen.getByRole('button', { name: 'Mark all read' })
+    fireEvent(action, 'layout', { nativeEvent: { layout: { width: 180 } } })
+    const title = screen.getByRole('header', { name: 'Notifications' })
+    expect(flat(title.props.style).textAlign).toBe('center')
+    expect(title.props.numberOfLines).toBeUndefined()
+    fireEvent.press(screen.getByRole('button', { name: 'Mark all read' }))
+    expect(markRead).toHaveBeenCalledTimes(1)
   })
 
   it('text action is a labelled button; right node overrides it', () => {
