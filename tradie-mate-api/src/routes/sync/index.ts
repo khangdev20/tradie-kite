@@ -1,4 +1,6 @@
 import { FastifyInstance, FastifyRequest } from 'fastify'
+import { jobCreateBodySchema } from '@tradiemate/contracts'
+import { z } from 'zod'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
 import { jobs } from '../../db/schema/jobs'
@@ -12,7 +14,7 @@ import { AppError } from '../../utils/errors'
 import { redis } from '../../utils/redis'
 
 interface SyncAction {
-  action: 'UPDATE_STATUS' | 'CREATE_INVOICE' | 'CREATE_JOB' | 'PAY_INVOICE' | 'RECORD_CASH_PAYMENT' | 'SAVE_SIGNATURE'
+  action: 'UPDATE_STATUS' | 'UPDATE_NOTES' | 'CREATE_INVOICE' | 'CREATE_JOB' | 'PAY_INVOICE' | 'RECORD_CASH_PAYMENT' | 'SAVE_SIGNATURE'
   payload: any
   idempotencyKey?: string
 }
@@ -40,7 +42,7 @@ export async function syncRoutes(fastify: FastifyInstance) {
     Body: { queue: SyncAction[]; orgId: string; profileId: string }
   }>) => {
     const { queue } = request.body ?? {}
-    const { orgId, profileId, accountId: tradieId } = requireTenant(request)
+    const { orgId, profileId, accountId: tradieId, role } = requireTenant(request)
 
     if (!queue || !Array.isArray(queue)) {
       throw new AppError('Queue must be an array of sync actions.', 400, 'VALIDATION_ERROR')
@@ -63,17 +65,36 @@ export async function syncRoutes(fastify: FastifyInstance) {
     const queueScope = `${orgId}:${profileId}`
 
     let syncedCount = 0
-    const results: { action: string; status: 'SUCCESS' | 'SKIPPED' | 'FAILED'; error?: string }[] = []
+    const results: {
+      action: string; status: 'SUCCESS' | 'SKIPPED' | 'FAILED'; error?: string; serverId?: string
+    }[] = []
+    const newJobs = new Map<string, string>()
+    const newInvoices = new Map<string, string>()
 
     for (const item of queue) {
       try {
-        if (item.action !== 'CREATE_INVOICE' && item.idempotencyKey && (await isDuplicateSync(queueScope, item.idempotencyKey))) {
+        if (item.action !== 'CREATE_INVOICE' && item.action !== 'CREATE_JOB' &&
+            item.idempotencyKey && (await isDuplicateSync(queueScope, item.idempotencyKey))) {
           results.push({ action: item.action, status: 'SKIPPED', error: 'Already processed' })
           continue
         }
 
-        if (item.action === 'UPDATE_STATUS') {
-          const { jobId, status, timestamp, expectedVersion } = item.payload
+        const jobId = newJobs.get(item.payload.jobId) ?? item.payload.jobId
+        const invoiceId = newInvoices.get(item.payload.invoiceId) ?? item.payload.invoiceId
+        if (item.action === 'UPDATE_STATUS' || item.action === 'UPDATE_NOTES' || item.action === 'CREATE_INVOICE') {
+          if (!z.string().uuid().safeParse(jobId).success) {
+            throw new AppError('Waiting for job sync.', 409, 'JOB_NOT_FOUND')
+          }
+        }
+        if (item.action === 'UPDATE_NOTES') {
+          const notes = z.string().max(5000).safeParse(item.payload.notes)
+          if (!notes.success) throw new AppError('Invalid job notes.', 422, 'INVALID_JOB_NOTES')
+          await JobService.updateNotes(jobId, orgId, notes.data)
+          await markSyncProcessed(queueScope, item.idempotencyKey)
+          results.push({ action: item.action, status: 'SUCCESS' })
+          syncedCount++
+        } else if (item.action === 'UPDATE_STATUS') {
+          const { status, timestamp, expectedVersion } = item.payload
           const normalizedStatus = JobService.normalizeStatus(status) as JobStatus
           const versionHint = typeof expectedVersion === 'number' && Number.isInteger(expectedVersion)
             ? expectedVersion
@@ -92,7 +113,7 @@ export async function syncRoutes(fastify: FastifyInstance) {
 
           // Until clients send expectedVersion, keep the legacy timestamp skip.
           // Once expectedVersion is present, JobService CAS owns conflict detection.
-          if (versionHint === undefined && timestamp) {
+          if (versionHint === undefined && timestamp && !newJobs.has(item.payload.jobId)) {
             const clientTime = new Date(timestamp)
             if (job.updatedAt && job.updatedAt > clientTime) {
               results.push({
@@ -122,48 +143,41 @@ export async function syncRoutes(fastify: FastifyInstance) {
           results.push({ action: 'UPDATE_STATUS', status: 'SUCCESS' })
           syncedCount++
         } else if (item.action === 'CREATE_INVOICE') {
-          await createInvoice({
-            orgId, tradieId, body: item.payload, offlineInvoiceId: item.payload.invoiceId,
+          const local = typeof invoiceId === 'string' && invoiceId.startsWith('local-invoice-')
+          const { response } = await createInvoice({
+            orgId, tradieId, role, body: { ...item.payload, jobId }, offlineInvoiceId: local ? undefined : invoiceId,
             key: requireInvoiceKey(item.idempotencyKey),
           })
-          results.push({ action: 'CREATE_INVOICE', status: 'SUCCESS' })
+          const serverId = response.body.data.id
+          if (local) newInvoices.set(invoiceId, serverId)
+          results.push({ action: item.action, status: 'SUCCESS', serverId })
           syncedCount++
         } else if (item.action === 'CREATE_JOB') {
-          const {
-            title,
-            customerName,
-            customerPhone,
-            address,
-            scheduledAt,
-            estimatedDurationMin,
-            source,
-            notes,
-          } = item.payload
-
-          await EntitlementService.requireUsageLimit(tradieId, 'jobsCreated', 'maxJobsPerMonth')
-
-          await JobService.createJob(tradieId, {
-            title,
-            customerName,
-            customerPhone,
-            address,
-            scheduledAt,
-            estimatedDurationMin,
-            source: source ?? 'MANUAL',
-            notes,
-          }, orgId)
-
-          await EntitlementService.incrementUsage(tradieId, 'jobsCreated')
-          await markSyncProcessed(queueScope, item.idempotencyKey)
-          results.push({ action: 'CREATE_JOB', status: 'SUCCESS' })
+          const parsed = jobCreateBodySchema.safeParse(item.payload)
+          if (!parsed.success) throw new AppError('Invalid job.', 422, 'VALIDATION_ERROR')
+          const key = z.string().trim().min(1).max(128).safeParse(item.idempotencyKey)
+          if (!key.success) throw new AppError('Job save key required.', 422, 'IDEMPOTENCY_KEY_REQUIRED')
+          if (!item.payload.id && await isDuplicateSync(queueScope, key.data)) {
+            // Older clients saved unlinked jobs with a Redis receipt only.
+            results.push({ action: item.action, status: 'SKIPPED', error: 'Already processed' })
+            continue
+          }
+          const job = await JobService.createJob(tradieId, parsed.data, orgId, { profileId, key: key.data })
+          if (typeof item.payload.id === 'string' && item.payload.id.startsWith('local-job-')) {
+            newJobs.set(item.payload.id, job.id)
+          }
+          results.push({ action: item.action, status: 'SUCCESS', serverId: job.id })
           syncedCount++
         } else if (item.action === 'SAVE_SIGNATURE') {
-          await saveInvoiceSignature(orgId, item.payload.invoiceId, item.payload.signatureData)
+          await saveInvoiceSignature(orgId, invoiceId, item.payload.signatureData)
           await markSyncProcessed(queueScope, item.idempotencyKey)
           results.push({ action: item.action, status: 'SUCCESS' })
           syncedCount++
         } else if (item.action === 'PAY_INVOICE' || item.action === 'RECORD_CASH_PAYMENT') {
-          const { invoiceId, signatureData } = item.payload
+          const { signatureData } = item.payload
+          if (!z.string().uuid().safeParse(invoiceId).success) {
+            throw new AppError('Waiting for invoice sync.', 409, 'INVOICE_NOT_FOUND')
+          }
           const method = item.action === 'RECORD_CASH_PAYMENT' ? 'CASH' : requireManualMethod(item.payload.paymentMethod)
           if (signatureData !== undefined) await saveInvoiceSignature(orgId, invoiceId, signatureData)
           await PaymentService.markInvoicePaid({
@@ -175,9 +189,10 @@ export async function syncRoutes(fastify: FastifyInstance) {
         } else {
           results.push({ action: item.action, status: 'FAILED', error: 'Action not supported' })
         }
-      } catch (err: any) {
-        console.error(`Sync item failed: ${item.action}`, err)
-        results.push({ action: item.action, status: 'FAILED', error: err.message })
+      } catch (err) {
+        const code = err instanceof AppError ? err.code : 'SYNC_FAILED'
+        request.log.warn({ action: item.action, code }, 'Sync item failed')
+        results.push({ action: item.action, status: 'FAILED', error: code })
       }
     }
 

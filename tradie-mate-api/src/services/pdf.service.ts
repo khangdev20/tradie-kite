@@ -8,6 +8,8 @@ type InvoicePdfInput = {
   invoiceNumber: string
   tradieName: string
   abn?: string | null
+  issuedAt: Date
+  gstRegistered: boolean
   items: { description: string; quantity: string; unitPriceCents: number; lineTotalCents: number }[]
   subtotalCents: number
   gstCents: number
@@ -25,14 +27,15 @@ export async function generateInvoicePdf(input: InvoicePdfInput): Promise<{ pdfU
     doc.on('end', () => resolve(Buffer.concat(chunks)))
   })
 
-  doc.fontSize(20).text('TAX INVOICE', { align: 'right' })
+  doc.fontSize(20).text(input.gstRegistered ? 'TAX INVOICE' : 'INVOICE', { align: 'right' })
   doc.moveDown()
   doc.fontSize(12).text(input.tradieName)
   if (input.abn) doc.text(`ABN: ${input.abn}`)
   doc.moveDown()
   doc.text(`Invoice #: ${input.invoiceNumber}`)
-  doc.text(`Date: ${new Date().toLocaleDateString('en-AU')}`)
-  if (input.dueAt) doc.text(`Due: ${new Date(input.dueAt).toLocaleDateString('en-AU')}`)
+  const dates = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Brisbane' })
+  doc.text(`Date: ${dates.format(input.issuedAt)}`)
+  if (input.dueAt) doc.text(`Due: ${dates.format(input.dueAt)}`)
   doc.moveDown()
 
   doc.font('Helvetica-Bold')
@@ -49,7 +52,7 @@ export async function generateInvoicePdf(input: InvoicePdfInput): Promise<{ pdfU
 
   doc.moveDown()
   doc.text(`Subtotal: ${GSTService.toAUD(input.subtotalCents)}`, { align: 'right' })
-  doc.text(`GST (10%): ${GSTService.toAUD(input.gstCents)}`, { align: 'right' })
+  doc.text(`${input.gstRegistered ? 'GST (10%)' : 'GST'}: ${GSTService.toAUD(input.gstCents)}`, { align: 'right' })
   doc.font('Helvetica-Bold').text(`Total: ${GSTService.toAUD(input.totalCents)}`, { align: 'right' })
 
   doc.end()

@@ -61,10 +61,92 @@ describe.skipIf(!fixtureUrl)('phase 3 pricing, CAS, partner foundation', () => {
     }
   }
 
+  it('replays lost offline creates, links the original customer and resolves dependent IDs', async () => {
+    const account = await actor()
+    await sql`update organisations set abn = '51824753556' where id = ${account.orgId}`
+    const [customer] = await sql`insert into customers (org_id, tradie_id, name, phone)
+      values (${account.orgId}, ${account.id}, 'Offline customer', '0400222111') returning id`
+    const jobId = 'local-job-' + randomUUID()
+    const invoiceId = 'local-invoice-' + randomUUID()
+    const queue = [
+      { action: 'CREATE_JOB', payload: { id: jobId, title: 'Offline sink', customerId: customer.id, address: '2 Test St' } },
+      { action: 'UPDATE_STATUS', payload: { jobId, status: 'IN_PROGRESS', expectedVersion: 1 } },
+      { action: 'UPDATE_NOTES', payload: { jobId, notes: 'Fixed' } },
+      { action: 'UPDATE_STATUS', payload: { jobId, status: 'COMPLETED', expectedVersion: 2 } },
+      { action: 'CREATE_INVOICE', payload: {
+        jobId, invoiceId, items: [{ description: 'Labour', quantity: 1, unitPriceCents: 10000 }],
+      } },
+      { action: 'SAVE_SIGNATURE', payload: { invoiceId, signatureData: 'a'.repeat(220) } },
+    ].map(item => ({ ...item, idempotencyKey: randomUUID() }))
+    const sync = async (items = queue) => {
+      const res = await api.inject({
+        method: 'POST', url: '/sync', headers: account.auth,
+        payload: { orgId: account.orgId, profileId: account.profileId, queue: items },
+      })
+      expect(res.statusCode, res.body).toBe(200)
+      return res.json().data.results
+    }
+    const [first, retry] = await Promise.all([sync([queue[0]]), sync([queue[0]])])
+    expect(first[0]).toMatchObject({ status: 'SUCCESS', serverId: expect.any(String) })
+    expect(retry).toEqual(first)
+    const accepted = await sync()
+    expect(accepted.map((row: { status: string }) => row.status)).toEqual(Array(queue.length).fill('SUCCESS'))
+    const replay = await sync()
+    expect(replay[0].serverId).toBe(first[0].serverId)
+    expect(replay[4].serverId).toBe(accepted[4].serverId)
+    expect(await sql`select customer_id, notes, status from jobs where org_id = ${account.orgId}`)
+      .toEqual([{ customer_id: customer.id, notes: 'Fixed', status: 'COMPLETED' }])
+    expect(await sql`select job_id, signed_at is not null as signed from invoices where org_id = ${account.orgId}`)
+      .toEqual([{ job_id: first[0].serverId, signed: true }])
+    const foreign = await actor()
+    const rejected = await api.inject({
+      method: 'POST', url: '/sync', headers: foreign.auth,
+      payload: { orgId: foreign.orgId, profileId: foreign.profileId, queue: [queue[0]] },
+    })
+    expect(rejected.json().data.results[0]).toMatchObject({ status: 'FAILED', error: 'CUSTOMER_NOT_FOUND' })
+  })
+
+  it('validates, isolates and deduplicates replayed field photos in private object storage', async () => {
+    const account = await actor()
+    const foreign = await actor()
+    const [job] = await sql`insert into jobs (org_id, tradie_id, title, address, status)
+      values (${account.orgId}, ${account.id}, 'Site photo', 'Test street', 'UPCOMING') returning id`
+    const dataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXpoAAAAASUVORK5CYII='
+    const r2 = await import('../../src/config/r2')
+    const store = new Map<string, Buffer>()
+    const mock = vi.spyOn(r2, 'getR2Client').mockReturnValue({
+      send: async ({ input }: { input: { Key: string; Body?: Buffer } }) => {
+        if (input.Body) store.set(input.Key, input.Body)
+        return { Body: { transformToByteArray: () => store.get(input.Key) } }
+      },
+    } as unknown as ReturnType<typeof r2.getR2Client>)
+    try {
+      const url = `/jobs/${job.id}/photos`
+      const upload = (image: string, headers = account.auth) =>
+        api.inject({ method: 'PUT', url, headers, payload: { dataUrl: image } })
+      expect((await upload('data:image/png;base64,SGVsbG8=')).statusCode).toBe(422)
+      expect((await upload(dataUrl, foreign.auth)).statusCode).toBe(404)
+      expect(store.size).toBe(0)
+      const [first, retry] = await Promise.all([upload(dataUrl), upload(dataUrl)])
+      expect(first.statusCode, first.body).toBe(200)
+      expect(first.json()).toEqual(retry.json())
+      const key = first.json().data.key
+      const [saved] = await sql`select photos from jobs where id = ${job.id}`
+      expect(saved.photos).toEqual([key])
+      const path = url + '/' + key.split('/').pop()
+      const read = await api.inject({ url: path, headers: account.auth })
+      expect(read.json().data.dataUrl).toBe(dataUrl)
+      expect(read.headers['cache-control']).toContain('no-store')
+      expect((await api.inject({ url: path, headers: foreign.auth })).statusCode).toBe(404)
+    } finally {
+      mock.mockRestore()
+    }
+  })
+
   it('matches GST totals for sync and POST /invoices with gst_registered true/false', async () => {
     const account = await actor()
     for (const gstRegistered of [true, false]) {
-      await sql`update organisations set gst_registered = ${gstRegistered} where id = ${account.orgId}`
+      await sql`update organisations set gst_registered = ${gstRegistered}, abn = '51824753556' where id = ${account.orgId}`
       const [customer] = await sql`insert into customers (org_id, tradie_id, name, phone)
         values (${account.orgId}, ${account.id}, 'GST Contact', ${`0400${Math.floor(Math.random() * 1e6)}`}) returning id`
       const [jobA] = await sql`insert into jobs (org_id, tradie_id, customer_id, title, address, status)

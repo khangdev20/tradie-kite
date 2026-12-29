@@ -61,7 +61,7 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
     await sql`update tradies set is_onboarded = true where id = ${accountId}`
     const [profile] = await sql`select id, org_id from profiles where account_id = ${accountId}`
     // Phase 1 fixtures assume AU GST invoices; stamp registration at the org (ADR-0044).
-    await sql`update organisations set gst_registered = true where id = ${profile.org_id}`
+    await sql`update organisations set gst_registered = true, abn = '51824753556' where id = ${profile.org_id}`
     return {
       id: accountId as string, orgId: profile.org_id as string, profileId: profile.id as string,
       auth: { authorization: `Bearer ${token}` },
@@ -160,6 +160,95 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
     expect(stored.count).toBe(1)
   })
 
+  it('validates the issuer and job customer, then locks the actual GST at issue', async () => {
+    const owner = await actor()
+    const own = await work(owner)
+    const other = await work(owner)
+    const issue = (expectedGstRegistered: boolean) => api.inject({
+      method: 'POST', url: '/invoices', headers: { ...owner.auth, 'idempotency-key': randomUUID() },
+      payload: { ...own, expectedGstRegistered, items: [{ description: 'Work', quantity: 1, unitPriceCents: 9500 }] },
+    })
+    const settings = () => api.inject({ method: 'GET', url: '/invoices/settings', headers: owner.auth })
+    await sql`update organisations set gst_registered = false, abn = null where id = ${owner.orgId}`
+    expect((await settings()).json().data).toEqual({ hasAbn: false, gstRegistered: false })
+    expect((await issue(false)).json().error.code).toBe('INVOICE_ABN_REQUIRED')
+    await sql`update organisations set abn = '51824753556', name = 'Original issuer' where id = ${owner.orgId}`
+    expect((await settings()).json().data).toEqual({ hasAbn: true, gstRegistered: false })
+    expect((await issue(true)).json().error.code).toBe('INVOICE_GST_CHANGED')
+    const wrong = await postInvoice(owner.auth, { ...own, customerId: other.customerId }, randomUUID())
+    expect(wrong.json().error.code).toBe('INVOICE_CUSTOMER_MISMATCH')
+    const draft = await issue(false)
+    expect(draft.statusCode, draft.body).toBe(201)
+    await sql`update organisations set gst_registered = true, name = 'Changed issuer' where id = ${owner.orgId}`
+    const read = await api.inject({ method: 'GET', url: `/invoices/${draft.json().data.id}`, headers: owner.auth })
+    expect(read.json().data).toMatchObject({ gstCents: 0, totalCents: 9500, gstRegisteredAtIssue: false,
+      abnAtIssue: '51824753556', issuerNameAtIssue: 'Original issuer', invoiceNumber: 'INV-0001' })
+  })
+
+  it('preserves the void invoice, accepts one replacement and links its payment to the job and customer', async () => {
+    const fixture = await invoiceFixture()
+    const { auth, invoiceId, jobId, customerId } = fixture
+    await sql`update jobs set status = 'COMPLETED' where id = ${jobId}`
+    const patch = (id: string, action: string) => api.inject({ method: 'PATCH', url: `/invoices/${id}/${action}`, headers: auth })
+    const get = async (url: string) => (await api.inject({ method: 'GET', url, headers: auth })).json().data
+    const job = () => get(`/jobs/${jobId}`)
+    const customer = () => get(`/customers/${customerId}`)
+    expect(await job()).toMatchObject({ status: 'COMPLETED', invoice: { id: invoiceId, status: 'DRAFT' } })
+    expect((await patch(invoiceId, 'send')).json().data).toMatchObject({ status: 'SENT' })
+    expect(await job()).toMatchObject({ status: 'INVOICED', invoice: { id: invoiceId, status: 'SENT' } })
+    expect(await customer()).toMatchObject({ totalSpentCents: 0, outstandingCents: 1100 })
+    expect((await patch(invoiceId, 'void')).statusCode).toBe(200)
+    expect(await job()).toMatchObject({ status: 'COMPLETED', invoice: null })
+    expect(await customer()).toMatchObject({ totalSpentCents: 0, outstandingCents: 0 })
+    const attempts = await Promise.all([1, 2].map(() => postInvoice(auth, { jobId, customerId }, randomUUID())))
+    expect(attempts.map(r => r.statusCode).sort()).toEqual([201, 409])
+    const replacement = attempts.find(r => r.statusCode === 201)!.json().data
+    expect(replacement.invoiceNumber).toBe('INV-0002')
+    expect((await api.inject({ method: 'POST', url: '/payments/record-cash', headers: auth,
+      payload: { invoiceId: replacement.id } })).statusCode).toBe(200)
+    expect((await patch(replacement.id, 'void')).statusCode).toBe(409)
+    expect((await patch(invoiceId, 'void')).json().data.alreadyVoid).toBe(true)
+    expect(await job()).toMatchObject({ status: 'INVOICED', invoice: { id: replacement.id, status: 'PAID' } })
+    expect(await customer()).toMatchObject({ totalSpentCents: 1100, outstandingCents: 0 })
+    expect((await get('/customers')).customers[0]).toMatchObject({ totalSpentCents: 1100, outstandingCents: 0 })
+    expect(await sql`select status from invoices where job_id = ${jobId} order by sequence_number`)
+      .toEqual([{ status: 'VOID' }, { status: 'PAID' }])
+  })
+
+  it('prevents a void during card processing and serialises a racing manual settlement', async () => {
+    const pending = await stripeFixture()
+    const cancel = (fixture: Awaited<ReturnType<typeof invoiceFixture>>) => api.inject({
+      method: 'PATCH', url: `/invoices/${fixture.invoiceId}/void`, headers: fixture.auth,
+    })
+    expect((await cancel(pending)).json().error.code).toBe('PAYMENT_IN_PROGRESS')
+    const fixture = await invoiceFixture()
+    const [voided, paid] = await Promise.all([cancel(fixture), api.inject({
+      method: 'POST', url: '/payments/record-cash', headers: fixture.auth, payload: { invoiceId: fixture.invoiceId },
+    })])
+    expect([voided.statusCode, paid.statusCode].sort()).toEqual([200, 409])
+    expect(await postingState(fixture.invoiceId)).toMatchObject(voided.statusCode === 200
+      ? { status: 'VOID', ledger: 0, paid_cents: 0 } : { status: 'PAID', ledger: 1, paid_cents: 1100 })
+  })
+
+  it('computes customer totals from every invoice even when history only includes the newest 50', async () => {
+    const owner = await actor()
+    const { customerId } = await work(owner)
+    await sql`insert into invoices (org_id, tradie_id, customer_id, invoice_number, sequence_number,
+      subtotal_cents, gst_cents, total_cents, paid_cents, status, created_at)
+      select ${owner.orgId}, ${owner.id}, ${customerId}, 'TEST-' || n, n, 1000, 100, 1100,
+        case when n = 1 then 100 else 0 end, 'SENT', now() + n * interval '1 minute' from generate_series(1, 51) n`
+    const headers = owner.auth
+    const url = `/customers/${customerId}`
+    const detail = await api.inject({ method: 'GET', url, headers })
+    const totals = { outstandingCents: 56000, totalSpentCents: 100 }
+    expect(detail.json().data.invoices).toHaveLength(50)
+    expect(detail.json().data).toMatchObject(totals)
+    const list = await api.inject({ method: 'GET', url: '/customers', headers })
+    expect(list.json().data.customers[0]).toMatchObject(totals)
+    const edited = await api.inject({ method: 'PATCH', url, headers, payload: { name: 'Test edited' } })
+    expect(edited.json().data).toMatchObject(totals)
+  })
+
   it('rejects card and missing methods on the manual routes and posts cash exactly once', async () => {
     const fixture = await invoiceFixture()
     for (const method of [undefined, 'CARD', 'STRIPE', 'STRIPE_TAP_TO_PAY', 'STRIPE_CARD']) {
@@ -237,7 +326,8 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
     const stripeAccount = `acct_${randomUUID()}`
     await sql`insert into payment_provider_accounts (org_id, provider, external_account_id, status, capabilities, is_default)
       values (${org.orgId}, 'stripe', ${stripeAccount}, 'active', array['card_payments'], true)`
-    await sql`insert into tradie_subscriptions (tradie_id, plan_code, status) values (${org.id}, 'FREE', 'ACTIVE')`
+    await sql`insert into tradie_subscriptions (tradie_id, plan_code, status, current_period_end)
+      values (${org.id}, 'SOLO', 'ACTIVE', now() + interval '1 month')`
     await sql`insert into entitlement_overrides (tradie_id, entitlements, reason)
       values (${org.id}, '{"tapToPayEnabled": true}'::jsonb, 'fixture')`
     mocks.tokenCreate.mockResolvedValueOnce({ secret: 'pst_test_fixture' })
@@ -285,7 +375,7 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
     const subscriptions = await sql`select status from tradie_subscriptions where stripe_subscription_id = ${subscription.id}`
     expect(subscriptions).toEqual([{ status: 'ACTIVE' }])
     const events = await sql`select outbox.type from outbox join organisations on organisations.id = outbox.org_id
-      where organisations.owner_id = ${org.id}`
+      where organisations.owner_id = ${org.id} and outbox.type = 'entitlements.changed'`
     expect(events).toEqual([{ type: 'entitlements.changed' }, { type: 'entitlements.changed' }])
   })
 

@@ -1,19 +1,34 @@
 import { createHash } from 'node:crypto'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { db, type DbTransaction } from '../config/db'
+import { db, type DB, type DbTransaction } from '../config/db'
 import { customers } from '../db/schema/customers'
 import { jobs } from '../db/schema/jobs'
 import { idempotencyKeys } from '../db/schema/audit'
 import { invoiceItems, invoices, invoiceSequence } from '../db/schema/invoices'
+import { quotes } from '../db/schema/quotes'
 import { organisations } from '../db/schema/teams'
 import { AppError } from '../utils/errors'
 import { EntitlementService } from './entitlement.service'
 import { calculateInvoiceTotals, formatInvoiceNumber } from './invoice.service'
+import { canReadQuotes, ownQuote, quoteLines } from './quote.service'
 import { StorageService } from './storage.service'
+import { ABNService } from './abn.service'
 import { invoiceCreateBodySchema } from '@tradiemate/contracts'
 
 const invoiceInput = invoiceCreateBodySchema
+
+export async function readInvoiceIssuer(orgId: string, executor: DB | DbTransaction = db) {
+  const [org] = await executor
+    .select({ abn: organisations.abn, name: organisations.name, gstRegistered: organisations.gstRegistered })
+    .from(organisations).where(eq(organisations.id, orgId)).limit(1)
+  if (!org) throw new AppError('Organisation not found.', 404, 'ORG_NOT_FOUND')
+  return {
+    abn: org.abn && ABNService.validateLuhn(org.abn) ? org.abn : null,
+    name: org.name,
+    gstRegistered: org.gstRegistered === true,
+  }
+}
 
 export function requireInvoiceKey(value: unknown) {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > 128) {
@@ -24,7 +39,7 @@ export function requireInvoiceKey(value: unknown) {
 
 async function findInvoiceCustomer(tx: DbTransaction, orgId: string, jobId: string, customerId?: string) {
   const [job] = await tx.select({ customerId: jobs.customerId }).from(jobs)
-    .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId))).limit(1)
+    .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId))).limit(1).for('share')
   if (!job) throw new AppError('Job not found.', 404, 'JOB_NOT_FOUND')
 
   const linkedCustomerId = customerId ?? job.customerId
@@ -32,15 +47,39 @@ async function findInvoiceCustomer(tx: DbTransaction, orgId: string, jobId: stri
     const [customer] = await tx.select({ id: customers.id }).from(customers)
       .where(and(eq(customers.id, linkedCustomerId), eq(customers.orgId, orgId))).limit(1)
     if (!customer) throw new AppError('Customer not found.', 404, 'CUSTOMER_NOT_FOUND')
+    if (job.customerId && job.customerId !== linkedCustomerId) {
+      throw new AppError('Use the customer linked to this job.', 409, 'INVOICE_CUSTOMER_MISMATCH')
+    }
   }
-  return linkedCustomerId
+  return { customerId: linkedCustomerId, jobCustomerId: job.customerId }
 }
 
 type Invoice = typeof invoices.$inferSelect
 type CreatedInvoice = { statusCode: 201; body: { success: true; data: Invoice } }
 
+// The first lines are the customer's agreement. Only subsequent lines are extras.
+// Linking in this transaction also lets a valid replacement supersede a void invoice.
+async function attachQuote(tx: DbTransaction, quoteId: string, invoice: Invoice,
+  jobCustomerId: string | null, lines: ReturnType<typeof calculateInvoiceTotals>['lines']) {
+  const mismatch = () => new AppError('Reopen the job to check the accepted quote.', 409, 'INVOICE_QUOTE_CHANGED')
+  if (!jobCustomerId || !invoice.jobId) throw mismatch()
+  const [linked] = await tx.update(quotes).set({ invoiceId: invoice.id }).where(and(
+    ownQuote(invoice.orgId, quoteId), eq(quotes.jobId, invoice.jobId),
+    eq(quotes.customerId, jobCustomerId), eq(quotes.status, 'accepted'),
+  )).returning({ id: quotes.id })
+  if (!linked) throw mismatch()
+  const approved = await quoteLines(tx, invoice.orgId, quoteId)
+  if (!approved.length || approved.some((item, index) => {
+    const line = lines[index]
+    return !line || line.description !== item.description || Number(line.qty) !== item.quantity ||
+      line.unitPriceCents !== item.unitPriceCents || line.lineTotalCents !== item.lineTotalCents
+  })) throw mismatch()
+  return approved
+}
+
 export async function createInvoice(params: {
   orgId: string
+  role: string
   tradieId: string
   body: unknown
   key: string
@@ -52,6 +91,9 @@ export async function createInvoice(params: {
     throw new AppError('Invalid invoice details.', 422, 'VALIDATION_ERROR', parsed.success ? undefined : parsed.error.issues)
   }
   const input = parsed.data
+  if (input.quoteId && !canReadQuotes(params.role)) {
+    throw new AppError('Ask your business owner for quote access.', 403, 'QUOTE_ACCESS_REQUIRED')
+  }
   const scope = `invoice.create:${orgId}`
   const requestHash = createHash('sha256').update(JSON.stringify({ input, offlineInvoiceId })).digest('hex')
   const keyPredicate = and(eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, key))
@@ -73,10 +115,13 @@ export async function createInvoice(params: {
       return { response: previous.response as CreatedInvoice, replay: true }
     }
 
-    const customerId = await findInvoiceCustomer(tx, orgId, input.jobId, input.customerId)
-    const [org] = await tx.select({ gstRegistered: organisations.gstRegistered })
-      .from(organisations).where(eq(organisations.id, orgId)).limit(1)
-    const gstRegistered = org?.gstRegistered === true
+    const { customerId, jobCustomerId } = await findInvoiceCustomer(tx, orgId, input.jobId, input.customerId)
+    // Even a draft is numbered and can be collected directly, without an explicit send.
+    const { abn, name, gstRegistered } = await readInvoiceIssuer(orgId, tx)
+    if (!abn) throw new AppError('Verify your business ABN before creating an invoice.', 409, 'INVOICE_ABN_REQUIRED')
+    if (input.expectedGstRegistered !== undefined && input.expectedGstRegistered !== gstRegistered) {
+      throw new AppError('Your GST setting changed. Review the new total before creating this invoice.', 409, 'INVOICE_GST_CHANGED')
+    }
     const totals = calculateInvoiceTotals(input.items, { gstRegistered })
     const [sequence] = await tx.insert(invoiceSequence).values({ orgId, counter: 1 })
       .onConflictDoUpdate({ target: invoiceSequence.orgId, set: { counter: sql`${invoiceSequence.counter} + 1` } })
@@ -96,11 +141,16 @@ export async function createInvoice(params: {
       gstCents: totals.gstCents,
       totalCents: totals.totalCents,
       gstRegisteredAtIssue: gstRegistered,
+      abnAtIssue: abn,
+      issuerNameAtIssue: name,
       dueAt: new Date(Date.now() + 7 * 86_400_000),
     }).onConflictDoNothing().returning()
     if (!invoice) throw new AppError('An invoice already exists for this job.', 409, 'INVOICE_ALREADY_EXISTS')
 
-    await tx.insert(invoiceItems).values(totals.lines.map((line) => ({ ...line, invoiceId: invoice.id })))
+    const approved = input.quoteId ? await attachQuote(tx, input.quoteId, invoice, jobCustomerId, totals.lines) : []
+    await tx.insert(invoiceItems).values(totals.lines.map((line, index) => ({
+      ...line, invoiceId: invoice.id, kind: approved[index]?.kind,
+    })))
     await EntitlementService.incrementUsage(tradieId, 'invoicesCreated', tx)
 
     const response: CreatedInvoice = { statusCode: 201, body: { success: true, data: invoice } }

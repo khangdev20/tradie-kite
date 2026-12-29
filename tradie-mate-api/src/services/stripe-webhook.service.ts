@@ -7,6 +7,7 @@ import { paymentAttempts, paymentProviderAccounts } from '../db/schema/org-payme
 import { rawWebhooks } from '../db/schema/webhooks'
 import { AppError } from '../utils/errors'
 import { PaymentService } from './payment.service'
+import { releaseCheckout } from './checkout-state'
 import { upsertTradieSubscriptionAndEmit } from './billing-webhook.service'
 import { stripeAccountState } from './stripe-account.service'
 
@@ -21,6 +22,7 @@ async function fetchBillingSubscription(event: Stripe.Event) {
   let subscriptionId: string | undefined
   switch (event.type) {
     case 'checkout.session.completed':
+    case 'checkout.session.async_payment_succeeded':
       if (event.data.object.mode === 'subscription') subscriptionId = subscriptionIdOf(event.data.object.subscription)
       break
     case 'customer.subscription.created':
@@ -29,20 +31,59 @@ async function fetchBillingSubscription(event: Stripe.Event) {
       subscriptionId = event.data.object.id
       break
     case 'invoice.payment_succeeded':
-    case 'invoice.payment_failed':
-      subscriptionId = subscriptionIdOf(event.data.object.subscription)
+    case 'invoice.paid':
+    case 'invoice.payment_failed': {
+      const invoice = event.data.object as Stripe.Invoice & {
+        parent?: { subscription_details?: { subscription?: string | Stripe.Subscription } }
+      }
+      subscriptionId = subscriptionIdOf(invoice.parent?.subscription_details?.subscription ?? invoice.subscription)
       break
+    }
   }
   return subscriptionId ? stripe.subscriptions.retrieve(subscriptionId) : null
 }
 
-async function applyStripeEvent(tx: DbTransaction, event: Stripe.Event, subscription: Stripe.Subscription | null) {
+// A redirect is never settlement evidence. Retrieve the connected account's intent before taking DB locks.
+async function paidCheckoutIntent(event: Stripe.Event) {
+  if (!event.account || (event.type !== 'checkout.session.completed' && event.type !== 'checkout.session.async_payment_succeeded')) return
+  const session = event.data.object
+  if (session.mode !== 'payment' || session.payment_status !== 'paid' || !session.metadata?.payment_attempt_id) return
+  const id = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id
+  if (!id) throw new AppError('Missing Checkout payment intent.', 422, 'PAYMENT_MISMATCH')
+  const intent = await stripe.paymentIntents.retrieve(id, {}, { stripeAccount: event.account })
+  if (intent.metadata.payment_attempt_id !== session.metadata.payment_attempt_id ||
+      intent.metadata.invoice_id !== session.metadata.invoice_id || intent.id !== id) {
+    throw new AppError('Checkout payment does not match the reservation.', 422, 'PAYMENT_MISMATCH')
+  }
+  return intent
+}
+
+async function applyStripeEvent(tx: DbTransaction, event: Stripe.Event, subscription: Stripe.Subscription | null, checkout?: Stripe.PaymentIntent) {
   if (event.account) {
     const [mapping] = await tx.execute<{ org_id: string | null }>(
       sql`select app_private.stripe_account_org(${event.account}) as org_id`,
     )
     if (mapping?.org_id) await tx.execute(sql`select set_config('app.current_org_id', ${mapping.org_id}, true)`)
     switch (event.type) {
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded': {
+        if (!checkout) return
+        if (!mapping?.org_id || !uuid.safeParse(checkout.metadata.invoice_id).success) {
+          throw new AppError('Invalid Checkout account or invoice.', 422, 'PAYMENT_MISMATCH')
+        }
+        return PaymentService.verifyAndSettleStripePayment({
+          orgId: mapping.org_id, invoiceId: checkout.metadata.invoice_id, requestId: event.id,
+          evidence: { intent: checkout, stripeAccount: event.account }, source: 'webhook',
+        }, tx)
+      }
+      case 'checkout.session.expired':
+      case 'checkout.session.async_payment_failed': {
+        const session = event.data.object
+        if (mapping?.org_id && uuid.safeParse(session.metadata?.payment_attempt_id).success) {
+          await releaseCheckout(tx, session, event.account, event.type === 'checkout.session.expired' ? 'canceled' : 'failed')
+        }
+        return
+      }
       case 'account.updated': {
         const account = event.data.object
         if (account.id === event.account) {
@@ -69,6 +110,7 @@ async function applyStripeEvent(tx: DbTransaction, event: Stripe.Event, subscrip
               eq(paymentAttempts.orgId, account.orgId),
               eq(paymentAttempts.invoiceId, invoiceId.data),
               eq(paymentAttempts.providerAccountId, account.id),
+              sql`${paymentAttempts.requestId} not like 'checkout/%'`,
               inArray(paymentAttempts.status, ['created', 'processing']),
               or(eq(paymentAttempts.externalId, intent.id), attemptId.success
                 ? and(eq(paymentAttempts.id, attemptId.data), isNull(paymentAttempts.externalId)) : undefined),
@@ -93,7 +135,8 @@ async function applyStripeEvent(tx: DbTransaction, event: Stripe.Event, subscrip
       }
       return
     }
-    case 'checkout.session.completed': {
+    case 'checkout.session.completed':
+    case 'checkout.session.async_payment_succeeded': {
       if (!subscription) return
       const { metadata } = event.data.object
       await upsertTradieSubscriptionAndEmit(tx, subscription, {
@@ -106,6 +149,7 @@ async function applyStripeEvent(tx: DbTransaction, event: Stripe.Event, subscrip
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted':
     case 'invoice.payment_succeeded':
+    case 'invoice.paid':
     case 'invoice.payment_failed':
       if (subscription) await upsertTradieSubscriptionAndEmit(tx, subscription)
       return
@@ -121,10 +165,11 @@ export async function processStripeWebhook(id: string) {
     if (!queued) return 'skipped'
     const event = queued.payload as Stripe.Event
     const subscription = await fetchBillingSubscription(event)
+    const checkout = await paidCheckoutIntent(event)
     const result = await db.transaction(async (tx) => {
       const [row] = await tx.select({ id: rawWebhooks.id }).from(rawWebhooks).where(pending).for('update', { skipLocked: true })
       if (!row) return null
-      const settlement = await applyStripeEvent(tx, event, subscription)
+      const settlement = await applyStripeEvent(tx, event, subscription, checkout)
       await tx.update(rawWebhooks).set({ status: 'processed', processedAt: new Date(), lastError: null }).where(pending)
       return { settlement }
     })

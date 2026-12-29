@@ -76,6 +76,23 @@ describe.skipIf(!fixture || !runtimeFixture)('ADR-0041 Core tenancy using a rest
     return { customerId: customer.id as string, jobId: job.id as string }
   }
 
+  it('reads every job exactly once across page boundaries, even with equal sub-millisecond timestamps', async () => {
+    const a = await account()
+    await owner`insert into jobs (org_id, tradie_id, title, created_at)
+      select ${a.orgId}, ${a.id}, 'Visit ' || n, '2026-12-28 00:00:00.123456+00'::timestamptz
+      from generate_series(1, 28) n`
+    const first = await app.inject({ url: '/jobs', headers: a.auth })
+    expect(first.statusCode, first.body).toBe(200)
+    const { jobs: firstPage, meta } = first.json().data
+    expect(firstPage).toHaveLength(25)
+    const second = await app.inject({ url: '/jobs?cursor=' + encodeURIComponent(meta.nextCursor), headers: a.auth })
+    expect(second.statusCode, second.body).toBe(200)
+    expect(second.json().data.jobs).toHaveLength(3)
+    expect(second.json().data.meta.nextCursor).toBeNull()
+    const all = [...firstPage, ...second.json().data.jobs]
+    expect(new Set(all.map(job => job.id)).size).toBe(28)
+  })
+
   it('ADR-0097 requires a fresh matching login and revokes all devices for that account only', async () => {
     const a = await account()
     const b = await account()
@@ -108,6 +125,7 @@ describe.skipIf(!fixture || !runtimeFixture)('ADR-0041 Core tenancy using a rest
 
   it('ADR-0097 blocks shared ownership then redacts only the closing account and retries storage', async () => {
     const a = await account()
+    await owner`update organisations set abn = '51824753556' where id = ${a.orgId}`
     const b = await account()
     const [identity] = await owner`select auth_user_id from tradies where id=${a.id}`
     const remove = () => app.inject({ method: 'DELETE', url: '/api/v1/account', headers: a.auth,
@@ -200,6 +218,7 @@ describe.skipIf(!fixture || !runtimeFixture)('ADR-0041 Core tenancy using a rest
 
   it('ADR-0096 isolates trip links, limits their lifetime and consumes reviews once', async () => {
     const a = await account()
+    await owner`update organisations set abn = '51824753556' where id = ${a.orgId}`
     const b = await account()
     const job = await work(a.orgId, a.id, 'Customer links')
     const id = job.jobId
@@ -324,6 +343,7 @@ describe.skipIf(!fixture || !runtimeFixture)('ADR-0041 Core tenancy using a rest
 
   it('preserves invoice numbers and the current profile when Solo promotes in place', async () => {
     const a = await account()
+    await owner`update organisations set abn = '51824753556' where id = ${a.orgId}`
     const invoice = async () => app.inject({ method: 'POST', url: '/invoices',
       headers: { ...a.auth, 'idempotency-key': randomUUID() },
       payload: { ...(await work(a.orgId, a.id, 'Invoice fixture')), items: [{ description: 'Test service', quantity: 1, unitPriceCents: 1000 }] },
@@ -378,7 +398,9 @@ describe.skipIf(!fixture || !runtimeFixture)('ADR-0041 Core tenancy using a rest
       values (${plan}, 'Fixture', 0, ${plan})`
     await owner`insert into plan_entitlements (plan_code, entitlements) values (${plan}, '{"website": true}'::jsonb)`
     const subscription = {
-      id: `sub_${randomUUID()}`, customer: `cus_${randomUUID()}`, items: { data: [] },
+      id: `sub_${randomUUID()}`, customer: `cus_${randomUUID()}`,
+      items: { data: [{ price: { id: plan }, current_period_start: Math.floor(Date.now() / 1000),
+        current_period_end: Math.floor(Date.now() / 1000) + 86400 }] },
       status: 'active', metadata: { tradieId: a.id, planCode: plan }, trial_end: null, cancel_at_period_end: false,
     } as unknown as Stripe.Subscription
     const { sql } = await import('drizzle-orm')

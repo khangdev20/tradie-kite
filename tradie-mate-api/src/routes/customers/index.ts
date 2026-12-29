@@ -4,7 +4,8 @@ import { db } from '../../config/db'
 import { customers } from '../../db/schema/customers'
 import { invoices } from '../../db/schema/invoices'
 import { jobs } from '../../db/schema/jobs'
-import { eq, and, ilike, or, desc, ne, sql, lt } from 'drizzle-orm'
+import { eq, and, ilike, or, desc, ne, getTableColumns, lt } from 'drizzle-orm'
+import { customerOwed, customerPaid } from '../../services/customer-invoice-totals'
 import { z } from 'zod'
 import { listCursorQuerySchema, customerCreateBodySchema } from '@tradiemate/contracts'
 import { AppError } from '../../utils/errors'
@@ -19,6 +20,11 @@ const listQuery = z.object({
 const customerInput = customerCreateBodySchema
 const customerPatch = customerInput.partial()
 const customerId = z.string().uuid()
+const customerWithTotals = {
+  ...getTableColumns(customers),
+  totalSpentCents: customerPaid,
+  outstandingCents: customerOwed,
+}
 
 export async function customerRoutes(fastify: FastifyInstance) {
   fastify.get('/', { preHandler: [requireAuth] }, async (request) => {
@@ -60,7 +66,8 @@ export async function customerRoutes(fastify: FastifyInstance) {
         suburb: customers.suburb,
         state: customers.state,
         totalJobs: customers.totalJobs,
-        totalSpentCents: customers.totalSpentCents,
+        totalSpentCents: customerPaid,
+        outstandingCents: customerOwed,
         lastJobAt: customers.lastJobAt,
         source: customers.source,
         createdAt: customers.createdAt,
@@ -90,7 +97,7 @@ export async function customerRoutes(fastify: FastifyInstance) {
     }
 
     const [customer] = await db
-      .select()
+      .select(customerWithTotals)
       .from(customers)
       .where(and(eq(customers.id, id), eq(customers.orgId, orgId)))
       .limit(1)
@@ -121,13 +128,9 @@ export async function customerRoutes(fastify: FastifyInstance) {
         })
         .from(invoices)
         .where(and(eq(invoices.customerId, id), eq(invoices.orgId, orgId)))
-        .orderBy(desc(invoices.createdAt))
+        .orderBy(desc(invoices.createdAt), desc(invoices.id))
         .limit(50),
     ])
-
-    const outstandingCents = customerInvoices
-      .filter((inv) => inv.status === 'SENT' || inv.status === 'OVERDUE')
-      .reduce((sum, inv) => sum + inv.totalCents, 0)
 
     return {
       success: true,
@@ -135,7 +138,6 @@ export async function customerRoutes(fastify: FastifyInstance) {
         ...customer,
         jobs: customerJobs,
         invoices: customerInvoices,
-        outstandingCents,
       },
     }
   })
@@ -155,7 +157,7 @@ export async function customerRoutes(fastify: FastifyInstance) {
       .update(customers)
       .set({ ...body.data, updatedAt: new Date() })
       .where(and(eq(customers.id, id), eq(customers.orgId, requireTenant(request).orgId)))
-      .returning()
+      .returning(customerWithTotals)
 
     if (!customer) {
       throw new AppError('Customer not found.', 404, 'CUSTOMER_NOT_FOUND')

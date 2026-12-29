@@ -13,6 +13,7 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
 
   describe('Invoice routes', () => {
     function buildInvoiceApp(dbMock: Record<string, unknown>) {
+      dbMock.transaction = (fn: (tx: unknown) => Promise<unknown>) => fn(dbMock)
       vi.doMock('../../src/middleware/auth.middleware', () => ({
         requireAuth: async (req: any) => {
           req.tradie = { id: 'tradie-1' }
@@ -194,6 +195,7 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
         id: INVOICE_ID,
         orgId: 'org-1',
         status: 'DRAFT',
+        abnAtIssue: '51824753556',
         dueAt: null,
         sentAt: null,
       }
@@ -204,7 +206,7 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
           const chain: any = {
             from: vi.fn(() => chain),
             where: vi.fn(() => chain),
-            limit: vi.fn(() => Promise.resolve(currentInvoice ? [currentInvoice] : [])),
+            for: vi.fn(() => Promise.resolve(currentInvoice ? [currentInvoice] : [])),
           }
           return chain
         }),
@@ -282,7 +284,8 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
           const chain: any = {
             from: vi.fn(() => chain),
             where: vi.fn(() => chain),
-            limit: vi.fn(() => Promise.resolve(currentInvoice ? [currentInvoice] : [])),
+            for: vi.fn(() => Promise.resolve(currentInvoice ? [currentInvoice] : [])),
+            limit: vi.fn(() => Promise.resolve([])), // No open card attempt.
           }
           return chain
         }),
@@ -338,6 +341,7 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
         suburb: 'Bardon',
         totalJobs: 2,
         totalSpentCents: 44000,
+        outstandingCents: 33500,
       }
       const customerJobs = [
         { id: JOB_ID, title: 'Hot water service', status: 'COMPLETED', createdAt: new Date('2026-12-20T00:00:00.000Z') },

@@ -12,6 +12,22 @@ describe('Standardized API Response Structure', () => {
     await app.close()
   })
 
+  it('groups Swagger operations by module across API aliases', async () => {
+    const response = await app.inject({ method: 'GET', url: '/docs/json' })
+    expect(response.statusCode).toBe(200)
+    const { paths } = response.json()
+    for (const path of ['/jobs/', '/api/v1/jobs/']) {
+      expect(paths[path].get.tags).toEqual(['Jobs'])
+    }
+    expect(paths['/api/auth/{*}'].post.tags).toEqual(['Auth'])
+    expect(paths['/health'].get.tags).toEqual(['Health'])
+    for (const methods of Object.values(paths)) {
+      for (const operation of Object.values(methods as Record<string, { tags: string[] }>)) {
+        expect(operation.tags).toEqual([expect.stringMatching(/^[A-Z]/)])
+      }
+    }
+  })
+
   it('should wrap JSON 2xx responses in a success envelope', async () => {
     const response = await app.inject({
       method: 'GET',

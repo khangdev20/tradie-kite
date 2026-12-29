@@ -38,6 +38,7 @@ import { sendTransactionalSms } from './sms.service'
 import { GSTService } from './gst.service'
 import { activeExpense, orgHasActiveExpense, sumActiveExpenseGst } from './expense.service'
 import { basQuarterForOrg } from './tax-report.service'
+import { customerOwed as customerOwedSql, customerPaid } from './customer-invoice-totals'
 
 /**
  * Internal Facade reads/writes for the Business Panel (ADR-0036 phases 2–3).
@@ -294,8 +295,6 @@ const keysetBefore = (createdAt: AnyPgColumn, id: AnyPgColumn, anchor: string | 
  * The outer table is named in full: drizzle renders a lone column unqualified, which the
  * subquery would bind to `invoices` instead.
  */
-const customerOwedSql = sql<string>`(select coalesce(sum(i.total_cents - i.paid_cents), 0)::bigint from invoices i
-  where i.org_id = "customers"."org_id" and i.customer_id = "customers"."id" and i.status in ('SENT', 'OVERDUE'))`
 const customerOverdueSql = sql<string>`(select coalesce(sum(i.total_cents - i.paid_cents), 0)::bigint from invoices i
   where i.org_id = "customers"."org_id" and i.customer_id = "customers"."id"
     and (i.status = 'OVERDUE' or (i.status = 'SENT' and i.due_at < now())))`
@@ -342,7 +341,7 @@ export class InternalFacadeService {
         suburb: customers.suburb,
         source: customers.source,
         jobsCount: customers.totalJobs,
-        spentCents: customers.totalSpentCents,
+        spentCents: customerPaid,
         lastJobAt: customers.lastJobAt,
         owed: customerOwedSql,
         overdue: customerOverdueSql,
@@ -368,7 +367,7 @@ export class InternalFacadeService {
 
   static async getCustomer(org: ResolvedOrg, customerId: string): Promise<CustomerDetail> {
     const [r] = await db
-      .select({ ...getTableColumns(customers), owed: customerOwedSql, overdue: customerOverdueSql })
+      .select({ ...getTableColumns(customers), totalSpentCents: customerPaid, owed: customerOwedSql, overdue: customerOverdueSql })
       .from(customers)
       .where(and(eq(customers.id, customerId), ownedBy(customers, org)))
       .limit(1)
@@ -416,7 +415,7 @@ export class InternalFacadeService {
         paidCents: invoices.paidCents,
       })
       .from(jobs)
-      .leftJoin(invoices, and(eq(invoices.jobId, jobs.id), eq(invoices.orgId, jobs.orgId)))
+      .leftJoin(invoices, and(eq(invoices.jobId, jobs.id), eq(invoices.orgId, jobs.orgId), ne(invoices.status, 'VOID')))
       .where(and(
         ownedBy(jobs, org),
         eq(jobs.customerId, customerId),

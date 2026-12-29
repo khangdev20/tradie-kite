@@ -37,11 +37,18 @@ export function calculateInvoiceTotals(
     if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
       throw new AppError(`Item ${idx + 1} quantity must be greater than zero.`, 422, 'VALIDATION_ERROR')
     }
+    if (item.quantity > 9999999.999 || Number(item.quantity.toFixed(3)) !== item.quantity) {
+      throw new AppError(`Item ${idx + 1} needs a quantity with at most three decimal places.`, 422, 'VALIDATION_ERROR')
+    }
     if (!Number.isInteger(item.unitPriceCents) || item.unitPriceCents < 0) {
       throw new AppError(`Item ${idx + 1} price must be a whole number of cents.`, 422, 'VALIDATION_ERROR')
     }
 
-    const grossCents = Math.round(item.quantity * item.unitPriceCents)
+    // qty is numeric(10,3). Multiply in thousandths so 1.005 × 100 cents rounds to 101.
+    const grossCents = Math.round(Math.round(item.quantity * 1000) * item.unitPriceCents / 1000)
+    if (item.unitPriceCents > 2147483647 || grossCents > 2147483647) {
+      throw new AppError(`Item ${idx + 1} is too large.`, 422, 'VALIDATION_ERROR')
+    }
     let discountCents = 0
     if (item.discountCents !== undefined && item.discountPercent !== undefined) {
       throw new AppError(
@@ -78,6 +85,9 @@ export function calculateInvoiceTotals(
   })
 
   const gst = GSTService.calculateFromSubtotal(subtotalCents, gstRegistered)
+  if (gst.total > 2147483647) {
+    throw new AppError('Invoice total is too large.', 422, 'VALIDATION_ERROR')
+  }
   return {
     lines,
     subtotalCents,

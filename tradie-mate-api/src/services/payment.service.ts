@@ -2,6 +2,7 @@ import type Stripe from 'stripe'
 import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { db, type DbTransaction } from '../config/db'
 import { stripe } from '../config/stripe'
+import { matchesCheckout, releaseCheckout } from './checkout-state'
 import { invoices } from '../db/schema/invoices'
 import { paymentEvents } from '../db/schema/financials'
 import { paymentAttempts, paymentLedger, paymentProviderAccounts } from '../db/schema/org-payments'
@@ -11,6 +12,7 @@ import { NotificationService } from './notification.service'
 import { StripeService } from './stripe.service'
 import { PartnerWebhookService } from './partner-webhook.service'
 import { formatAUD } from '../utils/currency'
+import { invoiceInOrg, lockInvoice, openAttempt, openStatuses, setJobBilled } from './invoice-lifecycle.service'
 
 export type PaymentEventSource = 'client' | 'webhook' | 'reconciliation' | 'offline_sync'
 type ManualMethod = 'CASH' | 'BANK_TRANSFER'
@@ -21,26 +23,12 @@ type SettlementActor = { orgId: string; profileId?: string; requestId: string }
 type PaymentScope = { invoiceId: string; orgId: string }
 type Settlement = { invoice: Invoice; alreadyPaid: boolean }
 type StripeEvidence = { intent: Stripe.PaymentIntent; stripeAccount: string | null | undefined }
-const openStatuses: Attempt['status'][] = ['created', 'processing']
 
 export function requireManualMethod(value: unknown): ManualMethod {
   if (value !== 'CASH' && value !== 'BANK_TRANSFER') {
     throw new AppError('Choose cash or bank transfer. Card payments require Stripe confirmation.', 422, 'MANUAL_PAYMENT_REQUIRED')
   }
   return value
-}
-
-const invoiceInOrg = (scope: PaymentScope) => and(eq(invoices.id, scope.invoiceId), eq(invoices.orgId, scope.orgId))
-const openAttempt = (scope: PaymentScope) => and(
-  eq(paymentAttempts.orgId, scope.orgId),
-  eq(paymentAttempts.invoiceId, scope.invoiceId),
-  inArray(paymentAttempts.status, openStatuses),
-)
-
-async function lockInvoice(tx: DbTransaction, scope: PaymentScope) {
-  const [invoice] = await tx.select().from(invoices).where(invoiceInOrg(scope)).for('update')
-  if (!invoice) throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
-  return invoice
 }
 
 export async function findStripeAccount(orgId: string) {
@@ -207,7 +195,7 @@ export class PaymentService {
     if (intent.status !== 'succeeded') {
       throw new AppError('Stripe has not confirmed this payment.', 422, 'PAYMENT_NOT_COMPLETE')
     }
-    if (intent.metadata.invoice_id !== params.invoiceId || !stripeAccount || intent.transfer_data != null) {
+    if (intent.metadata.invoice_id !== params.invoiceId || !stripeAccount || intent.transfer_data != null || intent.application_fee_amount) {
       rejectStripePayment('invoice metadata or account context mismatch', intent.id, params.invoiceId)
     }
 
@@ -308,6 +296,7 @@ export class PaymentService {
       lockedAt: now,
       updatedAt: now,
     }).where(invoiceInOrg({ invoiceId: invoice.id, orgId: params.orgId })).returning()
+    await setJobBilled(tx, invoice, true)
 
     await tx.insert(paymentEvents).values({
       orgId: params.orgId,
@@ -338,30 +327,46 @@ export class PaymentService {
 
   static async reconcile(orgId: string, requestId: string, invoiceIds?: string[]) {
     const pending = await db.select({
-      invoiceId: paymentAttempts.invoiceId,
-      externalId: paymentAttempts.externalId,
+      reservation: paymentAttempts,
+      account: paymentProviderAccounts.externalAccountId,
       status: invoices.status,
     }).from(paymentAttempts)
       .innerJoin(invoices, and(eq(invoices.orgId, paymentAttempts.orgId), eq(invoices.id, paymentAttempts.invoiceId)))
+      .innerJoin(paymentProviderAccounts, and(eq(paymentProviderAccounts.orgId, paymentAttempts.orgId),
+        eq(paymentProviderAccounts.id, paymentAttempts.providerAccountId)))
       .where(and(eq(paymentAttempts.orgId, orgId), inArray(paymentAttempts.status, openStatuses),
-        isNotNull(paymentAttempts.externalId), invoiceIds?.length ? inArray(paymentAttempts.invoiceId, invoiceIds) : undefined))
+        or(isNotNull(paymentAttempts.externalId), isNotNull(paymentAttempts.checkoutSessionId)),
+        invoiceIds?.length ? inArray(paymentAttempts.invoiceId, invoiceIds) : undefined))
       .orderBy(paymentAttempts.updatedAt)
       .limit(50)
 
     const results: Array<{ invoiceId: string; status: Invoice['status']; reconciled: boolean }> = []
-    for (const attempt of pending) {
-      if (!attempt.externalId) continue
+    for (const { reservation: attempt, status, account } of pending) {
       try {
-        const { invoice } = await this.confirmStripePayment({
-          orgId, invoiceId: attempt.invoiceId, requestId, paymentIntentId: attempt.externalId, source: 'reconciliation',
-        })
+        const scope = { orgId, invoiceId: attempt.invoiceId, requestId, source: 'reconciliation' as const }
+        let result: Settlement
+        if (attempt.checkoutSessionId) {
+          const session = await stripe.checkout.sessions.retrieve(attempt.checkoutSessionId,
+            { expand: ['payment_intent'] }, { stripeAccount: account })
+          if (!matchesCheckout(session, attempt)) throw new Error('Mismatched checkout')
+          if (session.status === 'expired') await releaseCheckout(db, session, account, 'canceled')
+          const intent = session.payment_intent
+          if (session.status !== 'complete' || session.payment_status !== 'paid' || !intent ||
+            typeof intent === 'string' || intent.metadata.payment_attempt_id !== attempt.id) {
+            throw new Error('Unsettled checkout')
+          }
+          result = await this.verifyAndSettleStripePayment({ ...scope, evidence: { intent, stripeAccount: account } })
+        } else {
+          result = await this.confirmStripePayment({ ...scope, paymentIntentId: attempt.externalId! })
+        }
+        const { invoice } = result
         results.push({ invoiceId: invoice.id, status: invoice.status, reconciled: true })
       } catch {
         // Rotate unresolved attempts so a backlog cannot starve more recent payments.
         await db.update(paymentAttempts).set({ updatedAt: new Date() })
-          .where(and(eq(paymentAttempts.orgId, orgId), eq(paymentAttempts.externalId, attempt.externalId),
+          .where(and(eq(paymentAttempts.orgId, orgId), eq(paymentAttempts.id, attempt.id),
             inArray(paymentAttempts.status, openStatuses)))
-        results.push({ invoiceId: attempt.invoiceId, status: attempt.status, reconciled: false })
+        results.push({ invoiceId: attempt.invoiceId, status, reconciled: false })
       }
     }
     const remainingIds = invoiceIds?.filter((id) => !results.some((result) => result.invoiceId === id))

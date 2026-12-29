@@ -1,4 +1,7 @@
 import type { FastifyInstance } from 'fastify'
+import { canSuggestInvoiceLines, suggestInvoiceLines } from '../../services/invoice-suggestions.service'
+import { registerQuoteActions } from './quotes'
+import { acceptedJobQuotes, canReadQuotes } from '../../services/quote.service'
 import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
 import { addDays } from 'date-fns'
 import { z } from 'zod'
@@ -9,10 +12,12 @@ import { normalizeR2Key } from '../../config/r2'
 import { invoices, invoiceItems } from '../../db/schema/invoices'
 import { customers } from '../../db/schema/customers'
 import { jobs } from '../../db/schema/jobs'
-import { tradies } from '../../db/schema/tradies'
+import { organisations } from '../../db/schema/teams'
+import { paymentAttempts } from '../../db/schema/org-payments'
+import { invoiceInOrg, lockInvoice, openAttempt, setJobBilled } from '../../services/invoice-lifecycle.service'
 import { requireTenant } from '../../utils/tenant'
 import { AppError } from '../../utils/errors'
-import { createInvoice, requireInvoiceKey, saveInvoiceSignature } from '../../services/invoice-write.service'
+import { createInvoice, readInvoiceIssuer, requireInvoiceKey, saveInvoiceSignature } from '../../services/invoice-write.service'
 import { PaymentService, requireManualMethod } from '../../services/payment.service'
 import { generateInvoicePdf } from '../../services/pdf.service'
 import { getObjectBuffer, getSignedS3Url } from '../../services/s3.service'
@@ -26,18 +31,20 @@ async function ensureInvoicePdfKey(invoice: typeof invoices.$inferSelect, orgId:
   const existingKey = normalizeR2Key(invoice.pdfUrl)
   if (existingKey) return existingKey
 
-  const [tradie] = await db
-    .select({ firstName: tradies.firstName, lastName: tradies.lastName, abn: tradies.abn })
-    .from(tradies)
-    .where(eq(tradies.id, invoice.tradieId))
-    .limit(1)
+  // Legacy rows lack an issuer snapshot. Resolve within the tenant, never from
+  // a team member's unrelated personal details.
+  const [org] = invoice.issuerNameAtIssue ? [] : await db
+    .select({ name: organisations.name, abn: organisations.abn })
+    .from(organisations).where(eq(organisations.id, orgId)).limit(1)
   const items = await db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoice.id))
   const generated = await generateInvoicePdf({
     invoiceId: invoice.id,
     tradieId: invoice.tradieId,
     invoiceNumber: invoice.invoiceNumber,
-    tradieName: `${tradie?.firstName ?? ''} ${tradie?.lastName ?? ''}`.trim(),
-    abn: tradie?.abn,
+    tradieName: invoice.issuerNameAtIssue ?? org?.name ?? '',
+    abn: invoice.abnAtIssue ?? org?.abn,
+    issuedAt: invoice.issuedAt,
+    gstRegistered: invoice.gstRegisteredAtIssue ?? invoice.gstCents > 0,
     items: items.map((item) => ({
       description: item.description,
       quantity: item.qty,
@@ -63,6 +70,47 @@ async function ensureInvoicePdfKey(invoice: typeof invoices.$inferSelect, orgId:
 export async function invoiceRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', requireAuth)
   fastify.addHook('preHandler', requireOnboarded)
+
+  fastify.get('/settings', async (request, reply) => {
+    const { orgId, role } = requireTenant(request)
+    const query = z.object({ jobId: z.string().uuid().optional() }).safeParse(request.query)
+    if (!query.success) throw new AppError('Invalid job.', 422, 'VALIDATION_ERROR')
+    const { jobId } = query.data
+    const [issuer, acceptedQuotes] = await Promise.all([
+      readInvoiceIssuer(orgId),
+      jobId && canReadQuotes(role) ? acceptedJobQuotes(orgId, jobId) : [],
+    ])
+    reply.header('Cache-Control', 'private, no-store')
+    return { success: true, data: {
+      gstRegistered: issuer.gstRegistered, hasAbn: !!issuer.abn,
+      ...(jobId ? { acceptedQuotes } : {}),
+      ...(jobId && issuer.abn && await canSuggestInvoiceLines(request, jobId)
+        ? { canSuggestInvoiceLines: true } : {}),
+    } }
+  })
+  fastify.post('/line-suggestions', { bodyLimit: 16384 }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const controller = new AbortController()
+    const cancel = () => controller.abort()
+    reply.raw.once('close', cancel)
+    const deadline = setTimeout(cancel, 12000)
+    try {
+      const data = await suggestInvoiceLines(request, controller.signal)
+      if (controller.signal.aborted) throw new AppError('Timed out.', 504, 'AI_TIMEOUT')
+      return { success: true, data }
+    } catch (error) {
+      // Do not pass SDK errors, request contents or stack traces to the global reporter.
+      const failure = controller.signal.aborted ? new AppError('Timed out.', 504, 'AI_TIMEOUT')
+        : error instanceof AppError ? error : new AppError('Suggestions unavailable.', 503, 'AI_UNAVAILABLE')
+      return reply.code(failure.statusCode).send({ success: false, error: {
+        code: failure.code, message: failure.message,
+      } })
+    } finally {
+      clearTimeout(deadline)
+      reply.raw.off('close', cancel)
+    }
+  })
+  registerQuoteActions(fastify)
 
   // 0. List invoices for tradie — cursor pagination (ADR-0044)
   fastify.get<{ Querystring: { status?: string; limit?: number; offset?: number; cursor?: string } }>('/', async (request) => {
@@ -96,6 +144,7 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
         status: invoices.status,
         subtotalCents: invoices.subtotalCents,
         gstCents: invoices.gstCents,
+        gstRegisteredAtIssue: invoices.gstRegisteredAtIssue,
         totalCents: invoices.totalCents,
         jobId: invoices.jobId,
         customerId: invoices.customerId,
@@ -131,9 +180,9 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
   })
 
   fastify.post('/', async (request, reply) => {
-    const { orgId, accountId } = requireTenant(request)
+    const { orgId, accountId, role } = requireTenant(request)
     const { response, replay } = await createInvoice({
-      orgId,
+      orgId, role,
       tradieId: accountId,
       body: request.body,
       key: requireInvoiceKey(request.headers['idempotency-key']),
@@ -166,6 +215,10 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
         status: invoices.status,
         subtotalCents: invoices.subtotalCents,
         gstCents: invoices.gstCents,
+        gstRegisteredAtIssue: invoices.gstRegisteredAtIssue,
+        abnAtIssue: invoices.abnAtIssue,
+        issuerNameAtIssue: invoices.issuerNameAtIssue,
+        issuedAt: invoices.issuedAt,
         totalCents: invoices.totalCents,
         jobId: invoices.jobId,
         customerId: invoices.customerId,
@@ -242,59 +295,34 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
       throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
     }
 
-    const [invoice] = await db
-      .select()
-      .from(invoices)
-      .where(and(eq(invoices.id, id), eq(invoices.orgId, orgId)))
-      .limit(1)
-
-    if (!invoice) {
-      throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
-    }
-    if (invoice.status === 'PAID' || invoice.status === 'VOID') {
-      throw new AppError('Paid or void invoices cannot be sent.', 409, 'INVOICE_CANNOT_SEND')
-    }
-    if (invoice.status === 'SENT' || invoice.status === 'OVERDUE') {
+    return db.transaction(async tx => {
+      const scope = { orgId, invoiceId: id }
+      const invoice = await lockInvoice(tx, scope)
+      if (invoice.status === 'PAID' || invoice.status === 'VOID') {
+        throw new AppError('Paid or void invoices cannot be sent.', 409, 'INVOICE_CANNOT_SEND')
+      }
+      const alreadySent = invoice.status === 'SENT' || invoice.status === 'OVERDUE'
+      if (!alreadySent) {
+        const legacyIssuer = invoice.abnAtIssue ? null : await readInvoiceIssuer(orgId, tx)
+        if (!invoice.abnAtIssue && !legacyIssuer?.abn) {
+          throw new AppError('Verify your business ABN before sending an invoice.', 409, 'INVOICE_ABN_REQUIRED')
+        }
+        const now = new Date()
+        await tx.update(invoices).set({
+          status: 'SENT', sentAt: now, dueAt: invoice.dueAt ?? addDays(now, DEFAULT_DUE_DAYS), updatedAt: now,
+          ...(legacyIssuer ? { abnAtIssue: legacyIssuer.abn, issuerNameAtIssue: legacyIssuer.name, pdfUrl: null } : {}),
+        }).where(invoiceInOrg(scope)).returning({ id: invoices.id })
+        await setJobBilled(tx, invoice, true)
+        return {
+          success: true,
+          data: { invoiceId: id, status: 'SENT', sentAt: now, dueAt: invoice.dueAt ?? addDays(now, DEFAULT_DUE_DAYS), alreadySent },
+        }
+      }
       return {
         success: true,
-        data: {
-          invoiceId: invoice.id,
-          status: invoice.status,
-          sentAt: invoice.sentAt,
-          dueAt: invoice.dueAt,
-          alreadySent: true,
-        },
+        data: { invoiceId: id, status: invoice.status, sentAt: invoice.sentAt, dueAt: invoice.dueAt, alreadySent },
       }
-    }
-
-    const now = new Date()
-    const dueAt = invoice.dueAt ?? addDays(now, DEFAULT_DUE_DAYS)
-    const [updated] = await db
-      .update(invoices)
-      .set({
-        status: 'SENT',
-        sentAt: now,
-        dueAt,
-        updatedAt: now,
-      })
-      .where(and(eq(invoices.id, invoice.id), eq(invoices.orgId, orgId)))
-      .returning({
-        id: invoices.id,
-        status: invoices.status,
-        sentAt: invoices.sentAt,
-        dueAt: invoices.dueAt,
-      })
-
-    return {
-      success: true,
-      data: {
-        invoiceId: updated.id,
-        status: updated.status,
-        sentAt: updated.sentAt,
-        dueAt: updated.dueAt,
-        alreadySent: false,
-      },
-    }
+    })
   })
 
   /**
@@ -308,49 +336,26 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
       throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
     }
 
-    const [invoice] = await db
-      .select()
-      .from(invoices)
-      .where(and(eq(invoices.id, id), eq(invoices.orgId, orgId)))
-      .limit(1)
-
-    if (!invoice) {
-      throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
-    }
-    if (invoice.status === 'PAID') {
-      throw new AppError('Paid invoices cannot be voided.', 409, 'INVOICE_CANNOT_VOID')
-    }
-    if (invoice.status === 'VOID') {
-      return {
-        success: true,
-        data: {
-          invoiceId: invoice.id,
-          status: invoice.status,
-          alreadyVoid: true,
-        },
+    return db.transaction(async tx => {
+      const scope = { orgId, invoiceId: id }
+      const invoice = await lockInvoice(tx, scope)
+      if (invoice.status === 'PAID' || invoice.paidCents > 0) {
+        throw new AppError('Paid invoices cannot be voided.', 409, 'INVOICE_CANNOT_VOID')
       }
-    }
-
-    const [updated] = await db
-      .update(invoices)
-      .set({
-        status: 'VOID',
-        updatedAt: new Date(),
-      })
-      .where(and(eq(invoices.id, invoice.id), eq(invoices.orgId, orgId)))
-      .returning({
-        id: invoices.id,
-        status: invoices.status,
-      })
-
-    return {
-      success: true,
-      data: {
-        invoiceId: updated.id,
-        status: updated.status,
-        alreadyVoid: false,
-      },
-    }
+      const alreadyVoid = invoice.status === 'VOID'
+      if (!alreadyVoid) {
+        const [attempt] = await tx.select({ id: paymentAttempts.id }).from(paymentAttempts)
+          .where(openAttempt(scope)).limit(1)
+        if (attempt) {
+          throw new AppError('Resolve the card payment before voiding this invoice.', 409, 'PAYMENT_IN_PROGRESS')
+        }
+        await tx.update(invoices).set({
+          status: 'VOID', lockedAt: new Date(), updatedAt: new Date(),
+        }).where(invoiceInOrg(scope)).returning({ id: invoices.id })
+        await setJobBilled(tx, invoice, false)
+      }
+      return { success: true, data: { invoiceId: id, status: 'VOID', alreadyVoid } }
+    })
   })
 
   /**

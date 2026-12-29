@@ -1,4 +1,6 @@
 import { registerDirectory } from './directory'
+import { registerPublicInvoice } from './invoice'
+import { registerQuoteDecisions } from './quote'
 import { bindTenant } from '@tradiemate/contracts/tenant-db'
 import { resolveLink } from '../../services/customer-link.service'
 import { FastifyInstance } from 'fastify'
@@ -56,6 +58,7 @@ function mergeFirestore(base: TrackLive, doc: Record<string, unknown>): TrackLiv
 }
 
 export async function publicRoutes(fastify: FastifyInstance) {
+  registerQuoteDecisions(fastify)
   /**
    * GET /public/track/live — fragments are forwarded in a header, never the path.
    */
@@ -175,4 +178,5 @@ export async function publicRoutes(fastify: FastifyInstance) {
   })
 
   registerDirectory(fastify)
+  registerPublicInvoice(fastify)
 }

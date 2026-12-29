@@ -37,10 +37,14 @@ describe.skipIf(!fixture || !workerFixture)('ADR-0041 outbox dispatcher with a r
     // dispatchPending claims the oldest pending rows globally. Clear leftovers from
     // other suites so this test's fixtures are the only candidates (ADR-0046).
     await owner`delete from outbox`
-    await owner`insert into outbox (id, org_id, type, version, payload, lease_id, lease_until, created_at)
+    // Both rows must already be due. Postgres now() can be a fraction of a
+    // millisecond ahead of the dispatcher's JS Date in the same clock tick.
+    await owner`insert into outbox (id, org_id, type, version, payload, lease_id, lease_until, created_at, next_attempt_at)
       values
-        (${slow}, ${orgId}, 'entitlements.changed', 1, ${owner.json({ id: slow })}, null, null, now() - interval '1 minute'),
-        (${ready}, ${orgId}, 'entitlements.changed', 2, ${owner.json({ id: ready })}, ${lease}, now() - interval '1 minute', now())`
+        (${slow}, ${orgId}, 'entitlements.changed', 1, ${owner.json({ id: slow })}, null, null,
+          now() - interval '3 minutes', now() - interval '2 minutes'),
+        (${ready}, ${orgId}, 'entitlements.changed', 2, ${owner.json({ id: ready })}, ${lease}, now() - interval '1 minute',
+          now() - interval '2 minutes', now() - interval '1 minute')`
     const delivered: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (_url, init?: RequestInit) => {
       const { id } = JSON.parse(String(init?.body)) as { id: string }

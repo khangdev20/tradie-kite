@@ -7,6 +7,11 @@ import { PaymentService, requireStripeAccount } from '../../services/payment.ser
 import { AppError } from '../../utils/errors'
 import { requireTenant } from '../../utils/tenant'
 import { InternalOrgService } from '../../services/internal-org.service'
+import { and, eq } from 'drizzle-orm'
+import { db } from '../../config/db'
+import { invoices } from '../../db/schema/invoices'
+import { issueDocumentLink } from '../../services/customer-link.service'
+import { closeInvoiceCheckout, publicInvoiceOrigin } from '../../services/invoice-checkout.service'
 
 const invoiceBody = z.object({ invoiceId: z.string().uuid() })
 const confirmBody = invoiceBody.extend({ paymentIntentId: z.string().startsWith('pi_').max(255) })
@@ -26,6 +31,29 @@ async function requireTapToPay(orgId: string) {
 export async function paymentRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', requireAuth)
   fastify.addHook('preHandler', requireOnboarded)
+
+  fastify.post('/invoice-link', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const { invoiceId } = parseBody(invoiceBody, request.body)
+    const { orgId } = requireTenant(request)
+    const origin = publicInvoiceOrigin()
+    const { token, expiresAt } = await db.transaction(async tx => {
+      const [invoice] = await tx.select({ status: invoices.status }).from(invoices)
+        .where(and(eq(invoices.orgId, orgId), eq(invoices.id, invoiceId))).for('share')
+      if (!invoice) throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
+      if (!['SENT', 'OVERDUE', 'PAID'].includes(invoice.status)) {
+        throw new AppError('Only issued invoices and receipts can be shared.', 409, 'INVOICE_NOT_ISSUED')
+      }
+      return issueDocumentLink(tx, orgId, invoiceId, 'pay')
+    })
+    return { success: true, data: { url: `${origin}/invoice#${token}`, expiresAt } }
+  })
+
+  fastify.post('/close-checkout', async (request) => {
+    const { invoiceId } = parseBody(invoiceBody, request.body)
+    await closeInvoiceCheckout(requireTenant(request).orgId, invoiceId)
+    return { success: true }
+  })
 
   fastify.post('/connection-token', async (request) => {
     const { orgId } = requireTenant(request)
