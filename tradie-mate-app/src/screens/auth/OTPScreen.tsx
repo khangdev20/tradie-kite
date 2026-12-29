@@ -11,6 +11,7 @@ import {
 } from '@tradiemate/ui-native'
 import { useAuthStore } from '../../store/auth.store'
 import { ApiError } from '../../services/apiService'
+import { continueOnboarding } from './authForm'
 import { AuthMessage } from './AuthMessage'
 
 const resendCooldown = 30
@@ -48,7 +49,7 @@ export const OTPScreen = ({ route, navigation }: any) => {
     setError('')
     try {
       const result = await verifyOtp(phone, value)
-      if (attach || result.is_new_user) navigation.navigate('TradeType')
+      continueOnboarding(navigation, result.is_new_user)
     } catch (err) {
       if (err instanceof ApiError && err.code === 'OTP_INVALID') {
         const exhausted = err.status === 429
@@ -103,7 +104,8 @@ export const OTPScreen = ({ route, navigation }: any) => {
       padded={false}
       header={
         <NavHeader
-          title=""
+          title={t('auth.otpHeading')}
+          leadingLabel={t('auth.back')}
           divider={false}
           onLeadingPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Login'))}
         />
@@ -112,9 +114,6 @@ export const OTPScreen = ({ route, navigation }: any) => {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
-            <AppText variant="title" accessibilityRole="header">
-              {t('auth.otpHeading')}
-            </AppText>
             <AppText tone="muted">
               {t(attach ? 'auth.otpAttachDescription' : 'auth.otpDescription', { phone: displayPhone })}
             </AppText>

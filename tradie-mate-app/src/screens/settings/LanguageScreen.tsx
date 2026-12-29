@@ -1,8 +1,7 @@
 import React from 'react'
 import { View } from 'react-native'
-import { useTranslation } from 'react-i18next'
+import { useAppTranslation } from '../../i18n'
 import {
-  ListRow,
   NavHeader,
   Screen,
   SelectableRow,
@@ -20,34 +19,42 @@ const LANGUAGE_OPTIONS: Array<{
 ]
 
 export function LanguageScreen({ navigation }: any) {
-  const { t } = useTranslation('common')
+  const { t } = useAppTranslation()
   const styles = useStyles()
+  const followsSystem = useLanguageStore((state) => state.followsSystem)
   const language = useLanguageStore((state) => state.language)
   const setLanguage = useLanguageStore((state) => state.setLanguage)
   const resetLanguage = useLanguageStore((state) => state.resetLanguage)
 
   return (
     <Screen
+      scroll
       header={
         <NavHeader
           title={t('language.title')}
+          leadingLabel={t('auth.back')}
           onLeadingPress={() => navigation.goBack()}
         />
       }
     >
-      <View style={styles.list}>
+      <View style={styles.list} accessibilityRole="radiogroup">
         {LANGUAGE_OPTIONS.map((option) => (
           <SelectableRow
             key={option.value}
             title={t(option.translationKey)}
-            selected={language === option.value}
+            subtitle={language === option.value ? undefined : t(option.translationKey, { lng: option.value })}
+            accessibilityRole="radio"
+            selected={!followsSystem && language === option.value}
             avatar={false}
             onToggle={() => setLanguage(option.value)}
           />
         ))}
-        <ListRow
+        <SelectableRow
+          accessibilityRole="radio"
+          selected={followsSystem}
+          avatar={false}
           title={t('language.systemDefault')}
-          onPress={resetLanguage}
+          onToggle={resetLanguage}
           divider={false}
         />
       </View>

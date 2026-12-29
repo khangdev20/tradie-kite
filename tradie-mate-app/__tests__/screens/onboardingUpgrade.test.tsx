@@ -1,6 +1,7 @@
 import React from 'react'
+import { Alert, Modal } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
-import { Screen, ThemeProvider } from '@tradiemate/ui-native'
+import { Screen, TextField, ThemeProvider } from '@tradiemate/ui-native'
 import { TradeTypeScreen } from '../../src/screens/auth/TradeTypeScreen'
 import { ABNScreen } from '../../src/screens/auth/ABNScreen'
 import { DocumentUploadScreen } from '../../src/screens/onboarding/DocumentUploadScreen'
@@ -11,6 +12,16 @@ const mockLogout = jest.fn()
 const mockSetUserProfile = jest.fn()
 const mockUploadOnboardingDocument = jest.fn()
 const mockFetchOnboardingStatus = jest.fn()
+const mockTakePhoto = jest.fn()
+
+jest.mock('react-native-vision-camera', () => ({
+  Camera: ({ ref }: { ref: React.Ref<unknown> }) => {
+    require('react').useImperativeHandle(ref, () => ({ takePhoto: mockTakePhoto }))
+    return null
+  },
+  useCameraDevice: () => ({ id: 'back' }),
+  useCameraPermission: () => ({ hasPermission: true }),
+}))
 
 let mockAuthState: any = {
   firstName: 'Dave',
@@ -150,6 +161,21 @@ describe('ADR-0069 Onboarding & Auth upgrade (Batch 2)', () => {
   })
 
   describe('ABNScreen (Step 2 of 3)', () => {
+    it('shows the missing surname after blur and clears it when corrected', async () => {
+      const r = await render(
+        <ThemeProvider scheme="light">
+          <ABNScreen route={{ params: { tradeType: 'PLUMBER' } }} navigation={{}} />
+        </ThemeProvider>,
+      )
+      const surname = () => r.root.findAllByType(TextField).find(field => field.props.label === 'Last Name')!
+      expect(surname().props.error).toBeUndefined()
+      expect(surname().props.submitBehavior).toBe('submit')
+      await act(async () => { surname().props.onBlur() })
+      expect(surname().props.error).toBe('Enter your last name.')
+      await act(async () => { surname().props.onChangeText('Nguyen') })
+      expect(surname().props.error).toBeUndefined()
+    })
+
     it.each(['light', 'dark'] as const)(
       'renders Step 2 of 3, grouped sections, and accepts Terms of Service modal (%s)',
       async (scheme) => {
@@ -217,6 +243,56 @@ describe('ADR-0069 Onboarding & Auth upgrade (Batch 2)', () => {
         expect(hasExactText(r, 'MISSING')).toBe(false)
       },
     )
+
+    it('lets the tradie replace rejected credentials without resubmitting documents under review', async () => {
+      mockAuthState = {
+        ...mockAuthState,
+        uploadedDocuments: [
+          { doc_type: 'TRADE_LICENCE', status: 'UNDER_REVIEW' },
+          { doc_type: 'PUBLIC_LIABILITY_INSURANCE', status: 'REJECTED', rejection_reason: 'Include your policy dates.' },
+        ],
+        requiredDocuments: ['TRADE_LICENCE', 'PUBLIC_LIABILITY_INSURANCE'],
+      }
+      const r = await render(<ThemeProvider scheme="light"><DocumentUploadScreen /></ThemeProvider>)
+      expect(hasText(r, 'Under review')).toBe(true)
+      expect(hasText(r, 'Needs attention')).toBe(true)
+      expect(hasText(r, 'Include your policy dates.')).toBe(true)
+      expect(hasText(r, 'Choose file')).toBe(true)
+      expect(hasText(r, 'Check Status')).toBe(false)
+      expect(hasText(r, '1 of 2 uploaded')).toBe(true)
+    })
+
+    it('keeps the camera active until capture finishes and uploads only once on rapid taps', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+      let finish!: (value: { path: string }) => void
+      mockTakePhoto.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+      try {
+        const r = await render(<ThemeProvider scheme="light"><DocumentUploadScreen /></ThemeProvider>)
+        await act(async () => { await r.root.findByProps({ accessibilityLabel: 'Scan Trade Licence' }).props.onPress() })
+        const capture = r.root.findByProps({ accessibilityLabel: 'Capture document' }).props.onPress
+        let pending!: Promise<void>
+        await act(async () => { pending = capture(); await capture() })
+        expect(mockTakePhoto).toHaveBeenCalledTimes(1)
+        expect(r.root.findByType(Modal).props.visible).toBe(true)
+        expect(mockUploadOnboardingDocument).not.toHaveBeenCalled()
+        await act(async () => { finish({ path: 'file:///tmp/credential.jpg' }); await pending })
+        expect(mockUploadOnboardingDocument).toHaveBeenCalledTimes(1)
+        expect(mockUploadOnboardingDocument).toHaveBeenCalledWith('TRADE_LICENCE',
+          expect.objectContaining({ uri: 'file:///tmp/credential.jpg', type: 'image/jpeg' }))
+        expect(r.root.findByType(Modal).props.visible).toBe(false)
+      } finally {
+        alert.mockRestore()
+      }
+    })
+
+    it('offers another status check without discarding the last document state', async () => {
+      mockAuthState = { ...mockAuthState, onboardingStatusFailed: true,
+        uploadedDocuments: [{ doc_type: 'TRADE_LICENCE', status: 'UNDER_REVIEW' }] }
+      const r = await render(<ThemeProvider scheme="light"><DocumentUploadScreen /></ThemeProvider>)
+      expect(hasText(r, 'Under review')).toBe(true)
+      expect(hasText(r, 'Try again')).toBe(true)
+      expect(hasText(r, 'Couldn’t check your application')).toBe(true)
+    })
 
     it('renders Under Review state and Check Status action when all documents are uploaded', async () => {
       mockAuthState = {

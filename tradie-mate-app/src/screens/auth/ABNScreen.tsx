@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   View,
   ScrollView,
+  type TextInput,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Alert,
@@ -22,12 +24,12 @@ import {
   Screen,
   ScreenFooter,
   SectionLabel,
-  TextField,
   makeStyles,
   useReducedMotion,
   useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
+import { FormField, useFormScroll } from '../../components/shared/FormField'
 import { validateABN } from '../../utils/abn'
 import { useAuthStore } from '../../store/auth.store'
 import api, { ApiError } from '../../services/apiService'
@@ -44,7 +46,16 @@ function formatAbn(numbersOnly: string) {
 export function ABNScreen({ route, navigation }: any) {
   const { tradeType } = route.params || { tradeType: 'OTHER' }
   const { submitOnboardingProfile, isLoading, firstName: sessionFirstName } = useAuthStore()
-  const { height: windowHeight } = useWindowDimensions()
+  const { height: windowHeight, width, fontScale } = useWindowDimensions()
+  const stackNames = width / fontScale < 400
+  const form = useFormScroll()
+  const lastNameRef = useRef<TextInput>(null)
+  const emailRef = useRef<TextInput>(null)
+  const phoneRef = useRef<TextInput>(null)
+  const abnRef = useRef<TextInput>(null)
+  const businessRef = useRef<TextInput>(null)
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const markTouched = (field: string) => setTouched((prev) => ({ ...prev, [field]: true }))
   const { colors } = useTheme()
   const styles = useStyles()
   const scrollHeader = useScrollHeader()
@@ -174,6 +185,7 @@ export function ABNScreen({ route, navigation }: any) {
         abn: cleanAbn,
         has_public_liability: hasPublicLiability,
       })
+      navigation.navigate('DocumentUpload')
     } catch (err: any) {
       Alert.alert('Profile Activation Failed', err.message || 'Failed to complete profile registration.')
     }
@@ -194,7 +206,7 @@ export function ABNScreen({ route, navigation }: any) {
         ? 'warning'
         : 'default'
   const abnSuccessHint = isAbnValid && !abnWarning ? 'ABN looks valid.' : undefined
-  const abnFieldHint = abnWarning ?? abnSuccessHint
+  const abnFieldHint = abnWarning ?? abnSuccessHint ?? (cleanAbnLength > 0 ? 'Enter all 11 digits.' : undefined)
 
   // Announce the ABN result politely when it settles, without changing any visible copy.
   const abnResult = abnError ?? abnWarning ?? (isAbnValid ? abnSuccessHint : undefined)
@@ -233,7 +245,8 @@ export function ABNScreen({ route, navigation }: any) {
         scroll
         onScroll={scrollHeader.onScroll}
         scrollEventThrottle={scrollHeader.scrollEventThrottle}
-        contentStyle={styles.scrollContent}
+        scrollRef={form.scroll}
+        contentStyle={width < 360 ? styles.narrow : undefined}
         header={
           <View>
             <NavHeader
@@ -261,13 +274,9 @@ export function ABNScreen({ route, navigation }: any) {
         }
         footer={
           <ScreenFooter divider>
-            {missingRequirements.length > 0 ? (
-              <AppText variant="micro" tone="muted" accessibilityLiveRegion="polite">
-                Still needed: {missingRequirements.join(', ')}
-              </AppText>
-            ) : null}
             <Button
               label="Activate Profile"
+              wrapLabel
               onPress={handleRegister}
               variant="primary"
               size="lg"
@@ -278,160 +287,204 @@ export function ABNScreen({ route, navigation }: any) {
           </ScreenFooter>
         }
       >
-        <AppText variant="bodySm" tone="muted">
-          Enter your business details to verify your ABN and enable invoicing.
-        </AppText>
+        <View ref={form.content} collapsable={false} style={styles.scrollContent}>
+          <AppText variant="bodySm" tone="muted">
+            Enter your business details to verify your ABN and enable invoicing.
+          </AppText>
 
-        {/* Section 1: Personal details */}
-        <View style={styles.section}>
-          <SectionLabel label="Personal details" />
-          <Card tone="surface" padding="md" style={styles.card}>
-            <View style={styles.row}>
-              <View style={styles.rowFieldLeft}>
-                <TextField
-                  label="First Name"
-                  placeholder="e.g. John"
-                  value={firstName}
-                  onChangeText={setFirstName}
-                  autoCapitalize="words"
-                />
+          {/* Section 1: Personal details */}
+          <View style={styles.section}>
+            <SectionLabel label="Personal details" />
+            <Card tone="surface" padding="md" style={styles.card}>
+              <View style={stackNames ? styles.stack : styles.row}>
+                <View style={stackNames ? undefined : styles.flex}>
+                  <FormField
+                    form={form}
+                    label="First Name"
+                    placeholder="John"
+                    value={firstName}
+                    onChangeText={setFirstName}
+                    autoComplete="given-name"
+                    autoCapitalize="words"
+                    onBlur={() => markTouched('firstName')}
+                    error={touched.firstName && !firstName.trim() ? 'Enter your first name.' : undefined}
+                    returnKeyType="next"
+                    onSubmitEditing={() => lastNameRef.current?.focus()}
+                  />
+                </View>
+                <View style={stackNames ? undefined : styles.flex}>
+                  <FormField
+                    form={form}
+                    ref={lastNameRef}
+                    label="Last Name"
+                    placeholder="Smith"
+                    value={lastName}
+                    onChangeText={setLastName}
+                    autoComplete="family-name"
+                    autoCapitalize="words"
+                    onBlur={() => markTouched('lastName')}
+                    error={touched.lastName && !lastName.trim() ? 'Enter your last name.' : undefined}
+                    returnKeyType="next"
+                    onSubmitEditing={() => emailRef.current?.focus()}
+                  />
+                </View>
               </View>
-              <View style={styles.rowFieldRight}>
-                <TextField
-                  label="Last Name"
-                  placeholder="e.g. Smith"
-                  value={lastName}
-                  onChangeText={setLastName}
-                  autoCapitalize="words"
-                />
-              </View>
-            </View>
 
-            <TextField
-              label="Email Address"
-              placeholder="e.g. john@smith.com"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-
-            <TextField
-              label="Mobile Number"
-              placeholder="e.g. +61412345678"
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-              autoCapitalize="none"
-            />
-          </Card>
-        </View>
-
-        {/* Section 2: Business & ABN */}
-        <View style={styles.section}>
-          <SectionLabel label="Business & ABN" />
-          <Card tone="surface" padding="md" style={styles.card}>
-            <TextField
-              label="ABN (Australian Business Number)"
-              placeholder="12 345 678 901"
-              value={abn}
-              onChangeText={handleABNChange}
-              keyboardType="numeric"
-              maxLength={14}
-              status={abnStatus}
-              error={abnError}
-              hint={abnFieldHint}
-            />
-            {isValidatingAbn ? (
-              <AppText variant="micro" tone="muted" accessibilityRole="text">
-                Checking ABN with the business register…
-              </AppText>
-            ) : null}
-
-            <TextField
-              label="Business/Entity Name"
-              placeholder="e.g. John Smith Plumbing"
-              value={businessName}
-              onChangeText={setBusinessName}
-              autoCapitalize="words"
-              editable={!isValidatingAbn}
-            />
-
-            <View style={styles.switchContainer}>
-              <View style={styles.switchBody}>
-                <AppText variant="label" weight="600">
-                  Public Liability Insurance
-                </AppText>
-                <AppText variant="micro" tone="muted">
-                  Do you hold current public liability insurance?
-                </AppText>
-              </View>
-              <Switch
-                value={hasPublicLiability}
-                onValueChange={setHasPublicLiability}
-                trackColor={{ false: colors.track, true: colors.accent }}
-                thumbColor={colors.knob}
+              <FormField
+                form={form}
+                ref={emailRef}
+                label="Email Address"
+                placeholder="john@trade.com.au"
+                value={email}
+                onChangeText={setEmail}
+                autoComplete="email"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                onBlur={() => markTouched('email')}
+                error={touched.email && !email.includes('@') ? 'Enter your email address.' : undefined}
+                returnKeyType="next"
+                onSubmitEditing={() => phoneRef.current?.focus()}
               />
-            </View>
 
-            <View style={styles.infoBox}>
-              <AppText variant="micro" tone="ctaTint">
-                We verify details directly with the Australian Business Register (ABR) to activate client invoicing and payments.
+              <FormField
+                form={form}
+                ref={phoneRef}
+                label="Mobile Number"
+                placeholder="0412 345 678"
+                value={phone}
+                onChangeText={setPhone}
+                autoComplete="tel"
+                keyboardType="phone-pad"
+                onBlur={() => markTouched('phone')}
+                error={touched.phone && !phone.trim() ? 'Enter your mobile number.' : undefined}
+                returnKeyType="next"
+                onSubmitEditing={() => abnRef.current?.focus()}
+              />
+            </Card>
+          </View>
+
+          {/* Section 2: Business & ABN */}
+          <View style={styles.section}>
+            <SectionLabel label="Business & ABN" />
+            <Card tone="surface" padding="md" style={styles.card}>
+              <FormField
+                form={form}
+                ref={abnRef}
+                returnKeyType={isValidatingAbn ? 'done' : 'next'}
+                onSubmitEditing={() => { if (!isValidatingAbn) businessRef.current?.focus() }}
+                onBlur={() => markTouched('abn')}
+                label="ABN (Australian Business Number)"
+                placeholder="12 345 678 901"
+                value={abn}
+                onChangeText={handleABNChange}
+                keyboardType="numeric"
+                maxLength={14}
+                status={abnStatus}
+                error={abnError ?? (touched.abn && cleanAbnLength !== 11 ? 'Enter all 11 digits.' : undefined)}
+                hint={abnFieldHint}
+              />
+              {isValidatingAbn ? (
+                <AppText variant="micro" tone="muted" accessibilityRole="text">
+                  Checking ABN with the business register…
+                </AppText>
+              ) : null}
+
+              <FormField
+                form={form}
+                ref={businessRef}
+                label="Business/Entity Name"
+                placeholder="Smith Plumbing"
+                returnKeyType="done"
+                onBlur={() => markTouched('business')}
+                error={touched.business && !businessName.trim() ? 'Enter your business name.' : undefined}
+                value={businessName}
+                onChangeText={setBusinessName}
+                autoCapitalize="words"
+                editable={!isValidatingAbn}
+              />
+
+              <View style={styles.switchContainer}>
+                <View style={styles.switchBody}>
+                  <AppText variant="label" weight="600">
+                    Public Liability Insurance
+                  </AppText>
+                  <AppText variant="micro" tone="muted">
+                    Do you hold current public liability insurance?
+                  </AppText>
+                </View>
+                <Switch
+                  value={hasPublicLiability}
+                  onValueChange={setHasPublicLiability}
+                  trackColor={{ false: colors.track, true: colors.accent }}
+                  thumbColor={colors.knob}
+                />
+              </View>
+
+              <View style={styles.infoBox}>
+                <AppText variant="micro" tone="ctaTint">
+                  We verify details directly with the Australian Business Register (ABR) to activate client invoicing and payments.
+                </AppText>
+              </View>
+            </Card>
+          </View>
+
+          {/* Section 3: Legal Consents */}
+          <View style={styles.section}>
+            <SectionLabel label="Legal Agreements" />
+            <Card tone="surface" padding="md" style={styles.card}>
+              <AppText variant="caption" tone="muted">
+                Open each document and tap I Accept.
               </AppText>
-            </View>
-          </Card>
-        </View>
 
-        {/* Section 3: Legal Consents */}
-        <View style={styles.section}>
-          <SectionLabel label="Legal Agreements" />
-          <Card tone="surface" padding="md" style={styles.card}>
+              <Pressable
+                style={({ pressed }) => [styles.consentRow, pressed && styles.pressed]}
+                onPress={() => { Keyboard.dismiss(); setActiveModal('terms') }}
+                accessibilityRole="button"
+                accessibilityState={{ checked: termsAccepted }}
+                accessibilityLabel="Terms of Service"
+              >
+                <CheckCircle checked={termsAccepted} />
+                <AppText variant="label" style={styles.consentText}>
+                  I accept the <AppText variant="label" tone="accent" weight="600">Terms of Service</AppText>
+                </AppText>
+                <Icon name="chevronRight" size={16} color={colors.textSubtle} />
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [styles.consentRow, styles.consentDivider, pressed && styles.pressed]}
+                onPress={() => { Keyboard.dismiss(); setActiveModal('privacy') }}
+                accessibilityRole="button"
+                accessibilityState={{ checked: privacyAccepted }}
+                accessibilityLabel="Privacy Policy"
+              >
+                <CheckCircle checked={privacyAccepted} />
+                <AppText variant="label" style={styles.consentText}>
+                  I agree to the <AppText variant="label" tone="accent" weight="600">Privacy Policy</AppText>
+                </AppText>
+                <Icon name="chevronRight" size={16} color={colors.textSubtle} />
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [styles.consentRow, styles.consentDivider, pressed && styles.pressed]}
+                onPress={() => { Keyboard.dismiss(); setActiveModal('disclaimer') }}
+                accessibilityRole="button"
+                accessibilityState={{ checked: disclaimerAccepted }}
+                accessibilityLabel="Identity and License Verification Disclaimer"
+              >
+                <CheckCircle checked={disclaimerAccepted} />
+                <AppText variant="label" style={styles.consentText}>
+                  I consent to the <AppText variant="label" tone="accent" weight="600">Identity & License Verification Disclaimer</AppText>
+                </AppText>
+                <Icon name="chevronRight" size={16} color={colors.textSubtle} />
+              </Pressable>
+            </Card>
+          </View>
+          {missingRequirements.length > 0 ? (
             <AppText variant="caption" tone="muted">
-              Open each document and tap I Accept.
+              Still needed: {missingRequirements.join(', ')}
             </AppText>
-
-            <Pressable
-              style={({ pressed }) => [styles.consentRow, pressed && styles.pressed]}
-              onPress={() => setActiveModal('terms')}
-              accessibilityRole="button"
-              accessibilityState={{ checked: termsAccepted }}
-              accessibilityLabel="Terms of Service"
-            >
-              <CheckCircle checked={termsAccepted} />
-              <AppText variant="label" style={styles.consentText}>
-                I accept the <AppText variant="label" tone="accent" weight="600">Terms of Service</AppText>
-              </AppText>
-              <Icon name="chevronRight" size={16} color={colors.textSubtle} />
-            </Pressable>
-
-            <Pressable
-              style={({ pressed }) => [styles.consentRow, styles.consentDivider, pressed && styles.pressed]}
-              onPress={() => setActiveModal('privacy')}
-              accessibilityRole="button"
-              accessibilityState={{ checked: privacyAccepted }}
-              accessibilityLabel="Privacy Policy"
-            >
-              <CheckCircle checked={privacyAccepted} />
-              <AppText variant="label" style={styles.consentText}>
-                I agree to the <AppText variant="label" tone="accent" weight="600">Privacy Policy</AppText>
-              </AppText>
-              <Icon name="chevronRight" size={16} color={colors.textSubtle} />
-            </Pressable>
-
-            <Pressable
-              style={({ pressed }) => [styles.consentRow, styles.consentDivider, pressed && styles.pressed]}
-              onPress={() => setActiveModal('disclaimer')}
-              accessibilityRole="button"
-              accessibilityState={{ checked: disclaimerAccepted }}
-              accessibilityLabel="Identity and License Verification Disclaimer"
-            >
-              <CheckCircle checked={disclaimerAccepted} />
-              <AppText variant="label" style={styles.consentText}>
-                I consent to the <AppText variant="label" tone="accent" weight="600">Identity & License Verification Disclaimer</AppText>
-              </AppText>
-              <Icon name="chevronRight" size={16} color={colors.textSubtle} />
-            </Pressable>
-          </Card>
+          ) : null}
         </View>
       </Screen>
 
@@ -605,6 +658,8 @@ const useStyles = makeStyles((t) => ({
   },
   stepMeta: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.space.xs,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
@@ -613,11 +668,11 @@ const useStyles = makeStyles((t) => ({
     paddingBottom: t.space.xl,
     gap: t.space.m,
   },
-  section: { gap: t.space.xs },
-  card: { gap: t.space.sm },
-  row: { flexDirection: 'row' },
-  rowFieldLeft: { flex: 1, marginRight: t.space.s },
-  rowFieldRight: { flex: 1, marginLeft: t.space.s },
+  section: { gap: t.space.s },
+  narrow: { paddingHorizontal: t.space.m },
+  card: { gap: t.space.m, padding: t.space.m },
+  row: { flexDirection: 'row', gap: t.space.sm },
+  stack: { gap: t.space.m },
   switchContainer: {
     flexDirection: 'row',
     alignItems: 'center',

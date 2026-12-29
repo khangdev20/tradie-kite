@@ -1,3 +1,4 @@
+import { useAppTranslation } from '../../i18n'
 import React from 'react'
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import Svg, { Circle, Path } from 'react-native-svg'
@@ -13,6 +14,7 @@ interface Props {
 }
 
 function ProgressRing({ ready, total, color, ink }: { ready: number; total: number; color: string; ink: string }) {
+  const { t } = useAppTranslation()
   const styles = useStyles()
   const segment = (2 * Math.PI * 39) / total
   return (
@@ -39,13 +41,14 @@ function ProgressRing({ ready, total, color, ink }: { ready: number; total: numb
         {ready}/{total}
       </AppText>
       <AppText variant="caption" weight="500" style={{ color }}>
-        ready
+        {t('ready.ready')}
       </AppText>
     </View>
   )
 }
 
 export function ProfileReadinessCard({ loading, items, completeData, trade, onPress }: Props) {
+  const { t } = useAppTranslation()
   const styles = useStyles()
   const { colors, themeId, scheme } = useTheme()
   const { width, fontScale } = useWindowDimensions()
@@ -56,9 +59,14 @@ export function ProfileReadinessCard({ loading, items, completeData, trade, onPr
   const next = expired ?? (completeData ? items.find((item) => item.state !== 'positive') : undefined)
   const total = completeData ? items.length : 0
   const ready = items.filter((item) => item.state === 'positive').length
-  const progress = total ? `${ready} of ${total} ready for jobs` : ''
-  const title = next?.name ?? (total ? 'Ready for jobs' : 'Check job readiness')
-  const caption = expired ? 'Expired' : next?.state === 'warning' ? next.status : next ? 'Next step' : 'Job readiness'
+  const progress = total ? t('ready.progress', { ready, total }) : ''
+  const title = next
+    ? t(`ready.${next.key.replace(/^doc-/, '')}`, { defaultValue: next.name })
+    : t(total ? 'ready.all' : 'ready.check')
+  const caption = expired ? t('ready.expired')
+    : next?.warning ? t(`ready.${next.warning.key}`, { count: next.warning.count })
+    : next?.state === 'warning' ? next.status
+    : t(next ? 'ready.step' : 'ready.title')
   const showRing = total > 0 && total <= 12 && fontScale <= 1.15 && width >= 340
   const label = [trade, progress, next ? caption + ', ' + title : total ? '' : title].filter(Boolean).join('. ')
 
@@ -67,7 +75,7 @@ export function ProfileReadinessCard({ loading, items, completeData, trade, onPr
       <View
         testID="readiness-skeleton"
         accessible
-        accessibilityLabel="Checking job readiness"
+        accessibilityLabel={t('ready.checking')}
         accessibilityState={{ busy: true }}
         style={[styles.card, styles.loading]}
       >
@@ -82,7 +90,7 @@ export function ProfileReadinessCard({ loading, items, completeData, trade, onPr
       testID="readiness-card"
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint="Opens the readiness checklist"
+      accessibilityHint={t('ready.open')}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
@@ -109,7 +117,7 @@ export function ProfileReadinessCard({ loading, items, completeData, trade, onPr
         ) : null}
         <View style={[styles.line, styles.link]}>
           <AppText variant="bodySm" weight="600" tone="onAccent" style={styles.caption}>
-            View checklist
+            {t('ready.view')}
           </AppText>
           <Icon name="arrowRight" size={18} color={ink} />
         </View>

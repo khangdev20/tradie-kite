@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { AppText } from '@tradiemate/ui-native'
 import { Button } from '@tradiemate/ui-native'
 import { Icon } from '@tradiemate/ui-native'
-import { IconButton } from '@tradiemate/ui-native'
+import { NavHeader } from '@tradiemate/ui-native'
 import { TextField } from '@tradiemate/ui-native'
 import { ApiError } from '../../services/apiService'
 import { useAuthStore } from '../../store/auth.store'
@@ -85,26 +85,22 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      <NavHeader
+        title={t('auth.forgotStep')}
+        divider={false}
+        leadingLabel={sent ? t('auth.differentEmail') : t('auth.back')}
+        onLeadingPress={() => {
+          if (sent) {
+            setSent(false)
+            setMessage('')
+            setStatus('')
+          } else if (navigation.canGoBack()) navigation.goBack()
+          else backToSignIn()
+        }}
+      />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.top}>
-            <IconButton
-              icon="chevronLeft"
-              appearance="soft"
-              accessibilityLabel={sent ? t('auth.differentEmail') : t('auth.back')}
-              onPress={() => {
-                if (sent) {
-                  setSent(false)
-                  setMessage('')
-                  setStatus('')
-                } else if (navigation.canGoBack()) navigation.goBack()
-                else backToSignIn()
-              }}
-            />
-            <AppText variant="label" tone="muted">{t('auth.forgotStep')}</AppText>
-          </View>
-
           {sent ? (
             <>
               <View style={styles.mail} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -178,8 +174,7 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg },
-  content: { flexGrow: 1, padding: t.space.l, gap: t.space.m },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: t.size.touch },
+  content: { flexGrow: 1, padding: t.space.l, paddingTop: t.space.s, gap: t.space.m },
   header: { gap: t.space.s, marginVertical: t.space.s },
   mail: {
     alignSelf: 'center',

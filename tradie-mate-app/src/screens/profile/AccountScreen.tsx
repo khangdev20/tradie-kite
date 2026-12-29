@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Pressable, RefreshControl, type ScrollView, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useTranslation } from 'react-i18next'
+import { useAppTranslation } from '../../i18n'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import type { ProfileStackParamList } from '../../app/navigation/types'
 import {
@@ -16,7 +16,7 @@ import {
   useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
-import { useAccountControls } from './useAccountControls'
+import { useAccountControls, useSignOut } from './useAccountControls'
 import { ProfileIcon, type ProfileIconName } from './ProfileIcon'
 import { ProfileReadinessCard } from './ProfileReadinessCard'
 import { useSheetFocus } from '../../components/shared/useSheetFocus'
@@ -109,10 +109,10 @@ export function AccountScreen(props: Props) {
 }
 
 function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnType<typeof useSheetFocus> }) {
-  const { t } = useTranslation('common')
+  const { t } = useAppTranslation()
   const styles = useStyles()
-  const { colors, themeId, scheme } = useTheme()
-  const forest = themeId === 'forest' && scheme === 'light'
+  const { colors, scheme } = useTheme()
+  const dark = scheme === 'dark'
   const insets = useSafeAreaInsets()
   const scrollRef = useRef<ScrollView>(null)
   const scrollHeader = useScrollHeader({ compactThreshold: 64 })
@@ -125,11 +125,11 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
   const tradieId = useAuthStore((s) => s.tradieId)
   const firstName = useAuthStore((s) => s.firstName)
   const profileContext = useAuthStore((s) => s.profileContext)
-  const logout = useAuthStore((s) => s.logout)
+  const handleLogout = useSignOut()
   const refreshProfileContext = useAuthStore((s) => s.refreshProfileContext)
 
-  const { queue, syncQueue, clearAccountQueue } = useOfflineQueue()
-  const controls = useAccountControls(tradieId, queue.filter(item => item.tradieId === tradieId).length, () => syncQueue(true))
+  const { queue } = useOfflineQueue()
+  const controls = useAccountControls(tradieId)
   const { subscription } = useEntitlements()
 
   const [onboarding, setOnboarding] = useState<OnboardingStatusPayload | null>(null)
@@ -181,33 +181,6 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
     loadAccountSummary()
   }, [loadAccountSummary])
 
-  const handleLogout = useCallback(() => {
-    if (!tradieId || !queue.some((item) => item.tradieId === tradieId)) {
-      logout()
-      return
-    }
-
-    Alert.alert(t('auth.pendingTitle'), t('auth.pendingSignOut'), [
-      { text: t('auth.cancel'), style: 'cancel' },
-      {
-        text: t('auth.signOutDiscard'),
-        style: 'destructive',
-        onPress: () => {
-          clearAccountQueue(tradieId)
-          logout()
-        },
-      },
-      {
-        text: t('auth.syncFirst'),
-        onPress: async () => {
-          const result = await syncQueue(true)
-          if (result.success && useAuthStore.getState().tradieId === tradieId) await logout()
-          else Alert.alert(t('auth.pendingTitle'), t('auth.syncFailed'))
-        },
-      },
-    ])
-  }, [tradieId, queue, logout, clearAccountQueue, syncQueue, t])
-
   const switchToProfile = async (profileId: string) => {
     sheet.dismiss()
     if (profileId === profileContext?.activeProfile.id || switchPending.current) return
@@ -221,7 +194,7 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
         setUnconfirmed(true)
       }
     } catch (err: any) {
-      Alert.alert('Switch failed', err?.message || 'Unable to switch profile.')
+      Alert.alert(t('profile.switchFailed'), err?.message || t('profile.switchError'))
     } finally {
       switchPending.current = false
       setSwitchingProfile(false)
@@ -230,12 +203,13 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
 
   const accountFirst = profileContext?.account.firstName || onboarding?.tradie?.first_name || firstName || ''
   const accountLast = profileContext?.account.lastName || onboarding?.tradie?.last_name || ''
-  const displayName = [accountFirst, accountLast].filter(Boolean).join(' ') || 'Account'
+  const displayName = [accountFirst, accountLast].filter(Boolean).join(' ') || t('profile.account')
 
-  const tradeLabel = formatTradeLabel(unconfirmed ? undefined : onboarding?.tradie?.trade_type)
+  const trade = unconfirmed ? undefined : onboarding?.tradie?.trade_type
+  const tradeLabel = t(`trades.${trade?.toUpperCase() || 'OTHER'}`, { defaultValue: formatTradeLabel(trade) })
   const hasDanger = readinessItems.some((item) => item.state === 'danger')
   const docsNeedsAttention = readinessItems.some((item) => item.state !== 'positive')
-  const businessName = profileContext?.activeProfile.orgName || onboarding?.tradie?.business_name || 'Your business'
+  const businessName = profileContext?.activeProfile.orgName || onboarding?.tradie?.business_name || t('profile.business')
   const profiles = profileContext?.profiles ?? []
   const hasMultipleProfiles = profiles.length > 1
 
@@ -249,7 +223,7 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
       ? undefined
       : onApp === undefined
       ? String(customerCount)
-      : `${onApp} of ${customerCount} on app`
+      : t('profile.onApp', { onApp, total: customerCount })
   const contact = accountContactSample
   const contactSubtitle = contact ? [contact.phone, contact.email].filter(Boolean).join('\n') : undefined
   const businessSubtitle = [businessName, accountAbnSample ? `ABN ${accountAbnSample}` : null]
@@ -263,7 +237,7 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
         .join(' ')
     : null
-  const syncSubtitle = queue.length > 0 ? `${queue.length} waiting to upload` : 'All changes synced'
+  const syncSubtitle = queue.length > 0 ? t('profile.queued', { count: queue.length }) : t('profile.synced')
 
   const showBack = route?.name === 'Account'
   const business = (
@@ -280,7 +254,7 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
       {hasMultipleProfiles && (
         <View style={styles.switchLabel}>
           <AppText variant="bodySm" weight="600" tone="accent">
-            {switchingProfile ? 'Switching…' : 'Switch'}
+            {switchingProfile ? t('profile.switching') : t('profile.switch')}
           </AppText>
           <ProfileIcon name="swap" color={colors.accentText} size={20} />
         </View>
@@ -298,7 +272,9 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
       header={
         showBack ? (
           <NavHeader
-            title="Account"
+            title={t('profile.account')}
+            leadingLabel={t('auth.back')}
+            titlePressLabel={t('profile.top', { title: t('profile.account') })}
             divider="onScroll"
             scrolled={scrollHeader.scrolled}
             onLeadingPress={navigation.goBack}
@@ -313,6 +289,7 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
             <CompactHeaderBar
               testID="account-compact-header"
               title={displayName}
+              titlePressLabel={t('profile.top', { title: displayName })}
               visible={scrollHeader.compact}
               onTitlePress={() => scrollHeader.scrollToTop(scrollRef.current)}
             />
@@ -329,7 +306,7 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
           </AppText>
         </View>
         <View style={styles.person}>
-          <AppText variant="title" style={styles.name} accessibilityRole="header">
+          <AppText variant="title" style={showBack && styles.name} accessibilityRole="header">
             {displayName}
           </AppText>
           <AppText variant="bodySm" tone="muted">
@@ -339,14 +316,14 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
         {planLabel && !unconfirmed && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${planLabel} plan`}
-            accessibilityHint="Opens plan and billing"
+            accessibilityLabel={t('profile.plan', { name: planLabel })}
+            accessibilityHint={t('profile.billingHint')}
             onPress={() => navigation.navigate('BillingPlan')}
             style={({ pressed }) => [styles.plan, pressed && styles.pressed]}
           >
             <View style={styles.planPill}>
               <AppText variant="caption" weight="600" tone="ctaTint" style={styles.shrink}>
-                {planLabel} plan
+                {t('profile.plan', { name: planLabel })}
               </AppText>
               <Icon name="chevronRight" size={16} color={colors.ctaTintText} />
             </View>
@@ -356,8 +333,8 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
       {unconfirmed ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Retry business confirmation"
-          accessibilityHint="Couldn’t confirm your business. Checks the current business again."
+          accessibilityLabel={t('profile.retry')}
+          accessibilityHint={t('profile.retryHint')}
           style={styles.business}
           onPress={async () => {
             await refreshProfileContext('changed')
@@ -365,14 +342,14 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
           }}
         >
           <AppText variant="bodyStrong" tone="warning" style={styles.flex}>
-            Couldn’t confirm your business. Tap to retry.
+            {t('profile.retryText')}
           </AppText>
         </Pressable>
       ) : hasMultipleProfiles ? (
         <Pressable
           ref={sheet.trigger}
           accessibilityRole="button"
-          accessibilityLabel="Switch business profile"
+          accessibilityLabel={t('profile.choose')}
           accessibilityValue={{ text: businessSubtitle }}
           accessibilityState={{ busy: switchingProfile, disabled: switchingProfile }}
           disabled={switchingProfile}
@@ -402,7 +379,7 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
             <Pressable
               key={tile.route}
               accessibilityRole="button"
-              accessibilityLabel={attention ? 'Documents, needs attention' : tile.route}
+              accessibilityLabel={attention ? t('profile.attention') : t(`profile.${tile.route}`)}
               onPress={() => navigation.navigate(tile.route)}
               style={({ pressed }) => [
                 styles.tile,
@@ -412,11 +389,11 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
               ]}
             >
               <View
-                style={[styles.tileIcon, { backgroundColor: forest ? tile.bg : colors.fill }]}
+                style={[styles.tileIcon, { backgroundColor: dark ? tile.ink : tile.bg }]}
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
               >
-                <ProfileIcon name={tile.icon} size={24} color={forest ? tile.ink : colors.accentText} />
+                <ProfileIcon name={tile.icon} size={24} color={dark ? tile.bg : tile.ink} />
                 {attention && (
                   <View style={styles.tileBadge}>
                     <StatusDot tone={hasDanger ? 'danger' : 'warning'} />
@@ -424,7 +401,7 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
                 )}
               </View>
               <AppText variant="caption" align="center" weight="600" style={styles.shrink}>
-                {tile.route}
+                {t(`profile.${tile.route}`)}
               </AppText>
             </Pressable>
           )
@@ -434,32 +411,32 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
       {/* Grouped Sections */}
       <View style={styles.section}>
         <AppText variant="subtitle" weight="600" accessibilityRole="header">
-          Business & clients
+          {t('profile.clients')}
         </AppText>
         <View style={styles.groupCard}>
           <ProfileRow
             icon="customers"
-            title="Customers"
+            title={t('profile.customers')}
             subtitle={unconfirmed ? undefined : customersSubtitle}
             onPress={() => navigation.navigate('Customers')}
           />
-          {contactSubtitle ? <ProfileRow icon="phone" title="Contact" subtitle={contactSubtitle} /> : null}
+          {contactSubtitle ? <ProfileRow icon="phone" title={t('profile.contact')} subtitle={contactSubtitle} /> : null}
           <ProfileRow
             icon="star"
-            title="Reviews"
-            accessibilityHint="Customer ratings & replies"
+            title={t('profile.reviews')}
+            accessibilityHint={t('profile.reviewsHint')}
             onPress={() => navigation.navigate('Reviews')}
           />
           <ProfileRow
             icon="public"
-            title="Public profile"
-            subtitle="Find a Tradie"
+            title={t('profile.public')}
+            subtitle={t('profile.find')}
             onPress={() => navigation.navigate('PublicProfile')}
           />
           <ProfileRow
             icon="website"
-            title="Your website"
-            accessibilityHint="Free profile & custom web address"
+            title={t('profile.site')}
+            accessibilityHint={t('profile.siteHint')}
             divider={false}
             onPress={() => navigation.navigate('Website')}
           />
@@ -468,24 +445,24 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
 
       <View style={styles.section}>
         <AppText variant="subtitle" weight="600" accessibilityRole="header">
-          Money & billing
+          {t('profile.money')}
         </AppText>
         <View style={styles.groupCard}>
           <ProfileRow
             icon="bank"
-            title="Get paid"
-            accessibilityHint="Bank account & payouts"
+            title={t('profile.getPaid')}
+            accessibilityHint={t('profile.bank')}
             onPress={() => navigation.navigate('PayoutSetup')}
           />
           <ProfileRow
             icon="card"
-            title="Plan & billing"
+            title={t('profile.billing')}
             subtitle={unconfirmed ? undefined : planLabel ?? undefined}
             onPress={() => navigation.navigate('BillingPlan')}
           />
           <ProfileRow
             icon="sync"
-            title="Integrations"
+            title={t('profile.integrations')}
             subtitle="Xero"
             divider={false}
             onPress={() => navigation.navigate('Integrations')}
@@ -495,30 +472,30 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
 
       <View style={styles.section}>
         <AppText variant="subtitle" weight="600" accessibilityRole="header">
-          Tools & app
+          {t('profile.tools')}
         </AppText>
         <View style={styles.groupCard}>
           <ProfileRow
             icon="mapPin"
-            title="Nearby supplies"
-            accessibilityHint="Find local trade suppliers"
+            title={t('profile.nearby')}
+            accessibilityHint={t('profile.suppliers')}
             onPress={() => navigation.navigate('Supplies')}
           />
           <ProfileRow
             icon="user"
-            title="Team"
-            accessibilityHint="Manage team members"
+            title={t('profile.team')}
+            accessibilityHint={t('profile.members')}
             onPress={() => navigation.navigate('Team')}
           />
           <ProfileRow
             icon="info"
-            title="Language"
-            accessibilityHint="App language"
+            title={t('profile.language')}
+            accessibilityHint={t('profile.langHint')}
             onPress={() => navigation.navigate('Language')}
           />
           <ProfileRow
             icon="sync"
-            title="Offline & sync"
+            title={t('profile.sync')}
             subtitle={syncSubtitle}
             trailing={queue.length > 0 ? <StatusDot tone="warning" /> : undefined}
             divider={false}
@@ -528,41 +505,42 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
       </View>
 
       <View style={styles.section}>
-        <AppText variant="subtitle" weight="600" accessibilityRole="header">Security</AppText>
+        <AppText variant="subtitle" weight="600" accessibilityRole="header">{t('profile.security')}</AppText>
         <View style={styles.groupCard}>
-          <ProfileRow icon="logOut" title="Sign out everywhere"
+          <ProfileRow icon="logOut" title={t('profile.everywhere')}
             onPress={() => controls.confirm('logout-all', displayName)} />
-          <ProfileRow icon="settings" title="Delete account" divider={false}
-            accessibilityHint="Review permanent account deletion before confirming"
+          <ProfileRow icon="settings" title={t('profile.delete')} divider={false}
+            accessibilityHint={t('profile.deleteHint')}
             onPress={() => controls.confirm('delete', displayName)} />
         </View>
-        {controls.busy && <AppText accessibilityLiveRegion="polite">Updating account…</AppText>}
+        {controls.busy && <AppText accessibilityLiveRegion="polite">{t('profile.updating')}</AppText>}
       </View>
 
       {/* Sign out */}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Sign out"
+        accessibilityLabel={t('profile.signOut')}
         disabled={controls.busy}
         onPress={handleLogout}
         style={({ pressed }) => [styles.signOutBtn, pressed && styles.pressed]}
       >
         <Icon name="logOut" size={18} color={colors.dangerText} />
         <AppText variant="bodyStrong" tone="danger">
-          Sign out
+          {t('profile.signOut')}
         </AppText>
       </Pressable>
 
       <ActionSheet
         visible={sheet.visible}
         scrollOptions
-        title="Switch business profile"
-        subtitle="Choose which organisation to work under"
+        title={t('profile.choose')}
+        subtitle={t('profile.chooseHelp')}
         options={profiles.map((p) => {
+          const role = t(`profile.${p.role}`, { defaultValue: p.role })
           const isActive = p.id === profileContext?.activeProfile.id
           return {
             label: p.orgName,
-            description: isActive ? `${p.role} · Current` : p.role,
+            description: isActive ? `${role} · ${t('profile.current')}` : role,
             icon: isActive ? 'checkCircle' : 'briefcase',
             onPress: () => switchToProfile(p.id),
           }
@@ -632,7 +610,6 @@ const useStyles = makeStyles((t) => {
       flexWrap: 'wrap',
       rowGap: t.space.m,
       marginTop: t.space.s,
-      paddingVertical: t.space.s,
     },
     tile: { width: '25%', alignItems: 'center', gap: t.space.s, minHeight: 48 },
     half: { width: '50%' },
@@ -646,7 +623,7 @@ const useStyles = makeStyles((t) => {
       borderRadius: 9,
       backgroundColor,
     },
-    section: { gap: t.space.sm, marginTop: t.space.s },
+    section: { gap: t.space.m, marginTop: t.space.s },
     groupCard: { borderRadius: t.radius.card, backgroundColor: t.colors.surface },
     row: {
       flexDirection: 'row',

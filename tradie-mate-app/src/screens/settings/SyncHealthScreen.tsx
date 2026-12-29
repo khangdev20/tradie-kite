@@ -1,10 +1,9 @@
+import { useAppTranslation } from '../../i18n'
 import React from 'react'
 import { View, Alert } from 'react-native'
 import {
   AppText,
   Button,
-  Card,
-  EmptyState,
   Icon,
   ListGroup,
   ListRow,
@@ -21,32 +20,47 @@ import { useNetworkState } from '../../hooks/useNetworkState'
 import { formatQueueAction } from '../../utils/queueLabels'
 
 export function SyncHealthScreen({ navigation }: any) {
-  const { queue, syncQueue, clearQueue } = useOfflineQueue()
+  const { queue, syncQueue, clearQueue, syncing } = useOfflineQueue()
   const { isConnected, status: networkStatus } = useNetworkState()
   const { colors } = useTheme()
+  const { t, language } = useAppTranslation()
   const styles = useStyles()
-  const isSyncing = networkStatus === 'syncing'
+  const [sending, setSending] = React.useState(false)
+  const isSyncing = sending || syncing || networkStatus === 'syncing'
+  const connection = isConnected == null ? t('sync.check') : isConnected ? t('settings.connected') : t('read.offline')
+  const pending = queue.length === 0
+    ? t('sync.empty')
+    : t('sync.pending', { count: queue.length })
 
   const handleSyncNow = async () => {
+    if (isSyncing || !queue.length) return
     if (!isConnected) {
-      Alert.alert('Offline', 'Connect to the internet to sync queued changes.')
+      Alert.alert(t('today.offline'), t('sync.connect'))
       return
     }
-    const result = await syncQueue(true)
-    if (result.success) {
-      Alert.alert('Sync complete', `${result.syncedCount} change(s) uploaded.`)
-    } else {
-      Alert.alert('Sync failed', 'Some changes could not be uploaded. Try again shortly.')
+    setSending(true)
+    try {
+      const result = await syncQueue(true)
+      if (!result.success) {
+        Alert.alert(t('sync.failed'), t('sync.failure'))
+      } else if (result.syncedCount) {
+        const count = result.syncedCount
+        Alert.alert(t('sync.done'), t('sync.sent', { count }))
+      } else {
+        Alert.alert(t('sync.none'), t('sync.noChanges'))
+      }
+    } finally {
+      setSending(false)
     }
   }
 
   const handleClear = () => {
     Alert.alert(
-      'Discard unsent changes?',
-      `This permanently removes ${queue.length} unsent change${queue.length === 1 ? '' : 's'} from this phone. Only do this if you are sure they are duplicates.`,
+      t('sync.discardTitle'),
+      t('sync.discardMessage', { count: queue.length }),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Discard', style: 'destructive', onPress: clearQueue },
+        { text: t('auth.cancel'), style: 'cancel' },
+        { text: t('sync.discard'), style: 'destructive', onPress: clearQueue },
       ],
     )
   }
@@ -62,67 +76,55 @@ export function SyncHealthScreen({ navigation }: any) {
       contentStyle={styles.content}
       header={
         <NavHeader
-          title="Offline & sync"
+          title={t('profile.sync')}
+          leadingLabel={t('auth.back')}
           divider="onScroll"
           scrolled={scrollHeader.scrolled}
           onLeadingPress={() => navigation.goBack()}
         />
       }
     >
-      <Card tone="fill" padding="lg" style={styles.statusCard}>
-        <View style={styles.statusIconWrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View accessible accessibilityLiveRegion="polite" style={styles.status}>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Icon
-            name={isConnected ? 'sync' : 'wifiOff'}
-            size={24}
-            color={isConnected ? colors.accentText : colors.warnText}
+            name={isConnected === false ? 'wifiOff' : 'sync'}
+            size={22}
+            color={isConnected === false ? colors.warnText : colors.accentText}
           />
         </View>
-        <AppText variant="subtitle" style={styles.statusTitle}>
-          {isSyncing ? 'Uploading changes…' : isConnected ? 'Connected' : "You're offline"}
-        </AppText>
-        <AppText variant="bodySm" tone="muted" align="center">
-          {queue.length === 0
-            ? 'Everything on this phone is backed up.'
-            : `${queue.length} change${queue.length === 1 ? '' : 's'} saved on this phone — will upload automatically when you’re back in range.`}
-        </AppText>
-      </Card>
+        <View style={styles.summary}>
+          <AppText variant="subtitle">{pending}</AppText>
+          <AppText variant="bodySm" tone="muted">
+            {isSyncing ? `${connection} · ${t('sync.uploading')}` : connection}
+          </AppText>
+        </View>
+      </View>
 
-      {queue.length === 0 ? (
-        <EmptyState
-          icon="sync"
-          title="All caught up"
-          message="No unsent changes waiting on this phone."
-        />
-      ) : (
+      {queue.length > 0 ? (
         <View style={styles.queueSection}>
-          <SectionLabel label="Waiting to upload" />
+          <SectionLabel label={t('queue.saved')} />
           <ListGroup>
             {queue.map((item, index) => {
-              const info = formatQueueAction(item.action)
+              const info = formatQueueAction(item.action, t)
               return (
                 <ListRow
                   key={item.id}
                   leading={<StatusDot tone="warning" />}
                   title={info.title}
-                  subtitle={`${info.subtitle} · ${new Date(item.timestamp).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}`}
+                  subtitle={item.retryCount ? t('queue.retry') : new Date(item.timestamp).toLocaleString(language, {
+                    day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+                  })}
                   divider={index < queue.length - 1}
                 />
               )
             })}
           </ListGroup>
+          <View style={styles.actions}>
+            <Button label={isSyncing ? t('today.syncing') : t('auth.syncFirst')} onPress={handleSyncNow} disabled={isSyncing} />
+            <Button label={t('sync.discardAll')} variant="text" onPress={handleClear} wrapLabel disabled={isSyncing} />
+          </View>
         </View>
-      )}
-
-      <View style={styles.actions}>
-        <Button
-          label={isSyncing ? 'Syncing…' : 'Sync now'}
-          onPress={handleSyncNow}
-          disabled={queue.length === 0 || isSyncing}
-        />
-        {queue.length > 0 && (
-          <Button label="Discard unsent changes" variant="text" onPress={handleClear} />
-        )}
-      </View>
+      ) : null}
     </Screen>
   )
 }
@@ -132,22 +134,15 @@ const useStyles = makeStyles((t) => ({
     padding: t.space.l,
     gap: t.space.m,
   },
-  statusCard: {
+  status: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: t.space.xs,
+    gap: t.space.sm,
+    paddingVertical: t.space.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
   },
-  statusIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: t.colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: t.space.xs,
-  },
-  statusTitle: {
-    marginTop: t.space.xxs,
-  },
+  summary: { flex: 1, gap: t.space.xs },
   queueSection: {
     gap: t.space.xs,
   },

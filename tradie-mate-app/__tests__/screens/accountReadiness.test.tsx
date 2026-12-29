@@ -27,6 +27,9 @@ jest.mock('../../src/store/auth.store', () => {
   return { useAuthStore: hook }
 })
 jest.mock('../../src/hooks/useOfflineQueue', () => ({
+  useOfflineQueueStore: {
+    getState: () => ({ queue: mockQueue, syncQueue: mockSyncQueue, clearAccountQueue: mockClearAccountQueue }),
+  },
   useOfflineQueue: () => ({
     queue: mockQueue,
     syncQueue: mockSyncQueue,
@@ -260,6 +263,29 @@ describe('AccountScreen (ADR-0051 Slice 5)', () => {
     alertSpy.mockRestore()
   })
 
+  it('checks all businesses again after syncing and ignores stale discard confirmations', async () => {
+    mockQueue = [{ id: 'q1', tradieId: 't1', profileId: 'personal' }]
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    try {
+      const r = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />)
+      pressable(r, 'Sign out').props.onPress()
+      const buttons = alert.mock.calls[0][2]!
+      mockSyncQueue.mockImplementationOnce(async () => {
+        mockQueue = [{ id: 'q2', tradieId: 't1', profileId: 'team' }]
+        return { success: true }
+      })
+      await act(async () => { await buttons[2].onPress?.() })
+      expect(mockLogout).not.toHaveBeenCalled()
+      expect(alert.mock.calls[1][1]).toContain('business')
+      mockAuthState.tradieId = 't2'
+      buttons[1].onPress?.()
+      expect(mockClearAccountQueue).not.toHaveBeenCalled()
+      expect(mockLogout).not.toHaveBeenCalled()
+    } finally {
+      alert.mockRestore()
+    }
+  })
+
   it('shows readiness skeleton while loading, then renders Readiness Progress Card and plan shortcut', async () => {
     mockApi.get.mockReturnValue(new Promise(() => {}))
     const loadingView = await render(
@@ -267,6 +293,17 @@ describe('AccountScreen (ADR-0051 Slice 5)', () => {
     )
     expect(loadingView.root.findByProps({ testID: 'readiness-skeleton' })).toBeTruthy()
     expect(hasText(loadingView, 'Ready for jobs')).toBe(false)
+  })
+
+  it('switches the mounted profile and readiness summary without replacing business names', async () => {
+    const r = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />)
+    try {
+      await act(async () => { await i18n.changeLanguage('zh-Hans') })
+      for (const text of ['设置', '证件', '公众责任险', '查看清单', 'Mia Plumbing']) expect(hasText(r, text)).toBe(true)
+      expect(r.root.findByProps({ testID: 'readiness-card' }).props.accessibilityLabel).toContain('已完成 2 / 3 项')
+    } finally {
+      await act(async () => { await i18n.changeLanguage('en-AU') })
+    }
   })
 
   it('renders Readiness Progress Card, plan pill shortcut, and opens ActionSheet for multi-org switching', async () => {

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useAppTranslation } from '../../i18n'
 import { Alert } from 'react-native'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { useOfflineQueueStore } from '../../hooks/useOfflineQueue'
@@ -7,26 +8,68 @@ import { useAuthStore } from '../../store/auth.store'
 
 type Action = 'delete' | 'logout-all'
 
-export function useAccountControls(accountId: string | null, pendingCount: number, sync: () => Promise<{ success: boolean }>) {
+function pendingForAccount(accountId: string) {
+  return useOfflineQueueStore.getState().queue.filter(item => item.tradieId === accountId).length
+}
+
+// A successful sync only covers the selected business. Always check the live
+// account queue again before allowing an account-wide action.
+async function syncBeforeSignOut(accountId: string) {
+  if (useAuthStore.getState().tradieId !== accountId) return false
+  const result = await useOfflineQueueStore.getState().syncQueue(true).catch(() => ({ success: false }))
+  return result.success && !pendingForAccount(accountId)
+}
+
+export function useSignOut() {
+  const { t } = useAppTranslation()
+  return () => {
+    const { tradieId, logout } = useAuthStore.getState()
+    if (!tradieId || !pendingForAccount(tradieId)) return logout()
+    Alert.alert(t('auth.pendingTitle'), t('auth.pendingSignOut'), [
+      { text: t('auth.cancel'), style: 'cancel' },
+      {
+        text: t('auth.signOutDiscard'),
+        style: 'destructive',
+        onPress: () => {
+          if (useAuthStore.getState().tradieId !== tradieId) return
+          useOfflineQueueStore.getState().clearAccountQueue(tradieId)
+          return logout()
+        },
+      },
+      {
+        text: t('auth.syncFirst'),
+        onPress: async () => {
+          const synced = await syncBeforeSignOut(tradieId)
+          if (useAuthStore.getState().tradieId !== tradieId) return
+          if (synced) await logout()
+          else Alert.alert(t('auth.pendingTitle'), t('auth.syncFailed'))
+        },
+      },
+    ])
+  }
+}
+
+export function useAccountControls(accountId: string | null) {
+  const { t } = useAppTranslation()
   const { isConnected } = useNetworkState()
   const [busy, setBusy] = useState(false)
   const running = useRef(false)
-  const cancel = { text: 'Cancel', style: 'cancel' as const }
+  const cancel = { text: t('auth.cancel'), style: 'cancel' as const }
 
   function ready() {
     if (running.current || !accountId || useAuthStore.getState().tradieId !== accountId) return false
     if (!isConnected) {
-      Alert.alert('Connection required', 'Reconnect and try again. No request has been queued.')
+      Alert.alert(t('security.offline'), t('security.connect'))
       return false
     }
-    const pending = useOfflineQueueStore?.getState().queue.filter(item => item.tradieId === accountId).length ?? pendingCount
+    const pending = pendingForAccount(accountId)
     if (!pending) return true
-    Alert.alert('Sync before continuing', `You have ${pending} unsynced change(s) on this device. Sync, then try again.`, [
+    Alert.alert(t('security.sync'), t('security.pending', { count: pending }), [
       cancel,
-      { text: 'Sync now', onPress: async () => {
+      { text: t('auth.syncFirst'), onPress: async () => {
         if (useAuthStore.getState().tradieId !== accountId) return
-        const result = await sync().catch(() => ({ success: false }))
-        if (!result.success) Alert.alert('Sync failed', 'Keep your changes on this device and try again later.')
+        const synced = await syncBeforeSignOut(accountId)
+        if (!synced && useAuthStore.getState().tradieId === accountId) Alert.alert(t('sync.failed'), t('auth.syncFailed'))
       } },
     ])
     return false
@@ -44,23 +87,23 @@ export function useAccountControls(accountId: string | null, pendingCount: numbe
       if (response.data?.status !== (deleting ? 'cleanup_pending' : 'signed_out')) throw new Error()
       if (useAuthStore.getState().tradieId !== accountId) return
       await useAuthStore.getState().finishAccountControl(accountId)
-      if (deleting) Alert.alert('Account closed', 'You’ve been signed out. Document removal is still in progress.')
+      if (deleting) Alert.alert(t('security.closed'), t('security.removing'))
     } catch (error) {
       if (useAuthStore.getState().tradieId !== accountId) return
       const code = (error as ApiError).code
       if (code === 'STEP_UP_REQUIRED') {
-        Alert.alert('Sign in again', 'Sign out on this device and sign back in to the same account. Return to Security to confirm your choice again.', [
+        Alert.alert(t('security.again'), t('security.verify'), [
           cancel,
-          { text: 'Sign out and sign in', onPress: () => {
+          { text: t('security.login'), onPress: () => {
             if (ready()) return useAuthStore.getState().logout()
           } },
         ])
       } else if (code === 'ORG_HANDOVER_REQUIRED') {
-        Alert.alert('Other members still have access', 'Transfer ownership or close your organisation before deleting your account.')
+        Alert.alert(t('security.members'), t('security.transfer'))
       } else if (code === 'DOCUMENT_REVIEW_REQUIRED') {
-        Alert.alert('Document review needed', 'Contact support about your older documents before trying again.')
+        Alert.alert(t('security.review'), t('security.contact'))
       } else {
-        Alert.alert('Couldn’t confirm the change', 'Check your connection and sign-in status before trying again.')
+        Alert.alert(t('security.failed'), t('security.check'))
       }
     } finally {
       running.current = false
@@ -71,11 +114,11 @@ export function useAccountControls(accountId: string | null, pendingCount: numbe
   function confirm(action: Action, name: string) {
     if (!ready()) return
     const deleting = action === 'delete'
-    Alert.alert(deleting ? 'Permanently delete account?' : 'Sign out everywhere?',
+    Alert.alert(deleting ? t('security.removeConfirm') : t('security.signOutConfirm'),
       deleting
-        ? `${name} will lose access on every device. Your personal details and documents will be removed. Financial records are kept for 7 years. Cancel any paid subscription separately before deleting. Other teams keep their job history. This can’t be undone.`
-        : `Sign ${name} out on all devices, including this one. Personal customer links will stop working. Sign in again to continue.`,
-      [cancel, { text: deleting ? 'Delete account' : 'Sign out everywhere', style: 'destructive', onPress: () => run(action) }],
+        ? t('security.removeMessage', { name })
+        : t('security.signOutMessage', { name }),
+      [cancel, { text: deleting ? t('profile.delete') : t('profile.everywhere'), style: 'destructive', onPress: () => run(action) }],
       { cancelable: true })
   }
   return { busy, confirm }

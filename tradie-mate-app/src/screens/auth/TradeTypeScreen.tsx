@@ -32,7 +32,7 @@ const TRADES: TradeOption[] = [
 export const TradeTypeScreen = ({ navigation }: any) => {
   const styles = useStyles()
   const { width, fontScale } = useWindowDimensions()
-  const singleColumn = width / fontScale < 360
+  const singleColumn = width / fontScale < 390
   const scrollHeader = useScrollHeader()
   const [selectedTrade, setSelectedTrade] = useState<string | null>(null)
   const { logout, isLoading } = useAuthStore()
@@ -69,6 +69,7 @@ export const TradeTypeScreen = ({ navigation }: any) => {
         <ScreenFooter divider>
           <Button
             label="Continue"
+            wrapLabel
             variant="primary"
             size="lg"
             loading={isLoading}
@@ -77,6 +78,7 @@ export const TradeTypeScreen = ({ navigation }: any) => {
           />
           <Button
             label="Sign out"
+            wrapLabel
             variant="text"
             size="sm"
             onPress={logout}
@@ -155,7 +157,7 @@ const useStyles = makeStyles((t) => ({
   content: {
     paddingTop: t.space.m,
     paddingBottom: t.space.xl,
-    gap: t.space.l,
+    gap: t.space.ml,
   },
   heading: {
     gap: t.space.xs,
@@ -168,8 +170,8 @@ const useStyles = makeStyles((t) => ({
   tradeCard: {
     width: '48%',
     flexGrow: 1,
-    minHeight: 92,
-    padding: t.space.m,
+    minHeight: 84,
+    padding: t.space.sm,
     borderRadius: t.radius.card,
     backgroundColor: t.colors.surface,
     borderWidth: 1,
@@ -179,8 +181,8 @@ const useStyles = makeStyles((t) => ({
   },
   tradeCardSelected: {
     backgroundColor: t.colors.ctaTint,
-    borderWidth: 1.5,
-    borderColor: t.colors.accent,
+    borderWidth: 1,
+    borderColor: t.colors.accentText,
   },
   fullWidth: { width: '100%' },
   tradeLabel: { flexShrink: 1 },

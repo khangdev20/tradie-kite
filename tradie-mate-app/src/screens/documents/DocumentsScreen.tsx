@@ -20,6 +20,8 @@ import {
   type StatusTone,
 } from '@tradiemate/ui-native'
 import api from '../../services/apiService'
+import { documentHeaders } from '../../services/documentConsent'
+import { useAuthStore } from '../../store/auth.store'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { ActionSheet } from '../../components/shared/ActionSheet'
 import { HomeIndicatorSpace } from '../../components/shared/HomeIndicatorSpace'
@@ -121,6 +123,7 @@ export function DocumentsScreen({ navigation }: any) {
   const [uploadingType, setUploadingType] = useState<string | null>(null)
   const [choosingDocType, setChoosingDocType] = useState(false)
   const { isConnected } = useNetworkState()
+  const profileId = useAuthStore(state => state.profileContext?.activeProfile.id)
   const offline = isConnected === false
 
   const fetchDocuments = useCallback(async () => {
@@ -172,6 +175,9 @@ export function DocumentsScreen({ navigation }: any) {
           return
         }
 
+        setUploadingType(docType)
+        const headers = await documentHeaders(profileId, docType, mimeType, picked.size)
+        if (!headers) return
         const formData = new FormData()
         formData.append('documentType', docType)
         formData.append('file', {
@@ -180,9 +186,8 @@ export function DocumentsScreen({ navigation }: any) {
           type: mimeType,
         } as any)
 
-        setUploadingType(docType)
         await api.post('/documents/upload', formData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
+          headers: { ...headers, 'Content-Type': 'multipart/form-data' },
         })
         await fetchDocuments()
         AccessibilityInfo.announceForAccessibility(`${DOC_TYPE_LABELS[docType] ?? 'Document'} uploaded.`)
@@ -195,7 +200,7 @@ export function DocumentsScreen({ navigation }: any) {
         setUploadingType(null)
       }
     },
-    [offline, uploadingType, fetchDocuments, reportUploadError],
+    [offline, uploadingType, fetchDocuments, reportUploadError, profileId],
   )
 
   const getDocumentForType = (docType: string) => documents.find((d) => d.docType === docType)

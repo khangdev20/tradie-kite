@@ -1,35 +1,33 @@
-import React, { useState } from 'react'
-import { View } from 'react-native'
+import React from 'react'
+import { useWindowDimensions, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import type { ProfileStackParamList } from '../../app/navigation/types'
 import {
   AppText,
-  Banner,
-  Button,
-  Card,
   Icon,
-  ListGroup,
-  ListRow,
   NavHeader,
   Screen,
-  ScreenFooter,
+  SectionLabel,
+  StatusText,
+  makeStyles,
   useScrollHeader,
+  useTheme,
 } from '@tradiemate/ui-native'
-import { makeStyles, useTheme } from '@tradiemate/ui-native'
+import { RoofFrame } from '../../components/shared/RoofFrame'
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'Website'>
 
 const DOMAIN = 'davesplumbing.com.au'
 const BENEFITS = [
-  { title: 'Your look', detail: 'Pick a style, then edit the words and photos.' },
-  { title: 'Your web address', detail: `Use ${DOMAIN}, not our link.` },
-  { title: 'Bookings and payments as now', detail: 'Customers book and pay you from your site.' },
+  'Choose a layout and add your own photos.',
+  'Connect your own web address.',
+  'Take bookings and payments through your site.',
 ]
 
 export function WebsiteScreen({ navigation }: Props) {
   const styles = useStyles()
   const { colors } = useTheme()
-  const [previewed, setPreviewed] = useState(false)
+  const { width, fontScale } = useWindowDimensions()
   const scrollHeader = useScrollHeader()
 
   return (
@@ -47,115 +45,70 @@ export function WebsiteScreen({ navigation }: Props) {
           onLeadingPress={navigation.goBack}
         />
       }
-      footer={
-        <ScreenFooter divider>
-          {previewed ? (
-            <Banner
-              tone="positive"
-              title="Custom websites are coming soon"
-              message="You’ll be able to pick a theme and connect your web address here soon."
-            />
-          ) : null}
-          <View style={styles.priceRow}>
-            <AppText variant="body" tone="muted">Website add-on</AppText>
-            <AppText variant="navTitle">$15 a month</AppText>
-          </View>
-          <AppText variant="caption" tone="muted">
-            GST included. Cancel any time. Your free profile stays.
-          </AppText>
-          <Button
-            label="Set up my website"
-            accessibilityHint="Shows availability for the website add-on"
-            onPress={() => setPreviewed(true)}
-          />
-        </ScreenFooter>
-      }
     >
       <View style={styles.intro}>
-        <AppText variant="title" accessibilityRole="header">Your own website</AppText>
-        <AppText tone="muted" style={styles.introText}>
-          Manage your free listing under Public profile. Add a website if you want your own look and your own web address.
+        <StatusText label="Coming soon" tone="warning" />
+        <AppText variant="title" accessibilityRole="header">Website add-on</AppText>
+        <AppText variant="bodySm" tone="muted">
+          Give customers a single place to see your work, book a job and pay you.
         </AppText>
       </View>
 
-      <Card padding="sm" style={styles.previewCard}>
+      <View style={styles.section}>
+        <SectionLabel label="Example website" />
         <View
           style={styles.browser}
           accessible
           accessibilityRole="image"
-          accessibilityLabel={`Preview of ${DOMAIN}: Dave's Plumbing, hot water, drains and bathrooms in Brisbane`}
+          accessibilityLabel={`Example website for Dave’s Plumbing at ${DOMAIN}. Hot water, drains and bathrooms in Brisbane.`}
         >
-          <View style={styles.browserBar}>
-            <View style={[styles.windowDot, { backgroundColor: colors.hairlineStrong }]} />
-            <View style={[styles.windowDot, { backgroundColor: colors.hairlineStrong }]} />
-            <View style={[styles.windowDot, { backgroundColor: colors.hairlineStrong }]} />
-            <View style={styles.urlPill}>
-              <AppText variant="micro" tone="muted" weight="400">{DOMAIN}</AppText>
-            </View>
+          <View style={styles.address}>
+            <Icon name="link" size={15} color={colors.textMuted} />
+            <AppText variant="caption" tone="muted" style={styles.domain}>{DOMAIN}</AppText>
           </View>
-          <View style={styles.browserBody}>
-            <View style={styles.brandRow}>
-              <AppText variant="micro" weight="600">Dave's Plumbing</AppText>
-              <View style={[styles.brandMark, { backgroundColor: colors.accent }]} />
+          <View style={styles.site}>
+            <View style={styles.copy}>
+              <AppText variant="caption" weight="600" tone="onAccent">Dave’s Plumbing</AppText>
+              <AppText variant="subtitle" tone="onAccent">Hot water, drains and bathrooms in Brisbane</AppText>
             </View>
-            <AppText variant="headline" style={styles.previewTitle}>
-              Hot water, drains and bathrooms in Brisbane
-            </AppText>
-            <View style={styles.previewActions}>
-              <View style={[styles.previewCta, { backgroundColor: colors.accent }]} />
-              <View style={[styles.previewCtaSecondary, { backgroundColor: colors.fillButton }]} />
-            </View>
+            {width / fontScale >= 380 ? <RoofFrame ink={colors.onAccent} /> : null}
           </View>
         </View>
-      </Card>
+      </View>
 
-      <ListGroup>
-        {BENEFITS.map((benefit, index) => (
-          <ListRow
-            key={benefit.title}
-            leading={<Icon name="check" color={colors.accentText} />}
-            title={benefit.title}
-            subtitle={benefit.detail}
-            size="lg"
-            divider={index < BENEFITS.length - 1}
-          />
+      <View style={styles.section}>
+        <AppText variant="subtitle" accessibilityRole="header">What’s included</AppText>
+        {BENEFITS.map((benefit) => (
+          <View key={benefit} style={styles.benefit}>
+            <Icon name="check" size={18} color={colors.accentText} />
+            <AppText variant="bodySm" style={styles.benefitText}>{benefit}</AppText>
+          </View>
         ))}
-      </ListGroup>
+      </View>
+
+      <View style={styles.price}>
+        <AppText variant="label" tone="muted">Planned price</AppText>
+        <AppText variant="headline" tabular>$15 a month</AppText>
+        <AppText variant="bodySm" tone="muted">GST included. Cancel any time.</AppText>
+        <AppText variant="bodySm" tone="muted">Your public profile stays free.</AppText>
+      </View>
     </Screen>
   )
 }
 
 const useStyles = makeStyles((t) => ({
-  content: { paddingTop: t.space.sm, paddingBottom: t.space.xl, gap: t.space.m },
+  content: { paddingTop: t.space.m, paddingBottom: t.space.xxl, gap: t.space.l },
   intro: { gap: t.space.s },
-  introText: { marginTop: -t.space.xs },
-  previewCard: { backgroundColor: t.colors.fill },
-  browser: { backgroundColor: t.colors.surface, borderRadius: t.radius.segment, overflow: 'hidden' },
-  browserBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: t.space.sm,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.hairline,
+  section: { gap: t.space.sm },
+  browser: { backgroundColor: t.colors.surface, borderRadius: t.radius.card, overflow: 'hidden' },
+  address: { padding: t.space.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.space.s },
+  domain: { flexShrink: 1 },
+  site: {
+    padding: t.space.ml, backgroundColor: t.colors.accent,
+    flexDirection: 'row', alignItems: 'center', gap: t.space.s,
   },
-  windowDot: { width: 6, height: 6, borderRadius: 3 },
-  urlPill: {
-    flex: 1,
-    marginLeft: 6,
-    height: 20,
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    backgroundColor: t.colors.fill,
-  },
-  browserBody: { padding: t.space.m, paddingBottom: 18 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brandMark: { width: 54, height: 18, borderRadius: 6 },
-  previewTitle: { marginTop: t.space.m, maxWidth: 230 },
-  previewActions: { flexDirection: 'row', gap: t.space.s, marginTop: t.space.sm },
-  previewCta: { width: 84, height: 26, borderRadius: 8 },
-  previewCtaSecondary: { width: 64, height: 26, borderRadius: 8 },
-  priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  copy: { flex: 1, gap: t.space.s },
+  benefit: { flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm },
+  benefitText: { flex: 1 },
+  price: { borderTopWidth: 1, borderTopColor: t.colors.hairline, paddingTop: t.space.m, gap: t.space.xs },
 }))

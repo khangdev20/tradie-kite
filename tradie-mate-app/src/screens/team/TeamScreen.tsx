@@ -6,12 +6,10 @@ import {
   Button,
   EmptyState,
   ListGroup,
-  ListRow,
   NavHeader,
   Screen,
   SectionLabel,
   SkeletonList,
-  StatusText,
   TextField,
   makeStyles,
   useReducedMotion,
@@ -174,11 +172,8 @@ export function TeamScreen({ navigation }: any) {
         </View>
       ) : (
         <View style={styles.section}>
-          <SectionLabel
-            label="Team members"
-            meta={`${members.length} ${members.length === 1 ? 'member' : 'members'}`}
-          />
-          <ListGroup>
+          <SectionLabel label={`Team members · ${members.length}`} />
+          <ListGroup topDivider={false}>
             {members.map((item, idx) => {
               const fullName =
                 [item.firstName, item.lastName].filter(Boolean).join(' ') || 'Team Member'
@@ -186,27 +181,32 @@ export function TeamScreen({ navigation }: any) {
                 ? TRADE_TYPE_LABELS[item.tradeType] || item.tradeType
                 : 'Tradie'
               const roleLabel = ROLE_LABELS[item.role] || item.role
-              const subtitle = [trade, item.phone].filter(Boolean).join(' · ')
+              const role = item.isActive === false ? `${roleLabel} · Inactive` : roleLabel
               return (
-                <ListRow
+                <View
                   key={item.memberId}
-                  leading={<Avatar name={fullName} size={44} />}
-                  title={fullName}
-                  subtitle={subtitle}
-                  trailing={
-                    <StatusText
-                      label={roleLabel}
-                      tone={
-                        item.role === 'OWNER'
-                          ? 'positive'
-                          : item.isActive === false
-                            ? 'danger'
-                            : 'neutral'
-                      }
-                    />
-                  }
-                  divider={idx < members.length - 1}
-                />
+                  accessible
+                  accessibilityLabel={[fullName, role, trade, item.phone].filter(Boolean).join(', ')}
+                  style={[styles.member, idx > 0 && styles.divider]}
+                >
+                  <Avatar name={fullName} size={44} />
+                  <View style={styles.details}>
+                    <View style={styles.nameRow}>
+                      <AppText variant="bodyStrong">{fullName}</AppText>
+                      <AppText
+                        variant="caption"
+                        weight="600"
+                        tone={item.isActive === false ? 'danger' : item.role === 'MEMBER' ? 'muted' : 'accent'}
+                      >
+                        {role}
+                      </AppText>
+                    </View>
+                    <View style={styles.contact}>
+                      <AppText variant="bodySm" tone="muted">{trade}</AppText>
+                      {item.phone ? <AppText variant="bodySm" tone="muted" tabular>{item.phone}</AppText> : null}
+                    </View>
+                  </View>
+                </View>
               )
             })}
           </ListGroup>
@@ -276,6 +276,14 @@ const useStyles = makeStyles((t) => ({
   section: {
     gap: t.space.s,
   },
+  member: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.m },
+  details: { flex: 1, gap: t.space.xs },
+  nameRow: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline',
+    justifyContent: 'space-between', columnGap: t.space.s,
+  },
+  contact: { flexDirection: 'row', flexWrap: 'wrap', columnGap: t.space.m },
+  divider: { borderTopColor: t.colors.hairline, borderTopWidth: 1 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',

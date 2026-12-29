@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import api from '../services/apiService'
 import { useAuthStore } from '../store/auth.store'
+import { useNetworkState } from './useNetworkState'
 
 export interface Entitlements {
-  maxJobsPerMonth: number
-  maxInvoicesPerMonth: number
+  maxJobsPerMonth: number | null
+  maxInvoicesPerMonth: number | null
   tapToPayEnabled: boolean
   customerTrackingEnabled: boolean
   reviewRequestsEnabled: boolean
@@ -17,6 +18,8 @@ export interface Entitlements {
 export interface SubscriptionData {
   status: 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED' | 'INCOMPLETE'
   planCode: string
+  canManageBilling?: boolean
+  cancelAtPeriodEnd?: boolean
   currentPeriodEnd: string | null
   entitlements: Entitlements
   usage: {
@@ -26,8 +29,8 @@ export interface SubscriptionData {
 }
 
 const DEFAULT_ENTITLEMENTS: Entitlements = {
-  maxJobsPerMonth: 10,
-  maxInvoicesPerMonth: 5,
+  maxJobsPerMonth: 30,
+  maxInvoicesPerMonth: null,
   tapToPayEnabled: false,
   customerTrackingEnabled: false,
   reviewRequestsEnabled: false,
@@ -38,35 +41,25 @@ const DEFAULT_ENTITLEMENTS: Entitlements = {
 }
 
 export function useEntitlements() {
-  const { isAuthenticated } = useAuthStore()
-  const [subscription, setSubscription] = useState<SubscriptionData | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const fetchSubscription = useCallback(async () => {
-    if (!isAuthenticated) return
-    setLoading(true)
-    setError(null)
-    try {
-      const response = await api.get('/billing/subscription') as any
-      if (response && response.success) {
-        setSubscription(response.data)
-      }
-    } catch (err: any) {
-      console.error('Failed to load entitlements:', err)
-      setError(err.message || 'Failed to load subscription details')
-    } finally {
-      setLoading(false)
-    }
-  }, [isAuthenticated])
-
-  useEffect(() => {
-    fetchSubscription()
-  }, [fetchSubscription])
+  const { isAuthenticated, tradieId, profileContext } = useAuthStore()
+  const { isConnected } = useNetworkState()
+  const profileId = profileContext?.activeProfile.id
+  const { data, error, isFetching, refetch } = useQuery({
+    queryKey: ['subscription', tradieId, profileId],
+    enabled: !!(isAuthenticated && tradieId && isConnected),
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const result = await api.get<unknown, { success: boolean; data: SubscriptionData }>('/billing/subscription', { signal })
+      if (!result?.success || !result.data?.entitlements) throw new Error('Failed to load subscription details')
+      return result.data
+    },
+  })
+  const subscription = isAuthenticated ? data ?? null : null
 
   const getEntitlement = <K extends keyof Entitlements>(key: K): Entitlements[K] => {
     if (!subscription) return DEFAULT_ENTITLEMENTS[key]
-    return subscription.entitlements[key] ?? DEFAULT_ENTITLEMENTS[key]
+    const value = subscription.entitlements[key]
+    return value === undefined ? DEFAULT_ENTITLEMENTS[key] : value
   }
 
   const hasEntitlement = (key: keyof Entitlements): boolean => {
@@ -88,9 +81,11 @@ export function useEntitlements() {
 
   return {
     subscription,
-    loading,
-    error,
-    refresh: fetchSubscription,
+    loading: isFetching && !subscription,
+    error: error?.message ?? (!isConnected && !subscription ? 'Offline' : null),
+    refresh: async () => {
+      if (isAuthenticated && isConnected) await refetch()
+    },
     getEntitlement,
     hasEntitlement,
     isLimitReached,

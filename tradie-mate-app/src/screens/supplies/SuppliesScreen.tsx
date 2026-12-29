@@ -45,7 +45,8 @@ function formatDistance(meters: number): string {
 export function SuppliesScreen({ navigation }: any) {
   const styles = useStyles()
   const { colors } = useTheme()
-  const { width } = useWindowDimensions()
+  const { width, fontScale } = useWindowDimensions()
+  const compact = width / fontScale < 330
   const [sample, setSample] = useState(false)
   const scrollHeader = useScrollHeader()
 
@@ -207,8 +208,9 @@ export function SuppliesScreen({ navigation }: any) {
               />
             </View>
           ) : (
-            <View style={styles.section}>
-              {filteredSuppliers.map((item) => {
+            <View>
+              {filteredSuppliers.map((item, index) => {
+                const row = [styles.store, index > 0 && styles.divider]
                 const distance = Number.isFinite(item.distanceMeters) ? formatDistance(item.distanceMeters) : null
                 const known = !error && !sample && typeof item.openNow === 'boolean'
                 const hours = known ? (item.openNow ? 'Open' : 'Closed') : 'Hours unavailable'
@@ -220,8 +222,8 @@ export function SuppliesScreen({ navigation }: any) {
                   .join(' · ')
                 const body = (
                   <>
-                    <View style={styles.line}>
-                      <AppText variant="navTitle" style={styles.flex}>
+                    <View style={compact ? styles.stack : styles.line}>
+                      <AppText variant="navTitle" style={!compact && styles.flex}>
                         {item.name}
                       </AppText>
                       {distance && (
@@ -252,7 +254,7 @@ export function SuppliesScreen({ navigation }: any) {
                 )
                 if (sample)
                   return (
-                    <View key={item.id} style={styles.store} accessible>
+                    <View key={item.id} style={row} accessible>
                       {body}
                     </View>
                   )
@@ -263,7 +265,7 @@ export function SuppliesScreen({ navigation }: any) {
                     accessibilityLabel={[item.name, distance, item.address, hours, info].filter(Boolean).join(', ')}
                     accessibilityHint="Opens this supplier in Maps"
                     onPress={() => openMaps(item)}
-                    style={({ pressed }) => [styles.store, pressed && styles.pressed]}
+                    style={({ pressed }) => [...row, pressed && styles.pressed]}
                   >
                     {body}
                   </Pressable>
@@ -291,7 +293,7 @@ const useStyles = makeStyles((t) => ({
   },
   resultsWrap: { gap: t.space.s },
   narrow: { paddingHorizontal: t.space.m },
-  section: { gap: t.space.sm },
+  stack: { gap: t.space.xs },
   line: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
   flex: { flex: 1 },
   meta: {
@@ -301,13 +303,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.space.s,
   },
-  store: {
-    padding: t.space.m,
-    gap: t.space.s,
-    borderRadius: t.radius.card,
-    backgroundColor: t.colors.surface,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-  },
+  store: { minHeight: 48, paddingVertical: t.space.m, gap: t.space.xs },
+  divider: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
   pressed: { opacity: 0.75 },
 }))
