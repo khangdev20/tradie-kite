@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "node ../../scripts/with-1password.mjs -- tsx watch src/index.ts",
     "type-check": "tsc --noEmit",
     "test": "vitest run"
   },

@@ -18,9 +18,9 @@
     "type-check": "tsc --noEmit",
     "prebuild": "npm run build -w @tradiemate/domain && npm run build -w @tradiemate/contracts && npm run build -w @tradiemate/site-schema",
     "build": "tsc -p tsconfig.build.json",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "db:seed": "tsx src/seed/templates.ts"
+    "db:generate": "node ../../scripts/with-1password.mjs -- drizzle-kit generate",
+    "db:migrate": "node ../../scripts/with-1password.mjs -- drizzle-kit migrate",
+    "db:seed": "node ../../scripts/with-1password.mjs -- tsx src/seed/templates.ts"
   },
   "dependencies": {
     "@tradiemate/contracts": "*",

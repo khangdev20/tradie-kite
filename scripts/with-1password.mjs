@@ -26,6 +26,13 @@ const files = (configuredFiles.length > 0 ? configuredFiles : defaults)
   .map(file => resolve(file)).filter(existsSync)
 const env = { ...process.env }
 const values = Object.assign({}, ...files.map(file => parseEnv(readFileSync(file, 'utf8'))))
+// Explicit overlays use the same precedence for plain values and secret references.
+// Never import developer credentials into an isolated test process.
+if (configuredFiles.length && env.NODE_ENV !== 'test') {
+  for (const [key, value] of Object.entries(values)) {
+    if (!value.startsWith('op://')) env[key] ??= value
+  }
+}
 const references = Object.entries(values).filter(([, value]) => value.startsWith('op://'))
 const unresolved = references.filter(([key]) => env[key] === undefined || env[key].startsWith('op://'))
 
