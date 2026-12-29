@@ -2,6 +2,10 @@
 
 This directory stores **Feature Specs** created before proceeding with architecture design, writing ADRs, or coding.
 
+## Launch priorities
+
+- [TradieKite · Thứ tự ưu tiên 18 tính năng AI cho lần phát hành đầu](2026-12-28-ai-features-first-launch.md) · Đề xuất thử nháp hoá đơn từ ghi chú trước.
+
 ## Mobile design
 
 - [TradieKite Mobile · Áp dụng phong cách Invoice cho 45 màn còn lại](2026-12-25-mobile-construction-style.md) · [ADR-0085](../decisions/2026-12-25-mobile-construction-style-rollout.md)
