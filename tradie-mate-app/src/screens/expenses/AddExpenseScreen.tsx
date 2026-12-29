@@ -1,16 +1,18 @@
 import React, { useRef, useState } from 'react'
 import {
   AccessibilityInfo,
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
-  type ScrollView,
+  type TextInput,
   Platform,
   Pressable,
   View,
   useWindowDimensions,
 } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
-import { format, isSameDay, subDays } from 'date-fns'
+import { ReceiptScan } from './ReceiptScan'
+import { format, isSameDay, parseISO, subDays } from 'date-fns'
 import {
   AmountField,
   AppText,
@@ -21,13 +23,17 @@ import {
   Screen,
   ScreenFooter,
   SectionLabel,
-  TextField,
   makeStyles,
   useScrollHeader,
 } from '@tradiemate/ui-native'
 import type { ProfileStackParamList } from '../../app/navigation/types'
-import api from '../../services/apiService'
+import { useOfflineQueue } from '../../hooks/useOfflineQueue'
+import { useAuthStore } from '../../store/auth.store'
+import { submitExpense } from '../../offline/replayExpense'
+import { attachReceipt } from './receipts'
+import { ExpenseDetails, type Details } from './ExpenseDetails'
 import { useNetworkState } from '../../hooks/useNetworkState'
+import { FormField, useFormScroll } from '../../components/shared/FormField'
 import { DateTimeField } from '../../components/shared/DateTimeField'
 import { estimateGstFromTotal, formatAUD, parseAmountToCents } from '../../utils/gst'
 
@@ -37,15 +43,19 @@ const newKey = () => `expense-${Date.now()}-${Math.random().toString(36).slice(2
 
 /**
  * Add an expense (ADR-0047 / ADR-0050 / ADR-0068). The app sends the GST-inclusive total and an explicit
- * GST choice; Core works out and stores the GST. Offline saving is blocked, never queued.
+ * GST choice. Offline entries keep their idempotency key and receipts stay out of the queue.
  */
 export function AddExpenseScreen({ navigation }: Props) {
   const styles = useStyles()
   const { width } = useWindowDimensions()
-  const scroll = useRef<ScrollView>(null)
-  const purchaseY = useRef(0)
+  const form = useFormScroll()
+  const supplierRef = useRef<TextInput>(null)
+  const gstRow = useRef<View>(null)
   const scrollHeader = useScrollHeader()
   const { isConnected } = useNetworkState()
+  const profileId = useAuthStore(s => s.profileContext?.activeProfile.id)
+  const { addToQueue, resolveId } = useOfflineQueue()
+  const [details, setDetails] = useState<Details>({ category: 'OTHER' })
   const [supplier, setSupplier] = useState('')
   const [spentOn, setSpentOn] = useState(() => new Date())
   const [amount, setAmount] = useState('')
@@ -54,45 +64,68 @@ export function AddExpenseScreen({ navigation }: Props) {
   const [saving, setSaving] = useState(false)
   // One key per submission: a retry after a failed request reuses it, so Core never saves twice.
   const submitting = useRef(false)
-  const key = useRef<string | null>(null)
+  const submission = useRef<{ request: string; key: string } | null>(null)
 
   const today = new Date()
   const yesterday = subDays(today, 1)
   const amountCents = parseAmountToCents(amount)
+  const jobId = details.job?.id ? (resolveId?.(details.job.id) ?? details.job.id) : undefined
+  const queueOnly = !isConnected || !!jobId?.startsWith('local-job-')
   const estimate = gstClaimable && amountCents ? estimateGstFromTotal(amountCents) : null
 
   const save = async () => {
     if (submitting.current) return
-    Keyboard.dismiss()
     const next: typeof errors = {}
     if (!supplier.trim()) next.supplier = 'Enter the supplier.'
     if (!amountCents || amountCents <= 0) next.amount = 'Enter an amount above $0.'
     if (gstClaimable === null) next.gst = 'Choose whether GST can be claimed.'
-    if (!next.supplier && !next.amount && !next.gst && isConnected === false) {
-      next.form = 'You’re offline. Connect to save this expense.'
+    if (queueOnly && details.receipt) {
+      next.form = 'Reconnect to upload this receipt or remove it and attach it after sync.'
     }
     setErrors(next)
     const problem = next.form ?? next.amount ?? next.gst ?? next.supplier
     if (problem) {
-      if (!next.form) {
-        const y = next.amount || next.gst ? 0 : purchaseY.current
-        requestAnimationFrame(() => scroll.current?.scrollTo({ y, animated: false }))
+      if (next.amount || next.gst) {
+        Keyboard.dismiss()
+        requestAnimationFrame(() => {
+          if (next.amount) form.scroll.current?.scrollTo({ y: 0, animated: false })
+          else form.reveal(gstRow.current)
+        })
+      } else if (next.supplier) {
+        supplierRef.current?.focus()
       }
       AccessibilityInfo.announceForAccessibility(problem)
       return
     }
 
-    key.current ??= newKey()
+    Keyboard.dismiss()
+    const expense = {
+      supplier: supplier.trim(), spentOn: format(spentOn, 'yyyy-MM-dd'),
+      amountCents: amountCents!, gstClaimable: gstClaimable!,
+      category: details.category, jobId,
+    }
+    const request = JSON.stringify(expense)
+    if (submission.current?.request !== request) submission.current = { request, key: newKey() }
+    const payload = { ...expense, submissionKey: submission.current.key }
     submitting.current = true
     setSaving(true)
     try {
-      await api.post(
-        '/earnings/expenses',
-        { supplier: supplier.trim(), spentOn: format(spentOn, 'yyyy-MM-dd'), amountCents, gstClaimable },
-        { headers: { 'Idempotency-Key': key.current } },
-      )
-      key.current = null
-      AccessibilityInfo.announceForAccessibility('Expense saved.')
+      if (queueOnly) {
+        if (!addToQueue('CREATE_EXPENSE', payload)) throw new Error('Reconnect and check your business profile.')
+        AccessibilityInfo.announceForAccessibility('Expense saved on this phone. Waiting to sync.')
+      } else {
+        const headers: Record<string, string> = profileId ? { 'X-Expected-Profile-Id': profileId } : {}
+        const id = await submitExpense(payload, headers)
+        if (details.receipt) {
+          try {
+            await attachReceipt(id, details.receipt, headers)
+          } catch {
+            Alert.alert('Expense saved without receipt', 'Open Expenses and attach the receipt again.')
+          }
+        }
+        AccessibilityInfo.announceForAccessibility('Expense saved.')
+      }
+      submission.current = null
       navigation.goBack()
     } catch (err: any) {
       const message = `Couldn’t save this expense. ${err?.message || 'Check your connection and try again.'}`
@@ -107,15 +140,14 @@ export function AddExpenseScreen({ navigation }: Props) {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
       <Screen
-        scrollRef={scroll}
+        scrollRef={form.scroll}
         scroll
         onScroll={scrollHeader.onScroll}
         scrollEventThrottle={scrollHeader.scrollEventThrottle}
-        contentStyle={[styles.content, width < 360 && styles.narrow]}
+        contentStyle={width < 360 ? styles.narrow : undefined}
         header={
           <NavHeader
             title="Add expense"
-            leading="close"
             divider="onScroll"
             scrolled={scrollHeader.scrolled}
             onLeadingPress={navigation.goBack}
@@ -129,7 +161,9 @@ export function AddExpenseScreen({ navigation }: Props) {
               </AppText>
             ) : null}
             <Button
-              label="Save expense"
+              label={queueOnly ? 'Save offline' : 'Save expense'}
+              accessibilityLabel="Save expense"
+              accessibilityHint={queueOnly ? 'Saves on this phone until it can sync.' : undefined}
               size="sm"
               wrapLabel
               style={styles.action}
@@ -140,118 +174,132 @@ export function AddExpenseScreen({ navigation }: Props) {
           </ScreenFooter>
         }
       >
-        <View style={styles.section}>
-          <SectionLabel label="Amount & GST" />
-          <Card tone="surface" padding="md" style={styles.card}>
-            <View>
-              <AmountField
-                value={amount}
-                onChangeText={(value) => {
-                  setAmount(value)
-                  if (errors.amount) setErrors((prev) => ({ ...prev, amount: undefined }))
-                }}
-                accessibilityLabel="Amount including GST"
-                caption="Amount including GST"
-              />
-              {errors.amount ? (
-                <AppText variant="label" tone="danger" accessibilityRole="alert" style={styles.fieldError}>
-                  {errors.amount}
-                </AppText>
-              ) : null}
-            </View>
-
-            <View accessibilityRole="radiogroup" accessibilityLabel="GST" style={styles.group}>
-              <AppText variant="bodyStrong" accessibilityRole="header">
-                GST
-              </AppText>
-              <GstOption
-                label="GST can be claimed"
-                checked={gstClaimable === true}
-                onPress={() => {
-                  setGstClaimable(true)
-                  if (errors.gst) setErrors((prev) => ({ ...prev, gst: undefined }))
-                }}
-              />
-              <GstOption
-                label="No GST to claim"
-                checked={gstClaimable === false}
-                onPress={() => {
-                  setGstClaimable(false)
-                  if (errors.gst) setErrors((prev) => ({ ...prev, gst: undefined }))
-                }}
-              />
-              {errors.gst ? (
-                <AppText variant="label" tone="danger" accessibilityRole="alert">
-                  {errors.gst}
-                </AppText>
-              ) : null}
-              {estimate !== null ? (
-                <AppText variant="label" tone="accent" tabular>
-                  {`Estimated GST (guide only): ${formatAUD(estimate)}`}
-                </AppText>
-              ) : null}
-            </View>
-          </Card>
-        </View>
-        <View
-          style={styles.section}
-          onLayout={(event) => {
-            purchaseY.current = event.nativeEvent.layout.y
-          }}
-        >
-          <SectionLabel label="Purchase details" />
-          <Card tone="surface" padding="md" style={styles.card}>
-            <TextField
-              label="Supplier"
-              placeholder="e.g. Bunnings"
-              value={supplier}
-              onChangeText={(value) => {
-                setSupplier(value)
-                if (errors.supplier) setErrors((prev) => ({ ...prev, supplier: undefined }))
-              }}
-              error={errors.supplier}
-              autoCapitalize="words"
-              returnKeyType="done"
-              maxLength={200}
-            />
-
-            <View style={styles.dateBlock}>
-              <DateTimeField label="Date" mode="date" value={spentOn} onChange={setSpentOn} />
-              <View style={styles.quickDates}>
-                {[
-                  { id: 'today', label: 'Today', day: today },
-                  { id: 'yesterday', label: 'Yesterday', day: yesterday },
-                ].map((preset) => {
-                  const selected = isSameDay(spentOn, preset.day)
-                  return (
-                    <Pressable
-                      key={preset.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Set date to ${preset.label}`}
-                      accessibilityState={{ selected }}
-                      onPress={() => {
-                        Keyboard.dismiss()
-                        setSpentOn(preset.day)
-                      }}
-                      style={({ pressed }) => [
-                        styles.dateChip,
-                        selected && styles.dateChipSelected,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <AppText
-                        variant="caption"
-                        weight="600"
-                        style={selected ? styles.dateChipTextSelected : styles.dateChipText}
-                      >
-                        {preset.label}
-                      </AppText>
-                    </Pressable>
-                  )
-                })}
+        <View ref={form.content} collapsable={false} style={styles.content}>
+          <View style={styles.section}>
+            <SectionLabel label="Amount & GST" />
+            <Card tone="surface" padding="md" style={styles.card}>
+              <View>
+                <AmountField
+                  value={amount}
+                  onChangeText={(value) => {
+                    setAmount(value)
+                    if (errors.amount) setErrors((prev) => ({ ...prev, amount: undefined }))
+                  }}
+                  accessibilityLabel="Amount including GST"
+                  caption="Amount including GST"
+                />
+                {errors.amount ? (
+                  <AppText variant="label" tone="danger" accessibilityRole="alert" style={styles.fieldError}>
+                    {errors.amount}
+                  </AppText>
+                ) : null}
               </View>
-            </View>
-          </Card>
+
+              <View ref={gstRow} collapsable={false} accessibilityRole="radiogroup" accessibilityLabel="GST" style={styles.group}>
+                <AppText variant="bodyStrong" accessibilityRole="header">
+                  GST
+                </AppText>
+                <GstOption
+                  label="GST can be claimed"
+                  checked={gstClaimable === true}
+                  onPress={() => {
+                    setGstClaimable(true)
+                    if (errors.gst) setErrors((prev) => ({ ...prev, gst: undefined }))
+                  }}
+                />
+                <GstOption
+                  label="No GST to claim"
+                  checked={gstClaimable === false}
+                  onPress={() => {
+                    setGstClaimable(false)
+                    if (errors.gst) setErrors((prev) => ({ ...prev, gst: undefined }))
+                  }}
+                />
+                {errors.gst ? (
+                  <AppText variant="label" tone="danger" accessibilityRole="alert">
+                    {errors.gst}
+                  </AppText>
+                ) : null}
+                {estimate !== null ? (
+                  <AppText variant="label" tone="accent" tabular>
+                    {`Estimated GST (guide only): ${formatAUD(estimate)}`}
+                  </AppText>
+                ) : null}
+              </View>
+            </Card>
+          </View>
+          <View style={styles.section}>
+            <SectionLabel label="Purchase details" />
+            <Card tone="surface" padding="md" style={styles.card}>
+              <FormField
+                form={form}
+                ref={supplierRef}
+                label="Supplier"
+                placeholder="Bunnings"
+                value={supplier}
+                onChangeText={(value) => {
+                  setSupplier(value)
+                  if (errors.supplier) setErrors((prev) => ({ ...prev, supplier: undefined }))
+                }}
+                error={errors.supplier}
+                autoCapitalize="words"
+                returnKeyType="done"
+                maxLength={200}
+              />
+
+              <View style={styles.dateBlock}>
+                <DateTimeField label="Date" mode="date" value={spentOn} onChange={setSpentOn} />
+                <View style={styles.quickDates}>
+                  {[
+                    { id: 'today', label: 'Today', day: today },
+                    { id: 'yesterday', label: 'Yesterday', day: yesterday },
+                  ].map((preset) => {
+                    const selected = isSameDay(spentOn, preset.day)
+                    return (
+                      <Pressable
+                        key={preset.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Set date to ${preset.label}`}
+                        accessibilityState={{ selected }}
+                        onPress={() => {
+                          Keyboard.dismiss()
+                          setSpentOn(preset.day)
+                        }}
+                        style={({ pressed }) => [
+                          styles.dateChip,
+                          selected && styles.dateChipSelected,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <AppText
+                          variant="caption"
+                          weight="600"
+                          style={selected ? styles.dateChipTextSelected : styles.dateChipText}
+                        >
+                          {preset.label}
+                        </AppText>
+                      </Pressable>
+                    )
+                  })}
+                </View>
+              </View>
+            </Card>
+          </View>
+          <ExpenseDetails details={details} onChange={setDetails} online={!!isConnected} />
+          {profileId && details.receipt && !queueOnly && !saving &&
+            ['image/jpeg', 'image/jpg', 'image/png'].includes(details.receipt.mime ?? '') && (
+            <ReceiptScan key={profileId + ':' + details.receipt.uri} receipt={details.receipt}
+              profileId={profileId} navigation={navigation} onApply={values => {
+                if (values.amountCents) {
+                  setAmount((values.amountCents / 100).toFixed(2))
+                  setGstClaimable(null)
+                }
+                if (values.supplier) setSupplier(values.supplier)
+                if (values.spentOn) setSpentOn(parseISO(values.spentOn))
+                setErrors({})
+                form.reveal(values.amountCents ? gstRow.current : supplierRef.current)
+              }} />
+          )}
         </View>
       </Screen>
     </KeyboardAvoidingView>
@@ -280,10 +328,10 @@ function GstOption({ label, checked, onPress }: { label: string; checked: boolea
 const useStyles = makeStyles((t) => ({
   narrow: { paddingHorizontal: t.space.m },
   flex: { flex: 1 },
-  content: { paddingVertical: t.space.m, gap: t.space.m },
-  section: { gap: t.space.xs },
+  content: { paddingVertical: t.space.m, gap: t.space.ml },
+  section: { gap: t.space.s },
   action: { minHeight: 48 },
-  card: { gap: t.space.sm, padding: t.space.m },
+  card: { gap: t.space.m, padding: t.space.m },
   dateBlock: { gap: t.space.xs },
   quickDates: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.s },
   dateChip: {

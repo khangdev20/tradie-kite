@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   EmptyState,
-  IconButton,
   Icon,
   ListRow,
   NavHeader,
@@ -18,7 +17,6 @@ import {
   SkeletonList,
   SkeletonStatStrip,
   StatStrip,
-  StatusText,
   makeStyles,
   useScrollHeader,
   useTheme,
@@ -27,10 +25,11 @@ import {
 import { MoneyTotal } from '../../components/shared/MoneyTotal'
 import api from '../../services/apiService'
 import { useActiveRole } from '../../hooks/useActiveRole'
+import { formatAEST } from '../../utils/dates'
 import { formatAUD } from '../../utils/gst'
 import { invoiceStatusDisplay, type InvoiceSummary } from '../invoices/InvoiceDetailScreen'
-
-type Period = 'week' | 'month' | 'year'
+import { EarningsChart } from './EarningsChart'
+import type { EarningsPeriod as Period, EarningsPoint } from './earningsSeries'
 
 interface EarningsData {
   period: Period
@@ -40,7 +39,8 @@ interface EarningsData {
   jobsCount: number
   avgJobValue: number
   pendingPayout: number
-  chartData: { label: string; amount: number }[]
+  chartData: EarningsPoint[]
+  sydneyDay: string
 }
 
 interface PayoutItem {
@@ -90,9 +90,53 @@ function recentInvoices(list: InvoiceSummary[]): InvoiceSummary[] {
     .slice(0, RECENT_COUNT)
 }
 
-function barReadoutLabel(period: Period, label: string): string {
-  if (period === 'month' && /^\d+$/.test(label)) return `Day ${label}`
-  return label
+type MoneyRowProps = {
+  title: string
+  amount: string
+  detail: string
+  tone?: StatusTone
+  divider: boolean
+  onPress?: () => void
+}
+
+function MoneyRow({ title, amount, detail, tone, divider, onPress }: MoneyRowProps) {
+  const styles = useStyles()
+  const { width, fontScale } = useWindowDimensions()
+  const [focused, setFocused] = useState(false)
+  const stacked = width / fontScale < 360 || amount.length > 11
+  const label = [title, amount, detail].filter(Boolean).join(', ')
+  const content = (
+    <>
+      <View style={stacked ? styles.moneyStack : styles.moneyLine}>
+        <AppText
+          variant="bodyStrong"
+          tone={!onPress && tone === 'danger' ? 'danger' : 'default'}
+          style={!stacked && styles.moneyTitle}
+        >
+          {title}
+        </AppText>
+        <AppText variant="navTitle" tabular>{amount}</AppText>
+      </View>
+      <AppText variant="caption" tone={onPress && tone === 'danger' ? 'danger' : 'muted'}>{detail}</AppText>
+    </>
+  )
+  const row = [styles.moneyRow, divider && styles.divider]
+  if (!onPress) {
+    return <View accessible accessibilityLabel={label} style={row}>{content}</View>
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Opens invoice details"
+      onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={({ pressed }) => [row, focused && styles.focus, pressed && styles.shortcutPressed]}
+    >
+      {content}
+    </Pressable>
+  )
 }
 
 export function EarningsScreen({ navigation }: any) {
@@ -108,9 +152,7 @@ export function EarningsScreen({ navigation }: any) {
   const [period, setPeriod] = useState<Period>('month')
   const [data, setData] = useState<EarningsData | null>(null)
   const [loading, setLoading] = useState(true)
-  const [updatingPeriod, setUpdatingPeriod] = useState(false)
   const [statsError, setStatsError] = useState<string | null>(null)
-  const [selectedBar, setSelectedBar] = useState<number | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [payoutLoading, setPayoutLoading] = useState(false)
   const [payouts, setPayouts] = useState<PayoutItem[]>([])
@@ -118,14 +160,13 @@ export function EarningsScreen({ navigation }: any) {
   const [recent, setRecent] = useState<InvoiceSummary[]>([])
   const statsReqId = useRef(0)
 
-  const fetchStats = useCallback(async (p: Period, isPeriodSwitch = false) => {
+  const fetchStats = useCallback(async (p: Period) => {
     const reqId = ++statsReqId.current
-    if (isPeriodSwitch) setUpdatingPeriod(true)
     try {
       const res = (await api.get(`/earnings/stats?period=${p}`)) as any
       if (reqId !== statsReqId.current) return
       if (res?.data && (!res.data.period || res.data.period === p) && typeof res.data.totalEarned === 'number') {
-        setData(res.data)
+        setData({ ...res.data, sydneyDay: formatAEST(new Date(), 'yyyy-MM-dd') })
         setStatsError(null)
       } else {
         setStatsError('Couldn’t load earnings. Check your connection and try again.')
@@ -140,7 +181,6 @@ export function EarningsScreen({ navigation }: any) {
     } finally {
       if (reqId === statsReqId.current) {
         setLoading(false)
-        setUpdatingPeriod(false)
         setRefreshing(false)
       }
     }
@@ -177,13 +217,9 @@ export function EarningsScreen({ navigation }: any) {
   }, [])
 
   const activePeriod = useRef(period)
-  const firstPeriodLoad = useRef(true)
   useEffect(() => {
     activePeriod.current = period
-    const isSwitch = !firstPeriodLoad.current
-    firstPeriodLoad.current = false
-    setSelectedBar(null)
-    fetchStats(period, isSwitch)
+    fetchStats(period)
   }, [period, fetchStats])
 
   useEffect(() => {
@@ -196,7 +232,7 @@ export function EarningsScreen({ navigation }: any) {
 
   const onRefresh = useCallback(() => {
     setRefreshing(true)
-    fetchStats(period, false)
+    fetchStats(period)
     fetchRecent()
     if (ownerAllowed) fetchPayouts()
   }, [period, fetchStats, fetchRecent, ownerAllowed, fetchPayouts])
@@ -216,7 +252,7 @@ export function EarningsScreen({ navigation }: any) {
               const res = await api.post('/earnings/payouts')
               const payout = res.data
               Alert.alert('Payout Requested', `${formatAUD(payout.amount)} payout is processing.`)
-              fetchStats(activePeriod.current, false)
+              fetchStats(activePeriod.current)
               if (ownerAllowed) fetchPayouts()
             } catch (err: any) {
               Alert.alert(
@@ -287,7 +323,7 @@ export function EarningsScreen({ navigation }: any) {
             actionLabel="Try again"
             onActionPress={() => {
               setLoading(true)
-              fetchStats(period, false)
+              fetchStats(period)
             }}
           />
         </View>
@@ -296,30 +332,12 @@ export function EarningsScreen({ navigation }: any) {
   }
 
   const chartData = data.chartData ?? []
-  const chartMax = Math.max(0, ...chartData.map((d) => d.amount))
-  const hasChartActivity = chartMax > 0
-  const scaleDenom = Math.max(1, chartMax)
-  const barGap = chartData.length > 14 ? 3 : chartData.length > 8 ? 6 : chartData.length > 5 ? 14 : 20
-  const lastNonZero = chartData.reduce((acc, item, idx) => (item.amount > 0 ? idx : acc), chartData.length - 1)
-  const activeBar = selectedBar !== null ? chartData[selectedBar] : undefined
   const hasGstBreakdown = typeof data?.netEarned === 'number' && typeof data?.gstCollected === 'number'
   const pendingCents = data?.pendingPayout
   const canOpenPending = typeof pendingCents === 'number' && pendingCents > 0
   const avg = typeof data?.avgJobValue === 'number' ? formatAUD(data.avgJobValue) : '—'
   const pending = typeof pendingCents === 'number' ? formatAUD(pendingCents) : '—'
   const jobs = String(data?.jobsCount ?? '—')
-  const stepBar = (direction: 1 | -1) => {
-    const next =
-      selectedBar === null
-        ? direction === 1
-          ? 0
-          : chartData.length - 1
-        : (selectedBar + direction + chartData.length) % chartData.length
-    setSelectedBar(next)
-    const item = chartData[next]
-    AccessibilityInfo.announceForAccessibility(`${barReadoutLabel(period, item.label)}, ${formatAUD(item.amount)}`)
-  }
-
   return (
     <Screen
       scroll
@@ -339,7 +357,7 @@ export function EarningsScreen({ navigation }: any) {
           message={statsError}
           trailingText="Retry"
           accessibilityHint="Retries loading earnings"
-          onPress={() => fetchStats(period, true)}
+          onPress={() => fetchStats(period)}
         />
       ) : null}
 
@@ -352,106 +370,7 @@ export function EarningsScreen({ navigation }: any) {
       />
 
       {chartData.length > 0 ? (
-        <Card tone="surface" padding="md" style={styles.chartCard}>
-          <View style={styles.chartHeader}>
-            <IconButton
-              icon="chevronLeft"
-              style={styles.arrow}
-              hitSlop={0}
-              accessibilityLabel="Previous bar"
-              onPress={() => stepBar(-1)}
-            />
-            <View style={styles.readout}>
-              {activeBar ? (
-                <View style={styles.selectedPill}>
-                  <AppText variant="caption" weight="600" tabular style={styles.selectedPillText}>
-                    {`${barReadoutLabel(period, activeBar.label)} · ${formatAUD(activeBar.amount)}`}
-                  </AppText>
-                </View>
-              ) : (
-                <AppText variant="caption" tone="muted">
-                  {updatingPeriod
-                    ? 'Updating…'
-                    : hasChartActivity
-                    ? 'Tap a bar to inspect'
-                    : 'No paid invoices in this period'}
-                </AppText>
-              )}
-              {hasChartActivity ? (
-                <AppText variant="caption" tone="subtle" tabular>
-                  {`Peak ${formatAUD(chartMax)}`}
-                </AppText>
-              ) : null}
-            </View>
-            <IconButton
-              icon="chevronRight"
-              style={styles.arrow}
-              hitSlop={0}
-              accessibilityLabel="Next bar"
-              onPress={() => stepBar(1)}
-            />
-          </View>
-          <View style={[styles.chartBars, { gap: barGap }]}>
-            {chartData.map((item, index) => {
-              const isSelected = selectedBar === index
-              const barHeight = item.amount === 0 ? 2 : Math.max(4, Math.round((item.amount / scaleDenom) * 84))
-              const isHighlighted = selectedBar !== null ? isSelected : index === lastNonZero && item.amount > 0
-              const barColor =
-                item.amount === 0
-                  ? isSelected
-                    ? colors.accent
-                    : colors.chartBarEmpty
-                  : isHighlighted
-                  ? colors.chartBarActive
-                  : colors.chartBar
-              return (
-                <Pressable
-                  key={`${item.label}-${index}`}
-                  style={styles.barSlot}
-                  accessible
-                  accessibilityRole="button"
-                  accessibilityLabel={`${item.label}, ${formatAUD(item.amount)}`}
-                  accessibilityState={{ selected: isSelected }}
-                  onPress={() => setSelectedBar((prev) => (prev === index ? null : index))}
-                >
-                  <View
-                    style={[
-                      styles.bar,
-                      item.amount === 0 && styles.barEmpty,
-                      { height: barHeight, backgroundColor: barColor },
-                    ]}
-                  />
-                </Pressable>
-              )
-            })}
-          </View>
-          <View style={styles.baseline} testID="earnings-chart-baseline" />
-          <View
-            style={[styles.chartLabels, { gap: barGap }]}
-            importantForAccessibility="no-hide-descendants"
-            accessibilityElementsHidden
-          >
-            {chartData.map((item, index) => {
-              const stride = Math.max(1, Math.ceil(chartData.length / (width < 360 || fontScale > 1.2 ? 4 : 7)))
-              const last = chartData.length - 1
-              const visible = index === last || index === 0 || (index % stride === 0 && last - index >= stride * 0.75)
-              return (
-                <View key={index} style={styles.tick}>
-                  {visible ? (
-                    <AppText
-                      variant="micro"
-                      tone="muted"
-                      align={index === 0 ? 'left' : index === last ? 'right' : 'center'}
-                      style={[styles.tickText, index === 0 && styles.firstTick, index === last && styles.lastTick]}
-                    >
-                      {item.label}
-                    </AppText>
-                  ) : null}
-                </View>
-              )
-            })}
-          </View>
-        </Card>
+        <EarningsChart key={period} period={period} points={chartData} sydneyDay={data.sydneyDay} />
       ) : null}
 
       {stackShortcuts || Math.max(avg.length, pending.length) * fontScale > 10 ? (
@@ -543,34 +462,22 @@ export function EarningsScreen({ navigation }: any) {
       {recent.length > 0 ? (
         <View style={styles.section}>
           <SectionLabel label="Recent" actionLabel="See all" onActionPress={() => navigation.navigate('Invoices')} />
-          <Card tone="surface" padding="sm" style={styles.listCard}>
+          <View>
             {recent.map((inv, i) => {
-              const paid = inv.status === 'PAID'
               const status = invoiceStatusDisplay(inv)
-              const amount = formatAUD(inv.totalCents)
-              const primaryTitle = inv.customerName || inv.jobTitle || inv.invoiceNumber
-              const dateText = paid && inv.paidAt ? `Paid ${format(new Date(inv.paidAt), 'EEE d MMM')}` : null
-              const subtitleParts = [primaryTitle !== inv.invoiceNumber ? inv.invoiceNumber : null, dateText].filter(
-                Boolean,
-              )
-              const subtitle = subtitleParts.length > 0 ? subtitleParts.join(' · ') : undefined
-              const spoken = [primaryTitle, inv.invoiceNumber, dateText ?? status.label, amount].join(', ')
+              const title = inv.customerName || inv.jobTitle || inv.invoiceNumber
+              const timing = inv.status === 'PAID' && inv.paidAt
+                ? `Paid ${format(new Date(inv.paidAt), 'EEE d MMM')}`
+                : status.label
+              const detail = [title !== inv.invoiceNumber && inv.invoiceNumber, timing].filter(Boolean).join(' · ')
               return (
-                <ListRow
+                <MoneyRow
                   key={inv.id}
-                  title={primaryTitle}
-                  subtitle={subtitle}
-                  chevron
+                  title={title}
+                  amount={formatAUD(inv.totalCents)}
+                  detail={detail}
+                  tone={status.tone}
                   divider={i < recent.length - 1}
-                  accessibilityLabel={spoken}
-                  trailing={
-                    <View style={styles.recentRight}>
-                      <AppText variant="bodyStrong" tone={paid ? 'default' : 'muted'} tabular>
-                        {amount}
-                      </AppText>
-                      {!paid ? <StatusText label={status.label} tone={status.tone} size="sm" /> : null}
-                    </View>
-                  }
                   onPress={() =>
                     navigation.navigate('Invoices', {
                       screen: 'InvoiceDetail',
@@ -581,7 +488,7 @@ export function EarningsScreen({ navigation }: any) {
                 />
               )
             })}
-          </Card>
+          </View>
         </View>
       ) : null}
 
@@ -653,29 +560,24 @@ export function EarningsScreen({ navigation }: any) {
               </AppText>
             </Card>
           ) : (
-            <Card tone="surface" padding="sm" style={styles.listCard}>
+            <View>
               {payouts.map((item, i) => {
                 const status = payoutStatus(item.status)
-                const amount = formatAUD(item.amountCents)
-                const created = day(item.createdAt)
-                const timing = item.paidAt
-                  ? `Paid ${day(item.paidAt)}`
-                  : item.expectedArrivalAt
-                  ? `Arrives ${day(item.expectedArrivalAt)}`
-                  : null
-                const subtitle = [created, timing].filter(Boolean).join(' · ')
+                const paid = item.status.toLowerCase() === 'paid'
+                const expected = ['pending', 'processing'].includes(item.status.toLowerCase())
+                const arrival = expected && item.expectedArrivalAt ? `Arrives ${day(item.expectedArrivalAt)}` : null
                 return (
-                  <View key={item.id} accessible accessibilityLabel={`${amount}, ${status.label}, ${subtitle}`}>
-                    <ListRow
-                      title={amount}
-                      subtitle={subtitle}
-                      trailing={<StatusText label={status.label} tone={status.tone} />}
-                      divider={i < payouts.length - 1}
-                    />
-                  </View>
+                  <MoneyRow
+                    key={item.id}
+                    title={paid && item.paidAt ? `Paid ${day(item.paidAt)}` : status.label}
+                    amount={formatAUD(item.amountCents)}
+                    detail={[`Created ${day(item.createdAt)}`, arrival].filter(Boolean).join(' · ')}
+                    tone={status.tone}
+                    divider={i < payouts.length - 1}
+                  />
                 )
               })}
-            </Card>
+            </View>
           )}
         </View>
       ) : null}
@@ -689,41 +591,7 @@ const useStyles = makeStyles((t) => ({
   skeletonWrap: { paddingTop: t.space.m, gap: t.space.ml },
   emptyWrap: { flex: 1, justifyContent: 'center', paddingVertical: t.space.xxl },
   content: { paddingTop: t.space.m, paddingBottom: t.space.xxl, gap: t.space.sm },
-  arrow: { width: 48, height: 48, borderRadius: t.radius.control, backgroundColor: t.colors.ctaTint },
   action: { minHeight: 48 },
-  readout: { flex: 1, alignItems: 'center', gap: t.space.xs },
-  chartCard: { gap: t.space.s },
-  chartHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: t.space.s,
-    minHeight: 24,
-  },
-  selectedPill: {
-    backgroundColor: t.colors.ctaTint,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  selectedPillText: {
-    color: t.colors.ctaTintText,
-  },
-  chartBars: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    height: 90,
-  },
-  // Board: 1px hairline under the bars, drawn as its own line so empty days cannot hide it.
-  baseline: { height: 1, backgroundColor: t.colors.hairline },
-  barSlot: { flex: 1, height: '100%', justifyContent: 'flex-end' },
-  bar: { width: '100%', borderRadius: 8 },
-  barEmpty: { borderRadius: 1 },
-  chartLabels: { flexDirection: 'row', minHeight: 24 },
-  tick: { flex: 1, alignItems: 'center' },
-  tickText: { position: 'absolute', width: 60 },
-  firstTick: { left: 0 },
-  lastTick: { right: 0 },
   shortcutsRow: {
     flexDirection: 'row',
     gap: t.space.s,
@@ -762,14 +630,12 @@ const useStyles = makeStyles((t) => ({
     minWidth: 0,
     gap: 1,
   },
-  listCard: {
-    paddingHorizontal: t.space.m,
-    paddingVertical: t.space.xxs,
-  },
-  recentRight: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
+  moneyRow: { minHeight: 48, paddingVertical: t.space.sm, gap: t.space.xs },
+  moneyLine: { flexDirection: 'row', alignItems: 'baseline', gap: t.space.sm },
+  moneyTitle: { flex: 1 },
+  moneyStack: { gap: t.space.xs },
+  divider: { borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
+  focus: { outlineWidth: 2, outlineColor: t.colors.accentText },
   payoutCard: {
     gap: t.space.sm,
   },

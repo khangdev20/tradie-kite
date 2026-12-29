@@ -1,11 +1,15 @@
 import React from 'react'
-import { Alert } from 'react-native'
+import { Alert, FlatList } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { format, subDays } from 'date-fns'
 import { Button, ScreenFooter, ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
+import { GroupHeading } from '../../src/components/shared/ActivityFilters'
 import { ExpensesScreen } from '../../src/screens/expenses/ExpensesScreen'
 import { AddExpenseScreen } from '../../src/screens/expenses/AddExpenseScreen'
+import { replayExpense } from '../../src/offline/replayExpense'
+import * as snapshots from '../../src/offline/snapshots'
+import * as receipts from '../../src/screens/expenses/receipts'
 import { HomeIndicatorSpace } from '../../src/components/shared/HomeIndicatorSpace'
 
 type Renderer = ReactTestRenderer.ReactTestRenderer
@@ -15,6 +19,10 @@ jest.mock('../../src/services/apiService', () => ({
   default: { get: jest.fn(), post: jest.fn(), delete: jest.fn() },
 }))
 let mockOnline = true
+const mockQueue = jest.fn()
+jest.mock('../../src/hooks/useOfflineQueue', () => ({
+  useOfflineQueue: () => ({ queue: [], addToQueue: mockQueue }),
+}))
 jest.mock('../../src/hooks/useNetworkState', () => ({
   useNetworkState: () => ({ status: mockOnline ? 'online' : 'offline', isConnected: mockOnline }),
 }))
@@ -84,6 +92,33 @@ afterEach(async () => {
 })
 
 describe('ExpensesScreen', () => {
+  it('uses the profile snapshot offline without presenting cached amounts as live totals', async () => {
+    mockOnline = false
+    const cached = jest.spyOn(snapshots, 'snapshot').mockReturnValue({ canWrite: true, expenses: [expense()] })
+    try {
+      const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
+      expect(cached).toHaveBeenCalledWith('expenses')
+      expect(mockApi.get).not.toHaveBeenCalled()
+      expect(hasText(r, 'Offline')).toBe(true)
+      expect(hasText(r, 'Bunnings')).toBe(true)
+      expect(hasText(r, 'so far')).toBe(false)
+      expect(r.root.findAllByProps({ accessibilityLabel: 'Delete expense from Bunnings, $45.00, 8 Dec 2026' })).toHaveLength(0)
+    } finally {
+      cached.mockRestore()
+    }
+  })
+
+  it('retains receipt access on a downgraded plan and links the owner to Solo', async () => {
+    mockApi.get.mockImplementation(() => body({ expenses: [expense({ hasReceipt: true, category: 'TOOLS',
+      jobTitle: 'Valve repair' })], nextCursor: null, canWrite: false }))
+    const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
+    expect(hasText(r, 'Valve repair')).toBe(true)
+    expect(hasText(r, 'Tools & equipment')).toBe(true)
+    expect(byLabel(r, 'View receipt for Bunnings, $45.00, 8 Dec 2026')).toBeDefined()
+    expect(hasText(r, 'Add expense')).toBe(false)
+    await press(r, 'View Solo plan')
+    expect(navigation.navigate).toHaveBeenCalledWith('BillingPlan')
+  })
   it('lists the expenses the API returns, with GST when there is some', async () => {
     mockApi.get.mockImplementation(() => body({ expenses: [expense()], nextCursor: null }))
     const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
@@ -108,16 +143,97 @@ describe('ExpensesScreen', () => {
     expect(hasText(r, 'Bunnings')).toBe(true)
   })
 
-  it('loads more with the next cursor', async () => {
+  it('merges a spend day split across pages into a single heading', async () => {
     mockApi.get.mockImplementation((url: string) =>
       url.includes('cursor=c1')
         ? body({ expenses: [expense({ id: 'e2', supplier: 'Reece' })], nextCursor: null })
         : body({ expenses: [expense()], nextCursor: 'c1' }),
     )
     const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
+    expect(r.root.findByType(GroupHeading).props.item.count).toBe(1)
     await press(r, 'Load more expenses')
+    expect(r.root.findByType(GroupHeading).props.item.count).toBe(2)
+    expect(hasText(r, 'Bunnings')).toBe(true)
     expect(mockApi.get).toHaveBeenLastCalledWith('/earnings/expenses?limit=25&cursor=c1')
     expect(hasText(r, 'Reece')).toBe(true)
+  })
+
+  it('keeps one large day virtualized and its data stable across header scroll thresholds', async () => {
+    const expenses = Array.from({ length: 125 }, (_, i) => expense({ id: String(i), supplier: 'Supplier ' + i }))
+    mockApi.get.mockImplementation(() => body({ expenses, nextCursor: null }))
+    const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
+    const list = () => r.root.findByType(FlatList).props
+    const rows = list().data
+    expect(rows).toHaveLength(126)
+    expect(rows[0].count).toBe(125)
+    expect(hasText(r, 'Supplier 0')).toBe(true)
+    expect(hasText(r, 'Supplier 124')).toBe(false)
+    expect(list().maintainVisibleContentPosition).toBeUndefined()
+    await act(async () => { list().onScroll({ nativeEvent: { contentOffset: { y: 60 } } }) })
+    expect(list().data).toBe(rows)
+    expect(list().maintainVisibleContentPosition).toEqual({ minIndexForVisible: 0 })
+    await act(async () => { list().onScroll({ nativeEvent: { contentOffset: { y: 0 } } }) })
+    expect(list().maintainVisibleContentPosition).toBeUndefined()
+  })
+
+  it('ignores a stale page that arrives after a refresh and uses the new cursor', async () => {
+    mockRole = 'manager'
+    let finish!: (value: unknown) => void
+    mockApi.get
+      .mockResolvedValueOnce({ data: { expenses: [expense()], nextCursor: 'old' } })
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      .mockResolvedValueOnce({ data: { expenses: [expense({ supplier: 'Fresh' })], nextCursor: 'new|2' } })
+      .mockResolvedValueOnce({ data: { expenses: [expense({ id: 'e3', supplier: 'Last' })], nextCursor: null } })
+    const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
+    await press(r, 'Load more expenses')
+    await act(async () => { r.root.findByType(FlatList).props.refreshControl.props.onRefresh() })
+    await act(async () => {
+      finish({ data: { expenses: [expense({ id: 'e2', supplier: 'Stale' })], nextCursor: null } })
+    })
+    expect(hasText(r, 'Fresh')).toBe(true)
+    expect(hasText(r, 'Stale')).toBe(false)
+    expect(hasText(r, 'so far')).toBe(false)
+    await press(r, 'Load more expenses')
+    expect(mockApi.get).toHaveBeenLastCalledWith('/earnings/expenses?limit=25&cursor=new%7C2')
+    expect(hasText(r, 'Last')).toBe(true)
+    expect(hasText(r, 'so far')).toBe(true)
+  })
+
+  it('keeps Load more reachable after deleting the last loaded expense', async () => {
+    mockRole = 'manager'
+    mockApi.get
+      .mockResolvedValueOnce({ data: { expenses: [expense()], nextCursor: 'next' } })
+      .mockResolvedValueOnce({ data: { expenses: [expense({ id: 'e2', supplier: 'Reece' })], nextCursor: null } })
+    mockApi.delete.mockResolvedValueOnce({})
+    const alert = jest.spyOn(Alert, 'alert')
+    const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
+    await press(r, 'Delete expense from Bunnings, $45.00, 8 Dec 2026')
+    const confirm = alert.mock.calls[0][2]?.find(button => button.style === 'destructive')
+    await act(async () => { await confirm?.onPress?.() })
+    alert.mockRestore()
+    expect(hasText(r, 'No expenses yet')).toBe(false)
+    expect(hasText(r, 'Bunnings')).toBe(false)
+    await press(r, 'Load more expenses')
+    expect(hasText(r, 'Reece')).toBe(true)
+  })
+
+  it('keeps loaded rows and the same cursor when retrying a failed page', async () => {
+    mockRole = 'manager'
+    mockApi.get
+      .mockResolvedValueOnce({ data: { expenses: [expense()], nextCursor: 'c2' } })
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({ data: { expenses: [expense({ id: 'e2', supplier: 'Last' })], nextCursor: null } })
+    const alert = jest.spyOn(Alert, 'alert')
+    const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
+    await press(r, 'Load more expenses')
+    expect(alert).toHaveBeenCalledWith('Couldn’t load more expenses', expect.any(String))
+    alert.mockRestore()
+    expect(hasText(r, 'Bunnings')).toBe(true)
+    expect(hasText(r, 'so far')).toBe(false)
+    await press(r, 'Load more expenses')
+    expect(mockApi.get.mock.calls[2]).toEqual(mockApi.get.mock.calls[1])
+    expect(hasText(r, 'Last')).toBe(true)
+    expect(r.root.findByType(GroupHeading).props.item.count).toBe(2)
   })
 
   it('a tradie is told who can record expenses and nothing is fetched', async () => {
@@ -147,11 +263,11 @@ describe('ExpensesScreen', () => {
     const alert = jest.spyOn(Alert, 'alert')
     const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
 
-    await press(r, 'Delete expense from Bunnings, $45.00')
+    await press(r, 'Delete expense from Bunnings, $45.00, 8 Dec 2026')
     expect(mockApi.delete).not.toHaveBeenCalled()
     const [title, message, buttons] = alert.mock.calls[0] as any
     expect(title).toBe('Delete expense?')
-    expect(message).toContain('Bunnings, $45.00')
+    expect(message).toContain('Bunnings, $45.00, 8 Dec 2026')
     await act(async () => {
       await buttons.find((b: any) => b.text === 'Delete').onPress()
     })
@@ -183,7 +299,8 @@ describe('AddExpenseScreen', () => {
 
     const [url, sent, config] = mockApi.post.mock.calls[0]
     expect(url).toBe('/earnings/expenses')
-    expect(sent).toEqual({ supplier: 'Bunnings', spentOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), amountCents: 4500, gstClaimable: true })
+    expect(sent).toEqual({ supplier: 'Bunnings', spentOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), amountCents: 4500,
+      category: 'OTHER', gstClaimable: true })
     expect(config.headers['Idempotency-Key']).toEqual(expect.any(String))
     expect(navigation.goBack).toHaveBeenCalled()
   })
@@ -202,14 +319,100 @@ describe('AddExpenseScreen', () => {
     expect(mockApi.post.mock.calls[0][2].headers['Idempotency-Key']).toBe(mockApi.post.mock.calls[1][2].headers['Idempotency-Key'])
   })
 
-  it('blocks saving offline without calling the API', async () => {
+  it('queues only the expense offline and replays the same key into the original profile', async () => {
     mockOnline = false
+    mockQueue.mockReturnValue(true)
     const r = await render(<AddExpenseScreen navigation={navigation as any} route={{} as any} />)
     await fill(r, 'Bunnings', '45')
+    await press(r, 'Category · Other')
+    await press(r, 'Materials')
     await press(r, 'No GST to claim')
     await press(r, 'Save expense')
     expect(mockApi.post).not.toHaveBeenCalled()
-    expect(hasText(r, 'You’re offline. Connect to save this expense.')).toBe(true)
+    expect(mockQueue).toHaveBeenCalledWith('CREATE_EXPENSE', expect.objectContaining({
+      supplier: 'Bunnings', category: 'MATERIALS', amountCents: 4500, gstClaimable: false,
+    }))
+    const payload = mockQueue.mock.calls[0][1]
+    mockApi.post.mockResolvedValueOnce({ data: { expense: { id: 'e1' } } })
+    await replayExpense(payload, { 'X-Expected-Profile-Id': 'p1', 'Idempotency-Key': 'queue' })
+    expect(mockApi.post.mock.calls[0][1]).not.toHaveProperty('submissionKey')
+    expect(mockApi.post.mock.calls[0][2].headers).toEqual({
+      'X-Expected-Profile-Id': 'p1', 'Idempotency-Key': payload.submissionKey,
+    })
+  })
+
+  it('links a selected job to an expense', async () => {
+    mockApi.get.mockResolvedValueOnce({ data: { jobs: [{ id: 'j1', title: 'Pump repair' }] } })
+    mockApi.post.mockResolvedValueOnce({ data: { expense: expense() } })
+    const r = await render(<AddExpenseScreen navigation={navigation as any} route={{} as any} />)
+    await fill(r, 'Reece', '15')
+    await press(r, 'Link job')
+    await press(r, 'Pump repair')
+    await press(r, 'No GST to claim')
+    await press(r, 'Save expense')
+    expect(mockApi.post.mock.calls[0][1].jobId).toBe('j1')
+  })
+
+  it('previews an opt-in image and replaces only reviewed fields without choosing GST or saving', async () => {
+    const receipt = { uri: 'file:///fixture.png', name: 'fixture.png', mime: 'image/png' }
+    const choose = jest.spyOn(receipts, 'chooseReceipt').mockResolvedValue(receipt)
+    const image = jest.spyOn(receipts, 'receiptBlob').mockResolvedValue({ size: 24 } as Blob)
+    const attach = jest.spyOn(receipts, 'attachReceipt').mockResolvedValue()
+    mockApi.get.mockImplementation(() => body({ canScan: true }))
+    mockApi.post.mockResolvedValueOnce({ data: { amountCents: 11000, printedGstCents: 1000, supplier: 'Suggested',
+      possibleDuplicate: true, spentOn: '2026-12-14' } }).mockResolvedValueOnce({ data: { expense: expense() } })
+    try {
+      const r = await render(<AddExpenseScreen navigation={navigation as any} route={{} as any} />)
+      await fill(r, 'Original', '60.00')
+      await press(r, 'Attach receipt')
+      expect(image).not.toHaveBeenCalled()
+      expect(mockApi.post).not.toHaveBeenCalled()
+      act(() => { r.root.findAllByProps({ accessibilityLabel: 'Selected receipt preview' })[0].props.onLoad() })
+      await press(r, 'Send receipt to OpenAI')
+      const [url, , config] = mockApi.post.mock.calls[0]
+      expect(url).toBe('/earnings/expenses/receipt-scan')
+      expect(config.headers['X-OCR-Consent']).toBe('openai')
+      expect(hasText(r, 'Possible duplicate')).toBe(true)
+      expect(hasText(r, 'Printed GST $10.00')).toBe(true)
+      await press(r, 'Total $110.00')
+      await press(r, 'Date 14 Dec 2026')
+      await press(r, 'Use selected values')
+      await press(r, 'Save expense')
+      expect(hasText(r, 'Choose whether GST can be claimed.')).toBe(true)
+      expect(mockApi.post).toHaveBeenCalledTimes(1)
+      await press(r, 'GST can be claimed')
+      await press(r, 'Save expense')
+      expect(mockApi.post.mock.calls[1][1]).toEqual({ supplier: 'Original', amountCents: 11000,
+        category: 'OTHER', spentOn: '2026-12-14', gstClaimable: true })
+      expect(attach).toHaveBeenCalledTimes(1)
+    } finally {
+      choose.mockRestore()
+      image.mockRestore()
+      attach.mockRestore()
+    }
+  })
+
+  it('does not post a second expense when the receipt upload fails', async () => {
+    const selected = { name: 'receipt.png', uri: 'file:///local/receipt.png' }
+    const choose = jest.spyOn(receipts, 'chooseReceipt').mockResolvedValue(selected)
+    const upload = jest.spyOn(receipts, 'attachReceipt').mockRejectedValue(new Error('No connection'))
+    const alert = jest.spyOn(Alert, 'alert')
+    mockApi.post.mockResolvedValueOnce({ data: { expense: expense() } })
+    try {
+      const r = await render(<AddExpenseScreen navigation={navigation as any} route={{} as any} />)
+      await fill(r, 'Reece', '45')
+      await press(r, 'Attach receipt')
+      await press(r, 'No GST to claim')
+      await press(r, 'Save expense')
+      expect(upload).toHaveBeenCalledWith('e1', selected, { 'X-Expected-Profile-Id': 'p1' })
+      expect(mockApi.post).toHaveBeenCalledTimes(1)
+      expect(alert).toHaveBeenCalledWith('Expense saved without receipt', expect.any(String))
+      expect(navigation.goBack).toHaveBeenCalled()
+    } finally {
+      choose.mockRestore()
+      upload.mockRestore()
+      alert.mockRestore()
+    }
   })
 
   it('rejects an empty supplier or a zero amount', async () => {

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Share } from 'react-native'
+import { Linking, Share } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { Card, ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
@@ -102,9 +102,29 @@ describe('TaxReportScreen', () => {
       expect(hasText(r, text)).toBe(true)
     }
     expect(hasText(r, 'Card payments still processing are not included.')).toBe(true)
-    expect(hasText(r, 'Guide only, not tax advice.')).toBe(true)
+    expect(hasText(r, 'It is not tax or legal advice.')).toBe(true)
     expect(hasText(r, 'not available yet')).toBe(false)
     expect(texts(r).some((t) => /Xero/i.test(t))).toBe(false)
+  })
+
+  it('shows period totals to a non-registered owner and exports only after an explicit action', async () => {
+    mockApi.get.mockResolvedValueOnce({ data: report({ bas: null, totals: {
+      incomeCents: 9500, expensesCents: 3100, gstCollectedCents: 0, gstOnExpensesCents: 0, gstBalanceCents: 0,
+    } }) })
+    const r = await render(<TaxReportScreen navigation={navigation as any} route={{} as any} />)
+    expect(hasText(r, '$95.00')).toBe(true)
+    expect(hasText(r, '$31.00')).toBe(true)
+    expect(hasText(r, 'not registered for GST')).toBe(true)
+    expect(mockApi.post).not.toHaveBeenCalled()
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true)
+    try {
+      mockApi.post.mockResolvedValueOnce({ data: { url: 'https://files.example.test/report' } })
+      await press(r, 'Open report PDF')
+      expect(mockApi.post).toHaveBeenCalledWith('/earnings/tax-report/export', { period: 'quarter' })
+      expect(open).toHaveBeenCalledWith('https://files.example.test/report')
+    } finally {
+      open.mockRestore()
+    }
   })
 
   it('asks again for the period the owner picks', async () => {
