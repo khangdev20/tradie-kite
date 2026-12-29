@@ -2,6 +2,11 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 apply from: project(":react-native-config").projectDir.getPath() + "/dotenv.gradle"
+if (file("google-services.json").isFile()) {
+    apply plugin: "com.google.gms.google-services"
+} else {
+    logger.warn("Push disabled. Firebase configuration is absent.")
+}
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -81,6 +86,7 @@ android {
     namespace "com.tradiemate"
     defaultConfig {
         applicationId "com.tradiemate"
+        manifestPlaceholders.customerWebHost = new URI(project.env.get("WEB_APP_URL") ?: "https://tradiemate.com.au").host
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
@@ -111,6 +117,14 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+
+    // VisionCamera pulls 1.5.0-alpha03, which crashes on Android 17 when
+    // enumerating a camera with dynamic range profile 8192 (b/519796838).
+    constraints {
+        ["camera2", "core", "lifecycle", "video", "view", "extensions"].each { module ->
+            implementation("androidx.camera:camera-${module}:1.5.3")
+        }
+    }
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

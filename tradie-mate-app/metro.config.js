@@ -12,9 +12,12 @@ const semverDir = path.dirname(
  *
  * @type {import('@react-native/metro-config').MetroConfig}
  */
+const defaults = getDefaultConfig(__dirname);
 const config = {
-  watchFolders: [path.resolve(__dirname, '../packages/ui-native')],
+  transformer: { babelTransformerPath: require.resolve('./scripts/markdown-transformer.cjs') },
+  watchFolders: [path.resolve(__dirname, '../packages/ui-native'), path.resolve(__dirname, '../docs/legal')],
   resolver: {
+    sourceExts: [...defaults.resolver.sourceExts, 'md'],
     nodeModulesPaths: [path.resolve(__dirname, 'node_modules')],
     disableHierarchicalLookup: true,
     extraNodeModules: {
@@ -23,4 +26,4 @@ const config = {
   },
 };
 
-module.exports = mergeConfig(getDefaultConfig(__dirname), config);
+module.exports = mergeConfig(defaults, config);

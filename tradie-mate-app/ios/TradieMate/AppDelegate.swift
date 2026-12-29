@@ -2,6 +2,8 @@ import UIKit
 import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
+import FirebaseCore
+import UserNotifications
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -14,6 +16,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
+    // A local build without the optional Firebase file still has its in-app inbox.
+    if Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil,
+       FirebaseApp.app() == nil {
+      FirebaseApp.configure()
+    }
     let delegate = ReactNativeDelegate()
     let factory = RCTReactNativeFactory(delegate: delegate)
     delegate.dependencyProvider = RCTAppDependencyProvider()
@@ -70,19 +77,22 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
           let factory = appDelegate.reactNativeFactory else { return }
 
     let window = UIWindow(windowScene: windowScene)
+    // Bridge scene launch data before JS subscribes. An event emitted here can be lost.
+    var options: [UIApplication.LaunchOptionsKey: Any] = [:]
+    if let url = connectionOptions.urlContexts.first?.url {
+      options[.url] = url
+    } else if let activity = connectionOptions.userActivities.first(where: { $0.activityType == NSUserActivityTypeBrowsingWeb }) {
+      options[.url] = activity.webpageURL
+    }
+    if let notification = connectionOptions.notificationResponse?.notification {
+      options[.remoteNotification] = notification.request.content.userInfo
+    }
     factory.startReactNative(
       withModuleName: "TradieMate",
       in: window,
-      launchOptions: nil
+      launchOptions: options
     )
     self.window = window
-
-    if let urlContext = connectionOptions.urlContexts.first {
-      _ = RCTLinkingManager.application(UIApplication.shared, open: urlContext.url, options: [:])
-    }
-    if let userActivity = connectionOptions.userActivities.first {
-      _ = RCTLinkingManager.application(UIApplication.shared, continue: userActivity, restorationHandler: { _ in })
-    }
   }
 
   func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {

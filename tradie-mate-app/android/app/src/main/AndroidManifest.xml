@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" />
@@ -31,6 +32,20 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="tradiemate" android:host="integrations" android:path="/xero" />
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="tradiemate" android:host="billing" android:path="/success" />
+            <data android:path="/cancel" />
+            <data android:path="/portal" />
+        </intent-filter>
         <!-- Password reset: tradiemate://auth/reset-password?token=… -->
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />
@@ -38,12 +53,12 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="tradiemate" android:host="auth" android:pathPrefix="/reset-password" />
         </intent-filter>
-        <!-- Password reset app link: https://tradiemate.com.au/reset-password?token=… -->
+        <!-- Customer invoice, quote, tracking and review links stay on the web. -->
         <intent-filter android:autoVerify="true">
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.DEFAULT" />
             <category android:name="android.intent.category.BROWSABLE" />
-            <data android:scheme="https" android:host="tradiemate.com.au" android:pathPrefix="/reset-password" />
+            <data android:scheme="https" android:host="${customerWebHost}" android:pathPrefix="/reset-password" />
         </intent-filter>
       </activity>
     </application>

@@ -90,3 +90,5 @@ scratch/TestApp/
 .env
 .env.*
 !.env.example
+**/GoogleService-Info.plist
+**/google-services.json

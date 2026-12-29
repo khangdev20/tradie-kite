@@ -6,11 +6,19 @@
     "name": "TradieDockSpec",
     "type": "components",
     "jsSrcsDir": "src/native",
-    "ios": { "components": { "TMGlassDock": { "className": "TMGlassDockView" } } }
+    "ios": {
+      "components": {
+        "TMGlassDock": {
+          "className": "TMGlassDockView"
+        }
+      }
+    }
   },
   "scripts": {
+    "postinstall": "node scripts/fix-stripe-messaging-ref.cjs",
     "start": "react-native start --port 8081",
     "ios": "node ../scripts/with-1password.mjs --native-env -- ./scripts/run-ios.sh",
+    "ios:verify": "python3 scripts/verify-ios.py",
     "android": "node ../scripts/with-1password.mjs --native-env -- react-native run-android",
     "test": "jest --watchAll=false",
     "type-check": "tsc --noEmit",
@@ -44,6 +52,7 @@
     "date-fns": "^3.0.0",
     "date-fns-tz": "^3.0.0",
     "i18next": "^26.4.2",
+    "qrcode-generator": "2.0.4",
     "react": "19.2.3",
     "react-hook-form": "^7.50.0",
     "react-i18next": "^17.0.13",

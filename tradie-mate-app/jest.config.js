@@ -2,6 +2,10 @@ const rnPreset = require('@react-native/jest-preset');
 
 module.exports = {
   preset: '@react-native/jest-preset',
+  transform: {
+    ...rnPreset.transform,
+    '\\.md$': '<rootDir>/scripts/markdown-transformer.cjs',
+  },
   setupFiles: ['./jest.setup.js'],
   transformIgnorePatterns: [
     'node_modules/(?!((jest-)?react-native|@react-native(-community)?|react-native-.*|@sentry/react-native|@react-native-firebase|@nozbe/.*|@rnmapbox|@react-navigation/.*|@tradiemate/ui-native)/)',
