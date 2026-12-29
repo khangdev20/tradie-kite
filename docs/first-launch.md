@@ -2,6 +2,12 @@
 
 **Chưa sẵn sàng mở công khai · 26/12/2026 · TRAD-55**
 
+**Cập nhật 29/12/2026** · [Đợt 8 · Đồng bộ ngoại tuyến, thuê bao và duyệt hồ sơ](qa/2026-12-29-offline-subscription-review.md). Đã thử gửi lại sau khi tắt app trên hai máy ảo với Core local. Stripe, nhà cung cấp SMS và kho tệp dùng dữ liệu mô phỏng.
+
+**Cập nhật 29/12/2026** · [Đợt 7 · Kết quả kiểm tra chữ ký, push, liên kết khách và worker Xero](qa/2026-12-29-delivery.md). Cần cấp lại profile iOS, hoàn tất cấu hình dịch vụ và xác minh trên thiết bị thật.
+
+**Cập nhật 28/12/2026** · [Bằng chứng kiểm tra Free và Solo trên môi trường local tách biệt](qa/2026-12-28-completeness-verification.md). Cần xác minh lại với nhà cung cấp và thiết bị thật trước khi mở đăng ký công khai.
+
 Mục tiêu cho thợ làm độc lập là mở Today, biết việc tiếp theo, hoàn tất công việc và biết chính xác khách còn nợ bao nhiêu. Khách mở liên kết trên web để theo dõi việc, duyệt báo giá và kiểm tra hoá đơn. Core giữ trạng thái dùng chung cho cả hai bên.
 
 Áp dụng [phạm vi Free và Solo](decisions/2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) và [thứ tự phát hành](decisions/2026-12-01-launch-delivery-sequence.md) cho app, web và API Core. Đây là checklist thực thi. Các thay đổi luồng vẫn cần ADR được duyệt.

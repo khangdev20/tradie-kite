@@ -1,0 +1,29 @@
+- link "Skip to main content":
+  - /url: "#main"
+- main:
+  - img "TradieKite"
+  - heading "Your quote" [level=1]
+  - article:
+    - heading "River Plumbing" [level=2]
+    - paragraph: $100.00
+    - paragraph:
+      - text: AUD · Valid through
+      - time: 10 January 2027
+    - list "Quote items":
+      - listitem:
+        - paragraph: Repair kitchen tap
+        - paragraph: 1.5 × $50.00
+        - paragraph: $75.00
+      - listitem:
+        - paragraph: Replacement washer
+        - paragraph: 2 × $12.50
+        - paragraph: $25.00
+    - term: Subtotal
+    - definition: $100.00
+    - term: GST
+    - definition: $0.00
+    - term: Total
+    - definition: $100.00
+  - region "Quote response":
+    - status: Quote declined. Your response has been recorded.
+- alert

@@ -1,0 +1,69 @@
+Local verification, 28 Dec 2026 (Australia/Brisbane)
+
+Core / Business
+core: passed=370 failed=0 skipped=0
+business-api: passed=87 failed=0 skipped=0
+business-worker: passed=13 failed=0 skipped=0
+DB safety tests passed with zero skips.
+
+Mobile
+Test Suites: 59 passed, 59 total
+Tests:       575 passed, 575 total
+Snapshots:   0 total
+✖ 18 problems (0 errors, 18 warnings)
+BUILD SUCCESSFUL in 24s
+** BUILD SUCCEEDED **
+
+iOS gestures (Maestro)
+Tap on ".*Check garden tap.*"... COMPLETED
+Assert that "Slide to complete job" is visible... COMPLETED
+Swipe from (13%,91%) to (91%,91%) in 610 ms... COMPLETED
+Assert that "Job Completed" is visible... COMPLETED
+Tap on "Later"... COMPLETED
+Wait for animation to end... COMPLETED
+Swipe from (1%,44%) to (87%,44%) in 680 ms... COMPLETED
+Assert that "Upcoming" is visible... COMPLETED
+
+Web
+✓ Compiled successfully in 627ms
+✓ Generating static pages using 14 workers (26/26) in 231ms
+ℹ pass 11
+ℹ fail 0
+ℹ skipped 0
+
+Isolated Xero worker, simulated transport
+Simulated Xero SPEND A$11
+{"xero_pending":false,"confirmed":true,"sync_error":null}
+
+Upgrade fixture, migration 0019 to 0023
+tradie-mate-api Result(1) [ { migrations: '24' } ]
+tradie-mate-business/db Result(1) [ { migrations: '4' } ]
+ original_invoices | stored_gross_cents | retained_void | auto_exported
+-------------------+--------------------+---------------+---------------
+                 2 |              13500 |             1 |             0
+(1 row)
+
+ original_expenses | gross_cents | pending
+-------------------+-------------+---------
+                 1 |        1100 |       0
+(1 row)
+
+ purpose | count
+---------+-------
+ review  |     1
+ track   |     1
+(2 rows)
+
+ legacy_connections | requires_new_consent
+--------------------+----------------------
+                  1 | t
+(1 row)
+
+BEGIN
+INSERT 0 1
+ active_replacements
+---------------------
+                   1
+(1 row)
+
+ROLLBACK

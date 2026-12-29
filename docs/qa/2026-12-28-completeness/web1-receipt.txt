@@ -1,0 +1,24 @@
+- link "Skip to main content":
+  - /url: "#main"
+- main:
+  - img "TradieKite"
+  - article:
+    - heading "Receipt" [level=1]
+    - text: INV-001
+    - paragraph: Paid in full · AUD
+    - paragraph: $100.00
+    - paragraph: Paid on 28 Dec 2026
+    - heading "River Plumbing" [level=2]
+    - paragraph: Issued 28 Dec 2026
+    - list:
+      - listitem: Repair kitchen tap Qty 1.5 $75.00
+      - listitem: Replacement washer Qty 2 $25.00
+    - term: Subtotal
+    - definition: $100.00
+    - term: GST
+    - definition: $0.00
+    - term: Total
+    - definition: $100.00
+    - status: Payment confirmed
+    - button "Print or save receipt"
+- alert

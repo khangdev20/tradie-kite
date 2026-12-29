@@ -1,0 +1,7 @@
+- link "Skip to main content":
+  - /url: "#main"
+- main:
+  - img "TradieKite"
+  - heading "Invoice link unavailable" [level=1]
+  - paragraph: Ask your tradie to share a new link.
+- alert
