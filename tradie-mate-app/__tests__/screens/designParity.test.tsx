@@ -3,14 +3,21 @@ import React from 'react'
 import { Alert, Image, Linking, ScrollView } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { SlideAction, ThemeProvider } from '@tradiemate/ui-native'
+import { pick, types } from '@react-native-documents/picker'
 import api from '../../src/services/apiService'
+import { i18n } from '../../src/i18n'
+import { JobListScreen } from '../../src/screens/jobs/JobListScreen'
+import { SettingsInfoScreen } from '../../src/screens/settings/SettingsInfoScreen'
 import { SettingsScreen } from '../../src/screens/settings/SettingsScreen'
 import { DashboardScreen } from '../../src/screens/dashboard/DashboardScreen'
 import { InvoiceListScreen } from '../../src/screens/invoices/InvoiceListScreen'
 import { InvoiceDetailScreen } from '../../src/screens/invoices/InvoiceDetailScreen'
 import { EarningsScreen } from '../../src/screens/earnings/EarningsScreen'
+import * as dates from '../../src/utils/dates'
 import { NewJobScreen } from '../../src/screens/jobs/NewJobScreen'
 import { QuickJobScreen } from '../../src/screens/jobs/QuickJobScreen'
+import { AddExpenseScreen } from '../../src/screens/expenses/AddExpenseScreen'
+import { SnapDocketScreen } from '../../src/screens/invoices/SnapDocketScreen'
 import { formatWhen, nextHalfHour } from '../../src/utils/when'
 import { LanguageScreen } from '../../src/screens/settings/LanguageScreen'
 import { SyncHealthScreen } from '../../src/screens/settings/SyncHealthScreen'
@@ -81,6 +88,7 @@ afterEach(async () => {
     live.forEach((r) => r.unmount())
   })
   live.length = 0
+  await i18n.changeLanguage('en-AU')
 })
 
 const collectText = (children: any): string => {
@@ -136,6 +144,37 @@ describe('Settings shows only what is true', () => {
     const r = await render(<SettingsScreen navigation={navigation as any} route={{} as any} />)
     expect(texts(r)).not.toContain('Connected')
     expect(texts(r)).not.toContain('Not connected')
+  })
+
+  it('opens Language and each distinct footer link in the app', async () => {
+    const r = await render(<SettingsScreen navigation={navigation as any} route={{} as any} />)
+    await press(r, 'Language')
+    expect(navigation.navigate).toHaveBeenCalledWith('Language')
+    for (const page of ['Help', 'Privacy', 'Terms']) {
+      expect(pressable(r, page).props.accessibilityRole).toBe('link')
+      await press(r, page)
+      expect(navigation.navigate).toHaveBeenCalledWith('SettingsInfo', { page: page.toLowerCase() })
+    }
+  })
+
+  it.each(['privacy', 'terms', 'community'])('renders the offline English %s draft even in Chinese', async page => {
+    await i18n.changeLanguage('zh-Hans')
+    const r = await render(<SettingsInfoScreen navigation={navigation as any} route={{ params: { page } } as any} />)
+    expect(hasText(r, '英文草案')).toBe(true)
+    expect(hasText(r, 'Draft — pending Australian legal review')).toBe(true)
+    expect(hasText(r, '2026-11-29')).toBe(true)
+    expect(hasText(r, '](./')).toBe(false)
+  })
+
+  it('opens help offline and leaves composing a support email to the user', async () => {
+    const mail = jest.spyOn(Linking, 'openURL').mockResolvedValue(true)
+    const r = await render(<SettingsInfoScreen navigation={navigation as any} route={{ params: { page: 'help' } } as any} />)
+    expect(hasText(r, 'How do I schedule a job?')).toBe(true)
+    expect(mail).not.toHaveBeenCalled()
+    const [email] = r.root.findAll(n => n.props.accessibilityRole === 'link' && typeof n.props.onPress === 'function')
+    await act(async () => email.props.onPress())
+    expect(mail).toHaveBeenCalledWith('mailto:support@tradiemate.com.au')
+    mail.mockRestore()
   })
 
   it('opens Sync Health from Offline sync', async () => {
@@ -219,7 +258,7 @@ describe('invoice detail', () => {
   it.each(['DRAFT', 'SENT', 'OVERDUE'])('takes payment for a %s invoice', async (status) => {
     const r = await open({ status })
     await press(r, 'Collect payment')
-    expect(navigation.navigate).toHaveBeenCalledWith('Payment', { invoiceId: 'i1', amountCents: 33990 })
+    expect(navigation.navigate).toHaveBeenCalledWith('Payment', { invoiceId: 'i1', amountCents: 33990, gstCents: 3090 })
   })
 
   it.each(['PAID', 'VOID'])('does not take payment for a %s invoice', async (status) => {
@@ -278,6 +317,55 @@ describe('invoice detail', () => {
   })
 })
 
+describe('changing the display language', () => {
+  it('keeps the same work, schedule and amounts on Today and Jobs', async () => {
+    const job = {
+      id: 'j1', status: 'IN_PROGRESS', title: 'Kitchen tap', customerName: 'Mia',
+      scheduledAt: '2026-12-28T13:30:00', estimatedDurationMin: 75,
+    }
+    serve({
+      '/jobs': { jobs: [job] },
+      '/tradies/dashboard': {
+        jobs_today: 1, pending_invoices: 0, outstanding_cents: 900,
+        estimated_revenue_today_cents: 0, next_job: job,
+      },
+    })
+    const today = await render(<DashboardScreen navigation={navigation} />)
+    const jobs = await render(<JobListScreen navigation={navigation} />)
+    expect(hasText(jobs, 'In progress')).toBe(true)
+    await act(async () => { await i18n.changeLanguage('zh-Hans') })
+    for (const r of [today, jobs]) {
+      expect(hasText(r, 'Kitchen tap')).toBe(true)
+      expect(hasText(r, '进行中')).toBe(true)
+    }
+    expect(hasText(today, '14:45')).toBe(true)
+    expect(hasText(today, '$9')).toBe(true)
+    expect(hasText(jobs, '13:30')).toBe(true)
+    expect(hasText(jobs, '1小时15分钟')).toBe(true)
+    expect(pressable(jobs, '搜索工作')).toBeDefined()
+  })
+
+  it('retains the selected invoice status while relabelling the list and its filters', async () => {
+    serve({ '/invoices': { invoices: [
+      invoice({ id: 'sent', customerName: 'Alex', status: 'SENT' }),
+      invoice({ id: 'paid', customerName: 'Sam', status: 'PAID', paidAt: '2026-12-01T13:00:00' }),
+    ] } })
+    const r = await render(<InvoiceListScreen navigation={navigation} />)
+    await press(r, 'Status, Unpaid')
+    await press(r, 'Paid')
+    await press(r, 'Apply')
+    expect(hasText(r, 'Sam')).toBe(true)
+    await act(async () => { await i18n.changeLanguage('zh-Hans') })
+    expect(pressable(r, '状态, 已收款')).toBeDefined()
+    expect(hasText(r, '2026年12月1日')).toBe(true)
+    expect(hasText(r, 'Sam')).toBe(true)
+    expect(hasText(r, 'Alex')).toBe(false)
+    await press(r, '付款日期')
+    expect(hasText(r, '自定义时间段')).toBe(true)
+    expect(pressable(r, '应用')).toBeDefined()
+  })
+})
+
 describe('totals that were leaving money out', () => {
   it('counts overdue invoices as pending', async () => {
     serve({
@@ -289,15 +377,20 @@ describe('totals that were leaving money out', () => {
     expect(hasText(r, '$3.00')).toBe(true)
   })
 
-  it('draws every day of the month in the earnings chart', async () => {
+  it('keeps all 31 days and their amounts accessible through the monthly ranges', async () => {
     const chartData = Array.from({ length: 31 }, (_, i) => ({ label: String(i + 1), amount: i === 20 ? 5000 : 0 }))
     serve({ '/earnings/stats': { period: 'month', totalEarned: 5000, jobsCount: 1, avgJobValue: 5000, pendingPayout: 0, chartData } })
-    const r = await render(<EarningsScreen navigation={navigation} />)
-    const spoken = r.root
-      .findAll((n) => String(n.type) === 'View' && /^\d+, \$/.test(n.props.accessibilityLabel ?? ''))
-      .map((n) => n.props.accessibilityLabel)
-    expect(spoken).toHaveLength(31)
-    expect(spoken[20]).toBe('21, $50.00')
+    const clock = jest.spyOn(dates, 'formatAEST').mockReturnValueOnce('2026-12-29')
+    const r = await render(<EarningsScreen navigation={navigation} />).finally(() => clock.mockRestore())
+    const spoken: string[] = []
+    for (const range of ['1–7', '8–14', '15–21', '22–28', '29–31']) {
+      await press(r, `${range} Dec, ${range === '15–21' ? '$50.00' : '$0.00'}`)
+      const days = r.root.findAll(n => String(n.type) === 'View' && /^\w{3} \d+ Dec, \$/.test(n.props.accessibilityLabel ?? ''))
+      spoken.push(...days.map(day => day.props.accessibilityLabel))
+      await press(r, 'Back to full month')
+    }
+    expect(spoken.map(label => label.split(' ')[1])).toEqual(chartData.map(point => point.label))
+    expect(spoken[20]).toBe('Mon 21 Dec, $50.00')
   })
 })
 
@@ -364,6 +457,10 @@ describe('without the tab bar every sub screen needs its own way back', () => {
     ['Language', LanguageScreen],
     ['Sync Health', SyncHealthScreen],
     ['Signature', SignatureScreen],
+    ['Quick job', QuickJobScreen],
+    ['New job', NewJobScreen],
+    ['Add expense', AddExpenseScreen],
+    ['Snap a docket', SnapDocketScreen],
   ])('%s uses the standard header', async (_name, Screen: React.ComponentType<any>) => {
     const r = await render(<Screen navigation={navigation} route={{ params: { invoiceId: 'i1', amountCents: 100 } }} />)
     await back(r)
@@ -426,17 +523,19 @@ describe('job detail follows the board', () => {
     openURL.mockRestore()
   })
 
-  it('has no Add Photo button that does nothing', async () => {
+  it('opens the image picker and keeps an empty job unchanged if no photo is chosen', async () => {
+    ;(pick as jest.Mock).mockResolvedValueOnce([])
     const r = await open()
-    expect(hasText(r, 'Add Photo')).toBe(false)
-    expect(hasText(r, 'Photos')).toBe(false)
+    await press(r, 'Add photo')
+    expect(pick).toHaveBeenCalledWith({ type: [types.images], allowMultiSelection: false })
+    expect(r.root.findAllByType(Image)).toHaveLength(0)
   })
 
   it('still shows photos the job already has', async () => {
     const r = await open({ photos: ['https://files.example/a.jpg'] })
     const [photo] = r.root.findAllByType(Image)
     expect(photo.props.source).toEqual({ uri: 'https://files.example/a.jpg' })
-    expect(photo.props.accessibilityLabel).toBe('Job photo 1 of 1')
+    expect(pressable(r, 'Job photo 1 of 1')).toBeDefined()
   })
 
   it('pins the slide action below the scrolling content', async () => {
@@ -495,7 +594,7 @@ describe('Later Today only lists what is still to do today', () => {
     expect(shown).toEqual(['Next one', 'Later this afternoon', 'Underway now'])
     const labels = texts(r)
     expect(labels.indexOf('Underway now')).toBeLessThan(labels.indexOf('Next one'))
-    expect(labels.indexOf('Underway now')).toBeLessThan(labels.indexOf('Expected'))
+    expect(labels.indexOf('Underway now')).toBeLessThan(labels.indexOf('Outstanding'))
     expect(labels.filter(t => t === 'Underway now')).toHaveLength(1)
     await press(r, 'Open job')
     expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
@@ -503,14 +602,17 @@ describe('Later Today only lists what is still to do today', () => {
     })
   })
 
-  it('says so when nothing else is left today', async () => {
+  it('shows the quick job action once without a second empty schedule for an unbooked day', async () => {
     serve({
       '/tradies/dashboard': { jobs_today: 0, pending_invoices: 0, estimated_revenue_today_cents: 0, next_job: null },
       '/jobs': { jobs: [job('b', 'Booked for tomorrow', at(1, 9))] },
     })
     const r = await render(<DashboardScreen navigation={navigation} />)
     expect(hasText(r, 'Booked for tomorrow')).toBe(false)
-    expect(hasText(r, 'No other jobs scheduled for today')).toBe(true)
+    expect(hasText(r, 'No jobs booked yet today')).toBe(true)
+    expect(hasText(r, 'Add a quick job')).toBe(true)
+    expect(hasText(r, 'No other jobs scheduled for today')).toBe(false)
+    expect(hasText(r, 'Later today')).toBe(false)
   })
 })
 
@@ -520,7 +622,7 @@ describe('commute time only comes from real places', () => {
     serve({
       '/jobs/j1': {
         id: 'j1', title: 'Fix tap', address: '1 Pipe St', customerName: 'Sam', status: 'UPCOMING',
-        scheduledAt: new Date().toISOString(), lat: '-27.4698', lng: '153.0251', ...over,
+        scheduledAt: new Date().toISOString(), canTrack: true, lat: '-27.4698', lng: '153.0251', ...over,
       },
     })
     mockApi.post.mockImplementation((url: string) => (url === '/maps/route' ? body(route) : body({})))

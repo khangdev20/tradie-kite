@@ -150,6 +150,9 @@ describe('ADR-0059 header standardisation and scroll UX', () => {
     const r = await render(<WebsiteScreen navigation={nav as any} route={{ key: 'web', name: 'Website' } as any} />)
     const navHeader = r.root.findByType(NavHeader)
     expect(navHeader.props.title).toBe('Your website')
+    expect(r.root.findAllByProps({ children: 'Coming soon' }).length).toBeGreaterThan(0)
+    expect(r.root.findAllByProps({ children: '$15 a month' }).length).toBeGreaterThan(0)
+    expect(r.root.findAllByProps({ label: 'Set up my website' })).toHaveLength(0)
     expect(navHeader.props.leadingLabel).toBe('Back to profile')
     expect(navHeader.props.divider).toBe('onScroll')
     expect(navHeader.props.scrolled).toBe(false)
@@ -272,14 +275,14 @@ describe('ADR-0059 header standardisation and scroll UX', () => {
     expect(allText).toContain('Next job')
     expect(allText).toContain('Bathroom renovation site visit')
 
-    const jobsStat = r.root.find((n) => n.props.accessibilityLabel === 'Jobs: 1' && typeof n.props.onPress === 'function')
-    const invoicesStat = r.root.find((n) => n.props.accessibilityLabel === 'To invoice: 2' && typeof n.props.onPress === 'function')
-    const expectedStat = r.root.find((n) => n.props.accessibilityLabel === 'Expected: $339.90' && typeof n.props.onPress === 'function')
+    const jobsStat = r.root.find((n) => n.props.accessibilityLabel === 'Jobs today, 0 of 1 done' && typeof n.props.onPress === 'function')
+    const invoicesStat = r.root.find((n) => n.props.accessibilityLabel === 'Outstanding, Unavailable' && typeof n.props.onPress === 'function')
+    const collectedStat = r.root.find((n) => n.props.accessibilityLabel === 'Collected today, $339.90 AUD' && typeof n.props.onPress === 'function')
 
     act(() => {
       jobsStat.props.onPress()
       invoicesStat.props.onPress()
-      expectedStat.props.onPress()
+      collectedStat.props.onPress()
     })
     expect(nav.navigate).toHaveBeenCalledWith('Jobs')
     expect(nav.navigate).toHaveBeenCalledWith('Invoices')

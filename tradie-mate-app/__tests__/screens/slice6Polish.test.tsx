@@ -235,7 +235,7 @@ describe('ADR-0051 Slice 6', () => {
 
   it('PaymentScreen renders a single pinned action and CashPaid receipt breakdown on cash payment', async () => {
     const r = await render(
-      <PaymentScreen route={{ params: { invoiceId: 'i1', amountCents: 28600 } }} navigation={navigation} />,
+      <PaymentScreen route={{ params: { invoiceId: 'i1', amountCents: 28600, gstCents: 2600 } }} navigation={navigation} />,
     )
     const footer = r.root.findByType(ScreenFooter)
     expect(footer.findAll((n) => String(n.type) === 'View' && n.props.accessibilityRole === 'button')).toHaveLength(1)

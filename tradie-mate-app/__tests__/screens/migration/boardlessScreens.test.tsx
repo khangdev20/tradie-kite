@@ -1,7 +1,7 @@
 import React from 'react'
-import { AccessibilityInfo } from 'react-native'
+import { AccessibilityInfo, Alert } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
-import { ThemeProvider } from '@tradiemate/ui-native'
+import { Button, ThemeProvider } from '@tradiemate/ui-native'
 import { SyncHealthScreen } from '../../../src/screens/settings/SyncHealthScreen'
 import { ABNScreen } from '../../../src/screens/auth/ABNScreen'
 import { IntegrationsScreen } from '../../../src/screens/integrations/IntegrationsScreen'
@@ -51,18 +51,21 @@ jest.mock('../../../src/services/apiService', () => ({
 }))
 
 const mockStableQueue: any[] = []
+const mockSyncQueue = jest.fn(async () => ({ success: true, syncedCount: 1 }))
+const mockClearQueue = jest.fn()
+let mockConnection = 'online'
 jest.mock('../../../src/hooks/useOfflineQueue', () => ({
   useOfflineQueue: () => ({
     queue: mockStableQueue,
     addToQueue: jest.fn(),
-    syncQueue: jest.fn(() => Promise.resolve({ success: true, syncedCount: 0 })),
-    clearQueue: jest.fn(),
+    syncQueue: mockSyncQueue,
+    clearQueue: mockClearQueue,
     clearAccountQueue: jest.fn(),
   }),
 }))
 
 jest.mock('../../../src/hooks/useNetworkState', () => ({
-  useNetworkState: () => ({ status: 'online', isConnected: true }),
+  useNetworkState: () => ({ status: mockConnection, isConnected: mockConnection !== 'offline' }),
 }))
 
 jest.mock('../../../src/hooks/useEntitlements', () => ({
@@ -137,8 +140,10 @@ describe('board-less screens migrated to ui-native render in light and dark', ()
           <ThemeProvider scheme={scheme}><SyncHealthScreen navigation={navigation} /></ThemeProvider>,
         )
         expect(hasText(r, 'Offline & sync')).toBe(true)
-        expect(hasText(r, 'All caught up')).toBe(true)
-        expect(hasText(r, 'Sync now')).toBe(true)
+        expect(hasText(r, 'Connected')).toBe(true)
+        expect(hasText(r, 'No changes waiting to upload')).toBe(true)
+        expect(hasText(r, 'Sync now')).toBe(false)
+        expect(hasText(r, 'Discard unsent changes')).toBe(false)
       })
 
       it('ABN', async () => {
@@ -165,7 +170,11 @@ describe('board-less screens migrated to ui-native render in light and dark', ()
         )
         expect(hasText(r, 'Account & Plan')).toBe(true)
         expect(hasText(r, 'Current Plan')).toBe(true)
-        expect(hasText(r, 'Upgrade plan')).toBe(true)
+        expect(hasText(r, 'Available plans')).toBe(true)
+        expect(hasText(r, '2 / 10')).toBe(true)
+        expect(hasText(r, '1 / 10')).toBe(true)
+        expect(r.root.findAllByProps({ accessibilityLabel: 'Subscribe to Solo' })).toHaveLength(0)
+        expect(r.root.findAllByProps({ accessibilityLabel: 'Subscribe to Free' })).toHaveLength(0)
       })
 
       it('VoiceAgent', async () => {
@@ -243,5 +252,70 @@ describe('ABN field validation state and screen-reader announcement', () => {
     await type(r, '5182')
     expect(announce).not.toHaveBeenCalled()
     announce.mockRestore()
+  })
+})
+
+describe('Offline & sync queue', () => {
+  const screen = () => render(
+    <ThemeProvider scheme="light"><SyncHealthScreen navigation={navigation} /></ThemeProvider>,
+  )
+  const button = (r: Renderer, label: string) =>
+    r.root.findAllByType(Button).find(b => b.props.label === label)!.props
+  beforeEach(() => {
+    mockStableQueue.push({ id: 'q1', action: 'CREATE_JOB', timestamp: new Date(2026, 11, 27, 9, 30).toISOString() })
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    mockStableQueue.length = 0
+    mockConnection = 'online'
+    jest.restoreAllMocks()
+    jest.clearAllMocks()
+  })
+
+  it('keeps connection independent from the queue and avoids sending offline', async () => {
+    mockConnection = 'offline'
+    const r = await screen()
+    expect(hasText(r, "You're offline")).toBe(true)
+    expect(hasText(r, '1 change waiting to upload')).toBe(true)
+    expect(hasText(r, 'New job')).toBe(true)
+    expect(hasText(r, '27 Dec')).toBe(true)
+    expect(hasText(r, '9:30')).toBe(true)
+    await button(r, 'Sync now').onPress()
+    expect(mockSyncQueue).not.toHaveBeenCalled()
+    expect(Alert.alert).toHaveBeenCalledWith('Offline', expect.any(String))
+    mockStableQueue.length = 0
+    const empty = await screen()
+    expect(hasText(empty, "You're offline")).toBe(true)
+    expect(hasText(empty, 'No changes waiting to upload')).toBe(true)
+    expect(hasText(empty, 'backed up')).toBe(false)
+  })
+
+  it('allows retry after a failure and requires confirmation before discarding', async () => {
+    mockSyncQueue.mockResolvedValueOnce({ success: false, syncedCount: 0 })
+    const r = await screen()
+    await act(async () => { await button(r, 'Sync now').onPress() })
+    expect(mockSyncQueue).toHaveBeenCalledWith(true)
+    expect(Alert.alert).toHaveBeenCalledWith('Sync failed', expect.any(String))
+    expect(button(r, 'Sync now').disabled).toBe(false)
+    button(r, 'Discard unsent changes').onPress()
+    expect(mockClearQueue).not.toHaveBeenCalled()
+    const actions = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2]
+    expect(actions?.[0].style).toBe('cancel')
+    actions?.[1].onPress?.()
+    expect(mockClearQueue).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not report a completed upload when the current profile synced zero changes', async () => {
+    mockSyncQueue.mockResolvedValueOnce({ success: true, syncedCount: 0 })
+    const r = await screen()
+    await act(async () => { await button(r, 'Sync now').onPress() })
+    expect(Alert.alert).toHaveBeenCalledWith('No changes synced', expect.any(String))
+  })
+
+  it('blocks sync and discard while an upload is in progress', async () => {
+    mockConnection = 'syncing'
+    const r = await screen()
+    expect(button(r, 'Syncing…').disabled).toBe(true)
+    expect(button(r, 'Discard unsent changes').disabled).toBe(true)
   })
 })
