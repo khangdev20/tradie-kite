@@ -289,12 +289,12 @@ function ReportRow({
 }) {
   const styles = useStyles()
   return (
-    <View accessible accessibilityLabel={[label, value].join(', ')} style={[styles.row, divider && styles.divider]}>
+    <View accessible accessibilityLabel={[label, value].join(', ')} style={[styles.row, divider && styles.divider, strong && styles.total]}>
       <AppText variant="body" weight={strong ? '500' : '400'} tone={strong ? 'default' : 'muted'} style={styles.label}>
         {label}
       </AppText>
       <AppText
-        variant="body"
+        variant={strong ? 'subtitle' : 'body'}
         weight={strong ? '600' : '500'}
         tone={strong ? 'accent' : 'default'}
         tabular
@@ -316,6 +316,7 @@ const useStyles = makeStyles((t) => ({
     columnGap: t.space.m,
     rowGap: t.space.xs,
   },
+  total: { paddingTop: t.space.m, paddingBottom: t.space.xs },
   divider: { borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
   label: { flexGrow: 1, flexBasis: 145 },
   value: { marginLeft: 'auto', maxWidth: '100%' },

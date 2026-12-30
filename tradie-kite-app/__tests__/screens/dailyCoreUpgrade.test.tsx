@@ -88,6 +88,17 @@ afterEach(async () => {
 
 describe('ADR-0068: Batch 1 Daily Core screens upgrade', () => {
   describe('CalendarScreen', () => {
+    it('passes the selected local day to the new job instead of defaulting to today', async () => {
+      mockApi.get.mockResolvedValue({ success: true, data: { jobs: [] } })
+      const r = await render(<CalendarScreen navigation={navigation} />)
+      const calendar = r.root.find(n => !!n.props.dayComponent && !!n.props.current)
+      await act(async () => calendar.props.onDayPress({ dateString: '2030-01-10' }))
+      await press(r, 'Add job')
+      expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
+        screen: 'NewJob', initial: false, params: { selectedDay: '2030-01-10' },
+      })
+    })
+
     it('provides separate month buttons and keeps the screen reader month adjustment', async () => {
       mockApi.get.mockResolvedValueOnce({ success: true, data: { jobs: [] } })
       const r = await render(<CalendarScreen navigation={navigation} />)
@@ -189,10 +200,9 @@ describe('ADR-0068: Batch 1 Daily Core screens upgrade', () => {
         expect(rows.map(row => row.props.job.id)).toEqual(['j-early', 'j-late'])
         expect(rows.every(row => row.props.agenda && !row.props.children)).toBe(true)
         expect(all).toContain('45 min')
-        await press(r, 'Afternoon pipe check, 2:30 PM, 45 min, Bardon · Tom Reilly, Confirmed')
-        expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
-          screen: 'JobDetail', initial: false, params: { jobId: 'j-late' },
-        })
+        expect(rows.map(row => row.props.stop)).toEqual([1, 2])
+        await press(r, 'Stop 2, Afternoon pipe check, 2:30 PM, 45 min, Bardon · Tom Reilly, Confirmed')
+        expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j-late' })
         expect(all.indexOf('Morning tap fix')).toBeLessThan(all.indexOf('Afternoon pipe check'))
         expect(hasText(r, 'Paddington · Sarah Jenkins')).toBe(true)
         expect(hasText(r, 'On the way')).toBe(true)

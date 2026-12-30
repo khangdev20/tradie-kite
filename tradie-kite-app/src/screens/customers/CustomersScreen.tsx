@@ -33,6 +33,7 @@ import {
   useTheme,
 } from '@tradiemate/ui-native'
 import api from '../../services/apiService'
+import { useAppTranslation } from '../../i18n'
 import { useAuthStore } from '../../store/auth.store'
 import { formatAUD } from '../../utils/gst'
 import { customerKeys, type Customer } from './customerTypes'
@@ -40,14 +41,7 @@ import { customerKeys, type Customer } from './customerTypes'
 type Filter = 'all' | 'on_app' | 'not_invited'
 type Props = NativeStackScreenProps<ProfileStackParamList, 'Customers'>
 
-const FILTERS: Array<{ value: Filter; label: string }> = [
-  { value: 'all', label: 'All sources' },
-  { value: 'on_app', label: 'Other sources' },
-  { value: 'not_invited', label: 'Added manually' },
-]
-
 const otherSource = (customer: Customer) => customer.source !== 'MANUAL'
-const customerCount = (count: number) => `${count} ${count === 1 ? 'customer' : 'customers'}`
 
 async function fetchCustomers(search: string, filter: Filter, signal: AbortSignal) {
   const owner = snapshotOwner()
@@ -73,18 +67,19 @@ async function fetchCustomers(search: string, filter: Filter, signal: AbortSigna
   return rows
 }
 
-async function inviteCustomer(name: string) {
-  const firstName = name.split(/\s+/)[0]
-  try {
-    await Share.share({
-      message: `Hi ${firstName}, I'd like to invite you to TradieKite. Learn more at https://tradiemate.com.au`,
-    })
-  } catch {
-    Alert.alert('Could not open sharing', 'Please try again.')
-  }
+export function CustomersScreen({ navigation }: Props) {
+  const tradieId = useAuthStore(state => state.tradieId)
+  const profileId = useAuthStore(state => state.profileContext?.activeProfile?.id)
+  const listKey = customerKeys.lists(tradieId, profileId)
+  // Do not carry a name or phone query across business profiles.
+  return <CustomerList key={JSON.stringify(listKey)} navigation={navigation} listKey={listKey} />
 }
 
-export function CustomersScreen({ navigation }: Props) {
+function CustomerList({ navigation, listKey }: {
+  navigation: Props['navigation']
+  listKey: ReturnType<typeof customerKeys.lists>
+}) {
+  const { t, language } = useAppTranslation()
   const styles = useStyles()
   const isFocused = useIsFocused()
   const insets = useSafeAreaInsets()
@@ -92,8 +87,10 @@ export function CustomersScreen({ navigation }: Props) {
   const scrollHeader = useScrollHeader()
   const { width, fontScale } = useWindowDimensions()
   const compact = width / fontScale < 360
+  const searchPrompt = width / fontScale < 210 ? 'filters.search'
+    : compact ? 'customerList.search' : 'customerList.placeholder'
   const [focused, setFocused] = useState(false)
-  const tradieId = useAuthStore(state => state.tradieId)
+  const [focusedRow, setFocusedRow] = useState<string>()
   const [search, setSearch] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -105,8 +102,6 @@ export function CustomersScreen({ navigation }: Props) {
     return () => clearTimeout(timeout)
   }, [search])
 
-  const profileId = useAuthStore(state => state.profileContext?.activeProfile?.id)
-  const listKey = customerKeys.lists(tradieId, profileId)
   const allCustomers = useQuery({
     queryKey: [...listKey, '', 'all'],
     queryFn: ({ signal }) => fetchCustomers('', 'all', signal),
@@ -130,26 +125,24 @@ export function CustomersScreen({ navigation }: Props) {
   })
   const results = isFiltered ? filteredCustomers : allCustomers
   const total = allCustomers.data?.length
-  const summary = total === undefined ? undefined : customerCount(total)
+  const summary = total === undefined ? undefined : t('customerList.count', { count: total })
   const list = useRef<FlatList<Customer | Heading>>(null)
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false })
   }, [searchTerm, filter])
-  const rows = React.useMemo(
-    () =>
-      grouped(
-        [...(results.data ?? [])].sort((a, b) =>
-          a.name.trim().localeCompare(b.name.trim(), undefined, { sensitivity: 'base' }),
-        ),
-        item => {
-          const letter = item.name.trim().normalize('NFD').charAt(0).toLocaleUpperCase()
-          return /^\p{L}$/u.test(letter) ? letter : '#'
-        },
-      ),
-    [results.data],
-  )
+  const rows = React.useMemo(() => {
+    const sorted = [...(results.data ?? [])].sort((a, b) =>
+      a.name.trim().localeCompare(b.name.trim(), language, { sensitivity: 'base' }),
+    )
+    // Small result sets fit on one screen without an index between every pair.
+    if (sorted.length <= 10) return sorted
+    return grouped(sorted, item => {
+      const letter = item.name.trim().normalize('NFD').charAt(0).toLocaleUpperCase()
+      return /^\p{L}$/u.test(letter) ? letter : '#'
+    })
+  }, [results.data, language])
   const resultCount = results.data?.length
-  const resultLabel = resultCount === undefined ? undefined : `${customerCount(resultCount)} found`
+  const resultLabel = resultCount === undefined ? undefined : t('customerList.found', { count: resultCount })
   const announcement = results.isError ? undefined : isFiltered ? resultLabel : summary
 
   useEffect(() => {
@@ -164,29 +157,36 @@ export function CustomersScreen({ navigation }: Props) {
     setFilter('all')
   }
 
+  const inviteCustomer = async (name: string) => {
+    const firstName = name.split(/\s+/)[0]
+    try {
+      await Share.share({
+        message: `Hi ${firstName}, I'd like to invite you to TradieKite. Learn more at https://tradiemate.com.au`,
+      })
+    } catch {
+      Alert.alert(t('customerList.shareError'), t('read.retry'))
+    }
+  }
+
   let emptyState: React.ReactElement = (
     <EmptyState
       icon="user"
-      title={isFiltered ? 'No matching customers' : 'No customers yet'}
-      message={
-        isFiltered
-          ? 'Try another name, phone number, or suburb.'
-          : 'Add your regulars here so creating jobs and invoices takes seconds.'
-      }
-      actionLabel={isFiltered ? 'Clear filters' : 'Add customer'}
-      onActionPress={isFiltered ? clearFilters : () => navigation.navigate('CustomerDetail', {})}
+      title={isFiltered ? t('customerList.noResults') : t('customerList.empty')}
+      message={isFiltered ? t('customerList.noResultsHelp') : t('customerList.emptyHelp')}
+      actionLabel={isFiltered ? t('jobs.clear') : undefined}
+      onActionPress={isFiltered ? clearFilters : undefined}
     />
   )
   if (results.isPending) {
-    emptyState = <SkeletonList rows={5} avatar trailing={false} accessibilityLabel="Loading customers" />
+    emptyState = <SkeletonList rows={5} avatar trailing={false} accessibilityLabel={t('customerList.loading')} />
   }
   if (results.isError) {
     emptyState = (
       <EmptyState
         icon="alert"
-        title="Could not load customers"
-        message="Check your connection and try again."
-        actionLabel="Try again"
+        title={t('customerList.failed')}
+        message={t('read.retryMessage')}
+        actionLabel={t('read.retry')}
         onActionPress={() => results.refetch()}
       />
     )
@@ -195,42 +195,52 @@ export function CustomersScreen({ navigation }: Props) {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.root}>
       <Screen
+        key={fontScale}
         contentStyle={width < 360 ? styles.narrow : undefined}
         header={
           <NavHeader
-            title="Customers"
-            leadingLabel="Back to Account"
+            title={t('profile.customers')}
+            leadingLabel={t('customerList.back')}
             divider="onScroll"
             scrolled={scrollHeader.scrolled}
             onLeadingPress={navigation.goBack}
-            actionLabel="Add"
-            actionAccessibilityLabel="Add customer"
+            actionLabel={t('customerList.add')}
+            actionAccessibilityLabel={t('customerList.addLabel')}
             onActionPress={() => navigation.navigate('CustomerDetail', {})}
           />
         }
       >
         <View style={styles.controls}>
           <SearchField
-            accessibilityLabel="Search customers by name, phone or suburb"
-            placeholder={width / fontScale < 270 ? 'Search customers' : 'Search name or suburb'}
+            accessibilityLabel={t('customerList.searchLabel')}
+            placeholder={t(searchPrompt)}
             autoCapitalize="none"
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             value={search}
             onChangeText={setSearch}
           />
-          <ActivityFilters
-            fields={[{ label: 'Source', options: FILTERS }]}
-            selection={{ values: [filter], period: { kind: 'all' } }}
-            searching={!!search.trim()}
-            onClear={clearFilters}
-            onApply={next => setFilter(next.values[0] as Filter)}
-          />
-          {!results.isError && (!focused || isFiltered) && announcement ? (
-            <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">
-              {isTyping ? 'Searching customers…' : announcement}
-            </AppText>
-          ) : null}
+          <View style={!compact && styles.filterLine}>
+            <View style={!compact && styles.flex}>
+              <ActivityFilters
+                compact
+                fields={[{ label: t('customerList.source'), options: [
+                  { value: 'all', label: t('customerList.all') },
+                  { value: 'on_app', label: t('customerList.other') },
+                  { value: 'not_invited', label: t('customerList.manual') },
+                ] }]}
+                selection={{ values: [filter], period: { kind: 'all' } }}
+                searching={!!search.trim()}
+                onClear={clearFilters}
+                onApply={next => setFilter(next.values[0] as Filter)}
+              />
+            </View>
+            {!results.isError && (!focused || isFiltered) && announcement ? (
+              <AppText variant="label" tone="muted" accessibilityLiveRegion="polite">
+                {isTyping ? t('customerList.searching') : announcement}
+              </AppText>
+            ) : null}
+          </View>
         </View>
         <FlatList
           ref={list}
@@ -250,57 +260,58 @@ export function CustomersScreen({ navigation }: Props) {
             (results.isError || results.isPaused) && results.data?.length ? (
               <Banner
                 tone="warning"
-                title="Showing saved customers. This list may be out of date."
-                message="Tap to retry"
+                title={t('customerList.saved')}
+                message={t('customerList.retry')}
                 onPress={() => results.refetch()}
               />
             ) : null
           }
           ListEmptyComponent={emptyState}
           renderItem={({ item }) => {
-            if ('heading' in item) return <GroupHeading item={item} />
+            if ('heading' in item) return <GroupHeading compact item={item} />
             const other = otherSource(item)
-            const status = other ? 'Other sources' : 'Added manually'
-            const jobs = `${item.totalJobs} ${item.totalJobs === 1 ? 'job' : 'jobs'}`
-            const spend = item.totalSpentCents > 0 ? formatAUD(item.totalSpentCents) : null
-            const subtitle = [item.suburb, jobs].filter(Boolean).join(' · ')
-            const identity = [item.name, item.phone || item.email].filter(Boolean).join(', ')
-            const stackAmount = compact || (spend?.length ?? 0) > 11
+            const source = other ? t('customerList.other') : t('customerList.manual')
+            const contact = item.phone?.trim() || item.email?.trim()
+            const identity = [item.name, contact].filter(Boolean).join(', ')
+            const location = [contact, item.suburb].filter(Boolean).join(' · ')
+            const jobs = t('jobs.count', { count: item.totalJobs })
+            const spent = item.totalSpentCents > 0
+              ? t('customerList.spent', { amount: formatAUD(item.totalSpentCents) })
+              : null
+            const visibleSource = filter === 'all' && (other ? source : t('customerList.manualShort'))
+            const activity = [jobs, spent, visibleSource].filter(Boolean).join(' · ')
             return (
-              <View style={styles.customerRow}>
+              <View style={[styles.customerRow, compact && styles.stacked]}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={[identity, subtitle, spend, status].filter(Boolean).join(', ')}
-                  accessibilityHint="Opens customer details"
+                  accessibilityLabel={[identity, item.suburb, jobs, spent, source].filter(Boolean).join(', ')}
+                  accessibilityHint={t('customerList.open')}
+                  onFocus={() => setFocusedRow(item.id)}
+                  onBlur={() => setFocusedRow(undefined)}
                   onPress={() => navigation.navigate('CustomerDetail', { customerId: item.id })}
-                  style={({ pressed }) => [styles.customer, pressed && styles.pressed]}
+                  style={({ pressed }) => [styles.customer, !compact && styles.flex,
+                    focusedRow === item.id && styles.focus, pressed && styles.pressed]}
                 >
-                  <Avatar name={item.name} size={44} />
+                  <Avatar name={item.name} />
                   <View style={styles.identity}>
                     <AppText variant="navTitle">{item.name}</AppText>
-                    <AppText variant="label" tone="muted">{item.phone || item.email}</AppText>
-                    {spend && stackAmount && <AppText variant="bodyStrong" tabular>{spend}</AppText>}
+                    {location ? <AppText variant="label" tone="muted">{location}</AppText> : null}
+                    <AppText variant="caption" tone="muted">{activity}</AppText>
                   </View>
-                  {spend && !stackAmount && <AppText variant="bodyStrong" tabular>{spend}</AppText>}
                 </Pressable>
-                <View style={styles.metadata}>
-                  <AppText variant="caption" tone="muted" style={styles.metaText} accessible={false}>
-                    {subtitle}{compact ? '\n' : ' · '}{status}
-                  </AppText>
-                  {!other && (
-                    <Button
-                      label="Invite"
-                      accessibilityLabel={`Invite ${identity}`}
-                      accessibilityHint="Opens the share sheet"
-                      size="sm"
-                      style={styles.invite}
-                      variant="text"
-                      fullWidth={false}
-                      wrapLabel
-                      onPress={() => inviteCustomer(item.name)}
-                    />
-                  )}
-                </View>
+                {!other && (
+                  <Button
+                    label={t('customerList.invite')}
+                    accessibilityLabel={t('customerList.inviteLabel', { identity })}
+                    accessibilityHint={t('customerList.inviteHint')}
+                    size="sm"
+                    style={[styles.invite, compact && styles.inviteStacked]}
+                    variant="text"
+                    fullWidth={false}
+                    wrapLabel
+                    onPress={() => inviteCustomer(item.name)}
+                  />
+                )}
               </View>
             )
           }}
@@ -314,12 +325,18 @@ const useStyles = makeStyles(t => ({
   root: { flex: 1 },
   narrow: { paddingHorizontal: t.space.m },
   controls: { gap: t.space.xs, paddingTop: t.space.s },
-  list: { paddingTop: 8 },
-  customerRow: { paddingTop: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.hairline },
+  flex: { flex: 1 },
+  filterLine: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
+  list: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
+  customerRow: {
+    flexDirection: 'row', alignItems: 'center', columnGap: t.space.s, paddingVertical: t.space.sm,
+    borderBottomWidth: 1, borderColor: t.colors.hairline,
+  },
+  stacked: { flexDirection: 'column', alignItems: 'stretch' },
   customer: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
-  identity: { flex: 1, gap: 2 },
-  metadata: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
-  metaText: { flex: 1, paddingTop: t.space.xs, paddingBottom: t.space.sm },
-  invite: { minHeight: 48, minWidth: 48, paddingBottom: t.space.s, alignSelf: 'center' },
+  identity: { flex: 1, gap: t.space.xxs },
+  focus: { outlineWidth: 2, outlineColor: t.colors.text, outlineOffset: 2 },
+  invite: { minHeight: 48, minWidth: 48, alignSelf: 'center' },
+  inviteStacked: { alignSelf: 'flex-end', marginTop: t.space.xs },
   pressed: { opacity: 0.75 },
 }))

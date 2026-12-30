@@ -26,7 +26,7 @@ jest.mock('../../../src/services/apiService', () => ({
               id: 'j1',
               title: 'Fix leaking tap',
               address: '45 Bunnings Rd',
-              status: 'PENDING',
+              status: 'UPCOMING',
               scheduledAt: new Date().toISOString(),
               customerPhone: '0412345678',
               customerName: 'Sarah Wilson',
@@ -172,7 +172,12 @@ describe('migrated screens render in light and dark', () => {
           </ThemeProvider>,
         )
         expect(hasText(r, 'Fix leaking tap')).toBe(true)
-        expect(hasText(r, 'Call')).toBe(true)
+        for (const action of ['Call', 'Message']) {
+          const contact = r.root.findAll(node => node.props.accessibilityRole === 'button' &&
+            node.props.accessibilityLabel === action && typeof node.props.onPress === 'function')
+          expect(contact.length).toBeGreaterThan(0)
+          expect(contact[0].props.disabled).toBe(false)
+        }
       })
 
       it('NewJob', async () => {

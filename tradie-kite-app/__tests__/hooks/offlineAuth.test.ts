@@ -2,16 +2,28 @@ import api, { ApiError } from '../../src/services/apiService'
 import { TokenStorage } from '../../src/services/tokenStorage'
 import { useOfflineQueueStore } from '../../src/hooks/useOfflineQueue'
 import { useAuthStore } from '../../src/store/auth.store'
-import { pendingJobs } from '../../src/offline/jobs'
+import { localJob, pendingJobs } from '../../src/offline/jobs'
 import { getLocalJobs, saveLocalJobs } from '../../src/offline/repositories/jobRepository'
 import { queuedInvoices, saveOfflineInvoice } from '../../src/offline/repositories/invoiceRepository'
 import { saveSnapshot, snapshot, snapshotOwner } from '../../src/offline/snapshots'
 import { offlineStorage } from '../../src/offline/storage'
-import { queuedPhoto, readPhoto } from '../../src/offline/jobPhotos'
+import { queuedPhoto, readPhoto, removeUploadedPhoto } from '../../src/offline/jobPhotos'
+import { readJobs } from '../../src/services/jobListRead'
 
 function context(id: string, profileId = 'personal') {
   const profile = { id: profileId, orgId: `${profileId}-org`, orgName: 'Fixture', role: 'owner' as const }
   return { account: { id, firstName: 'Fixture', lastName: 'Tradie' }, profiles: [profile], activeProfile: profile }
+}
+
+async function restartQueue() {
+  // Zustand merges restored values into RAM. Start empty, preserving only the saved bytes.
+  const key = 'offline-queue-storage'
+  const saved = offlineStorage.getString(key)
+  if (!saved) throw new Error('Queue was never persisted')
+  useOfflineQueueStore.setState({ queue: [], aliases: {} })
+  offlineStorage.set(key, saved)
+  await useOfflineQueueStore.persist.rehydrate()
+  return useOfflineQueueStore.getState().queue
 }
 
 describe('offline queue session ownership', () => {
@@ -23,6 +35,121 @@ describe('offline queue session ownership', () => {
   })
 
   afterEach(() => jest.restoreAllMocks())
+
+  describe('job photo removal', () => {
+    const dataUrl = 'data:image/png;base64,iVBORw0KGgoAAAA='
+    const name = 'a'.repeat(64) + '.png'
+    const key = 'job-photos/personal-org/job/' + name
+    const remaining = 'job-photos/personal-org/job/' + 'b'.repeat(64) + '.jpg'
+    const owner = 'snapshot:a:personal-org:personal:'
+    const job = { id: 'job', title: 'Tap', status: 'UPCOMING', photos: [key, remaining] }
+    const response = { success: true, data: { jobId: job.id, name } }
+    function activate(profileId = 'personal') {
+      const profileContext = context('a', profileId)
+      TokenStorage.setProfileContext(profileContext)
+      useAuthStore.setState({ tradieId: 'a', profileContext, profileContextCurrent: true })
+    }
+    beforeEach(() => {
+      TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
+      activate()
+    })
+
+    it('cancels one queued photo offline and keeps the other work through restart', async () => {
+      const { addToQueue, cancelJobPhoto } = useOfflineQueueStore.getState()
+      addToQueue('ADD_JOB_PHOTO', { jobId: 'job', dataUrl })
+      addToQueue('ADD_JOB_PHOTO', { jobId: 'job', dataUrl })
+      addToQueue('UPDATE_NOTES', { jobId: 'job', notes: 'keep' })
+      const [first, second, notes] = useOfflineQueueStore.getState().queue
+      expect(cancelJobPhoto('other', first.id)).toBe('changed')
+      expect(cancelJobPhoto('job', notes.id)).toBe('changed')
+      activate('other')
+      expect(cancelJobPhoto('job', first.id)).toBe('changed')
+      activate()
+      expect(cancelJobPhoto('job', first.id)).toBe('removed')
+      expect(cancelJobPhoto('job', first.id)).toBe('changed')
+      expect(await restartQueue()).toEqual([second, notes])
+      expect(queuedPhoto(first)).toBeUndefined()
+      expect(queuedPhoto(second)).toBe(dataUrl)
+    })
+
+    it('never cancels a running upload or treats a completed upload as a local cancellation', async () => {
+      const { addToQueue, cancelJobPhoto, syncQueue } = useOfflineQueueStore.getState()
+      addToQueue('ADD_JOB_PHOTO', { jobId: 'job', dataUrl })
+      const [photo] = useOfflineQueueStore.getState().queue
+      let finish!: () => void
+      jest.spyOn(api, 'put').mockImplementationOnce(() => new Promise(resolve => {
+        finish = () => resolve({ success: true, data: { key } })
+      }))
+      const sync = syncQueue()
+      expect(cancelJobPhoto('job', photo.id)).toBe('syncing')
+      expect(queuedPhoto(photo)).toBe(dataUrl)
+      finish()
+      await sync
+      expect(cancelJobPhoto('job', photo.id)).toBe('changed')
+      expect(await readPhoto('job', key)).toBe(dataUrl)
+    })
+
+    it('drops the confirmed image from both job snapshots and ignores late list and image reads', async () => {
+      const other = { ...job, id: 'other', photos: ['other-photo'] }
+      await saveLocalJobs([job, other])
+      saveSnapshot(owner, 'job:job', { ...job, notes: 'keep' })
+      saveSnapshot(owner, 'photo:' + remaining, dataUrl)
+      let finishList!: () => void
+      let finishImage!: () => void
+      jest.spyOn(api, 'get').mockImplementationOnce(() => new Promise(resolve => {
+        finishList = () => resolve({ success: true, data: { jobs: [job] } })
+      })).mockImplementationOnce(() => new Promise(resolve => {
+        finishImage = () => resolve({ success: true, data: { dataUrl } })
+      }))
+      const list = readJobs()
+      const image = readPhoto('job', key)
+      const remove = jest.spyOn(api, 'delete').mockResolvedValueOnce(response)
+      await removeUploadedPhoto(owner, 'job', key)
+      expect(remove).toHaveBeenCalledWith('/jobs/job/photos/' + name, {
+        headers: { Authorization: 'Bearer token-a', 'X-Expected-Profile-Id': 'personal', 'Content-Type': undefined },
+      })
+      finishImage()
+      finishList()
+      await Promise.all([list, image])
+      expect(localJob('job')).toEqual({ ...job, notes: 'keep', photos: [remaining] })
+      expect(await getLocalJobs()).toEqual([{ ...job, photos: [remaining] }, other])
+      expect(snapshot('photo:' + key)).toBeUndefined()
+      expect(snapshot('photo:' + remaining)).toBe(dataUrl)
+    })
+
+    it('clears only the original profile’s copy after switching during a request', async () => {
+      saveSnapshot(owner, 'job:job', job)
+      saveSnapshot(owner, 'photo:' + key, dataUrl)
+      jest.spyOn(api, 'delete').mockImplementationOnce(async () => {
+        activate('other')
+        saveSnapshot(snapshotOwner(), 'job:job', { ...job, photos: ['other-key'] })
+        return response
+      })
+      await removeUploadedPhoto(owner, 'job', key)
+      expect(localJob('job')?.photos).toEqual(['other-key'])
+      activate()
+      expect(localJob('job')?.photos).toEqual([remaining])
+      expect(snapshot('photo:' + key)).toBeUndefined()
+    })
+
+    it('keeps local data on profile mismatches, invalid paths, locked photos and unexpected responses', async () => {
+      saveSnapshot(owner, 'photo:' + key, dataUrl)
+      await saveLocalJobs([job])
+      const remove = jest.spyOn(api, 'delete').mockRejectedValueOnce(new ApiError('Locked', 409, 'JOB_PHOTO_IN_PROOF'))
+        .mockResolvedValueOnce({ success: true, data: { jobId: 'other', name } })
+      for (const bad of [key + '/extra', key.replace('org/', 'other/'), key.replace('/job/', '/other/'), 'https://example.test/a']) {
+        await expect(removeUploadedPhoto(owner, 'job', bad)).rejects.toThrow()
+      }
+      useAuthStore.setState({ profileNotice: 'writePaused' })
+      await expect(removeUploadedPhoto(owner, 'job', key)).rejects.toMatchObject({ code: 'PROFILE_ENDED' })
+      expect(remove).not.toHaveBeenCalled()
+      useAuthStore.setState({ profileNotice: null })
+      await expect(removeUploadedPhoto(owner, 'job', key)).rejects.toMatchObject({ code: 'JOB_PHOTO_IN_PROOF' })
+      await expect(removeUploadedPhoto(owner, 'job', key)).rejects.toThrow('not confirmed')
+      expect(snapshot('photo:' + key)).toBe(dataUrl)
+      expect(localJob('job')).toEqual(job)
+    })
+  })
 
   it('restores profile-local snapshots, redacts private links and rejects late responses after switching business', async () => {
     TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
@@ -48,6 +175,25 @@ describe('offline queue session ownership', () => {
     expect(await getLocalJobs()).toEqual([{ id: 'job', title: 'Tap', status: 'UPCOMING' }])
   })
 
+  it('keeps local invoice identity separate from materials and refuses duplicate queued cash', () => {
+    TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
+    TokenStorage.setProfileContext(context('a'))
+    useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })
+    const { addToQueue } = useOfflineQueueStore.getState()
+    addToQueue('CREATE_JOB', { title: 'Replace tap', customerName: 'Jo' })
+    const jobId = useOfflineQueueStore.getState().queue[0].payload.id
+    const draft = saveOfflineInvoice({
+      jobId, gstRegistered: true, items: [{ description: 'Brass washer', qty: 1, unitPriceCents: 500 }],
+    }, addToQueue)
+    expect(queuedInvoices(useOfflineQueueStore.getState().queue)[0]).toMatchObject({
+      id: draft?.localId, jobTitle: 'Replace tap', customerName: 'Jo', totalCents: 550,
+    })
+    const cash = () => addToQueue('RECORD_CASH_PAYMENT', { invoiceId: draft?.localId })
+    expect(cash()).toBe(true)
+    expect(cash()).toBe(false)
+    expect(useOfflineQueueStore.getState().queue.filter(item => item.action === 'RECORD_CASH_PAYMENT')).toHaveLength(1)
+  })
+
   it('keeps quote source, decimal quantities and GST through offline storage and restart', async () => {
     TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
     useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })
@@ -60,8 +206,8 @@ describe('offline queue session ownership', () => {
       ],
     }, useOfflineQueueStore.getState().addToQueue)
     expect(draft).toMatchObject({ subtotalCents: 10101, gstCents: 1010, totalCents: 11111 })
-    await useOfflineQueueStore.persist.rehydrate()
-    const { queue } = useOfflineQueueStore.getState()
+    const queue = await restartQueue()
+    expect(queue).toHaveLength(1)
     expect(queue[0].payload).toMatchObject({ quoteId: 'q1', items: [{ quantity: 1.5 }, { quantity: 2 }, { quantity: 1.005 }] })
     expect(queuedInvoices(queue)[0]).toMatchObject({ id: draft?.localId, totalCents: 11111 })
   })
@@ -89,7 +235,7 @@ describe('offline queue session ownership', () => {
       ] } } as any
     }).mockResolvedValueOnce({ success: true, data: { results: [{ status: 'SUCCESS' }, { status: 'SUCCESS' }] } })
     await expect(syncQueue()).resolves.toEqual({ success: false, syncedCount: 4 })
-    await useOfflineQueueStore.persist.rehydrate()
+    await restartQueue()
     expect(pending().map(item => item.payload)).toEqual([
       { invoiceId: 'invoice-db', signatureData: 'ink' }, { jobId: 'job-db', notes: 'During' },
     ])
@@ -109,17 +255,76 @@ describe('offline queue session ownership', () => {
     addToQueue('CREATE_INVOICE', { jobId: 'job-a', invoiceId })
     addToQueue('SAVE_SIGNATURE', { invoiceId, signatureData: 'a'.repeat(240000) })
     const key = pending()[1].idempotencyKey
+    expect(key).toMatch(/\S/)
     const post = jest.spyOn(api, 'post')
       .mockResolvedValueOnce({ success: true, data: { results: [{ status: 'SUCCESS', serverId: 'remote' }] } })
       .mockRejectedValueOnce(new Error('Network lost'))
       .mockResolvedValueOnce({ success: true, data: { results: [{ status: 'SKIPPED', error: 'Already processed' }] } })
     await expect(syncQueue()).resolves.toEqual({ success: false, syncedCount: 1 })
-    await useOfflineQueueStore.persist.rehydrate()
+    await restartQueue()
     expect(pending()).toHaveLength(1)
     expect(pending()[0]).toMatchObject({ idempotencyKey: key, payload: { invoiceId: 'remote' } })
     await expect(syncQueue()).resolves.toEqual({ success: true, syncedCount: 1 })
     expect(post.mock.calls[1]).toEqual(post.mock.calls[2])
     expect(pending()).toHaveLength(0)
+  })
+
+  it('keeps cash behind an unsaved signature across batches, restart and paused retries', async () => {
+    TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
+    useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })
+    const { addToQueue, syncQueue } = useOfflineQueueStore.getState()
+    const invoiceId = 'local-invoice-a'
+    addToQueue('CREATE_INVOICE', { jobId: 'job-a', invoiceId })
+    addToQueue('SAVE_SIGNATURE', { invoiceId, signatureData: 'a'.repeat(240000) })
+    addToQueue('RECORD_CASH_PAYMENT', { invoiceId })
+    addToQueue('RECORD_CASH_PAYMENT', { invoiceId: 'other' })
+    const sent: string[] = []
+    let available = false
+    jest.spyOn(api, 'post').mockImplementation(async (_, body: any) => ({
+      success: true, data: { results: body.queue.map(({ action, payload }: any) => {
+        sent.push(action + ':' + payload.invoiceId)
+        if (action === 'CREATE_INVOICE') return { status: 'SUCCESS', serverId: 'remote' }
+        return { status: action === 'SAVE_SIGNATURE' && !available ? 'FAILED' : 'SUCCESS' }
+      }) },
+    }) as any)
+    await expect(syncQueue()).resolves.toEqual({ success: false, syncedCount: 2 })
+    expect(sent).toEqual(['CREATE_INVOICE:local-invoice-a', 'SAVE_SIGNATURE:remote', 'RECORD_CASH_PAYMENT:other'])
+    const restored = await restartQueue()
+    expect(restored.map(item => item.action)).toEqual(['SAVE_SIGNATURE', 'RECORD_CASH_PAYMENT'])
+    expect(restored[1].payload.invoiceId).toBe('remote')
+    for (let i = 0; i < 5; i++) await syncQueue()
+    expect(sent).not.toContain('RECORD_CASH_PAYMENT:remote')
+    available = true
+    await expect(syncQueue(true)).resolves.toEqual({ success: true, syncedCount: 2 })
+    expect(sent.slice(-2)).toEqual(['SAVE_SIGNATURE:remote', 'RECORD_CASH_PAYMENT:remote'])
+    expect(useOfflineQueueStore.getState().queue).toHaveLength(0)
+  })
+
+  it('keeps the invoice and cash queued when completion failed in an earlier batch', async () => {
+    TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
+    useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })
+    const { addToQueue, syncQueue } = useOfflineQueueStore.getState()
+    const invoiceId = 'local-invoice-a'
+    addToQueue('UPDATE_STATUS', { jobId: 'job-a', status: 'COMPLETED', expectedVersion: 2 })
+    addToQueue('SAVE_SIGNATURE', { invoiceId: 'other', signatureData: 'a'.repeat(240000) })
+    addToQueue('CREATE_INVOICE', { jobId: 'job-a', invoiceId })
+    addToQueue('RECORD_CASH_PAYMENT', { invoiceId })
+    const post = jest.spyOn(api, 'post')
+      .mockResolvedValueOnce({ success: true, data: { results: [{ status: 'FAILED', error: 'INVALID_JOB_TRANSITION' }] } })
+      .mockResolvedValueOnce({ success: true, data: { results: [{ status: 'SUCCESS' }] } })
+    await expect(syncQueue()).resolves.toEqual({ success: false, syncedCount: 1 })
+    expect(post).toHaveBeenCalledTimes(2)
+    expect((await restartQueue()).map(item => item.action)).toEqual([
+      'UPDATE_STATUS', 'CREATE_INVOICE', 'RECORD_CASH_PAYMENT',
+    ])
+    // With the large unrelated item gone, all three now fit in one request.
+    post.mockResolvedValueOnce({ success: true, data: { results: [
+      { status: 'FAILED', error: 'INVALID_JOB_TRANSITION' },
+      { status: 'SKIPPED', error: 'Waiting for earlier change' },
+      { status: 'SKIPPED', error: 'Waiting for earlier change' },
+    ] } })
+    await expect(syncQueue()).resolves.toEqual({ success: false, syncedCount: 0 })
+    expect((await restartQueue()).map(item => item.retryCount ?? 0)).toEqual([2, 0, 0])
   })
 
   it('reports paused work and edits made during a request until every change is confirmed', async () => {
@@ -185,8 +390,10 @@ describe('offline queue session ownership', () => {
       .mockRejectedValueOnce(new ApiError('Unavailable', 503))
       .mockResolvedValueOnce({ success: true, data: { key } })
     await expect(syncQueue()).resolves.toEqual({ success: false, syncedCount: 0 })
-    await useOfflineQueueStore.persist.rehydrate()
-    expect(queuedPhoto(pending)).toEqual(dataUrl)
+    const restored = await restartQueue()
+    expect(restored).toHaveLength(1)
+    expect(restored[0]).toMatchObject({ id: pending.id, action: 'ADD_JOB_PHOTO', payload: { jobId: 'job' } })
+    expect(queuedPhoto(restored[0])).toEqual(dataUrl)
     useAuthStore.setState({ profileContext: context('a', 'other') })
     await syncQueue()
     expect(put).toHaveBeenCalledTimes(1)
@@ -194,7 +401,7 @@ describe('offline queue session ownership', () => {
     await expect(syncQueue()).resolves.toEqual({ success: true, syncedCount: 1 })
     expect(post).not.toHaveBeenCalled()
     expect(put.mock.calls[0]).toEqual(put.mock.calls[1])
-    expect(queuedPhoto(pending)).toBeUndefined()
+    expect(queuedPhoto(restored[0])).toBeUndefined()
     expect(await readPhoto('job', key)).toEqual(dataUrl)
     expect(useOfflineQueueStore.getState().queue).toHaveLength(0)
   })

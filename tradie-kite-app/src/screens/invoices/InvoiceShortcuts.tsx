@@ -19,6 +19,7 @@ export function InvoiceShortcuts({ actions, compact = false }: { actions: Invoic
   const { triggerLight } = useHaptics()
   const { width, fontScale } = useWindowDimensions()
   const available = (width - size.screenPadding * 2) / fontScale
+  const threeAcross = compact && actions.length === 3 && available >= 336
   const columns = available >= actions.length * 82 ? actions.length : available >= 190 ? 2 : 1
 
   return (
@@ -39,7 +40,7 @@ export function InvoiceShortcuts({ actions, compact = false }: { actions: Invoic
             }}
             style={({ pressed }) => [
               styles.shortcut,
-              compact ? [styles.button, { flexBasis: 144 * fontScale }] : { width: `${100 / columns}%` },
+              compact ? [styles.button, threeAcross ? styles.third : { flexBasis: 144 * fontScale }] : { width: `${100 / columns}%` },
               !compact && columns === 1 && styles.horizontal,
               pressed && styles.pressed,
             ]}
@@ -48,11 +49,11 @@ export function InvoiceShortcuts({ actions, compact = false }: { actions: Invoic
               {loading ? (
                 <ActivityIndicator color={colors.ctaTintText} />
               ) : (
-                <Icon name={icon} size={compact ? 20 : 24} color={disabled ? colors.textMuted : colors.ctaTintText} />
+                <Icon name={icon} size={threeAcross ? 16 : compact ? 20 : 24} color={disabled ? colors.textMuted : colors.ctaTintText} />
               )}
             </View>
             <AppText
-              variant="label"
+              variant={threeAcross ? 'caption' : 'label'}
               weight={compact ? '600' : '500'}
               tone={disabled ? 'muted' : compact ? 'ctaTint' : 'default'}
               align={!compact && columns === 1 ? 'left' : 'center'}
@@ -79,6 +80,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.ctaTint,
     borderRadius: t.radius.control,
   },
+  third: { flexBasis: 0, gap: t.space.xs, paddingHorizontal: t.space.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: t.space.sm },
   shortcut: { alignItems: 'center', gap: t.space.xs, minHeight: 48, paddingHorizontal: t.space.xxs },
   horizontal: { flexDirection: 'row', gap: t.space.sm },

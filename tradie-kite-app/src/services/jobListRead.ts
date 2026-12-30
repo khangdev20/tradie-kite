@@ -1,11 +1,14 @@
 import api from './apiService'
 import { allPages } from '../components/shared/activity'
 import { snapshotOwner } from '../offline/snapshots'
+import { photoRevision } from '../offline/jobPhotos'
 import { getLocalJobs, saveLocalJobs, type LocalJobInput } from '../offline/repositories/jobRepository'
 
 export type ListedJob = LocalJobInput & {
   source?: string | null
   enquiryId?: string | null
+  lat?: string | number | null
+  lng?: string | number | null
   suburb?: string | null
   estimatedDurationMin?: number | null
   customerPhone?: string | null
@@ -55,8 +58,11 @@ export function readCompletedJobs() {
 
 export async function readJobs(): Promise<ListedJob[]> {
   const owner = snapshotOwner()
+  const revision = photoRevision
   const jobs = await fetchJobs()
   if (owner !== snapshotOwner()) throw new Error('Profile changed')
-  await saveLocalJobs(jobs).catch(() => console.warn('Could not save jobs locally'))
+  if (revision === photoRevision) {
+    await saveLocalJobs(jobs).catch(() => console.warn('Could not save jobs locally'))
+  }
   return jobs
 }

@@ -8,7 +8,7 @@ jest.mock('@rnmapbox/maps', () => ({
   setAccessToken: jest.fn(),
   MapView: 'JobMap',
   Camera: 'Camera',
-  PointAnnotation: 'Pin',
+  MarkerView: 'Pin',
   StyleURL: { Dark: 'dark', Light: 'light' },
 }))
 

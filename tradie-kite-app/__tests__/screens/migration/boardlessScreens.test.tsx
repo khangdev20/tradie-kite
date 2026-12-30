@@ -290,6 +290,22 @@ describe('Offline & sync queue', () => {
     expect(hasText(empty, 'backed up')).toBe(false)
   })
 
+  it('distinguishes queued work from paused retries without displaying private notes', async () => {
+    const changes = [1, 5].map(retryCount => ({
+      id: 'change-' + retryCount, action: 'UPDATE_NOTES', timestamp: new Date(2026, 11, 27, 9, 30).toISOString(),
+      retryCount, payload: { jobId: 'job-' + retryCount, notes: 'Private note' },
+    }))
+    mockStableQueue.splice(0, 1, ...changes)
+    const view = await screen()
+    expect(hasText(view, '#job-1')).toBe(true)
+    expect(hasText(view, '#job-5')).toBe(true)
+    expect(hasText(view, 'Waiting to sync')).toBe(true)
+    expect(hasText(view, 'Auto-retry paused')).toBe(true)
+    expect(hasText(view, 'Private note')).toBe(false)
+    await act(async () => { await button(view, 'Sync now').onPress() })
+    expect(mockSyncQueue).toHaveBeenCalledWith(true)
+  })
+
   it('allows retry after a failure and requires confirmation before discarding', async () => {
     mockSyncQueue.mockResolvedValueOnce({ success: false, syncedCount: 0 })
     const r = await screen()

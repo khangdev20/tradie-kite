@@ -32,20 +32,15 @@ export function InvoiceDraftEntry({ navigation }: Props) {
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       onPress={() => { setReturning(true); navigation.navigate('AIInvoice') }}
       style={({ pressed }) => [styles.entry, focused && styles.focus, pressed && styles.pressed]}>
-      <Icon name="pen" size={19} color={colors.accentText} />
-      <View style={styles.labels}>
-        <AppText variant="bodyStrong" tone="accent">{t('aiInvoice.title')}</AppText>
-        <AppText variant="label" tone="muted">{t('aiInvoice.subtitle')}</AppText>
-      </View>
-      <Icon name="chevronRight" size={18} color={colors.textMuted} />
+      <Icon name="pen" size={16} color={colors.accentText} />
+      <AppText variant="label" tone="accent" weight="600" style={styles.title}>{t('aiInvoice.title')}</AppText>
     </Pressable>
   )
 }
 
 const useStyles = makeStyles(t => ({
-  entry: { minHeight: 52, paddingVertical: t.space.s, borderBottomWidth: 1, borderBottomColor: t.colors.hairline,
-    flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
-  labels: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: t.space.sm },
+  entry: { minHeight: 48, minWidth: 48, flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
+  title: { flexShrink: 1 },
   focus: { outlineWidth: 2, outlineColor: t.colors.accentText },
   pressed: { opacity: 0.72 },
 }))

@@ -1,15 +1,13 @@
 import type { TFunction } from 'i18next'
-import { i18n } from '../../i18n'
+import { i18n, useAppTranslation } from '../../i18n'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Alert, AppState, Linking, Platform, Pressable, Share, View, useWindowDimensions } from 'react-native'
-import Svg, { Line, Path } from 'react-native-svg'
 import { differenceInCalendarDays, format } from 'date-fns'
 import {
   AppText,
   Avatar,
   Banner,
   Button,
-  useTheme,
   Icon,
   IconButton,
   NavHeader,
@@ -19,8 +17,9 @@ import {
   makeStyles,
   type StatusTone,
 } from '@tradiemate/ui-native'
+import { clearCashReview, paymentParams, useCashConfirmation } from './cashPayment'
 import { InvoiceTotalCard } from './InvoiceTotalCard'
-import { shareInvoiceLink } from './InvoiceLink'
+import { shareInvoiceLink, type ShareOutcome } from './InvoiceLink'
 import { useInvoiceScrollDivider } from './useInvoiceScrollDivider'
 import { InvoiceShortcuts, type InvoiceAction } from './InvoiceShortcuts'
 import api from '../../services/apiService'
@@ -63,7 +62,7 @@ export interface InvoiceSummary {
   signedAt?: string | null
 }
 
-interface InvoiceDetailPayload extends InvoiceSummary {
+export interface InvoiceDetailPayload extends InvoiceSummary {
   items?: InvoiceLineItem[]
   customer?: { id: string; name: string; phone: string | null; email: string | null } | null
   job?: { id: string; title: string; status: string | null } | null
@@ -77,20 +76,19 @@ export const INVOICE_STATUS_TONES: Record<InvoiceSummary['status'], StatusTone> 
   VOID: 'neutral',
 }
 
-/**
- * Board words for an invoice status (Invoices.dc.html): "Overdue 3 days", "Awaiting payment",
- * "Paid", "Draft". Used by the list, this screen and Earnings so the same invoice reads the same.
- */
+/** The invoice list leads with the day count. All views use the same calendar days. */
 export function invoiceStatusDisplay(
   invoice: Pick<InvoiceSummary, 'status' | 'dueAt'>,
   now: Date = new Date(),
   t: TFunction = i18n.t,
+  placement: 'default' | 'list' = 'default',
 ): { label: string; tone: StatusTone } {
   const tone = INVOICE_STATUS_TONES[invoice.status] ?? 'neutral'
   switch (invoice.status) {
     case 'OVERDUE': {
       const days = invoice.dueAt ? differenceInCalendarDays(now, new Date(invoice.dueAt)) : 0
-      return { label: days > 0 ? t('invoices.days', { count: days }) : t('invoices.overdue'), tone }
+      const key = placement === 'list' ? 'invoices.daysOverdue' : 'invoices.days'
+      return { label: days > 0 ? t(key, { count: days }) : t('invoices.overdue'), tone }
     }
     case 'SENT':
       return { label: t('invoices.awaiting'), tone }
@@ -99,7 +97,7 @@ export function invoiceStatusDisplay(
     case 'DRAFT':
       return { label: t('invoices.draft'), tone }
     case 'VOID':
-      return { label: t('invoices.void'), tone }
+      return { label: t('shortcuts.voided'), tone }
     default:
       return { label: String(invoice.status), tone: 'neutral' }
   }
@@ -126,38 +124,27 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   SQUARE: 'Square',
 }
 
-// Draw the tear edge once, independent of the invoice length.
-const tearEdge = 'M0 0.5' + 'l5 4 5 -4'.repeat(36)
-
-function ReceiptTrim({ edge = false }: { edge?: boolean }) {
-  const { colors } = useTheme()
-  return (
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {edge ? (
-        <Svg width="100%" height={5} viewBox="0 0 360 5" preserveAspectRatio="none">
-          <Path d={`${tearEdge}V5H0Z`} fill={colors.bg} />
-          <Path d={tearEdge} fill="none" stroke={colors.hairline} strokeWidth={0.8} />
-        </Svg>
-      ) : (
-        <Svg width="100%" height={1}>
-          <Line x1="0" x2="100%" y1={0.5} y2={0.5} stroke={colors.textMuted} strokeOpacity={0.55} strokeDasharray="5 4" />
-        </Svg>
-      )}
-    </View>
-  )
-}
-
 export function InvoiceDetailScreen({ navigation, route }: any) {
   const styles = useStyles()
-  const { queue, resolveId } = useOfflineQueue()
+  const { t } = useAppTranslation()
+  const { queue = [], resolveId } = useOfflineQueue()
+  const [awaitingCashCheck, setAwaitingCashCheck] = useState(route.params.checkCash === true)
+  const readVersion = useRef(0)
+  const canAct = useRef(false)
+  const openSync = () => navigation.navigate('Profile', { screen: 'SyncHealth', initial: false })
   const id = resolveId?.(route.params.invoice.id) ?? route.params.invoice.id
   const localDraft = queue.find(item => item.action === 'CREATE_INVOICE' && item.payload.invoiceId === id)
   const { onScroll, divider } = useInvoiceScrollDivider()
   const [invoice, setInvoice] = useState<InvoiceSummary>(route.params.invoice)
-  const [items, setItems] = useState<InvoiceLineItem[]>([])
+  const [items, setItems] = useState<InvoiceLineItem[]>(route.params.invoice.items ?? [])
   const [loadingDetail, setLoadingDetail] = useState(true)
   const [openingPdf, setOpeningPdf] = useState(false)
   const [sending, setSending] = useState(false)
+  const sharing = useRef(false)
+  const [shareOutcome, setShareOutcome] = useState(() => snapshot<ShareOutcome>('share-outcome:' + id))
+  const [issueUnknown, setIssueUnknown] = useState(() =>
+    invoice.status === 'DRAFT' && (!!shareOutcome || !!snapshot('issue-review:' + id)))
+  const issued = useRef(!!shareOutcome || invoice.status === 'SENT' || invoice.status === 'OVERDUE')
   const [voiding, setVoiding] = useState(false)
   const [sheet, setSheet] = useState<'method' | 'more' | null>(null)
   const methodButton = useRef<View>(null)
@@ -166,7 +153,8 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
   const [markingPaid, setMarkingPaid] = useState(false)
   const [xeroConnected, setXeroConnected] = useState(false)
   const { isConnected } = useNetworkState()
-  const offline = isConnected === false || !!localDraft
+  const local = id.startsWith('local-invoice-')
+  const offline = isConnected === false || local
   const { fontScale, width } = useWindowDimensions()
 
   // Only cancellation returns to the trigger. Selecting an option may open a confirmation.
@@ -200,6 +188,8 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
   const refresh = useCallback(
     async (allowListFallback = false) => {
       const owner = snapshotOwner()
+      const version = ++readVersion.current
+      const current = () => version === readVersion.current && owner === snapshotOwner()
       try {
         if (localDraft) {
           setItems(localDraft.payload.items.map((line: InvoiceLineItem & { quantity: number }, index: number) => ({
@@ -207,15 +197,27 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
           })))
           return
         }
+        if (id.startsWith('local-invoice-')) return
+        let fromCache = false
         let detailRes: { success?: boolean; data?: InvoiceDetailPayload } | undefined
         try {
           detailRes = (await api.get(`/invoices/${id}`)) as any
         } catch {
+          fromCache = true
           detailRes = { success: true, data: snapshot<InvoiceDetailPayload>('invoice:' + id) }
         }
-        if (owner !== snapshotOwner()) return
+        if (!current()) return
         if (detailRes?.success && detailRes.data && detailRes.data.id === id) {
           const d = detailRes.data
+          // A stale draft must not reopen /send after a successful issue.
+          if (issued.current && d.status === 'DRAFT') return
+          if (!fromCache) {
+            clearCashReview(paymentParams(d).profileId, d.id)
+            setAwaitingCashCheck(false)
+            if (snapshot('issue-review:' + id)) saveSnapshot(owner, 'issue-review:' + id, false)
+            setIssueUnknown(false)
+            if (d.status === 'SENT' || d.status === 'OVERDUE') issued.current = true
+          }
           saveSnapshot(owner, 'invoice:' + id, d)
           setInvoice((prev) => ({
             ...prev,
@@ -237,9 +239,12 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
           res = undefined
         }
         const fresh = res?.data?.invoices?.find((item: InvoiceSummary) => item.id === id)
-        if (fresh) setInvoice((prev) => ({ ...prev, ...fresh }))
+        if (fresh && current() && !(issued.current && fresh.status === 'DRAFT')) {
+          setAwaitingCashCheck(false)
+          setInvoice((prev) => ({ ...prev, ...fresh }))
+        }
       } finally {
-        setLoadingDetail(false)
+        if (current()) setLoadingDetail(false)
       }
     },
     [id, localDraft],
@@ -255,6 +260,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
 
   // "Syncs to Xero when paid" is only true when Xero is connected (GET /integrations/xero/status).
   useEffect(() => {
+    if (offline) return
     let alive = true
     const load = async () => {
       try {
@@ -268,9 +274,10 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
     return () => {
       alive = false
     }
-  }, [])
+  }, [offline])
 
-  const markPaid = async (method: ManualMethod) => {
+  const markPaid = async (method: 'BANK_TRANSFER') => {
+    if (!canAct.current) return
     setMarkingPaid(true)
     try {
       const res = (await api.patch(`/invoices/${invoice.id}/paid`, { paymentMethod: method })) as any
@@ -287,8 +294,38 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
     }
   }
 
+  const cash = useCashConfirmation({
+    invoice: paymentParams(invoice), mode: 'detail',
+    ready: () => isConnected === true && !localDraft && invoice.id === id && !markingPaid && !sending && !voiding,
+    trigger: methodButton,
+    onReview: () => { refresh(false) },
+    onPaid: alreadyPaid => {
+      setInvoice(current => ({ ...current, status: 'PAID', ...(!alreadyPaid && { paymentMethod: 'CASH' }) }))
+      if (alreadyPaid) Alert.alert('Already paid', 'This invoice was already paid.')
+      else AccessibilityInfo.announceForAccessibility(`${invoice.invoiceNumber} marked as paid.`)
+      refresh(true)
+    },
+  })
+
+  // Initial navigation already triggers refresh. Re-read on queue removal or reconnection,
+  // keeping the lock until the detail or a server list confirms the invoice state.
+  const mustRecheck = useRef(false)
+  useEffect(() => {
+    if (cash.queued) {
+      mustRecheck.current = true
+      setAwaitingCashCheck(true)
+      setSheet(null)
+    } else if (awaitingCashCheck && !isConnected) {
+      mustRecheck.current = true
+    } else if (awaitingCashCheck && mustRecheck.current) {
+      mustRecheck.current = false
+      refresh(true)
+    }
+  }, [cash.queued, awaitingCashCheck, isConnected, refresh])
+
   const confirmMarkPaid = (method: ManualMethod) => {
     setSheet(null)
+    if (method === 'CASH') return cash.confirm()
     Alert.alert(
       'Mark as paid?',
       `Mark ${invoice.invoiceNumber} (${formatAUD(invoice.totalCents)}) as paid by ${METHOD_WORDS[method]}? You can’t undo this in the app.`,
@@ -299,35 +336,55 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
     )
   }
 
-  const sendInvoice = async () => {
-    if (offline || sending) return
+  const shareIssued = async (issue: boolean) => {
+    if (offline || sharing.current || !canAct.current || issue !== (invoice.status === 'DRAFT')) return
+    const owner = snapshotOwner()
+    const active = () => owner === snapshotOwner() && canAct.current && navigation.isFocused?.() !== false
+    const remember = (result: ShareOutcome) => {
+      setShareOutcome(result)
+      saveSnapshot(owner, 'share-outcome:' + id, result)
+    }
+    sharing.current = true
     setSending(true)
     try {
-      const res = (await api.patch(`/invoices/${invoice.id}/send`)) as any
-      if (res?.data?.status) {
-        setInvoice((current) => ({
-          ...current,
-          status: res.data.status,
-          sentAt: res.data.sentAt ?? current.sentAt,
-          dueAt: res.data.dueAt ?? current.dueAt,
+      if (issue) {
+        saveSnapshot(owner, 'issue-review:' + id, true)
+        const res = (await api.patch(`/invoices/${invoice.id}/send`)) as any
+        if (!active()) return
+        const d = res?.data
+        if ((d?.invoiceId && d.invoiceId !== invoice.id) || !['SENT', 'OVERDUE'].includes(d?.status)) {
+          throw new Error('Issue status unknown')
+        }
+        issued.current = true
+        saveSnapshot(owner, 'issue-review:' + id, false)
+        setInvoice(current => ({
+          ...current, status: d.status, sentAt: d.sentAt ?? current.sentAt, dueAt: d.dueAt ?? current.dueAt,
         }))
-        AccessibilityInfo.announceForAccessibility(`${invoice.invoiceNumber} issued. Choose how to share it.`)
-        await shareInvoiceLink(invoice.id, false)
+        remember('unconfirmed')
+        AccessibilityInfo.announceForAccessibility(t('fieldInvoice.issueAnnouncement', { number: invoice.invoiceNumber }))
       }
-      await refresh(true)
-    } catch (err: any) {
-      Alert.alert('Couldn’t send invoice', err?.message || 'Please try again.')
+      const outcome = await shareInvoiceLink(invoice.id, false, active)
+      if (outcome && active()) remember(outcome)
+    } catch {
+      // A lost /send response may mean the server has already set the due date.
+      if (active()) {
+        setShareOutcome('unconfirmed')
+        setIssueUnknown(true)
+      }
     } finally {
+      if (issue && owner === snapshotOwner()) await refresh(false)
+      sharing.current = false
       setSending(false)
     }
   }
 
   const shareSummary = async () => {
     setSheet(null)
-    if (invoice.status !== 'DRAFT' && invoice.status !== 'VOID') {
-      await shareInvoiceLink(invoice.id, invoice.status === 'PAID')
+    if (invoice.status === 'PAID') {
+      await shareInvoiceLink(invoice.id, true)
       return
     }
+    if (invoice.status === 'SENT' || invoice.status === 'OVERDUE') return shareIssued(false)
     const statusText = invoiceStatusDisplay(invoice).label
     const dueLine = invoice.dueAt ? ` (due ${day(invoice.dueAt)})` : ''
     const greeting = invoice.customerName ? `Hi ${invoice.customerName.split(/\s+/)[0]}, ` : ''
@@ -340,6 +397,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
   }
 
   const voidInvoice = async () => {
+    if (!canAct.current) return
     setVoiding(true)
     try {
       const res = (await api.patch(`/invoices/${invoice.id}/void`)) as any
@@ -382,26 +440,27 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
     }
   }
 
-  const cashQueued = queue.some(
-    (item) => item.action === 'RECORD_CASH_PAYMENT' && item.payload.invoiceId === invoice.id,
-  )
+  const cashQueued = cash.queued || awaitingCashCheck
   const unpaid = invoice.status !== 'PAID' && invoice.status !== 'VOID'
   const isDraft = invoice.status === 'DRAFT'
-  const canCollect = unpaid && !cashQueued
-  const canSign = canCollect && !invoice.signedAt &&
-    !queue.some(item => item.action === 'SAVE_SIGNATURE' && item.payload.invoiceId === invoice.id)
+  const canCollect = unpaid && !cashQueued && !issueUnknown && invoice.id === id && (!local || !!localDraft)
+  React.useLayoutEffect(() => {
+    canAct.current = canCollect
+    return () => { canAct.current = false }
+  }, [canCollect])
+  const canSign = canCollect && !invoice.signedAt && !cash.signatureQueued
   const status = invoiceStatusDisplay(invoice)
   const largeText = fontScale > 1.3
   const stackContact = largeText || width < 360
-  const busy = sending || markingPaid || voiding
+  const busy = sending || markingPaid || voiding || cash.busy
   const pdf: InvoiceAction = {
-    label: 'View PDF', icon: 'document', loading: openingPdf, onPress: viewPdf,
+    label: 'View PDF', icon: 'document', disabled: local || invoice.id !== id, loading: openingPdf, onPress: viewPdf,
   }
   const collect: InvoiceAction = {
     label: 'Collect payment',
     icon: 'card',
     disabled: busy,
-    onPress: () => navigation.navigate('Payment', { invoiceId: invoice.id, amountCents: invoice.totalCents, gstCents: invoice.gstCents }),
+    onPress: () => navigation.navigate('Payment', paymentParams(invoice)),
   }
   const send: InvoiceAction = {
     label: 'Send invoice',
@@ -409,9 +468,15 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
     disabled: offline || busy,
     loading: sending,
     accessibilityHint: offline ? 'Connect to send this invoice' : 'Issues this invoice and opens sharing for a private customer link',
-    onPress: sendInvoice,
+    onPress: () => shareIssued(true),
   }
-  const primary = !canCollect ? pdf : isDraft && !offline ? send : collect
+  const sync: InvoiceAction = cash.queued
+    ? { label: t('fieldInvoice.viewSync'), icon: 'sync', onPress: openSync }
+    : { label: t('fieldInvoice.cashCheck'), icon: 'sync', disabled: offline, onPress: () => refresh(true) }
+  const reconcile: InvoiceAction = {
+    label: t('fieldInvoice.checkInvoice'), icon: 'sync', disabled: offline || busy, onPress: () => refresh(false),
+  }
+  const primary = issueUnknown && !cashQueued ? reconcile : !canCollect ? pdf : isDraft && !offline ? send : collect
   const shortcuts: InvoiceAction[] = []
   if (canSign) {
     shortcuts.push({
@@ -420,14 +485,14 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
       disabled: busy,
       accessibilityHint: 'Opens the signature pad for the customer',
       onPress: () => navigation.navigate('Signature', {
-        invoiceId: invoice.id, amountCents: invoice.totalCents, gstCents: invoice.gstCents,
+        ...paymentParams(invoice),
         ...(items.length > 0 && { items: items.map(item => ({
           description: item.description, quantity: Number(item.qty), amountCents: item.lineTotalCents,
         })) }),
       }),
     })
   }
-  if (canCollect) {
+  if (canCollect && !cash.signatureQueued) {
     shortcuts.push({
       label: 'Mark as paid',
       buttonRef: methodButton,
@@ -435,7 +500,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
       accessibilityLabel: `Mark ${invoice.invoiceNumber} as paid`,
       accessibilityHint: offline ? 'Connect to record a payment' : 'Records cash or a bank transfer',
       disabled: offline || busy,
-      loading: markingPaid,
+      loading: markingPaid || cash.busy,
       onPress: () => setSheet('method'),
     })
   }
@@ -447,7 +512,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
   ]
   const details: Array<[string, string]> = [
     ['Created', day(invoice.createdAt)],
-    ...(invoice.sentAt ? [['Sent', day(invoice.sentAt)] as [string, string]] : []),
+    ...(invoice.sentAt ? [[t('fieldInvoice.issued'), day(invoice.sentAt)] as [string, string]] : []),
     ...(invoice.dueAt ? [['Due', day(invoice.dueAt)] as [string, string]] : []),
     ...(invoice.paidAt ? [['Paid on', day(invoice.paidAt)] as [string, string]] : []),
     ...(invoice.paymentMethod
@@ -504,14 +569,26 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
         />
 
         {unpaid && cashQueued ? (
-          <Banner title="Cash payment queued" message="It will be recorded when you are back online." />
+          <>
+            <Banner title={t(cash.queued ? 'fieldInvoice.cashQueued' : 'fieldInvoice.cashCheck')} message={t('fieldInvoice.cashNotice')} />
+            <Button {...sync} variant="secondary" size="sm" wrapLabel style={styles.primary} />
+          </>
         ) : null}
 
-        <ReceiptTrim />
+        {!cashQueued && issueUnknown ? (
+          <AppText variant="label" accessibilityRole="alert">{t('fieldInvoice.issueUnknown')}</AppText>
+        ) : canCollect && !isDraft && shareOutcome ? (
+          <View style={styles.receipt}>
+            <AppText variant="label" accessibilityLiveRegion="polite">{t(`fieldInvoice.${shareOutcome}`)}</AppText>
+            <Button label={t('fieldInvoice.shareAgain')} icon="share" size="sm" variant="secondary" wrapLabel
+              style={styles.primary} disabled={offline || busy} onPress={() => shareIssued(false)} />
+          </View>
+        ) : null}
+
         {hasContext ? (
           <View style={styles.contextCard}>
             {invoice.customerName ? (
-              <View style={stackContact ? styles.stackedContact : styles.contact}>
+              <View style={[styles.contact, !stackContact && styles.inlineContact]}>
                 <Pressable
                   accessibilityRole={invoice.customerId ? 'button' : 'text'}
                   accessibilityHint={invoice.customerId ? 'Opens customer details' : undefined}
@@ -552,11 +629,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
                 accessibilityRole="button"
                 accessibilityHint="View job details"
                 style={({ pressed }) => [styles.job, pressed && styles.pressed]}
-                onPress={() => navigation.navigate('Jobs', {
-                  screen: 'JobDetail',
-                  initial: false,
-                  params: { jobId: invoice.jobId },
-                })}
+                onPress={() => navigation.navigate('JobDetail', { jobId: invoice.jobId })}
               >
                 <Icon name="briefcase" size={18} />
                 <AppText variant="bodySm" weight="500" style={styles.flex}>{invoice.jobTitle ?? 'Linked job'}</AppText>
@@ -576,9 +649,8 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
                 <AppText
                   variant="caption"
                   weight="600"
-                  tone="ctaTint"
+                  tone="muted"
                   accessibilityLabel={`${items.length} ${items.length === 1 ? 'item' : 'items'}`}
-                  style={styles.count}
                 >
                   {items.length}
                 </AppText>
@@ -603,7 +675,6 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
               <AppText variant="navTitle" tabular align="right" style={styles.price}>{formatAUD(item.lineTotalCents)}</AppText>
             </View>
           ))}
-          <ReceiptTrim />
           <View style={styles.summary}>
             {totals.map(([title, value]) => (
               <View key={title} accessible accessibilityLabel={`${title}, ${value}`} style={styles.row}>
@@ -615,9 +686,9 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
               <AppText variant="navTitle">Total</AppText>
               <AppText variant="stat" weight="600" tabular align="right" style={styles.price}>{total}</AppText>
             </View>
-            <View style={[styles.divider, styles.details, dateColumns && styles.row]}>
+            <View style={[styles.rule, styles.details, dateColumns && styles.row]}>
               {details.map(([title, value]) => (
-                <View key={title} accessible accessibilityLabel={`${title}, ${value}`} style={!dateColumns && styles.row}>
+                <View key={title} accessible accessibilityLabel={`${title}, ${value}`} style={dateColumns ? styles.dateColumn : styles.row}>
                   <AppText variant={dateColumns ? 'caption' : 'bodySm'} tone="muted">{title}</AppText>
                   <AppText variant={dateColumns ? 'label' : 'bodySm'} weight="500">{value}</AppText>
                 </View>
@@ -625,11 +696,10 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
             </View>
           </View>
         </View>
-        <ReceiptTrim edge />
       </View>
 
       {shortcuts.length > 0 ? <InvoiceShortcuts compact actions={shortcuts} /> : null}
-      {canCollect && isDraft ? (
+      {canCollect && isDraft && !offline ? (
         <Button {...collect} variant="secondary" size="sm" wrapLabel style={styles.draftCollect} />
       ) : null}
       {canCollect && offline ? (
@@ -639,7 +709,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
       ) : null}
 
       <ActionSheet
-        visible={sheet === 'method'}
+        visible={sheet === 'method' && canCollect && !cash.signatureQueued}
         title="How was it paid?"
         subtitle="Manual payments can’t be undone in the app"
         options={[
@@ -664,14 +734,18 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
       <ActionSheet
         visible={sheet === 'more'}
         title={invoice.invoiceNumber}
-        options={[
+        options={unpaid && cashQueued ? [
+          { ...sync, onPress: () => { setSheet(null); sync.onPress() } },
+        ] : issueUnknown ? [
+          { ...reconcile, onPress: () => { setSheet(null); reconcile.onPress() } },
+        ] : [
           {
             label: invoice.status === 'PAID' ? 'Share receipt' : unpaid && !isDraft ? 'Share payment reminder' : 'Share invoice summary',
             description: isDraft || invoice.status === 'VOID' ? 'Share details only' : 'Private link, valid for 30 days',
             icon: 'share',
             onPress: shareSummary,
           },
-          ...(unpaid && !offline
+          ...(canCollect && !offline
             ? [
                 {
                   label: 'Void invoice',
@@ -693,15 +767,10 @@ const useStyles = makeStyles((t) => ({
   content: { gap: t.space.sm, paddingTop: t.space.sm, paddingBottom: t.space.s },
   primary: { minHeight: 48, paddingHorizontal: t.space.s },
   moreButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  receipt: {
-    backgroundColor: t.colors.surface,
-    borderTopLeftRadius: t.radius.card,
-    borderTopRightRadius: t.radius.card,
-    overflow: 'hidden',
-  },
-  contextCard: { paddingHorizontal: t.space.m, paddingTop: t.space.sm, gap: t.space.xs },
-  contact: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
-  stackedContact: { gap: t.space.s },
+  receipt: { gap: t.space.sm },
+  contextCard: { gap: t.space.xs },
+  contact: { paddingVertical: t.space.s, gap: t.space.s },
+  inlineContact: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
   customer: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
   flex: { flex: 1 },
   quickContact: { flexDirection: 'row', gap: t.space.s },
@@ -709,26 +778,18 @@ const useStyles = makeStyles((t) => ({
     width: 48,
     height: 48,
     borderRadius: t.radius.pill,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
+    backgroundColor: t.colors.ctaTint,
   },
   job: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: t.space.s },
   pressed: { opacity: 0.7 },
-  itemsCard: { paddingHorizontal: t.space.m, paddingBottom: t.space.m, gap: t.space.sm },
+  itemsCard: { gap: t.space.sm },
   rule: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
   headingInset: { paddingTop: t.space.sm },
-  lineRow: { alignItems: 'baseline' },
-  stackedLine: { gap: t.space.xs },
+  lineRow: { alignItems: 'baseline', paddingBottom: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
+  stackedLine: { gap: t.space.xs, paddingBottom: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
   price: { marginLeft: 'auto', maxWidth: '100%' },
   grandTotal: { marginTop: t.space.xs },
   itemHeading: { flexDirection: 'row', alignItems: 'center', gap: t.space.s, flexWrap: 'wrap' },
-  count: {
-    backgroundColor: t.colors.ctaTint,
-    paddingHorizontal: t.space.s,
-    paddingVertical: t.space.xxs,
-    borderRadius: t.radius.segment,
-    overflow: 'hidden',
-  },
   pdf: { minHeight: 48, minWidth: 90 },
   draftCollect: { minHeight: 48, backgroundColor: t.colors.ctaTint },
   row: {
@@ -740,7 +801,7 @@ const useStyles = makeStyles((t) => ({
     rowGap: t.space.xxs,
   },
   item: { flexGrow: 1, flexBasis: '50%' },
-  divider: { borderTopWidth: 1, borderTopColor: t.colors.hairline, paddingTop: t.space.s },
-  summary: { gap: t.space.xs },
-  details: { gap: t.space.xs, marginTop: t.space.xs },
+  summary: { gap: t.space.s },
+  details: { marginTop: t.space.xs, paddingTop: t.space.m, paddingBottom: t.space.s, gap: t.space.s },
+  dateColumn: { gap: t.space.xs },
 }))

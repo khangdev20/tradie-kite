@@ -1,6 +1,6 @@
 import React from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
-import { AppText, Card, makeStyles } from '@tradiemate/ui-native'
+import { AppText, makeStyles } from '@tradiemate/ui-native'
 import { calculateGST, formatAUD, lineAmountCents, parseQuantity } from '../../utils/gst'
 import type { Quote } from './quotes'
 
@@ -32,7 +32,7 @@ export function AcceptedQuote({ choices, selected, onSelect, gstRegistered }: Pr
   const stacked = width < 320 * fontScale
   const current = selected && calculateGST(selected.totalCents - selected.gstCents, gstRegistered)
   return (
-    <Card tone="surface" padding="sm" style={styles.card}>
+    <View style={styles.group}>
       <View style={styles.row}>
         <AppText accessibilityRole="header" variant="navTitle">
           {selected ? 'Accepted quote' : 'Choose an accepted quote'}
@@ -82,13 +82,13 @@ export function AcceptedQuote({ choices, selected, onSelect, gstRegistered }: Pr
           GST has changed since approval. These items now total {formatAUD(current.total)}. Review with your customer.
         </AppText>
       )}
-    </Card>
+    </View>
   )
 }
 
 const useStyles = makeStyles(t => ({
-  card: { gap: t.space.s },
-  price: { marginLeft: 'auto' },
+  group: { gap: t.space.sm, paddingBottom: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
+  price: { marginLeft: 'auto', maxWidth: '100%' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: t.space.s },
   line: { borderTopWidth: 1, borderTopColor: t.colors.hairline, paddingTop: t.space.s },
   description: { flexGrow: 1, flexBasis: '55%', gap: t.space.xs },

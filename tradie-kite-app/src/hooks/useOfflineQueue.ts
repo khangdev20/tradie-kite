@@ -8,8 +8,8 @@ import { replayExpense } from '../offline/replayExpense'
 import api, { ApiError } from '../services/apiService'
 import { TokenStorage } from '../services/tokenStorage'
 import { useAuthStore } from '../store/auth.store'
+import { MAX_RETRIES } from '../offline/retryLimit'
 
-const MAX_RETRIES = 5
 type SyncResponse = { success: boolean; data: {
   results: { status: string; action?: string; serverId?: string; error?: string }[]
 } }
@@ -62,6 +62,7 @@ interface OfflineQueueState {
   aliases: Record<string, string>
   addToQueue: (action: QueueItem['action'], payload: any) => boolean
   removeFromQueue: (id: string) => void
+  cancelJobPhoto: (jobId: string, id: string) => 'removed' | 'syncing' | 'changed'
   clearQueue: () => void
   clearAccountQueue: (tradieId: string) => void
   syncQueue: (retryPaused?: boolean) => Promise<{ success: boolean; syncedCount: number }>
@@ -96,6 +97,9 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
         if (!accountId || context?.account.id !== accountId) return false
         const { id: profileId, orgId } = context.activeProfile
         payload = remap(payload, id => get().aliases[aliasKey(accountId, orgId, profileId, id)] ?? id)
+        if (action === 'RECORD_CASH_PAYMENT' && get().queue.some(item =>
+          item.tradieId === accountId && item.orgId === orgId && item.profileId === profileId &&
+          item.action === action && item.payload.invoiceId === payload.invoiceId)) return false
         if (action === 'CREATE_JOB' && !payload.id) payload.id = localId('job')
         if (action === 'CREATE_INVOICE' && get().queue.some(item =>
           item.action === action && item.tradieId === accountId && item.orgId === orgId &&
@@ -125,6 +129,22 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
         const removed = get().queue.filter(item => item.id === id)
         set((state) => ({ queue: state.queue.filter((item) => item.id !== id) }))
         clearPhotos(removed)
+      },
+
+      cancelJobPhoto: (jobId, id) => {
+        // The system confirmation may have stayed open across a sync or a profile switch.
+        const accountId = TokenStorage.getTradieId()
+        const context = useAuthStore.getState().profileContext
+        if (!accountId || context?.account.id !== accountId) return 'changed'
+        const { id: profileId, orgId } = context.activeProfile
+        const item = get().queue.find(row => row.id === id && row.action === 'ADD_JOB_PHOTO' &&
+          row.tradieId === accountId && row.profileId === profileId && row.orgId === orgId &&
+          row.payload.jobId === jobId)
+        if (!item) return 'changed'
+        if (activeSync?.scope === aliasKey(accountId, orgId, profileId, '')) return 'syncing'
+        set(state => ({ queue: state.queue.filter(row => row !== item) }))
+        clearPhotos([item])
+        return 'removed'
       },
 
       clearQueue: () => {
@@ -169,7 +189,19 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
             state.profileContext?.account.id === tradieId && state.profileContext.activeProfile.id === profileId &&
             state.profileContext.activeProfile.orgId === orgId
         }
-        const queue = get().queue.filter(item => belongs(item) && (retryPaused || (item.retryCount ?? 0) < MAX_RETRIES))
+        // Core orders writes inside one request. Carry any unresolved prerequisites across requests.
+        const pendingCompletions = new Set<string>()
+        const blockedInvoices = new Set<string>()
+        const holdDependents = ({ action, payload }: QueueItem) => {
+          if (action === 'UPDATE_STATUS' && payload.status === 'COMPLETED') pendingCompletions.add(payload.jobId)
+          if (action === 'CREATE_INVOICE' || action === 'SAVE_SIGNATURE') blockedInvoices.add(payload.invoiceId)
+        }
+        const queue = get().queue.filter(item => {
+          if (!belongs(item)) return false
+          if (retryPaused || (item.retryCount ?? 0) < MAX_RETRIES) return true
+          holdDependents(item)
+          return false
+        })
         if (queue.length === 0) return { success: !get().queue.some(belongs), syncedCount: 0 }
 
         const result = (async () => {
@@ -183,8 +215,17 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
           const permanent = (error: unknown) => error instanceof ApiError && !!error.status &&
             error.status >= 400 && error.status < 500 &&
             ![401, 403, 408, 429].includes(error.status) && error.code !== 'PROFILE_ENDED'
-          for (const batch of syncBatches(queue.filter(item => !separate(item)))) {
+          for (const chunk of syncBatches(queue.filter(item => !separate(item)))) {
             if (!current()) break
+            const batch = chunk.filter(item => {
+              if (item.action === 'CREATE_INVOICE') {
+                if (!pendingCompletions.has(item.payload.jobId)) return true
+                holdDependents(item)
+                return false
+              }
+              return !item.payload.invoiceId || !blockedInvoices.has(item.payload.invoiceId)
+            })
+            if (!batch.length) continue
             let response
             try {
               response = await api.post<unknown, SyncResponse>('/sync', {
@@ -208,6 +249,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
             batch.forEach((item, index) => {
               const row = response.data?.results?.[index]
               if (row?.action && row.action !== item.action) return
+              if (row?.status === 'SKIPPED' && row.error === 'Waiting for earlier change') return
               if (row?.status !== 'SUCCESS' && !(row?.status === 'SKIPPED' && row.error === 'Already processed')) {
                 failed.add(item.id)
                 return
@@ -218,9 +260,11 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
               if (temporary && row.serverId) ids[key(temporary)] = row.serverId
               succeeded.add(item.id)
             })
+            for (const item of batch) if (!succeeded.has(item.id)) holdDependents(item)
           }
           for (const item of queue.filter(separate)) {
             if (!current()) break
+            if (!get().queue.some(row => row.id === item.id && belongs(row))) continue
             try {
               const payload = remap(item.payload, resolve)
               if (payload.jobId?.startsWith('local-job-')) continue

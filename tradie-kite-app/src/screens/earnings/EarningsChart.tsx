@@ -111,22 +111,9 @@ export function EarningsChart({ period, points, sydneyDay }: Props) {
 
   return (
     <View style={styles.chart}>
-      <View style={styles.header}>
-        {bars.length > 1 && (
-          <Control style={styles.arrow} accessibilityLabel="Previous bar" onPress={() => step(-1)}>
-            <Icon name="chevronLeft" size={19} />
-          </Control>
-        )}
-        <AppText style={styles.title} variant="navTitle" align="center">{title}</AppText>
-        {bars.length > 1 && (
-          <Control style={styles.arrow} accessibilityLabel="Next bar" onPress={() => step(1)}>
-            <Icon name="chevronRight" size={19} />
-          </Control>
-        )}
-      </View>
       <View style={styles.scale}>
         <AppText
-          style={styles.scaleLabel}
+          style={styles.scaleLabel} tabular align="right"
           variant="caption"
           tone="muted"
           accessibilityLabel={peak > 0 ? `Peak ${formatAUD(peak)}` : undefined}
@@ -175,13 +162,29 @@ export function EarningsChart({ period, points, sydneyDay }: Props) {
           />
         )}
       </View>
+      <View style={styles.header}>
+        {bars.length > 1 && (
+          <Control style={styles.arrow} accessibilityLabel="Previous bar" onPress={() => step(-1)}>
+            <Icon name="chevronLeft" size={19} color={colors.ctaTintText} />
+          </Control>
+        )}
+        <AppText style={styles.title} variant="bodyStrong" tabular tone="ctaTint" align="center">{title}</AppText>
+        {bars.length > 1 && (
+          <Control style={styles.arrow} accessibilityLabel="Next bar" onPress={() => step(1)}>
+            <Icon name="chevronRight" size={19} color={colors.ctaTintText} />
+          </Control>
+        )}
+      </View>
     </View>
   )
 }
 
 const useStyles = makeStyles(t => ({
   chart: { paddingBottom: t.space.s },
-  header: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
+  header: {
+    flexDirection: 'row', alignItems: 'center', minHeight: 48, marginTop: t.space.s,
+    backgroundColor: t.colors.ctaTint, borderRadius: t.radius.control,
+  },
   arrow: { height: 48, width: 48, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1 },
   scale: { flexDirection: 'row', alignItems: 'center', marginBottom: t.space.xs },
@@ -193,7 +196,10 @@ const useStyles = makeStyles(t => ({
   baseline: { position: 'absolute', top: PLOT_HEIGHT, width: '100%', height: 1, backgroundColor: t.colors.hairline },
   slot: { flex: 1, alignItems: 'center' },
   column: { height: PLOT_HEIGHT, width: '100%', alignItems: 'center', justifyContent: 'flex-end' },
-  bar: { width: '64%', maxWidth: 52, backgroundColor: t.colors.chartBarActive },
+  bar: {
+    width: '60%', maxWidth: 52, backgroundColor: t.colors.chartBarActive,
+    borderTopLeftRadius: t.space.xs, borderTopRightRadius: t.space.xs,
+  },
   chosen: { backgroundColor: t.colors.text },
   tick: { marginTop: t.space.s, alignItems: 'center', width: '100%', paddingBottom: t.space.xs },
   tickText: { width: '100%' },

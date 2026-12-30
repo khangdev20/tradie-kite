@@ -1,3 +1,4 @@
+import { useDiscardChanges, type FormNavigation } from '../../hooks/useDiscardChanges'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
@@ -10,12 +11,12 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native'
-import Svg, { Path } from 'react-native-svg'
 import { useAppTranslation } from '../../i18n'
+import { InvoiceDetailScreen, type InvoiceDetailPayload } from './InvoiceDetailScreen'
 import { InvoiceNoteDraft } from './InvoiceNoteDraft'
 import { hasUnsavedNotes } from '../jobs/useJobNotes'
 import type { ManualItem } from './draftLines'
-import { InvoicePresets, ItemIcon } from './InvoicePresets'
+import { InvoicePresets } from './InvoicePresets'
 import { AcceptedQuote, readInvoiceQuotes, type InvoiceQuote } from './AcceptedQuote'
 import {
   useTheme,
@@ -27,7 +28,7 @@ import {
   Button,
   TextField,
   Icon,
-  BRAND_01A,
+  Avatar,
   IconButton,
   AppText,
   useHaptics,
@@ -57,24 +58,22 @@ function BuilderSummary({
   subtotal, gst, total, gstRegistered,
 }: ReturnType<typeof calculateGST> & { gstRegistered: boolean }) {
   const styles = useStyles()
-  const { scheme } = useTheme()
-  const tone = scheme === 'dark' ? 'default' : 'onInverse'
   const gstLabel = gstRegistered ? 'GST (10%)' : 'GST'
   return (
-    <Card style={styles.summary}>
+    <View style={styles.summary}>
       <View style={styles.row} accessible accessibilityLabel={`Subtotal, ${formatAUD(subtotal)}`}>
-        <AppText tone={tone} variant="bodySm">
+        <AppText tone="muted" variant="bodySm">
           Subtotal
         </AppText>
-        <AppText tone={tone} variant="bodySm" weight="500">
+        <AppText variant="bodySm" weight="500" tabular>
           {formatAUD(subtotal)}
         </AppText>
       </View>
       <View style={styles.row} accessible accessibilityLabel={`${gstLabel}, ${formatAUD(gst)}`}>
-        <AppText tone={tone} variant="bodySm">
+        <AppText tone="muted" variant="bodySm">
           {gstLabel}
         </AppText>
-        <AppText tone={tone} variant="bodySm" weight="500">
+        <AppText variant="bodySm" weight="500" tabular>
           {formatAUD(gst)}
         </AppText>
       </View>
@@ -83,35 +82,17 @@ function BuilderSummary({
         accessible
         accessibilityLabel={`Total, ${formatAUD(total)}, ${gstRegistered ? 'including GST' : 'no GST'}`}
       >
-        <View style={styles.totalLabel}>
-          <AppText variant="navTitle" tone={tone}>
-            Total
-          </AppText>
-          <Svg
-            width={64}
-            height={12}
-            viewBox="0 0 64 12"
-            accessible={false}
-            importantForAccessibility="no-hide-descendants"
-          >
-            <Path
-              d="M1 1v10h60V1M7 7v4m6-4v4m6-4v4m6-4v4m6-8v8m6-4v4m6-4v4m6-4v4m6-4v4"
-              fill="none"
-              stroke={BRAND_01A.gold}
-              strokeWidth={1.4}
-            />
-          </Svg>
-        </View>
+        <AppText variant="navTitle">Total</AppText>
         <View style={styles.totalAmount}>
-          <AppText variant="title" tone={tone} align="right">
+          <AppText variant="subtitle" tabular align="right">
             {formatAUD(total)}
           </AppText>
-          <AppText variant="caption" tone={tone} align="right">
+          <AppText variant="caption" tone="muted" align="right">
             {gstRegistered ? 'incl. GST' : 'No GST'}
           </AppText>
         </View>
       </View>
-    </Card>
+    </View>
   )
 }
 
@@ -129,17 +110,21 @@ export function InvoiceScreen({ route, navigation }: any) {
       key={`${snapshotOwner()}:${profile?.role}:${jobId}`}
       profile={profile}
       originalJobId={jobId}
+      customerName={route.params?.customerName}
+      jobTitle={route.params?.jobTitle}
       draft={draft}
       navigation={navigation}
     />
   )
 }
 
-function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
+function InvoiceBuilder({ originalJobId, profile, navigation, draft, customerName, jobTitle }: {
+  customerName?: string
+  jobTitle?: string
   originalJobId: string
   draft?: { hasNotes: boolean }
   profile?: SessionProfile | null
-  navigation: { addListener?(name: 'blur', onBlur: () => void): () => void; goBack(): void; navigate(screen: 'Signature', params: SignatureParams): void }
+  navigation: FormNavigation & { addListener?(name: 'blur', onBlur: () => void): () => void; goBack(): void; navigate(screen: 'Signature', params: SignatureParams): void }
 }) {
   const { t } = useAppTranslation()
   const { resolveId, addToQueue, queue = [] } = useOfflineQueue()
@@ -159,6 +144,7 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
   const addButton = useRef<View>(null)
   const focusItem = useRef<string | null>(null)
   const submitting = useRef(false)
+  const committed = useRef(false)
   const submission = useRef<{ request: string; key: string } | null>(null)
 
   const [items, setItems] = useState<LineItem[]>([])
@@ -173,11 +159,15 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
   const [priceError, setPriceError] = useState<string | undefined>()
   const [showCustomForm, setShowCustomForm] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [saved, setSaved] = useState<InvoiceDetailPayload>()
+  const dirty = !saved && !!(items.length || choice || customDesc || customPrice)
+  useDiscardChanges(navigation, 'invoice', dirty, loading)
   const [settings, setSettings] = useState<InvoiceSettings | null>(null)
   const [settingsError, setSettingsError] = useState(false)
   const [retry, setRetry] = useState(0)
 
   useEffect(() => {
+    if (saved) return
     let active = true
     setSettings(null)
     setSettingsError(false)
@@ -220,7 +210,7 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
     }
     loadSettings()
     return () => { active = false }
-  }, [isConnected, jobId, profile?.id, profile?.role, retry])
+  }, [isConnected, jobId, profile?.id, profile?.role, retry, saved])
 
   const pendingSync = hasUnsavedNotes(jobId) || queue.some(row =>
       (row.action === 'UPDATE_NOTES' || row.action === 'UPDATE_STATUS' || row.action === 'CREATE_INVOICE') &&
@@ -273,6 +263,8 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
   }
 
   const closeForm = () => {
+    setCustomDesc('')
+    setCustomPrice('')
     setShowCustomForm(false)
     setDescError(undefined)
     setPriceError(undefined)
@@ -309,11 +301,17 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
     }
   }
 
+  const trimmedDesc = customDesc.trim()
+  // Decimal keyboards may use a comma. Reject partial parses such as "15.50.2".
+  const price = customPrice.trim().replace(',', '.')
+  const validFormat = /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(price)
+  const priceCents = Math.round(Number(price) * 100)
+  const preview = totals && trimmedDesc && validFormat && priceCents > 0 && priceCents <= 2147483647
+    ? calculateGST(subtotal + priceCents, settings?.gstRegistered).total
+    : null
+
   const handleAddCustom = () => {
-    const trimmedDesc = customDesc.trim()
-    // Decimal keyboards may use a comma. Reject partial parses such as "15.50.2".
-    const price = customPrice.trim().replace(',', '.')
-    const validFormat = /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(price)
+    if (submitting.current || saved || !showCustomForm) return
     let hasError = false
 
     if (!trimmedDesc) {
@@ -323,7 +321,6 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
       setDescError(undefined)
     }
 
-    const priceCents = Math.round(Number(price) * 100)
     if (!validFormat && price) {
       setPriceError('Use a price like 15.50.')
       hasError = true
@@ -346,8 +343,6 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
     const id = `item-${nextId.current++}`
     setItems([...items, { id, description: trimmedDesc, qty: '1', priceCents }])
 
-    setCustomDesc('')
-    setCustomPrice('')
     closeForm()
   }
 
@@ -357,15 +352,39 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
   }
 
   const handleGenerateInvoice = async () => {
-    if (submitting.current || needsChoice || invalidQuantity || tooLarge) return
+    if (committed.current || submitting.current || showCustomForm || customDesc || customPrice || needsChoice || invalidQuantity || tooLarge) return
     if (lines.length === 0) {
       Alert.alert('No items', 'Please add at least one line item to generate the invoice.')
       return
     }
 
+    const context = { jobId, customerName, jobTitle, profileId: profile?.id }
+    const owner = snapshotOwner()
     const signatureItems = lines.map(({ description: label, quantity, unitPriceCents }) => ({
       description: label, quantity, amountCents: lineAmountCents(quantity, unitPriceCents),
     }))
+
+    // This screen stays on the originating stack under Signature. Replace its editable
+    // form with the actual saved document, including the lines if the next GET is offline.
+    const showSaved = (invoice: Pick<InvoiceDetailPayload, 'id' | 'totalCents' | 'gstCents'> & Partial<InvoiceDetailPayload>) => {
+      // The offline write is synchronous, so both taps may see the same React state.
+      committed.current = true
+      setSaved({
+        id: invoice.id,
+        invoiceNumber: invoice.invoiceNumber ?? t('collect.waiting'),
+        createdAt: invoice.createdAt ?? new Date().toISOString(),
+        paidAt: invoice.paidAt ?? null,
+        dueAt: invoice.dueAt ?? null,
+        status: invoice.status ?? 'DRAFT',
+        jobId, jobTitle, customerName, customerId: invoice.customerId,
+        totalCents: invoice.totalCents, gstCents: invoice.gstCents,
+        subtotalCents: invoice.totalCents - invoice.gstCents,
+        gstRegisteredAtIssue: settings?.gstRegistered,
+        items: invoice.totalCents === totals?.total && invoice.gstCents === totals.gst ? lines.map((line, index) => ({
+          ...line, id: String(index), qty: line.quantity, lineTotalCents: signatureItems[index].amountCents,
+        })) : undefined,
+      })
+    }
 
     if (!isConnected || jobId?.startsWith('local-job-')) {
       if (!settings?.hasAbn) {
@@ -374,16 +393,18 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
       }
       try {
         submitting.current = true
-        const saved = saveOfflineInvoice({
+        const offlineInvoice = saveOfflineInvoice({
           jobId, gstRegistered: settings.gstRegistered, quoteId: quote?.id,
           items: lines.map(({ quantity, ...line }) => ({ ...line, qty: quantity })),
         }, addToQueue)
-        if (!saved) {
+        if (!offlineInvoice) {
           Alert.alert('Invoice not saved', 'Check for a pending draft in Offline & sync and confirm your active profile.')
           return
         }
+        showSaved({ ...offlineInvoice, id: offlineInvoice.localId })
         navigation.navigate('Signature', {
-          invoiceId: saved.localId, amountCents: saved.totalCents, gstCents: saved.gstCents,
+          ...context,
+          invoiceId: offlineInvoice.localId, amountCents: offlineInvoice.totalCents, gstCents: offlineInvoice.gstCents,
           items: signatureItems,
         })
       } catch {
@@ -416,12 +437,15 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
           ...(profile?.id && { 'X-Expected-Profile-Id': profile.id }),
         },
       })) as any
-      if (res && res.success) {
+      if (owner !== snapshotOwner()) return
+      if (res?.success && res.data?.id) {
+        showSaved(res.data)
         if (res.data.totalCents !== totals.total || res.data.gstCents !== totals.gst) {
-          Alert.alert('Check invoice total', 'The invoice was created with a different total. Open it in Invoices before signing or collecting payment.')
+          Alert.alert('Check invoice total', 'The invoice was created with a different total. Review the saved amount before signing or collecting payment.')
           return
         }
         navigation.navigate('Signature', {
+          ...context, invoiceNumber: res.data.invoiceNumber,
           invoiceId: res.data.id,
           amountCents: res.data.totalCents,
           gstCents: res.data.gstCents,
@@ -439,6 +463,8 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
     }
   }
 
+  if (saved) return <InvoiceDetailScreen navigation={navigation} route={{ params: { invoice: saved } }} />
+
   const createLabel = totals?.total && !tooLarge ? `Create invoice · ${formatAUD(totals.total)}` : 'Create invoice'
 
   return (
@@ -454,22 +480,39 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
         }
         footer={
           <ScreenFooter>
-            <Button
-              label={createLabel}
-              accessibilityLabel="Create invoice"
-              accessibilityHint={!lines.length ? 'Add at least one item first.' : totals ? `Creates the invoice for ${formatAUD(totals.total)}, then asks the customer to sign` : undefined}
-              disabled={!settings?.hasAbn || !lines.length || needsChoice || invalidQuantity || tooLarge || loading}
-              onPress={handleGenerateInvoice}
-              variant="primary"
-              size="md"
-              wrapLabel
-              style={styles.action}
-              loading={loading}
-            />
+            {showCustomForm ? (
+              <View style={styles.customFormActions}>
+                {preview != null && preview <= 2147483647 && (
+                  <AppText variant="label" weight="600" align="center" style={styles.preview} tabular>
+                    {t('fieldInvoice.withItem', { total: formatAUD(preview) })}
+                  </AppText>
+                )}
+                <Button label={t('fieldInvoice.cancelItem')} variant="secondary" size="sm"
+                  style={styles.itemAction} wrapLabel fullWidth={false} onPress={closeForm} />
+                <Button label={t('fieldInvoice.addItem')} variant="primary" size="sm"
+                  style={styles.itemAction} wrapLabel fullWidth={false} onPress={handleAddCustom} />
+              </View>
+            ) : (
+              <Button
+                label={createLabel}
+                accessibilityLabel="Create invoice"
+                accessibilityHint={!lines.length ? 'Add at least one item first.' : totals ? `Creates the invoice for ${formatAUD(totals.total)}, then asks the customer to sign` : undefined}
+                disabled={!settings?.hasAbn || !lines.length || needsChoice || invalidQuantity || tooLarge || loading}
+                onPress={handleGenerateInvoice}
+                variant="primary"
+                size="md"
+                wrapLabel
+                style={styles.action}
+                loading={loading}
+              />
+            )}
           </ScreenFooter>
         }
       >
         <ScrollView
+          pointerEvents={loading ? 'none' : 'auto'}
+          accessibilityElementsHidden={loading}
+          importantForAccessibility={loading ? 'no-hide-descendants' : 'auto'}
           ref={scroll}
           onScroll={scrollHeader.onScroll}
           scrollEventThrottle={scrollHeader.scrollEventThrottle}
@@ -481,6 +524,15 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
             revealField()
           }}
         >
+          {customerName || jobTitle ? (
+            <View style={styles.identity}>
+              {customerName && !compact ? <Avatar name={customerName} size={44} tone="soft" /> : null}
+              <View style={styles.flex}>
+                <AppText variant="navTitle" accessibilityRole="header">{customerName || jobTitle}</AppText>
+                {customerName && jobTitle ? <AppText variant="label" tone="muted">{jobTitle}</AppText> : null}
+              </View>
+            </View>
+          ) : null}
           {missingQuoteCache && settings && (
             <AppText variant="label" tone="muted" accessibilityLiveRegion="polite">
               No saved quote for this job. Reconnect to check for accepted work before adding items.
@@ -504,20 +556,19 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
               navigation={navigation} onApply={applyDraft} onRefresh={() => setRetry(n => n + 1)} />
           ) : null}
           {!quotes.length && !items.length && !showCustomForm && !canDraft && !draft ? (
-            <Card tone="surface" padding="sm" style={styles.emptyGuide}>
+            <View style={styles.emptyGuide}>
               <AppText variant="bodyStrong">No line items yet</AppText>
               <AppText variant="label" tone="muted">
                 Tap a preset below or add a custom item to build this invoice.
               </AppText>
-            </Card>
+            </View>
           ) : null}
           {items.map((item) => {
             const qty = parseQuantity(item.qty)
             return (
-              <Card key={item.id} tone="surface" padding="sm" style={styles.itemCard}>
+              <View key={item.id} style={styles.itemCard}>
                 <View style={styles.row}>
                   <View style={[styles.itemInfo, compact && styles.wideItem]}>
-                    {!compact ? <ItemIcon description={item.description} /> : null}
                     <View style={styles.flex}>
                       <AppText variant="bodyStrong" weight="600">
                         {item.description}
@@ -527,7 +578,7 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
                       </AppText>
                     </View>
                   </View>
-                  <AppText variant="navTitle" align="right">
+                  <AppText variant="navTitle" tabular align="right" style={styles.totalAmount}>
                     {qty ? formatAUD(lineAmountCents(qty, item.priceCents)) : '—'}
                   </AppText>
                 </View>
@@ -583,7 +634,7 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
                     Enter a positive quantity with up to 3 decimal places, for example 1.5.
                   </AppText>
                 )}
-              </Card>
+              </View>
             )
           })}
           {showCustomForm ? (
@@ -593,9 +644,15 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
                 formLayout.current.height = e.nativeEvent.layout.height
                 revealField()
               }}
-              onAccessibilityEscape={closeForm}
+              onAccessibilityEscape={() => {
+                if (!customDesc && !customPrice) return closeForm()
+                Alert.alert(t('fieldInvoice.discardLine'), undefined, [
+                  { text: t('fieldInvoice.keepEditing'), style: 'cancel' },
+                  { text: t('fieldInvoice.cancelItem'), onPress: closeForm, style: 'destructive' },
+                ])
+              }}
             >
-              <Card tone="surface" padding="sm" style={styles.customForm}>
+              <View style={styles.customForm}>
                 <TextField
                   ref={description}
                   autoFocus
@@ -636,39 +693,19 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft }: {
                     }}
                   />
                 </View>
-                <View style={styles.customFormActions}>
-                  <Button
-                    label="Cancel"
-                    variant="secondary"
-                    size="sm"
-                    style={styles.itemAction}
-                    wrapLabel
-                    fullWidth={false}
-                    onPress={closeForm}
-                  />
-                  <Button
-                    label="Add"
-                    variant="primary"
-                    size="sm"
-                    style={styles.itemAction}
-                    wrapLabel
-                    fullWidth={false}
-                    onPress={handleAddCustom}
-                  />
-                </View>
-              </Card>
+              </View>
             </View>
           ) : (
             <Pressable
               ref={addButton}
-              accessibilityLabel="Add item"
+              accessibilityLabel={t('fieldInvoice.addItem')}
               accessibilityRole="button"
               style={({ pressed }) => [styles.addItemButton, pressed && styles.pressed]}
               onPress={() => setShowCustomForm(true)}
             >
               <Icon name="plus" size={19} color={colors.accentText} />
               <AppText variant="bodyStrong" tone="accent" weight="600">
-                Add item
+                {t('fieldInvoice.addItem')}
               </AppText>
             </Pressable>
           )}
@@ -712,7 +749,11 @@ const useStyles = makeStyles((t) => ({
   },
   itemsHeading: { flexGrow: 1 },
   emptyGuide: { gap: t.space.xs },
-  itemCard: { gap: t.space.xs, paddingVertical: t.space.s },
+  identity: {
+    flexDirection: 'row', alignItems: 'center', gap: t.space.sm,
+    paddingBottom: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.hairline,
+  },
+  itemCard: { gap: t.space.s, paddingBottom: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
   itemInfo: { flexDirection: 'row', alignItems: 'center', gap: t.space.s, flexGrow: 1, flexBasis: '53%' },
   wideItem: { flexBasis: '100%' },
   qtyContainer: {
@@ -735,21 +776,22 @@ const useStyles = makeStyles((t) => ({
     minHeight: 48,
   },
   pressed: { opacity: 0.7 },
-  customForm: { padding: t.space.m, gap: t.space.m },
+  customForm: { gap: t.space.m },
   customFormActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: t.space.s },
+  preview: { width: '100%' },
   itemAction: { minHeight: 48, flexGrow: 1, flexBasis: 96 },
   action: { minHeight: 48, paddingHorizontal: t.space.sm },
   summary: {
-    backgroundColor: t.scheme === 'dark' ? t.colors.surface : t.colors.inverse,
-    padding: t.space.m,
+    paddingVertical: t.space.sm,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.hairline,
     gap: t.space.xs,
   },
   totalRow: {
     borderTopWidth: 1,
-    borderTopColor: t.scheme === 'dark' ? t.colors.hairline : t.colors.textMuted,
+    borderTopColor: t.colors.hairline,
     marginTop: t.space.s,
     paddingTop: t.space.s,
   },
-  totalAmount: { marginLeft: 'auto' },
-  totalLabel: { gap: t.space.s },
+  totalAmount: { marginLeft: 'auto', maxWidth: '100%' },
 }))

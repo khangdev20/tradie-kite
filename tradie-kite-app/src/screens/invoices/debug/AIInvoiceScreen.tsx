@@ -94,7 +94,11 @@ export function AIInvoiceScreen({ navigation }: Props) {
         read.retry()
         return
       }
-      navigation.navigate('InvoiceBuilder', { jobId, draftFromNotes: { profileId, hasNotes: !!job.notes?.trim() } })
+      const selected = read.data?.find(row => row.id === jobId)
+      navigation.navigate('InvoiceBuilder', {
+        jobId, jobTitle: selected?.title, customerName: selected?.customerName ?? undefined,
+        draftFromNotes: { profileId, hasNotes: !!job.notes?.trim() },
+      })
     } catch {
       if (!controller.signal.aborted && owner === snapshotOwner()) setNotice(t('aiInvoice.error'))
     } finally {

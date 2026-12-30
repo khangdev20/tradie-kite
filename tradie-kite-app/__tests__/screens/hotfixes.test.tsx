@@ -323,7 +323,7 @@ describe('job list date groups', () => {
   })
 })
 
-describe('opening a screen in another tab keeps that tab’s home underneath', () => {
+describe('navigation from Today', () => {
   // Without initial: false an unmounted tab starts on the target and never shows its own root.
   const nestedCalls = () => navigation.navigate.mock.calls.filter(([, params]) => params?.screen)
   const expectHomeKept = () => expect(nestedCalls().filter(([, params]) => params.initial !== false)).toEqual([])
@@ -331,7 +331,7 @@ describe('opening a screen in another tab keeps that tab’s home underneath', (
   const pressables = (r: Renderer) =>
     r.root.findAll((n) => typeof n.type !== 'string' && typeof n.props.onPress === 'function')
 
-  it('from Today', async () => {
+  it('keeps the destination tab’s home underneath cross-tab actions', async () => {
     jest.spyOn(Linking, 'openURL').mockImplementation(() => Promise.resolve())
     serve({
       '/tradies/dashboard': { jobs_today: 2, pending_invoices: 0, estimated_revenue_today_cents: 0, next_job: job() },
@@ -347,14 +347,14 @@ describe('opening a screen in another tab keeps that tab’s home underneath', (
     expectHomeKept()
   })
 
-  it('from Calendar', async () => {
+  it('keeps Calendar directly underneath its job', async () => {
     serve({ '/jobs': { jobs: [job()] } })
     const r = await render(<CalendarScreen navigation={navigation} />)
     const [row] = pressables(r).filter((n) => collectText(n.props.children).includes('Fix leaking tap'))
     await act(async () => {
       row.props.onPress()
     })
-    expect(nestedCalls().length).toBe(1)
-    expectHomeKept()
+    expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j1' })
+    expect(nestedCalls()).toHaveLength(0)
   })
 })

@@ -14,7 +14,6 @@ import {
   AmountField,
   AppText,
   Button,
-  Card,
   ChipGroup,
   NavHeader,
   ScanFrame,
@@ -84,7 +83,7 @@ export function SnapDocketScreen({ navigation }: Props) {
         }
       >
         <ScanFrame title="Docket preview" message="Sample details only. Nothing is saved or sent." />
-        <Card tone="surface" style={styles.group}>
+        <View style={styles.group}>
           <View>
             <AppText variant="label" tone="muted">
               {TOTAL_LABEL}
@@ -113,8 +112,8 @@ export function SnapDocketScreen({ navigation }: Props) {
               {validTotal ? formatAUD(Math.round(totalCents / 11)) : '—'}
             </AppText>
           </View>
-        </Card>
-        <Card tone="surface" style={styles.group}>
+        </View>
+        <View style={styles.group}>
           <TextField
             label="Customer"
             accessibilityLabel="Customer name"
@@ -148,7 +147,7 @@ export function SnapDocketScreen({ navigation }: Props) {
               setDate(v)
             }}
           />
-        </Card>
+        </View>
         <View style={styles.saveAs}>
           <AppText variant="bodyStrong">Preview as</AppText>
           <ChipGroup
@@ -162,7 +161,7 @@ export function SnapDocketScreen({ navigation }: Props) {
           />
         </View>
         {preview ? (
-          <Card tone="surface" style={styles.group}>
+          <View style={styles.group}>
             <AppText variant="navTitle" accessibilityRole="header">
               {PREVIEW_LABELS[kind].preview}
             </AppText>
@@ -173,7 +172,7 @@ export function SnapDocketScreen({ navigation }: Props) {
             <AppText variant="caption" tone="muted">
               Nothing saved or sent.
             </AppText>
-          </Card>
+          </View>
         ) : null}
       </Screen>
     </KeyboardAvoidingView>
@@ -184,7 +183,7 @@ const useStyles = makeStyles((t) => ({
   narrow: { paddingHorizontal: t.space.m },
   flex: { flex: 1 },
   action: { minHeight: 48 },
-  group: { gap: t.space.sm, padding: t.space.m },
+  group: { gap: t.space.sm, paddingBottom: t.space.m, borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
   tax: {
     flexDirection: 'row',
     flexWrap: 'wrap',

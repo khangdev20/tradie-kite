@@ -5,11 +5,6 @@ import Mapbox from '@rnmapbox/maps'
 import { AppConfig } from '../../constants/config'
 import { polylineToGeoJSON } from '../../utils/polyline'
 
-// Initialize Mapbox with access token
-if (AppConfig.mapboxAccessToken) {
-  Mapbox.setAccessToken(AppConfig.mapboxAccessToken)
-}
-
 interface TradieMapViewProps {
   tradieCoords?: { latitude: number; longitude: number } | null
   destinationCoords?: { latitude: number; longitude: number } | null
@@ -81,7 +76,7 @@ export function TradieMapView({
 
   return (
     <View style={styles.container}>
-      <Mapbox.MapView style={styles.map} styleURL={scheme === 'dark' ? Mapbox.StyleURL.Dark : Mapbox.StyleURL.Light}>
+      <Mapbox.MapView scaleBarEnabled={false} style={styles.map} styleURL={scheme === 'dark' ? Mapbox.StyleURL.Dark : Mapbox.StyleURL.Light}>
         {/* Camera fitting to route */}
         <Mapbox.Camera
           zoomLevel={12}
@@ -94,19 +89,19 @@ export function TradieMapView({
         />
 
         {/* Destination Marker */}
-        <Mapbox.PointAnnotation id="destination" coordinate={[destinationCoords.longitude, destinationCoords.latitude]}>
-          <View style={[styles.marker, styles.destination]}>
+        <Mapbox.MarkerView allowOverlap coordinate={[destinationCoords.longitude, destinationCoords.latitude]}>
+          <View collapsable={false} style={[styles.marker, styles.destination]}>
             <Icon name="mapPin" size={20} color={colors.text} />
           </View>
-        </Mapbox.PointAnnotation>
+        </Mapbox.MarkerView>
 
         {/* Tradie Location Marker */}
         {tradieCoords && (
-          <Mapbox.PointAnnotation id="tradie" coordinate={[tradieCoords.longitude, tradieCoords.latitude]}>
-            <View style={styles.marker}>
+          <Mapbox.MarkerView allowOverlap coordinate={[tradieCoords.longitude, tradieCoords.latitude]}>
+            <View collapsable={false} style={styles.marker}>
               <Icon name="navigate" size={18} color={colors.onAccent} />
             </View>
-          </Mapbox.PointAnnotation>
+          </Mapbox.MarkerView>
         )}
 
         {/* Route Polyline Layer */}

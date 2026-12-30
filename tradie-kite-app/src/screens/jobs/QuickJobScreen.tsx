@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Platform, View, useWindowDimensions, type TextInput } from 'react-native'
-import { Button, Card, NavHeader, Screen, ScreenFooter, makeStyles, useScrollHeader } from '@tradiemate/ui-native'
+import { Button, NavHeader, Screen, ScreenFooter, makeStyles, useScrollHeader } from '@tradiemate/ui-native'
 import { useJobFormScroll, FlatField, FormHeading, JobSchedule } from '../../components/jobs/JobForm'
 import { useEntitlements } from '../../hooks/useEntitlements'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
@@ -129,63 +129,61 @@ export function QuickJobScreen({ navigation }: any) {
       >
         <View ref={form.content} collapsable={false} style={styles.fields}>
           <View style={styles.section}>
-            <FormHeading icon="user" title="Client & location" />
-            <Card tone="surface" padding="sm" style={styles.card}>
-              <FlatField
-                form={form}
-                ref={customerRef}
-                label="Customer Name"
-                placeholder="Sarah Wilson"
-                value={customerName}
-                onChangeText={(text) => {
-                  setCustomerName(text)
-                  clearError('name')
-                }}
-                error={errors.name}
-                autoCapitalize="words"
-                returnKeyType="next"
-                onSubmitEditing={() => phoneRef.current?.focus()}
-              />
+            <FormHeading title="Client & location" />
+            <FlatField
+              form={form}
+              ref={customerRef}
+              icon="user"
+              label="Customer Name"
+              placeholder="Sarah Wilson"
+              value={customerName}
+              onChangeText={(text) => {
+                setCustomerName(text)
+                clearError('name')
+              }}
+              error={errors.name}
+              autoCapitalize="words"
+              returnKeyType="next"
+              onSubmitEditing={() => phoneRef.current?.focus()}
+            />
 
-              <FlatField
-                form={form}
-                ref={phoneRef}
-                label="Customer Phone"
-                placeholder="0412 345 678"
-                value={customerPhone}
-                onChangeText={(text) => {
-                  setCustomerPhone(text)
-                  clearError('phone')
-                }}
-                error={errors.phone}
-                keyboardType="phone-pad"
-                returnKeyType="next"
-                onSubmitEditing={() => addressRef.current?.focus()}
-              />
+            <FlatField
+              form={form}
+              ref={phoneRef}
+              icon="phone"
+              label="Customer Phone"
+              placeholder="0412 345 678"
+              value={customerPhone}
+              onChangeText={(text) => {
+                setCustomerPhone(text)
+                clearError('phone')
+              }}
+              error={errors.phone}
+              keyboardType="phone-pad"
+              returnKeyType="next"
+              onSubmitEditing={() => addressRef.current?.focus()}
+            />
 
-              <FlatField
-                form={form}
-                ref={addressRef}
-                label="Street Address"
-                placeholder="12 King St, Milton"
-                value={address}
-                onChangeText={(text) => {
-                  setAddress(text)
-                  clearError('address')
-                }}
-                error={errors.address}
-                autoCapitalize="words"
-                divider={false}
-                returnKeyType="done"
-              />
-            </Card>
+            <FlatField
+              form={form}
+              ref={addressRef}
+              icon="mapPin"
+              label="Street Address"
+              placeholder="12 King St, Milton"
+              value={address}
+              onChangeText={(text) => {
+                setAddress(text)
+                clearError('address')
+              }}
+              error={errors.address}
+              autoCapitalize="words"
+              returnKeyType="done"
+            />
           </View>
 
           <View style={styles.section}>
-            <FormHeading icon="calendar" title="Schedule" />
-            <Card tone="surface" padding="sm" style={styles.card}>
-              <JobSchedule form={form} value={scheduledAt} duration={60} onChange={setScheduledAt} />
-            </Card>
+            <FormHeading title="Schedule" />
+            <JobSchedule form={form} value={scheduledAt} duration={60} onChange={setScheduledAt} />
           </View>
         </View>
       </Screen>
@@ -195,9 +193,8 @@ export function QuickJobScreen({ navigation }: any) {
 
 const useStyles = makeStyles((t) => ({
   flex: { flex: 1, backgroundColor: t.colors.bg },
-  fields: { paddingTop: t.space.m, paddingBottom: t.space.l, gap: t.space.ml },
+  fields: { paddingTop: t.space.sm, paddingBottom: t.space.l, gap: t.space.ml },
   narrow: { paddingHorizontal: t.space.m },
-  section: { gap: t.space.s },
-  card: { paddingHorizontal: t.space.m, paddingVertical: t.space.xxs },
+  section: { gap: t.space.sm },
   action: { minHeight: 48 },
 }))

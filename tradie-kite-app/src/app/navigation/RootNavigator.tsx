@@ -13,12 +13,14 @@ import { linking } from './linking'
 
 const RootStack = createNativeStackNavigator()
 
-export function RootNavigator() {
+export const RootNavigator = React.memo(function RootNavigator() {
   const screenOptions = useStackOptions()
   const { t } = useTranslation('common')
   const styles = useStyles()
   const { scheme, colors } = useTheme()
-  const { isAuthenticated, tradieId, isOnboarded, restoreSession, authNavigationVersion } = useAuthStore()
+  const canAccessApp = useAuthStore(state => state.isAuthenticated && !!state.tradieId && state.isOnboarded)
+  const restoreSession = useAuthStore(state => state.restoreSession)
+  const authNavigationVersion = useAuthStore(state => state.authNavigationVersion)
   const [bootstrap, setBootstrap] = useState<'loading' | 'error' | 'ready'>('loading')
 
   const navTheme = useMemo(() => {
@@ -71,7 +73,7 @@ export function RootNavigator() {
   return (
     <NavigationContainer linking={linking} theme={navTheme}>
       <RootStack.Navigator screenOptions={screenOptions}>
-        {isAuthenticated && tradieId && isOnboarded ? (
+        {canAccessApp ? (
           <RootStack.Screen name="App" component={AppNavigator} />
         ) : (
           <RootStack.Screen name="Auth" component={AuthNavigator} navigationKey={String(authNavigationVersion)} />
@@ -79,7 +81,7 @@ export function RootNavigator() {
       </RootStack.Navigator>
     </NavigationContainer>
   )
-}
+})
 
 const useStyles = makeStyles((t) => ({
   state: { flex: 1, justifyContent: 'center', backgroundColor: t.colors.bg, padding: t.space.l, gap: t.space.m },

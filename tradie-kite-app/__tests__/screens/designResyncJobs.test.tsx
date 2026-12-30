@@ -1,5 +1,10 @@
 // ADR-0057 — Today, Jobs, Job detail, New job and Inbox follow their boards again.
 import React from 'react'
+import { ActivityFilters } from '../../src/components/shared/ActivityFilters'
+import { SearchField } from '@tradiemate/ui-native'
+import { I18nextProvider } from 'react-i18next'
+import { createI18nInstance } from '../../src/i18n'
+import { usePreventRemove } from '@react-navigation/native'
 import { Alert, Linking, RefreshControl, Share } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { format } from 'date-fns'
@@ -12,7 +17,7 @@ import { InvoiceScreen } from '../../src/screens/invoices/InvoiceScreen'
 import { InvoiceListScreen } from '../../src/screens/invoices/InvoiceListScreen'
 import { getLocalJobs } from '../../src/offline/repositories/jobRepository'
 import { DashboardScreen } from '../../src/screens/dashboard/DashboardScreen'
-import { JobListScreen, jobDayLabel, jobSubtitle, jobSuburb } from '../../src/screens/jobs/JobListScreen'
+import { JobListScreen, isDashboardJob, jobDayLabel, jobSubtitle, jobSuburb } from '../../src/screens/jobs/JobListScreen'
 import { JobDetailScreen } from '../../src/screens/jobs/JobDetailScreen'
 import { QuickJobScreen } from '../../src/screens/jobs/QuickJobScreen'
 import { NewJobScreen } from '../../src/screens/jobs/NewJobScreen'
@@ -35,9 +40,15 @@ let mockOnline = true
 jest.mock('../../src/hooks/useNetworkState', () => ({
   useNetworkState: () => ({ status: mockOnline ? 'online' : 'offline', isConnected: mockOnline }),
 }))
-jest.mock('../../src/hooks/useEntitlements', () => ({ useEntitlements: () => ({ isLimitReached: () => false }) }))
+jest.mock('../../src/hooks/useEntitlements', () => ({ useEntitlements: () => ({ isLimitReached: () => false, hasEntitlement: () => false }) }))
 let mockOwner = 'first'
-jest.mock('../../src/store/auth.store', () => ({ useAuthStore: () => ({ firstName: 'Dave', tradieId: mockOwner }) }))
+let mockTripProfile = false
+jest.mock('../../src/store/auth.store', () => ({ useAuthStore: (select?: (s: any) => unknown) => {
+  const state = { firstName: 'Dave', tradieId: mockOwner, ...(mockTripProfile && {
+    profileContextCurrent: true, profileContext: { activeProfile: { id: 'trip-profile' } },
+  }) }
+  return select ? select(state) : state
+} }))
 jest.mock('../../src/services/location', () => ({
   startTracking: jest.fn(() => Promise.resolve()),
   stopTracking: jest.fn(() => Promise.resolve()),
@@ -54,7 +65,7 @@ const mockApi = api as unknown as { get: jest.Mock; post: jest.Mock; patch: jest
 const body = (data: unknown) => Promise.resolve({ success: true, data })
 
 function serve(routes: Record<string, unknown>) {
-  const all: Record<string, unknown> = { '/jobs': { jobs: [] }, '/notifications': { notifications: [] }, ...routes }
+  const all: Record<string, unknown> = { '/customers': { customers: [] }, '/jobs': { jobs: [] }, '/notifications': { notifications: [] }, ...routes }
   mockApi.get.mockImplementation((url: string) => {
     const key = url.split('?')[0]
     return body(key in all ? all[key] : {})
@@ -215,7 +226,7 @@ describe('Jobs follows Jobs.dc.html', () => {
     expect(hasText(r, 'Confirmed')).toBe(true)
     expect(hasText(r, 'Upcoming · ')).toBe(false)
     expect(texts(r)).toContain(jobDayLabel(at(9, 0, 1)))
-    expect(texts(r)).toContain('1 job')
+    expect(texts(r)).not.toContain('1 job')
     if (sameDay) {
       expect(texts(r)).toContain(jobDayLabel(soon))
       expect(texts(r)).toContain('Next, in 40 min')
@@ -270,7 +281,7 @@ describe('Today follows Main.dc.html', () => {
     serveToday()
     const r = await render(<DashboardScreen navigation={navigation} />)
     expect(texts(r)).toEqual(expect.arrayContaining([
-      'Outstanding', '$535.98', 'Collected today', '$1,240', 'Jobs today', '0 of 3 done',
+      'Outstanding', '$535.98', 'Collected today', '$1,240', 'Jobs today', '0 of 2 done',
     ]))
     expect(texts(r)).toContain(format(new Date(), 'EEEE d MMMM'))
     expect(texts(r)).toContain('Online')
@@ -291,19 +302,19 @@ describe('Today follows Main.dc.html', () => {
     const r = await render(<DashboardScreen navigation={navigation} />)
     expect(texts(r)).toEqual(expect.arrayContaining(['$12,345,678.99', '$0']))
     await press(r, 'Outstanding, $12,345,678.99 AUD')
-    expect(navigation.navigate).toHaveBeenCalledWith('Invoices')
+    expect(navigation.navigate).toHaveBeenCalledWith('Invoices', { screen: 'InvoiceList', initial: false, pop: true, params: { shortcut: 'outstanding', owner: expect.any(String) } })
     await press(r, 'Collected today, $0 AUD')
     expect(navigation.navigate).toHaveBeenCalledWith('Profile', { screen: 'Earnings', initial: false })
   })
 
-  it('lays out the next job card as the board', async () => {
+  it('shows the next booking without a made-up travel time', async () => {
     serveToday()
     const r = await render(<DashboardScreen navigation={navigation} />)
     expect(texts(r)).toContain('Next job')
     expect(texts(r)).toContain('11:00 PM')
     expect(texts(r)).toContain('14 Cleveland St, Paddington')
-    // Dev build: travel time is the board sample (no API).
-    expect(texts(r)).toContain('Sarah Kowalski · 18 min away · 1 hr job')
+    expect(texts(r)).toContain('Sarah Kowalski · 1 hr job')
+    expect(hasText(r, 'min away')).toBe(false)
     expect(hasText(r, 'Upcoming')).toBe(false)
     // ADR-0067: Later today cards show explicit StatusText ("Confirmed") instead of a colour-only dot.
     expect(hasText(r, 'Confirmed')).toBe(true)
@@ -333,7 +344,8 @@ describe('Today follows Main.dc.html', () => {
 
   it('lists later jobs with a 12 hour time, "Suburb · Customer" and no status', async () => {
     // The 11:30 PM fixture becomes past work if the suite runs late at night.
-    jest.useFakeTimers({ now: at(10, 0) })
+    // Leave React's act() queue on real timers, including during cleanup on Node 22.
+    jest.useFakeTimers({ now: at(10, 0), doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'] })
     try {
       serveToday()
       const r = await render(<DashboardScreen navigation={navigation} />)
@@ -423,6 +435,58 @@ describe('Job detail copy', () => {
   })
 })
 
+describe('ADR-0143 form removal', () => {
+  const state = () => (usePreventRemove as jest.Mock).mock.calls.at(-1)
+  const action = { type: 'POP', target: 'jobs' }
+  const leave = () => state()[1]({ data: { action } })
+  const respond = (index: number) => (Alert.alert as jest.Mock).mock.calls.at(-1)[2][index].onPress()
+
+  it('does not prompt for prefill or reverted edits and replays the original action once', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    const nav = { ...navigation, dispatch: jest.fn() }
+    const r = await render(<NewJobScreen navigation={nav} route={{ params: { customer: { name: 'Jo' } } }} />)
+    expect(state()[0]).toBe(false)
+    const phone = () => r.root.findAll(n => n.props.label === 'Phone' && n.props.onChangeText)[0]
+    await act(async () => phone().props.onChangeText('0412345678'))
+    expect(state()[0]).toBe(true)
+    leave()
+    respond(0)
+    expect(phone().props.value).toBe('0412345678')
+    expect(nav.dispatch).not.toHaveBeenCalled()
+    await act(async () => phone().props.onChangeText(''))
+    expect(state()[0]).toBe(false)
+    await act(async () => phone().props.onChangeText('0412345678'))
+    leave()
+    respond(1)
+    respond(1)
+    expect(nav.dispatch).toHaveBeenCalledTimes(1)
+    expect(nav.dispatch).toHaveBeenCalledWith(action)
+    expect(mockApi.post).not.toHaveBeenCalled()
+    alert.mockRestore()
+  })
+
+  it('retains the invoice after a failed save and cancelled exit, then releases it after saving', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    const nav = { ...navigation, dispatch: jest.fn() }
+    serve({ '/invoices/settings': { hasAbn: true, gstRegistered: true, acceptedQuotes: [] } })
+    const r = await render(<InvoiceScreen navigation={nav} route={{ params: { jobId: 'j1' } }} />)
+    expect(state()[0]).toBe(false)
+    await press(r, 'Labour 1hr')
+    expect(state()[0]).toBe(true)
+    mockApi.post.mockRejectedValueOnce(new Error('Timeout'))
+    await press(r, 'Create invoice')
+    leave()
+    respond(0)
+    expect(hasText(r, '$104.50')).toBe(true)
+    expect(nav.dispatch).not.toHaveBeenCalled()
+    expect(mockApi.post).toHaveBeenCalledTimes(1)
+    mockApi.post.mockResolvedValueOnce({ success: true, data: { id: 'i1', totalCents: 10450, gstCents: 950 } })
+    await press(r, 'Create invoice')
+    expect(state()[0]).toBe(false)
+    alert.mockRestore()
+  })
+})
+
 describe('New job follows NewJob.dc.html', () => {
   it('keeps one Save job action in the footer', async () => {
     mockApi.post.mockImplementation((url: string) => body(url === '/maps/geocode' ? { confidence: 100 } : {}))
@@ -491,7 +555,8 @@ describe('Inbox actions and links (Notifications.dc.html)', () => {
   it('works out where a notification leads', () => {
     expect(notificationTarget(items[0])).toEqual({ kind: 'job', jobId: 'j9' })
     expect(notificationTarget(items[1])).toEqual({ kind: 'documents' })
-    expect(notificationTarget(items[2])).toBeNull()
+    expect(notificationTarget(items[2])).toEqual({ kind: 'invoice', invoiceId: 'i1' })
+    expect(notificationTarget({ type: 'PAYMENT_RECEIVED', data: { invoiceId: '../other' } })).toBeNull()
     expect(notificationTarget({ type: 'CALL_JOB_CREATED', data: null })).toBeNull()
   })
 
@@ -524,13 +589,13 @@ describe('Inbox actions and links (Notifications.dc.html)', () => {
     mockApi.patch.mockImplementation(() => body({}))
     const r = await render(<NotificationsScreen navigation={navigation} />)
     await press(r, 'View details')
-    expect(navigation.navigate).toHaveBeenCalledWith('Jobs', { screen: 'JobDetail', initial: false, params: { jobId: 'j9' } })
+    expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j9' })
     await press(r, 'Renew now')
     expect(navigation.navigate).toHaveBeenCalledWith('Profile', { screen: 'Documents', initial: false })
   })
 
   it('marks a plain row read without going anywhere', async () => {
-    serve({ '/notifications': { notifications: items } })
+    serve({ '/notifications': { notifications: [{ ...items[2], data: {} }] } })
     mockApi.patch.mockImplementation(() => body({}))
     const r = await render(<NotificationsScreen navigation={navigation} />)
     const row = r.root.findAll(
@@ -553,7 +618,7 @@ describe('Inbox actions and links (Notifications.dc.html)', () => {
     // Assigned jobs are already confirmed: no Accept, only View details.
     expect(pressable(r, 'Accept job, New job from a call, Leaking tap')).toBeUndefined()
     await press(r, 'View details')
-    expect(navigation.navigate).toHaveBeenCalledWith('Jobs', { screen: 'JobDetail', initial: false, params: { jobId: 'j3' } })
+    expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j3' })
   })
 })
 
@@ -604,12 +669,12 @@ describe('unavailable and saved data', () => {
       mockApi.get.mockResolvedValueOnce(response)
       const r = await render(<InvoiceListScreen navigation={navigation} />)
       expect(hasText(r, 'Couldn’t load invoices')).toBe(true)
-      expect(hasText(r, 'No unpaid invoices')).toBe(false)
+      expect(hasText(r, 'No invoices yet')).toBe(false)
       expect(hasText(r, 'To collect')).toBe(false)
       expect(hasText(r, 'Paid this week')).toBe(false)
       serve({ '/invoices': { invoices: [] } })
       await press(r, 'Retry loading invoices')
-      expect(hasText(r, 'No unpaid invoices')).toBe(true)
+      expect(hasText(r, 'No invoices yet')).toBe(true)
       expect(hasText(r, 'Couldn’t load')).toBe(false)
       expect(r.root.findByProps({ accessibilityLabel: 'To collect, $0.00' })).toBeDefined()
     },
@@ -706,7 +771,7 @@ describe('ADR-0058 recovery and navigation', () => {
 
   it.each([false, true])('reconnects, opens the job, creates one invoice and reaches payment after signature (quote %s)', async quoted => {
     const nav = { ...navigation, popToTop: jest.fn() }
-    const job = { id: 'j1', title: 'Repair pump', address: '1 Test St', scheduledAt: at(12).toISOString(), status: 'UPCOMING' }
+    const job = { id: 'j1', title: 'Repair pump', customerName: 'Mia', address: '1 Test St', scheduledAt: at(12).toISOString(), status: 'UPCOMING' }
     mockOnline = false
     serve({ '/jobs': { jobs: [job] } })
     const home = await render(<DashboardScreen navigation={nav} />)
@@ -724,22 +789,23 @@ describe('ADR-0058 recovery and navigation', () => {
     expect(mockApi.get.mock.calls.filter(([url]) => url === '/tradies/dashboard')).toHaveLength(2)
     const next = home.root.find(n => n.props.accessibilityHint === 'Opens the job' && !!n.props.onPress)
     await act(async () => next.props.onPress())
-    const params = nav.navigate.mock.calls[0][1].params
-    expect(params.jobId).toBe('j1')
+    expect(nav.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j1' })
+    const params = nav.navigate.mock.calls[0][1]
     const detail = await render(<JobDetailScreen navigation={nav} route={{ params }} />)
     expect(pressable(detail, 'Share review link')).toBeUndefined()
     await press(detail, 'Generate invoice')
-    expect(nav.navigate).toHaveBeenLastCalledWith('Invoice', { jobId: 'j1' })
+    const context = { jobId: job.id, jobTitle: job.title, customerName: job.customerName }
+    expect(nav.navigate).toHaveBeenLastCalledWith('Invoice', context)
     const invoice = await render(<InvoiceScreen navigation={nav} route={{ params: nav.navigate.mock.calls[1][1] }} />)
     if (!quoted) await press(invoice, 'Labour 1hr')
     const amountCents = quoted ? 8250 : 10450
     const gstCents = quoted ? 750 : 950
     const item = quoted ? { description: 'Pump service', quantity: 1.5, amountCents: 7500 }
       : { description: 'Labour 1hr', quantity: 1, amountCents: 9500 }
-    mockApi.post.mockResolvedValueOnce({ success: true, data: { id: 'i1', totalCents: amountCents, gstCents } })
+    mockApi.post.mockResolvedValueOnce({ success: true, data: { id: 'i1', invoiceNumber: 'INV-0042', totalCents: amountCents, gstCents } })
     await press(invoice, 'Create invoice')
     expect(mockApi.post.mock.calls.filter(([url]) => url === '/invoices')).toHaveLength(1)
-    expect(nav.navigate).toHaveBeenLastCalledWith('Signature', { invoiceId: 'i1', amountCents, gstCents, items: [item] })
+    expect(nav.navigate).toHaveBeenLastCalledWith('Signature', { ...context, invoiceNumber: 'INV-0042', invoiceId: 'i1', amountCents, gstCents, items: [item] })
     const sign = await render(<SignatureScreen navigation={nav} route={{ params: nav.navigate.mock.calls[2][1] }} />)
     expect(hasText(sign, item.description)).toBe(true)
     const canvas = sign.root.find(n => !!n.props.onOK && !!n.props.onEnd)
@@ -747,8 +813,247 @@ describe('ADR-0058 recovery and navigation', () => {
     await act(async () => canvas.props.onEnd())
     await act(async () => canvas.props.onOK('test-signature'))
     expect(mockApi.patch).toHaveBeenCalledTimes(1)
-    expect(nav.navigate).toHaveBeenLastCalledWith('Payment', { invoiceId: 'i1', amountCents, gstCents })
+    expect(nav.navigate).toHaveBeenLastCalledWith('Payment', { ...context, invoiceNumber: 'INV-0042', invoiceId: 'i1', amountCents, gstCents })
     const payment = await render(<PaymentScreen navigation={nav} route={{ params: nav.navigate.mock.calls[3][1] }} />)
     expect(hasText(payment, 'Collect payment')).toBe(true)
+  })
+})
+
+describe('ADR-0143 mobile shortcuts and language', () => {
+  const owner = JSON.stringify(['first', null, null])
+  const invoice = { id: 'i1', invoiceNumber: 'INV-0042', customerName: 'Jo', jobTitle: 'Pump', status: 'VOID',
+    totalCents: 28600, createdAt: '2026-12-20T09:00:00Z', dueAt: '2027-01-01T09:00:00Z' }
+
+  it('matches device-local midnight and all scheduled work, including finished jobs', () => {
+    const now = new Date(2026, 11, 30, 8)
+    const matches = (date: Date, status = 'COMPLETED') => isDashboardJob({ scheduledAt: date.toISOString(), status }, now)
+    expect(matches(new Date(2026, 11, 29, 23, 59))).toBe(false)
+    for (const status of ['UPCOMING', 'COMMUTING', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED']) {
+      expect(matches(new Date(2026, 11, 30, 0), status)).toBe(true)
+      expect(matches(new Date(2026, 11, 30, 23, 30), status)).toBe(true)
+    }
+    expect(matches(new Date(2026, 11, 31, 0))).toBe(false)
+    expect(matches(now, 'CANCELLED')).toBe(false)
+    expect(matches(now, 'DRAFT')).toBe(false)
+  })
+
+  it('shows one customer request before future bookings and distinguishes unscheduled work', async () => {
+    const request = { id: 'r', title: 'New lead', source: 'CUSTOMER_BOOKING', enquiryId: 'e', status: 'DRAFT' }
+    serve({ '/jobs': { jobs: [
+      ...Array.from({ length: 10 }, (_, i) => ({ id: String(i), title: 'Visit ' + i,
+        status: 'UPCOMING', scheduledAt: at(12, 0, i + 1).toISOString() })),
+      request, { ...request, id: 'personal', title: 'My draft', enquiryId: null },
+      { ...request, id: 'accepted', title: 'Book a time', status: 'UPCOMING' },
+    ] } })
+    const r = await render(<JobListScreen navigation={navigation} />)
+    const labels = texts(r)
+    expect(labels.filter(text => text === 'New lead')).toHaveLength(1)
+    expect(labels).toEqual(expect.arrayContaining(['Needs response', 'Visit 0']))
+    expect(labels.indexOf('Needs response')).toBeLessThan(labels.indexOf('New lead'))
+    expect(labels.indexOf('New lead')).toBeLessThan(labels.indexOf('Visit 0'))
+    expect(texts(r).filter(text => text === 'Customer request')).toHaveLength(1)
+    await press(r, 'Search jobs')
+    await act(async () => r.root.findByType(SearchField).props.onChangeText('draft'))
+    expect(hasText(r, 'Needs response')).toBe(false)
+    expect(hasText(r, 'My draft')).toBe(true)
+  })
+
+  it('clears stale search and consumes the completed-jobs shortcut only for its owner', async () => {
+    const nav = { ...navigation, setParams: jest.fn() }
+    const view = (scope: string) => <JobListScreen navigation={nav} route={{ params: { shortcut: 'completed', owner: scope } }} />
+    serve({ '/jobs': { jobs: [{ id: 'c', title: 'Finished job', status: 'COMPLETED' }] } })
+    const r = await render(view('other'))
+    expect(hasText(r, 'Finished job')).toBe(false)
+    await press(r, 'Search jobs')
+    await act(async () => r.root.findByType(SearchField).props.onChangeText('missing'))
+    await act(async () => r.update(<ThemeProvider scheme="light">{view(owner)}</ThemeProvider>))
+    expect(hasText(r, 'Finished job')).toBe(true)
+    expect(r.root.findAllByType(SearchField)).toHaveLength(0)
+    expect(nav.setParams).toHaveBeenLastCalledWith({ shortcut: undefined, owner: undefined })
+  })
+
+  it('finds voided invoices across pages without counting them, preserving the query and date filter', async () => {
+    mockApi.get.mockResolvedValueOnce({ success: true, data: { invoices: [], meta: { nextCursor: 'more' } } })
+      .mockResolvedValueOnce({ success: true, data: { invoices: [invoice] } })
+    const r = await render(<InvoiceListScreen navigation={navigation} />)
+    expect(hasText(r, 'Everything you have sent')).toBe(false)
+    expect(hasText(r, 'No invoices are awaiting payment')).toBe(true)
+    expect(texts(r).filter(v => v === '$0.00')).toHaveLength(2)
+    await press(r, 'Search invoices')
+    await act(async () => r.root.findByType(SearchField).props.onChangeText('0042'))
+    await act(async () => r.root.findByType(ActivityFilters).props.onApply({ values: ['unpaid'], period: { kind: 'week' } }))
+    await press(r, 'View matching voided invoices')
+    expect(r.root.findByType(ActivityFilters).props.selection).toEqual({ values: ['voided'], period: { kind: 'week' } })
+    await press(r, 'Clear date filter')
+    expect(r.root.findByType(SearchField).props.value).toBe('0042')
+    expect(hasText(r, 'INV-0042 · Created')).toBe(true)
+    expect(texts(r)).not.toContain('Collect')
+  })
+
+  it.each(['DRAFT', 'OVERDUE'])('reviews %s after the last page and consumes the shortcut once', async status => {
+    const nav = { ...navigation, setParams: jest.fn() }
+    const params = { shortcut: 'review', owner }
+    mockApi.get.mockResolvedValueOnce({ success: true, data: { invoices: [], meta: { nextCursor: 'more' } } })
+      .mockResolvedValueOnce({ success: true, data: { invoices: [{ ...invoice, status }] } })
+    const r = await render(<InvoiceListScreen navigation={nav} route={{ params }} />)
+    expect(r.root.findByType(ActivityFilters).props.selection.values).toEqual([status === 'DRAFT' ? 'drafts' : 'unpaid'])
+    expect(hasText(r, invoice.invoiceNumber)).toBe(true)
+    expect(nav.setParams).toHaveBeenCalledTimes(1)
+    await act(async () => r.root.findByType(ActivityFilters).props.onApply({ values: ['paid'], period: { kind: 'all' } }))
+    await act(async () => r.update(<ThemeProvider scheme="light">
+      <InvoiceListScreen navigation={nav} route={{ params }} />
+    </ThemeProvider>))
+    expect(r.root.findByType(ActivityFilters).props.selection.values).toEqual(['paid'])
+  })
+
+  it('asks which list to review, counts by status and clears stale dates', async () => {
+    const nav = { ...navigation, setParams: jest.fn() }
+    serve({ '/invoices': { invoices: ['DRAFT', 'SENT', 'OVERDUE', 'PAID'].map((status, i) => ({
+      ...invoice, id: 'id' + i, invoiceNumber: 'BILL-' + i, status,
+    })) } })
+    const r = await render(<InvoiceListScreen navigation={nav} />)
+    await act(async () => r.root.findByType(ActivityFilters).props.onApply({ values: ['paid'], period: { kind: 'week' } }))
+    await act(async () => r.update(<ThemeProvider scheme="light">
+      <InvoiceListScreen navigation={nav} route={{ params: { shortcut: 'review', owner } }} />
+    </ThemeProvider>))
+    expect(pressable(r, 'Unpaid · 2')).toBeDefined()
+    await press(r, 'Drafts · 1')
+    expect(r.root.findByType(ActivityFilters).props.selection).toEqual({ values: ['drafts'], period: { kind: 'all' } })
+    expect(hasText(r, 'BILL-0')).toBe(true)
+  })
+
+  it('offers retry and uncounted choices if a review could not load all pages', async () => {
+    const nav = { ...navigation, setParams: jest.fn() }
+    mockApi.get.mockRejectedValueOnce(new Error('offline'))
+    const r = await render(<InvoiceListScreen navigation={nav} route={{ params: { shortcut: 'review', owner } }} />)
+    expect(pressable(r, 'Try again')).toBeDefined()
+    expect(pressable(r, 'Drafts')).toBeDefined()
+    expect(pressable(r, 'Unpaid')).toBeDefined()
+  })
+
+  it('restores all dates with two unpaid invoices, and keeps drafts out of Outstanding', async () => {
+    const nav = { ...navigation, setParams: jest.fn() }
+    serve({ '/invoices': { invoices: ['SENT', 'OVERDUE', 'DRAFT', 'PAID', 'VOID']
+      .map((status, i) => ({ ...invoice, id: 'id' + i, invoiceNumber: 'REF-' + i, status })) } })
+    const r = await render(<InvoiceListScreen navigation={nav} />)
+    await act(async () => r.root.findByType(ActivityFilters).props.onApply({ values: ['paid'], period: { kind: 'week' } }))
+    await act(async () => r.update(<ThemeProvider scheme="light">
+      <InvoiceListScreen navigation={nav} route={{ params: { owner, shortcut: 'outstanding' } }} />
+    </ThemeProvider>))
+    expect(r.root.findByType(ActivityFilters).props.selection).toEqual({ values: ['unpaid'], period: { kind: 'all' } })
+    expect(hasText(r, '$572.00')).toBe(true)
+    expect(texts(r).filter(v => v === 'Collect')).toHaveLength(2)
+    expect(hasText(r, 'REF-2')).toBe(false)
+  })
+
+  it('retranslates field errors and quick slots without losing the job draft', async () => {
+    const language = createI18nInstance()
+    const r = await render(<I18nextProvider i18n={language}><NewJobScreen navigation={navigation} /></I18nextProvider>)
+    const input = (label: string) => r.root.findAll(n => n.props.label === label && n.props.onChangeText)[0]
+    await act(async () => input('Customer').props.onChangeText('Alex'))
+    await press(r, 'Save job')
+    expect(hasText(r, 'Enter a valid phone number.')).toBe(true)
+    await act(async () => { await language.changeLanguage('zh-Hans') })
+    expect(input('客户姓名').props.value).toBe('Alex')
+    expect(hasText(r, '请输入有效的电话号码。')).toBe(true)
+    expect(hasText(r, '明天 09:00')).toBe(true)
+    expect(hasText(r, 'Enter a valid phone number.')).toBe(false)
+    expect(mockApi.post).not.toHaveBeenCalled()
+  })
+})
+
+describe('ADR-0149 · sharing a trip', () => {
+  beforeEach(() => { mockTripProfile = true })
+  afterEach(() => { mockTripProfile = false })
+  const open = async (phone = '0400000012') => {
+    serve({ '/jobs/j1': { id: 'j1', title: 'Tap repair', customerName: 'Mia', customerPhone: phone,
+      canTrack: true, status: 'UPCOMING', source: 'MANUAL', address: '1 King St' } })
+    return render(<I18nextProvider i18n={createI18nInstance()}>
+      <JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />
+    </I18nextProvider>)
+  }
+
+  it('shows the recipient before the slide, supports cancellation and starts on site without SMS', async () => {
+    const r = await open()
+    const notice = 'Share live location by SMS link with Mia · ••0012.'
+    expect(hasText(r, notice)).toBe(true)
+    expect(r.root.findByType(SlideAction).props.accessibilityHint).toContain(notice)
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    try {
+      await press(r, 'Start trip')
+      expect(alert.mock.calls[0][1]).toBe(notice)
+      expect(alert.mock.calls[0][2]?.[0].style).toBe('cancel')
+      expect(mockApi.post).not.toHaveBeenCalled()
+      mockApi.patch.mockResolvedValueOnce({ success: true, data: { status: 'IN_PROGRESS' } })
+      await press(r, 'Start work now')
+      expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j1/status', { status: 'IN_PROGRESS' })
+      expect(mockApi.post).not.toHaveBeenCalled()
+    } finally {
+      alert.mockRestore()
+    }
+  })
+
+  it.each([[true, 'Tracking link sent by SMS'], [false, 'SMS not sent'], [undefined, 'SMS status unknown']] as const)(
+    'reports the actual smsSent result (%s) and never repeats a trip automatically', async (smsSent, expected) => {
+      const r = await open('')
+      expect(hasText(r, 'No number shown')).toBe(true)
+      expect(hasText(r, 'SMS link')).toBe(false)
+      mockApi.post.mockResolvedValueOnce({ success: true, data: { smsSent } })
+      await act(async () => { await r.root.findByType(SlideAction).props.onComplete() })
+      expect(mockApi.post).toHaveBeenCalledTimes(1)
+      expect(mockApi.post).toHaveBeenCalledWith('/jobs/j1/start-commute', {}, {
+        headers: { 'X-Expected-Profile-Id': 'trip-profile' },
+      })
+      expect(hasText(r, expected)).toBe(true)
+    },
+  )
+
+  it.each([
+    { customerName: 'Alex', customerPhone: '0400000088' },
+    { customerPhone: '0411110012' }, // same masked suffix
+    { customerId: 'other' },
+    { canTrack: false },
+    { status: 'IN_PROGRESS' },
+  ])('checks the live recipient and stops when the job changed (%p)', async patch => {
+    const r = await open()
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    try {
+      serve({ '/jobs/j1': { id: 'j1', title: 'Tap repair', customerName: 'Mia', customerPhone: '0400000012',
+        canTrack: true, status: 'UPCOMING', source: 'MANUAL', address: '1 King St', ...patch } })
+      await act(async () => { await r.root.findByType(SlideAction).props.onComplete() })
+      expect(mockApi.post).not.toHaveBeenCalled()
+      expect(alert).toHaveBeenCalledWith('Trip not started', expect.stringContaining('changed'))
+      if (patch.customerName === 'Alex') expect(hasText(r, 'Alex · ••0088')).toBe(true)
+    } finally {
+      alert.mockRestore()
+    }
+  })
+
+  it('does not send a tracking SMS if the current contact cannot be verified', async () => {
+    const r = await open()
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    try {
+      mockApi.get.mockRejectedValueOnce(new Error('timeout'))
+      await act(async () => { await r.root.findByType(SlideAction).props.onComplete() })
+      expect(mockApi.post).not.toHaveBeenCalled()
+      expect(alert).toHaveBeenCalledWith('Trip not started', expect.stringContaining('verify'))
+    } finally {
+      alert.mockRestore()
+    }
+  })
+
+  it('checks job status once when the confirmed alternate button loses the trip response', async () => {
+    const r = await open()
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    try {
+      mockApi.post.mockRejectedValueOnce(new Error('timeout'))
+      await press(r, 'Start trip')
+      await act(async () => { await alert.mock.calls[0][2]?.[1].onPress?.() })
+      expect(alert.mock.calls[1][0]).toBe('Trip status unknown')
+      expect(mockApi.post).toHaveBeenCalledTimes(1)
+      expect(mockApi.get).toHaveBeenCalledTimes(3)
+    } finally {
+      alert.mockRestore()
+    }
   })
 })

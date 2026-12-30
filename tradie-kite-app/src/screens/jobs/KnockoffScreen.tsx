@@ -21,8 +21,7 @@ const AUTO_REPLY = "Hi, it's Dave. I've knocked off for the day and will reply t
 
 export function KnockoffScreen({ navigation }: Props) {
   const styles = useStyles()
-  const { scheme, colors } = useTheme()
-  const tone = scheme === 'light' ? 'onInverse' : 'default'
+  const { colors } = useTheme()
   const { width, fontScale } = useWindowDimensions()
   const compact = width < 360
   const wrapDays = width - (compact ? 32 : 48) < 7 * 48 + 6 * 4 || fontScale > 1.35
@@ -46,18 +45,18 @@ export function KnockoffScreen({ navigation }: Props) {
         style={styles.hours}
       >
         <View style={styles.line}>
-          <Icon name="moon" size={20} color={scheme === 'light' ? colors.onInverse : colors.text} />
-          <AppText variant="bodyStrong" tone={tone} style={styles.flex}>
+          <Icon name="moon" size={20} color={colors.accentText} />
+          <AppText variant="bodyStrong" style={styles.flex}>
             Quiet from
           </AppText>
-          <AppText variant="label" weight="600" tone={tone}>
+          <AppText variant="label" weight="600" tone={enabled ? 'accent' : 'muted'}>
             {enabled ? 'On' : 'Off'}
           </AppText>
           <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Switch value={enabled} onValueChange={setEnabled} />
           </View>
         </View>
-        <AppText variant="hero" tone={tone}>
+        <AppText variant="title" maxFontSizeMultiplier={2}>
           4:30 PM
         </AppText>
       </Pressable>
@@ -78,10 +77,10 @@ export function KnockoffScreen({ navigation }: Props) {
               onPress={() => setDays((values) => values.map((v, index) => (index === i ? !v : v)))}
               style={[styles.day, wrapDays && styles.wideDay, days[i] && styles.selected]}
             >
-              <AppText variant="label" weight="600" tone={days[i] ? 'onInverse' : 'muted'}>
+              <AppText variant="label" weight="600" tone={days[i] ? 'ctaTint' : 'muted'}>
                 {wrapDays ? day.long.slice(0, 3) : day.short}
               </AppText>
-              {days[i] && <Icon name="check" size={14} color={colors.onInverse} />}
+              {days[i] && <Icon name="check" size={14} color={colors.ctaTintText} />}
             </Pressable>
           ))}
         </View>
@@ -116,10 +115,10 @@ const useStyles = makeStyles((t) => ({
   content: { gap: t.space.m, paddingVertical: t.space.ml, paddingBottom: t.space.xxl },
   narrow: { paddingHorizontal: t.space.m },
   hours: {
-    backgroundColor: t.scheme === 'light' ? t.colors.inverse : t.colors.surface,
-    borderRadius: t.radius.card,
-    padding: t.space.m,
-    gap: t.space.s,
+    gap: t.space.xs,
+    paddingBottom: t.space.sm,
+    borderBottomWidth: 1,
+    borderColor: t.colors.hairline,
   },
   line: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
   flex: { flex: 1 },
@@ -136,14 +135,11 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.fill,
     paddingVertical: t.space.xs,
   },
-  wideDay: { flexBasis: '23%' },
-  selected: { backgroundColor: t.colors.inverse },
-  group: { backgroundColor: t.colors.surface, borderRadius: t.radius.card, paddingHorizontal: t.space.m },
+  wideDay: { flexBasis: '23%', minWidth: 64 },
+  selected: { backgroundColor: t.colors.ctaTint },
+  group: { borderTopWidth: 1, borderColor: t.colors.hairline, paddingTop: t.space.s },
   message: {
     gap: t.space.xs,
-    paddingLeft: t.space.sm,
-    borderLeftWidth: 3,
-    borderLeftColor: t.colors.accent,
     marginBottom: t.space.sm,
   },
 }))

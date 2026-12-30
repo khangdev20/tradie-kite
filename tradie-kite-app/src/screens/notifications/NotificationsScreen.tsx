@@ -16,6 +16,9 @@ import {
 } from '@tradiemate/ui-native'
 import { format, isSameDay, isSameYear, startOfDay, subDays } from 'date-fns'
 import { formatClock } from '../../utils/when'
+import { useNetworkState } from '../../hooks/useNetworkState'
+import { useAppTranslation } from '../../i18n'
+import type { InvoiceSummary } from '../invoices/InvoiceDetailScreen'
 import { useAuthStore } from '../../store/auth.store'
 import api from '../../services/apiService'
 import { RequestButtons, useRequestDecisions } from '../../components/jobs/RequestActions'
@@ -31,7 +34,7 @@ interface Notification {
 }
 
 /** What a notification points at, from the ids Core puts in `data` (NotificationService.notifyTradie). */
-type NotificationTarget = { kind: 'job'; jobId: string } | { kind: 'documents' } | null
+type NotificationTarget = { kind: 'job'; jobId: string } | { kind: 'documents' } | { kind: 'invoice'; invoiceId: string } | null
 
 const DOCUMENT_TYPES = new Set(['DOC_EXPIRING', 'DOC_EXPIRED'])
 /** Job requests: Core creates a DRAFT job from a call and asks the tradie to confirm it. */
@@ -51,6 +54,10 @@ export function notificationTarget(item: {
   data?: Record<string, unknown> | null
 }): NotificationTarget {
   const data = item.data ?? undefined
+  if (item.type === 'PAYMENT_RECEIVED') {
+    const invoiceId = idFrom(data, 'invoiceId')
+    return invoiceId && /^[a-zA-Z0-9_-]{1,100}$/.test(invoiceId) ? { kind: 'invoice', invoiceId } : null
+  }
   if (DOCUMENT_TYPES.has(item.type)) return { kind: 'documents' }
   const jobId = idFrom(data, 'jobId', 'job_id')
   if (jobId && JOB_TYPES.has(item.type)) return { kind: 'job', jobId }
@@ -143,7 +150,10 @@ const NotificationRow = React.memo(function NotificationRow({
   const [focused, setFocused] = useState(false)
   const date = new Date(item.createdAt)
   const time = item.createdAt && Number.isFinite(date.getTime()) ? formatClock(date) : ''
+  const { t } = useAppTranslation()
+  const stackTime = narrow || item.title.length > 36
   const timestamp = time ? `${format(date, 'd MMM yyyy')}, ${time}` : ''
+  const noLink = item.type === 'PAYMENT_RECEIVED' && !notificationTarget(item) && !item.data?.orgId
   const spoken = [item.isRead ? 'Read' : 'Unread', item.title, item.body, timestamp]
     .filter(Boolean)
     .join('. ')
@@ -152,7 +162,7 @@ const NotificationRow = React.memo(function NotificationRow({
     [item.title, item.type === 'CALL_JOB_CREATED' ? item.body : timestamp].filter(Boolean).join(', '),
   )
   const interactive = !!actions || !item.isRead
-  const hint = actions
+  const hint = item.type === 'PAYMENT_RECEIVED' && actions ? t('fieldDay.viewInvoice') : actions
     ? notificationTarget(item)?.kind === 'job'
       ? 'Opens the job'
       : 'Opens documents'
@@ -164,7 +174,9 @@ const NotificationRow = React.memo(function NotificationRow({
         focusable={interactive}
         accessibilityRole={interactive ? 'button' : 'text'}
         accessibilityLabel={spoken}
-        accessibilityHint={interactive ? hint : undefined}
+        accessibilityHint={noLink
+          ? [t('fieldDay.noInvoice'), interactive && hint].filter(Boolean).join(' ')
+          : interactive ? hint : undefined}
         onPress={interactive ? () => openItem(item) : undefined}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -182,16 +194,16 @@ const NotificationRow = React.memo(function NotificationRow({
           {!item.isRead ? <View style={styles.dot} /> : null}
         </View>
         <View style={styles.copy}>
-          <View style={narrow ? styles.stacked : styles.titleLine}>
+          <View style={stackTime ? styles.stacked : styles.titleLine}>
             <AppText
               variant="body"
               weight={item.isRead ? '500' : '600'}
-              style={!narrow && styles.title}
+              style={!stackTime && styles.title}
             >
               {item.title}
             </AppText>
             {time ? (
-              <AppText variant="caption" tone="muted" tabular style={!narrow && styles.time}>
+              <AppText variant="caption" tone="muted" tabular style={!stackTime && styles.time}>
                 {time}
               </AppText>
             ) : null}
@@ -200,6 +212,9 @@ const NotificationRow = React.memo(function NotificationRow({
             <AppText variant="label" tone="muted">
               {item.body}
             </AppText>
+          ) : null}
+          {noLink ? (
+            <AppText variant="caption" tone="muted">{t('fieldDay.noInvoice')}</AppText>
           ) : null}
         </View>
       </Pressable>
@@ -210,13 +225,29 @@ const NotificationRow = React.memo(function NotificationRow({
 
 export function NotificationsScreen({ navigation }: any) {
   const profile = useAuthStore((s) => s.profileContext?.activeProfile)
-  return <Inbox key={profile?.id} navigation={navigation} orgId={profile?.orgId} />
+  const account = useAuthStore(s => s.tradieId)
+  return <Inbox key={JSON.stringify([account, profile?.orgId, profile?.id, profile?.role])}
+    navigation={navigation} orgId={profile?.orgId} />
 }
 
 function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
   const { width, fontScale } = useWindowDimensions()
-  const narrow = width / fontScale < 350
+  const narrow = width < 360 || fontScale > 1.15
   const request = useRef(0)
+  const { t } = useAppTranslation()
+  const { isConnected } = useNetworkState()
+  const opening = useRef<symbol | null>(null)
+  const [openingId, setOpeningId] = useState<string | null>(null)
+  useEffect(() => {
+    const unsubscribe = navigation.addListener?.('blur', () => {
+      opening.current = null
+      setOpeningId(null)
+    })
+    return () => {
+      opening.current = null
+      unsubscribe?.()
+    }
+  }, [navigation])
   const acceptingRef = useRef(false)
   const patching = useRef(new Set<string>())
   const [readError, setReadError] = useState(false)
@@ -241,6 +272,9 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
       setNotifications(
         res.data.notifications.map((item: Notification) => {
           const data = item.data
+          if (item.type === 'PAYMENT_RECEIVED' && data?.orgId && data.orgId !== orgId) {
+            return { ...item, title: t('fieldDay.unavailable'), body: t('fieldDay.denied'), data: { orgId: data.orgId } }
+          }
           if (data?.kind !== 'PUBLIC_REQUEST' || (orgId && orgId === data.orgId)) return item
           return { ...item, body: 'Switch to your personal profile to review this request.', data: null }
         }),
@@ -254,7 +288,7 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
         setRefreshing(false)
       }
     }
-  }, [orgId])
+  }, [orgId, t])
 
   useEffect(() => {
     fetchNotifications()
@@ -291,22 +325,63 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
     }
   }, [])
 
+  const openInvoice = useCallback(async (invoiceId: string) => {
+    if (opening.current) return
+    const unavailable = (message: string) => Alert.alert(t('fieldDay.unavailable'), message)
+    if (!isConnected) return unavailable(t('fieldDay.offline'))
+    const auth = useAuthStore.getState?.()
+    const profile = auth?.profileContext?.activeProfile
+    if (!auth?.tradieId || !profile || !orgId || profile.orgId !== orgId || !auth.profileContextCurrent) {
+      return unavailable(t('fieldDay.denied'))
+    }
+    const attempt = Symbol()
+    const current = () => {
+      const state = useAuthStore.getState()
+      const active = state.profileContext?.activeProfile
+      return opening.current === attempt && navigation.isFocused?.() !== false &&
+        state.profileContextCurrent && state.tradieId === auth.tradieId && active?.id === profile.id &&
+        active.orgId === orgId && active.role === profile.role
+    }
+    opening.current = attempt
+    setOpeningId(invoiceId)
+    try {
+      const response = await api.get<unknown, { success: boolean; data?: InvoiceSummary }>(
+        '/invoices/' + invoiceId, { headers: { 'X-Expected-Profile-Id': profile.id } },
+      )
+      if (!current()) return
+      const invoice = response.data
+      if (!response.success || invoice?.id !== invoiceId || typeof invoice.invoiceNumber !== 'string' ||
+          !Number.isSafeInteger(invoice.totalCents) || invoice.status !== 'PAID') {
+        return unavailable(t('fieldDay.denied'))
+      }
+      navigation.navigate('InvoiceDetail', { invoice })
+    } catch (failure: any) {
+      if (current()) unavailable(t([401, 403, 404].includes(failure?.status) ? 'fieldDay.denied' : 'fieldDay.failed'))
+    } finally {
+      if (opening.current === attempt) {
+        opening.current = null
+        setOpeningId(null)
+      }
+    }
+  }, [isConnected, navigation, orgId, t])
+
   const openTarget = useCallback(
     (target: NotificationTarget) => {
       if (!target) return
+      if (target.kind === 'invoice') return openInvoice(target.invoiceId)
       if (target.kind === 'job') {
-        navigation.navigate('Jobs', { screen: 'JobDetail', initial: false, params: { jobId: target.jobId } })
+        navigation.navigate('JobDetail', { jobId: target.jobId })
       } else {
         navigation.navigate('Profile', { screen: 'Documents', initial: false })
       }
     },
-    [navigation],
+    [navigation, openInvoice],
   )
 
   const openItem = useCallback(
     (item: Notification) => {
       if (!item.isRead) markRead(item.id)
-      openTarget(notificationTarget(item))
+      return openTarget(notificationTarget(item))
     },
     [markRead, openTarget],
   )
@@ -341,6 +416,11 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
   const renderActions = useCallback((item: Notification, context: string) => {
     const target = notificationTarget(item)
     if (!target) return undefined
+    if (target.kind === 'invoice') {
+      const label = t(openingId === target.invoiceId ? 'fieldDay.opening' : 'fieldDay.viewInvoice')
+      return <InlineAction label={label} accessibilityLabel={[label, context].join(', ')}
+        flush tone="accent" onPress={() => openItem(item)} />
+    }
     if (target.kind === 'documents') {
       return (
         <InlineAction
@@ -405,7 +485,7 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
         />
       </>
     )
-  }, [acceptJob, accepted, accepting, openItem, pending, respond, styles])
+  }, [acceptJob, accepted, accepting, openItem, pending, respond, styles, openingId, t])
 
   const onRefresh = useCallback(() => {
     setRefreshing(true)

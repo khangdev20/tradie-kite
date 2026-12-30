@@ -1,5 +1,5 @@
 import React from 'react'
-import { Alert, Linking, TextInput } from 'react-native'
+import { Alert, Linking, Share, TextInput } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Banner, NavHeader, SearchField, SkeletonCard, SkeletonList, TextField, ThemeProvider } from '@tradiemate/ui-native'
@@ -19,6 +19,7 @@ jest.mock('../../src/services/apiService', () => ({
   default: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
 }))
 jest.mock('@react-navigation/native', () => ({
+  usePreventRemove: jest.fn(),
   useIsFocused: () => true,
 }))
 let mockOnline = true
@@ -108,6 +109,31 @@ afterEach(async () => {
 
 describe('ADR-0063: Invoice & Customer management upgrades', () => {
   describe('InvoiceListScreen', () => {
+    it('shares a local due day across pages and restores the full row after search', async () => {
+      const navigation = { navigate: jest.fn(), addListener: jest.fn(() => jest.fn()) }
+      const base = { status: 'SENT', createdAt: '2026-12-01T12:00:00', totalCents: 12000, customerName: 'Mia' }
+      const first = { ...base, id: '1', invoiceNumber: 'INV-1', dueAt: '2026-12-08T10:00:00' }
+      const second = { ...base, id: '2', invoiceNumber: 'INV-2', dueAt: '2026-12-08T18:00:00' }
+      mockApi.get.mockResolvedValueOnce({ success: true, data: { invoices: [second], meta: { nextCursor: '2' } } })
+        .mockResolvedValueOnce({ success: true, data: { invoices: [first] } })
+      const r = await render(<InvoiceListScreen navigation={navigation} />)
+      const headers = () => r.root.findAllByProps({ accessibilityRole: 'header', accessibilityLabel: 'Due 8 Dec 2026, 2 invoices' })
+      expect(headers().length).toBeGreaterThan(0)
+      expect(texts(r).filter(text => text.includes('Due 8 Dec 2026'))).toHaveLength(1)
+      expect(texts(r).indexOf('INV-1')).toBeLessThan(texts(r).indexOf('INV-2'))
+      expect(texts(r)).toContain('INV-1')
+      expect(hasText(r, 'Overdue')).toBe(false)
+      await press(r, 'Search invoices')
+      const search = r.root.findByType(SearchField)
+      await act(async () => { search.props.onChangeText('INV-2') })
+      expect(headers()).toHaveLength(0)
+      expect(hasText(r, 'INV-2 · Due 8 Dec 2026')).toBe(true)
+      expect(hasText(r, 'Awaiting payment')).toBe(true)
+      expect(hasText(r, 'To collect')).toBe(false)
+      await press(r, 'Mia, INV-2, $120.00, Awaiting payment, Due 8 Dec 2026')
+      expect(navigation.navigate).toHaveBeenCalledWith('InvoiceDetail', { invoice: second })
+    })
+
     it('scopes past due amounts to the date filter and limits Collect to unpaid rows', async () => {
       const navigation = { navigate: jest.fn(), addListener: jest.fn(() => jest.fn()) }
       const base = { createdAt: '2026-12-01T12:00:00', totalCents: 12000, status: 'OVERDUE' }
@@ -129,21 +155,24 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       }
       expect(hasText(r, '$240.00 past due')).toBe(true)
       await apply('unpaid', new Date(2026, 11, 8))
-      expect(hasText(r, '$120.00 past due')).toBe(true)
+      expect(hasText(r, 'past due')).toBe(false)
+      expect(texts(r).filter(text => text === '$120.00')).toHaveLength(1)
+      expect(hasText(r, 'Due 8 Dec 2026')).toBe(true)
+      expect(texts(r)).toContainEqual(expect.stringMatching(/^(?:\d+ days? )?overdue$/i))
       expect(hasText(r, 'Totals include all invoices')).toBe(true)
       expect(texts(r)).toContain('$240.00')
       await apply('paid')
-      expect(hasText(r, 'Paid Thu, 10 Dec 2026')).toBe(true)
+      expect(hasText(r, 'Paid 10 Dec 2026')).toBe(true)
       expect(texts(r)).not.toContain('Collect')
       await apply('drafts')
-      expect(hasText(r, 'Created Tue, 1 Dec 2026')).toBe(true)
+      expect(hasText(r, 'Created 1 Dec 2026')).toBe(true)
       expect(texts(r)).toContain('Review')
       expect(texts(r)).not.toContain('Collect')
       await press(r, 'INV-4, $120.00, Draft, Created 1 Dec 2026')
       expect(navigation.navigate).toHaveBeenCalledWith('InvoiceDetail', { invoice: invoices[3] })
     })
 
-    it('shows customer name as primary title, overdue group total, and filters via SearchField', async () => {
+    it('shows each singleton date inline, preserves overdue status and filters via SearchField', async () => {
       const navigation: any = {
         navigate: jest.fn(),
         goBack: jest.fn(),
@@ -196,11 +225,12 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       expect(hasText(r, 'Tap washer')).toBe(true)
 
       expect(r.root.findAllByType(Banner)).toHaveLength(0)
-      expect(r.root.findByProps({ accessibilityRole: 'header', accessibilityLabel: '1 overdue invoice, $330.00 past due' })).toBeDefined()
+      expect(hasText(r, 'past due')).toBe(false)
+      expect(texts(r).filter(text => text === '$330.00')).toHaveLength(1)
+      expect(hasText(r, 'INV-0010 · Due 8 Dec 2026')).toBe(true)
       expect(hasText(r, '2 invoices')).toBe(false)
       expect(texts(r).indexOf('Tom Reilly')).toBeLessThan(texts(r).indexOf('Sarah Jenkins'))
-      expect(hasText(r, 'Due Tue, 22 Dec 2026')).toBe(true)
-      expect(hasText(r, 'Due 22 Dec 2026')).toBe(false)
+      expect(hasText(r, 'INV-0011 · Due 22 Dec 2026')).toBe(true)
       expect(byLabel(r, 'Sarah Jenkins, Tap washer, INV-0011, $110.00, Awaiting payment, Due 22 Dec 2026')).toBeDefined()
       const collectPill = byLabel(r, 'Collect payment for INV-0010, Tom Reilly, $330.00')
       await act(async () => {
@@ -208,6 +238,7 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       })
       expect(navigation.navigate).toHaveBeenCalledTimes(1)
       expect(navigation.navigate).toHaveBeenCalledWith('Payment', {
+        customerName: 'Tom Reilly', invoiceNumber: 'INV-0010', jobId: 'j1', jobTitle: 'Hot water service', status: 'OVERDUE',
         invoiceId: 'inv-1',
         amountCents: 33000,
         gstCents: 3000,
@@ -306,6 +337,9 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       expect(hasText(r, 'Labour 2hrs')).toBe(true)
       expect(hasText(r, 'Tom Reilly')).toBe(true)
       expect(hasText(r, 'Bathroom tap replacement')).toBe(true)
+      const linkedJob = r.root.find(node => node.props.accessibilityHint === 'View job details' && !!node.props.onPress)
+      await act(async () => { linkedJob.props.onPress() })
+      expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: draftInvoice.jobId })
 
       // Send invoice CTA for DRAFT
       await press(r, 'Send invoice')
@@ -322,6 +356,43 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       expect(mockApi.patch).toHaveBeenCalledWith(`/invoices/${draftInvoice.id}/void`)
       alertSpy.mockRestore()
     })
+  })
+
+  it.each(['cancel', 'link error', 'lost response'])('lets the tradie share an issued invoice again after %s', async scenario => {
+    const draft = {
+      status: 'DRAFT', id: 'i1', invoiceNumber: 'INV-001', totalCents: 9500, gstCents: 0,
+      subtotalCents: 9500, createdAt: '2026-12-25T00:00:00Z',
+    }
+    const issued = { ...draft, status: 'SENT', sentAt: draft.createdAt, dueAt: '2027-01-01T00:00:00Z' }
+    let current = draft
+    mockApi.get.mockImplementation(async () => ({ success: true, data: current }))
+    mockApi.patch.mockImplementation(async () => {
+      current = issued
+      if (scenario === 'lost response') throw new Error('Timeout')
+      return { success: true, data: current }
+    })
+    if (scenario === 'link error') mockApi.post.mockRejectedValueOnce(new Error('No link'))
+    mockApi.post.mockResolvedValue({ success: true, data: { url: 'https://example.test/invoice#' + 'x'.repeat(43) } })
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction })
+    if (scenario === 'cancel') share.mockResolvedValueOnce({ action: Share.dismissedAction })
+    try {
+      const r = await render(
+        <InvoiceDetailScreen navigation={{ goBack: jest.fn(), navigate: jest.fn() }} route={{ params: { invoice: draft } }} />,
+      )
+      await press(r, 'Send invoice')
+      expect(hasText(r, 'Issued')).toBe(true)
+      expect(hasText(r, scenario === 'cancel' ? 'Sharing cancelled' :
+        scenario === 'link error' ? 'Couldn’t share the link' : 'Delivery unconfirmed')).toBe(true)
+      expect(share).toHaveBeenCalledTimes(scenario === 'cancel' ? 1 : 0)
+      await press(r, 'Share again')
+      expect(hasText(r, 'Delivery unconfirmed')).toBe(true)
+      expect(mockApi.post).toHaveBeenLastCalledWith('/payments/invoice-link', { invoiceId: 'i1' })
+      expect(mockApi.patch).toHaveBeenCalledTimes(1)
+      expect(mockApi.patch).toHaveBeenCalledWith('/invoices/i1/send')
+      expect(share).toHaveBeenCalledTimes(scenario === 'cancel' ? 2 : 1)
+    } finally {
+      share.mockRestore()
+    }
   })
 
   describe('InvoiceScreen (builder)', () => {
@@ -369,6 +440,7 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
         ],
       })
       expect(navigation.navigate).toHaveBeenCalledWith('Signature', {
+        jobId: 'job1', profileId: 'p1',
         invoiceId: 'i1', amountCents: 16225, gstCents: 1475,
         items: [
           { description: 'Mixer installation', quantity: 1.5, amountCents: 7500 },
@@ -419,8 +491,13 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       await press(r, 'Create invoice')
       await press(r, 'Create invoice')
       expect(mockApi.post.mock.calls[0][1].expectedGstRegistered).toBe(false)
+      expect(mockApi.post).toHaveBeenCalledTimes(2)
+      const firstKey = mockApi.post.mock.calls[0][2].headers['Idempotency-Key']
+      expect(firstKey).toMatch(/^invoice:j1:.+/)
+      expect(mockApi.post.mock.calls[1][2].headers['Idempotency-Key']).toBe(firstKey)
       expect(mockApi.post.mock.calls[0][2]).toEqual(mockApi.post.mock.calls[1][2])
       expect(navigation.navigate).toHaveBeenCalledWith('Signature', {
+        jobId: 'j1', profileId: 'p1',
         invoiceId: 'inv-5', amountCents: 9500, gstCents: 0,
         items: [{ description: 'Labour 1hr', quantity: 1, amountCents: 9500 }],
       })
@@ -446,14 +523,60 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
 
       // Open custom item form and submit empty -> inline errors
       await press(r, 'Add item')
-      await press(r, 'Add')
+      await press(r, 'Add item')
       expect(hasText(r, 'Enter a description for this item.')).toBe(true)
       expect(hasText(r, 'Enter a price greater than $0.')).toBe(true)
 
-      await press(r, 'Cancel')
+      await press(r, 'Cancel item')
       await press(r, 'Add Labour 1hr, $95')
       expect(hasText(r, 'Create invoice · $104.50')).toBe(true)
       expect(byLabel(r, 'Create invoice')).toBeTruthy()
+    })
+
+    it.each([true, false])('resolves the typed item before creating (add = %s)', async add => {
+      mockApi.get.mockResolvedValueOnce({ data: { gstRegistered: false, hasAbn: true } })
+      const navigation = { navigate: jest.fn(), goBack: jest.fn() }
+      const r = await render(<InvoiceScreen navigation={navigation} route={{ params: { jobId: 'job1' } }} />)
+      await press(r, 'Add Labour 1hr, $95')
+      await press(r, 'Add item')
+      const [desc, price] = r.root.findAllByType(TextField)
+      await act(async () => {
+        desc.props.onChangeText('Copper elbows')
+        price.props.onChangeText('15.50')
+      })
+      expect(hasText(r, 'Total after adding · $110.50')).toBe(true)
+      expect(r.root.findAllByProps({ accessibilityLabel: 'Create invoice' })).toHaveLength(0)
+      expect(mockApi.post).not.toHaveBeenCalled()
+      expect(mockEnqueue).not.toHaveBeenCalled()
+      expect(navigation.navigate).not.toHaveBeenCalled()
+      await press(r, add ? 'Add item' : 'Cancel item')
+      const totalCents = add ? 11050 : 9500
+      mockApi.post.mockResolvedValueOnce({ success: true, data: { id: 'inv1', totalCents, gstCents: 0 } })
+      await press(r, 'Create invoice')
+      expect(mockApi.post.mock.calls[0][1].items).toHaveLength(add ? 2 : 1)
+      expect(navigation.navigate).toHaveBeenCalledWith('Signature', expect.objectContaining({ amountCents: totalCents }))
+    })
+
+    it.each(['Invoice', 'InvoiceBuilder'])('returns from Signature to the saved document in %s', async name => {
+      mockApi.get.mockResolvedValueOnce({ data: { gstRegistered: false, hasAbn: true } })
+      mockApi.post.mockResolvedValueOnce({ success: true, data: {
+        id: 'inv1', invoiceNumber: 'INV-0009', totalCents: 9500, gstCents: 0, createdAt: '2026-12-30T00:00:00Z',
+      } })
+      const navigation = { navigate: jest.fn(), goBack: jest.fn() }
+      const r = await render(<InvoiceScreen navigation={navigation} route={{ name, params: { jobId: 'job1' } }} />)
+      await press(r, 'Add Labour 1hr, $95')
+      await press(r, 'Create invoice')
+      expect(hasText(r, 'INV-0009')).toBe(true)
+      expect(hasText(r, '$95.00')).toBe(true)
+      expect(hasText(r, 'Labour 1hr')).toBe(true)
+      expect(r.root.findAllByProps({ accessibilityLabel: 'Increase quantity for Labour 1hr' })).toHaveLength(0)
+      expect(r.root.findAllByProps({ accessibilityLabel: 'Create invoice' })).toHaveLength(0)
+      await press(r, 'Get signature')
+      expect(navigation.navigate).toHaveBeenLastCalledWith('Signature', expect.objectContaining({
+        amountCents: 9500, invoiceId: 'inv1', invoiceNumber: 'INV-0009',
+      }))
+      expect(mockApi.post).toHaveBeenCalledTimes(1)
+      expect(mockApi.patch).not.toHaveBeenCalled()
     })
 
     it('uses preset prices, updates GST and submits once even when pressed twice', async () => {
@@ -483,6 +606,7 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
         ],
       }, { headers: { 'Idempotency-Key': expect.stringMatching(/^invoice:j1:.+/), 'X-Expected-Profile-Id': 'p1' } })
       expect(navigation.navigate).toHaveBeenCalledWith('Signature', {
+        jobId: 'j1', profileId: 'p1',
         invoiceId: 'inv-4', amountCents: 28050, gstCents: 2550,
         items: [
           { description: 'Labour 1hr', quantity: 2, amountCents: 19000 },
@@ -500,7 +624,7 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
         desc.props.onChangeText('Pipe fitting')
         price.props.onChangeText(value)
       })
-      await press(r, 'Add')
+      await press(r, 'Add item')
       expect(hasText(r, 'Use a price like 15.50')).toBe(true)
       expect(r.root.findAllByType(TextField).map(field => field.props.value)).toEqual(['Pipe fitting', value])
       expect(mockApi.post).not.toHaveBeenCalled()
@@ -515,7 +639,7 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
         desc.props.onChangeText('Copper elbow')
         price.props.onChangeText('15,50')
       })
-      await press(r, 'Add')
+      await press(r, 'Add item')
       mockApi.post.mockRejectedValueOnce(new Error('Try again'))
       const alert = jest.spyOn(Alert, 'alert')
       await press(r, 'Create invoice')
@@ -535,7 +659,7 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
         desc.props.onChangeText('Labour 1hr')
         price.props.onChangeText('80')
       })
-      await press(r, 'Add')
+      await press(r, 'Add item')
       await press(r, 'Add Labour 1hr, $95')
       expect(hasText(r, 'Create invoice · $192.50')).toBe(true)
     })
@@ -559,8 +683,20 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
         mockOnline = false
         const r = await open('job1')
         expect(hasText(r, 'Create invoice · $110.00')).toBe(true)
+        await press(r, 'Add item')
+        const [desc, price] = r.root.findAllByType(TextField)
+        await act(async () => {
+          desc.props.onChangeText('Extra fitting')
+          price.props.onChangeText('15.50')
+        })
+        expect(hasText(r, 'Total after adding · $127.05')).toBe(true)
+        expect(r.root.findAllByProps({ accessibilityLabel: 'Create invoice' })).toHaveLength(0)
+        expect(mockEnqueue).not.toHaveBeenCalled()
+        await press(r, 'Cancel item')
         mockEnqueue.mockReturnValueOnce(true)
-        await press(r, 'Create invoice')
+        const create = byLabel(r, 'Create invoice').props.onPress
+        await act(async () => { await Promise.all([create(), create()]) })
+        expect(mockEnqueue).toHaveBeenCalledTimes(1)
         expect(mockEnqueue).toHaveBeenCalledWith('CREATE_INVOICE', expect.objectContaining({
           jobId: 'job1', quoteId: 'q1', items: [expect.objectContaining({ quantity: 1.5 }), expect.anything()],
         }))
@@ -596,7 +732,7 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
   })
 
   describe('CustomersScreen & CustomerDetailScreen', () => {
-    it('CustomersScreen displays lifetime spend separately and clears empty filtered search', async () => {
+    it('CustomersScreen pairs lifetime spend with jobs and clears empty filtered search', async () => {
       const navigation: any = { navigate: jest.fn(), goBack: jest.fn() }
       const route: any = { key: 'Customers', name: 'Customers' }
       mockApi.get.mockResolvedValue({
@@ -617,8 +753,8 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       })
 
       const r = await render(<CustomersScreen navigation={navigation} route={route} />, true)
-      expect(hasText(r, 'Bardon · 3 jobs')).toBe(true)
-      expect(hasText(r, '$1,250.00')).toBe(true)
+      expect(hasText(r, '0412000111 · Bardon')).toBe(true)
+      expect(hasText(r, '3 jobs · $1,250.00 spent · Other sources')).toBe(true)
 
       // Empty filtered state offers Clear filters
       mockApi.get.mockImplementation((_url: string, opts?: { params?: { search?: string } }) =>
@@ -767,14 +903,10 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
         }),
       )
 
-      // Tapping a job navigates to Jobs -> JobDetail
+      // The job belongs on top of this customer’s history.
       expect(texts(r).filter(text => text === 'Done')).toHaveLength(1)
       await press(r, 'Hot water service, 20 Dec 2026, Done')
-      expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
-        screen: 'JobDetail',
-        initial: false,
-        params: { jobId: 'j1' },
-      })
+      expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j1' })
     })
 
     it('cancels edits without changing the saved customer and keeps a failed draft for retry', async () => {

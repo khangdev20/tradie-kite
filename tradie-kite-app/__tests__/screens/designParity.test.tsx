@@ -3,7 +3,10 @@ import React from 'react'
 import { Alert, Image, Linking, ScrollView } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { SlideAction, ThemeProvider } from '@tradiemate/ui-native'
-import { pick, types } from '@react-native-documents/picker'
+import { pick } from '@react-native-documents/picker'
+import { launchImageLibrary } from 'react-native-image-picker'
+import { ActionSheet } from '../../src/components/shared/ActionSheet'
+import * as snapshots from '../../src/offline/snapshots'
 import api from '../../src/services/apiService'
 import { i18n } from '../../src/i18n'
 import { JobListScreen } from '../../src/screens/jobs/JobListScreen'
@@ -33,11 +36,12 @@ jest.mock('../../src/services/apiService', () => ({
   default: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), put: jest.fn(), delete: jest.fn() },
 }))
 const mockQueue: any[] = []
+let mockOnline = true
 jest.mock('../../src/hooks/useOfflineQueue', () => ({
   useOfflineQueue: () => ({ queue: mockQueue, addToQueue: jest.fn() }),
 }))
 jest.mock('../../src/hooks/useNetworkState', () => ({
-  useNetworkState: () => ({ status: 'online', isConnected: true }),
+  useNetworkState: () => ({ status: mockOnline ? 'online' : 'offline', isConnected: mockOnline }),
 }))
 jest.mock('../../src/hooks/useEntitlements', () => ({ useEntitlements: () => ({ isLimitReached: () => false }) }))
 jest.mock('../../src/services/location', () => ({
@@ -54,7 +58,7 @@ const mockApi = api as unknown as { get: jest.Mock; post: jest.Mock }
 const body = (data: unknown) => Promise.resolve({ success: true, data })
 
 function serve(routes: Record<string, unknown>) {
-  const all: Record<string, unknown> = { '/jobs': { jobs: [] }, '/invoices': { invoices: [] }, ...routes }
+  const all: Record<string, unknown> = { '/customers': { customers: [] }, '/jobs': { jobs: [] }, '/invoices': { invoices: [] }, ...routes }
   mockApi.get.mockImplementation((url: string) => {
     const key = url.split('?')[0]
     return body(key in all ? all[key] : {})
@@ -80,6 +84,7 @@ async function render(node: React.ReactElement): Promise<Renderer> {
 beforeEach(() => {
   jest.clearAllMocks()
   mockQueue.length = 0
+  mockOnline = true
   serve({})
 })
 
@@ -241,7 +246,7 @@ describe('invoice detail', () => {
       n.props.accessibilityHint === 'Opens invoice details' &&
       typeof n.props.onPress === 'function',
     )[0]
-    expect(details.props.accessibilityLabel).toMatch(/^INV-0002, \$339\.90, Overdue/)
+    expect(details.props.accessibilityLabel).toMatch(/^INV-0002, (?:\d+ days? )?overdue, \$339\.90, Due /i)
     await act(async () => { details.props.onPress() })
     expect(navigation.navigate).toHaveBeenCalledWith('InvoiceDetail', { invoice: invoice({ jobId }) })
   })
@@ -258,7 +263,7 @@ describe('invoice detail', () => {
   it.each(['DRAFT', 'SENT', 'OVERDUE'])('takes payment for a %s invoice', async (status) => {
     const r = await open({ status })
     await press(r, 'Collect payment')
-    expect(navigation.navigate).toHaveBeenCalledWith('Payment', { invoiceId: 'i1', amountCents: 33990, gstCents: 3090 })
+    expect(navigation.navigate).toHaveBeenCalledWith('Payment', { status, invoiceNumber: 'INV-0002', invoiceId: 'i1', amountCents: 33990, gstCents: 3090 })
   })
 
   it.each(['PAID', 'VOID'])('does not take payment for a %s invoice', async (status) => {
@@ -523,12 +528,49 @@ describe('job detail follows the board', () => {
     openURL.mockRestore()
   })
 
-  it('opens the image picker and keeps an empty job unchanged if no photo is chosen', async () => {
-    ;(pick as jest.Mock).mockResolvedValueOnce([])
+  it('offers the camera and library and keeps the job unchanged when the picker is cancelled', async () => {
+    const owner = jest.spyOn(snapshots, 'snapshotOwner').mockReturnValue('snapshot:dave:org:profile:')
+    try {
+      jest.mocked(launchImageLibrary).mockResolvedValueOnce({ didCancel: true })
+      const r = await open()
+      await press(r, 'Add photo')
+      expect(pressable(r, 'Take photo')).toBeDefined()
+      expect(pressable(r, 'Cancel')).toBeDefined()
+      await press(r, 'Choose from library')
+      expect(launchImageLibrary).not.toHaveBeenCalled()
+      await act(async () => { await r.root.findByType(ActionSheet).props.onDismiss() })
+      expect(launchImageLibrary).toHaveBeenCalledWith(expect.objectContaining({ mediaType: 'photo', selectionLimit: 1 }))
+      expect(pick).not.toHaveBeenCalled()
+      expect(r.root.findAllByType(Image)).toHaveLength(0)
+    } finally {
+      owner.mockRestore()
+    }
+  })
+
+  it('keeps synced photos when an older reconnect request finishes last', async () => {
+    mockOnline = false
+    mockQueue.push({ id: 'queued', action: 'ADD_JOB_PHOTO', payload: { jobId: 'j1' } })
     const r = await open()
-    await press(r, 'Add photo')
-    expect(pick).toHaveBeenCalledWith({ type: [types.images], allowMultiSelection: false })
-    expect(r.root.findAllByType(Image)).toHaveLength(0)
+    const update = () => act(async () => {
+      r.update(
+        <ThemeProvider scheme="light">
+          <JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />
+        </ThemeProvider>,
+      )
+    })
+    const job = { id: 'j1', title: 'Blocked drain', scheduledAt: eightToday(), status: 'UPCOMING' }
+    const uploaded = 'https://files.example/synced.jpg'
+    let finishReconnect!: () => void
+    mockApi.get.mockImplementationOnce(() => new Promise(resolve => {
+      finishReconnect = () => resolve(body({ ...job, photos: [] }))
+    })).mockImplementationOnce(() => body({ ...job, photos: [uploaded] }))
+    mockOnline = true
+    await update()
+    mockQueue.length = 0
+    await update()
+    expect(r.root.findByType(Image).props.source).toEqual({ uri: uploaded })
+    await act(async () => { finishReconnect() })
+    expect(r.root.findByType(Image).props.source).toEqual({ uri: uploaded })
   })
 
   it('still shows photos the job already has', async () => {
@@ -548,7 +590,7 @@ describe('job detail follows the board', () => {
     const r = await open({ status: 'COMPLETED' })
     expect(insideScroll(r, (n) => n.props.label === 'Generate invoice')).toHaveLength(0)
     await press(r, 'Generate invoice')
-    expect(navigation.navigate).toHaveBeenCalledWith('Invoice', { jobId: 'j1' })
+    expect(navigation.navigate).toHaveBeenCalledWith('Invoice', { jobId: 'j1', jobTitle: 'Blocked drain, Kitchen', customerName: 'Sarah K.' })
   })
 
   it('offers no action for a cancelled job', async () => {
@@ -597,9 +639,7 @@ describe('Later Today only lists what is still to do today', () => {
     expect(labels.indexOf('Underway now')).toBeLessThan(labels.indexOf('Outstanding'))
     expect(labels.filter(t => t === 'Underway now')).toHaveLength(1)
     await press(r, 'Open job')
-    expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
-      screen: 'JobDetail', initial: false, params: { jobId: 'g' },
-    })
+    expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'g' })
   })
 
   it('shows the quick job action once without a second empty schedule for an unbooked day', async () => {

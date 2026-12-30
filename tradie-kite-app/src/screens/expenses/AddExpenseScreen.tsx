@@ -17,7 +17,6 @@ import {
   AmountField,
   AppText,
   Button,
-  Card,
   CheckCircle,
   NavHeader,
   Screen,
@@ -30,6 +29,7 @@ import type { ProfileStackParamList } from '../../app/navigation/types'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import { useAuthStore } from '../../store/auth.store'
 import { submitExpense } from '../../offline/replayExpense'
+import { snapshotOwner } from '../../offline/snapshots'
 import { attachReceipt } from './receipts'
 import { ExpenseDetails, type Details } from './ExpenseDetails'
 import { useNetworkState } from '../../hooks/useNetworkState'
@@ -45,7 +45,13 @@ const newKey = () => `expense-${Date.now()}-${Math.random().toString(36).slice(2
  * Add an expense (ADR-0047 / ADR-0050 / ADR-0068). The app sends the GST-inclusive total and an explicit
  * GST choice. Offline entries keep their idempotency key and receipts stay out of the queue.
  */
-export function AddExpenseScreen({ navigation }: Props) {
+export function AddExpenseScreen(props: Props) {
+  const scope = useAuthStore(s => JSON.stringify([s.tradieId, s.profileContext?.activeProfile.orgId, s.profileContext?.activeProfile.id]))
+  return <ExpenseForm key={scope} {...props} />
+}
+
+function ExpenseForm({ navigation }: Props) {
+  const [owner] = useState(snapshotOwner)
   const styles = useStyles()
   const { width } = useWindowDimensions()
   const form = useFormScroll()
@@ -74,7 +80,7 @@ export function AddExpenseScreen({ navigation }: Props) {
   const estimate = gstClaimable && amountCents ? estimateGstFromTotal(amountCents) : null
 
   const save = async () => {
-    if (submitting.current) return
+    if (submitting.current || owner !== snapshotOwner()) return
     const next: typeof errors = {}
     if (!supplier.trim()) next.supplier = 'Enter the supplier.'
     if (!amountCents || amountCents <= 0) next.amount = 'Enter an amount above $0.'
@@ -116,6 +122,7 @@ export function AddExpenseScreen({ navigation }: Props) {
       } else {
         const headers: Record<string, string> = profileId ? { 'X-Expected-Profile-Id': profileId } : {}
         const id = await submitExpense(payload, headers)
+        if (owner !== snapshotOwner()) return
         if (details.receipt) {
           try {
             await attachReceipt(id, details.receipt, headers)
@@ -123,11 +130,13 @@ export function AddExpenseScreen({ navigation }: Props) {
             Alert.alert('Expense saved without receipt', 'Open Expenses and attach the receipt again.')
           }
         }
+        if (owner !== snapshotOwner()) return
         AccessibilityInfo.announceForAccessibility('Expense saved.')
       }
       submission.current = null
       navigation.goBack()
     } catch (err: any) {
+      if (owner !== snapshotOwner()) return
       const message = `Couldn’t save this expense. ${err?.message || 'Check your connection and try again.'}`
       setErrors({ form: message })
       AccessibilityInfo.announceForAccessibility(message)
@@ -177,7 +186,7 @@ export function AddExpenseScreen({ navigation }: Props) {
         <View ref={form.content} collapsable={false} style={styles.content}>
           <View style={styles.section}>
             <SectionLabel label="Amount & GST" />
-            <Card tone="surface" padding="md" style={styles.card}>
+            <View style={styles.fields}>
               <View>
                 <AmountField
                   value={amount}
@@ -226,11 +235,11 @@ export function AddExpenseScreen({ navigation }: Props) {
                   </AppText>
                 ) : null}
               </View>
-            </Card>
+            </View>
           </View>
           <View style={styles.section}>
             <SectionLabel label="Purchase details" />
-            <Card tone="surface" padding="md" style={styles.card}>
+            <View style={styles.fields}>
               <FormField
                 form={form}
                 ref={supplierRef}
@@ -283,7 +292,7 @@ export function AddExpenseScreen({ navigation }: Props) {
                   })}
                 </View>
               </View>
-            </Card>
+            </View>
           </View>
           <ExpenseDetails details={details} onChange={setDetails} online={!!isConnected} />
           {profileId && details.receipt && !queueOnly && !saving &&
@@ -329,9 +338,9 @@ const useStyles = makeStyles((t) => ({
   narrow: { paddingHorizontal: t.space.m },
   flex: { flex: 1 },
   content: { paddingVertical: t.space.m, gap: t.space.ml },
-  section: { gap: t.space.s },
+  section: { gap: t.space.s, borderBottomWidth: 1, borderBottomColor: t.colors.hairline, paddingBottom: t.space.m },
   action: { minHeight: 48 },
-  card: { gap: t.space.m, padding: t.space.m },
+  fields: { gap: t.space.m },
   dateBlock: { gap: t.space.xs },
   quickDates: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.s },
   dateChip: {

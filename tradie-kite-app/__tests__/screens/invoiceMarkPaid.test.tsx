@@ -70,7 +70,7 @@ afterEach(async () => {
 
 const invoice = (over: Record<string, unknown> = {}) => ({
   id: 'i1',
-  invoiceNumber: 'INV-0002',
+  invoiceNumber: 'INV-0002', customerName: 'Sarah K.',
   status: 'SENT',
   subtotalCents: 50000,
   gstCents: 5000,
@@ -164,7 +164,7 @@ describe('Invoice detail: Mark as paid', () => {
 
   it('tells the tradie when it was already paid', async () => {
     mockApi.patch.mockImplementation(() => body({ invoiceId: 'i1', status: 'PAID', alreadyPaid: true }))
-    mockApi.get.mockImplementation(() => body({ invoices: [] }))
+    mockApi.get.mockImplementation(() => body(invoice()))
     const alert = jest.spyOn(Alert, 'alert')
     const r = await open()
     await press(r, 'Mark INV-0002 as paid')
@@ -172,11 +172,12 @@ describe('Invoice detail: Mark as paid', () => {
     await act(async () => {
       await confirmButtons(alert).buttons.find((b) => b.text === 'Mark as paid').onPress()
     })
-    expect(mockApi.patch).toHaveBeenCalledWith('/invoices/i1/paid', { paymentMethod: 'CASH' })
+    expect(mockApi.patch).toHaveBeenCalledWith('/invoices/i1/paid', { paymentMethod: 'CASH' }, { headers: { 'X-Expected-Profile-Id': 'p1' } })
     expect(alert).toHaveBeenLastCalledWith('Already paid', 'This invoice was already paid.')
   })
 
   it('shows the API message for a 409', async () => {
+    mockApi.get.mockImplementation(() => body(invoice()))
     mockApi.patch.mockRejectedValue(Object.assign(new Error('Resolve the card payment before recording a manual payment.'), { status: 409 }))
     const alert = jest.spyOn(Alert, 'alert')
     const r = await open()

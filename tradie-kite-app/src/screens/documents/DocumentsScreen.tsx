@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { AccessibilityInfo, Alert, RefreshControl, View } from 'react-native'
+import { AccessibilityInfo, Alert, RefreshControl, useWindowDimensions, View } from 'react-native'
 import { format } from 'date-fns'
 import { pick, types, errorCodes, isErrorWithCode } from '@react-native-documents/picker'
 import {
@@ -114,6 +114,8 @@ function documentSubtitle(doc: TradeDocument | undefined): string {
 
 export function DocumentsScreen({ navigation }: any) {
   const styles = useStyles()
+  const { width, fontScale } = useWindowDimensions()
+  const stacked = width / fontScale < 400
   const { colors } = useTheme()
   const scrollHeader = useScrollHeader()
   const [documents, setDocuments] = useState<TradeDocument[]>([])
@@ -279,18 +281,20 @@ export function DocumentsScreen({ navigation }: any) {
             const label = DOC_TYPE_LABELS[docType]
             const status = doc ? STATUS_META[doc.status] : { label: 'Not uploaded', tone: 'neutral' as StatusTone }
             const busy = uploadingType === docType
+            const description = documentSubtitle(doc)
+            const summary = [busy ? 'Uploading…' : status.label, description].filter(Boolean).join(' · ')
             return (
               <ListRow
                 key={docType}
                 title={label}
-                subtitle={documentSubtitle(doc)}
+                subtitle={stacked ? summary : description}
                 size="lg"
                 divider={index < REQUIRED_DOC_TYPES.length - 1}
                 disabled={offline || uploadingType !== null}
                 onPress={() => handleUpload(docType)}
                 accessibilityLabel={`${doc ? 'Replace' : 'Upload'} ${label}`}
-                accessibilityHint={offline ? 'Connect to upload' : 'Choose a JPEG, PNG, WEBP, or PDF up to 20 MB'}
-                trailing={
+                accessibilityHint={`${summary}. ${offline ? 'Connect to upload' : 'Choose a JPEG, PNG, WEBP, or PDF up to 20 MB'}`}
+                trailing={stacked ? undefined :
                   busy ? (
                     <StatusText label="Uploading…" tone="neutral" />
                   ) : (

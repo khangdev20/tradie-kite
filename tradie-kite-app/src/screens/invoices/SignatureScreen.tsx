@@ -1,11 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, Alert, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { usePreventRemove } from '@react-navigation/native'
 import SignatureCanvas from 'react-native-signature-canvas'
 import { AppText, Button, NavHeader, Screen, ScreenFooter, makeStyles, useTheme } from '@tradiemate/ui-native'
 import api from '../../services/apiService'
 import { useAppTranslation } from '../../i18n'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
+import { snapshotOwner } from '../../offline/snapshots'
 import type { SignatureParams } from '../../app/navigation/types'
 
 function formatAud(cents: number): string {
@@ -24,15 +26,39 @@ export function SignatureScreen({ route, navigation }: any) {
     customerName,
     jobTitle,
     items,
+    ...context
   } = (route?.params ?? {}) as SignatureParams
   const { isConnected } = useNetworkState()
   const { addToQueue, resolveId } = useOfflineQueue()
   const invoiceId = resolveId?.(originalId) ?? originalId
 
+  const [owner] = useState(snapshotOwner)
+  const collect = () => {
+    if (owner === snapshotOwner()) {
+      navigation.navigate('Payment', { ...context, customerName, jobTitle, invoiceId, amountCents, gstCents })
+    }
+  }
+
   const canvasRef = useRef<any>(null)
   const saving = useRef(false)
   const [loading, setLoading] = useState(false)
   const [hasSigned, setHasSigned] = useState(false)
+
+  const confirming = useRef(false)
+  usePreventRemove((hasSigned || loading) && owner === snapshotOwner(), ({ data }) => {
+    if (owner !== snapshotOwner()) return navigation.dispatch(data.action)
+    if (confirming.current || saving.current) return
+    confirming.current = true
+    const keep = () => { confirming.current = false }
+    Alert.alert(t('fieldInvoice.inkPrompt'), t('fieldInvoice.inkWarning'), [
+      { text: t('fieldInvoice.keepInk'), style: 'cancel', onPress: keep },
+      { text: t('fieldInvoice.discardInk'), style: 'destructive', onPress: () => {
+        if (!confirming.current || owner !== snapshotOwner() || saving.current) return
+        confirming.current = false
+        navigation.dispatch(data.action)
+      } },
+    ], { cancelable: true, onDismiss: keep })
+  })
 
   const handleEnd = () => {
     setHasSigned(true)
@@ -48,7 +74,7 @@ export function SignatureScreen({ route, navigation }: any) {
   }
 
   const handleOK = async (signature: string) => {
-    if (saving.current) return
+    if (saving.current || owner !== snapshotOwner()) return
     if (!hasSigned || !signature.trim()) {
       Alert.alert('Details Required', 'Please draw a signature first.')
       return
@@ -68,10 +94,11 @@ export function SignatureScreen({ route, navigation }: any) {
           Alert.alert('Signature not queued', 'Open your organisation profile before saving a signature offline.')
           return
         }
+        handleClear()
         Alert.alert('Offline Signature', 'Signature queued for sync. You can record cash offline.', [
           {
             text: 'OK',
-            onPress: () => navigation.navigate('Payment', { invoiceId, amountCents, gstCents }),
+            onPress: collect,
           },
         ])
         return
@@ -79,8 +106,10 @@ export function SignatureScreen({ route, navigation }: any) {
 
       const res = (await api.patch(`/invoices/${invoiceId}/signature`, payload)) as any
       if (!res?.success) throw new Error('Unable to update signature.')
+      if (owner !== snapshotOwner()) return
+      handleClear()
       AccessibilityInfo.announceForAccessibility('Signature saved')
-      navigation.navigate('Payment', { invoiceId, amountCents, gstCents })
+      collect()
     } catch (err: any) {
       Alert.alert('Save Failed', err?.message || 'Unable to update signature.')
     } finally {
@@ -104,7 +133,11 @@ export function SignatureScreen({ route, navigation }: any) {
     <Screen
       scroll={false}
       contentStyle={width < 360 ? styles.narrow : undefined}
-      header={<NavHeader title="Customer Signature" divider={false} onLeadingPress={() => navigation.goBack()} />}
+      header={
+        <NavHeader title="Customer Signature" divider={false}
+          onLeadingPress={() => navigation.goBack()}
+          actionLabel={t('fieldInvoice.later')} actionDisabled={loading} onActionPress={() => navigation.goBack()} />
+      }
       footer={
         <ScreenFooter>
           <Button
@@ -159,6 +192,13 @@ export function SignatureScreen({ route, navigation }: any) {
               )}
             </View>
           ) : null}
+          <Pressable accessibilityRole="button" accessibilityLabel={t('fieldInvoice.review')}
+            accessibilityHint={t('fieldInvoice.reviewHint')} disabled={loading}
+            onPress={() => navigation.goBack()} style={({ pressed }) => [styles.review, pressed && styles.pressed]}>
+            <AppText variant="label" weight="600" tone="accent">
+              {t('fieldInvoice.review')}{context.invoiceNumber ? ' · ' + context.invoiceNumber : ''}
+            </AppText>
+          </Pressable>
         </ScrollView>
         <View style={styles.toolbar}>
           <AppText variant="bodyStrong" style={styles.lineDesc}>
@@ -224,10 +264,11 @@ const useStyles = makeStyles((t) => ({
   summary: {
     maxHeight: '40%',
     flexGrow: 0,
-    backgroundColor: t.colors.surface,
-    borderRadius: t.radius.card,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
   },
-  summaryBody: { padding: t.space.m },
+  summaryBody: { paddingVertical: t.space.sm },
+  review: { minHeight: 48, justifyContent: 'center' },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space.s, height: 52 },
   summaryHead: {
     flexDirection: 'row',
@@ -243,7 +284,7 @@ const useStyles = makeStyles((t) => ({
   },
   lineItems: {
     marginTop: t.space.s,
-    gap: 2,
+    gap: t.space.xs,
   },
   lineRow: {
     flexDirection: 'row',

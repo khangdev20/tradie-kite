@@ -1,3 +1,4 @@
+import { compareAppointments, dayStopNumbers } from '../../components/jobs/dayStops'
 import React, { useEffect, useMemo, useState } from 'react'
 import { Pressable, RefreshControl, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -18,6 +19,8 @@ import {
   useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
+import { useRefreshAfterSync } from '../../hooks/useRefreshAfterSync'
+import { useWorkDay } from '../../hooks/useWorkDay'
 import { useScreenRead } from '../../hooks/useScreenRead'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import { pendingJobs } from '../../offline/jobs'
@@ -127,17 +130,28 @@ export function CalendarScreen({ navigation }: any) {
   const { colors, scheme, space } = useTheme()
   const insets = useSafeAreaInsets()
   const scrollHeader = useScrollHeader()
-  const todayKey = format(new Date(), 'yyyy-MM-dd')
+  const { day: todayKey, zone, dayKey } = useWorkDay()
 
   const { width } = useWindowDimensions()
   const [month, setMonth] = useState(todayKey.slice(0, 7))
   const [calendarKey, resetCalendar] = useState(0)
-  const read = useScreenRead(navigation, readJobs, savedJobs)
+  const read = useScreenRead(navigation, readJobs, savedJobs, todayKey + zone)
   const { queue } = useOfflineQueue()
+  useRefreshAfterSync(queue.length, read)
   const jobs = useMemo(() => pendingJobs(read.data ?? [], queue), [read.data, queue])
   const loading = read.pending && !read.data && !jobs.length
   const loadError = read.failed
   const [selectedDate, setSelectedDate] = useState(todayKey)
+
+  const lastDay = React.useRef(todayKey)
+  useEffect(() => {
+    const previous = lastDay.current
+    lastDay.current = todayKey
+    if (previous !== todayKey && selectedDate === previous && month === previous.slice(0, 7)) {
+      setSelectedDate(todayKey)
+      setMonth(todayKey.slice(0, 7))
+    }
+  }, [month, selectedDate, todayKey])
 
   const away = selectedDate !== todayKey || month !== todayKey.slice(0, 7)
   useEffect(() => {
@@ -148,7 +162,7 @@ export function CalendarScreen({ navigation }: any) {
     const marks = jobs.reduce(
       (acc: Record<string, { marked?: boolean; selected?: boolean; accessibilityLabel?: string }>, job) => {
         if (!job.scheduledAt) return acc
-        const key = format(new Date(job.scheduledAt), 'yyyy-MM-dd')
+        const key = dayKey(job.scheduledAt)
         acc[key] = { marked: true, accessibilityLabel: t('calendar.scheduled') }
         return acc
       },
@@ -157,14 +171,15 @@ export function CalendarScreen({ navigation }: any) {
 
     marks[selectedDate] = { ...marks[selectedDate], selected: true }
     return marks
-  }, [jobs, selectedDate, t])
+  }, [jobs, selectedDate, t, dayKey])
 
+  const stops = useMemo(() => dayStopNumbers(jobs, dayKey), [jobs, dayKey])
   const dayJobs = useMemo(
     () =>
       jobs
-        .filter((j) => j.scheduledAt && format(new Date(j.scheduledAt), 'yyyy-MM-dd') === selectedDate)
-        .sort((a, b) => new Date(a.scheduledAt!).getTime() - new Date(b.scheduledAt!).getTime()),
-    [jobs, selectedDate],
+        .filter((j) => j.scheduledAt && dayKey(j.scheduledAt) === selectedDate)
+        .sort(compareAppointments),
+    [jobs, selectedDate, dayKey],
   )
 
   const header = (
@@ -244,7 +259,7 @@ export function CalendarScreen({ navigation }: any) {
         style={[styles.calendarCard, width < 394 && (width < 360 ? styles.fullCalendar : styles.wideCalendar)]}
       >
         <Calendar
-          key={scheme + calendarKey + colors.accent}
+          key={scheme + calendarKey + colors.accent + zone + todayKey}
           dayComponent={CalendarDay}
           onMonthChange={(date) => setMonth(date.dateString.slice(0, 7))}
           customHeader={MonthHeader}
@@ -277,24 +292,19 @@ export function CalendarScreen({ navigation }: any) {
             title={t('calendar.empty')}
             message={t('calendar.emptyHint')}
             actionLabel={t('calendar.add')}
-            onActionPress={() => navigation.navigate('Jobs', { screen: 'NewJob', initial: false })}
+            onActionPress={() => navigation.navigate('Jobs', { screen: 'NewJob', initial: false, params: { selectedDay: selectedDate } })}
           />
         )
       ) : (
         dayJobs.map((job) => (
           <ScheduleCard
             agenda
+            stop={stops.get(job.id)}
             key={job.id}
             job={job}
             unsynced={queue.some(item => (item.action === 'CREATE_JOB' && item.payload.id === job.id) ||
               (['UPDATE_STATUS', 'UPDATE_NOTES'].includes(item.action) && item.payload.jobId === job.id))}
-            onPress={() =>
-              navigation.navigate('Jobs', {
-                screen: 'JobDetail',
-                initial: false,
-                params: { jobId: job.id },
-              })
-            }
+            onPress={() => navigation.navigate('JobDetail', { jobId: job.id })}
           />
         ))
       )}

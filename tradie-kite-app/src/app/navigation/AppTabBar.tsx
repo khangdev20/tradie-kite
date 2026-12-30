@@ -45,7 +45,10 @@ export function renderTabBar({ state, navigation }: BottomTabBarProps) {
         if (!route) return
         // tabPress lets a stack that is already focused return to its root.
         const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
-        if (route.key !== active.key && !event.defaultPrevented) navigation.navigate(route.name, route.params)
+        if (route.key !== active.key && !event.defaultPrevented) {
+          const nested = route.params as { params?: { shortcut?: string } } | undefined
+          navigation.navigate(route.name, nested?.params?.shortcut ? undefined : route.params)
+        }
       }}
     />
   )

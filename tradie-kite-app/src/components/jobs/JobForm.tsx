@@ -1,5 +1,6 @@
-import React, { forwardRef, useMemo } from 'react'
+import React, { forwardRef, useEffect, useState } from 'react'
 import {
+  AppState,
   Keyboard,
   Pressable,
   TextInput,
@@ -10,8 +11,10 @@ import {
   type TextInputProps,
 } from 'react-native'
 import { AppText, Icon, makeStyles, useTheme } from '@tradiemate/ui-native'
-import { buildQuickSchedulePresets, formatJobWindow, formatWhen } from '../../utils/when'
+import { isSameDay } from 'date-fns'
+import { applyTimeKeepingDay, buildQuickSchedulePresets, formatClock, formatJobWindow, formatWhen } from '../../utils/when'
 import { useFieldVisibility, useFormScroll } from '../shared/FormField'
+import { useAppTranslation } from '../../i18n'
 import { useSheetFocus } from '../shared/useSheetFocus'
 import { SchedulePickerSheet } from './SchedulePickerSheet'
 
@@ -31,11 +34,11 @@ interface FlatFieldProps {
   /** Text after the input, e.g. "min" */
   suffix?: string
   error?: string
-  divider?: boolean
+  icon?: 'user' | 'phone' | 'mapPin'
   form: ReturnType<typeof useJobFormScroll>
 }
 
-/** Flat form row inside a Card: label above input, subtle focus highlight, inline error. */
+/** Keep the label and inline error visible when the field is revealed above the keyboard. */
 export const FlatField = forwardRef<TextInput, FlatFieldProps>(function FlatField(
   {
     label,
@@ -49,7 +52,7 @@ export const FlatField = forwardRef<TextInput, FlatFieldProps>(function FlatFiel
     multiline = false,
     suffix,
     error,
-    divider = true,
+    icon,
     form,
   },
   ref,
@@ -62,18 +65,19 @@ export const FlatField = forwardRef<TextInput, FlatFieldProps>(function FlatFiel
     <View
       ref={row}
       collapsable={false}
-      style={[styles.row, divider && styles.divider, focused && styles.focused, !!error && styles.rowError]}
+      style={styles.row}
     >
       <AppText
         accessibilityElementsHidden
         importantForAccessibility="no"
         variant="label"
         weight="500"
-        tone={error ? 'danger' : 'muted'}
+        tone={error ? 'danger' : 'default'}
       >
         {label}
       </AppText>
-      <View style={styles.inputRow}>
+      <View style={[styles.inputRow, focused && styles.focused, !!error && styles.rowError]}>
+        {icon ? <Icon name={icon} size={18} color={colors.textMuted} /> : null}
         <TextInput
           ref={ref}
           accessibilityLabel={label}
@@ -111,18 +115,14 @@ export const FlatField = forwardRef<TextInput, FlatFieldProps>(function FlatFiel
 
 export function FormHeading({
   title,
-  icon,
   meta,
 }: {
   title: string
-  icon: 'user' | 'briefcase' | 'calendar'
   meta?: string
 }) {
   const styles = useStyles()
-  const { colors } = useTheme()
   return (
     <View style={styles.heading}>
-      <Icon name={icon} size={18} color={colors.accentText} />
       <AppText variant="navTitle" accessibilityRole="header" style={styles.flex}>
         {title}
       </AppText>
@@ -137,19 +137,21 @@ export function FormHeading({
 
 export function PresetGrid({
   choices,
-  prefix,
+  kind,
   onPress,
 }: {
   choices: { label: string; selected: boolean }[]
-  prefix: 'Schedule for' | 'Duration'
+  kind: 'schedule' | 'duration'
   onPress: (index: number) => void
 }) {
   const styles = useStyles()
   const { colors } = useTheme()
   const { width, fontScale } = useWindowDimensions()
-  const available = (width - (width < 360 ? 64 : 80)) / fontScale
-  const duration = prefix === 'Duration'
-  const columns = duration && available >= 228 ? 3 : available >= (duration ? 155 : 248) ? 2 : 1
+  const available = (width - (width < 360 ? 32 : 48)) / fontScale
+  const { t } = useAppTranslation()
+  const duration = kind === 'duration'
+  const prefix = t(duration ? 'jobForm.duration' : 'jobForm.scheduleFor')
+  const columns = duration && available >= 260 ? 3 : available >= (duration ? 168 : 256) ? 2 : 1
   return (
     <View style={styles.grid}>
       {choices.map(({ label, selected }, index) => (
@@ -169,10 +171,10 @@ export function PresetGrid({
             pressed && styles.pressed,
           ]}
         >
-          {selected ? <Icon name="check" size={15} color={colors.onAccent} /> : null}
+          {selected ? <Icon name="check" size={15} color={colors.accentText} /> : null}
           <AppText
             variant="label"
-            weight="500"
+            weight={selected ? '600' : '500'}
             align="center"
             style={[styles.choiceText, selected && styles.chosenText]}
           >
@@ -189,7 +191,9 @@ export function JobSchedule({
   value,
   duration,
   onChange,
+  keepDay = false,
 }: {
+  keepDay?: boolean
   form: ReturnType<typeof useJobFormScroll>
   value: Date
   duration: number
@@ -198,18 +202,43 @@ export function JobSchedule({
   const styles = useStyles()
   const { colors } = useTheme()
   const { visible: open, trigger, dismiss, setVisible: setOpen } = useSheetFocus()
-  const presets = useMemo(() => buildQuickSchedulePresets(), [])
-  const when = formatWhen(value)
-  const end = formatJobWindow(value, duration)
+  const { t, language } = useAppTranslation()
+  const [now, setNow] = useState(() => new Date())
+  const [warning, setWarning] = useState<'updated' | 'invalid'>()
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') setNow(new Date())
+    })
+    return () => subscription.remove()
+  }, [])
+  const slots = (time: Date) => {
+    if (!keepDay) return buildQuickSchedulePresets(time, language)
+    // From a calendar day the shortcuts only set a clock time. Changing the day is explicit.
+    if (isSameDay(value, time)) {
+      return buildQuickSchedulePresets(time, language).filter(slot => isSameDay(slot.date, value))
+    }
+    return [8, 9, 13, 14].map(hour => {
+      const date = applyTimeKeepingDay(value, hour, 0)
+      return { id: 'clock', date, label: formatClock(date, language) }
+    })
+  }
+  const presets = slots(now)
+  const select = (date: Date) => {
+    if (!Number.isFinite(date.getTime())) return setWarning('invalid')
+    setWarning(undefined)
+    onChange(date)
+  }
+  const when = formatWhen(value, now, language)
+  const end = formatJobWindow(value, duration, language)
 
   return (
     <>
       <Pressable
         ref={trigger}
         accessibilityRole="button"
-        accessibilityLabel={'When, ' + when}
+        accessibilityLabel={t('jobForm.when') + ', ' + when}
         accessibilityState={{ expanded: open }}
-        accessibilityHint={end + '. Opens date and time selector'}
+        accessibilityHint={end + '. ' + t('jobForm.open')}
         onPress={() => {
           Keyboard.dismiss()
           form.reveal(trigger.current)
@@ -217,9 +246,10 @@ export function JobSchedule({
         }}
         style={({ pressed }) => [styles.when, pressed && styles.pressed]}
       >
+        <Icon name="calendar" size={20} color={colors.accentText} />
         <View style={styles.flex}>
           <AppText variant="label" tone="muted">
-            When
+            {t('jobForm.when')}
           </AppText>
           <AppText variant="navTitle" tabular>
             {when}
@@ -230,15 +260,27 @@ export function JobSchedule({
         </View>
         <Icon name="chevronRight" size={20} color={colors.textSubtle} />
       </Pressable>
-      <PresetGrid
-        prefix="Schedule for"
-        choices={presets.map(({ label, date }) => ({
-          label,
-          selected: Math.abs(value.getTime() - date.getTime()) < 60_000,
-        }))}
-        onPress={(index) => onChange(presets[index].date)}
-      />
-      <SchedulePickerSheet visible={open} value={value} durationMin={duration} onChange={onChange} onClose={dismiss} />
+      {presets.length ? (
+        <PresetGrid
+          kind="schedule"
+          choices={presets.map(({ id, label, date }) => ({
+            label: id === 'next' || id === 'in1hr' || id === 'clock' ? label : t(`jobForm.${id}`),
+            selected: Math.abs(value.getTime() - date.getTime()) < 60_000,
+          }))}
+          onPress={index => {
+            const tapped = new Date()
+            const slot = slots(tapped)[index]
+            setNow(tapped)
+            if (!slot || slot.date.getTime() !== presets[index].date.getTime()) {
+              setWarning('updated')
+              return
+            }
+            select(slot.date)
+          }}
+        />
+      ) : null}
+      {warning ? <AppText accessibilityRole="alert" tone="warning">{t('fieldJob.' + warning)}</AppText> : null}
+      <SchedulePickerSheet visible={open} value={value} durationMin={duration} onChange={select} onClose={dismiss} />
     </>
   )
 }
@@ -246,8 +288,15 @@ export function JobSchedule({
 const useStyles = makeStyles((t) => ({
   flex: { flex: 1 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
-  when: { flexDirection: 'row', alignItems: 'center', gap: t.space.s, paddingVertical: t.space.sm },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.s, paddingBottom: t.space.sm },
+  when: {
+    flexDirection: 'row', alignItems: 'center', gap: t.space.sm, padding: t.space.sm,
+    borderWidth: 1, borderColor: t.colors.hairlineStrong, borderRadius: t.radius.control,
+    backgroundColor: t.colors.surface,
+  },
+  grid: {
+    flexDirection: 'row', flexWrap: 'wrap', gap: t.space.xs, padding: t.space.xs,
+    backgroundColor: t.colors.fill, borderRadius: t.radius.control,
+  },
   choice: {
     minHeight: 48,
     flexDirection: 'row',
@@ -255,21 +304,25 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.space.xs,
     padding: t.space.xs,
-    borderRadius: t.radius.control,
-    backgroundColor: t.colors.ctaTint,
+    borderRadius: t.radius.control - t.space.xs,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
   third: { flexBasis: '31%', flexGrow: 1 },
   half: { flexBasis: '48%', flexGrow: 1 },
   full: { width: '100%' },
-  chosen: { backgroundColor: t.colors.accent },
-  choiceText: { color: t.colors.ctaTintText, flexShrink: 1 },
-  chosenText: { color: t.colors.onAccent },
+  chosen: { backgroundColor: t.colors.surface, borderColor: t.colors.accentText },
+  choiceText: { color: t.colors.textMuted, flexShrink: 1 },
+  chosenText: { color: t.colors.accentText },
   pressed: { opacity: 0.72 },
-  row: { paddingTop: t.space.s, paddingBottom: t.space.xs, borderBottomWidth: 1, borderBottomColor: 'transparent' },
-  divider: { borderBottomColor: t.colors.hairline },
-  focused: { borderBottomColor: t.colors.accentText },
-  rowError: { borderBottomColor: t.colors.dangerText },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
+  row: { gap: t.space.s },
+  focused: { borderColor: t.colors.accentText, outlineWidth: 1, outlineColor: t.colors.accentText },
+  rowError: { borderColor: t.colors.dangerText },
+  inputRow: {
+    flexDirection: 'row', alignItems: 'center', gap: t.space.s, paddingHorizontal: t.space.sm,
+    backgroundColor: t.colors.surface, borderColor: t.colors.hairlineStrong,
+    borderRadius: t.radius.control, borderWidth: 1,
+  },
   input: {
     flex: 1,
     minHeight: 48,
@@ -280,8 +333,8 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text,
   },
   multilineInput: {
-    minHeight: 54,
-    paddingTop: t.space.xs,
+    minHeight: 76,
+    paddingVertical: t.space.sm,
     textAlignVertical: 'top',
     fontWeight: '400',
   },

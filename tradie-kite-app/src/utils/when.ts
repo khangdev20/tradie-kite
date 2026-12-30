@@ -1,3 +1,4 @@
+import { zhCN } from 'date-fns/locale/zh-CN'
 import { addDays, addMinutes, format, isSameDay, setHours, setMilliseconds, setMinutes, setSeconds, startOfMinute } from 'date-fns'
 
 /** The first :00 or :30 after `now` — a sensible default for a new job. */
@@ -6,7 +7,12 @@ export function nextHalfHour(now: Date = new Date()): Date {
 }
 
 /** "Today, 8:00 AM", "Tomorrow, 2:30 PM", "Thu 17 Dec, 9:00 AM". */
-export function formatWhen(date: Date, now: Date = new Date()): string {
+export function formatWhen(date: Date, now: Date = new Date(), language = 'en-AU'): string {
+  if (language === 'zh-Hans') {
+    const day = isSameDay(date, now) ? '今天' : isSameDay(date, addDays(now, 1)) ? '明天'
+      : format(date, 'M月d日 EEE', { locale: zhCN })
+    return `${day} ${formatClock(date, language)}`
+  }
   const day = isSameDay(date, now)
     ? 'Today'
     : isSameDay(date, addDays(now, 1))
@@ -49,13 +55,14 @@ function atClock(day: Date, hours: number, minutes: number): Date {
 }
 
 /** Returns 1-tap quick booking slots computed from `now` (never offering times already in the past). */
-export function buildQuickSchedulePresets(now: Date = new Date()): QuickSchedulePreset[] {
+export function buildQuickSchedulePresets(now: Date = new Date(), language = 'en-AU'): QuickSchedulePreset[] {
   const next = nextHalfHour(now)
   const inOneHour = startOfMinute(addMinutes(next, 60))
   const tomorrow = addDays(now, 1)
+  const label = (date: Date) => isSameDay(now, date) ? formatClock(date, language) : formatWhen(date, now, language)
   const presets: QuickSchedulePreset[] = [
-    { id: 'next', label: 'Next slot', date: next },
-    { id: 'in1hr', label: 'In 1 hr', date: inOneHour },
+    { id: 'next', label: label(next), date: next },
+    { id: 'in1hr', label: label(inOneHour), date: inOneHour },
   ]
   const today2pm = atClock(now, 14, 0)
   if (today2pm.getTime() - now.getTime() >= 30 * 60 * 1000 && today2pm.getTime() !== next.getTime() && today2pm.getTime() !== inOneHour.getTime()) {
@@ -72,12 +79,17 @@ export function buildQuickSchedulePresets(now: Date = new Date()): QuickSchedule
 export function applyDayKeepingTime(current: Date, targetDay: Date): Date {
   const next = new Date(targetDay)
   next.setHours(current.getHours(), current.getMinutes(), 0, 0)
+  // JS otherwise shifts a non-existent DST time (02:30) to a valid but unintended 03:30.
+  if (!isSameDay(next, targetDay) || next.getHours() !== current.getHours() ||
+      next.getMinutes() !== current.getMinutes()) return new Date(NaN)
   return next
 }
 
 /** Updates only the clock time of `current`, preserving the calendar date. */
 export function applyTimeKeepingDay(current: Date, hours: number, minutes: number): Date {
-  return atClock(current, hours, minutes)
+  const next = atClock(current, hours, minutes)
+  if (!isSameDay(next, current) || next.getHours() !== hours || next.getMinutes() !== minutes) return new Date(NaN)
+  return next
 }
 
 /** "Ends 10:00 AM · 1 hr" for schedule preview rows. */

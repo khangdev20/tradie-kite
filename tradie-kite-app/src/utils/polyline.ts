@@ -7,30 +7,29 @@ export function decodePolyline(encoded: string): [number, number][] {
   let lat = 0
   let lng = 0
 
-  while (index < encoded.length) {
+  // A precision-5 delta fits in six 5-bit groups. Reject a malformed or
+  // incomplete pair instead of decoding a missing byte as a zero delta.
+  function readDelta() {
     let result = 0
     let shift = 0
     let byte: number
 
     do {
+      if (index >= encoded.length || shift > 25) return null
       byte = encoded.charCodeAt(index++) - 63
+      if (byte < 0 || byte > 63) return null
       result |= (byte & 0x1f) << shift
       shift += 5
     } while (byte >= 0x20)
 
-    const deltaLat = result & 1 ? ~(result >> 1) : result >> 1
+    return result & 1 ? ~(result >> 1) : result >> 1
+  }
+
+  while (index < encoded.length) {
+    const deltaLat = readDelta()
+    const deltaLng = readDelta()
+    if (deltaLat === null || deltaLng === null) return []
     lat += deltaLat
-
-    result = 0
-    shift = 0
-
-    do {
-      byte = encoded.charCodeAt(index++) - 63
-      result |= (byte & 0x1f) << shift
-      shift += 5
-    } while (byte >= 0x20)
-
-    const deltaLng = result & 1 ? ~(result >> 1) : result >> 1
     lng += deltaLng
 
     coordinates.push([lng / 1e5, lat / 1e5])

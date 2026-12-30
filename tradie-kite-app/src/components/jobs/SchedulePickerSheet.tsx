@@ -1,5 +1,7 @@
 import React from 'react'
-import { Animated, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { zhCN } from 'date-fns/locale/zh-CN'
+import { useAppTranslation } from '../../i18n'
+import { Alert, Animated, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import { addDays, format, isSameDay } from 'date-fns'
@@ -32,6 +34,7 @@ interface SchedulePickerSheetProps {
  * preventing inline calendar layout jumps on iOS and chained-dialog traps on Android.
  */
 export function SchedulePickerSheet({ visible, value, durationMin, onChange, onClose }: SchedulePickerSheetProps) {
+  const { t, language, isChinese } = useAppTranslation()
   const styles = useStyles()
   const { colors, scheme } = useTheme()
   const insets = useSafeAreaInsets()
@@ -43,21 +46,32 @@ export function SchedulePickerSheet({ visible, value, durationMin, onChange, onC
 
   const now = new Date()
   const quickDays = [
-    { id: 'today', label: 'Today', day: now },
-    { id: 'tomorrow', label: 'Tomorrow', day: addDays(now, 1) },
-    { id: 'plus2', label: format(addDays(now, 2), 'EEE d'), day: addDays(now, 2) },
+    { id: 'today', label: t('jobForm.today'), day: now },
+    { id: 'tomorrow', label: t('jobForm.tomorrow'), day: addDays(now, 1) },
+    { id: 'plus2', label: isChinese ? format(addDays(now, 2), 'd日 EEE', { locale: zhCN }) : format(addDays(now, 2), 'EEE d'), day: addDays(now, 2) },
   ]
+
+  const choose = (date: Date) => {
+    if (!Number.isFinite(date.getTime())) {
+      Alert.alert(t('fieldJob.invalid'))
+      return
+    }
+    onChange(date)
+  }
 
   const openAndroidPicker = (mode: 'date' | 'time') => {
     DateTimePickerAndroid.open({
       value,
       mode,
+      is24Hour: isChinese,
+      positiveButton: { label: t('jobForm.ok') },
+      negativeButton: { label: t('jobForm.cancel') },
       onValueChange: (_, next) => {
         if (!next) return
         if (mode === 'date') {
-          onChange(applyDayKeepingTime(value, next))
+          choose(applyDayKeepingTime(value, next))
         } else {
-          onChange(applyTimeKeepingDay(value, next.getHours(), next.getMinutes()))
+          choose(applyTimeKeepingDay(value, next.getHours(), next.getMinutes()))
         }
       },
     })
@@ -81,18 +95,18 @@ export function SchedulePickerSheet({ visible, value, durationMin, onChange, onC
             {/* Header with live formatted window and explicit Done action */}
             <View style={styles.header}>
               <View style={styles.headerSummary} accessibilityLiveRegion="polite">
-                <AppText variant="navTitle">{formatWhen(value, now)}</AppText>
+                <AppText variant="navTitle">{formatWhen(value, now, language)}</AppText>
                 <AppText variant="caption" tone="muted">
-                  {formatJobWindow(value, durationMin)}
+                  {formatJobWindow(value, durationMin, language)}
                 </AppText>
               </View>
               <Button
-                label="Done"
+                label={t('jobForm.done')}
                 style={styles.done}
                 variant="primary"
                 size="sm"
                 fullWidth={false}
-                accessibilityLabel="Done selecting date and time"
+                accessibilityLabel={t('jobForm.doneSelecting')}
                 onPress={onClose}
               />
             </View>
@@ -102,7 +116,7 @@ export function SchedulePickerSheet({ visible, value, durationMin, onChange, onC
             {/* Quick Day Selection */}
             <View style={styles.block}>
               <AppText variant="caption" tone="muted" weight="600">
-                Quick day
+                {t('jobForm.day')}
               </AppText>
               <View style={[styles.dayRow, stack && styles.stack]}>
                 {quickDays.map((item) => {
@@ -111,9 +125,9 @@ export function SchedulePickerSheet({ visible, value, durationMin, onChange, onC
                     <Pressable
                       key={item.id}
                       accessibilityRole="button"
-                      accessibilityLabel={`Set date to ${item.label}`}
+                      accessibilityLabel={t('jobForm.setDay', { day: item.label })}
                       accessibilityState={{ selected }}
-                      onPress={() => onChange(applyDayKeepingTime(value, item.day))}
+                      onPress={() => choose(applyDayKeepingTime(value, item.day))}
                       style={({ pressed }) => [
                         styles.dayPill,
                         selected && styles.pillSelected,
@@ -136,18 +150,19 @@ export function SchedulePickerSheet({ visible, value, durationMin, onChange, onC
             {/* Quick Time Selection */}
             <View style={styles.block}>
               <AppText variant="caption" tone="muted" weight="600">
-                Quick time
+                {t('jobForm.time')}
               </AppText>
               <View style={styles.timeStrip}>
                 {QUICK_TIMES.map((slot) => {
+                  const time = formatClock(applyTimeKeepingDay(value, slot.hours, slot.minutes), language)
                   const selected = value.getHours() === slot.hours && value.getMinutes() === slot.minutes
                   return (
                     <Pressable
                       key={slot.label}
                       accessibilityRole="button"
-                      accessibilityLabel={`Set time to ${slot.label}`}
+                      accessibilityLabel={t('jobForm.setTime', { time })}
                       accessibilityState={{ selected }}
-                      onPress={() => onChange(applyTimeKeepingDay(value, slot.hours, slot.minutes))}
+                      onPress={() => choose(applyTimeKeepingDay(value, slot.hours, slot.minutes))}
                       style={({ pressed }) => [
                         styles.timePill,
                         selected && styles.pillSelected,
@@ -160,7 +175,7 @@ export function SchedulePickerSheet({ visible, value, durationMin, onChange, onC
                         tabular
                         style={selected ? styles.pillTextSelected : styles.pillText}
                       >
-                        {slot.label}
+                        {time}
                       </AppText>
                     </Pressable>
                   )
@@ -172,29 +187,29 @@ export function SchedulePickerSheet({ visible, value, durationMin, onChange, onC
             {Platform.OS === 'android' ? (
               <View style={styles.block}>
                 <AppText variant="caption" tone="muted" weight="600">
-                  Custom date & time
+                  {t('jobForm.custom')}
                 </AppText>
                 <View style={[styles.androidRow, stack && styles.stack]}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Choose custom date"
+                    accessibilityLabel={t('jobForm.pickDate')}
                     onPress={() => openAndroidPicker('date')}
                     style={({ pressed }) => [styles.androidBtn, pressed && styles.pillPressed]}
                   >
                     <Icon name="calendar" size={16} color={colors.text} />
                     <AppText variant="bodySm" weight="600">
-                      {format(value, 'EEE d MMM')}
+                      {isChinese ? format(value, 'M月d日 EEE', { locale: zhCN }) : format(value, 'EEE d MMM')}
                     </AppText>
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Choose custom time"
+                    accessibilityLabel={t('jobForm.pickTime')}
                     onPress={() => openAndroidPicker('time')}
                     style={({ pressed }) => [styles.androidBtn, pressed && styles.pillPressed]}
                   >
                     <Icon name="clock" size={16} color={colors.text} />
                     <AppText variant="bodySm" weight="600" tabular>
-                      {formatClock(value)}
+                      {formatClock(value, language)}
                     </AppText>
                   </Pressable>
                 </View>
@@ -204,12 +219,13 @@ export function SchedulePickerSheet({ visible, value, durationMin, onChange, onC
                 <DateTimePicker
                   value={value}
                   mode="datetime"
+                  locale={language}
                   display="inline"
                   minuteInterval={5}
                   themeVariant={scheme}
                   accentColor={colors.accent}
                   onValueChange={(_, next) => {
-                    if (next) onChange(next)
+                    if (next) choose(next)
                   }}
                 />
               </View>

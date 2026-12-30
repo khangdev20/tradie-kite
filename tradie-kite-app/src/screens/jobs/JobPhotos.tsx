@@ -1,48 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Alert, Image, Modal, Pressable, View } from 'react-native'
-import { pick, types, errorCodes, isErrorWithCode } from '@react-native-documents/picker'
-import { AppText, Button, NavHeader, Screen, makeStyles } from '@tradiemate/ui-native'
+import { Image, Pressable, type Text, useWindowDimensions, View } from 'react-native'
+import { useIsFocused } from '@react-navigation/native'
+import { restoreFocusAfterDismiss, useSheetFocus } from '../../components/shared/useSheetFocus'
+import { useAppTranslation } from '../../i18n'
+import { JobPhotoActions } from './JobPhotoActions'
+import { JobPhotoPreview } from './JobPhotoPreview'
+import { AppText, makeStyles } from '@tradiemate/ui-native'
 import { useOfflineQueue, type QueueItem } from '../../hooks/useOfflineQueue'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { queuedPhoto, readPhoto } from '../../offline/jobPhotos'
-import { snapshotOwner } from '../../offline/snapshots'
 
-const maxSize = 3 * 1024 * 1024
-
-async function choosePhoto() {
-  try {
-    const [file] = await pick({ type: [types.images], allowMultiSelection: false })
-    if (!file) return
-    const mime = file.type === 'image/jpg' ? 'image/jpeg' : file.type
-    const invalid = new Error('Choose a JPEG or PNG photo up to 3 MB.')
-    if (!mime || !['image/jpeg', 'image/png'].includes(mime) || (file.size ?? 0) > maxSize) throw invalid
-    const blob = await (await fetch(file.uri)).blob()
-    if (!blob.size || blob.size > maxSize) throw invalid
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onerror = () => reject(invalid)
-      reader.onload = () => {
-        const bytes = String(reader.result).split(',')[1]
-        if (!bytes || (mime === 'image/png' ? !bytes.startsWith('iVBORw0KGgo') : !bytes.startsWith('/9j/'))) {
-          reject(invalid)
-        } else {
-          resolve(`data:${mime};base64,${bytes}`)
-        }
-      }
-      reader.readAsDataURL(blob)
-    })
-  } catch (error) {
-    if (!isErrorWithCode(error) || error.code !== errorCodes.OPERATION_CANCELED) throw error
-  }
-}
-
-function JobPhoto({ jobId, entry, label, open }: {
-  jobId: string; entry: QueueItem | string; label: string; open: (uri: string) => void
+function JobPhoto({ jobId, entry, label, focused, target, onRemove }: {
+  jobId: string; entry: QueueItem | string; label: string; focused: boolean
+  target: (node: View | null) => void; onRemove: () => void
 }) {
   const styles = useStyles()
+  const { t } = useAppTranslation()
   const [image, setImage] = useState<string>()
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const { visible, setVisible, trigger, dismiss } = useSheetFocus()
+  useEffect(() => { if (!focused) setVisible(false) }, [focused, setVisible])
   useEffect(() => {
     let active = true
     setError(false)
@@ -56,103 +34,99 @@ function JobPhoto({ jobId, entry, label, open }: {
     }).catch(() => { if (active) setError(true) })
     return () => { active = false }
   }, [attempt, entry, jobId])
-  if (error) {
-    return (
-      <Button
-        label="Retry photo" variant="secondary" fullWidth={false} size="sm"
-        accessibilityLabel={`Retry ${label}`} onPress={() => setAttempt(attempt + 1)}
-      />
-    )
-  }
   return (
-    <Pressable
-      accessibilityRole="button" accessibilityLabel={label}
-      disabled={!image} onPress={() => image && open(image)} style={styles.photo}
-    >
-      {image ? <Image source={{ uri: image }} onError={() => setError(true)} style={styles.flex} /> : null}
-    </Pressable>
+    <>
+      <Pressable ref={node => { trigger.current = node; target(node) }}
+        accessibilityRole="button" accessibilityLabel={label}
+        disabled={!image && !error} onPress={() => setVisible(true)} style={styles.photo}>
+        {error ? <AppText variant="label" tone="accent">{t('jobPhotos.view')}</AppText>
+          : image ? <Image source={{ uri: image }} onError={() => setError(true)} style={styles.image} /> : null}
+      </Pressable>
+      {visible && focused ? (
+        <JobPhotoPreview jobId={jobId} entry={entry} label={label} uri={error ? undefined : image}
+          onRemove={() => { setVisible(false); onRemove() }} dismiss={dismiss}
+          retry={() => { dismiss(); setAttempt(value => value + 1) }} />
+      ) : null}
+    </>
   )
 }
 
-export function JobPhotos({ jobId, photos, reload }: { jobId: string; photos: string[]; reload: () => void }) {
+export function JobPhotos({ jobId, photos, reload, onRemoved }: {
+  jobId: string; photos: string[]; reload: () => void; onRemoved: (key: string) => void
+}) {
   const styles = useStyles()
+  const { t } = useAppTranslation()
   const { queue, addToQueue, syncQueue } = useOfflineQueue()
   const { isConnected } = useNetworkState()
-  const [preview, setPreview] = useState<string>()
-  const [busy, setBusy] = useState(false)
+  const heading = useRef<Text>(null)
+  const targets = useRef(new Map<string, View>())
+  const cancelFocus = useRef<(() => void) | undefined>(undefined)
+  const focused = useIsFocused()
+  useEffect(() => () => cancelFocus.current?.(), [focused])
+  const { fontScale } = useWindowDimensions()
   const pending = queue.filter(item => item.action === 'ADD_JOB_PHOTO' && item.payload.jobId === jobId)
   const entries = [...photos, ...pending]
+  const keys = entries.map(entry => typeof entry === 'string' ? entry : entry.id)
   const previous = useRef(pending.length)
   useEffect(() => {
     if (isConnected && pending.length < previous.current) reload()
     previous.current = pending.length
   }, [isConnected, pending.length, reload])
 
-  async function add() {
-    if (busy) return
-    const owner = snapshotOwner()
-    setBusy(true)
-    try {
-      const dataUrl = await choosePhoto()
-      if (!dataUrl) return
-      if (!owner || owner !== snapshotOwner() || !addToQueue('ADD_JOB_PHOTO', { jobId, dataUrl })) {
-        throw new Error('Reopen this job under the same business and try again.')
-      }
-      if (isConnected) await syncQueue()
-    } catch (err) {
-      Alert.alert('Couldn’t add photo', err instanceof Error ? err.message : 'Try again.')
-    } finally {
-      setBusy(false)
-    }
+  function add(dataUrl: string) {
+    if (!addToQueue('ADD_JOB_PHOTO', { jobId, dataUrl })) return false
+    // A failed upload stays in the existing queue for the next sync.
+    if (isConnected) syncQueue().catch(() => {})
+    return true
+  }
+
+  function removedPhoto(entry: QueueItem | string, neighbour?: string) {
+    if (typeof entry === 'string') onRemoved(entry)
+    cancelFocus.current?.()
+    cancelFocus.current = restoreFocusAfterDismiss(
+      () => (neighbour && targets.current.get(neighbour)) || heading.current,
+      t(typeof entry === 'string' ? 'jobPhotos.removed' : 'jobPhotos.cancelled'),
+    )
   }
 
   return (
     <View style={styles.section}>
-      <View style={styles.row}>
-        <AppText variant="navTitle" accessibilityRole="header">Photos</AppText>
-        {entries.length < 12 ? (
-          <Button
-            variant="text" size="sm" label="Add photo" loading={busy} onPress={add}
-            accessibilityHint="Choose a JPEG or PNG up to 3 megabytes."
-          />
-        ) : null}
-      </View>
+      {focused ? (
+        <JobPhotoActions key={jobId} heading={heading} full={entries.length >= 12} onAdd={add} />
+      ) : null}
       {entries.length ? (
         <View style={styles.grid}>
           {entries.map((entry, index) => (
             <JobPhoto
-              key={typeof entry === 'string' ? entry : entry.id}
-              label={`Job photo ${index + 1} of ${entries.length}${typeof entry === 'string' ? '' : ', waiting to sync'}`}
-              jobId={jobId} entry={entry} open={setPreview}
+              key={keys[index]}
+              target={node => {
+                if (node) targets.current.set(keys[index], node)
+                else targets.current.delete(keys[index])
+              }}
+              label={t(typeof entry === 'string' ? 'jobPhotos.label' : 'jobPhotos.pendingLabel', {
+                index: index + 1, total: entries.length,
+              })}
+              jobId={jobId} entry={entry} focused={focused}
+              onRemove={() => removedPhoto(entry, keys[index + 1] ?? keys[index - 1])}
             />
           ))}
         </View>
       ) : null}
       {pending.length ? (
-        <AppText variant="label" tone="muted" accessibilityLiveRegion="polite">
-          {pending.length === 1 ? '1 photo waiting to sync' : `${pending.length} photos waiting to sync`}
+        <AppText key={fontScale} variant="label" tone="muted" accessibilityLiveRegion="polite">
+          {t('jobPhotos.pending', { count: pending.length })}
         </AppText>
-      ) : null}
-      {preview ? (
-        <Modal visible onRequestClose={() => setPreview(undefined)}>
-          <Screen
-            header={<NavHeader title="Job photo" leading="close" onLeadingPress={() => setPreview(undefined)} />}
-          >
-            <Image
-              style={styles.flex} resizeMode="contain" source={{ uri: preview }} accessible
-              accessibilityLabel="Job photo" onAccessibilityEscape={() => setPreview(undefined)}
-            />
-          </Screen>
-        </Modal>
       ) : null}
     </View>
   )
 }
 
 const useStyles = makeStyles(t => ({
-  flex: { flex: 1 },
-  section: { gap: t.space.s },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
+  image: { width: '100%', height: 84 },
+  section: { gap: t.space.s, borderTopWidth: 1, borderTopColor: t.colors.hairline, paddingTop: t.space.s },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm },
-  photo: { backgroundColor: t.colors.fill, width: 84, height: 84, borderRadius: t.radius.control, overflow: 'hidden' },
+  photo: {
+    backgroundColor: t.colors.fill, width: 84, minHeight: 84, borderRadius: t.radius.control,
+    overflow: 'hidden', justifyContent: 'center', alignItems: 'center',
+  },
 }))

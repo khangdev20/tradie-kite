@@ -1,8 +1,8 @@
 import { stopTracking } from '../services/location'
 import React from 'react'
-import { AppState, StatusBar, Linking, View } from 'react-native'
+import { AppState, StatusBar, Linking, ScrollView, useWindowDimensions } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { I18nextProvider, useTranslation } from 'react-i18next'
 import * as Sentry from '@sentry/react-native'
@@ -34,7 +34,7 @@ const queryClient = new QueryClient()
 
 import Mapbox from '@rnmapbox/maps'
 
-Mapbox.setAccessToken(AppConfig.mapboxAccessToken)
+if (AppConfig.mapboxAccessToken) Mapbox.setAccessToken(AppConfig.mapboxAccessToken)
 
 if (AppConfig.sentryDsn) {
   Sentry.init({
@@ -116,13 +116,17 @@ function AppContent() {
     <>
       <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
       <ProfileStatus />
-      <RootNavigator />
+      {/* Measure the remaining screen so the notice and navigator never count the top inset twice. */}
+      <SafeAreaProvider>
+        <RootNavigator />
+      </SafeAreaProvider>
     </>
   )
 }
 
 function ProfileStatus() {
   const { t } = useTranslation('common')
+  const { fontScale } = useWindowDimensions()
   const styles = useProfileStyles()
   const { tradieId, profileContext, profileContextCurrent, profileNotice, clearProfileNotice, refreshProfileContext } = useAuthStore()
   const hasQueuedWork = useOfflineQueueStore((state) => !!tradieId && state.queue.some((item) => item.tradieId === tradieId))
@@ -135,10 +139,13 @@ function ProfileStatus() {
     : t('auth.profileRefreshNeeded')
   const action = profileNotice === 'writePaused' && hasQueuedWork ? 'auth.profileResumeSync' : 'auth.profileNoticeDone'
   return (
-    <View style={styles.notice}>
-      <AuthMessage message={message} tone={profileNotice === 'writePaused' ? 'danger' : 'muted'} />
+    <SafeAreaView key={fontScale} edges={['top', 'left', 'right']} style={styles.notice}>
+      <ScrollView style={styles.message} alwaysBounceVertical={false} scrollsToTop={false}>
+        <AuthMessage message={message} tone={profileNotice === 'writePaused' ? 'danger' : 'muted'} />
+      </ScrollView>
       <Button
         label={profileContextCurrent ? t(action) : t('auth.retry')}
+        wrapLabel
         loading={retrying}
         onPress={async () => {
           if (profileContextCurrent) clearProfileNotice()
@@ -149,12 +156,13 @@ function ProfileStatus() {
           }
         }}
       />
-    </View>
+    </SafeAreaView>
   )
 }
 
 const useProfileStyles = makeStyles((t) => ({
-  notice: { padding: t.space.m, gap: t.space.s, backgroundColor: t.colors.bg },
+  notice: { maxHeight: '75%', padding: t.space.m, gap: t.space.s, backgroundColor: t.colors.bg },
+  message: { flexGrow: 0 },
 }))
 
 function App() {

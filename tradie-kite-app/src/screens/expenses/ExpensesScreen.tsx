@@ -1,15 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Alert, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native'
+import { AccessibilityInfo, Alert, FlatList, Pressable, RefreshControl, View, useWindowDimensions } from 'react-native'
+import Svg, { Path } from 'react-native-svg'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import type { ExpenseCategory } from '@tradiemate/contracts'
-import { format, parseISO } from 'date-fns'
+import { format, isValid, parseISO } from 'date-fns'
 import {
   AppText,
   Button,
-  Card,
   EmptyState,
   Icon,
-  IconButton,
   NavHeader,
   Screen,
   ScreenFooter,
@@ -20,9 +19,9 @@ import {
   useTheme,
 } from '@tradiemate/ui-native'
 import type { ProfileStackParamList } from '../../app/navigation/types'
-import { grouped, type Heading } from '../../components/shared/activity'
+import { compactGroups, type Heading } from '../../components/shared/activity'
 import { GroupHeading } from '../../components/shared/ActivityFilters'
-import { MoneyTotal } from '../../components/shared/MoneyTotal'
+import { MoneyPair, MoneyTotal } from '../../components/shared/MoneyTotal'
 import { HomeIndicatorSpace } from '../../components/shared/HomeIndicatorSpace'
 import api from '../../services/apiService'
 import { useActiveRole } from '../../hooks/useActiveRole'
@@ -30,7 +29,7 @@ import { useAuthStore } from '../../store/auth.store'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { snapshot, saveSnapshot, snapshotOwner } from '../../offline/snapshots'
-import { categoryNames } from './ExpenseDetails'
+import { i18n, useAppTranslation } from '../../i18n'
 import { attachReceipt, chooseReceipt, openPrivateFile } from './receipts'
 import { formatAUD } from '../../utils/gst'
 
@@ -59,39 +58,40 @@ type YearReport = {
 
 const PAGE = 25
 const KEEP_VISIBLE_ROW = { minIndexForVisible: 0 }
-const TAX_ROW_FALLBACK = 'GST collected and GST on expenses'
 
-const expenseName = (e: Expense) =>
-  `${e.supplier}, ${formatAUD(e.amountCents)}, ${format(parseISO(e.spentOn), 'd MMM yyyy')}`
+const spentDate = (spentOn: string, chinese: boolean) =>
+  format(parseISO(spentOn), chinese ? 'yyyy年M月d日' : 'd MMM yyyy')
+
+const expenseName = (e: Expense, date: string) => `${e.supplier}, ${formatAUD(e.amountCents)}, ${date}`
 
 /** Newest spend first (board), then newest entry for the same day. */
 const byDateDesc = (a: Expense, b: Expense) =>
   b.spentOn.localeCompare(a.spentOn) || b.createdAt.localeCompare(a.createdAt)
 
-/** "Tue 24 Nov" (board); the year is added only when it is not this year. */
-function formatSpentOn(spentOn: string, now: Date) {
-  const day = parseISO(spentOn)
-  return format(day, day.getFullYear() === now.getFullYear() ? 'EEE d MMM' : 'EEE d MMM yyyy')
-}
-
 /** "FY 2025-26 · GST to pay $3,359.00" from the financial-year BAS estimate; undefined when there is none. */
 export function taxRowSubtitle(report: YearReport | null | undefined): string | undefined {
   if (!report || report.empty || !report.bas || typeof report.from !== 'string') return undefined
   const start = Number(report.from.slice(0, 4))
-  if (!Number.isFinite(start)) return undefined
-  const fy =
-    report.bas.from && report.bas.to
-      ? `${format(parseISO(report.bas.from), 'MMM')}–${format(parseISO(report.bas.to), 'MMM yyyy')}`
-      : `FY ${start}-${String(start + 1).slice(2)}`
   const cents = report.bas.basGstToPayCents
-  return cents < 0 ? `${fy} · GST refund ${formatAUD(-cents)}` : `${fy} · GST to pay ${formatAUD(cents)}`
+  if (!Number.isFinite(start) || !Number.isFinite(cents)) return undefined
+  let fy = `FY ${start}-${String(start + 1).slice(2)}`
+  if (report.bas.from && report.bas.to) {
+    const from = parseISO(report.bas.from)
+    const to = parseISO(report.bas.to)
+    if (!isValid(from) || !isValid(to)) return undefined
+    fy = i18n.language === 'zh-Hans'
+      ? `${format(from, 'yyyy年M月')}–${format(to, 'yyyy年M月')}`
+      : `${format(from, 'MMM')}–${format(to, 'MMM yyyy')}`
+  }
+  return i18n.t(cents < 0 ? 'expenses.refund' : 'expenses.payable', { period: fy, amount: formatAUD(Math.abs(cents)) })
 }
 
 const ExpenseRow = React.memo(function ExpenseRow({
-  expense, divider, onDelete, onReceipt, canWrite, offline,
+  expense, inlineDate, onDelete, onReceipt, canWrite, offline, stacked,
 }: {
   expense: Expense
-  divider: boolean
+  inlineDate: boolean
+  stacked: boolean
   canWrite: boolean
   offline: boolean
   onReceipt: (expense: Expense) => void
@@ -99,44 +99,81 @@ const ExpenseRow = React.memo(function ExpenseRow({
 }) {
   const styles = useStyles()
   const { colors } = useTheme()
-  return (
-    <View style={[styles.entry, divider && styles.divider]}>
-      <View style={styles.details} accessible>
-        <View style={styles.info}>
-          <AppText variant="bodyStrong">{expense.supplier}</AppText>
-          <AppText variant="caption" tone="muted">
-            {[categoryNames[expense.category ?? 'OTHER'], expense.jobTitle].filter(Boolean).join(' · ')}
-          </AppText>
-        </View>
-        <View style={styles.amountCol}>
-          <AppText variant="navTitle" tabular>{formatAUD(expense.amountCents)}</AppText>
-          {expense.gstCents > 0 ? (
-            <AppText variant="caption" tone="muted" tabular>{`GST ${formatAUD(expense.gstCents)}`}</AppText>
-          ) : null}
-        </View>
-      </View>
-      {!offline && (expense.hasReceipt || canWrite) && (
-        <IconButton icon={expense.hasReceipt ? 'receipt' : 'plus'} style={styles.deleteButton} hitSlop={0}
-          color={expense.hasReceipt ? colors.accentText : colors.textSubtle}
-          accessibilityLabel={`${expense.hasReceipt ? 'View' : 'Attach'} receipt for ${expenseName(expense)}`}
-          onPress={() => onReceipt(expense)} />
+  const { t, isChinese } = useAppTranslation()
+  const [focus, setFocus] = useState<'receipt' | 'delete' | null>(null)
+  const date = spentDate(expense.spentOn, isChinese)
+  const name = expenseName(expense, date)
+  const category = t(`expenses.category_${expense.category ?? 'OTHER'}`)
+  const gst = expense.gstCents > 0 ? `GST ${formatAUD(expense.gstCents)}` : null
+  const receipt = !offline && (expense.hasReceipt || canWrite) && (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t(expense.hasReceipt ? 'expenses.view' : 'expenses.attach', { name })}
+      onPress={() => onReceipt(expense)}
+      onFocus={() => setFocus('receipt')}
+      onBlur={() => setFocus(null)}
+      style={({ pressed }) => [styles.icon, focus === 'receipt' && styles.focus, pressed && styles.pressed]}
+    >
+      {expense.hasReceipt ? (
+        <Icon name="receipt" color={colors.accentText} />
+      ) : (
+        <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
+          <Path d="M13 3H5V21H19V9L13 3V9H19M9 15H15M12 12V18"
+            stroke={colors.textMuted} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </Svg>
       )}
-      {!offline && canWrite && <IconButton
-        icon="trash"
-        color={colors.textSubtle}
-        style={styles.deleteButton}
-        hitSlop={0}
-        accessibilityLabel={`Delete expense from ${expenseName(expense)}`}
-        onPress={() => onDelete(expense)}
-      />}
+    </Pressable>
+  )
+  const remove = !offline && canWrite && (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('expenses.remove', { name })}
+      onPress={() => onDelete(expense)}
+      onFocus={() => setFocus('delete')}
+      onBlur={() => setFocus(null)}
+      style={({ pressed }) => [styles.icon, focus === 'delete' && styles.focus, pressed && styles.pressed]}
+    >
+      <Icon name="trash" size={20} color={colors.textMuted} />
+    </Pressable>
+  )
+  return (
+    <View style={[styles.entry, !stacked && styles.horizontal]}>
+      {!stacked && receipt}
+      <View
+        style={!stacked && styles.grow}
+        accessible
+        accessibilityLabel={[name, category, expense.jobTitle, gst].filter(Boolean).join(', ')}
+      >
+        <View style={[styles.details, stacked && styles.stackedDetails]}>
+          <View style={!stacked && styles.info}>
+            <AppText variant="bodyStrong">{expense.supplier}</AppText>
+            <AppText variant="caption" tone="muted">
+              {inlineDate ? `${category} · ${date}` : category}
+            </AppText>
+          </View>
+          <View style={[styles.amountCol, stacked && styles.stackedAmount]}>
+            <AppText variant="navTitle" tabular>{formatAUD(expense.amountCents)}</AppText>
+            {gst && <AppText variant="caption" tone="muted" tabular>{gst}</AppText>}
+          </View>
+        </View>
+        {expense.jobTitle ? <AppText variant="caption" tone="muted">{expense.jobTitle}</AppText> : null}
+      </View>
+      {stacked && receipt ? <View style={styles.horizontal}>{receipt}{remove}</View> : remove}
     </View>
   )
 })
 
 /** Only show cached expenses for the current account, business and profile. Totals require live data. */
-export function ExpensesScreen({ navigation }: Props) {
+export function ExpensesScreen(props: Props) {
+  const owner = useAuthStore(s => [s.tradieId, s.profileContext?.activeProfile?.orgId, s.profileContext?.activeProfile?.id].join(':'))
+  return <ExpenseList key={owner} {...props} />
+}
+
+function ExpenseList({ navigation }: Props) {
   const styles = useStyles()
-  const { width } = useWindowDimensions()
+  const { width, fontScale } = useWindowDimensions()
+  const { t, isChinese } = useAppTranslation()
+  const stacked = width < 360 || fontScale > 1.2
   const { colors } = useTheme()
   const scrollHeader = useScrollHeader()
   const role = useActiveRole()
@@ -149,10 +186,11 @@ export function ExpensesScreen({ navigation }: Props) {
   const [canWrite, setCanWrite] = useState(true)
   const canKeepBooks = role !== 'tradie'
   const canSeeTax = !offline && canWrite && (role === 'owner' || role === null)
-  const [taxSubtitle, setTaxSubtitle] = useState<string>()
+  const [taxReport, setTaxReport] = useState<YearReport>()
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
-  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [state, setState] = useState<'loading' | 'ready' | 'cached' | 'error'>('loading')
+  const ready = state === 'ready' || (state === 'cached' && offline)
   const [refreshing, setRefreshing] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const deleting = useRef(new Set<string>())
@@ -170,7 +208,7 @@ export function ExpensesScreen({ navigation }: Props) {
       setExpenses(cached?.expenses ?? [])
       setNextCursor(null)
       setRefreshing(false)
-      setState('ready')
+      setState('cached')
       return
     }
     if (isRefresh) setRefreshing(true)
@@ -186,7 +224,7 @@ export function ExpensesScreen({ navigation }: Props) {
     } catch {
       if (current !== request.current) return
       if (!isRefresh) setState('error')
-      else Alert.alert('Couldn’t refresh expenses', 'Pull down to try again.')
+      else Alert.alert(i18n.t('expenses.refreshError'), i18n.t('expenses.pull'))
     } finally {
       if (current === request.current) setRefreshing(false)
     }
@@ -203,9 +241,9 @@ export function ExpensesScreen({ navigation }: Props) {
   const loadTaxSubtitle = useCallback(async () => {
     try {
       const res = (await api.get('/earnings/tax-report?period=year')) as any
-      setTaxSubtitle(taxRowSubtitle(res?.data))
+      setTaxReport(res?.data)
     } catch {
-      setTaxSubtitle(undefined)
+      setTaxReport(undefined)
     }
   }, [])
 
@@ -248,18 +286,18 @@ export function ExpensesScreen({ navigation }: Props) {
       setNextCursor(res.data.nextCursor)
     } catch {
       if (current !== request.current) return
-      AccessibilityInfo.announceForAccessibility('Couldn’t load more expenses.')
-      Alert.alert('Couldn’t load more expenses', 'Check your connection and try again.')
+      Alert.alert(t('expenses.moreError'), t('read.retryMessage'))
     } finally {
       if (current === request.current) setLoadingMore(false)
     }
   }
 
   const confirmDelete = useCallback((expense: Expense) => {
-    Alert.alert('Delete expense?', `${expenseName(expense)}. It will be removed from your tax report.`, [
-      { text: 'Cancel', style: 'cancel' },
+    const name = expenseName(expense, spentDate(expense.spentOn, isChinese))
+    Alert.alert(t('expenses.confirm'), t('expenses.confirmBody', { name }), [
+      { text: t('expenses.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('expenses.delete'),
         style: 'destructive',
         onPress: async () => {
           if (deleting.current.has(expense.id)) return
@@ -268,16 +306,16 @@ export function ExpensesScreen({ navigation }: Props) {
             await api.delete(`/earnings/expenses/${expense.id}`)
             setExpenses((current) => current.filter((item) => item.id !== expense.id))
             if (canSeeTax) loadTaxSubtitle()
-            AccessibilityInfo.announceForAccessibility(`Deleted expense from ${expense.supplier}.`)
+            AccessibilityInfo.announceForAccessibility(t('expenses.deleted', { supplier: expense.supplier }))
           } catch (err: any) {
-            Alert.alert('Couldn’t delete this expense', err?.message || 'Check your connection and try again.')
+            Alert.alert(t('expenses.deleteError'), err?.message || t('read.retryMessage'))
           } finally {
             deleting.current.delete(expense.id)
           }
         },
       },
-    ])
-  }, [canSeeTax, loadTaxSubtitle])
+    ], { cancelable: true })
+  }, [canSeeTax, loadTaxSubtitle, t, isChinese])
 
   const onReceipt = useCallback(async (expense: Expense) => {
     if (receiptBusy.current) return
@@ -291,21 +329,22 @@ export function ExpensesScreen({ navigation }: Props) {
         if (!file) return
         await attachReceipt(expense.id, file, profile?.id ? { 'X-Expected-Profile-Id': profile.id } : {})
         setExpenses(rows => rows.map(row => row.id === expense.id ? { ...row, hasReceipt: true } : row))
-        AccessibilityInfo.announceForAccessibility('Receipt attached.')
+        AccessibilityInfo.announceForAccessibility(t('expenses.attached'))
       }
     } catch (err) {
-      Alert.alert(expense.hasReceipt ? 'Couldn’t open receipt' : 'Couldn’t attach receipt',
-        err instanceof Error ? err.message : 'Try again.')
+      Alert.alert(t(expense.hasReceipt ? 'expenses.viewError' : 'expenses.attachError'),
+        err instanceof Error ? err.message : t('read.retry'))
     } finally {
       receiptBusy.current = false
     }
-  }, [profile?.id])
+  }, [profile?.id, t])
 
-  const rows = useMemo(
-    () => grouped([...expenses].sort(byDateDesc), expense => expense.spentOn),
+  const { rows, singletonIds } = useMemo(
+    () => compactGroups([...expenses].sort(byDateDesc), expense => expense.spentOn),
     [expenses],
   )
   const now = new Date()
+  const today = format(now, 'yyyy-MM-dd')
   const monthKey = format(now, 'yyyy-MM')
   // Wait for the final page so a partial sum never looks like a full month (ADR-0051).
   const complete = !offline && state === 'ready' && nextCursor === null && !pending
@@ -322,19 +361,20 @@ export function ExpensesScreen({ navigation }: Props) {
     return { monthTotal: total, monthGst: gst }
   }, [complete, expenses, monthKey])
 
-  const renderRow = useCallback(({ item, index }: { item: Expense | Heading; index: number }) => {
+  const renderRow = useCallback(({ item }: { item: Expense | Heading }) => {
     if ('heading' in item) {
-      return <GroupHeading item={{ ...item, heading: formatSpentOn(item.heading, new Date()) }} />
+      const date = spentDate(item.heading, isChinese)
+      const heading = item.heading === today ? `${t('jobs.today')} · ${date}` : date
+      return <GroupHeading compact item={{ ...item, heading }} countLabel={t('expenses.count', { count: item.count })} />
     }
-    const next = rows[index + 1]
-    return <ExpenseRow expense={item} divider={!!next && !('heading' in next)} onDelete={confirmDelete}
+    return <ExpenseRow expense={item} inlineDate={singletonIds.has(item.id)} stacked={stacked} onDelete={confirmDelete}
       offline={offline} canWrite={canWrite} onReceipt={onReceipt} />
-  }, [rows, confirmDelete, canWrite, offline, onReceipt])
+  }, [singletonIds, stacked, confirmDelete, canWrite, offline, onReceipt, isChinese, today, t])
 
   const header = (
     <NavHeader
-      title="Expenses"
-      leadingLabel="Back to Account"
+      title={t('expenses.title')}
+      leadingLabel={t('expenses.back')}
       divider="onScroll"
       scrolled={scrollHeader.scrolled}
       onLeadingPress={navigation.goBack}
@@ -344,98 +384,92 @@ export function ExpensesScreen({ navigation }: Props) {
   if (!canKeepBooks) {
     return (
       <Screen
+        key={fontScale}
         contentStyle={[styles.content, width < 360 && styles.narrow]}
         header={header}
         footer={<HomeIndicatorSpace />}
       >
-        <EmptyState title="Expenses" message="Only the business owner or a manager can record expenses." icon="lock" />
+        <EmptyState title={t('expenses.title')} message={t('expenses.locked')} icon="lock" />
       </Screen>
     )
   }
 
-  const taxSubtitleText = taxSubtitle ?? TAX_ROW_FALLBACK
-  const countLabel = complete ? `${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'}` : 'Recent'
+  const taxSubtitleText = taxRowSubtitle(taxReport) ?? t('expenses.taxHelp')
+  const month = t('expenses.month', { month: format(now, isChinese ? 'M月' : 'MMMM') })
 
-  const showRows = state === 'ready' && (expenses.length > 0 || !!nextCursor)
+  const showRows = ready && (expenses.length > 0 || !!nextCursor)
   const listHeader = offline || canSeeTax || showRows || pending || !canWrite ? (
     <View style={[styles.header, !showRows && canSeeTax && styles.emptyGap]}>
-      {!canWrite && <AppText tone="muted">Previous expenses are read-only. Solo includes new expenses and tax reports.</AppText>}
-      {offline && <AppText tone="muted">Offline · Showing expenses saved on this phone.</AppText>}
+      {!canWrite && <AppText tone="muted">{t('expenses.readOnly')}</AppText>}
+      {offline && <AppText tone="muted">{t('expenses.offline')}</AppText>}
       {pending > 0 && (
         <AppText accessibilityLiveRegion="polite" tone="muted">
-          {`${pending} ${pending === 1 ? 'expense' : 'expenses'} saved on this phone. Totals update after sync.`}
+          {t('expenses.pending', { count: pending })}
         </AppText>
       )}
       {queued.map(({ id, payload }) => (
         <AppText key={id} variant="bodySm" tabular>
-          {`${payload.supplier} · ${formatAUD(payload.amountCents)} · Waiting to sync`}
+          {`${payload.supplier} · ${formatAUD(payload.amountCents)} · ${t('jobs.sync')}`}
         </AppText>
       ))}
-      {complete && expenses.length > 0 ? (
-        <MoneyTotal
-          label={`${format(now, 'MMMM')} so far`}
-          amount={formatAUD(monthTotal)}
-          detail={monthGst > 0 ? `${formatAUD(monthGst)} GST you can claim` : undefined}
+      {complete && expenses.length > 0 && (monthGst > 0 ? (
+        <MoneyPair
+          plain
+          first={{ label: month, amount: formatAUD(monthTotal) }}
+          second={{ label: t('expenses.claimable'), amount: formatAUD(monthGst) }}
         />
-      ) : null}
+      ) : (
+        <MoneyTotal label={month} amount={formatAUD(monthTotal)} />
+      ))}
 
       {canSeeTax ? (
-        <Card
-          tone="surface"
-          padding="sm"
-          style={styles.taxRow}
+        <Pressable
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.taxRow, pressed && styles.pressed]}
           onPress={() => navigation.navigate('TaxReport')}
-          accessibilityLabel={`Tax report, ${taxSubtitleText}`}
-          accessibilityHint="Opens the BAS estimate"
+          accessibilityLabel={`${t('expenses.tax')}, ${taxSubtitleText}`}
+          accessibilityHint={t('expenses.taxHint')}
         >
-          <View style={styles.iconBadge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Icon name="chart" size={20} color={colors.ctaTintText} />
-          </View>
           <View style={styles.taxText}>
-            <AppText variant="bodySm" weight="600">
-              Tax report
-            </AppText>
-            <AppText variant="caption" tone="muted">
-              {taxSubtitleText}
-            </AppText>
+            <AppText variant="bodyStrong">{t('expenses.tax')}</AppText>
+            <AppText variant="label" tone="muted">{taxSubtitleText}</AppText>
           </View>
           <Icon name="chevronRight" size={20} color={colors.textSubtle} />
-        </Card>
+        </Pressable>
       ) : null}
-      {showRows ? <SectionLabel label={countLabel} /> : null}
+      {showRows && !complete ? <SectionLabel label={t('expenses.recent')} /> : null}
     </View>
   ) : null
 
-  const empty = state === 'loading' ? (
-    <SkeletonList rows={4} accessibilityLabel="Loading expenses" />
+  const empty = state === 'loading' || (state === 'cached' && !offline) ? (
+    <SkeletonList rows={4} accessibilityLabel={t('read.loading', { label: t('expenses.list') })} />
   ) : state === 'error' ? (
     <EmptyState
-      title="Couldn’t load expenses"
-      message="Check your connection and try again."
-      actionLabel="Try again"
+      title={t('read.failed', { label: t('expenses.list') })}
+      message={t('read.retryMessage')}
+      actionLabel={t('read.retry')}
       onActionPress={() => load(false)}
     />
   ) : !offline && !nextCursor && canWrite && !pending ? (
     <EmptyState
-      title="No expenses yet"
-      message="Add receipts as you go. They count towards GST on expenses in your tax report."
-      actionLabel="Add expense"
-      onActionPress={() => navigation.navigate('AddExpense')}
+      title={t('expenses.empty')}
+      message={t('expenses.emptyHelp')}
     />
   ) : null
 
   return (
     <Screen
+      key={fontScale}
       padded={false}
       header={header}
       footer={!canWrite ? (
         role === 'owner' ? <ScreenFooter divider>
-          <Button label="View Solo plan" onPress={() => navigation.navigate('BillingPlan')} style={styles.action} />
+          <Button label={t('expenses.plan')} onPress={() => navigation.navigate('BillingPlan')} style={styles.action} />
         </ScreenFooter> : <HomeIndicatorSpace />
       ) : (
         <ScreenFooter divider>
           <Button
-            label="Add expense"
+            label={t('expenses.add')}
             size="sm"
             wrapLabel
             style={styles.action}
@@ -447,14 +481,15 @@ export function ExpensesScreen({ navigation }: Props) {
       )}
     >
       <FlatList
-        data={state === 'ready' ? rows : []}
+        accessibilityLabel={complete ? t('expenses.count', { count: expenses.length }) : undefined}
+        data={ready ? rows : []}
         keyExtractor={item => item.id}
         renderItem={renderRow}
         windowSize={7}
         initialNumToRender={14}
         // Preserve the reading position when the last page inserts the monthly total.
         // At the top, anchoring the loading placeholder would scroll past that total.
-        maintainVisibleContentPosition={scrollHeader.scrolled && state === 'ready' ? KEEP_VISIBLE_ROW : undefined}
+        maintainVisibleContentPosition={scrollHeader.scrolled && ready ? KEEP_VISIBLE_ROW : undefined}
         contentContainerStyle={[styles.content, width < 360 && styles.narrow]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -467,17 +502,17 @@ export function ExpensesScreen({ navigation }: Props) {
           <View style={styles.section}>
             {nextCursor ? (
               <Button
-                label="Load more"
+                label={t('expenses.more')}
                 variant="secondary"
                 size="md"
                 loading={loadingMore}
-                accessibilityLabel="Load more expenses"
+                accessibilityLabel={t('expenses.loadMore')}
                 onPress={loadMore}
                 style={styles.more}
               />
             ) : null}
             <AppText variant="caption" tone="muted" style={styles.note}>
-              GST on expenses is worked out by TradieKite from what you enter. Guide only, not tax advice.
+              {t('expenses.note')}
             </AppText>
           </View>
         ) : null}
@@ -489,42 +524,38 @@ export function ExpensesScreen({ navigation }: Props) {
 const useStyles = makeStyles((t) => ({
   narrow: { paddingHorizontal: t.space.m },
   content: { paddingHorizontal: t.size.screenPadding, paddingVertical: t.space.ml },
-  header: { gap: t.space.m, paddingBottom: t.space.s },
+  header: { gap: t.space.s, paddingBottom: t.space.s },
   emptyGap: { paddingBottom: t.space.m },
   section: { gap: t.space.s, paddingTop: t.space.s },
+  pressed: { backgroundColor: t.colors.fill },
   taxRow: {
-    borderRadius: t.radius.card,
+    borderBottomWidth: 1,
+    borderColor: t.colors.hairline,
     minHeight: t.size.row,
-    paddingHorizontal: t.space.m,
     paddingVertical: t.space.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: t.space.sm,
   },
-  iconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: t.colors.ctaTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   action: { minHeight: 48 },
-  deleteButton: { width: 48, height: 48 },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingVertical: t.space.s },
-  divider: { borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
+  icon: { width: 48, height: 48, borderRadius: t.radius.control, alignItems: 'center', justifyContent: 'center' },
+  focus: { borderWidth: 2, borderColor: t.colors.accentText },
+  entry: { paddingVertical: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
+  horizontal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  grow: { flex: 1 },
   details: {
-    flex: 1,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flexWrap: 'wrap',
     columnGap: t.space.s,
     rowGap: t.space.xs,
   },
-  info: { flexGrow: 1, flexBasis: 108 },
+  info: { flexGrow: 1, flexBasis: 112, gap: t.space.xs },
+  stackedDetails: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
+  stackedAmount: { marginLeft: 0, alignItems: 'flex-start' },
   taxText: { flex: 1, minWidth: 0, gap: 1 },
-  amountCol: { marginLeft: 'auto', maxWidth: '100%', alignItems: 'flex-end', gap: 1 },
+  amountCol: { marginLeft: 'auto', maxWidth: '100%', alignItems: 'flex-end', gap: t.space.xs },
   more: { marginTop: t.space.xs },
   note: { marginTop: t.space.xs },
 }))

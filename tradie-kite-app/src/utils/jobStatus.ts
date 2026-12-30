@@ -9,6 +9,10 @@ export type JobStatusDisplay = {
   emphasis: 'strong' | 'quiet'
 }
 
+export function needsResponse(job: { source?: string | null; enquiryId?: string | null; status: string }) {
+  return job.status === 'DRAFT' && job.source === 'CUSTOMER_BOOKING' && !!job.enquiryId
+}
+
 export function needsAppointment(job?: {
   source?: string | null
   enquiryId?: string | null
@@ -30,6 +34,8 @@ export function needsAppointment(job?: {
  */
 export function jobStatusDisplay(status: string | null | undefined, t: TFunction = i18n.t): JobStatusDisplay {
   switch ((status ?? '').toUpperCase()) {
+    case 'CUSTOMER_REQUEST':
+      return { label: t('shortcuts.request'), tone: 'warning', emphasis: 'quiet' }
     case 'UNSCHEDULED':
       return { label: t('jobStatus.accepted'), tone: 'warning', emphasis: 'quiet' }
     case 'UPCOMING':

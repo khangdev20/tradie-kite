@@ -9,6 +9,7 @@ import { QuoteScreen } from './QuoteScreen'
 import { SnapDocketScreen } from './SnapDocketScreen'
 import type { InvoicesStackParamList } from '../../app/navigation/types'
 import { InvoiceDetailScreen } from './InvoiceDetailScreen'
+import { JobDetailScreen } from '../jobs/JobDetailScreen'
 
 const Stack = createNativeStackNavigator<InvoicesStackParamList>()
 
@@ -17,18 +18,20 @@ export function InvoicesNavigator() {
   return (
     <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen name="InvoiceList" component={InvoiceListScreen} />
-      <Stack.Screen name="InvoiceDetail" component={InvoiceDetailScreen} />
-      <Stack.Screen name="InvoiceBuilder" component={InvoiceScreen} />
+      <Stack.Screen name="InvoiceDetail" getComponent={() => InvoiceDetailScreen} />
+      <Stack.Screen name="JobDetail" getComponent={() => JobDetailScreen} getId={({ params }) => params.jobId} />
+      <Stack.Screen name="Invoice" getComponent={() => InvoiceScreen} />
+      <Stack.Screen name="InvoiceBuilder" getComponent={() => InvoiceScreen} />
       {__DEV__ && (
         <Stack.Group>
           <Stack.Screen name="AIInvoice" getComponent={() => require('./debug/AIInvoiceScreen').AIInvoiceScreen} />
           <Stack.Screen name="AIInvoiceSample" getComponent={() => require('./debug/InvoiceSampleScreen').InvoiceSampleScreen} />
         </Stack.Group>
       )}
-      <Stack.Screen name="Signature" component={SignatureScreen} />
-      <Stack.Screen name="Payment" component={PaymentScreen} />
-      <Stack.Screen name="Quote" component={QuoteScreen} />
-      <Stack.Screen name="SnapDocket" component={SnapDocketScreen} />
+      <Stack.Screen name="Signature" getComponent={() => SignatureScreen} />
+      <Stack.Screen name="Payment" getComponent={() => PaymentScreen} />
+      <Stack.Screen name="Quote" getComponent={() => QuoteScreen} />
+      <Stack.Screen name="SnapDocket" getComponent={() => SnapDocketScreen} />
     </Stack.Navigator>
   )
 }

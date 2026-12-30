@@ -10,6 +10,7 @@ import {
   Button,
   EmptyState,
   ListRow,
+  Icon,
   NavHeader,
   Screen,
   ScreenFooter,
@@ -17,14 +18,13 @@ import {
   SkeletonCard,
   SkeletonList,
   Banner,
-  useTheme,
+  StatusText,
   TextField,
   makeStyles,
   useScrollHeader,
   type TextFieldProps,
 } from '@tradiemate/ui-native'
 import { useJobFormScroll } from '../../components/jobs/JobForm'
-import { JobStatusPill } from '../../components/jobs/JobStatusPill'
 import { invoiceDateLine } from '../invoices/invoiceDateLine'
 import { InvoiceShortcuts } from '../invoices/InvoiceShortcuts'
 import api from '../../services/apiService'
@@ -224,9 +224,7 @@ export function CustomerDetailScreen(props: Props) {
 }
 
 function CustomerContent({ navigation, route, profileId }: Props & { profileId?: string }) {
-  const { scheme } = useTheme()
   const { width, fontScale } = useWindowDimensions()
-  const tone = scheme === 'dark' ? 'default' : 'onInverse'
   const submitting = useRef(false)
   const scrollForm = useJobFormScroll()
   const submitForm = useRef<() => void>(null)
@@ -297,6 +295,18 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
   const mapsUrl = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(fullAddress)
   const customerInvoices = customer?.invoices ?? []
   const outstandingCents = customer?.outstandingCents
+  const stats = customer ? [
+    { label: 'Jobs', value: String(customer.jobs.length) },
+    { label: 'Total paid', value: customer.totalSpentCents == null ? '—' : formatAUD(customer.totalSpentCents) },
+    { label: 'Outstanding', value: outstandingCents == null ? '—' : formatAUD(outstandingCents) },
+  ] : []
+  const stackStats = width / fontScale < 360 || stats.some(item => item.value.length > 10)
+  const currentJobs: CustomerDetails['jobs'] = []
+  const otherJobs: CustomerDetails['jobs'] = []
+  for (const job of customer?.jobs ?? []) {
+    if (['IN_PROGRESS', 'ARRIVED', 'COMMUTING'].includes(job.status)) currentJobs.push(job)
+    else otherJobs.push(job)
+  }
 
   const startNewJobForCustomer = () => {
     if (!customer) return
@@ -359,19 +369,6 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
                 />
               </View>
             </ScreenFooter>
-          ) : customer ? (
-            <ScreenFooter divider>
-              <View style={width < 360 ? styles.wideAction : undefined}>
-                <Button
-                  label="New job for customer"
-                  icon="plus"
-                  size="md"
-                  wrapLabel
-                  accessibilityLabel={`Create new job for ${customer.name}`}
-                  onPress={startNewJobForCustomer}
-                />
-              </View>
-            </ScreenFooter>
           ) : <HomeIndicatorSpace />
         }
       >
@@ -405,17 +402,19 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
             )}
             <View style={styles.hero}>
               <View style={styles.person}>
-                <Avatar name={customer.name} size={52} />
+                <Avatar name={customer.name} size={64} />
                 <View style={styles.heroText}>
-                  <AppText variant="heading" tone={tone} accessibilityRole="header">
+                  <AppText variant="heading" accessibilityRole="header">
                     {customer.name}
                   </AppText>
-                  <AppText variant="body" tone={tone}>
+                  <AppText variant="bodySm" tone="muted">
                     {customer.phone}
                   </AppText>
+                  {customer.email ? <AppText variant="label" tone="muted">{customer.email}</AppText> : null}
                 </View>
               </View>
               <InvoiceShortcuts
+                compact
                 actions={[
                   {
                     label: 'Call',
@@ -431,53 +430,89 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
                     disabled: !customer.phone,
                     onPress: () => contact('sms:' + customer.phone),
                   },
-                  ...(fullAddress
-                    ? [
-                        {
-                          label: 'Maps',
-                          icon: 'navigate' as const,
-                          accessibilityLabel: `Navigate to ${customer.name}`,
-                          onPress: () => contact(mapsUrl),
-                        },
-                      ]
-                    : []),
+                  {
+                    label: 'Email',
+                    icon: 'mail',
+                    accessibilityLabel: `Email ${customer.name}`,
+                    disabled: !customer.email,
+                    onPress: () => contact('mailto:' + customer.email),
+                  },
                 ]}
               />
             </View>
-            <View style={styles.sectionCard}>
-              <ListRow
-                title="Email"
-                subtitle={customer.email || 'No email'}
-                chevron={!!customer.email}
-                onPress={customer.email ? () => contact('mailto:' + customer.email) : undefined}
-              />
-              <ListRow
-                title="Address"
-                subtitle={fullAddress || 'No address'}
-                chevron={!!fullAddress}
-                divider={!!customer.notes}
-                onPress={fullAddress ? () => contact(mapsUrl) : undefined}
-              />
-              {customer.notes ? <ListRow title="Notes" subtitle={customer.notes} divider={false} /> : null}
-            </View>
-
-            <View style={styles.stats}>
-              {[
-                {
-                  label: 'Total paid',
-                  value: customer.totalSpentCents == null ? '—' : formatAUD(customer.totalSpentCents),
-                },
-                { label: 'Outstanding', value: outstandingCents == null ? '—' : formatAUD(outstandingCents) },
-                { label: 'Jobs', value: String(customer.jobs.length) },
-              ].map(({ label, value }) => (
-                <View key={label} accessible style={styles.stat}>
-                  <AppText variant="caption" tone="muted">
-                    {label}
-                  </AppText>
-                  <AppText variant="navTitle">{value}</AppText>
+            <View style={[styles.stats, stackStats && styles.stack]}>
+              {stats.map(({ label, value }, index) => (
+                <View key={label} accessible style={stackStats ? styles.line : [styles.stat, index > 0 && styles.split]}>
+                  <AppText variant="label" tone="muted">{label}</AppText>
+                  <AppText variant="navTitle" tabular>{value}</AppText>
                 </View>
               ))}
             </View>
+
+            {!!fullAddress && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Navigate to ${customer.name}`}
+                accessibilityHint={fullAddress}
+                onPress={() => contact(mapsUrl)}
+                style={({ pressed }) => [styles.address, pressed && styles.pressed]}
+              >
+                <Icon name="navigate" size={18} />
+                <AppText style={styles.jobInfo} variant="bodySm">{fullAddress}</AppText>
+                <Icon name="chevronRight" size={16} />
+              </Pressable>
+            )}
+            {customer.notes ? <ListRow title="Notes" subtitle={customer.notes} divider={false} /> : null}
+            {[currentJobs, otherJobs].map((jobs, section) => {
+              const current = section === 0
+              if (!jobs.length && (current || currentJobs.length)) return null
+              return (
+                <View key={section} style={styles.section}>
+                  <View style={styles.line}>
+                    <AppText variant="headline" accessibilityRole="header">
+                      {current ? (jobs.length === 1 ? 'Current job' : 'Current jobs') : 'Job history'}
+                    </AppText>
+                    {(current || !currentJobs.length) && (
+                      <Button
+                        label="New job for customer"
+                        icon="plus"
+                        size="sm"
+                        variant="text"
+                        style={styles.addJob}
+                        wrapLabel
+                        accessibilityLabel={`Create new job for ${customer.name}`}
+                        onPress={startNewJobForCustomer}
+                      />
+                    )}
+                  </View>
+                  {jobs.length ? jobs.map(job => {
+                    const date = formatAEST(new Date(job.completedAt ?? job.scheduledAt ?? job.createdAt), 'd MMM yyyy')
+                    const status = jobStatusDisplay(job.status)
+                    return (
+                      <HistoryRow
+                        key={job.id}
+                        label={[job.title, date, status.label].join(', ')}
+                        onPress={() => navigation.navigate('JobDetail', { jobId: job.id })}
+                      >
+                        <View style={stackStats ? styles.stack : styles.line}>
+                          <View style={!stackStats && styles.jobInfo}>
+                            <AppText variant="bodyStrong">{job.title}</AppText>
+                            <AppText variant="label" tone="muted">{date}</AppText>
+                          </View>
+                          <StatusText {...status} size="sm" />
+                        </View>
+                      </HistoryRow>
+                    )
+                  }) : (
+                    <EmptyState
+                      icon="briefcase"
+                      title="No jobs yet"
+                      message="Book a job for this customer to start tracking work and invoices."
+                    />
+                  )}
+                </View>
+              )
+            })}
 
             {/* Invoices History */}
             {customerInvoices.length > 0 ? (
@@ -515,7 +550,7 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
                       >
                         <View style={stacked ? styles.stack : styles.line}>
                           <AppText variant="navTitle" style={styles.reference}>{inv.invoiceNumber}</AppText>
-                          <AppText variant="subtitle" tabular>{amount}</AppText>
+                          <AppText variant="bodyStrong" tabular>{amount}</AppText>
                         </View>
                         <View style={stacked ? styles.stack : styles.line}>
                           <AppText variant="label" tone={paidWithDate ? 'accent' : 'muted'}>{date}</AppText>
@@ -532,49 +567,6 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
               </View>
             ) : null}
 
-            {/* Job History */}
-            <View style={styles.section}>
-              <SectionLabel
-                label="Job history"
-                meta={
-                  customer.jobs.length > 0
-                    ? `${customer.jobs.length} ${customer.jobs.length === 1 ? 'job' : 'jobs'}`
-                    : undefined
-                }
-              />
-              {customer.jobs.length > 0 ? (
-                <View>
-                  {customer.jobs.map((job) => {
-                    const date = formatAEST(new Date(job.completedAt ?? job.scheduledAt ?? job.createdAt), 'd MMM yyyy')
-                    return (
-                      <HistoryRow
-                        key={job.id}
-                        label={[job.title, date, jobStatusDisplay(job.status).label].join(', ')}
-                        onPress={() =>
-                          (navigation as any).navigate('Jobs', {
-                            screen: 'JobDetail',
-                            initial: false,
-                            params: { jobId: job.id },
-                          })
-                        }
-                      >
-                        <AppText variant="bodyStrong">{job.title}</AppText>
-                        <View style={styles.line}>
-                          <AppText variant="label" tone="muted">{date}</AppText>
-                          <JobStatusPill status={job.status} compact />
-                        </View>
-                      </HistoryRow>
-                    )
-                  })}
-                </View>
-              ) : (
-                <EmptyState
-                  icon="briefcase"
-                  title="No jobs yet"
-                  message="Book a job for this customer to start tracking work and invoices."
-                />
-              )}
-            </View>
           </>
         ) : detail.isError ? (
           <EmptyState
@@ -600,29 +592,20 @@ const useStyles = makeStyles((t) => ({
   content: { gap: t.space.m, paddingVertical: t.space.m, paddingBottom: t.space.xl },
   wideAction: { marginHorizontal: -t.space.s },
   narrow: { paddingHorizontal: t.space.m },
-  hero: { padding: t.space.m, borderRadius: t.radius.card, gap: t.space.m, backgroundColor: t.colors.surface },
-  person: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.space.sm,
-    backgroundColor: t.scheme === 'dark' ? t.colors.surface : t.colors.inverse,
-    padding: t.space.m,
-    marginHorizontal: -t.space.m,
-    marginTop: -t.space.m,
-    borderTopLeftRadius: t.radius.card,
-    borderTopRightRadius: t.radius.card,
+  hero: { gap: t.space.m },
+  person: { flexDirection: 'row', alignItems: 'center', gap: t.space.m },
+  heroText: { flex: 1, gap: t.space.xs },
+  stats: {
+    flexDirection: 'row', paddingVertical: t.space.m, gap: t.space.sm,
+    borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.colors.hairline,
   },
-  heroText: { flex: 1, gap: 2 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm },
-  stat: { flexGrow: 1, gap: t.space.xs },
+  stat: { gap: t.space.xs },
+  split: { flex: 1, paddingLeft: t.space.sm, borderLeftWidth: 1, borderColor: t.colors.hairline },
   section: { gap: t.space.xs },
-  sectionCard: {
-    paddingHorizontal: t.space.m,
-    paddingVertical: t.space.xs,
-    backgroundColor: t.colors.surface,
-    borderRadius: t.radius.card,
-  },
-  formGroup: { gap: t.space.sm, backgroundColor: t.colors.surface, borderRadius: t.radius.card, padding: t.space.m },
+  addJob: { minHeight: 48 },
+  address: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: t.space.s },
+  jobInfo: { flex: 1, gap: t.space.xs },
+  formGroup: { gap: t.space.sm },
   historyRow: {
     minHeight: 48,
     paddingVertical: t.space.sm,
@@ -637,7 +620,7 @@ const useStyles = makeStyles((t) => ({
     flexWrap: 'wrap',
     gap: t.space.xs,
   },
-  stack: { gap: t.space.xs },
+  stack: { flexDirection: 'column', gap: t.space.xs },
   reference: { flexShrink: 1 },
   focus: { outlineWidth: 2, outlineColor: t.colors.accentText },
   pressed: { opacity: 0.72 },

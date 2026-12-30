@@ -4,6 +4,8 @@ import ReactTestRenderer, { act } from 'react-test-renderer'
 import { SearchField, SkeletonCard, ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
 import { JobListScreen } from '../../src/screens/jobs/JobListScreen'
+import { ScheduleCard } from '../../src/components/jobs/ScheduleCard'
+import { StopNumber } from '../../src/components/jobs/StopNumber'
 
 type Renderer = ReactTestRenderer.ReactTestRenderer
 
@@ -79,6 +81,54 @@ afterEach(async () => {
 })
 
 describe('ADR-0100: Jobs agenda', () => {
+  it('summarises confirmed visits once per day and links only consecutive visible stops', async () => {
+    const jobs = ['Tap 1', 'Tap 2', 'Tap 3', 'Tap 4', 'Tap 5', 'Tap 6'].map((title, i) => ({
+      id: String(i), title, status: i < 2 ? 'COMPLETED' : 'UPCOMING',
+      scheduledAt: new Date(2025, 0, i === 5 ? 16 : 15, 8 + i).toISOString(),
+      customerName: i === 3 ? 'Sam' : 'Alex',
+    }))
+    mockApi.get.mockResolvedValue({ success: true, data: { jobs } })
+    const r = await render(<JobListScreen navigation={navigation} />)
+    const links = () => r.root.findAllByType(ScheduleCard).map(({ props }) =>
+      [props.stop, props.connectedAbove, props.connectedBelow],
+    )
+    expect(links()).toEqual([
+      [3, false, true], [4, true, true], [5, true, false], [1, false, false],
+    ])
+    expect(r.root.findAllByType(StopNumber).every(n => n.props.muted)).toBe(true)
+    expect(texts(r).filter(text => text === 'Confirmed')).toHaveLength(2)
+    expect(r.root.findAllByProps({ accessibilityLabel: 'Wed 15 Jan, 3 jobs, Confirmed' }).length).toBeGreaterThan(0)
+    for (const card of r.root.findAllByType(ScheduleCard)) {
+      expect(card.findAll(n => n.props.accessibilityRole === 'button' &&
+        n.props.accessibilityLabel?.endsWith(', Confirmed')).length).toBeGreaterThan(0)
+    }
+
+    await act(async () => pressableByLabel(r, 'Search jobs').props.onPress())
+    await act(async () => r.root.findByType(SearchField).props.onChangeText('Alex'))
+    expect(links()).toEqual([[3, false, false], [5, false, false], [1, false, false]])
+  })
+
+  it('keeps the date and original stop number when filtering a multi-job day to one job', async () => {
+    const date = new Date(2035, 0, 15, 8, 0)
+    const jobs = ['First visit', 'Tap service', 'Hot water service'].map((title, index) => ({
+      id: String(index), title, status: 'UPCOMING',
+      scheduledAt: new Date(date.getTime() + index * 3600000).toISOString(),
+    }))
+    mockApi.get.mockResolvedValue({ success: true, data: { jobs } })
+    const r = await render(<JobListScreen navigation={navigation} />)
+    expect(texts(r)).toContain('3 jobs')
+    expect(texts(r)).toContain('Mon 15 Jan')
+    await act(async () => pressableByLabel(r, 'Search jobs').props.onPress())
+    await act(async () => r.root.findByType(SearchField).props.onChangeText('Tap service'))
+    expect(texts(r)).toContain('Mon 15 Jan')
+    expect(texts(r)).not.toContain('1 job')
+    expect(texts(r)).toContain('1 job found')
+    expect(r.root.findAll(node =>
+      node.props.accessibilityRole === 'button' &&
+      node.props.accessibilityLabel?.includes('Stop 2, Tap service, 15 Jan 2035'),
+    ).length).toBeGreaterThan(0)
+  })
+
   it('keeps unscheduled work accessible and opens its detail', async () => {
     const job = { id: 'j-unscheduled', title: 'Inspect pump', status: 'UPCOMING', scheduledAt: null }
     mockApi.get.mockResolvedValue({ success: true, data: { jobs: [job] } })
@@ -136,6 +186,10 @@ describe('ADR-0100: Jobs agenda', () => {
       expect(hasText(r, 'Brisbane City · Tom Reilly')).toBe(true)
       expect(hasText(r, '45 min')).toBe(true)
       expect(hasText(r, 'On the way')).toBe(true)
+      expect(hasText(r, 'Confirmed')).toBe(true)
+      const markers = r.root.findAllByType(StopNumber)
+      expect(markers.some(marker => marker.props.current)).toBe(true)
+      expect(markers.every(marker => !marker.props.muted)).toBe(true)
 
       // Quick actions appear on the active job and invoke maps / tel links
       const directionsBtn = pressableByLabel(r, 'Directions to Brisbane City')

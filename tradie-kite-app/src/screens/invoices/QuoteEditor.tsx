@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, View } from 'react-native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import {
-  AppText, Button, EmptyState, NavHeader, Screen, ScreenFooter, SegmentedControl, SelectableRow,
+  AppText, Avatar, Button, EmptyState, NavHeader, Screen, ScreenFooter, SegmentedControl, SelectableRow,
   TextField, makeStyles,
 } from '@tradiemate/ui-native'
 import type { InvoicesStackParamList } from '../../app/navigation/types'
 import { ReadStatus } from '../../components/shared/ReadStatus'
 import { useScreenRead } from '../../hooks/useScreenRead'
+import { useDiscardChanges } from '../../hooks/useDiscardChanges'
+import { snapshotOwner } from '../../offline/snapshots'
 import { useAppTranslation } from '../../i18n'
 import { calculateGST, formatAUD, lineAmountCents, parseAmountToCents, parseQuantity } from '../../utils/gst'
 import {
@@ -27,7 +29,9 @@ function parseLine(item: FormItem): QuoteLine | null {
   return { description, quantity, unitPriceCents, kind: item.kind }
 }
 
-function ChooseCustomer({ navigation, choose }: { navigation: Navigation; choose: (c: Customer) => void }) {
+function ChooseCustomer({ navigation, choose, onBack, selectedId }: {
+  navigation: Navigation; choose: (c: Customer) => void; onBack: () => void; selectedId?: string
+}) {
   const { t } = useAppTranslation()
   const styles = useStyles()
   const [search, setSearch] = useState('')
@@ -35,7 +39,7 @@ function ChooseCustomer({ navigation, choose }: { navigation: Navigation; choose
   const query = search.trim().toLowerCase()
   const filtered = customers.data?.filter(c => [c.name, c.phone, c.suburb].some(s => s?.toLowerCase().includes(query)))
   return (
-    <Screen header={<NavHeader title={t('quotes.customer')} onLeadingPress={navigation.goBack} />}>
+    <Screen header={<NavHeader title={t('quotes.customer')} onLeadingPress={onBack} />}>
       <TextField
         value={search}
         onChangeText={setSearch}
@@ -57,7 +61,7 @@ function ChooseCustomer({ navigation, choose }: { navigation: Navigation; choose
             title={item.name}
             subtitle={[item.suburb, item.phone].filter(Boolean).join(' · ')}
             accessibilityRole="radio"
-            selected={false}
+            selected={selectedId === item.id}
             onToggle={() => { Keyboard.dismiss(); choose(item) }}
           />
         )}
@@ -67,7 +71,7 @@ function ChooseCustomer({ navigation, choose }: { navigation: Navigation; choose
 }
 
 function JobChoice({ navigation, customerId, jobId, select }: {
-  navigation: Navigation; customerId: string; jobId: string | null; select: (id: string | null) => void
+  navigation: Navigation; customerId: string; jobId: string | null | undefined; select: (id: string | null) => void
 }) {
   const { t } = useAppTranslation()
   const jobs = useScreenRead(navigation, useCallback(() => readUpcomingJobs(customerId), [customerId]))
@@ -80,7 +84,7 @@ function JobChoice({ navigation, customerId, jobId, select }: {
       ) : null}
       <SelectableRow
         accessibilityRole="radio" avatar={false} title={t('quotes.newJob')}
-        selected={!jobId} onToggle={() => select(null)}
+        selected={jobId === null} onToggle={() => select(null)}
       />
       {jobs.data?.map(job => (
         <SelectableRow
@@ -100,7 +104,11 @@ export function QuoteEditor({ navigation, quote, gstRegistered }: {
   const [customer, setCustomer] = useState<Customer | undefined>(
     quote ? { id: quote.customerId, name: quote.customerName } : undefined,
   )
-  const [jobId, setJobId] = useState(quote?.jobId ?? null)
+  // null explicitly creates a job. A changed customer must not inherit that choice from a linked job.
+  const [jobId, setJobId] = useState<string | null | undefined>(quote?.jobId ?? null)
+  const [choosing, setChoosing] = useState(false)
+  const [owner] = useState(snapshotOwner)
+  const [savedId, setSavedId] = useState<string>()
   const [items, setItems] = useState<FormItem[]>(() => quote?.items.map((line, key) => ({
     key, description: line.description, kind: line.kind, quantity: String(Number(line.quantity)),
     price: (line.unitPriceCents / 100).toFixed(2),
@@ -111,12 +119,43 @@ export function QuoteEditor({ navigation, quote, gstRegistered }: {
   const mounted = useRef(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const draftContents = JSON.stringify([customer?.id, jobId, items])
+  const initial = useRef(draftContents)
+  const closePicker = () => setChoosing(false)
+  useDiscardChanges(navigation, 'quote', !savedId && initial.current !== draftContents, saving,
+    choosing ? closePicker : undefined)
+  // Saving may finish while a notification has taken the user to another tab.
+  // Release the removal guard first and finish this transition once on focus.
+  const returned = useRef(false)
+  useEffect(() => {
+    if (!savedId) return
+    const finish = () => {
+      if (returned.current || owner !== snapshotOwner() || !navigation.isFocused()) return
+      returned.current = true
+      if (quote) navigation.goBack()
+      else navigation.replace('Quote', { quoteId: savedId })
+    }
+    if (navigation.isFocused()) finish()
+    else return navigation.addListener('focus', finish)
+  }, [savedId, owner, navigation, quote])
   useEffect(() => {
     mounted.current = true
     return () => { mounted.current = false }
   }, [])
 
-  if (!customer) return <ChooseCustomer navigation={navigation} choose={setCustomer} />
+  if (!customer || choosing) return (
+    <ChooseCustomer navigation={navigation} selectedId={customer?.id} onBack={choosing ? closePicker : navigation.goBack}
+      choose={nextCustomer => {
+        if (owner !== snapshotOwner()) return
+        if (customer?.id !== nextCustomer.id) {
+          setCustomer(nextCustomer)
+          if (jobId !== null) setJobId(undefined)
+          setError(jobId === null ? '' : t('quotes.selectJob'))
+        }
+        closePicker()
+      }}
+    />
+  )
 
   const lines = items.map(parseLine).filter((line): line is QuoteLine => line !== null)
   const subtotal = lines.reduce((sum, line) => sum + lineAmountCents(line.quantity, line.unitPriceCents), 0)
@@ -129,7 +168,8 @@ export function QuoteEditor({ navigation, quote, gstRegistered }: {
   }
 
   async function save() {
-    if (!customer || submitting.current) return
+    if (!customer || submitting.current || savedId || owner !== snapshotOwner()) return
+    if (jobId === undefined) return setError(t('quotes.selectJob'))
     if (!valid) return setError(t('quotes.invalid'))
     Keyboard.dismiss()
     submitting.current = true
@@ -142,10 +182,7 @@ export function QuoteEditor({ navigation, quote, gstRegistered }: {
     }
     try {
       const id = await saveDraft(draft, lastRequest.current.key, quote)
-      if (mounted.current && navigation.isFocused()) {
-        if (quote) navigation.goBack()
-        else navigation.replace('Quote', { quoteId: id })
-      }
+      if (mounted.current && owner === snapshotOwner()) setSavedId(id)
     } catch (e) {
       const code = (e as { code?: string }).code
       if (mounted.current) setError(t(code === 'QUOTE_CHANGED' ? 'quotes.changed' :
@@ -166,21 +203,25 @@ export function QuoteEditor({ navigation, quote, gstRegistered }: {
             {error ? <AppText variant="label" tone="danger" accessibilityRole="alert">{error}</AppText> : null}
             <View style={styles.row}>
               <AppText variant="label" tone="muted">{t('quotes.gst')} {formatAUD(gst)}</AppText>
-              <AppText variant="bodyStrong">{t('quotes.total')} {formatAUD(total)}</AppText>
+              <AppText variant="navTitle" tabular>{t('quotes.total')} {formatAUD(total)}</AppText>
             </View>
-            <Button label={t('quotes.save')} loading={saving} onPress={save} />
+            <Button label={t('quotes.save')} disabled={!!savedId} loading={saving} onPress={save} />
           </ScreenFooter>
         }
       >
-        <View style={styles.form} pointerEvents={saving ? 'none' : 'auto'}>
+        <View style={styles.form} pointerEvents={saving || savedId ? 'none' : 'auto'}
+          accessibilityElementsHidden={saving || !!savedId}
+          importantForAccessibility={saving || savedId ? 'no-hide-descendants' : 'auto'}>
           <View style={styles.row}>
-            <AppText style={styles.flex} variant="navTitle">{customer.name}</AppText>
+            <Avatar name={customer.name} size={44} tone="soft" />
+            <AppText style={styles.name} variant="navTitle">{customer.name}</AppText>
             <Button
               label={t('quotes.switch')} variant="text" size="sm"
-              onPress={() => { setCustomer(undefined); setJobId(null) }}
+              onPress={() => { Keyboard.dismiss(); setChoosing(true) }}
             />
           </View>
-          <JobChoice navigation={navigation} customerId={customer.id} jobId={jobId} select={setJobId} />
+          <JobChoice navigation={navigation} customerId={customer.id} jobId={jobId}
+            select={id => { setJobId(id); setError('') }} />
           {items.map(({ key, description, quantity, price, kind }, i) => (
             <View key={key} style={styles.line}>
               <View style={styles.row}>
@@ -235,9 +276,10 @@ export function QuoteEditor({ navigation, quote, gstRegistered }: {
 
 const useStyles = makeStyles(t => ({
   flex: { flex: 1 },
-  form: { paddingVertical: t.space.m, gap: t.space.l },
+  form: { paddingVertical: t.space.m, gap: t.space.m },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: t.space.sm },
-  line: { gap: t.space.sm },
+  name: { flexGrow: 1, flexBasis: 105 },
+  line: { gap: t.space.sm, borderTopWidth: 1, borderTopColor: t.colors.hairline, paddingTop: t.space.sm },
   field: { flexBasis: 120, flexGrow: 1 },
   search: { marginVertical: t.space.sm },
 }))

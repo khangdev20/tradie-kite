@@ -1,5 +1,6 @@
 import { ActivityFilters } from '../../src/components/shared/ActivityFilters'
 import React from 'react'
+import { Alert } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { I18nextProvider } from 'react-i18next'
 import { OtpInput, SegmentedControl, ScreenFooter, ThemeProvider } from '@tradiemate/ui-native'
@@ -215,7 +216,7 @@ describe('ADR-0051 Slice 6', () => {
     const r = await render(<InvoiceListScreen navigation={navigation} />)
     expect(hasText(r, 'To collect')).toBe(true)
     const seg = r.root.findByType(ActivityFilters)
-    expect(seg.props.fields[0].options.map((o: any) => o.label)).toEqual(['Unpaid', 'Paid', 'Drafts'])
+    expect(seg.props.fields[0].options.map((o: any) => o.label)).toEqual(['Unpaid', 'Paid', 'Drafts', 'Voided'])
     expect(hasText(r, 'INV-0001')).toBe(true)
     expect(hasText(r, 'INV-0002')).toBe(false)
 
@@ -234,8 +235,13 @@ describe('ADR-0051 Slice 6', () => {
   })
 
   it('PaymentScreen renders a single pinned action and CashPaid receipt breakdown on cash payment', async () => {
+    const alert = jest.spyOn(Alert, 'alert')
+    mockApi.get.mockResolvedValue({ success: true, data: {
+      id: 'i1', invoiceNumber: 'INV-0042', customerName: 'Mia', totalCents: 28600, status: 'SENT',
+    } })
+    mockApi.post.mockResolvedValue({ success: true, data: { invoiceId: 'i1', status: 'PAID' } })
     const r = await render(
-      <PaymentScreen route={{ params: { invoiceId: 'i1', amountCents: 28600, gstCents: 2600 } }} navigation={navigation} />,
+      <PaymentScreen route={{ params: { invoiceId: 'i1', customerName: 'Mia', invoiceNumber: 'INV-0042', amountCents: 28600, gstCents: 2600 } }} navigation={navigation} />,
     )
     const footer = r.root.findByType(ScreenFooter)
     expect(footer.findAll((n) => String(n.type) === 'View' && n.props.accessibilityRole === 'button')).toHaveLength(1)
@@ -246,6 +252,9 @@ describe('ADR-0051 Slice 6', () => {
     )[0]
     await act(async () => {
       await cashBtn.props.onPress()
+      expect(mockApi.post).not.toHaveBeenCalled()
+      await alert.mock.calls.at(-1)?.[2]?.[1].onPress?.()
+      alert.mockRestore()
     })
     expect(hasText(r, 'Paid in cash')).toBe(true)
     expect(hasText(r, 'Cash received')).toBe(true)

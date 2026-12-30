@@ -5,6 +5,8 @@ import { format, subDays } from 'date-fns'
 import { Button, ScreenFooter, ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
 import { GroupHeading } from '../../src/components/shared/ActivityFilters'
+import { MoneyPair } from '../../src/components/shared/MoneyTotal'
+import { i18n } from '../../src/i18n'
 import { ExpensesScreen } from '../../src/screens/expenses/ExpensesScreen'
 import { AddExpenseScreen } from '../../src/screens/expenses/AddExpenseScreen'
 import { replayExpense } from '../../src/offline/replayExpense'
@@ -20,16 +22,19 @@ jest.mock('../../src/services/apiService', () => ({
 }))
 let mockOnline = true
 const mockQueue = jest.fn()
+let mockPending: unknown[] = []
+const mockResolve = jest.fn((id: string) => id)
 jest.mock('../../src/hooks/useOfflineQueue', () => ({
-  useOfflineQueue: () => ({ queue: [], addToQueue: mockQueue }),
+  useOfflineQueue: () => ({ queue: mockPending, addToQueue: mockQueue, resolveId: mockResolve }),
 }))
 jest.mock('../../src/hooks/useNetworkState', () => ({
   useNetworkState: () => ({ status: mockOnline ? 'online' : 'offline', isConnected: mockOnline }),
 }))
 let mockRole: 'owner' | 'manager' | 'tradie' = 'owner'
+let mockProfileId = 'p1'
 jest.mock('../../src/store/auth.store', () => ({
   useAuthStore: (select: (s: unknown) => unknown) =>
-    select({ profileContext: { activeProfile: { id: 'p1', orgId: 'o1', orgName: 'Dave Plumbing', role: mockRole } } }),
+    select({ profileContext: { activeProfile: { id: mockProfileId, orgId: 'o1', orgName: 'Dave Plumbing', role: mockRole } } }),
 }))
 
 const mockApi = api as unknown as { get: jest.Mock; post: jest.Mock; delete: jest.Mock }
@@ -82,6 +87,9 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockOnline = true
   mockRole = 'owner'
+  mockProfileId = 'p1'
+  mockPending = []
+  mockResolve.mockImplementation((id: string) => id)
 })
 
 afterEach(async () => {
@@ -129,10 +137,14 @@ describe('ExpensesScreen', () => {
     expect(hasText(r, 'coming soon')).toBe(false)
   })
 
-  it('shows an empty state with an Add expense action', async () => {
+  it('keeps the only Add expense action in the footer on an empty list', async () => {
     mockApi.get.mockImplementation(() => body({ expenses: [], nextCursor: null }))
     const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
     expect(hasText(r, 'No expenses yet')).toBe(true)
+    expect(r.root.findAllByType(Button).filter(button => button.props.label === 'Add expense')).toHaveLength(1)
+    expect(r.root.findByType(ScreenFooter).findByType(Button).props.label).toBe('Add expense')
+    await press(r, 'Add expense')
+    expect(navigation.navigate).toHaveBeenCalledWith('AddExpense')
   })
 
   it('shows an error with Try again when loading fails', async () => {
@@ -150,12 +162,85 @@ describe('ExpensesScreen', () => {
         : body({ expenses: [expense()], nextCursor: 'c1' }),
     )
     const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
-    expect(r.root.findByType(GroupHeading).props.item.count).toBe(1)
+    expect(r.root.findAllByType(GroupHeading)).toHaveLength(0)
+    expect(hasText(r, 'Other · 8 Dec 2026')).toBe(true)
     await press(r, 'Load more expenses')
     expect(r.root.findByType(GroupHeading).props.item.count).toBe(2)
+    expect(r.root.findByType(GroupHeading).props.countLabel).toBe('2 expenses')
+    expect(hasText(r, 'Other · 8 Dec 2026')).toBe(false)
+    expect(r.root.findAllByProps({ accessibilityLabel: 'Bunnings, $45.00, 8 Dec 2026, Other, GST $4.09' }).length).toBeGreaterThan(0)
     expect(hasText(r, 'Bunnings')).toBe(true)
     expect(mockApi.get).toHaveBeenLastCalledWith('/earnings/expenses?limit=25&cursor=c1')
     expect(hasText(r, 'Reece')).toBe(true)
+  })
+
+  it('retains the 25th row when the next page inserts a shared day heading above it', async () => {
+    mockRole = 'manager'
+    const first = Array.from({ length: 24 }, (_, i) => expense({ id: String(i + 1) }))
+    const last = expense({ id: '25', spentOn: '2026-12-07' })
+    mockApi.get
+      .mockResolvedValueOnce({ data: { expenses: [...first, last], nextCursor: 'next' } })
+      .mockResolvedValueOnce({ data: { expenses: [expense({ id: '26', spentOn: last.spentOn })], nextCursor: null } })
+    const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
+    const list = () => r.root.findByType(FlatList).props
+    expect(list().data.slice(-2)).toEqual([first[23], last])
+    await act(async () => { list().onScroll({ nativeEvent: { contentOffset: { y: 60 } } }) })
+    await press(r, 'Load more expenses')
+    expect(list().data.slice(-3)).toEqual([
+      expect.objectContaining({ heading: last.spentOn, count: 2 }),
+      last,
+      expect.objectContaining({ id: '26' }),
+    ])
+    expect(list().data[26]).toBe(last)
+    expect(list().keyExtractor(last)).toBe('25')
+    expect(list().maintainVisibleContentPosition).toEqual({ minIndexForVisible: 0 })
+  })
+
+  it('opens the selected receipt separately from delete and preserves the record on cancel', async () => {
+    mockRole = 'manager'
+    const file = { name: 'test.png', uri: 'file:///fixture.png' }
+    const choose = jest.spyOn(receipts, 'chooseReceipt').mockResolvedValue(file)
+    const attach = jest.spyOn(receipts, 'attachReceipt').mockResolvedValue()
+    const view = jest.spyOn(receipts, 'openPrivateFile').mockResolvedValue()
+    const alert = jest.spyOn(Alert, 'alert')
+    mockApi.get
+      .mockResolvedValueOnce({ data: { expenses: [expense()], nextCursor: null } })
+      .mockResolvedValueOnce({ data: { url: 'example-receipt' } })
+    try {
+      const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
+      await press(r, 'Attach receipt for Bunnings, $45.00, 8 Dec 2026')
+      expect(attach).toHaveBeenCalledWith('e1', file, { 'X-Expected-Profile-Id': 'p1' })
+      await press(r, 'View receipt for Bunnings, $45.00, 8 Dec 2026')
+      expect(mockApi.get).toHaveBeenLastCalledWith('/earnings/expenses/e1/receipt')
+      expect(view).toHaveBeenCalledWith('example-receipt')
+      expect(alert).not.toHaveBeenCalled()
+      await press(r, 'Delete expense from Bunnings, $45.00, 8 Dec 2026')
+      const cancel = alert.mock.calls[0][2]?.find(button => button.style === 'cancel')
+      expect(cancel).toBeDefined()
+      expect(alert.mock.calls[0][3]?.cancelable).toBe(true)
+      await act(async () => { await cancel?.onPress?.() })
+      expect(mockApi.delete).not.toHaveBeenCalled()
+      expect(hasText(r, 'Bunnings')).toBe(true)
+    } finally {
+      choose.mockRestore()
+      attach.mockRestore()
+      view.mockRestore()
+      alert.mockRestore()
+    }
+  })
+
+  it('clears rows and amounts from the previous profile before displaying the next profile', async () => {
+    mockRole = 'manager'
+    mockApi.get.mockResolvedValueOnce({ data: { expenses: [expense()], nextCursor: null } })
+      .mockResolvedValueOnce({ data: { expenses: [], nextCursor: null } })
+    const screen = () => <ExpensesScreen navigation={navigation as any} route={{} as any} />
+    const r = await render(screen())
+    expect(hasText(r, 'Bunnings')).toBe(true)
+    mockProfileId = 'p2'
+    await act(async () => { r.update(<ThemeProvider scheme="light">{screen()}</ThemeProvider>) })
+    expect(hasText(r, 'Bunnings')).toBe(false)
+    expect(hasText(r, 'so far')).toBe(false)
+    expect(hasText(r, 'No expenses yet')).toBe(true)
   })
 
   it('keeps one large day virtualized and its data stable across header scroll thresholds', async () => {
@@ -347,10 +432,61 @@ describe('AddExpenseScreen', () => {
     const r = await render(<AddExpenseScreen navigation={navigation as any} route={{} as any} />)
     await fill(r, 'Reece', '15')
     await press(r, 'Link job')
-    await press(r, 'Pump repair')
+    await press(r, 'Pump repair, Ref j1')
     await press(r, 'No GST to claim')
     await press(r, 'Save expense')
     expect(mockApi.post.mock.calls[0][1].jobId).toBe('j1')
+  })
+
+  it('ADR-0149 distinguishes duplicate jobs across pages, search, selection and submission', async () => {
+    const mia = { title: 'Job for Mia', scheduledAt: '2026-12-30T10:00:00', customerName: 'Mia' }
+    mockApi.get.mockImplementation(async (url: string) => {
+      if (url === '/jobs?limit=8') return body({
+        jobs: [{ ...mia, id: 'j1', address: '1 King St', suburb: 'Milton' }], meta: { nextCursor: 'next/page' },
+      })
+      if (url === '/jobs?limit=8&cursor=next%2Fpage') return body({
+        jobs: [{ ...mia, id: 'j2', address: '8 Park St, Toowong' }],
+      })
+      throw new Error('Unexpected jobs page')
+    })
+    mockApi.post.mockResolvedValueOnce({ data: { expense: expense() } })
+    const r = await render(<AddExpenseScreen navigation={navigation as any} route={{} as any} />)
+    await fill(r, 'Reece', '15')
+    await press(r, 'Link job')
+    expect(mockApi.get).toHaveBeenCalledTimes(1)
+    await press(r, 'Load more jobs')
+    expect(mockApi.get).toHaveBeenNthCalledWith(2, '/jobs?limit=8&cursor=next%2Fpage')
+    const site = (name: string) => r.root.findAll(n => n.props.accessibilityRole === 'radio' &&
+      n.props.accessibilityLabel?.includes(name) && typeof n.props.onPress === 'function')[0]
+    expect(site('Milton').props.accessibilityLabel).toContain('1 King St')
+    const second = site('Toowong').props.accessibilityLabel
+    expect(second).toMatch(/Job for Mia, .*30 Dec 2026.*8 Park St/)
+    await act(async () => {
+      r.root.findAll(n => n.props.accessibilityLabel === 'Search loaded jobs' && n.props.onChangeText)[0]
+        .props.onChangeText('Toowong')
+    })
+    expect(site('Milton')).toBeUndefined()
+    await press(r, second)
+    expect(hasText(r, '8 Park St, Toowong')).toBe(true)
+    await press(r, 'No GST to claim')
+    await press(r, 'Save expense')
+    expect(mockApi.post.mock.calls[0][1].jobId).toBe('j2')
+  })
+
+  it('ADR-0149 preserves a pending job through its alias change and keeps No job', async () => {
+    mockOnline = false
+    mockPending = [{ action: 'CREATE_JOB', payload: { id: 'local-job-12', title: 'Tap', address: 'Milton' } }]
+    const r = await render(<AddExpenseScreen navigation={navigation as any} route={{} as any} />)
+    await fill(r, 'Test', '15')
+    await press(r, 'Link job')
+    expect(byLabel(r, 'No job')).toBeDefined()
+    await press(r, 'Tap, Milton · Ref 12')
+    mockResolve.mockImplementation(id => id === 'local-job-12' ? 'real-id' : id)
+    mockOnline = true
+    mockApi.post.mockResolvedValueOnce({ data: { expense: expense() } })
+    await press(r, 'No GST to claim')
+    await press(r, 'Save expense')
+    expect(mockApi.post.mock.calls[0][1].jobId).toBe('real-id')
   })
 
   it('previews an opt-in image and replaces only reviewed fields without choosing GST or saving', async () => {
@@ -434,7 +570,7 @@ describe('ExpensesScreen board re-sync', () => {
       url.startsWith('/earnings/tax-report') ? body(taxReport) : body({ expenses, nextCursor }),
     )
 
-  it('sorts by spend date, newest first, with the board date format', async () => {
+  it('sorts singletons by spend date, newest first, with inline dates', async () => {
     serve([
       expense({ id: 'a', supplier: 'Older', spentOn: day(3), createdAt: '2026-12-09T00:00:00.000Z' }),
       expense({ id: 'b', supplier: 'Newer', spentOn: day(0), createdAt: '2026-12-01T00:00:00.000Z' }),
@@ -442,7 +578,8 @@ describe('ExpensesScreen board re-sync', () => {
     const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
     const all = texts(r)
     expect(all.indexOf('Newer')).toBeLessThan(all.indexOf('Older'))
-    expect(hasText(r, format(new Date(), 'EEE d MMM'))).toBe(true)
+    expect(hasText(r, `Other · ${format(new Date(), 'd MMM yyyy')}`)).toBe(true)
+    expect(r.root.findAllByType(GroupHeading)).toHaveLength(0)
   })
 
   it('shows this month so far from the loaded expenses, with the GST you can claim', async () => {
@@ -455,8 +592,38 @@ describe('ExpensesScreen board re-sync', () => {
     const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
     expect(hasText(r, `${format(new Date(), 'MMMM')} so far`)).toBe(true)
     expect(hasText(r, '$203.50')).toBe(true)
-    expect(hasText(r, '$18.50 GST you can claim')).toBe(true)
-    expect(hasText(r, '3 expenses')).toBe(true)
+    expect(r.root.findByType(MoneyPair).props.plain).toBe(true)
+    expect(r.root.findByType(MoneyPair).props.second).toEqual({ label: 'GST you can claim', amount: '$18.50' })
+    expect(hasText(r, '3 expenses')).toBe(false)
+    expect(r.root.findByType(FlatList).props.accessibilityLabel).toBe('3 expenses')
+  })
+
+  it('omits the GST column for a month with no GST and localizes the date and actions', async () => {
+    serve([expense({ spentOn: day(0), gstCents: 0 })])
+    const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
+    expect(hasText(r, 'so far')).toBe(true)
+    expect(hasText(r, 'GST you can claim')).toBe(false)
+    expect(r.root.findAllByType(MoneyPair)).toHaveLength(0)
+    try {
+      await act(async () => { await i18n.changeLanguage('zh-Hans') })
+      const date = format(new Date(), 'yyyy年M月d日')
+      expect(hasText(r, `其他 · ${date}`)).toBe(true)
+      expect(byLabel(r, `添加收据，Bunnings, $45.00, ${date}`)).toBeDefined()
+      expect(byLabel(r, `删除费用，Bunnings, $45.00, ${date}`)).toBeDefined()
+    } finally {
+      await act(async () => { await i18n.changeLanguage('en-AU') })
+    }
+  })
+
+  it('keeps totals and the final count hidden until queued records are synced', async () => {
+    mockPending = [{ action: 'CREATE_EXPENSE', id: 'pending-1', payload: { supplier: 'In queue', amountCents: 3500 } }]
+    serve([expense({ spentOn: day(0) })])
+    const r = await render(<ExpensesScreen navigation={navigation as any} route={{} as any} />)
+    expect(hasText(r, '1 expense saved on this phone')).toBe(true)
+    expect(hasText(r, 'In queue · $35.00 · Waiting to sync')).toBe(true)
+    expect(hasText(r, 'Recent')).toBe(true)
+    expect(hasText(r, 'so far')).toBe(false)
+    expect(r.root.findByType(FlatList).props.accessibilityLabel).toBeUndefined()
   })
 
   it('hides the month summary while another page is still to load', async () => {

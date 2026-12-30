@@ -14,15 +14,22 @@ export async function invoiceLink(invoiceId: string): Promise<string> {
   return url
 }
 
-export async function shareInvoiceLink(invoiceId: string, paid: boolean) {
+export type ShareOutcome = 'cancelled' | 'linkFailed' | 'unconfirmed'
+
+export async function shareInvoiceLink(invoiceId: string, paid: boolean, canShare?: () => boolean): Promise<ShareOutcome | undefined> {
   try {
     const url = await invoiceLink(invoiceId)
+    if (canShare && !canShare()) return
     const result = await Share.share({ message: `View your ${paid ? 'receipt' : 'invoice'} on TradieKite.\n${url}` })
     if (result?.action === Share.dismissedAction) {
-      Alert.alert('Sharing cancelled', 'You can share a new link from the invoice at any time.')
+      if (!canShare) Alert.alert('Sharing cancelled', 'You can share a new link from the invoice at any time.')
+      return 'cancelled'
     }
+    // The system share sheet does not verify delivery to the customer.
+    return 'unconfirmed'
   } catch {
-    Alert.alert('Couldn’t share the link', 'Check your connection and try sharing again from the invoice.')
+    if (!canShare) Alert.alert('Couldn’t share the link', 'Check your connection and try sharing again from the invoice.')
+    return 'linkFailed'
   }
 }
 

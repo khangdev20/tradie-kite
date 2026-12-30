@@ -3,6 +3,7 @@ import { Linking } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { ProgressSegments, ThemeProvider } from '@tradiemate/ui-native'
 import { ScheduleCard } from '../../src/components/jobs/ScheduleCard'
+import * as dayStops from '../../src/components/jobs/dayStops'
 import api from '../../src/services/apiService'
 import { DashboardScreen } from '../../src/screens/dashboard/DashboardScreen'
 
@@ -82,6 +83,19 @@ afterEach(async () => {
 })
 
 describe('Today header actions', () => {
+  it('requests just the unread total, including notifications beyond the first page', async () => {
+    mockApi.get.mockImplementation((url: string) => {
+      if (url === '/tradies/dashboard') {
+        return body({ jobs_today: 0, pending_invoices: 0, estimated_revenue_today_cents: 0, next_job: null })
+      }
+      if (url === '/notifications') return body({ notifications: [], unreadCount: 47 })
+      return body({ jobs: [] })
+    })
+    const r = await render(<DashboardScreen navigation={navigation} />)
+    expect(mockApi.get).toHaveBeenCalledWith('/notifications', { params: { limit: 0 } })
+    expect(byLabel(r, 'Notifications, 47 unread')).toBeDefined()
+  })
+
   it.each([
     { isRead: true, label: 'Notifications' },
     { isRead: false, label: 'Notifications, 1 unread' },
@@ -147,7 +161,8 @@ describe('ADR-0067: Today Command Center upgrade', () => {
       const r = await render(<DashboardScreen navigation={navigation} />, scheme)
       expect(hasText(r, 'ACTIVE JOB')).toBe(true)
       expect(hasText(r, 'On the way')).toBe(true)
-      expect(hasText(r, '1 of 3 done')).toBe(true)
+      // The local schedule contains two active jobs, despite Sydney's 1 of 3 summary.
+      expect(hasText(r, '0 of 2 done')).toBe(true)
       expect(r.root.findAllByType(ProgressSegments).length).toBe(1)
       expect(hasText(r, 'More jobs today')).toBe(true)
       expect(hasText(r, 'Confirmed')).toBe(true)
@@ -158,19 +173,13 @@ describe('ADR-0067: Today Command Center upgrade', () => {
       expect(row.props.children).toBeUndefined()
       expect(row.props.job.id).toBe('j-other')
       await act(async () => { row.props.onPress() })
-      expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
-        screen: 'JobDetail', initial: false, params: { jobId: 'j-other' },
-      })
+      expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j-other' })
 
       await press(r, 'Message Sarah Jenkins')
       expect(openUrlSpy).toHaveBeenCalledWith('sms:0412000111')
 
       await press(r, 'Open job')
-      expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
-        screen: 'JobDetail',
-        initial: false,
-        params: { jobId: 'j-active' },
-      })
+      expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j-active' })
     }
 
     openUrlSpy.mockRestore()
@@ -204,11 +213,7 @@ describe('ADR-0067: Today Command Center upgrade', () => {
     const onSite = await render(<DashboardScreen navigation={navigation} />)
     expect(hasText(onSite, 'In progress')).toBe(true)
     await press(onSite, 'Open job')
-    expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
-      screen: 'JobDetail',
-      initial: false,
-      params: { jobId: 'j-onsite' },
-    })
+    expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j-onsite' })
 
     // All done for today state
     mockApi.get.mockImplementation((url: string) => {
@@ -236,12 +241,42 @@ describe('ADR-0067: Today Command Center upgrade', () => {
     expect(hasText(doneView, 'All done for today')).toBe(true)
     expect(hasText(doneView, '2 jobs completed today')).toBe(true)
     await press(doneView, 'Review invoices')
-    expect(navigation.navigate).toHaveBeenCalledWith('Invoices')
+    expect(navigation.navigate).toHaveBeenCalledWith('Invoices', {
+      screen: 'InvoiceList', initial: false, pop: true, params: { shortcut: 'review', owner: expect.any(String) },
+    })
   })
 })
 
 describe('ADR-0086: In-progress job on Today', () => {
   const slot = (hour: number) => new Date(new Date().setHours(hour, 0, 0, 0)).toISOString()
+  it('numbers only the local day and keeps completed stops in sequence', async () => {
+    const visit = (id: string, hour: number, status: string) => ({
+      id, status, title: id, address: 'Queen St', scheduledAt: slot(hour),
+    })
+    const current = visit('repair', 10, 'IN_PROGRESS')
+    const jobs = [
+      visit('tomorrow', 24, 'UPCOMING'), visit('later', 15, 'UPCOMING'), current,
+      visit('cancelled', 9, 'CANCELLED'), visit('earlier', 0, 'COMPLETED'), visit('yesterday', -1, 'INVOICED'),
+    ]
+    mockApi.get.mockImplementation((url: string) => {
+      if (url === '/tradies/dashboard') {
+        return body({ jobs_today: 3, pending_invoices: 0, estimated_revenue_today_cents: 0, next_job: current })
+      }
+      return url === '/jobs' ? body({ jobs }) : body({ notifications: [] })
+    })
+    const numbering = jest.spyOn(dayStops, 'dayStopNumbers')
+    try {
+      const r = await render(<DashboardScreen navigation={navigation} />)
+      expect(r.root.findByType(ScheduleCard).props.stop).toBe(3)
+      expect(hasText(r, '1 of 3 done')).toBe(true)
+      const numbered = numbering.mock.calls.flatMap(([rows]) => rows.map(row => row.id))
+      expect(numbered).not.toContain('tomorrow')
+      expect(numbered).not.toContain('yesterday')
+    } finally {
+      numbering.mockRestore()
+    }
+  })
+
   async function runningJob(overrides: Record<string, unknown> = {}) {
     const job = {
       id: 'running',
@@ -277,12 +312,10 @@ describe('ADR-0086: In-progress job on Today', () => {
     for (const hidden of ['ACTIVE JOB', '1:00 PM', '1 hr 15 min', 'min away']) {
       expect(hasText(r, hidden)).toBe(false)
     }
-    await press(r, 'Active job Kitchen Mixer & Pipe Leak Repair, In progress, Estimated end 2:15 PM, 45 Brunswick St, Fortitude Valley QLD 4006, Sarah Jenkins')
+    await press(r, 'Active job Kitchen Mixer & Pipe Leak Repair, In progress, Estimated end 2:15 PM, Stop 1, 45 Brunswick St, Fortitude Valley QLD 4006, Sarah Jenkins')
     await press(r, 'Open job')
     expect(navigation.navigate).toHaveBeenCalledTimes(2)
-    expect(navigation.navigate).toHaveBeenCalledWith('Jobs', {
-      screen: 'JobDetail', initial: false, params: { jobId: 'running' },
-    })
+    expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'running' })
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true)
     try {
       await press(r, 'Call Sarah Jenkins')
@@ -301,7 +334,7 @@ describe('ADR-0086: In-progress job on Today', () => {
   it('separates the day from the clock but announces the full estimate across midnight', async () => {
     const r = await runningJob({ scheduledAt: slot(23) })
     expect(texts(r)).toEqual(expect.arrayContaining(['Tomorrow', '12:15 AM']))
-    const label = 'Active job Kitchen Mixer & Pipe Leak Repair, In progress, Estimated end Tomorrow 12:15 AM, 45 Brunswick St, Fortitude Valley QLD 4006, Sarah Jenkins'
+    const label = 'Active job Kitchen Mixer & Pipe Leak Repair, In progress, Estimated end Tomorrow 12:15 AM, Stop 1, 45 Brunswick St, Fortitude Valley QLD 4006, Sarah Jenkins'
     expect(byLabel(r, label)).toBeDefined()
   })
 

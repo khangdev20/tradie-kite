@@ -29,46 +29,61 @@ export type AppTabParamList = {
   Profile: NavigatorScreenParams<ProfileStackParamList> | undefined
 }
 
-export type TodayStackParamList = {
+export type TodayStackParamList = JobDetailRoutes & {
   Dashboard: undefined
   Notifications: undefined
   Calendar: undefined
+  InvoiceDetail: InvoicesStackParamList['InvoiceDetail']
 }
 
-export type SignatureParams = {
+export type InvoiceJob = {
+  jobId: string
+  customerName?: string
+  jobTitle?: string
+  profileId?: string
+}
+
+export type PaymentParams = Partial<InvoiceJob> & {
+  invoiceNumber?: string
+  status?: InvoiceSummary['status']
   invoiceId: string
   amountCents: number
   gstCents?: number
-  customerName?: string
-  jobTitle?: string
+}
+
+export type SignatureParams = PaymentParams & {
   items?: { description: string; quantity?: number; amountCents: number }[]
 }
 
-export type JobsStackParamList = {
-  JobList: undefined
+export type ListShortcut<T extends string> = { shortcut: T; owner: string }
+
+// Keep the job and its completion flow in the stack that opened it.
+type JobDetailRoutes = {
   JobDetail: { jobId: string }
-  NewJob: { customer?: { id?: string; name?: string; phone?: string; address?: string } } | undefined
-  QuickJob: undefined
-  Invoice: { jobId: string }
+  Invoice: InvoiceJob
   Signature: SignatureParams
-  Payment: { invoiceId: string; amountCents: number; gstCents?: number }
+  Payment: PaymentParams
+}
+
+export type JobsStackParamList = JobDetailRoutes & {
+  JobList: ListShortcut<'today' | 'completed'> | undefined
+  NewJob: { selectedDay?: string; customer?: { id?: string; name?: string; phone?: string; address?: string } } | undefined
+  QuickJob: undefined
   Knockoff: undefined
   Deadlines: undefined
 }
 
-export type InvoicesStackParamList = {
-  InvoiceList: undefined
-  InvoiceDetail: { invoice: InvoiceSummary }
-  InvoiceBuilder: { jobId: string; draftFromNotes?: { profileId: string; hasNotes: boolean } }
+export type InvoicesStackParamList = JobDetailRoutes & {
+  InvoiceList: ListShortcut<'outstanding' | 'review'> | undefined
+  InvoiceDetail: { invoice: InvoiceSummary; checkCash?: boolean }
+  InvoiceBuilder: InvoiceJob & { draftFromNotes?: { profileId: string; hasNotes: boolean } }
   AIInvoice: undefined
   AIInvoiceSample: undefined
-  Signature: SignatureParams
-  Payment: { invoiceId: string; amountCents: number; gstCents?: number }
   Quote: { quoteId: string; edit?: boolean } | { create: true; gstRegistered: boolean } | undefined
   SnapDocket: undefined
 }
 
-export type ProfileStackParamList = {
+export type ProfileStackParamList = JobDetailRoutes & {
   ProfileMain: undefined
   BillingPlan: undefined
   SyncHealth: undefined

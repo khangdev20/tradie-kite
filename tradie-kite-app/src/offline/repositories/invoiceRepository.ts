@@ -1,5 +1,6 @@
 import type { QueueItem } from '../../hooks/useOfflineQueue'
 import type { InvoiceSummary } from '../../screens/invoices/InvoiceDetailScreen'
+import { localJob } from '../jobs'
 import { localId } from '../snapshots'
 import { calculateGST, lineAmountCents, parseQuantity } from '../../utils/gst'
 
@@ -77,12 +78,14 @@ export function saveOfflineInvoice(params: {
 export function queuedInvoices(queue: QueueItem[]): InvoiceSummary[] {
   return queue.flatMap(({ action, payload, timestamp }) => {
     if (action !== 'CREATE_INVOICE' || !payload.invoiceId?.startsWith('local-invoice-')) return []
+    const job = localJob(payload.jobId)
+      ?? queue.find(item => item.action === 'CREATE_JOB' && item.payload.id === payload.jobId)?.payload
     const lines = payload.items.map(({ quantity, ...item }: OfflineLineItem & { quantity: number }) =>
       ({ ...item, qty: quantity }))
     return [{
       ...calculateInvoiceTotals(lines, { gstRegistered: payload.expectedGstRegistered }),
       id: payload.invoiceId, createdAt: timestamp, invoiceNumber: 'Waiting to sync',
-      status: 'DRAFT', jobId: payload.jobId, jobTitle: lines[0]?.description,
+      status: 'DRAFT', jobId: payload.jobId, jobTitle: job?.title, customerName: job?.customerName,
       dueAt: null, paidAt: null,
     }]
   })

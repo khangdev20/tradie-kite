@@ -19,14 +19,14 @@ export function JobsNavigator() {
   return (
     <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen name="JobList" component={JobListScreen} />
-      <Stack.Screen name="JobDetail" component={JobDetailScreen} getId={({ params }) => params.jobId} />
-      <Stack.Screen name="NewJob" component={NewJobScreen} />
-      <Stack.Screen name="QuickJob" component={QuickJobScreen} />
-      <Stack.Screen name="Invoice" component={InvoiceScreen} />
-      <Stack.Screen name="Signature" component={SignatureScreen} />
-      <Stack.Screen name="Payment" component={PaymentScreen} />
-      <Stack.Screen name="Knockoff" component={KnockoffScreen} />
-      <Stack.Screen name="Deadlines" component={DeadlinesScreen} />
+      <Stack.Screen name="JobDetail" getComponent={() => JobDetailScreen} getId={({ params }) => params.jobId} />
+      <Stack.Screen name="NewJob" getComponent={() => NewJobScreen} />
+      <Stack.Screen name="QuickJob" getComponent={() => QuickJobScreen} />
+      <Stack.Screen name="Invoice" getComponent={() => InvoiceScreen} />
+      <Stack.Screen name="Signature" getComponent={() => SignatureScreen} />
+      <Stack.Screen name="Payment" getComponent={() => PaymentScreen} />
+      <Stack.Screen name="Knockoff" getComponent={() => KnockoffScreen} />
+      <Stack.Screen name="Deadlines" getComponent={() => DeadlinesScreen} />
     </Stack.Navigator>
   )
 }

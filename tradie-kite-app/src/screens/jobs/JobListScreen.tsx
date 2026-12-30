@@ -1,5 +1,7 @@
+import { compareAppointments, dayStopNumbers } from '../../components/jobs/dayStops'
 import { i18n, useAppTranslation } from '../../i18n'
 import React, { useRef, useState } from 'react'
+import { isDashboardJob, useWorkDay } from '../../hooks/useWorkDay'
 import {
   AccessibilityInfo,
   FlatList,
@@ -15,6 +17,7 @@ import { zhCN } from 'date-fns/locale/zh-CN'
 import { differenceInMinutes, format, isToday, isTomorrow, startOfDay } from 'date-fns'
 import {
   AppText,
+  Button,
   EmptyState,
   Icon,
   LargeTitle,
@@ -27,9 +30,12 @@ import {
   useTheme,
 } from '@tradiemate/ui-native'
 import { ReadStatus } from '../../components/shared/ReadStatus'
+import { GroupHeading } from '../../components/shared/ActivityFilters'
 import { useScreenRead } from '../../hooks/useScreenRead'
 import { useRefreshAfterSync } from '../../hooks/useRefreshAfterSync'
 import { useDockLayout } from '../../hooks/useDockLayout'
+import { needsAppointment, needsResponse } from '../../utils/jobStatus'
+import { useListShortcut } from '../../hooks/useListShortcut'
 import { useTabScrollToTop } from '../../hooks/useTabScrollToTop'
 import { readJobs, savedJobs } from '../../services/jobListRead'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
@@ -61,7 +67,7 @@ function byTime(direction: 1 | -1) {
     const ta = timeOf(a)
     const tb = timeOf(b)
     if (Number.isNaN(ta) || Number.isNaN(tb)) return Number.isNaN(ta) ? (Number.isNaN(tb) ? 0 : 1) : -1
-    return (ta - tb) * direction
+    return compareAppointments(a, b) * direction
   }
 }
 
@@ -106,7 +112,9 @@ function callCustomer(phone: string) {
   Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`).catch(() => {})
 }
 
-export function JobListScreen({ navigation }: any) {
+export { isDashboardJob } from '../../hooks/useWorkDay'
+
+export function JobListScreen({ navigation, route }: any) {
   const { t, language } = useAppTranslation()
   const segments = JOB_TABS.map(value => ({ value, label: t(`jobs.${value}`) }))
   const { colors } = useTheme()
@@ -119,53 +127,87 @@ export function JobListScreen({ navigation }: any) {
   const scrollHeader = useScrollHeader()
   const { paddingBottom } = useDockLayout()
   useTabScrollToTop(navigation, listRef, scrollHeader.scrollToTop)
-  const read = useScreenRead(navigation, readJobs, savedJobs)
+  const { zone, day, dayKey } = useWorkDay()
+  const read = useScreenRead(navigation, readJobs, savedJobs, day + zone)
   const [tab, setTab] = useState<JobTab>('upcoming')
   const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [todayOnly, setTodayOnly] = useState(false)
+  const [fromInvoices, setFromInvoices] = useState(false)
+  const selectTab = (value: JobTab) => {
+    setTab(value)
+    setTodayOnly(false)
+    setFromInvoices(false)
+  }
   const { queue } = useOfflineQueue()
   useRefreshAfterSync(queue.length, read)
 
-  const jobs = pendingJobs(read.data ?? [], queue)
+  const jobs = React.useMemo(() => pendingJobs(read.data ?? [], queue), [read.data, queue])
+  const stops = React.useMemo(() => dayStopNumbers(jobs, dayKey), [jobs, dayKey])
 
   const isJobUnsynced = (jobId: string) =>
     queue.some(item => (item.action === 'CREATE_JOB' && item.payload.id === jobId) ||
       (['UPDATE_STATUS', 'UPDATE_NOTES'].includes(item.action) && item.payload.jobId === jobId))
 
   const q = search.trim().toLowerCase()
-  const filtered = jobs.length > 0 || !!q
+  const now = new Date()
+  const filtered = jobs.length > 0 || !!q || todayOnly
   const clearFilters = () => {
     setSearch('')
-    setTab('all')
+    selectTab('all')
   }
   const matching = jobs.filter(
-    (job) =>
+    (job) => (!todayOnly || isDashboardJob(job, now)) && (
       !q ||
       job.title?.toLowerCase().includes(q) ||
       job.customerName?.toLowerCase().includes(q) ||
-      job.address?.toLowerCase().includes(q),
+      job.address?.toLowerCase().includes(q)),
   )
   // Work still to do runs soonest first; finished work runs newest first (Jobs.dc.html).
-  const toDo = matching.filter((job) => !DONE_STATUSES.has(job.status)).sort(byTime(1))
+  const requests = matching.filter(needsResponse)
+  const toDo = matching.filter(job => !DONE_STATUSES.has(job.status) && !needsResponse(job)).sort(byTime(1))
   const done = matching.filter((job) => DONE_STATUSES.has(job.status)).sort(byTime(-1))
 
-  const now = new Date()
   const hasActiveJob = tab === 'upcoming' && toDo.some((job) => ACTIVE_STATUSES.has(job.status))
   const nextJob =
     tab === 'upcoming'
       ? toDo.find((job) => !ACTIVE_STATUSES.has(job.status) && timeOf(job) >= now.getTime())
       : undefined
 
-  const jobSections =
-    tab === 'upcoming'
-      ? groupByDay(toDo, 'todo', t, language)
-      : tab === 'done'
-      ? groupByDay(done, 'done', t, language)
-      : [...groupByDay(toDo, 'todo', t, language), ...groupByDay(done, 'done', t, language)]
-
+  const jobSections = tab === 'done' ? [] : groupByDay(toDo, 'todo', t, language)
+  if (requests.length && tab !== 'done') {
+    const future = jobSections.findIndex(section => {
+      const time = timeOf(section.data[0])
+      return !Number.isFinite(time) || startOfDay(time) > startOfDay(now)
+    })
+    jobSections.splice(future < 0 ? jobSections.length : future, 0, {
+      key: 'requests', title: t('shortcuts.response'), data: requests,
+    })
+  }
+  if (tab !== 'upcoming') jobSections.push(...groupByDay(done, 'done', t, language))
   const visibleCount = jobSections.reduce((sum, section) => sum + section.data.length, 0)
+  const noCompleted = fromInvoices && !q && !read.pending && !read.failed && !!read.data &&
+    !done.some(job => job.status === 'COMPLETED')
+  useListShortcut<'today' | 'completed'>(navigation, route?.params, read, shortcut => {
+    setSearch('')
+    setSearchOpen(false)
+    setTab(shortcut === 'today' ? 'all' : shortcut === 'completed' ? 'done' : 'upcoming')
+    setTodayOnly(shortcut === 'today')
+    setFromInvoices(shortcut === 'completed')
+    listRef.current?.scrollToOffset({ offset: 0, animated: false })
+  }, [todayOnly ? t('shortcuts.today') : t(`jobs.${tab}`), t('jobs.count', { count: visibleCount })].join(', '))
 
-  const renderCard = (job: any) => {
+  const quickActionStyle = ({ pressed }: { pressed: boolean }) => [
+    styles.quickActionBtn,
+    fontScale > 1.15 && styles.stackedAction,
+    pressed && styles.quickActionPressed,
+  ]
+
+  const renderCard = (job: any, index: number, section: JobSection, confirmedInHeading: boolean) => {
+    const stop = stops.get(job.id)
+    // Never connect across dates, skipped visits, or gaps left by a filter.
+    const connectedAbove = !!stop && stops.get(section.data[index - 1]?.id) === stop - 1
+    const connectedBelow = !!stop && stops.get(section.data[index + 1]?.id) === stop + 1
     const unsynced = isJobUnsynced(job.id)
     const isActive = ACTIVE_STATUSES.has(job.status)
     const isNext = !isActive && job.id === nextJob?.id
@@ -176,7 +218,11 @@ export function JobListScreen({ navigation }: any) {
       (Boolean(job.address?.trim()) || Boolean(job.customerPhone?.trim()))
     return (
       <ScheduleCard
-        agenda
+        agenda="jobs"
+        stop={stop}
+        connectedAbove={connectedAbove}
+        connectedBelow={connectedBelow}
+        confirmedInHeading={confirmedInHeading}
         key={job.id}
         job={job}
         hint={hint}
@@ -184,15 +230,15 @@ export function JobListScreen({ navigation }: any) {
         onPress={() => navigation.navigate('JobDetail', { jobId: job.id })}
       >
         {showQuickActions ? (
-          <View style={[styles.quickActions, fontScale > 1.3 && styles.stacked]}>
+          <View style={styles.quickActions}>
             {job.address?.trim() ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('jobs.directionsTo', { address: jobSuburb(job) ?? job.title })}
                 onPress={() => openDirections(job.address)}
-                style={({ pressed }) => [styles.quickActionBtn, pressed && styles.quickActionPressed]}
+                style={quickActionStyle}
               >
-                <Icon name="navigate" size={16} color={colors.accentText} />
+                <Icon name="navigate" size={18} color={colors.ctaTintText} />
                 <AppText
                   variant="label"
                   weight="600"
@@ -207,9 +253,9 @@ export function JobListScreen({ navigation }: any) {
                 accessibilityRole="button"
                 accessibilityLabel={t('jobs.callName', { name: job.customerName || t('jobs.customer') })}
                 onPress={() => callCustomer(job.customerPhone)}
-                style={({ pressed }) => [styles.quickActionBtn, pressed && styles.quickActionPressed]}
+                style={quickActionStyle}
               >
-                <Icon name="phone" size={16} color={colors.accentText} />
+                <Icon name="phone" size={18} color={colors.ctaTintText} />
                 <AppText
                   variant="label"
                   weight="600"
@@ -226,7 +272,7 @@ export function JobListScreen({ navigation }: any) {
   }
 
   return (
-    <Screen padded={false} contentStyle={styles.screenContent}>
+    <Screen key={fontScale} padded={false} contentStyle={styles.screenContent}>
       <View style={[styles.pinnedHeader, scrollHeader.scrolled && styles.pinnedHeaderScrolled]}>
         <View style={[styles.headerPad, compact && styles.narrow]}>
           <LargeTitle
@@ -289,7 +335,7 @@ export function JobListScreen({ navigation }: any) {
                   accessibilityRole="tab"
                   accessibilityLabel={label}
                   accessibilityState={{ selected: tab === value }}
-                  onPress={() => setTab(value)}
+                  onPress={() => selectTab(value)}
                   style={[styles.filter, value === 'upcoming' && styles.longFilter, tab === value && styles.selected]}
                 >
                   <AppText variant="label" align="center" weight={tab === value ? '600' : '400'}>
@@ -299,11 +345,18 @@ export function JobListScreen({ navigation }: any) {
               ))}
             </View>
           ) : (
-            <SegmentedControl accessibilityLabel={t('jobs.filter')} options={segments} value={tab} onChange={setTab} />
+            <SegmentedControl accessibilityLabel={t('jobs.filter')} options={segments} value={tab} onChange={selectTab} />
           )}
         </View>
 
-        {q ? (
+        {todayOnly ? (
+          <View style={[styles.searchMeta, compact && styles.narrow]}>
+            <Button variant="text" size="sm" wrapLabel icon="close"
+              label={t('shortcuts.today') + ' · ' + t('jobs.count', { count: visibleCount })}
+              accessibilityLabel={t('shortcuts.clearToday') + ', ' + t('jobs.count', { count: visibleCount })}
+              style={styles.clearToday} onPress={() => setTodayOnly(false)} />
+          </View>
+        ) : q ? (
           <View style={[styles.searchMeta, compact && styles.narrow]}>
             <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">
               {t('jobs.found', { count: visibleCount })}
@@ -318,6 +371,7 @@ export function JobListScreen({ navigation }: any) {
         onScroll={scrollHeader.onScroll}
         scrollEventThrottle={scrollHeader.scrollEventThrottle}
         ListHeaderComponent={
+          <>
           <ReadStatus
             label={t('jobs.list')}
             read={read}
@@ -335,9 +389,15 @@ export function JobListScreen({ navigation }: any) {
               </View>
             }
           />
+          {noCompleted ? (
+            <EmptyState icon="briefcase" title={t('shortcuts.noCompleted')} message={t('shortcuts.finish')}
+              actionLabel={jobs.length ? t('invoices.viewJobs') : t('jobs.first')}
+              onActionPress={jobs.length ? clearFilters : () => navigation.navigate('NewJob')} />
+          ) : null}
+          </>
         }
         ListEmptyComponent={
-          read.data && !read.failed ? (
+          read.data && !read.failed && !read.pending && !noCompleted ? (
             <EmptyState
               title={t('jobs.empty')}
               message={filtered ? t('jobs.tryFilter') : t('jobs.start')}
@@ -352,23 +412,23 @@ export function JobListScreen({ navigation }: any) {
         refreshControl={
           <RefreshControl refreshing={read.refreshing} onRefresh={read.onRefresh} tintColor={colors.accent} />
         }
-        renderItem={({ item: section }) => (
-          <View>
-            <View
-              accessible
-              accessibilityRole="header"
-              accessibilityLabel={`${section.title}, ${t('jobs.count', { count: section.data.length })}`}
-              style={styles.dayHead}
-            >
-              <AppText variant="label" tone="muted" weight="600">{section.title}</AppText>
-              <AppText variant="label" tone="muted">·</AppText>
-              <AppText variant="label" tone="muted">
-                {t('jobs.count', { count: section.data.length })}
-              </AppText>
+        renderItem={({ item: section }) => {
+          const confirmed = section.data.every(job =>
+            (job.status === 'UPCOMING' || job.status === 'PENDING') &&
+            stops.has(job.id) && !needsAppointment(job) && !isJobUnsynced(job.id),
+          )
+          return (
+            <View>
+              <GroupHeading
+                compact
+                item={{ id: section.key, heading: section.title, count: section.data.length }}
+                countLabel={t('jobs.count', { count: section.data.length })}
+                confirmedLabel={confirmed ? t('jobStatus.confirmed') : undefined}
+              />
+              {section.data.map((job, index) => renderCard(job, index, section, confirmed))}
             </View>
-            {section.data.map(renderCard)}
-          </View>
-        )}
+          )
+        }}
         contentContainerStyle={[styles.listContent, compact && styles.narrow, { paddingBottom }]}
       />
     </Screen>
@@ -404,6 +464,7 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.size.screenPadding,
     marginTop: t.space.s,
   },
+  clearToday: { minHeight: 48 },
   filters: {
     flexDirection: 'row',
     padding: t.space.xs,
@@ -429,23 +490,22 @@ const useStyles = makeStyles((t) => ({
     gap: t.space.sm,
     paddingTop: t.space.m,
   },
-  dayHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    flexWrap: 'wrap',
-    columnGap: t.space.xs,
-    paddingTop: t.space.ml,
-  },
-  quickActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: t.space.l },
-  stacked: { flexDirection: 'column', alignItems: 'stretch' },
+  quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.s, marginTop: t.space.sm },
+  stackedAction: { flexBasis: '100%' },
   narrow: { paddingHorizontal: t.space.m },
   quickActionBtn: {
+    flexBasis: 0,
+    flexGrow: 1,
     minHeight: 48,
     minWidth: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
+    gap: t.space.s,
+    padding: t.space.s,
+    borderRadius: t.radius.control,
+    backgroundColor: t.colors.ctaTint,
   },
   quickActionPressed: { opacity: 0.7 },
-  quickActionText: { color: t.colors.accentText, flexShrink: 1 },
+  quickActionText: { color: t.colors.ctaTintText, flexShrink: 1, textAlign: 'center' },
 }))

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, BackHandler, Pressable, View } from 'react-native'
-import { AppText, Button, Card, Icon, makeStyles } from '@tradiemate/ui-native'
+import { AppText, Button, Icon, makeStyles } from '@tradiemate/ui-native'
 import api, { ApiError } from '../../services/apiService'
 import { snapshotOwner } from '../../offline/snapshots'
 import { formatAUD } from '../../utils/gst'
@@ -214,7 +214,7 @@ export function InvoiceNoteDraft({ jobId, profileId, initialOpen, quote, quotes,
           <Icon name="arrowRight" size={18} />
         </Pressable>
       ) : (
-        <Card tone="surface" padding="sm" style={styles.stack}>
+        <View style={styles.stack}>
           <View style={styles.row}>
             <AppText variant="navTitle" accessibilityRole="header" style={styles.grow}>
               {lines.length ? 'Review draft' : 'Select job notes'}
@@ -251,7 +251,7 @@ export function InvoiceNoteDraft({ jobId, profileId, initialOpen, quote, quotes,
                 loading={stage === 'checking'} onPress={() => run('apply')} />
             </>
           )}
-        </Card>
+        </View>
       )}
       {!!notice && <AppText variant="label" accessibilityRole="alert" accessibilityLiveRegion="polite">{notice}</AppText>}
     </View>

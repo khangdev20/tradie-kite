@@ -12,7 +12,9 @@ type Renderer = ReactTestRenderer.ReactTestRenderer
 let mockConnected = true
 let mockProfile = { id: 'p1', orgId: 'org-1' }
 jest.mock('../../src/store/auth.store',()=>({
-  useAuthStore:(select:any)=>select({profileContext:{activeProfile: mockProfile}}),
+  useAuthStore: Object.assign((select: any) => select({tradieId: 't1', profileContext: {activeProfile: mockProfile}}), {
+    getState: () => ({tradieId: 't1', profileContextCurrent: true, profileContext: {activeProfile: mockProfile}}),
+  }),
 }))
 const mockAddToQueue = jest.fn(() => true)
 
@@ -246,6 +248,51 @@ describe('NotificationsScreen (ADR-0051 Slice 3)', () => {
     expect(hasText(r, 'Previous profile')).toBe(false)
   })
 
+  const payment = {
+    id: 'pay', type: 'PAYMENT_RECEIVED', title: 'Payment received', body: '$95.00', createdAt: nowIso,
+    data: { invoiceId: 'i1', invoiceNumber: 'untrusted' },
+  }
+  const receipt = { id: 'i1', status: 'PAID', invoiceNumber: 'INV-004', totalCents: 9500 }
+  const viewInvoice = (r: Renderer) => r.root.findAll(n =>
+    n.props.onPress && n.props.accessibilityLabel?.startsWith('View invoice, Payment received'),
+  )[0].props.onPress()
+  it.each([true, false])('opens the invoice in the inbox stack independently of read status %s', async isRead => {
+    mockApi.get.mockResolvedValueOnce({ success: true, data: { notifications: [{ ...payment, isRead }] } })
+      .mockResolvedValueOnce({ success: true, data: receipt })
+    mockApi.patch.mockRejectedValueOnce(new Error('read receipt unavailable'))
+    const r = await render(<NotificationsScreen navigation={navigation} />)
+    await act(async () => { await viewInvoice(r) })
+    expect(mockApi.get).toHaveBeenCalledWith('/invoices/i1', { headers: { 'X-Expected-Profile-Id': 'p1' } })
+    expect(navigation.navigate).toHaveBeenCalledWith('InvoiceDetail', { invoice: receipt })
+    expect(mockApi.patch).toHaveBeenCalledTimes(isRead ? 0 : 1)
+    mockApi.patch.mockReset()
+  })
+
+  it('ignores a payment read that finishes after a profile switch', async () => {
+    mockApi.get.mockResolvedValueOnce({ success: true, data: { notifications: [{ ...payment, isRead: true }] } })
+      .mockImplementationOnce(async () => {
+        mockProfile = { id: 'p2', orgId: 'other' }
+        return { success: true, data: receipt }
+      })
+    const r = await render(<NotificationsScreen navigation={navigation} />)
+    await act(async () => { await viewInvoice(r) })
+    expect(navigation.navigate).not.toHaveBeenCalled()
+  })
+
+  it.each(['offline', 'wrong id', 'forbidden'])('keeps the notification readable when %s', async failure => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    mockConnected = failure !== 'offline'
+    mockApi.get.mockResolvedValueOnce({ success: true, data: { notifications: [{ ...payment, isRead: true }] } })
+    if (failure === 'forbidden') mockApi.get.mockRejectedValueOnce({ status: 403 })
+    if (failure === 'wrong id') mockApi.get.mockResolvedValueOnce({ success: true, data: { ...receipt, id: 'i2' } })
+    const r = await render(<NotificationsScreen navigation={navigation} />)
+    await act(async () => { await viewInvoice(r) })
+    expect(navigation.navigate).not.toHaveBeenCalled()
+    expect(alert).toHaveBeenCalledWith('Invoice unavailable', expect.any(String))
+    expect(hasText(r, '$95.00')).toBe(true)
+    alert.mockRestore()
+  })
+
   it('marks a single unread notification read on press', async () => {
     mockApi.get.mockResolvedValue({
       success: true,
@@ -378,8 +425,10 @@ describe('SignatureScreen (ADR-0051 Slice 3)', () => {
     // Offline path
     mockConnected = false
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    const offlineInvoice = { invoiceId: 'inv-2', invoiceNumber: 'INV-0042', customerName: 'Jo',
+      jobTitle: 'Repair', jobId: 'job-2', profileId: 'profile-2', amountCents: 10000 }
     const rOff = await render(
-      <SignatureScreen navigation={navigation} route={{ params: { invoiceId: 'inv-2', amountCents: 10000 } }} />,
+      <SignatureScreen navigation={navigation} route={{ params: offlineInvoice }} />,
     )
     const canvasOff = rOff.root.findAll(
       (n) => typeof n.props.onOK === 'function' && typeof n.props.onEnd === 'function',
@@ -395,6 +444,8 @@ describe('SignatureScreen (ADR-0051 Slice 3)', () => {
       'SAVE_SIGNATURE',
       expect.objectContaining({ invoiceId: 'inv-2', signatureData: validSig }),
     )
+    await act(async () => { alertSpy.mock.calls.at(-1)?.[2]?.[0].onPress?.() })
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Payment', offlineInvoice)
     alertSpy.mockRestore()
   })
 })
@@ -420,6 +471,37 @@ it('rejects blank signatures and keeps the drawing available for retry after an 
     const buttons = alert.mock.calls[alert.mock.calls.length - 1][2]
     buttons?.[0].onPress?.()
     expect(navigation.navigate).toHaveBeenCalledWith('Payment', { invoiceId: 'inv-x', amountCents: 4100 })
+  } finally {
+    alert.mockRestore()
+  }
+})
+
+it('returns to review or sign later and protects ink on any back action', async () => {
+  const { usePreventRemove } = require('@react-navigation/native')
+  const dispatch = jest.fn()
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+  try {
+    const r = await render(
+      <SignatureScreen navigation={{ ...navigation, dispatch }}
+        route={{ params: { invoiceId: 'inv-9', amountCents: 9500, invoiceNumber: 'INV-9' } }} />,
+    )
+    await act(async () => pressable(r, 'Review invoice').props.onPress())
+    await act(async () => pressable(r, 'Sign later').props.onPress())
+    expect(navigation.goBack).toHaveBeenCalledTimes(2)
+    expect(mockApi.patch).not.toHaveBeenCalled()
+    expect(mockAddToQueue).not.toHaveBeenCalled()
+    const canvas = r.root.findAll(n => n.props.onOK && n.props.onEnd)[0]
+    await act(async () => canvas.props.onEnd())
+    const [guarded, attempt] = usePreventRemove.mock.calls.at(-1)
+    expect(guarded).toBe(true)
+    const action = { type: 'GO_BACK' }
+    attempt({ data: { action } })
+    alert.mock.calls.at(-1)?.[2]?.[0].onPress?.()
+    expect(dispatch).not.toHaveBeenCalled()
+    attempt({ data: { action } })
+    alert.mock.calls.at(-1)?.[2]?.[1].onPress?.()
+    expect(dispatch).toHaveBeenCalledWith(action)
+    expect(navigation.navigate).not.toHaveBeenCalled()
   } finally {
     alert.mockRestore()
   }

@@ -121,7 +121,7 @@ it('offers only completed, unbilled work and rechecks the chosen job under the s
   for (const title of ['Paid', 'Upcoming', 'Queued']) expect(button(title)).toBeUndefined()
   await press(job.title)
   expect(get).toHaveBeenCalledWith('/jobs/new', expect.objectContaining({ headers: { 'X-Expected-Profile-Id': 'profile' } }))
-  expect(navigation.navigate).toHaveBeenCalledWith('InvoiceBuilder', { jobId: job.id, draftFromNotes: draft })
+  expect(navigation.navigate).toHaveBeenCalledWith('InvoiceBuilder', { jobId: job.id, jobTitle: job.title, draftFromNotes: draft })
 })
 
 it.each(['invoiced', 'switched', 'queued'])('does not open a stale job if %s during the check', async change => {

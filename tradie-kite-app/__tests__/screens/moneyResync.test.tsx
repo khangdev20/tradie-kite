@@ -1,16 +1,19 @@
 // ADR-0057 — design re-sync: Invoices, Invoice, Account, Documents, Earnings.
 import React from 'react'
-import { FlatList, Linking, StyleSheet, useWindowDimensions } from 'react-native'
+import { FlatList, Linking, StyleSheet, Text, useWindowDimensions } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { I18nextProvider } from 'react-i18next'
-import { subDays } from 'date-fns'
-import { Button, Screen, ScreenFooter, ThemeProvider } from '@tradiemate/ui-native'
+import { format, subDays } from 'date-fns'
+import { Button, Screen, ScreenFooter, THEME_PRESETS, ThemeProvider } from '@tradiemate/ui-native'
 import { createI18nInstance } from '../../src/i18n'
+import * as snapshots from '../../src/offline/snapshots'
 import api from '../../src/services/apiService'
 import { InvoiceListScreen } from '../../src/screens/invoices/InvoiceListScreen'
 import { InvoiceDetailScreen, invoiceStatusDisplay } from '../../src/screens/invoices/InvoiceDetailScreen'
 import { InvoiceShortcuts } from '../../src/screens/invoices/InvoiceShortcuts'
-import { RoofFrame } from '../../src/components/shared/RoofFrame'
+import { MoneyPair } from '../../src/components/shared/MoneyTotal'
+import { ActivityFilters } from '../../src/components/shared/ActivityFilters'
+import { InvoiceDraftEntry } from '../../src/screens/invoices/debug/InvoiceDraftEntry'
 import { InvoiceScreen } from '../../src/screens/invoices/InvoiceScreen'
 import { AccountScreen } from '../../src/screens/profile/AccountScreen'
 import { DocumentsScreen } from '../../src/screens/documents/DocumentsScreen'
@@ -110,6 +113,7 @@ afterEach(async () => {
     live.forEach((r) => r.unmount())
   })
   live.length = 0
+  jest.restoreAllMocks()
 })
 
 const now = new Date()
@@ -157,6 +161,92 @@ describe('Invoice scrolling', () => {
 })
 
 describe('Invoices list', () => {
+  it.each([
+    [1, '1 day overdue'],
+    [17, '17 days overdue'],
+    [null, 'Overdue'],
+  ] as const)('shows the overdue notice once beside the customer for %s days', async (days, notice) => {
+    const due = days ? subDays(now, days) : null
+    const item = invoice({
+      status: 'OVERDUE', customerName: 'Mia Carter', jobTitle: 'Tap repair',
+      dueAt: due?.toISOString() ?? null, createdAt: '2026-12-01T12:00:00',
+    })
+    serve({ '/invoices': { invoices: [item] } })
+    const r = await render(<InvoiceListScreen navigation={navigation} />)
+    const date = due ? `Due ${format(due, 'd MMM yyyy')}` : 'No due date, Created 1 Dec 2026'
+    const details = pressable(r, `Mia Carter, ${notice}, Tap repair, INV-0042, $286.00, ${date}`)
+    const lines = details.findAllByType(Text).map(n => collectText(n.props.children))
+    expect(lines).toEqual(['Mia Carter', notice, 'Tap repair', `INV-0042 · ${date.replace(', ', ' · ')}`])
+    expect(pressable(r, 'Collect payment for INV-0042, Mia Carter, $286.00')).toBeDefined()
+  })
+
+  it.each([[390, 1], [320, 2]])('keeps the reference inside the details target and Collect separate at %i pt and scale %i', async (width, fontScale) => {
+    jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 844, scale: 3, fontScale })
+    const item = invoice({ customerName: 'Mia Carter', jobTitle: 'Tap repair', dueAt: '2026-12-13T12:00:00' })
+    serve({ '/invoices': { invoices: [item] } })
+    const r = await render(<InvoiceListScreen navigation={navigation} />)
+    const details = pressable(r, 'Mia Carter, Tap repair, INV-0042, $286.00, Awaiting payment, Due 13 Dec 2026')
+    const collect = pressable(r, 'Collect payment for INV-0042, Mia Carter, $286.00')
+    const lines = details.findAllByType(Text).map(n => collectText(n.props.children))
+    expect(lines).toContain('INV-0042 · Due 13 Dec 2026')
+    expect(lines).not.toContain('Collect')
+    await act(async () => { details.props.onPress() })
+    expect(navigation.navigate).toHaveBeenCalledWith('InvoiceDetail', { invoice: item })
+    await act(async () => { collect.props.onPress() })
+    expect(navigation.navigate).toHaveBeenCalledTimes(2)
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Payment', expect.objectContaining({ invoiceId: item.id }))
+  })
+
+  it.each([
+    [390, 1, true],
+    [320, 1, false],
+    [390, 2, false],
+  ] as const)('keeps one Debug entry at %i pt and scale %f, outside the scrollable chips', async (width, fontScale, inline) => {
+    jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 844, scale: 2, fontScale })
+    serve({ '/invoices': { invoices: [invoice()] } })
+    const r = await render(<InvoiceListScreen navigation={navigation} />)
+    const filters = () => r.root.findByType(ActivityFilters)
+    expect(r.root.findAllByType(InvoiceDraftEntry)).toHaveLength(1)
+    expect(!!filters().props.trailing).toBe(inline)
+    expect(r.root.findByType(MoneyPair).props.plain).toBe(true)
+    await act(async () => {
+      filters().props.onApply({ values: ['unpaid'], period: { kind: 'week' } })
+    })
+    expect(filters().props.trailing).toBeNull()
+    expect(r.root.findAllByType(InvoiceDraftEntry)).toHaveLength(1)
+    await act(async () => { r.root.findByProps({ accessibilityLabel: 'Search invoices' }).props.onPress() })
+    expect(r.root.findAllByType(InvoiceDraftEntry)).toHaveLength(0)
+    expect(r.root.findAllByType(MoneyPair)).toHaveLength(0)
+  })
+
+  it.each(THEME_PRESETS)('uses the selected $id surface and matching foreground in both schemes', async ({ id, palettes }) => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const r = await render(
+        <ThemeProvider scheme={scheme} themeId={id}>
+          <MoneyPair first={{ label: 'To collect', amount: '$485.00' }} second={{ label: 'Paid', amount: '$0.00' }} />
+        </ThemeProvider>,
+      )
+      const pair = r.root.findByType(MoneyPair).children[0] as ReactTestRenderer.ReactTestInstance
+      expect(StyleSheet.flatten(pair.props.style).backgroundColor).toBe(palettes[scheme].ctaTint)
+      const values = pair.findAllByType(Text)
+      expect(values).toHaveLength(4)
+      for (const value of values) expect(StyleSheet.flatten(value.props.style).color).toBe(palettes[scheme].ctaTintText)
+    }
+  })
+
+  it.each([
+    [390, 1, '$1,057.00', 'row'],
+    [390, 2, '$1,057.00', 'column'],
+    [320, 1, '$1,234,567.89', 'column'],
+  ] as const)('keeps both labelled amounts legible at %i pt, scale %f and %s', async (width, fontScale, amount, layout) => {
+    jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 844, scale: 2, fontScale })
+    const r = await render(<MoneyPair first={{ label: 'To collect', amount }} second={{ label: 'Paid', amount: '$8.99' }} />)
+    const group = r.root.findByType(MoneyPair).children[0] as ReactTestRenderer.ReactTestInstance
+    expect(StyleSheet.flatten(group.props.style).flexDirection ?? 'column').toEqual(layout)
+    expect(group.findByProps({ accessibilityLabel: `To collect, ${amount}` })).toBeDefined()
+    expect(group.findByProps({ accessibilityLabel: 'Paid, $8.99' })).toBeDefined()
+  })
+
   it('keeps the status and creation date when no due date is available', async () => {
     serve({ '/invoices': { invoices: [invoice({ createdAt: '2026-12-14T03:00:00Z' })] } })
     const r = await render(<InvoiceListScreen navigation={navigation} />)
@@ -185,7 +275,7 @@ describe('Invoices list', () => {
     expect(r.root.findByProps({ accessibilityLabel: 'Paid this week, $50.00' })).toBeDefined()
     expect(hasText(r, '100 invoices loaded')).toBe(false)
     expect(hasText(r, 'Awaiting payment')).toBe(true)
-    expect(hasText(r, 'Overdue 3 days')).toBe(true)
+    expect(hasText(r, '3 days overdue')).toBe(true)
   })
 
   it('includes every cursor page in invoice totals', async () => {
@@ -201,10 +291,10 @@ describe('Invoice detail', () => {
   const open = (over: Record<string, unknown> = {}) =>
     render(<InvoiceDetailScreen navigation={navigation} route={{ params: { invoice: invoice(over) } }} />)
 
-  it('retains the roof and repeats the same invoice total at large text sizes', async () => {
+  it('keeps the reference and repeats the same invoice total at large text sizes', async () => {
     jest.mocked(useWindowDimensions).mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 1.6 })
     const r = await open({ totalCents: 123456789 })
-    expect(r.root.findAllByType(RoofFrame)).toHaveLength(1)
+    expect(texts(r)).toContain('INV-0042')
     for (const prefix of ['Total', 'Invoice total']) {
       expect(r.root.findByProps({ accessibilityLabel: `${prefix}, $1,234,567.89` })).toBeDefined()
     }
@@ -229,6 +319,14 @@ describe('Invoice detail', () => {
     const buttons = r.root.findAllByType(Button).map(n => n.props.label)
     expect(buttons.filter(label => label === 'View PDF')).toHaveLength(1)
     expect(buttons.filter(label => label === 'Collect payment')).toHaveLength(secondary.length ? 1 : 0)
+  })
+
+  it('keeps collection available without the direct mark-paid shortcut while a signature is pending', async () => {
+    mockQueue.push({ action: 'SAVE_SIGNATURE', payload: { invoiceId: 'i1' } })
+    const r = await open({ status: 'SENT' })
+    expect(pressable(r, 'Collect payment')).toBeDefined()
+    expect(pressable(r, 'Get signature')).toBeUndefined()
+    expect(pressable(r, 'Mark INV-0042 as paid')).toBeUndefined()
   })
 
   it('keeps only the PDF action when a draft has a queued cash payment', async () => {
@@ -293,11 +391,11 @@ describe('Invoice detail', () => {
     await act(async () => {
       pressable(r, 'Get signature').props.onPress()
     })
-    expect(navigation.navigate).toHaveBeenCalledWith('Signature', { invoiceId: 'i1', amountCents: 28600, gstCents: 2600 })
+    expect(navigation.navigate).toHaveBeenCalledWith('Signature', { profileId: 'p1', status: 'SENT', invoiceNumber: 'INV-0042', invoiceId: 'i1', amountCents: 28600, gstCents: 2600 })
     await act(async () => {
       pressable(r, 'Collect payment').props.onPress()
     })
-    expect(navigation.navigate).toHaveBeenCalledWith('Payment', { invoiceId: 'i1', amountCents: 28600, gstCents: 2600 })
+    expect(navigation.navigate).toHaveBeenCalledWith('Payment', { profileId: 'p1', status: 'SENT', invoiceNumber: 'INV-0042', invoiceId: 'i1', amountCents: 28600, gstCents: 2600 })
     expect(pressable(r, 'View PDF')).toBeDefined()
     expect(pressable(r, 'Mark INV-0042 as paid')).toBeDefined()
   })
@@ -346,7 +444,7 @@ describe('Account', () => {
     })
   })
 
-  it('renders readiness as a tappable progress card with checklist arrow (ADR-0087)', async () => {
+  it('shows the outstanding check and the route to the full checklist in the progress card', async () => {
     const r = await render(<AccountScreen navigation={navigation as any} route={{ key: 'p', name: 'ProfileMain' } as any} />)
     const header = r.root.findAll((n) => n.props.accessibilityRole === 'header' && collectText(n.props.children) === 'Mia Carter')
     expect(header.length).toBeGreaterThan(0)
@@ -355,6 +453,7 @@ describe('Account', () => {
     )[0]
     expect(readiness).toBeDefined()
     expect(readiness.findAll((n) => n.props.name === 'arrowRight')).toHaveLength(1)
+    expect(readiness.props.accessibilityLabel).toContain('Trade licence')
     await act(async () => {
       readiness.props.onPress()
     })
@@ -408,7 +507,8 @@ describe('Documents', () => {
     })
     const r = await render(<DocumentsScreen navigation={navigation} />)
     expect(hasText(r, 'QBCC · to 14 Aug 2027')).toBe(true)
-    expect(texts(r)).toContain('to 30 Dec 2026')
+    expect(hasText(r, 'to 30 Dec 2026')).toBe(true)
+    expect(hasText(r, 'Expiring soon')).toBe(true)
     expect(r.root.findByType(ScreenFooter).props.divider).toBeFalsy()
   })
 })
@@ -445,4 +545,58 @@ describe('Earnings', () => {
     const r = await render(<EarningsScreen navigation={navigation} />)
     expect(hasText(r, 'Recent')).toBe(false)
   })
+})
+
+async function openReminderMenu(detail: Renderer) {
+  await act(async () => pressable(detail, 'More invoice actions').props.onPress())
+  expect(pressable(detail, 'Cancel')).toBeDefined()
+  // The sheet appends a description to the accessible name.
+  return detail.root.findAll(n => n.props.accessibilityRole === 'button' &&
+    /^Share payment reminder\b/.test(n.props.accessibilityLabel) && typeof n.props.onPress === 'function')[0]
+}
+
+it('keeps queued cash out of Collect and payment reminders across invoice views', async () => {
+  const item = invoice({ status: 'SENT', customerName: 'Ada' })
+  serve({ '/invoices': { invoices: [item] }, '/invoices/i1': item })
+  jest.spyOn(snapshots, 'snapshot').mockImplementation(key => key === 'share-outcome:i1' ? 'unconfirmed' : undefined)
+  const open = () => render(<InvoiceDetailScreen navigation={navigation} route={{ params: { invoice: item } }} />)
+  const before = await open()
+  expect(pressable(before, 'Share again')).toBeDefined()
+  expect(await openReminderMenu(before)).toBeDefined()
+
+  mockQueue.push({ action: 'RECORD_CASH_PAYMENT', payload: { invoiceId: 'i1' } })
+  const list = await render(<InvoiceListScreen navigation={navigation} />)
+  expect(pressable(list, 'Collect payment for INV-0042, Ada, $286.00')).toBeUndefined()
+  await act(async () => pressable(list, 'Cash · Waiting to sync, INV-0042, Ada, $286.00').props.onPress())
+  expect(navigation.navigate).toHaveBeenCalledWith('Profile', { screen: 'SyncHealth', initial: false })
+  const detail = await open()
+  expect(pressable(detail, 'Collect payment')).toBeUndefined()
+  expect(pressable(detail, 'View sync status')).toBeDefined()
+  expect(pressable(detail, 'Share again')).toBeUndefined()
+  expect(await openReminderMenu(detail)).toBeUndefined()
+})
+
+it('retains cash reconciliation across row navigation when the post-sync refresh fails', async () => {
+  mockQueue.push({ action: 'RECORD_CASH_PAYMENT', payload: { invoiceId: 'i1' } })
+  const item = invoice({ customerName: 'Ada', dueAt: '2026-12-13T12:00:00' })
+  serve({ '/invoices': { invoices: [item] } })
+  const list = await render(<InvoiceListScreen navigation={navigation} />)
+  mockApi.get.mockRejectedValue(new Error('offline'))
+  mockQueue.length = 0
+  await act(async () => {
+    list.update(<I18nextProvider i18n={i18n}><ThemeProvider scheme="light">
+      <InvoiceListScreen navigation={navigation} />
+    </ThemeProvider></I18nextProvider>)
+  })
+  await act(async () => pressable(list, 'Ada, INV-0042, $286.00, Due 13 Dec 2026').props.onPress())
+  const params = navigation.navigate.mock.calls.at(-1)[1]
+  expect(params).toEqual({ invoice: item, checkCash: true })
+  const detail = await render(<InvoiceDetailScreen navigation={navigation} route={{ params }} />)
+  expect(pressable(detail, 'Collect payment')).toBeUndefined()
+  expect(pressable(detail, 'Mark INV-0042 as paid')).toBeUndefined()
+  expect(await openReminderMenu(detail)).toBeUndefined()
+  serve({ '/invoices/i1': { ...item, status: 'PAID', paidAt: now.toISOString() } })
+  await act(async () => { await pressable(detail, 'Check payment status').props.onPress() })
+  expect(hasText(detail, 'Paid')).toBe(true)
+  expect(pressable(detail, 'Collect payment')).toBeUndefined()
 })

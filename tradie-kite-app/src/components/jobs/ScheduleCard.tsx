@@ -1,10 +1,12 @@
 import { useAppTranslation } from '../../i18n'
 import React from 'react'
+import { format } from 'date-fns'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { AppText, Icon, makeStyles, useTheme } from '@tradiemate/ui-native'
 import type { ListedJob } from '../../services/jobListRead'
 import { formatClock, formatDuration } from '../../utils/when'
-import { jobStatusDisplay, needsAppointment } from '../../utils/jobStatus'
+import { jobStatusDisplay, needsAppointment, needsResponse } from '../../utils/jobStatus'
+import { STOP_SIZE, StopNumber } from './StopNumber'
 import { JobStatusPill } from './JobStatusPill'
 
 export const ACTIVE_STATUSES = new Set(['COMMUTING', 'ARRIVED', 'IN_PROGRESS'])
@@ -41,7 +43,12 @@ export function jobSubtitle(job: {
 }
 
 type Props = {
-  agenda?: boolean
+  agenda?: boolean | 'jobs'
+  stop?: number
+  connectedAbove?: boolean
+  connectedBelow?: boolean
+  confirmedInHeading?: boolean
+  preview?: boolean
   job: ListedJob
   hint?: string | null
   unsynced?: boolean
@@ -50,21 +57,28 @@ type Props = {
 }
 
 /** One reading order across Today, the Jobs list and a selected calendar day. */
-export function ScheduleCard({ agenda = false, job, hint, unsynced, onPress, children }: Props) {
+export function ScheduleCard({
+  agenda = false, stop, connectedAbove, connectedBelow, confirmedInHeading,
+  preview, job, hint, unsynced, onPress, children,
+}: Props) {
   const styles = useStyles()
   const { colors } = useTheme()
   const { t, language } = useAppTranslation()
   const { width, fontScale } = useWindowDimensions()
   const active = ACTIVE_STATUSES.has(job.status)
+  const inJobs = agenda === 'jobs'
   const urgent = job.urgency === 'EMERGENCY'
-  const displayStatus = needsAppointment(job) ? 'UNSCHEDULED' : job.status
+  const displayStatus = needsResponse(job) ? 'CUSTOMER_REQUEST' : needsAppointment(job) ? 'UNSCHEDULED' : job.status
   const status = jobStatusDisplay(displayStatus, t)
-  const time = job.scheduledAt ? formatClock(new Date(job.scheduledAt), language) : t('jobs.unscheduled')
+  const appointment = job.scheduledAt ? new Date(job.scheduledAt) : null
+  const time = appointment ? formatClock(appointment, language) : t('jobs.unscheduled')
   const duration =
     job.estimatedDurationMin && job.estimatedDurationMin > 0 ? formatDuration(job.estimatedDurationMin, language) : null
   const subtitle = jobSubtitle(job) || job.address?.trim()
   const spoken = [
+    stop && t('jobs.stopNumber', { number: stop }),
     job.title,
+    inJobs && appointment && format(appointment, language === 'zh-Hans' ? 'yyyy年M月d日' : 'd MMM yyyy'),
     time,
     duration,
     hint,
@@ -80,7 +94,7 @@ export function ScheduleCard({ agenda = false, job, hint, unsynced, onPress, chi
   const flags = hint || urgent || unsynced ? (
     <>
       {hint ? (
-        <AppText variant="caption" weight="600" style={styles.next}>
+        <AppText variant="caption" weight="600" tone="accent" style={!inJobs && styles.next}>
           {hint}
         </AppText>
       ) : null}
@@ -98,10 +112,20 @@ export function ScheduleCard({ agenda = false, job, hint, unsynced, onPress, chi
   ) : null
 
   if (agenda) {
-    const stacked = width < 360 || fontScale > 1.15 || !job.scheduledAt
-    const timeWidth = Math.ceil((language === 'zh-Hans' ? 92 : 80) * fontScale)
+    const stacked = width < 360 || fontScale > 1.15 || (!inJobs && !appointment)
+    const timeWidth = Math.ceil((!appointment ? 106 : language === 'zh-Hans' ? 92 : 80) * fontScale)
+    const showStatus = !(inJobs && confirmedInHeading) && (!preview || displayStatus !== 'UPCOMING')
+    const linkAbove = inJobs && !stacked && connectedAbove
+    const linkBelow = inJobs && !stacked && connectedBelow
     return (
-      <View key={fontScale} style={styles.agendaRow}>
+      <View key={fontScale} style={[styles.agendaRow, linkBelow && styles.joinedRow]}>
+        {(linkAbove || linkBelow) && (
+          <View pointerEvents="none" style={[
+            styles.stopLine,
+            !linkAbove && styles.startLine,
+            linkBelow ? styles.extendLine : styles.endLine,
+          ]} />
+        )}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={spoken}
@@ -111,24 +135,34 @@ export function ScheduleCard({ agenda = false, job, hint, unsynced, onPress, chi
           style={({ pressed }) => [
             styles.agendaBody,
             !stacked && styles.columns,
+            inJobs && !stacked && styles.topAligned,
             focused && styles.focus,
             pressed && styles.pressed,
           ]}
         >
-          <View style={stacked ? styles.time : [styles.timeColumn, { width: timeWidth }]}>
-            <AppText variant="bodySm" weight="600" tabular style={active && styles.activeTime}>{time}</AppText>
-            {duration ? <AppText variant="caption" tone="muted">{duration}</AppText> : null}
-          </View>
-          <View style={[styles.description, !stacked && styles.place]}>
-            <AppText variant="body" weight="600">{job.title}</AppText>
-            {subtitle ? <AppText variant="label" tone="muted">{subtitle}</AppText> : null}
-            <View style={styles.tags}>
-              <JobStatusPill status={displayStatus} compact />
-              {flags}
+          <View style={[styles.identity, !stacked && styles.place, inJobs && styles.topAligned]}>
+            {stop ? <StopNumber number={stop} current={active} muted={inJobs && !active && !hint} /> : null}
+            <View style={styles.place}>
+              <AppText variant="body" weight="600">{job.title}</AppText>
+              {subtitle ? <AppText variant="label" tone="muted">{subtitle}</AppText> : null}
+              {showStatus || flags ? (
+                <View style={styles.tags}>
+                  {showStatus ? (
+                    <AppText variant="caption" tone={active ? 'accent' : 'muted'} weight="600">{status.label}</AppText>
+                  ) : null}
+                  {flags}
+                </View>
+              ) : null}
             </View>
           </View>
+          <View style={stacked ? styles.time : [styles.timeColumn, { width: timeWidth }]}>
+            <AppText variant="bodySm" weight="600" tabular style={!inJobs && active && styles.activeTime}>{time}</AppText>
+            {preview && displayStatus === 'UPCOMING' ? <AppText variant="caption" tone="muted">{status.label}</AppText> : null}
+            {duration && !preview ? <AppText variant="caption" tone="muted">{duration}</AppText> : null}
+          </View>
         </Pressable>
-        {children ? <View style={!stacked && { marginLeft: timeWidth + styles.columns.gap }}>{children}</View> : null}
+        {children ? <View style={!stacked && stop ? styles.indent : undefined}>{children}</View> : null}
+        {linkBelow && <View style={[styles.indent, styles.joinedDivider]} />}
       </View>
     )
   }
@@ -176,10 +210,22 @@ export function ScheduleCard({ agenda = false, job, hint, unsynced, onPress, chi
 
 const useStyles = makeStyles((t) => ({
   agendaRow: { borderBottomWidth: 1, borderBottomColor: t.colors.hairline, paddingBottom: t.space.sm },
-  agendaBody: { paddingTop: t.space.m, gap: t.space.xs, minHeight: 48 },
-  columns: { flexDirection: 'row', gap: t.space.sm },
+  joinedRow: { borderBottomWidth: 0, paddingBottom: 0 },
+  joinedDivider: { marginTop: t.space.sm, height: 1, backgroundColor: t.colors.hairline },
+  stopLine: {
+    position: 'absolute', top: 0, left: (STOP_SIZE - 1) / 2, width: 1,
+    backgroundColor: t.colors.hairlineOnFill,
+  },
+  startLine: { top: t.space.sm + STOP_SIZE / 2 },
+  extendLine: { bottom: 0 },
+  endLine: { height: t.space.sm + STOP_SIZE / 2 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
+  topAligned: { alignItems: 'flex-start' },
+  indent: { marginLeft: STOP_SIZE + t.space.sm },
+  agendaBody: { paddingTop: t.space.sm, gap: t.space.xs, minHeight: 48 },
+  columns: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
   focus: { outlineWidth: 2, outlineColor: t.colors.text, outlineOffset: 2 },
-  timeColumn: { gap: t.space.xs },
+  timeColumn: { alignItems: 'flex-end', gap: t.space.xxs },
   activeTime: { color: t.colors.accentText },
   description: { gap: t.space.xs },
   card: {

@@ -5,7 +5,6 @@ import {
   AppText,
   Banner,
   Button,
-  Card,
   EmptyState,
   Icon,
   ListRow,
@@ -401,6 +400,39 @@ export function EarningsScreen({ navigation }: any) {
         />
       )}
 
+      {recent.length > 0 ? (
+        <View style={styles.section}>
+          <SectionLabel label="Recent" actionLabel="See all" onActionPress={() => navigation.navigate('Invoices')} />
+          <View>
+            {recent.map((inv, i) => {
+              const status = invoiceStatusDisplay(inv)
+              const title = inv.customerName || inv.jobTitle || inv.invoiceNumber
+              const timing = inv.status === 'PAID' && inv.paidAt
+                ? `Paid ${format(new Date(inv.paidAt), 'EEE d MMM')}`
+                : status.label
+              const detail = [title !== inv.invoiceNumber && inv.invoiceNumber, timing].filter(Boolean).join(' · ')
+              return (
+                <MoneyRow
+                  key={inv.id}
+                  title={title}
+                  amount={formatAUD(inv.totalCents)}
+                  detail={detail}
+                  tone={status.tone}
+                  divider={i < recent.length - 1}
+                  onPress={() =>
+                    navigation.navigate('Invoices', {
+                      screen: 'InvoiceDetail',
+                      initial: false,
+                      params: { invoice: inv },
+                    })
+                  }
+                />
+              )
+            })}
+          </View>
+        </View>
+      ) : null}
+
       {bookkeeperAllowed ? (
         <View style={[styles.shortcutsRow, stackShortcuts && styles.shortcutsStacked]}>
           <Pressable
@@ -459,41 +491,8 @@ export function EarningsScreen({ navigation }: any) {
         </View>
       ) : null}
 
-      {recent.length > 0 ? (
-        <View style={styles.section}>
-          <SectionLabel label="Recent" actionLabel="See all" onActionPress={() => navigation.navigate('Invoices')} />
-          <View>
-            {recent.map((inv, i) => {
-              const status = invoiceStatusDisplay(inv)
-              const title = inv.customerName || inv.jobTitle || inv.invoiceNumber
-              const timing = inv.status === 'PAID' && inv.paidAt
-                ? `Paid ${format(new Date(inv.paidAt), 'EEE d MMM')}`
-                : status.label
-              const detail = [title !== inv.invoiceNumber && inv.invoiceNumber, timing].filter(Boolean).join(' · ')
-              return (
-                <MoneyRow
-                  key={inv.id}
-                  title={title}
-                  amount={formatAUD(inv.totalCents)}
-                  detail={detail}
-                  tone={status.tone}
-                  divider={i < recent.length - 1}
-                  onPress={() =>
-                    navigation.navigate('Invoices', {
-                      screen: 'InvoiceDetail',
-                      initial: false,
-                      params: { invoice: inv },
-                    })
-                  }
-                />
-              )
-            })}
-          </View>
-        </View>
-      ) : null}
-
       {ownerAllowed ? (
-        <Card tone="surface" padding="md" style={styles.payoutCard}>
+        <View style={styles.payoutCard}>
           <View style={styles.payoutHeader}>
             <View
               style={styles.shortcutIcon}
@@ -526,7 +525,7 @@ export function EarningsScreen({ navigation }: any) {
             accessibilityLabel="Payout settings"
             onPress={() => navigation.navigate('PayoutSetup')}
           />
-        </Card>
+        </View>
       ) : null}
 
       {ownerAllowed ? (
@@ -535,13 +534,13 @@ export function EarningsScreen({ navigation }: any) {
           {payoutsState === 'loading' ? (
             <SkeletonList rows={3} trailing={false} accessibilityLabel="Loading payouts" />
           ) : payoutsState === 'forbidden' ? (
-            <Card tone="fill" padding="md">
+            <View>
               <AppText variant="bodySm" tone="muted">
                 Only the business owner can view payouts.
               </AppText>
-            </Card>
+            </View>
           ) : payoutsState === 'error' ? (
-            <Card tone="fill" padding="md" style={styles.errorCard}>
+            <View style={styles.errorCard}>
               <AppText variant="bodySm" tone="muted">
                 Couldn’t load payouts. Check your connection and try again.
               </AppText>
@@ -552,13 +551,13 @@ export function EarningsScreen({ navigation }: any) {
                 accessibilityLabel="Try again loading payouts"
                 onPress={() => fetchPayouts(true)}
               />
-            </Card>
+            </View>
           ) : payouts.length === 0 ? (
-            <Card tone="fill" padding="md">
+            <View>
               <AppText variant="bodySm" tone="muted">
                 No payouts yet
               </AppText>
-            </Card>
+            </View>
           ) : (
             <View>
               {payouts.map((item, i) => {
@@ -607,12 +606,9 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.space.s,
-    paddingHorizontal: t.space.s,
     paddingVertical: t.space.sm,
-    backgroundColor: t.colors.surface,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-    borderRadius: t.radius.card,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.hairline,
   },
   shortcutPressed: {
     backgroundColor: t.colors.fill,
@@ -637,13 +633,13 @@ const useStyles = makeStyles((t) => ({
   divider: { borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
   focus: { outlineWidth: 2, outlineColor: t.colors.accentText },
   payoutCard: {
-    gap: t.space.sm,
+    gap: t.space.sm, paddingVertical: t.space.m, borderTopWidth: 1, borderTopColor: t.colors.hairline,
   },
   payoutHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.space.sm,
   },
-  section: { gap: t.space.s },
+  section: { gap: t.space.xs, borderTopWidth: 1, borderTopColor: t.colors.hairline, paddingTop: t.space.sm },
   errorCard: { gap: t.space.sm },
 }))

@@ -186,6 +186,24 @@ describe('ADR-0059 header standardisation and scroll UX', () => {
     expect(r.root.findByType(CompactHeaderBar).props.visible).toBe(true)
   })
 
+  it('keeps the Today content stable as the compact header appears and recedes', async () => {
+    mockApi.get.mockResolvedValue({
+      success: true,
+      data: { jobs_today: 0, pending_invoices: 0, estimated_revenue_today_cents: 0, next_job: null, jobs: [], notifications: [] },
+    })
+    const r = await render(<DashboardScreen navigation={makeNav()} />)
+    const scroll = () => r.root.findByType(ScrollView)
+    const content = scroll().props.children
+    const offsets = [[5, false], [60, false], [61, true], [56, true], [54, false], [0, false]] as const
+    for (const [y, visible] of offsets) {
+      act(() => {
+        scroll().props.onScroll({ nativeEvent: { contentOffset: { x: 0, y } } })
+      })
+      expect(r.root.findByType(CompactHeaderBar).props.visible).toBe(visible)
+      expect(scroll().props.children === content).toBe(true)
+    }
+  })
+
   it('SuppliesScreen keeps Refresh action visible and marks it disabled/busy while loading', async () => {
     const nav = makeNav()
     const r = await render(<SuppliesScreen navigation={nav as any} />)
@@ -195,7 +213,7 @@ describe('ADR-0059 header standardisation and scroll UX', () => {
     expect(navHeader.props.actionLoading).toBe(true)
   })
 
-  it('InvoiceListScreen renders SkeletonStatStrip + SkeletonList while loading and offers View jobs when empty', async () => {
+  it('InvoiceListScreen renders SkeletonStatStrip + SkeletonList while loading and offers View completed jobs when empty', async () => {
     const nav = makeNav()
     mockApi.get.mockReturnValueOnce(new Promise(() => {}))
     const loadingView = await render(<InvoiceListScreen navigation={nav as any} />)
@@ -204,11 +222,11 @@ describe('ADR-0059 header standardisation and scroll UX', () => {
 
     mockApi.get.mockResolvedValueOnce({ success: true, data: { invoices: [] } })
     const emptyView = await render(<InvoiceListScreen navigation={nav as any} />)
-    const viewJobs = emptyView.root.find((n) => n.props.label === 'View jobs' && typeof n.props.onPress === 'function')
+    const viewJobs = emptyView.root.find((n) => n.props.label === 'View completed jobs' && typeof n.props.onPress === 'function')
     act(() => {
       viewJobs.props.onPress()
     })
-    expect(nav.navigate).toHaveBeenCalledWith('Jobs')
+    expect(nav.navigate).toHaveBeenCalledWith('Jobs', { screen: 'JobList', initial: false, pop: true, params: { shortcut: 'completed', owner: expect.any(String) } })
   })
 
   it('QuickJobScreen starts with the client fields, then the quick schedule', async () => {
@@ -284,8 +302,8 @@ describe('ADR-0059 header standardisation and scroll UX', () => {
       invoicesStat.props.onPress()
       collectedStat.props.onPress()
     })
-    expect(nav.navigate).toHaveBeenCalledWith('Jobs')
-    expect(nav.navigate).toHaveBeenCalledWith('Invoices')
+    expect(nav.navigate).toHaveBeenCalledWith('Jobs', { screen: 'JobList', initial: false, pop: true, params: { shortcut: 'today', owner: expect.any(String) } })
+    expect(nav.navigate).toHaveBeenCalledWith('Invoices', { screen: 'InvoiceList', initial: false, pop: true, params: { shortcut: 'outstanding', owner: expect.any(String) } })
     expect(nav.navigate).toHaveBeenCalledWith('Profile', { screen: 'Earnings', initial: false })
   })
 })

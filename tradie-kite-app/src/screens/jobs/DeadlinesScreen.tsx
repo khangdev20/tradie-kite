@@ -21,10 +21,8 @@ import {
   StatusText,
   TextField,
   makeStyles,
-  useTheme,
 } from '@tradiemate/ui-native'
 import { useActiveRole } from '../../hooks/useActiveRole'
-import { RoofFrame } from '../../components/shared/RoofFrame'
 
 type Props = NativeStackScreenProps<JobsStackParamList, 'Deadlines'>
 
@@ -52,9 +50,7 @@ export function DeadlinesScreen({ navigation }: Props) {
   const canSave = !!title.trim() && !!date.trim()
 
   const role = useActiveRole()
-  const { scheme, colors } = useTheme()
-  const tone = scheme === 'light' ? 'onInverse' : 'default'
-  const { width, fontScale } = useWindowDimensions()
+  const { width } = useWindowDimensions()
   const scroll = useRef<ScrollView>(null)
   const revealAdded = useRef(false)
   const dueY = useRef(0)
@@ -147,19 +143,12 @@ export function DeadlinesScreen({ navigation }: Props) {
             <Button label="Cancel" variant="text" size="md" wrapLabel onPress={closeForm} />
           </View>
         )}
-        <View style={styles.hero}>
-          <View style={styles.heading}>
-            <AppText variant="caption" tone={tone} weight="600">
-              BAS · Sample data
-            </AppText>
-            <AppText variant="hero" tone={tone}>
-              {BAS.date}
-            </AppText>
-            <AppText variant="bodyStrong" tone={tone}>
-              {BAS.status}
-            </AppText>
+        <View style={styles.section}>
+          <AppText variant="label" tone="muted" weight="600">BAS · Sample data</AppText>
+          <View style={styles.line}>
+            <AppText variant="title" accessibilityRole="header" maxFontSizeMultiplier={2}>{BAS.date}</AppText>
+            <StatusText label={BAS.status} tone="neutral" />
           </View>
-          {width / fontScale >= 380 && <RoofFrame ink={scheme === 'light' ? colors.onInverse : colors.text} />}
         </View>
         <View style={styles.group}>
           <AppText variant="bodyStrong" accessibilityRole="header">
@@ -222,17 +211,9 @@ const useStyles = makeStyles((t) => ({
   content: { paddingVertical: t.space.m, paddingBottom: t.space.xxl, gap: t.space.m },
   wideAction: { marginHorizontal: -t.space.s },
   narrow: { paddingHorizontal: t.space.m },
-  hero: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: t.space.m,
-    backgroundColor: t.scheme === 'light' ? t.colors.inverse : t.colors.surface,
-    borderRadius: t.radius.card,
-  },
-  heading: { flex: 1, gap: t.space.xs },
   section: { gap: t.space.s },
-  form: { backgroundColor: t.colors.surface, padding: t.space.m, borderRadius: t.radius.card, gap: t.space.sm },
-  group: { backgroundColor: t.colors.surface, padding: t.space.m, borderRadius: t.radius.card, gap: t.space.xs },
+  form: { gap: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.hairline },
+  group: { gap: t.space.xs, paddingTop: t.space.m, borderTopWidth: 1, borderColor: t.colors.hairline },
   row: { paddingVertical: t.space.sm, gap: t.space.xs },
   line: {
     flexDirection: 'row',

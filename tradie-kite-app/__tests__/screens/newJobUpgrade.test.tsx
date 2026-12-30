@@ -3,7 +3,8 @@ import { Alert } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
-import { NewJobScreen } from '../../src/screens/jobs/NewJobScreen'
+import { applyDayKeepingTime, applyTimeKeepingDay } from '../../src/utils/when'
+import { NewJobScreen, initialJobTime } from '../../src/screens/jobs/NewJobScreen'
 
 type Renderer = ReactTestRenderer.ReactTestRenderer
 
@@ -14,15 +15,17 @@ jest.mock('../../src/services/apiService', () => ({
 jest.mock('../../src/hooks/useEntitlements', () => ({
   useEntitlements: () => ({ isLimitReached: () => false }),
 }))
+const mockQueue = jest.fn()
+let mockOnline = true
 jest.mock('../../src/hooks/useOfflineQueue', () => ({
-  useOfflineQueue: () => ({ queue: [], addToQueue: jest.fn() }),
+  useOfflineQueue: () => ({ queue: [], addToQueue: mockQueue }),
 }))
 jest.mock('../../src/hooks/useNetworkState', () => ({
-  useNetworkState: () => ({ status: 'online', isConnected: true }),
+  useNetworkState: () => ({ isConnected: mockOnline }),
 }))
 jest.mock('../../src/services/analytics', () => ({ trackEvent: jest.fn() }))
 
-const mockApi = api as unknown as { post: jest.Mock }
+const mockApi = api as unknown as { get: jest.Mock; post: jest.Mock }
 const navigation = { navigate: jest.fn(), goBack: jest.fn() }
 const live: Renderer[] = []
 
@@ -63,6 +66,8 @@ const press = async (r: Renderer, label: string) => {
 beforeEach(() => {
   jest.clearAllMocks()
   mockApi.post.mockReset()
+  mockApi.get.mockReset()
+  mockOnline = true
 })
 
 afterEach(async () => {
@@ -150,5 +155,182 @@ describe('ADR-0066: NewJobScreen & SchedulePickerSheet', () => {
         }),
       )
     }
+  })
+})
+
+describe('ADR-0149 · Job customer and calendar date', () => {
+  const a = { id: 'a', name: 'Sam', phone: '0400000001', address: '11 A St' }
+  const b = { id: 'b', name: 'Sam', phone: '0400000002', suburb: 'Milton' }
+  const enter = async (r: Renderer, label: string, value: string) => {
+    const input = r.root.findAll(n => n.props.label === label && n.props.onChangeText)[0]
+    await act(async () => input.props.onChangeText(value))
+  }
+  const seeded = () => render(<NewJobScreen navigation={navigation} route={{ params: {
+    customer: a, selectedDay: '2030-01-10',
+  } }} />)
+  const chooseAlert = async (label: string) => {
+    const calls = (Alert.alert as jest.Mock).mock.calls
+    const options = calls[calls.length - 1][2]
+    await act(async () => { await options.find((button: { text: string }) => button.text === label).onPress() })
+  }
+
+  beforeEach(() => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    mockApi.get.mockResolvedValue({ success: true, data: { customers: [a, b] } })
+    mockApi.post.mockResolvedValue({ success: true, data: { confidence: 100 } })
+  })
+  afterEach(() => jest.restoreAllMocks())
+
+  it('preserves linked contact and selected day on cancellation, address changes and validation errors', async () => {
+    const r = await seeded()
+    expect(r.root.findAll(n => n.props.label === 'Phone' && n.props.onChangeText)).toHaveLength(0)
+    await enter(r, 'Address', '23 Site Rd')
+    await press(r, 'Change customer')
+    await press(r, 'Cancel')
+    await press(r, 'Save job')
+    expect(hasText(r, '10 Jan 2030')).toBe(true)
+    expect(mockApi.post).not.toHaveBeenCalled()
+    await enter(r, 'Job', 'Fix tap')
+    await press(r, 'Save job')
+    const payload = mockApi.post.mock.calls.find(([url]) => url === '/jobs')[1]
+    expect(payload).toMatchObject({ customerId: 'a', customerPhone: a.phone, address: '23 Site Rd' })
+    expect(new Date(payload.scheduledAt)).toEqual(new Date(2030, 0, 10, 9))
+  })
+
+  it('disambiguates two customers by phone and queues only the confirmed contact if the network drops', async () => {
+    const r = await seeded()
+    await press(r, 'Change customer')
+    const search = r.root.findAll(n => n.props.accessibilityLabel === 'Search by name or phone' && n.props.onChangeText)[0]
+    await act(async () => search.props.onChangeText('0002'))
+    expect(hasText(r, '0400000001')).toBe(true) // The existing contact remains on the underlying form.
+    await press(r, 'Sam, 0400000002 · Milton')
+    await chooseAlert('Use customer')
+    mockOnline = false
+    mockQueue.mockReturnValue(true)
+    await enter(r, 'Job', 'Repair')
+    await press(r, 'Save job')
+    expect(mockQueue).toHaveBeenCalledWith('CREATE_JOB', expect.objectContaining({
+      customerId: 'b', customerPhone: b.phone, customerName: 'Sam', address: '11 A St',
+    }))
+    expect(mockApi.post).not.toHaveBeenCalled()
+  })
+
+  it('clears the old id, checks duplicate phones and lets the user edit before creating', async () => {
+    const r = await seeded()
+    await press(r, 'Change customer')
+    await press(r, 'Enter a new customer')
+    await chooseAlert('Enter a new customer')
+    await enter(r, 'Job', 'New boiler')
+    await enter(r, 'Customer', 'Taylor')
+    await enter(r, 'Phone', '+61 400 000 002')
+    await press(r, 'Save job')
+    expect(hasText(r, 'Phone number already in use')).toBe(true)
+    expect(mockApi.post).not.toHaveBeenCalled()
+    await press(r, 'Edit number')
+    await enter(r, 'Phone', '0400000003')
+    await press(r, 'Save job')
+    const payload = mockApi.post.mock.calls.find(([url]) => url === '/jobs')[1]
+    expect(payload).not.toHaveProperty('customerId')
+    expect(payload.customerPhone).toBe('0400000003')
+  })
+
+  it('asks before queueing a manual contact when no online check is possible', async () => {
+    mockOnline = false
+    mockQueue.mockReturnValue(true)
+    const r = await render(<NewJobScreen navigation={navigation} />)
+    await enter(r, 'Job', 'Fix tap')
+    await enter(r, 'Customer', 'Taylor')
+    await enter(r, 'Address', '23 Site Rd')
+    await enter(r, 'Phone', '0400000003')
+    await press(r, 'Save job')
+    expect(mockQueue).not.toHaveBeenCalled()
+    await chooseAlert('Save Anyway')
+    expect(mockQueue).toHaveBeenCalledTimes(1)
+    expect(mockApi.get).not.toHaveBeenCalled()
+  })
+
+  it('omits an unusable linked phone while preserving the ID for the job', async () => {
+    const r = await render(<NewJobScreen navigation={navigation} route={{ params: {
+      customer: { ...a, phone: 'N/A' },
+    } }} />)
+    await enter(r, 'Job', 'Repair')
+    await press(r, 'Save job')
+    const payload = mockApi.post.mock.calls.find(([url]) => url === '/jobs')[1]
+    expect(payload.customerId).toBe('a')
+    expect(payload).not.toHaveProperty('customerPhone')
+  })
+
+  it('finds an existing number with literal API search despite punctuation in the input', async () => {
+    mockApi.get.mockImplementation((_url, options) => Promise.resolve({ success: true, data: {
+      customers: [{ ...a, phone: '0412345678' }, { ...b, phone: '0499999678' }]
+        .filter(c => c.phone.includes(options.params.search)),
+    } }))
+    const r = await render(<NewJobScreen navigation={navigation} />)
+    for (const [label, value] of Object.entries({
+      Customer: 'Sam', Phone: '0412-345-678', Address: '23 Site Rd', Job: 'Fix tap',
+    })) await enter(r, label, value)
+    await press(r, 'Save job')
+    expect(hasText(r, 'Phone number already in use')).toBe(true)
+    expect(hasText(r, '0412345678')).toBe(true)
+    expect(hasText(r, '0499999678')).toBe(false)
+    expect(mockApi.post).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Australia/Sydney', null],
+    ['Australia/Brisbane', '2027-10-02T16:30:00.000Z'],
+  ] as const)('handles local 02:30 on the October clock change in %s', (zone, expected) => {
+    // Date uses the Node worker's timezone, not Jest's per-test copy of process.env.
+    const env = process.getBuiltinModule('process').env
+    const original = env.TZ
+    try {
+      env.TZ = zone
+      const before = new Date(2027, 9, 2, 2, 30)
+      const day = new Date(2027, 9, 3, 10)
+      expect(applyDayKeepingTime(before, day).toJSON()).toBe(expected)
+      expect(applyTimeKeepingDay(day, 2, 30).toJSON()).toBe(expected)
+      expect(applyTimeKeepingDay(day, 3, 30)).toEqual(new Date(2027, 9, 3, 3, 30))
+    } finally {
+      if (original === undefined) delete env.TZ
+      else env.TZ = original
+    }
+  })
+
+  it('keeps the local day across midnight and year boundaries while direct entry retains next half hour', () => {
+    const now = new Date(2029, 11, 31, 23, 45)
+    expect(initialJobTime('2029-12-31', now).getDate()).toBe(31)
+    expect(initialJobTime('2030-02-01', now)).toEqual(new Date(2030, 1, 1, 9))
+    expect(initialJobTime(undefined, now)).toEqual(new Date(2030, 0, 1))
+  })
+})
+
+describe('ADR-0149 · Quick schedule choices', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({
+      now: new Date(2030, 0, 10, 8, 1), doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'],
+    })
+  })
+  afterEach(() => { jest.useRealTimers() })
+
+  it('shows the actual rounded time, requiring a fresh choice when a stale slot is tapped', async () => {
+    const r = await render(<NewJobScreen navigation={navigation} />)
+    await press(r, 'Schedule for 9:30 AM')
+    expect(hasText(r, 'Today, 9:30 AM')).toBe(true)
+    jest.setSystemTime(new Date(2030, 0, 10, 8, 34))
+    await press(r, 'Schedule for 9:30 AM')
+    expect(hasText(r, 'The available times have changed')).toBe(true)
+    expect(hasText(r, 'Today, 9:30 AM')).toBe(true)
+    await press(r, 'Schedule for 10:00 AM')
+    expect(hasText(r, 'Today, 10:00 AM')).toBe(true)
+  })
+
+  it('labels next-day times at midnight and respects an explicit calendar day', async () => {
+    jest.setSystemTime(new Date(2030, 0, 10, 23, 45))
+    const r = await render(<NewJobScreen navigation={navigation} />)
+    await press(r, 'Schedule for Tomorrow, 1:00 AM')
+    expect(hasText(r, '11 Jan 2030 · 1:00 AM')).toBe(true)
+    const other = await render(<NewJobScreen navigation={navigation} route={{ params: { selectedDay: '2030-01-20' } }} />)
+    await press(other, 'Schedule for 1:00 PM')
+    expect(hasText(other, '20 Jan 2030 · 1:00 PM')).toBe(true)
   })
 })
