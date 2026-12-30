@@ -34,6 +34,7 @@ vi.mock('bullmq', async importOriginal => ({
   Queue: class { add() { return Promise.resolve() } },
 }))
 
+const webOrigin = 'https://www.example.test'
 const fixture = process.env.C1_TEST_DATABASE_URL
 const runtime = process.env.CORE_RUNTIME_TEST_DATABASE_URL
 
@@ -51,6 +52,7 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
     owner = postgres(fixture!)
     vi.resetModules()
     vi.stubEnv('DATABASE_URL', runtime!)
+    vi.stubEnv('WEB_APP_URL', webOrigin)
     const { buildApp } = await import('../../src/app')
     const { MapboxService } = await import('../../src/services/mapbox.service')
     vi.spyOn(MapboxService, 'geocodeAddress').mockResolvedValue(null)
@@ -323,7 +325,17 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
   })
 
   it('follows a reviewed applicant through Solo checkout, renewal, cancellation and resubscription', async () => {
-    const { headers, tradieId, upload } = await submitProfile()
+    const { headers, tradieId, upload, credentials } = await submitProfile()
+    const webAddress = '127.0.0.155'
+    const login = await app.inject({
+      method: 'POST', remoteAddress: webAddress, url: '/api/auth/sign-in/email', headers: { origin: webOrigin }, payload: credentials,
+    })
+    expect(login.statusCode).toBe(200)
+    const tokens = login.headers['set-cookie']
+    const cookie = (Array.isArray(tokens) ? tokens : [tokens]).filter(Boolean).map(value => value!.split(';')[0]).join('; ')
+    const webHeaders = { cookie, origin: webOrigin }
+    const webPlan = () => app.inject({ url: '/api/v1/billing/subscription', headers: webHeaders, remoteAddress: webAddress })
+    expect((await webPlan()).json().code).toBe('ONBOARDING_INCOMPLETE')
     for (const doc of ['TRADE_LICENCE', 'PUBLIC_LIABILITY_INSURANCE']) {
       await review({ tradieId, reference: 'QA-SOLO', decision: {
         kind: 'approve', documentId: await upload(doc), expiresAt: new Date(Date.now() + 86400_000).toISOString(),
@@ -375,6 +387,28 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
       billing.checkout.mockResolvedValue({ url: 'https://checkout.stripe.test/solo' })
       billing.portal.mockResolvedValue({ url: 'https://billing.stripe.test/solo' })
       expect(await plan()).toMatchObject({ planCode: 'FREE', canManageBilling: false })
+      const snapshot = await webPlan()
+      expect(snapshot.headers['cache-control']).toContain('no-store')
+      expect(snapshot.headers['access-control-allow-origin']).toBe(webOrigin)
+      expect(snapshot.json().data).toMatchObject({
+        planCode: 'FREE', profileId: expect.any(String), billingEmail: credentials.email, checkoutPending: false,
+      })
+      const expected = { 'x-expected-profile-id': snapshot.json().data.profileId }
+      const webCheckout = (headers = { ...webHeaders, ...expected }, options = {}) => app.inject({
+        method: 'POST', remoteAddress: webAddress, url: '/api/v1/billing/checkout-session', headers,
+        payload: { channel: 'web', planCode: 'SOLO', ...options },
+      })
+      const webPortal = (options = {}) => app.inject({
+        method: 'POST', remoteAddress: webAddress, url: '/api/v1/billing/portal-session', headers: { ...webHeaders, ...expected },
+        payload: { channel: 'web', ...options },
+      })
+      expect((await webCheckout({ ...webHeaders, ...expected, origin: 'https://other.test' })).statusCode).toBe(403)
+      expect((await webCheckout({ ...webHeaders, 'x-expected-profile-id': randomUUID() })).statusCode).toBe(409)
+      for (const data of [{ successUrl: 'https://other.test' }, { priceCents: 100 }, { customer: 'cus_other' }]) {
+        expect((await webCheckout(undefined, data)).statusCode).toBe(400)
+      }
+      expect((await webPortal({ returnUrl: 'https://other.test' })).statusCode).toBe(400)
+      expect(billing.customer).not.toHaveBeenCalled()
       expect((await checkout('https://foreign.test')).statusCode).toBe(400)
       const opened = await checkout()
       expect(opened.statusCode, opened.body).toBe(200)
@@ -385,6 +419,21 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
       billing.sessions.mockResolvedValueOnce({ data: [{ ...session, status: 'open', url: opened.json().data.checkoutUrl }] })
       expect((await checkout()).json()).toEqual(opened.json())
       expect(billing.checkout).toHaveBeenCalledTimes(1)
+      const openApp = { ...session, id: 'cs_app', status: 'open', url: opened.json().data.checkoutUrl }
+      billing.sessions.mockResolvedValueOnce({ data: [openApp] })
+      expect((await webCheckout()).json().error.code).toBe('CHECKOUT_PENDING')
+      expect(billing.checkout).toHaveBeenCalledTimes(1)
+      const expired = { ...openApp, status: 'expired', url: null }
+      billing.sessions.mockResolvedValueOnce({ data: [expired] })
+      const web = await webCheckout()
+      expect(web.statusCode, web.body).toBe(200)
+      const [webSession, webOptions] = billing.checkout.mock.lastCall!
+      expect(webSession).toMatchObject({
+        customer: providerCustomer, success_url: webOrigin + '/billing?return=success',
+        cancel_url: webOrigin + '/billing?return=cancel', line_items: [{ price: price.id, quantity: 1 }],
+      })
+      expect(webOptions.idempotencyKey).toContain(expired.id)
+      expect(billing.customer).toHaveBeenCalledTimes(1)
       billing.subscriptions.mockResolvedValueOnce({ data: [{ id: 'sub_old', status: 'canceled' }], has_more: true })
         .mockResolvedValueOnce({ data: [subscription] })
       expect((await checkout()).statusCode).toBe(409)
@@ -396,7 +445,25 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
       await deliver({ ...subscription, items: { data: [{ ...subscription.items.data[0], price: { ...price, unit_amount: 2900 } }] } },
         'customer.subscription.created', 'failed')
       expect(await plan()).toMatchObject({ planCode: 'FREE' })
-      await deliver(subscription, 'customer.subscription.created')
+      const declined = { ...subscription, status: 'incomplete' }
+      await deliver(declined, 'customer.subscription.created')
+      const openWeb = { ...webSession, id: 'cs_web', status: 'open', subscription: declined.id, url: web.json().data.checkoutUrl }
+      billing.sessions.mockResolvedValue({ data: [openWeb] })
+      billing.subscriptions.mockResolvedValue({ data: [declined] })
+      expect((await webPlan()).json().data).toMatchObject({
+        planCode: 'FREE', checkoutPending: true, canManageBilling: true,
+      })
+      expect((await webCheckout()).json()).toEqual(web.json())
+      expect((await checkout()).json().error.code).toBe('CHECKOUT_PENDING')
+      expect(billing.checkout).toHaveBeenCalledTimes(2)
+      billing.sessions.mockResolvedValue({ data: [] })
+      billing.subscriptions.mockResolvedValue({ data: [] })
+      expect((await webCheckout()).statusCode).toBe(409)
+      await deliver(subscription, 'customer.subscription.updated')
+      expect((await webPlan()).json().data).toMatchObject({ planCode: 'SOLO', checkoutPending: false })
+      expect((await webCheckout()).json().error.code).toBe('ALREADY_SUBSCRIBED')
+      expect((await webPortal()).statusCode).toBe(200)
+      expect(billing.portal).toHaveBeenCalledWith({ customer: providerCustomer, return_url: webOrigin + '/billing?return=portal' })
       expect(await plan()).toMatchObject({ planCode: 'SOLO', canManageBilling: true,
         entitlements: { maxJobsPerMonth: null, xeroSyncEnabled: true } })
       expect((await portal('https://foreign.test')).statusCode).toBe(400)

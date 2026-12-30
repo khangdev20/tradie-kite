@@ -6,7 +6,7 @@ import { subscriptionPlans, tradieSubscriptions } from '../db/schema/subscriptio
 import { tradies } from '../db/schema/tradies'
 import { AppError } from '../utils/errors'
 import { EntitlementService } from './entitlement.service'
-import { StripeService } from './stripe.service'
+import { checkoutError, StripeService } from './stripe.service'
 
 export { configuredSolo, matchesSoloPrice }
 
@@ -27,7 +27,7 @@ export async function billingCustomer(owner: Owner) {
     email: owner.email ?? undefined,
     name: [owner.firstName, owner.lastName].filter(Boolean).join(' '),
     metadata: { tradieId: owner.id },
-  }, { idempotencyKey: 'billing-customer-' + owner.id })
+  }, { idempotencyKey: 'billing-customer-' + owner.id }).catch(err => { throw checkoutError(err) })
 
   return db.transaction(async tx => {
     await tx.select({ id: tradies.id }).from(tradies).where(eq(tradies.id, owner.id)).for('no key update')
@@ -44,13 +44,27 @@ export async function billingCustomer(owner: Owner) {
   })
 }
 
+// A failed first payment and a lapsed renewal can both be INCOMPLETE locally.
+// Only suggest continuing a Checkout if Stripe still has the matching session.
+export async function hasOpenCheckout(tradieId: string, returns: { successUrl: string; cancelUrl: string }) {
+  const sub = await linkedSubscription(tradieId)
+  if (!sub?.stripeCustomerId || sub.status !== 'INCOMPLETE') return false
+  const [plan] = await db.select().from(subscriptionPlans).where(eq(subscriptionPlans.code, 'SOLO')).limit(1)
+  if (!configuredSolo(plan)) return false
+  // Provider outages should not prevent reading the user's existing entitlements.
+  const session = await StripeService.findOpenCheckout(sub.stripeCustomerId).catch(() => undefined)
+  return !!session && StripeService.matchesCheckout(session, tradieId, plan.stripePriceId, returns)
+}
+
 export async function startPlanCheckout(owner: Owner, body: { planCode: string; successUrl: string; cancelUrl: string }) {
   if (body.planCode !== 'SOLO') throw new AppError('Plan not available.', 404, 'PLAN_NOT_FOUND')
   const [plan] = await db.select().from(subscriptionPlans).where(eq(subscriptionPlans.code, body.planCode)).limit(1)
   const unavailable = () => new AppError('Solo checkout is temporarily unavailable.', 503, 'PRICE_UNAVAILABLE')
   if (!configuredSolo(plan)) throw unavailable()
   const effective = await EntitlementService.getEffectiveEntitlements(owner.id)
-  if (effective.planCode !== 'FREE' || effective.canManageBilling) {
+  const linked = effective.canManageBilling ? await linkedSubscription(owner.id) : undefined
+  const resumeId = linked?.status === 'INCOMPLETE' ? linked.stripeSubscriptionId : null
+  if (effective.planCode !== 'FREE' || (effective.canManageBilling && !resumeId)) {
     throw new AppError('Manage the current subscription in billing.', 409, 'ALREADY_SUBSCRIBED')
   }
 
@@ -60,7 +74,7 @@ export async function startPlanCheckout(owner: Owner, body: { planCode: string; 
   }
   const url = await StripeService.createCheckoutSession(
     plan.stripePriceId, await billingCustomer(owner), body.successUrl, body.cancelUrl,
-    { tradieId: owner.id, planCode: plan.code },
+    { tradieId: owner.id, planCode: plan.code }, resumeId,
   )
   if (!url) throw new AppError('Checkout session missing URL.', 502, 'STRIPE_ERROR')
   return url

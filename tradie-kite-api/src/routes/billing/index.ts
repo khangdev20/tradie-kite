@@ -1,12 +1,25 @@
-import { FastifyInstance, FastifyRequest } from 'fastify'
+import { FastifyInstance } from 'fastify'
+import { z } from 'zod'
+import { webBillingContext } from '../../utils/billing-web'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
 import { subscriptionPlans } from '../../db/schema/subscriptions'
 import { eq } from 'drizzle-orm'
-import { configuredSolo, linkedSubscription, startPlanCheckout } from '../../services/plan-checkout.service'
+import { configuredSolo, hasOpenCheckout, linkedSubscription, startPlanCheckout } from '../../services/plan-checkout.service'
 import { EntitlementService, FREE_ENTITLEMENTS, SOLO_ENTITLEMENTS } from '../../services/entitlement.service'
 import { StripeService } from '../../services/stripe.service'
 import { AppError } from '../../utils/errors'
+
+const webCheckout = z.object({ channel: z.literal('web'), planCode: z.literal('SOLO') }).strict()
+const webPortal = z.object({ channel: z.literal('web') }).strict()
+const appCheckout = z.object({
+  planCode: z.string().min(1),
+  successUrl: z.literal('tradiemate://billing/success'),
+  cancelUrl: z.literal('tradiemate://billing/cancel'),
+}).strict()
+const appPortal = z.object({
+  returnUrl: z.enum(['tradiemate://billing/portal', 'tradiemate://billing']).default('tradiemate://billing/portal'),
+}).strict()
 
 function entitlementsToFeatures(entitlements: Record<string, unknown>): string[] {
   const features: string[] = []
@@ -48,32 +61,34 @@ export async function billingRoutes(fastify: FastifyInstance) {
   })
 
   // Protected routes
-  const protectedGroup = fastify.register(async (instance) => {
+  fastify.register(async (instance) => {
+    instance.addHook('onRequest', async (_request, reply) => {
+      reply.header('Cache-Control', 'private, no-store')
+    })
     instance.addHook('preHandler', requireAuth)
     instance.addHook('preHandler', requireOnboarded)
 
     // 1. Get current subscription, entitlements, and usage limits
     instance.get('/subscription', async (request) => {
+      const web = webBillingContext(request)
       const tradieId = request.tradie.id
       const effective = await EntitlementService.getEffectiveEntitlements(tradieId)
 
-      // Fetch usage counts for current period
-      const jobsCount = await EntitlementService.getUsageCount(
-        tradieId,
-        'jobsCreated',
-        effective.currentPeriodStart,
-        effective.currentPeriodEnd
-      )
-      const invoicesCount = await EntitlementService.getUsageCount(
-        tradieId,
-        'invoicesCreated',
-        effective.currentPeriodStart,
-        effective.currentPeriodEnd
-      )
+      const { currentPeriodStart, currentPeriodEnd } = effective
+      const [jobsCount, invoicesCount, checkoutPending] = await Promise.all([
+        EntitlementService.getUsageCount(tradieId, 'jobsCreated', currentPeriodStart, currentPeriodEnd),
+        EntitlementService.getUsageCount(tradieId, 'invoicesCreated', currentPeriodStart, currentPeriodEnd),
+        web && effective.planCode === 'FREE' ? hasOpenCheckout(tradieId, web) : false,
+      ])
 
       return {
         success: true,
         data: {
+          ...(web ? {
+            profileId: web.profileId,
+            billingEmail: request.tradie.email,
+            checkoutPending,
+          } : {}),
           status: effective.planCode === 'FREE' ? 'ACTIVE' : effective.status,
           planCode: effective.planCode,
           canManageBilling: effective.canManageBilling,
@@ -89,43 +104,28 @@ export async function billingRoutes(fastify: FastifyInstance) {
     })
 
     // 2. Start Checkout session
-    instance.post('/checkout-session', async (request: FastifyRequest<{
-      Body: { planCode: string; successUrl: string; cancelUrl: string }
-    }>) => {
-      const { planCode, successUrl, cancelUrl } = request.body ?? {}
-      const tradie = request.tradie
-
-      if (!planCode || successUrl !== 'tradiemate://billing/success' || cancelUrl !== 'tradiemate://billing/cancel') {
-        throw new AppError('Use the app billing return links.', 400, 'INVALID_BILLING_RETURN')
-      }
-
-      const checkoutUrl = await startPlanCheckout(tradie, { planCode, successUrl, cancelUrl })
-
-      return {
-        success: true,
-        data: { checkoutUrl },
-      }
+    instance.post('/checkout-session', async request => {
+      const web = webBillingContext(request)
+      const parsed = web
+        ? webCheckout.transform(({ planCode }) => ({ planCode, successUrl: web.successUrl, cancelUrl: web.cancelUrl })).safeParse(request.body)
+        : appCheckout.safeParse(request.body)
+      if (!parsed.success) throw new AppError('Invalid checkout options.', 400, 'INVALID_BILLING_RETURN')
+      const checkoutUrl = await startPlanCheckout(request.tradie, parsed.data)
+      return { success: true, data: { checkoutUrl } }
     })
 
     // 3. Create Stripe Billing Portal redirection
-    instance.post('/portal-session', async (request: FastifyRequest<{
-      Body: { returnUrl?: string } | undefined
-    }>) => {
-      const { returnUrl = 'tradiemate://billing/portal' } = request.body ?? {}
-      const tradie = request.tradie
-      if (returnUrl !== 'tradiemate://billing/portal' && returnUrl !== 'tradiemate://billing') {
-        throw new AppError('Use the app billing return link.', 400, 'INVALID_BILLING_RETURN')
-      }
-
-      const stripeCustomerId = (await linkedSubscription(tradie.id))?.stripeCustomerId
+    instance.post('/portal-session', async request => {
+      const web = webBillingContext(request)
+      const parsed = web
+        ? webPortal.transform(() => ({ returnUrl: web.returnUrl })).safeParse(request.body)
+        : appPortal.safeParse(request.body ?? {})
+      if (!parsed.success) throw new AppError('Invalid portal options.', 400, 'INVALID_BILLING_RETURN')
+      const stripeCustomerId = (await linkedSubscription(request.tradie.id))?.stripeCustomerId
       if (!stripeCustomerId) throw new AppError('No billing account is linked.', 409, 'BILLING_ACCOUNT_MISSING')
 
-      const portalUrl = await StripeService.createPortalSession(stripeCustomerId, returnUrl)
-
-      return {
-        success: true,
-        data: { portalUrl },
-      }
+      const portalUrl = await StripeService.createPortalSession(stripeCustomerId, parsed.data.returnUrl)
+      return { success: true, data: { portalUrl } }
     })
   })
 }

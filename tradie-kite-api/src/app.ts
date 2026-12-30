@@ -10,6 +10,7 @@ import multipart from '@fastify/multipart'
 import rawBody from 'fastify-raw-body'
 import { betterAuthRequest, forwardAuthCookies } from './utils/auth-request'
 import { corsOptionsForUrl } from './utils/cors-policy'
+import { billingWebOrigin } from './utils/billing-web'
 import { sessionHeaders } from './middleware/auth.middleware'
 import { env } from './config/env'
 import { auth, authWebOrigins } from './config/auth'
@@ -56,9 +57,10 @@ export async function buildApp() {
   fastify.addHook('onRequest', (_request, _reply, done) => requestTenantScope(done))
 
   // Plugins
+  const billingOrigin = billingWebOrigin()
   await fastify.register(cors, {
     // /api/auth/* and the ADR-0056 web paths answer only authWebOrigins, with credentials.
-    delegator: (request, callback) => callback(null, corsOptionsForUrl(request.url, authWebOrigins)),
+    delegator: (request, callback) => callback(null, corsOptionsForUrl(request.url, authWebOrigins, billingOrigin)),
   })
 
   fastify.addHook('onSend', async (_request, reply, payload) => {

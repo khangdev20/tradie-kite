@@ -37,6 +37,9 @@ describe('corsModeForUrl (ADR-0056 credentialed web allow-list)', () => {
     '/api/v1/earnings/connect-onboarding/x',
     '/api/v1/earnings/payouts',
     '/api/v1/jobs',
+    '/api/v1/billing/plans',
+    '/api/v1/billing/checkout-session/extra',
+    '/billing/checkout-session',
     '/onboarding/status',
     '/documents/upload',
     '/api/v1/maps/geocode?next=/api/v1/onboarding/status',
@@ -66,7 +69,7 @@ describe('CORS delegator wiring', () => {
   const app = Fastify()
 
   beforeAll(async () => {
-    await app.register(cors, { delegator: (request, callback) => callback(null, corsOptionsForUrl(request.url, origins)) })
+    await app.register(cors, { delegator: (request, callback) => callback(null, corsOptionsForUrl(request.url, origins, WEB)) })
     app.post('/api/v1/onboarding/profile', async () => ({ ok: true }))
     app.get('/api/v1/jobs', async () => ({ ok: true }))
     await app.ready()
@@ -84,6 +87,22 @@ describe('CORS delegator wiring', () => {
     expect(res.headers['access-control-allow-credentials']).toBe('true')
     expect(String(res.headers['access-control-allow-headers'])).toContain('Content-Type')
     expect(String(res.headers['access-control-allow-methods'])).toContain('POST')
+  })
+
+  it.each(['subscription', 'checkout-session', 'portal-session'])('confines billing/%s to the website', async path => {
+    const url = '/api/v1/billing/' + path
+    const preflight = (origin: string) => app.inject({
+      method: 'OPTIONS', url,
+      headers: { origin, 'access-control-request-method': path === 'subscription' ? 'GET' : 'POST',
+        'access-control-request-headers': 'content-type,x-expected-profile-id' },
+    })
+    const response = await preflight(WEB)
+    expect(response.statusCode).toBe(204)
+    expect(response.headers['access-control-allow-origin']).toBe(WEB)
+    expect(response.headers['access-control-allow-credentials']).toBe('true')
+    expect(response.headers['access-control-allow-headers']).toContain('X-Expected-Profile-Id')
+    expect((await preflight(PANEL)).headers['access-control-allow-origin']).toBeUndefined()
+    expect((await preflight('https://foreign.example')).headers['access-control-allow-origin']).toBeUndefined()
   })
 
   it('does not allow an unknown origin on a credentialed path', async () => {
