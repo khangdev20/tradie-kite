@@ -61,14 +61,24 @@ export function useCreateRetry<T extends Record<string, unknown>>(form: 'job' | 
   }
 
   function review(retry: (attempt: PendingCreate<T>) => void) {
-    if (!pending || !current()) return
+    if (!pending) return
     const { payload, key } = pending
+    // A previous screen's POST may finish before review or while the alert is open.
+    const unchanged = () => {
+      if (!current()) return false
+      if (!owner) return true
+      const latest = snapshot<PendingCreate<T>>(storageKey)
+      if (latest?.key === key) return true
+      setPending(latest)
+      Alert.alert(t('createRetry.changed'), t('createRetry.check'))
+      return false
+    }
+    if (!unchanged()) return
     const scheduled = new Date(String(payload.scheduledAt))
     const summary = form === 'customer'
       ? [payload.name, payload.phone]
       : [payload.title, payload.customerName, payload.address,
         Number.isFinite(scheduled.getTime()) && formatWhen(scheduled, new Date(), language)]
-    const unchanged = () => current() && (!owner || snapshot<PendingCreate<T>>(storageKey)?.key === key)
     Alert.alert(t('createRetry.heading'), [summary.filter(Boolean).join(' · '), t('createRetry.help')].join('\n\n'), [
       { text: t('jobForm.cancel'), style: 'cancel' },
       { text: t('createRetry.fresh'), onPress: () => { if (unchanged()) clear(pending) } },

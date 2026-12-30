@@ -224,6 +224,44 @@ describe('ADR-0157 · Retry a job after an uncertain save', () => {
     expect(pressable(await job(), 'Save job')).toBeDefined()
   })
 
+  it.each(['Review previous save', 'Retry save', 'Start new'])(
+    'refreshes a stale Quick Job at %s when the original POST succeeds after Back', async action => {
+      const first = await quick()
+      await fill(first, { 'Customer Name': 'Sam', 'Customer Phone': '0412345678', 'Street Address': '12 Site St' })
+      let finish!: () => void
+      mockApi.post.mockReturnValueOnce(new Promise(resolve => {
+        finish = () => resolve({ success: true, data: { id: 'job' } })
+      }))
+      await act(async () => { pressable(first, 'Add Quick Job').props.onPress() })
+      await act(async () => first.unmount())
+      const reopened = await quick()
+      const choose = action === 'Review previous save' ? undefined : await review(reopened)
+      await act(async () => finish())
+      if (choose) await choose(action)
+      else await press(reopened, action)
+      expect(Alert.alert).toHaveBeenLastCalledWith('Save status changed', expect.stringContaining('Check your list'))
+      expect(pressable(reopened, 'Add Quick Job')).toBeDefined()
+      expect(mockApi.post).toHaveBeenCalledTimes(1)
+      expect(mockQueue).not.toHaveBeenCalled()
+    })
+
+  it('keeps a replacement save when a stale review tries to clear the old key', async () => {
+    mockApi.post.mockRejectedValue(new Error('Lost reply'))
+    const first = await quick()
+    await fill(first, { 'Customer Name': 'Sam', 'Customer Phone': '0412345678', 'Street Address': '12 Site St' })
+    await press(first, 'Add Quick Job')
+    const older = await review(first)
+    const second = await quick()
+    await (await review(second))('Start new')
+    await fill(second, { 'Customer Name': 'Jo', 'Customer Phone': '0412345679', 'Street Address': '12 Site St' })
+    await press(second, 'Add Quick Job')
+    await older('Start new')
+    expect(Alert.alert).toHaveBeenLastCalledWith('Save status changed', expect.any(String))
+    await review(first)
+    expect(Alert.alert).toHaveBeenLastCalledWith('Save not confirmed', expect.stringContaining('Jo'), expect.any(Array))
+    expect(mockApi.post).toHaveBeenCalledTimes(2)
+  })
+
   it('starts a fresh intent only when asked, and forgets an unconfirmed save when signed out', async () => {
     const r = await quick()
     await fill(r, { 'Customer Name': 'Sam', 'Customer Phone': '0412345678', 'Street Address': '12 Site St' })

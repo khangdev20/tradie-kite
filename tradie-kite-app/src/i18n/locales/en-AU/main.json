@@ -40,6 +40,8 @@
   "createRetry": {
     "review": "Review previous save",
     "heading": "Save not confirmed",
+    "changed": "Save status changed",
+    "check": "Check your list before saving again. The previous save may have finished.",
     "unknown": "We couldn’t confirm the save. Review the previous save to try again.",
     "help": "Retry sends the original details once more. Start new clears this retry. Check your list first as the original may already be saved.",
     "retry": "Retry save",
