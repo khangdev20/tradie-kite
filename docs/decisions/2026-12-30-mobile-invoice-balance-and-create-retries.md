@@ -46,9 +46,12 @@ New Job, Quick Job và biểu mẫu tạo khách giữ khóa cùng lần lưu ch
 
 ## 4. Verification Plan
 
-- [ ] F04 · A$110 trừ A$30 còn A$80 ở mọi chỗ thu. Thử thay đổi giữa xem và ghi, khoản đã trả, hủy, dữ liệu cũ, chữ ký chờ và gửi lại khi mất phản hồi. Sổ không tăng hai lần.
-- [ ] F05 · Thử hai yêu cầu đồng thời, mất phản hồi ở job thứ 30 của Free, mở lại app, chuyển sang hàng đợi, cùng khóa khác nội dung, đổi hồ sơ và hai lần tạo mới có chủ ý.
-- [ ] Kiểm tra hợp đồng và OpenAPI, type-check và test Core cùng app trên dữ liệu tách biệt, lint app, kiểm tra trợ năng tại các bước xác nhận và thử lại.
+- [x] F04 · Dữ liệu thử cho hóa đơn A$110 đã nhận A$30 còn A$80 trên các màn công nợ và xác nhận. Đã thử thay đổi số dư, hóa đơn đã trả hoặc hủy, yêu cầu từ bản cũ, chữ ký chờ và gửi lại. Sổ ghi thêm đúng một khoản A$80.
+- [x] F05 · Đã thử hai yêu cầu đồng thời, mất phản hồi ở job thứ 30 của Free, mở lại, hết phiên, chuyển sang hàng đợi, trùng khóa khác nội dung, đổi hồ sơ và tạo mới có chủ ý.
+- [x] TRAD-181 · Trên PostgreSQL và Redis tách biệt, Core đạt 500/500 kiểm thử, app đạt 908/908. Type-check hợp đồng, Core và app, build Core và tạo lại OpenAPI đều đạt. Lint app còn 11 cảnh báo cũ, 0 lỗi. Đã kiểm tra nhãn số dư và chữ lớn bằng kiểm thử tự động.
+- [ ] Trên thiết bị thật, thử VoiceOver và TalkBack, chữ 200%, tiêu điểm sau khi đóng hộp thoại và khôi phục lần lưu khi mở lại app. Tap to Pay mới thử với dịch vụ mô phỏng.
+
+**Khi triển khai** · Cập nhật Core trước app. App cũ thiếu khóa tạo vẫn có thể lưu trùng khi gửi lại. Với hóa đơn đã thu một phần, Core từ chối ghi thu mới nếu thiếu số tiền đã xác nhận. Khi phiên tự hết hạn, lần lưu chưa rõ kết quả vẫn dành cho đúng hồ sơ. Đăng xuất chủ động sẽ xóa lần lưu đó.
 
 ## 5. Human Sign-off
 

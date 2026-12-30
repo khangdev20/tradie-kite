@@ -2,7 +2,7 @@
 
 30/12/2026 · [Điều kiện phát hành](../first-launch.md) · [Hồ sơ đã hoàn tất](complete/README.md) · [Quy trình duyệt](README.md#review-format)
 
-- **Việc tiếp theo trên API và app** — Kiểm tra số còn phải thu trên hóa đơn đã nhận một phần (F04, [ADR-0119](2026-12-28-invoice-correctness-and-customer-ledger.md)), sau đó kiểm tra tạo trùng job và khách khi mất phản hồi (F05). Cả hai đều dùng được dữ liệu thử cục bộ.
+- **Việc tiếp theo trên API và app** — F09–F10, kiểm tra dời lịch và sửa ghi chú khi hai máy cùng mở một job.
 - **Cần chuẩn bị ngay trên iOS** — Profile trong hai bản iPhone Debug và Release của `build-device` hết hạn lúc **01:29 ngày 01/01/2027 theo giờ Brisbane**. Cấp lại profile và kiểm tra quyền theo ADR-0126 và ADR-0131.
 - **Cần quyết định** — Ưu tiên an toàn thanh toán và theo dõi trên web (ADR-0134). Hoãn IAP trên iOS và Android đến khi có tài khoản Apple Developer.
 
@@ -23,15 +23,15 @@
 
 ## P1 · Việc làm được khi chưa có nhà cung cấp
 
+**Đã sửa local** — TRAD-181 · [ADR-0157](2026-12-30-mobile-invoice-balance-and-create-retries.md) đã xử lý F04–F05. Hóa đơn A$110 đã nhận A$30 chỉ đề nghị thu A$80. Thử lại cùng lần lưu chỉ tạo một job hoặc khách và tính hạn mức một lần. Cập nhật Core trước app. Còn kiểm tra thao tác và trợ năng trên thiết bị.
+
 Các mã F thuộc [báo cáo TRAD-165](../qa/2026-12-30-provider-independent/README.md). Dùng [các bước tái hiện](../qa/2026-12-30-provider-independent/checks.md) để xác nhận trước khi sửa. Các ADR dưới đây cung cấp ngữ cảnh. Thay đổi hợp đồng API, kiến trúc hoặc luồng tương tác vẫn cần quyết định tương ứng.
 
 | Thứ tự | Việc tiếp theo | Tiêu chí nghiệm thu với dữ liệu thử |
 | --- | --- | --- |
-| 1 | **F04 · Số dư** · [ADR-0119](2026-12-28-invoice-correctness-and-customer-ledger.md) · [ADR-0101](2026-12-27-invoices-ledger.md) | Hóa đơn A$110 đã nhận A$30 hiển thị còn A$80 ở Today, Invoices, Earnings, Customers và lúc xác nhận. Số dư đổi thì dừng xác nhận. Ca này dùng dữ liệu lịch sử mô phỏng. Nếu xác nhận có hóa đơn tương tự trên môi trường đang phục vụ, nâng lên P0. |
-| 2 | **F05 · Lưu lại sau mất phản hồi** · [ADR-0118](2026-12-28-free-activation-and-job-start.md) · [ADR-0149](2026-12-30-mobile-field-ux.md) | Gửi lại cùng khóa và nội dung qua `POST /jobs` hoặc `POST /customers` chỉ tạo một bản ghi. Job chỉ tính hạn mức một lần. Cùng khóa khác nội dung phải báo xung đột. Kiểm tra riêng lần tạo mới có chủ ý và đổi hồ sơ. |
-| 3 | **F09–F10 · Hai máy cùng sửa** · [ADR-0123](2026-12-28-calendar-offline-xero-and-release.md) · [ADR-0149](2026-12-30-mobile-field-ux.md) | Với cùng phiên bản, chỉ một lần dời lịch thành công. Không dời job đã bắt đầu. Đồng bộ ghi chú cũ vẫn giữ được cả hai bản khi nội dung khác nhau. |
-| 4 | **F06–F07 · Ngày thu và hạn trả** · [ADR-0121](2026-12-28-expense-tax-completion.md) · [ADR-0119](2026-12-28-invoice-correctness-and-customer-ledger.md) | Chốt ngày dùng cho tiền mặt đồng bộ muộn và mốc tính hạn khi phát hành nháp cũ. Thử qua 30/06, đổi giờ mùa hè và gửi lại. Lọc quá hạn, số dư, PDF và trang khách phải khớp. |
-| 5 | **F08, F11 · Danh sách thiếu dòng** · [ADR-0148](2026-12-30-mobile-compact-lists.md) · [ADR-0103](2026-12-27-notifications-by-day.md) | Lấy đủ 101 hóa đơn, 26 khách và 26 chi phí khi thời điểm tạo trùng mili giây. Từ Today, mở được thông báo chưa đọc nằm sau 30 mục đã đọc. Đọc xong số đếm về 0. |
+| 1 | **F09–F10 · Hai máy cùng sửa** · [ADR-0123](2026-12-28-calendar-offline-xero-and-release.md) · [ADR-0149](2026-12-30-mobile-field-ux.md) | Với cùng phiên bản, chỉ một lần dời lịch thành công. Không dời job đã bắt đầu. Đồng bộ ghi chú cũ vẫn giữ được cả hai bản khi nội dung khác nhau. |
+| 2 | **F06–F07 · Ngày thu và hạn trả** · [ADR-0121](2026-12-28-expense-tax-completion.md) · [ADR-0119](2026-12-28-invoice-correctness-and-customer-ledger.md) | Chốt ngày dùng cho tiền mặt đồng bộ muộn và mốc tính hạn khi phát hành nháp cũ. Thử qua 30/06, đổi giờ mùa hè và gửi lại. Lọc quá hạn, số dư, PDF và trang khách phải khớp. |
+| 3 | **F08, F11 · Danh sách thiếu dòng** · [ADR-0148](2026-12-30-mobile-compact-lists.md) · [ADR-0103](2026-12-27-notifications-by-day.md) | Lấy đủ 101 hóa đơn, 26 khách và 26 chi phí khi thời điểm tạo trùng mili giây. Từ Today, mở được thông báo chưa đọc nằm sau 30 mục đã đọc. Đọc xong số đếm về 0. |
 
 **P2** — F12–F13 về mốc thời gian và lịch sử doanh thu liên quan đến [ADR-0102](2026-12-27-today-money-summary.md) và [ADR-0128](2026-12-29-mobile-earnings-chart.md). Giữ lịch theo ngày thiết bị và kỳ doanh thu theo Sydney.
 
