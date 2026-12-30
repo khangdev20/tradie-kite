@@ -551,6 +551,12 @@ for (const width of [390, 1440]) {
       if (index && !desktop) await steps.nth(index).press(index % 2 ? "Enter" : "Space");
       const panel = desktop ? area.getByRole("tabpanel") : area.locator(`#example-${index + 1}`);
       await panel.getByText(label, { exact: true }).waitFor();
+      const markers = await (desktop ? tabs : steps).evaluateAll((buttons) =>
+        buttons.map((button) => getComputedStyle(button.querySelector(".step-number")).backgroundColor),
+      );
+      assert.equal(markers.length, labels.length);
+      assert.equal(new Set(markers).size, 2);
+      assert(!markers.some((colour, i) => i !== index && colour === markers[index]));
       assert(await panel.getByText("$485.00", { exact: true }).isVisible());
       assert(await panel.getByText("GST included (AUD)", { exact: true }).isVisible());
       assert.equal(
@@ -1262,6 +1268,13 @@ test("phone frames and sample totals fit at double text size", async (t) => {
     const frame = page.locator("#walkthrough .phone-frame:visible");
     await frame.scrollIntoViewIfNeeded();
     await frame.locator(".phone-screen img").waitFor();
+    const total = page.locator("#walkthrough").getByText("$485.00", { exact: true }).filter({ visible: true });
+    const intact = await total.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth;
+    });
+    assert(intact, `Sample total wraps or clips at ${width}px with double text size`);
     for (const selector of [".home-hero", "#walkthrough"]) {
       const fits = await page.locator(selector).evaluate((section) =>
         section.scrollWidth <= section.clientWidth,

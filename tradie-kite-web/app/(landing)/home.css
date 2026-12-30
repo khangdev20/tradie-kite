@@ -298,6 +298,19 @@
     height: 0.375em;
   }
 
+  .tk-home .step-number {
+    @apply grid size-8 shrink-0 place-items-center rounded-full border border-forest-green/25 font-title text-sm font-bold tabular-nums text-muted-green;
+  }
+
+  .tk-home :is([aria-selected="true"], [aria-expanded="true"]) .step-number {
+    @apply border-transparent bg-kite-gold text-on-kite-gold;
+  }
+
+  .tk-home #walkthrough [role="tab"]:not(:last-child) p::before {
+    content: "";
+    @apply absolute top-1 -bottom-3 left-4 w-px bg-forest-green/20;
+  }
+
   .tk-home #walkthrough [role="tab"]::before {
     content: "";
     position: absolute;

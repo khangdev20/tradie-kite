@@ -148,26 +148,26 @@ function AppScreenshot({ step }: { step: WalkthroughStep }) {
 
 function Example({ active, onNext }: { active: WalkthroughStep; onNext: () => void }) {
   return (
-    <div className="mx-auto flex max-w-[512px] flex-col gap-5 rounded-3xl bg-soft-sage p-4 sm:p-6 lg:px-8">
+    <div className="mx-auto flex max-w-[512px] flex-col gap-5 rounded-3xl bg-soft-sage p-[16px] sm:p-6 lg:px-[32px]">
       <div className="@container flex flex-col gap-3 wrap-anywhere lg:order-last">
         <div className="grid items-start gap-3 @min-[23rem]:grid-cols-[1fr_auto]">
           <div>
-            <p className="text-[13px] font-medium text-muted-green">
+            <p className="text-[0.8125rem] font-medium text-muted-green">
               Sample job · Step {active.step} of {WALKTHROUGH_STEPS.length}
             </p>
-            <p className="mt-1 font-title text-[17px] font-bold leading-tight text-ink sm:text-lg">
+            <p className="mt-1 font-title text-[1.0625rem] font-bold leading-tight text-ink sm:text-lg">
               {active.step === WALKTHROUGH_STEPS.length
                 ? "Card payment confirmed"
                 : "Kitchen tap replacement"}
             </p>
           </div>
           <div
-            className="grid items-center gap-x-2 text-[13px] text-muted-green @min-[10rem]:grid-cols-[1fr_auto] @min-[23rem]:block @min-[23rem]:text-right"
+            className="grid items-center gap-x-2 text-[0.8125rem] text-muted-green @min-[12rem]:grid-cols-[1fr_auto] @min-[23rem]:block @min-[23rem]:text-right"
             aria-live="polite"
             aria-atomic="true"
           >
             <p className="font-medium">{active.totalLabel}</p>
-            <p className="font-display text-2xl font-extrabold tabular-nums text-forest-green sm:text-[26px] @min-[10rem]:row-span-2">
+            <p className="font-display text-2xl font-extrabold tabular-nums text-forest-green sm:text-[1.625rem] @min-[12rem]:row-span-2">
               $485.00
             </p>
             <p>GST included (AUD)</p>
@@ -194,7 +194,7 @@ function Example({ active, onNext }: { active: WalkthroughStep; onNext: () => vo
 
 function JobSummary() {
   return (
-    <div className="mt-12 grid items-center gap-6 border-t border-border pt-10 sm:mt-16 sm:grid-cols-2 sm:gap-12 sm:pt-12">
+    <div className="mt-12 grid items-center gap-6 border-t border-border pt-10 sm:mt-16 sm:grid-cols-2 sm:gap-12 sm:pt-12 lg:col-span-full">
       <p data-reveal="idle" className="heading-2 text-forest-green">
         <span className="sr-only">Tools packed. Invoice sent.</span>
         <span aria-hidden="true" className="job-summary">
@@ -274,9 +274,12 @@ export function WalkthroughSection() {
       aria-labelledby="walkthrough-heading"
       className="bg-warm-ivory py-12 lg:py-20"
     >
-      <div className="home-width">
-        <div data-rise="" className="mb-8 max-w-2xl lg:mb-12">
-          <h2 id="walkthrough-heading" className="heading-2 mb-4 text-forest-green">
+      <div className="home-width max-sm:px-[16px] lg:grid lg:grid-cols-2 lg:gap-x-12">
+        <div data-rise="" className="mb-6 max-w-2xl self-end lg:mb-8">
+          <h2
+            id="walkthrough-heading"
+            className="heading-2 mb-3 text-forest-green lg:text-[clamp(2.25rem,3.7vw,3rem)]"
+          >
             One job. From start to paid.
           </h2>
           <p className="text-lg text-pretty">
@@ -299,9 +302,9 @@ export function WalkthroughSection() {
                     aria-expanded={open}
                     aria-controls={`example-${step.step}`}
                     onClick={() => (open ? setExpanded(false) : revealStep(index))}
-                    className="flex min-h-16 w-full items-center gap-3 py-3 text-left font-title text-lg font-bold text-forest-green"
+                    className="flex min-h-16 w-full cursor-pointer items-center gap-[12px] py-3 text-left font-title text-lg font-bold wrap-anywhere text-forest-green"
                   >
-                    <span data-lift="" aria-hidden="true" className="text-sm tabular-nums text-muted-green">
+                    <span data-lift="" aria-hidden="true" className="step-number">
                       0{step.step}
                     </span>
                     <span data-lift="" className="flex-1">{step.title}</span>
@@ -315,7 +318,7 @@ export function WalkthroughSection() {
                 <div id={`example-${step.step}`} hidden={!open} className="pb-6">
                   {open && (
                     <div className="tm-panel-enter">
-                      <p data-lift="" className="mb-4 max-w-prose text-[15px] text-muted-green">
+                      <p data-lift="" className="mb-4 max-w-prose text-[0.9375rem] text-pretty text-ink">
                         {step.description}
                       </p>
                       <Example active={step} onNext={() => revealStep(nextIndex, true)} />
@@ -327,9 +330,9 @@ export function WalkthroughSection() {
           })}
         </div>
 
-        <div className="hidden items-center lg:grid lg:grid-cols-2 lg:gap-12">
+        <div className="hidden lg:contents">
           <div
-            className="flex flex-col divide-y divide-border border-y border-border"
+            className="flex flex-col self-start"
             role="tablist"
             data-rise="parts"
             aria-orientation="vertical"
@@ -351,7 +354,7 @@ export function WalkthroughSection() {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => selectTab(idx)}
                   onKeyDown={(e) => handleKeyDown(e, idx)}
-                  className={`relative min-h-[64px] border-l-4 border-transparent px-4 py-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-green ${
+                  className={`relative min-h-16 cursor-pointer rounded-r-2xl border-l-4 border-transparent px-4 py-3.5 text-left wrap-anywhere transition-colors focus-visible:z-10 ${
                     selected
                       ? "bg-soft-sage"
                       : "hover:bg-warm-sand"
@@ -359,13 +362,7 @@ export function WalkthroughSection() {
                 >
                   <div data-lift="" className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <span
-                        className={`text-[13px] font-semibold tabular-nums ${
-                          selected ? "text-forest-green" : "text-muted-green"
-                        }`}
-                      >
-                        0{item.step}
-                      </span>
+                      <span className="step-number">0{item.step}</span>
                       <span
                         className={`font-title text-lg font-bold sm:text-xl ${
                           selected ? "text-forest-green" : "text-ink"
@@ -380,7 +377,12 @@ export function WalkthroughSection() {
                       className={selected ? "text-forest-green" : "text-muted-green"}
                     />
                   </div>
-                  <p data-lift="" className="mt-1.5 pl-7 text-muted-green">{item.description}</p>
+                  <p
+                    data-lift=""
+                    className={`relative mt-1 pl-11 text-pretty ${selected ? "text-ink" : "text-muted-green"}`}
+                  >
+                    {item.description}
+                  </p>
                 </button>
               );
             })}
@@ -388,6 +390,7 @@ export function WalkthroughSection() {
 
           <div
             id="walkthrough-panel"
+            className="col-start-2 row-span-2 row-start-1 self-center"
             data-rise="parts"
             role="tabpanel"
             aria-labelledby={`walkthrough-tab-${active.step}`}
