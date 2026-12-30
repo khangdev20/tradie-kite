@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Business Panel · shadcn/ui · TRAD-208</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fffdf2;color:#142d24;font:16px/1.58 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1152px;padding:32px clamp(16px,4vw,44px) 64px;margin:auto}
+header,section{padding:28px 0;border-bottom:1px solid #bdcec3}
+h1,h2,h3{line-height:1.2;letter-spacing:-.025em;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,52px);margin:12px 0}
+h2{font-size:clamp(23px,3vw,30px);margin:0 0 12px}
+p{margin:10px 0;max-width:85ch}
+a,summary{color:#104b38;text-underline-offset:4px;font-weight:600}
+summary{cursor:pointer;padding:12px 0}
+:focus-visible{outline:3px solid #2f5d8a;outline-offset:3px}
+nav,.meta{display:flex;flex-wrap:wrap;align-items:center;gap:0 24px}
+nav a{padding:10px 0}
+.meta{justify-content:space-between;color:#426354;font-weight:600;font-size:14px}
+ul{margin:10px 0;padding-left:20px}
+li+li{margin-top:8px}
+code{font-family:ui-monospace,monospace;font-size:.92em;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid #bdcec3;padding:16px 0;gap:18px;margin:22px 0 12px}
+.facts b{display:block;font-weight:650;line-height:1.2;font-size:30px;color:#104b38;font-variant-numeric:tabular-nums}
+.facts span{font-size:15px}
+.pair,.phones,.mixed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start;margin-block:20px}
+.phones{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mixed{grid-template-columns:minmax(0,2.6fr) minmax(0,1fr)}
+figure{margin:0}
+figure a{display:block}
+img{display:block;width:100%;border:1px solid #c7d5cd;border-radius:8px;background:white}
+figcaption{color:#3b594d;font-size:15px;margin-top:10px}
+figcaption strong{display:block;color:#142d24;margin-bottom:3px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;text-align:left;margin:20px 0}
+th,td{border-bottom:1px solid #c7d5cd;padding:12px 8px}
+thead{background:#e7eee5}
+tbody th span{display:inline-block;font-size:14px;font-weight:600;padding:3px 10px;border-radius:24px}
+td small{display:block;font-size:14px;color:#456152}
+footer{padding:18px 0}
+@media(max-width:760px){.facts,.phones{grid-template-columns:repeat(2,minmax(0,1fr))}.pair,.mixed{grid-template-columns:1fr}.mixed figure+figure{max-width:360px}th,td{padding:10px 4px;font-size:14px}td small{font-size:12px}tbody th span{padding:3px 5px}main{padding-top:8px}}
+@media(max-width:480px){.phones{grid-template-columns:1fr}nav{gap:0 14px}nav a{font-size:15px}table{font-size:13px}}
+@media print{nav,footer{display:none}figure,tr{break-inside:avoid}body{background:white}}
+</style>
+</head>
+<body>
+<main id="dau">
+<div class="meta"><span>TradieKite Business · TRAD-208</span><time datetime="2026-12-31">31 tháng 12, 2026</time></div>
+<header>
+<h1>Business Panel với shadcn/ui</h1>
+<p>Panel giữ tông xanh rừng, nền kem và hai kiểu hiển thị. Ba nhãn trạng thái ở Sites dùng chữ đậm màu hơn theo ADR-0168. Các điều khiển nhỏ được tăng vùng bấm.</p>
+<div class="facts">
+<span><b>19</b>component shadcn/ui</span><span><b>280/280</b>kiểm thử đạt</span><span><b>125</b>cặp ảnh trước và sau</span><span><b>51</b>trạng thái đã quét bằng axe</span>
+</div>
+<nav aria-label="Mục lục"><a href="#giaodien">Giao diện</a><a href="#sites">Tương phản</a><a href="#thaotac">Thao tác</a><a href="#kiemtra">Kiểm thử</a><a href="#phamvi">Phạm vi và commit</a></nav>
+</header>
+<section id="giaodien">
+<h2>Đối chiếu hai kiểu hiển thị</h2>
+<p>Ảnh chụp trực tiếp trong Chrome trên bản build cục bộ. Tài khoản Panel QA, số tiền, công việc và phản hồi API đều là dữ liệu giả lập. Chọn ảnh để xem kích thước gốc.</p>
+<div class="pair">
+<figure><a href="overview-before.png"><img src="overview-before.png" alt="Overview trước chuyển đổi với bốn chỉ số và thanh bên màu xám ấm"></a>
+<figcaption><strong>Trước · 1440 px</strong>Mở Overview làm mốc. Nút New job màu xanh, bốn chỉ số và ba khối nội dung hiện đủ.</figcaption></figure>
+<figure><a href="overview-after.png"><img src="overview-after.png" alt="Overview dùng shadcn/ui với nút New job ở góc trên bên phải"></a>
+<figcaption><strong>Sau · 1440 px</strong>Mở lại với cùng dữ liệu để đối chiếu. Nút New job vẫn cao 48 px, chữ trắng trên nền #104B38. Bốn chỉ số giữ thứ tự.</figcaption></figure>
+</div>
+<p>Màu nút chính <code>#104B38</code>, màu khi rê chuột <code>#082E23</code>, nền thanh bên <code>#EFEEE9</code> và mục đang chọn <code>#DDDCD5</code> khớp với mốc trước chuyển đổi. Nền gọn là <code>#F6F5F2</code>, nền thông thường là <code>#FFFDF2</code>. Hộp thoại, ô nhập, bảng và menu đã kiểm tra vẫn dùng Inter trên nền trắng.</p>
+<div class="pair">
+<figure><a href="domain-before.png"><img src="domain-before.png" alt="Biểu mẫu Domain với trường nhập và nút nhỏ trước khi chuyển"></a>
+<figcaption><strong>Trước · 768 px</strong>Đo vùng bấm ban đầu trên Domain. Ô nhập cao 30 px và nút Continue cao 28 px, dưới ngưỡng 44 px.</figcaption></figure>
+<figure><a href="domain-after.png"><img src="domain-after.png" alt="Biểu mẫu Domain với trường và nút cao hơn, bên trái là thanh điều hướng"></a>
+<figcaption><strong>Sau · 768 px</strong>Kiểm tra lại ở cùng chiều rộng. Ô nhập, nút và mục điều hướng đạt 44 px. Phông chữ, màu và thứ tự vẫn giữ nguyên.</figcaption></figure>
+</div>
+</section>
+<section id="sites">
+<h2>Ba nhãn Sites vượt ngưỡng 4,5:1</h2>
+<p>Tính tỷ lệ tương phản từ màu chữ và nền mà Chrome trả về cho từng nhãn. Cả ba nền giữ nguyên. Chữ dùng màu có sẵn trong bảng màu TradieKite.</p>
+<table>
+<thead><tr><th scope="col">Nhãn</th><th scope="col">Nền</th><th scope="col">Trước</th><th scope="col">Sau</th></tr></thead>
+<tbody>
+<tr><th scope="row"><span style="background:#eaf3de;color:#104b38">Live</span></th><td>#EAF3DE</td><td>3,44:1<small>#5B8E1F</small></td><td><b>8,81:1</b><small>#104B38</small></td></tr>
+<tr><th scope="row"><span style="background:#e6f1fb;color:#2f5d8a">Queued</span></th><td>#E6F1FB</td><td>3,71:1<small>#2F7EC9</small></td><td><b>6,01:1</b><small>#2F5D8A</small></td></tr>
+<tr><th scope="row"><span style="background:#fcebeb;color:#a32b2a">Failed</span></th><td>#FCEBEB</td><td>3,81:1<small>#D94140</small></td><td><b>6,21:1</b><small>#A32B2A</small></td></tr>
+</tbody>
+</table>
+<div class="pair">
+<figure><a href="sites-before.png"><img src="sites-before.png" alt="Bảng Sites với chữ xanh lá và xanh dương nhạt trước khi sửa"></a>
+<figcaption><strong>Trước · Live và Queued</strong>Mở Sites để đo chữ trên hai nền nhạt. Cả hai nhãn dưới ngưỡng 4,5:1.</figcaption></figure>
+<figure><a href="sites-after.png"><img src="sites-after.png" alt="Bảng Sites với nhãn Live và Queued màu đậm hơn trên cùng màu nền"></a>
+<figcaption><strong>Sau · Live và Queued</strong>Mở cùng bảng để kiểm tra màu. Hai nhãn giữ màu nền và đạt lần lượt 8,81:1 và 6,01:1.</figcaption></figure>
+<figure><a href="failed-before.png"><img src="failed-before.png" alt="Bảng Sites có trạng thái bản dựng Failed trước khi sửa"></a>
+<figcaption><strong>Trước · Failed</strong>Giả lập lỗi bản dựng để kiểm tra cảnh báo. Chữ đỏ trên nền hồng chỉ đạt 3,81:1.</figcaption></figure>
+<figure><a href="failed-after.png"><img src="failed-after.png" alt="Bảng Sites có trạng thái Failed với chữ đỏ đậm trên nền hồng cũ"></a>
+<figcaption><strong>Sau · Failed</strong>Lặp lại lỗi giả lập. Nhãn Failed vẫn ghi rõ trạng thái và đạt 6,21:1.</figcaption></figure>
+</div>
+</section>
+<section id="thaotac">
+<h2>Điều hướng và nhập liệu</h2>
+<div class="phones">
+<figure><a href="overview-phone.png"><img src="overview-phone.png" alt="Overview ở 320 px xếp các chỉ số theo chiều dọc"></a>
+<figcaption><strong>Overview · 320 px</strong>Thu nhỏ màn hình để kiểm tra cách xếp dòng. Bốn chỉ số chuyển thành bốn hàng, nút New job nằm trọn trong màn hình.</figcaption></figure>
+<figure><a href="navigation.png"><img src="navigation.png" alt="Menu di động với phần Work, Money và Website, nút Close có viền tiêu điểm"></a>
+<figcaption><strong>Điều hướng · 390 px</strong>Nhấn Enter tại Menu. Bảng điều hướng mở và đưa tiêu điểm tới Close. Escape trả tiêu điểm về Menu.</figcaption></figure>
+<figure><a href="account.png"><img src="account.png" alt="Menu tài khoản bên trong bảng điều hướng với Sign out được chọn"></a>
+<figcaption><strong>Tài khoản · 390 px</strong>Nhấn mũi tên xuống để vào menu tài khoản. Sign out nhận tiêu điểm. Escape đóng menu này trước và giữ bảng điều hướng mở.</figcaption></figure>
+<figure><a href="new-job.png"><img src="new-job.png" alt="Hộp thoại New job với lựa chọn New customer, trường ngày giờ và nút Review job"></a>
+<figcaption><strong>Tạo việc · 390 px</strong>Nhấn mũi tên phải để chọn New customer. Biểu mẫu hiện tên và điện thoại. Từ chối bỏ nháp khi nhấn Escape giữ lại nội dung đã nhập.</figcaption></figure>
+</div>
+<div class="mixed">
+<figure><a href="validation.png"><img src="validation.png" alt="Hộp thoại New job hiển thị lỗi có nội dung và viền tiêu điểm tại Customer name"></a>
+<figcaption><strong>Kiểm tra dữ liệu · 1440 px</strong>Chọn Review job khi chưa nhập đủ dữ liệu. Mỗi lỗi nằm dưới trường tương ứng và tiêu điểm chuyển đến Customer name.</figcaption></figure>
+<figure><a href="publish.png"><img src="publish.png" alt="Hộp thoại xác nhận Publish this site với hai nút Cancel và Publish"></a>
+<figcaption><strong>Xác nhận xuất bản · 390 px</strong>Chọn Publish để kiểm tra bước xác nhận. Hộp thoại nêu tên website và hệ quả. Nhấn Escape đóng hộp thoại mà không xuất bản.</figcaption></figure>
+</div>
+</section>
+<section id="kiemtra">
+<h2>Kết quả kiểm thử</h2>
+<ul>
+<li><strong>Business Panel</strong> đã qua type-check, lint và build production với 35/35 trang tĩnh. Lint còn hai cảnh báo đã có ở mốc TRAD-207 về cập nhật state trong effect tại <code>Editor.tsx</code> và biến <code>_flags</code> chưa dùng tại <code>server/routes/sites.ts</code>.</li>
+<li><strong>Giao diện</strong> đạt 178/178 kiểm thử trong 24 tệp, bao gồm nhãn, điều hướng bằng phím, trả tiêu điểm, giữ bản nháp, lỗi mạng, thử lại, chuyển hồ sơ, chống gửi lặp, xác nhận hóa đơn và xuất bản giả lập. Bộ HTTP đạt 102/102 trong 11 tệp trên PostgreSQL và Redis tạm.</li>
+<li><strong>Hồi quy hình ảnh</strong> gồm 29 đường dẫn ở 320, 390, 768 và 1440 px, hai hộp thoại ở mỗi chiều rộng và một trạng thái Failed. Không có trường hợp tràn chiều ngang của trang. Trong 32 cặp ảnh thuộc tám màn Work và Money, tỷ lệ pixel khác nhau cao nhất là 0,04% sau làm tròn. Trên một số trang khác, phần nội dung dịch xuống khi vùng bấm tăng lên 44 px. Hộp thoại dùng Radix cũng thay đổi viền, vị trí và cách nhận tiêu điểm.</li>
+<li><strong>Khả năng truy cập</strong> được kiểm tra với cây truy cập của Chrome qua Playwright, các phím Enter, Escape, mũi tên, tùy chọn giảm chuyển động và Tab trong kiểm thử thành phần. Bộ quy tắc WCAG 2.0 và 2.1 mức A/AA của axe không phát hiện vi phạm trong 51 trạng thái đã quét. Kiểm tra riêng xác nhận có thể bấm cả nhãn cao 44 px của checkbox và radio trong editor. Chín trang vừa khung 720 × 425 CSS px ở tỷ lệ điểm ảnh 2, mô phỏng bố cục khi phóng to 200%.</li>
+<li><strong>Phân quyền và đăng nhập</strong> đã thử với chủ doanh nghiệp và quản lý. Trang Payments từ chối quản lý khi truy cập trực tiếp. Panel chuyển hướng đăng nhập với đích trở về Dashboard. Trang Sign in của web trả HTTP 200 và hiện đủ trường trên máy cục bộ. Type-check của web và thư viện chung đều đạt.</li>
+</ul>
+<h3>Giới hạn kiểm tra</h3>
+<p>Chưa chạy VoiceOver, thử trên thiết bị thật hoặc phóng to trực tiếp bằng menu trình duyệt. Việc chặn tài nguyên bên ngoài trong cả hai lần chụp khiến stylesheet phông chữ của Puck không tải trên Edit site. Các phép đo tự động chỉ bao phủ trạng thái nêu trên. Chưa thử đăng nhập với nhà cung cấp thật, gửi thông báo, thu tiền hay xuất bản thực tế. Chưa triển khai.</p>
+</section>
+<section id="phamvi">
+<h2>Phạm vi đã duyệt và lịch sử thay đổi</h2>
+<p><code>4864d92</code> đề xuất ADR-0168. <code>1f76d79</code> ghi nhận phê duyệt của chủ dự án và ba chỉnh sửa tương phản. <code>845154f</code> chuyển các component trong <code>tradie-kite-business/panel</code> và cập nhật tệp khóa phụ thuộc. Mốc đối chiếu <code>5fb6e68</code> có cùng mã Panel và thư viện UI với bản phê duyệt.</p>
+<p>CLI shadcn nhận diện 19 component theo cấu hình Radix Nova, từ Button, Field, Card và Table đến Sidebar, Sheet, Dropdown Menu và Dialog. Panel quản lý mã này tại <code>components/ui</code>. Biểu đồ, lịch riêng, Puck, nội dung xem trước, thư viện dùng chung, web và API giữ nguyên phạm vi chức năng.</p>
+<details><summary>Xem tư liệu ADR-0168 trước khi phê duyệt</summary>
+<div class="pair">
+<figure><a href="decision.png"><img src="decision.png" alt="Bản đề xuất ADR-0168 trước khi được phê duyệt"></a>
+<figcaption><strong>Bản đề xuất · 4864d92</strong>Mở bản đề xuất trước khi sửa mã để kiểm tra phạm vi và rủi ro. Ảnh lưu trạng thái chờ duyệt lúc đó. Chủ dự án đã duyệt tại 1f76d79.</figcaption></figure>
+<figure><a href="palette.png"><img src="palette.png" alt="Bảng màu chuẩn từ ADR-0168 cho giao diện gọn và thông thường"></a>
+<figcaption><strong>Màu đối chiếu · ADR-0168</strong>Đọc bảng màu trước khi chuyển. Tài liệu xác định riêng màu nền, chữ, thanh bên và nút cho hai kiểu hiển thị.</figcaption></figure>
+</div>
+</details>
+</section>
+<footer><a href="#dau">Về đầu trang</a></footer>
+</main>
+</body>
+</html>

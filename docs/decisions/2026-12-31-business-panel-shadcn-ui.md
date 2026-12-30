@@ -74,10 +74,12 @@ Tính từ biến CSS của [nhãn Sites](../../tradie-kite-business/panel/app/s
 
 ## 4. Verification Plan
 
-- [ ] Trước và sau từng nhóm, đối chiếu danh sách component và chụp cùng dữ liệu thử ở 320, 390, 768 và 1440 px. So sánh ảnh và màu tính toán trên nút, thanh bên, thẻ, bảng, trường, nhãn, menu và hộp thoại. Ghi rõ mọi ngoại lệ.
-- [ ] Chạy type-check, lint, build, kiểm thử giao diện và máy chủ Panel trên dữ liệu tạm. So với [mốc TRAD-207](../qa/2026-12-31-business-panel-progress/index.html). Kiểm tra thư viện chung và đăng nhập web không bị ảnh hưởng.
-- [ ] Thử quyền chủ và quản lý, đổi hồ sơ, nhập liên tục, lỗi, mất kết nối, hủy nháp, chặn gửi lặp, phê duyệt hóa đơn và xác nhận xuất bản với dịch vụ giả lập. Giữ nhãn mẫu và khả năng xem trước.
+- [x] Trước và sau từng nhóm, đối chiếu danh sách component và chụp cùng dữ liệu thử ở 320, 390, 768 và 1440 px. So sánh ảnh và màu tính toán trên nút, thanh bên, thẻ, bảng, trường, nhãn, menu và hộp thoại. Ghi rõ mọi ngoại lệ.
+- [x] Chạy type-check, lint, build, kiểm thử giao diện và máy chủ Panel trên dữ liệu tạm. So với [mốc TRAD-207](../qa/2026-12-31-business-panel-progress/index.html). Kiểm tra thư viện chung và đăng nhập web không bị ảnh hưởng.
+- [x] Thử quyền chủ và quản lý, đổi hồ sơ, nhập liên tục, lỗi, mất kết nối, hủy nháp, chặn gửi lặp, phê duyệt hóa đơn và xác nhận xuất bản với dịch vụ giả lập. Giữ nhãn mẫu và khả năng xem trước.
 - [ ] Kiểm tra bàn phím, cây truy cập, trình đọc màn hình, kích thước vùng bấm, tương phản, giảm chuyển động và zoom. Lưu bằng chứng cùng giới hạn thực tế trước khi bàn giao.
+
+[Kết quả và ảnh kiểm tra TRAD-208](../qa/2026-12-31-business-panel-shadcn-ui/index.html) ghi lại bản triển khai `845154f`. Đã thử bàn phím, cây truy cập, tương phản, kích thước vùng bấm, giảm chuyển động và bố cục mô phỏng mức phóng to 200%. Chưa kiểm tra bằng trình đọc màn hình và chức năng thu phóng gốc của trình duyệt.
 
 ## 5. Human Sign-off
 
