@@ -9,6 +9,8 @@ type InvoicePdfInput = {
   tradieName: string
   abn?: string | null
   issuedAt: Date
+  timeZone: string
+  draft: boolean
   gstRegistered: boolean
   items: { description: string; quantity: string; unitPriceCents: number; lineTotalCents: number }[]
   subtotalCents: number
@@ -33,7 +35,7 @@ export async function generateInvoicePdf(input: InvoicePdfInput): Promise<{ pdfU
   if (input.abn) doc.text(`ABN: ${input.abn}`)
   doc.moveDown()
   doc.text(`Invoice #: ${input.invoiceNumber}`)
-  const dates = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Brisbane' })
+  const dates = new Intl.DateTimeFormat('en-AU', { timeZone: input.timeZone })
   doc.text(`Date: ${dates.format(input.issuedAt)}`)
   if (input.dueAt) doc.text(`Due: ${dates.format(input.dueAt)}`)
   doc.moveDown()
@@ -58,7 +60,7 @@ export async function generateInvoicePdf(input: InvoicePdfInput): Promise<{ pdfU
   doc.end()
   const pdfBuffer = await pdfPromise
 
-  const storagePath = `invoices/${input.tradieId}/${input.invoiceId}.pdf`
+  const storagePath = `invoices/${input.tradieId}/${input.invoiceId}${input.draft ? '-draft' : ''}.pdf`
   await uploadToS3(storagePath, pdfBuffer, 'application/pdf')
 
   return { pdfUrl: storagePath, storagePath }

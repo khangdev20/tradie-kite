@@ -12,6 +12,7 @@ import { JobService, JobStatus, CreateJobInput } from '../../services/job.servic
 import { EntitlementService } from '../../services/entitlement.service'
 import { AppError } from '../../utils/errors'
 import { requireTenant } from '../../utils/tenant'
+import { invoiceDates } from '../../services/invoice-dates'
 import { optionalCreateKey } from '../../utils/create-key'
 import { firestore } from '../../config/firebase'
 import { env } from '../../config/env'
@@ -104,11 +105,11 @@ export async function jobRoutes(fastify: FastifyInstance) {
     const job = await JobService.getJobInOrg(request.params.id, orgId)
     const [invoice] = job.status === 'COMPLETED' || job.status === 'INVOICED'
       ? await db.select({
-        id: invoices.id, invoiceNumber: invoices.invoiceNumber, status: invoices.status,
+        id: invoices.id, invoiceNumber: invoices.invoiceNumber, ...invoiceDates(orgId),
         subtotalCents: invoices.subtotalCents, gstCents: invoices.gstCents, totalCents: invoices.totalCents,
         paidCents: invoices.paidCents,
         gstRegisteredAtIssue: invoices.gstRegisteredAtIssue, jobId: invoices.jobId, customerId: invoices.customerId,
-        createdAt: invoices.createdAt, dueAt: invoices.dueAt, paidAt: invoices.paidAt,
+        createdAt: invoices.createdAt, paidAt: invoices.paidAt,
         sentAt: invoices.sentAt, signedAt: invoices.signedAt,
       }).from(invoices).where(and(
         eq(invoices.orgId, orgId), eq(invoices.jobId, job.id), sql`${invoices.status} <> 'VOID'`,

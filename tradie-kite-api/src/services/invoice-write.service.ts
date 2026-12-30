@@ -20,13 +20,17 @@ const invoiceInput = invoiceCreateBodySchema
 
 export async function readInvoiceIssuer(orgId: string, executor: DB | DbTransaction = db) {
   const [org] = await executor
-    .select({ abn: organisations.abn, name: organisations.name, gstRegistered: organisations.gstRegistered })
+    .select({
+      abn: organisations.abn, name: organisations.name,
+      gstRegistered: organisations.gstRegistered, timeZone: organisations.timezone,
+    })
     .from(organisations).where(eq(organisations.id, orgId)).limit(1)
   if (!org) throw new AppError('Organisation not found.', 404, 'ORG_NOT_FOUND')
   return {
     abn: org.abn && ABNService.validateLuhn(org.abn) ? org.abn : null,
     name: org.name,
     gstRegistered: org.gstRegistered === true,
+    timeZone: org.timeZone ?? 'Australia/Brisbane',
   }
 }
 
@@ -135,7 +139,6 @@ export async function writeInvoiceDraft(
     gstRegisteredAtIssue: gstRegistered,
     abnAtIssue: abn,
     issuerNameAtIssue: name,
-    dueAt: new Date(Date.now() + 7 * 86_400_000),
   }).onConflictDoNothing().returning()
   if (!invoice) throw new AppError('An invoice already exists for this job.', 409, 'INVOICE_ALREADY_EXISTS')
 

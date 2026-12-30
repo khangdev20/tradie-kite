@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import { calculateInvoiceTotals, formatInvoiceNumber } from '../../src/services/invoice.service'
+import { invoiceDueAt } from '../../src/services/invoice-dates'
+
+it.each([
+  // Seven Sydney calendar days across the start and end of daylight saving.
+  ['Australia/Sydney', '2026-09-27T13:59:00Z', '2026-10-04T12:59:00Z'],
+  ['Australia/Sydney', '2026-03-29T13:01:00Z', '2026-04-05T14:01:00Z'],
+  ['Australia/Brisbane', '2026-09-27T13:59:00Z', '2026-10-04T13:59:00Z'],
+])('sets the due date seven local days after first issue in %s at %s', (zone, sent, due) => {
+  expect(invoiceDueAt(new Date(sent), zone)).toEqual(new Date(due))
+})
 
 describe('formatInvoiceNumber', () => {
   it('zero-pads to four digits', () => {

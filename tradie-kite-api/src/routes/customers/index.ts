@@ -8,6 +8,7 @@ import { invoices } from '../../db/schema/invoices'
 import { jobs } from '../../db/schema/jobs'
 import { eq, and, ilike, or, desc, ne, getTableColumns, lt } from 'drizzle-orm'
 import { customerOwed, customerPaid } from '../../services/customer-invoice-totals'
+import { invoiceDates } from '../../services/invoice-dates'
 import { z } from 'zod'
 import { listCursorQuerySchema, customerCreateBodySchema } from '@tradiemate/contracts'
 import { AppError } from '../../utils/errors'
@@ -155,13 +156,12 @@ export async function customerRoutes(fastify: FastifyInstance) {
         .select({
           id: invoices.id,
           invoiceNumber: invoices.invoiceNumber,
-          status: invoices.status,
+          ...invoiceDates(orgId),
           subtotalCents: invoices.subtotalCents,
           gstCents: invoices.gstCents,
           totalCents: invoices.totalCents,
           paidCents: invoices.paidCents,
           jobId: invoices.jobId,
-          dueAt: invoices.dueAt,
           paidAt: invoices.paidAt,
           signedAt: invoices.signedAt,
           createdAt: invoices.createdAt,

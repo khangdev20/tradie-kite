@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { canSuggestInvoiceLines, suggestInvoiceLines } from '../../services/invoice-suggestions.service'
 import { registerQuoteActions } from './quotes'
 import { acceptedJobQuotes, canReadQuotes } from '../../services/quote.service'
-import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
+import { and, asc, desc, eq, lt, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { listCursorQuerySchema } from '@tradiemate/contracts'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
@@ -17,6 +17,7 @@ import { invoiceInOrg, lockInvoice, openAttempt, setJobBilled } from '../../serv
 import { requireTenant } from '../../utils/tenant'
 import { AppError } from '../../utils/errors'
 import { issueInvoice } from '../../services/invoice-issue.service'
+import { invoiceDates } from '../../services/invoice-dates'
 import { createInvoice, readInvoiceIssuer, requireInvoiceKey, saveInvoiceSignature } from '../../services/invoice-write.service'
 import { PaymentService, parseExpectedAmount, requireManualMethod } from '../../services/payment.service'
 import { generateInvoicePdf } from '../../services/pdf.service'
@@ -28,12 +29,13 @@ const invoiceIdSchema = z.string().uuid()
 
 async function ensureInvoicePdfKey(invoice: typeof invoices.$inferSelect, orgId: string): Promise<string> {
   const existingKey = normalizeR2Key(invoice.pdfUrl)
-  if (existingKey) return existingKey
+  const draft = invoice.status === 'DRAFT'
+  if (existingKey && (!draft || existingKey.endsWith('-draft.pdf'))) return existingKey
 
   // Legacy rows lack an issuer snapshot. Resolve within the tenant, never from
   // a team member's unrelated personal details.
-  const [org] = invoice.issuerNameAtIssue ? [] : await db
-    .select({ name: organisations.name, abn: organisations.abn })
+  const [org] = await db
+    .select({ name: organisations.name, abn: organisations.abn, timeZone: organisations.timezone })
     .from(organisations).where(eq(organisations.id, orgId)).limit(1)
   const items = await db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoice.id))
   const generated = await generateInvoicePdf({
@@ -42,7 +44,9 @@ async function ensureInvoicePdfKey(invoice: typeof invoices.$inferSelect, orgId:
     invoiceNumber: invoice.invoiceNumber,
     tradieName: invoice.issuerNameAtIssue ?? org?.name ?? '',
     abn: invoice.abnAtIssue ?? org?.abn,
-    issuedAt: invoice.issuedAt,
+    issuedAt: invoice.sentAt ?? invoice.issuedAt,
+    timeZone: org?.timeZone ?? 'Australia/Brisbane',
+    draft,
     gstRegistered: invoice.gstRegisteredAtIssue ?? invoice.gstCents > 0,
     items: items.map((item) => ({
       description: item.description,
@@ -53,7 +57,7 @@ async function ensureInvoicePdfKey(invoice: typeof invoices.$inferSelect, orgId:
     subtotalCents: invoice.subtotalCents,
     gstCents: invoice.gstCents,
     totalCents: invoice.totalCents,
-    dueAt: invoice.dueAt,
+    dueAt: draft ? null : invoice.dueAt,
   })
   const key = normalizeR2Key(generated.storagePath) ?? normalizeR2Key(generated.pdfUrl)
   if (!key) {
@@ -62,7 +66,8 @@ async function ensureInvoicePdfKey(invoice: typeof invoices.$inferSelect, orgId:
   await db
     .update(invoices)
     .set({ pdfUrl: key, pdfGeneratedAt: new Date() })
-    .where(and(eq(invoices.id, invoice.id), eq(invoices.orgId, orgId)))
+    // A delayed draft upload must not restore the pre-issue PDF.
+    .where(and(eq(invoices.id, invoice.id), eq(invoices.orgId, orgId), eq(invoices.status, invoice.status)))
   return key
 }
 
@@ -122,9 +127,10 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
     const limit = cursorQuery.data.limit
     const cursor = decodeCreatedCursor(cursorQuery.data.cursor)
 
+    const dates = invoiceDates(orgId)
     const conditions = [eq(invoices.orgId, orgId)]
     if (status) {
-      conditions.push(eq(invoices.status, status as any))
+      conditions.push(eq(dates.status, status))
     }
     if (cursor) {
       const createdAt = new Date(cursor.createdAt)
@@ -140,7 +146,7 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
       .select({
         id: invoices.id,
         invoiceNumber: invoices.invoiceNumber,
-        status: invoices.status,
+        ...dates,
         subtotalCents: invoices.subtotalCents,
         gstCents: invoices.gstCents,
         gstRegisteredAtIssue: invoices.gstRegisteredAtIssue,
@@ -151,7 +157,6 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
         customerName: customers.name,
         customerPhone: customers.phone,
         jobTitle: jobs.title,
-        dueAt: invoices.dueAt,
         paidAt: invoices.paidAt,
         sentAt: invoices.sentAt,
         signedAt: invoices.signedAt,
@@ -212,13 +217,13 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
       .select({
         id: invoices.id,
         invoiceNumber: invoices.invoiceNumber,
-        status: invoices.status,
+        ...invoiceDates(orgId),
         subtotalCents: invoices.subtotalCents,
         gstCents: invoices.gstCents,
         gstRegisteredAtIssue: invoices.gstRegisteredAtIssue,
         abnAtIssue: invoices.abnAtIssue,
         issuerNameAtIssue: invoices.issuerNameAtIssue,
-        issuedAt: invoices.issuedAt,
+        issuedAt: sql`coalesce(${invoices.sentAt}, ${invoices.issuedAt})`.mapWith(invoices.issuedAt),
         totalCents: invoices.totalCents,
         paidCents: invoices.paidCents,
         jobId: invoices.jobId,
@@ -228,7 +233,6 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
         customerEmail: customers.email,
         jobTitle: jobs.title,
         jobStatus: jobs.status,
-        dueAt: invoices.dueAt,
         paidAt: invoices.paidAt,
         sentAt: invoices.sentAt,
         signedAt: invoices.signedAt,
@@ -287,7 +291,7 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
 
   /**
    * PATCH /api/v1/invoices/:id/send
-   * Issues a DRAFT invoice (DRAFT -> SENT) with a default 7-day due date when unset (ADR-0063).
+   * Issues a DRAFT invoice with seven calendar days from first issue (ADR-0162).
    */
   fastify.patch<{ Params: { id: string } }>('/:id/send', async (request) => {
     const { id } = request.params

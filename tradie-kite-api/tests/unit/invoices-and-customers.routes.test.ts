@@ -40,6 +40,7 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
         requireManualMethod: vi.fn(),
       }))
       vi.doMock('../../src/services/invoice-write.service', () => ({
+        readInvoiceIssuer: vi.fn().mockResolvedValue({ timeZone: 'Australia/Sydney' }),
         createInvoice: vi.fn(),
         requireInvoiceKey: vi.fn(),
         saveInvoiceSignature: vi.fn(),
@@ -206,7 +207,7 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
         orgId: 'org-1',
         status: 'DRAFT',
         abnAtIssue: '51824753556',
-        dueAt: null,
+        dueAt: new Date('2020-06-01T00:00:00Z'),
         sentAt: null,
       }
       let capturedSet: any = null
@@ -217,6 +218,7 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
             from: vi.fn(() => chain),
             where: vi.fn(() => chain),
             for: vi.fn(() => Promise.resolve(currentInvoice ? [currentInvoice] : [])),
+            limit: vi.fn(() => Promise.resolve([currentInvoice])),
           }
           return chain
         }),
@@ -254,6 +256,8 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
       const draftBody = draftRes.json()
       expect(draftBody.data.status).toBe('SENT')
       expect(draftBody.data.alreadySent).toBe(false)
+      expect(draftBody.data.timeZone).toBe('Australia/Sydney')
+      expect(capturedSet).toMatchObject({ issuedAt: capturedSet.sentAt, pdfUrl: null, pdfGeneratedAt: null })
       expect(capturedSet.sentAt).toBeInstanceOf(Date)
       expect(capturedSet.dueAt).toBeInstanceOf(Date)
       const diffDays = Math.round((capturedSet.dueAt.getTime() - capturedSet.sentAt.getTime()) / (1000 * 60 * 60 * 24))

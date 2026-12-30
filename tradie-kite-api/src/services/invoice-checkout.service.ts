@@ -1,5 +1,5 @@
 import type Stripe from 'stripe'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 import { db, type DbTransaction } from '../config/db'
 import { stripe } from '../config/stripe'
 import { customerWebOrigin } from '../config/integrations'
@@ -8,6 +8,7 @@ import { invoices } from '../db/schema/invoices'
 import { AppError } from '../utils/errors'
 import { matchesCheckout, releaseCheckout } from './checkout-state'
 import { requireStripeAccount } from './payment.service'
+import { invoiceDates } from './invoice-dates'
 
 export type InvoiceLink = { orgId: string; targetId: string; hash: string }
 const pending = inArray(paymentAttempts.status, ['created', 'processing'])
@@ -18,7 +19,8 @@ export const publicInvoiceOrigin = customerWebOrigin
 
 // Lock in the same order as void and settlement. Recheck access after waiting for the document.
 export async function linkedInvoice(tx: DbTransaction, link: InvoiceLink, forPayment = false) {
-  const query = tx.select().from(invoices).where(and(eq(invoices.id, link.targetId), eq(invoices.orgId, link.orgId)))
+  const query = tx.select({ ...getTableColumns(invoices), ...invoiceDates(link.orgId) })
+    .from(invoices).where(and(eq(invoices.id, link.targetId), eq(invoices.orgId, link.orgId)))
   const [invoice] = await (forPayment ? query.for('update') : query.for('share'))
   if (!invoice || !['SENT', 'OVERDUE', 'PAID'].includes(invoice.status)) throw unavailable()
   const [valid] = await tx.execute(sql`update customer_link_tokens set last_used_at = now()

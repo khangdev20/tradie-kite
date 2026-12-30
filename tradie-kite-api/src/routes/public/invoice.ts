@@ -30,7 +30,7 @@ export function registerPublicInvoice(app: FastifyInstance) {
         .orderBy(asc(invoiceItems.sortOrder))
       return {
         issuer: invoice.issuerNameAtIssue ?? org.name, abn: invoice.abnAtIssue,
-        number: invoice.invoiceNumber, status: invoice.status,
+        number: invoice.invoiceNumber, status: invoice.status, timeZone: invoice.timeZone,
         issuedAt: invoice.sentAt ?? invoice.issuedAt, dueAt: invoice.dueAt, paidAt: invoice.paidAt,
         subtotalCents: invoice.subtotalCents, gstCents: invoice.gstCents,
         totalCents: invoice.totalCents, paidCents: invoice.paidCents, currency: invoice.currency,
