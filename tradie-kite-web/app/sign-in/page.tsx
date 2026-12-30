@@ -52,26 +52,13 @@ export default async function SignInPage({ searchParams }: {
   }
 
   return (
-    <div className="flex min-h-svh flex-wrap bg-tm-canvas text-tm-ink">
-      <aside className="relative flex min-w-0 flex-[5_1_480px] flex-col overflow-hidden bg-tm-forest px-6 py-14 text-[#F4F1E8] sm:px-12 lg:px-[72px]">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.07)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.07)_1px,transparent_1px)] bg-size-[26px_26px]"
-        />
-        <div className="relative flex items-center gap-2.5">
-          <StitchLogo variant="dark" />
-        </div>
-        <p className="relative mt-[72px] max-w-[480px] font-display text-[clamp(36px,4vw,54px)] font-extrabold leading-[1.06] tracking-[-0.03em] text-warm-ivory">
-          Your website, your crew, your numbers.
-        </p>
-        <p className="relative mt-5 max-w-[380px] text-[17px] leading-[26px] text-warm-ivory/80">
-          Enquiries, quotes, schedule and payments in one place.
-        </p>
-        <InvoiceSlip />
-      </aside>
+    <div className="min-h-svh bg-tm-canvas text-tm-ink lg:grid lg:grid-cols-[5fr_7fr] lg:grid-rows-[auto_1fr]">
+      <header className="bg-tm-forest px-5 py-4 sm:px-12 lg:px-[72px] lg:pt-14 lg:pb-0">
+        <StitchLogo variant="dark" />
+      </header>
 
-      <main id="main" className="flex min-w-0 flex-[7_1_560px] flex-col items-center justify-center px-6 py-12" aria-labelledby="sign-in-title">
-        <div className="w-full max-w-[420px] rounded-[24px] border border-border bg-surface-elevated p-6 shadow-elevated sm:p-8">
+      <main id="main" className="account-form flex min-w-0 flex-col items-center justify-center px-4 py-6 sm:px-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:py-12" aria-labelledby="sign-in-title">
+        <div className="w-full max-w-[420px] rounded-[24px] border border-border bg-surface-elevated p-5 shadow-elevated sm:p-8">
           <h1 id="sign-in-title" className="font-headline text-[32px] font-extrabold leading-[38px] tracking-[-0.02em] text-forest-green">Sign in</h1>
           <p className="mt-2 text-base leading-[24px] text-muted-green">Use the same account as the TradieKite app.</p>
           {config && afterSignIn && errorReturn ? (
@@ -88,13 +75,27 @@ export default async function SignInPage({ searchParams }: {
           )}
           <p className="mt-8 border-t border-border pt-5 text-sm leading-5 text-muted-green">
             New to TradieKite?{' '}
-            <Link href="/join" className="font-semibold text-forest-green hover:underline">
+            <Link href="/join" className="inline-flex min-h-11 items-center font-semibold text-forest-green hover:underline">
               Start free here
             </Link>
             .
           </p>
         </div>
       </main>
+
+      <aside className="relative flex min-w-0 flex-col overflow-hidden bg-tm-forest px-6 pt-8 pb-14 text-warm-ivory sm:px-12 lg:px-[72px] lg:pt-0">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.07)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.07)_1px,transparent_1px)] bg-size-[26px_26px]"
+        />
+        <p className="relative lg:mt-[72px] max-w-[480px] font-display text-[clamp(28px,4vw,54px)] font-extrabold leading-[1.06] tracking-[-0.03em] text-warm-ivory">
+          Your website, your crew, your numbers.
+        </p>
+        <p className="relative mt-5 max-w-[380px] text-[17px] leading-[26px] text-warm-ivory/80">
+          Enquiries, quotes, schedule and payments in one place.
+        </p>
+        <InvoiceSlip />
+      </aside>
     </div>
   )
 }

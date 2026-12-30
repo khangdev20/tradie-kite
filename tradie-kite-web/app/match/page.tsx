@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function MatchPage() {
   if (process.env.NEXT_PUBLIC_SMART_MATCH_ENABLED === "false") redirect("/find");
   return (
-    <div className="min-h-screen bg-warm-ivory text-ink">
+    <div className="min-h-screen bg-warm-ivory pt-2 text-ink sm:pt-4">
       <StitchHeader />
       <main id="main">
         <MatchClient />

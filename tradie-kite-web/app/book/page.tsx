@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function BookPage() {
   return (
-    <div className="min-h-screen bg-warm-ivory text-ink">
+    <div className="min-h-screen bg-warm-ivory pt-2 text-ink sm:pt-4">
       <StitchHeader />
       <main id="main">
         <Suspense

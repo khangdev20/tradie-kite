@@ -12,6 +12,13 @@ type Props = { slug: string; expectedProfile: string | null };
 type Details = { name: string; phone: string; suburb: string; description: string; preferredTime: string };
 
 export function JobRequest({ slug, expectedProfile }: Props) {
+  const { results, draft, choose } = useMatchDraft();
+  useEffect(() => {
+    if (results && (results.slug !== slug || (draft && draft.profileId !== expectedProfile))) {
+      choose(null);
+    }
+  }, [results, draft, slug, expectedProfile, choose]);
+
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ["request-profile", slug, expectedProfile],
     queryFn: ({ signal }) => apiGet<PublicProfile>(`/public/profiles/${encodeURIComponent(slug)}`, signal),
@@ -53,7 +60,7 @@ export function JobRequest({ slug, expectedProfile }: Props) {
       </section>
     );
   }
-  return <RequestForm key={data.id} profile={data} expectedProfile={expectedProfile} />;
+  return <RequestForm key={`${data.id}:${data.slug}`} profile={data} expectedProfile={expectedProfile} />;
 }
 
 function RequestForm({
@@ -81,6 +88,13 @@ function RequestForm({
   const submission = useRef<{ key: string; body: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const inFlight = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   useEffect(() => {
     heading.current?.focus();
   }, [step]);
@@ -110,6 +124,7 @@ function RequestForm({
         payload,
         submission.current.key,
       );
+      if (!mounted.current) return;
       if (!result?.reference) throw new Error("Missing receipt");
       choose(null);
       setReference(result.reference);
@@ -228,11 +243,9 @@ function RequestForm({
             <button className="btn btn-p min-h-[52px]" type="submit">
               Review request
             </button>
-            {initial && (
-              <Link className="btn btn-s" href="/find" onNavigate={() => choose(null)}>
-                Cancel request
-              </Link>
-            )}
+            <Link className="btn btn-s" href="/find" onNavigate={() => choose(null)}>
+              Cancel request
+            </Link>
           </form>
         ) : (
           <form

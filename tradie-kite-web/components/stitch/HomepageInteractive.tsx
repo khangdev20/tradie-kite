@@ -1,18 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { DRAFT_INVOICE } from "./sampleJob";
+import { NextStepButton } from "./HomeActions";
 import { StitchIcon } from "./StitchIcon";
 
 interface WalkthroughStep {
   step: number;
   title: string;
   description: string;
-  badge: string;
-  cardTitle: string;
-  cardSub: string;
-  cardBody: string;
+  totalLabel: string;
+  screenshot: string;
+  alt: string;
   cta: string;
 }
 
@@ -21,102 +21,220 @@ const WALKTHROUGH_STEPS: WalkthroughStep[] = [
     step: 1,
     title: "Check the request",
     description:
-      "Sarah needs a new mixer tap in Paddington. Call to agree on the address, timing and finish.",
-    badge: "Step 1 · Enquiry",
-    cardTitle: "Preferred time",
-    cardSub: "1:30 pm – 3:00 pm",
-    cardBody:
-      "Replace leaking kitchen mixer tap. Customer noted brass finish preference.",
-    cta: "Next · Share a quote",
+      "Sarah has a leaking tap in Paddington. She wants a brass mixer. Check the details and agree on a time to visit.",
+    totalLabel: "Estimated total",
+    screenshot: "/images/walkthrough/01-request.png",
+    alt: "Draft job with Sarah’s request for a new kitchen tap in Paddington.",
+    cta: "View quote",
   },
   {
     step: 2,
     title: "Share a quote",
     description:
-      "Share a private quote link from your phone. Sarah can review the price and accept or decline online.",
-    badge: "Step 2 · Quote shared",
-    cardTitle: "Quote #QT-0148",
-    cardSub: "Awaiting a decision",
-    cardBody:
-      "Tap $220.00 · Labour $220.91 · GST $44.09",
-    cta: "Next · Complete the work",
+      "Send Sarah a private link to review the quote. It covers the tap ($220), labour ($220.91) and GST ($44.09).",
+    totalLabel: "Quote total",
+    screenshot: "/images/walkthrough/02-quote.png",
+    alt: "The sent quote is awaiting Sarah’s reply.",
+    cta: "See completed job",
   },
   {
     step: 3,
     title: "Complete the work",
     description:
-      "Once Sarah accepts, open the job. Save site notes and photos offline, then check sync when reception returns.",
-    badge: "Step 3 · On site",
-    cardTitle: "Job completed",
-    cardSub: "2:45 pm · 2 photos saved",
-    cardBody:
-      "Installed new brushed brass mixer tap, tested pressure, and cleaned under-sink area.",
-    cta: "Next · Create an invoice",
+      "Once Sarah accepts, fit the new tap and check for leaks. Save your site notes and mark the job as done.",
+    totalLabel: "Agreed total",
+    screenshot: "/images/walkthrough/03-completed.png",
+    alt: "The job is marked Done and is ready to invoice.",
+    cta: "View draft invoice",
   },
   {
     step: 4,
     title: "Create an invoice",
     description:
-      "Create an invoice for the work done. Check the items and GST before you issue it.",
-    badge: "Step 4 · Tax invoice",
-    cardTitle: "Invoice #INV-0148",
-    cardSub: "ABN 48 192 840 311",
-    cardBody:
-      "Share the invoice link with Sarah using your preferred messaging app.",
-    cta: "Next · Get paid",
+      "Check the items and GST on draft invoice INV-0148. Once the figures match the quote, send Sarah the invoice link.",
+    totalLabel: "Invoice total",
+    screenshot: DRAFT_INVOICE,
+    alt: "Draft invoice INV-0148 lists the mixer tap, labour and GST.",
+    cta: "See paid invoice",
   },
   {
     step: 5,
     title: "Get paid",
     description:
       "Sarah pays by card online. Once the payment is confirmed, she can save a receipt from the same link.",
-    badge: "Step 5 · Paid in full",
-    cardTitle: "Payment received",
-    cardSub: "Card payment confirmed",
-    cardBody:
-      "Invoice #INV-0148 is paid. With Xero connected on Solo, the invoice and payment sync in the background.",
+    totalLabel: "Amount paid",
+    screenshot: "/images/walkthrough/05-paid.png",
+    alt: "Invoice INV-0148 is marked Paid in the app.",
     cta: "Restart walkthrough",
   },
 ];
 
-const TRADE_CARDS = [
-  {
-    title: "Plumbing",
-    subtitle: "Tap repairs, hot water & gas fitting",
-    image: "/images/stitch/trade_plumbing.jpg",
-    alt: "Australian plumber fitting a brass kitchen tap",
-  },
-  {
-    title: "Electrical",
-    subtitle: "Switchboards, lighting & safety checks",
-    image: "/images/stitch/trade_electrical.jpg",
-    alt: "Australian electrician testing a residential switchboard",
-  },
-  {
-    title: "Carpentry",
-    subtitle: "Decks, framing & renovations",
-    image: "/images/stitch/trade_carpentry.jpg",
-    alt: "Australian carpenter measuring spotted gum timber decking",
-  },
-  {
-    title: "Landscaping",
-    subtitle: "Paving, retaining walls & gardens",
-    image: "/images/stitch/trade_landscaping.jpg",
-    alt: "Australian landscaper laying sandstone garden edging",
-  },
-];
+function AppScreenshot({ step }: { step: WalkthroughStep }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<"deferred" | "visible" | "failed">("deferred");
+
+  // The mobile accordion and desktop tabs share a step. Only load the visible layout.
+  useEffect(() => {
+    if (!("IntersectionObserver" in window)) {
+      const pending = requestAnimationFrame(() => {
+        if (frame.current?.getClientRects().length) setStatus("visible");
+      });
+      return () => cancelAnimationFrame(pending);
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // An anchor jump can report both the old and new position of this frame together.
+        if (entries.at(-1)?.isIntersecting) {
+          setStatus("visible");
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "300px 0px" }
+    );
+    if (frame.current) observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={frame}
+      data-lift=""
+      className="mx-auto aspect-[1206/2622] w-full max-w-[280px] overflow-clip rounded-[24px] bg-warm-ivory shadow-card ring-1 ring-forest-green/15 lg:w-[clamp(200px,28svh,286px)] lg:max-w-none"
+    >
+      {status === "failed" && (
+        <p className="flex h-full flex-col justify-center gap-2 p-5 text-center text-sm text-muted-green">
+          <strong className="text-ink">App screenshot unavailable</strong>
+          {step.alt}
+        </p>
+      )}
+      {status === "visible" && (
+        <Image
+          src={step.screenshot}
+          alt={step.alt}
+          width={1206}
+          height={2622}
+          sizes="(min-width: 64rem) clamp(200px, 28svh, 286px), (max-width: 352px) calc(100vw - 72px), 280px"
+          className="h-auto w-full rounded-[inherit]"
+          onLoad={(event) => {
+            // Start on the decoded image, never on a placeholder or a slow request.
+            event.currentTarget.classList.add("step-image-ready");
+          }}
+          onError={() => setStatus("failed")}
+        />
+      )}
+    </div>
+  );
+}
+
+function Example({ active, onNext }: { active: WalkthroughStep; onNext: () => void }) {
+  return (
+    <div className="mx-auto flex max-w-[512px] flex-col gap-5 rounded-3xl bg-soft-sage p-4 sm:p-6 lg:px-8">
+      <div className="flex flex-col gap-3 lg:order-last">
+        <div className="grid items-start gap-3 min-[27rem]:grid-cols-[1fr_auto]">
+          <div>
+            <p className="text-[13px] font-medium text-muted-green">
+              Sample job · Step {active.step} of {WALKTHROUGH_STEPS.length}
+            </p>
+            <p className="mt-1 font-title text-[17px] font-bold leading-tight text-ink sm:text-lg">
+              {active.step === WALKTHROUGH_STEPS.length
+                ? "Card payment confirmed"
+                : "Kitchen tap replacement"}
+            </p>
+          </div>
+          <div
+            className="grid grid-cols-[1fr_auto] items-center gap-x-2 text-[13px] text-muted-green min-[27rem]:block min-[27rem]:text-right"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <p className="font-medium">{active.totalLabel}</p>
+            <p className="row-span-2 font-display text-2xl font-extrabold tabular-nums text-forest-green sm:text-[26px]">
+              $485.00
+            </p>
+            <p>GST included (AUD)</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 max-[23rem]:flex-col max-[23rem]:items-stretch">
+          <a
+            href={active.screenshot}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center justify-center gap-1 text-sm font-semibold text-forest-green underline decoration-forest-green/50 underline-offset-4 hover:decoration-current"
+          >
+            View full size
+            <span className="sr-only"> for step {active.step} (opens in a new tab)</span>
+            <StitchIcon name="arrow-right" size={18} className="-rotate-45" />
+          </a>
+          <NextStepButton label={active.cta} onClick={onNext} />
+        </div>
+      </div>
+      <AppScreenshot key={active.screenshot} step={active} />
+    </div>
+  );
+}
+
+function JobSummary() {
+  return (
+    <div className="mt-12 grid items-center gap-6 border-t border-border pt-10 sm:mt-16 sm:grid-cols-2 sm:gap-12 sm:pt-12">
+      <p data-reveal="idle" className="heading-2 text-forest-green">
+        <span className="sr-only">Tools packed. Invoice sent.</span>
+        <span aria-hidden="true" className="job-summary">
+          <span>Tools</span> <span>packed.</span>
+          <br />
+          <span>Invoice</span> <span>sent.</span>
+        </span>
+      </p>
+      <p className="max-w-md text-lg text-pretty">
+        In this sample job, Sarah approves the quote online. You fit the tap, save the supplier
+        receipt and send the invoice before you leave Paddington.
+      </p>
+    </div>
+  );
+}
 
 export function WalkthroughSection() {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [{ activeIndex, direction }, setStep] = useState({ activeIndex: 0, direction: "" });
+  const [expanded, setExpanded] = useState(true);
+  const stepRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const active = WALKTHROUGH_STEPS[activeIndex];
+  const nextIndex = (activeIndex + 1) % WALKTHROUGH_STEPS.length;
+
+  function selectStep(index: number, forward = index > activeIndex) {
+    if (activeIndex !== index) {
+      setStep({ activeIndex: index, direction: forward ? "forward" : "backward" });
+    }
+  }
+
+  function revealStep(index: number, forward?: boolean) {
+    selectStep(index, forward);
+    setExpanded(true);
+    const button = stepRefs.current[index];
+    if (!button) return;
+    button.focus({ preventScroll: true });
+    // Wait for layout, but never undo a newer focus or scroll choice.
+    requestAnimationFrame(() => {
+      if (document.activeElement === button) {
+        button.scrollIntoView({ block: "start", behavior: "instant" });
+      }
+    });
+  }
+
+  function selectTab(index: number, forward?: boolean) {
+    selectStep(index, forward);
+    const tab = tabRefs.current[index];
+    tab?.focus({ preventScroll: true });
+    tab?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }
 
   function handleKeyDown(event: React.KeyboardEvent, idx: number) {
     let next: number | null = null;
+    let forward: boolean | undefined;
     if (event.key === "ArrowDown" || event.key === "ArrowRight") {
       next = (idx + 1) % WALKTHROUGH_STEPS.length;
+      forward = true;
     } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
       next = (idx - 1 + WALKTHROUGH_STEPS.length) % WALKTHROUGH_STEPS.length;
+      forward = false;
     } else if (event.key === "Home") {
       next = 0;
     } else if (event.key === "End") {
@@ -124,30 +242,77 @@ export function WalkthroughSection() {
     }
     if (next !== null) {
       event.preventDefault();
-      setActiveIndex(next);
-      tabRefs.current[next]?.focus();
+      selectTab(next, forward);
     }
   }
 
   return (
-    <section id="walkthrough" aria-labelledby="walkthrough-heading" className="border-y border-border bg-warm-sand py-20 lg:py-32">
-      <div className="mx-auto max-w-[1280px] px-5 sm:px-6">
-        <div className="mb-12 max-w-2xl lg:mb-14">
-          <h2
-            id="walkthrough-heading"
-            className="mb-4 font-headline text-[32px] font-extrabold leading-[1.15] tracking-[-0.025em] text-forest-green text-balance sm:text-[44px] lg:text-[52px]"
-          >
+    <section
+      id="walkthrough"
+      data-direction={direction || undefined}
+      tabIndex={-1}
+      aria-labelledby="walkthrough-heading"
+      className="bg-warm-ivory py-12 lg:py-20"
+    >
+      <div className="home-width">
+        <div data-rise="" className="mb-8 max-w-2xl lg:mb-12">
+          <h2 id="walkthrough-heading" className="heading-2 mb-4 text-forest-green">
             One job. From start to paid.
           </h2>
-          <p className="text-[17px] leading-[1.6] text-ink text-pretty sm:text-[19px]">
-            Follow a sample plumbing job from the first call to a paid invoice.
+          <p className="text-lg text-pretty">
+            Follow a $485 kitchen tap replacement in Paddington, from Sarah’s first call to her
+            receipt.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+        <div data-rise="parts" className="divide-y divide-border border-y border-border lg:hidden">
+          {WALKTHROUGH_STEPS.map((step, index) => {
+            const open = expanded && activeIndex === index;
+            return (
+              <div key={step.step}>
+                <h3>
+                  <button
+                    ref={(el) => {
+                      stepRefs.current[index] = el;
+                    }}
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={`example-${step.step}`}
+                    onClick={() => (open ? setExpanded(false) : revealStep(index))}
+                    className="flex min-h-16 w-full items-center gap-3 py-3 text-left font-title text-lg font-bold text-forest-green"
+                  >
+                    <span data-lift="" aria-hidden="true" className="text-sm tabular-nums text-muted-green">
+                      0{step.step}
+                    </span>
+                    <span data-lift="" className="flex-1">{step.title}</span>
+                    <StitchIcon
+                      name="chevron-down"
+                      size={18}
+                      className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                </h3>
+                <div id={`example-${step.step}`} hidden={!open} className="pb-6">
+                  {open && (
+                    <div className="tm-panel-enter">
+                      <p data-lift="" className="mb-4 max-w-prose text-[15px] text-muted-green">
+                        {step.description}
+                      </p>
+                      <Example active={step} onNext={() => revealStep(nextIndex, true)} />
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden items-center lg:grid lg:grid-cols-12 lg:gap-12">
           <div
             className="flex flex-col divide-y divide-border border-y border-border lg:col-span-6"
             role="tablist"
+            data-rise="parts"
+            aria-orientation="vertical"
             aria-label="Job workflow steps"
           >
             {WALKTHROUGH_STEPS.map((item, idx) => {
@@ -164,15 +329,15 @@ export function WalkthroughSection() {
                   aria-selected={selected}
                   aria-controls="walkthrough-panel"
                   tabIndex={selected ? 0 : -1}
-                  onClick={() => setActiveIndex(idx)}
+                  onClick={() => selectTab(idx)}
                   onKeyDown={(e) => handleKeyDown(e, idx)}
-                  className={`min-h-[64px] border-l-4 px-4 py-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-green ${
+                  className={`relative min-h-[64px] border-l-4 border-transparent px-4 py-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-green ${
                     selected
-                      ? "border-forest-green bg-surface-elevated"
-                      : "border-transparent hover:bg-warm-ivory/60"
+                      ? "bg-soft-sage"
+                      : "hover:bg-warm-sand"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-4">
+                  <div data-lift="" className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
                       <span
                         className={`text-[13px] font-semibold tabular-nums ${
@@ -182,7 +347,7 @@ export function WalkthroughSection() {
                         0{item.step}
                       </span>
                       <span
-                        className={`font-title text-[18px] font-bold sm:text-[20px] ${
+                        className={`font-title text-lg font-bold sm:text-xl ${
                           selected ? "text-forest-green" : "text-ink"
                         }`}
                       >
@@ -195,159 +360,23 @@ export function WalkthroughSection() {
                       className={selected ? "text-forest-green" : "text-muted-green"}
                     />
                   </div>
-                  <p className="mt-1.5 pl-7 text-[15px] leading-[1.55] text-muted-green sm:text-[16px]">
-                    {item.description}
-                  </p>
+                  <p data-lift="" className="mt-1.5 pl-7 text-muted-green">{item.description}</p>
                 </button>
               );
             })}
           </div>
 
-          <div className="flex justify-center lg:col-span-6">
-            <div
-              id="walkthrough-panel"
-              role="tabpanel"
-              aria-labelledby={`walkthrough-tab-${active.step}`}
-              aria-live="polite"
-              className="w-full max-w-[368px] overflow-hidden rounded-[24px] border-4 border-ink bg-surface-elevated shadow-float"
-            >
-              <div className="bg-forest-green px-5 py-4 text-warm-ivory">
-                <div className="mb-3 flex items-center justify-between text-[13px] font-medium tabular-nums text-warm-ivory/85">
-                  <span>21/12/2026</span>
-                  <span>Paddington, QLD</span>
-                </div>
-                <p className="mb-1.5 inline-block rounded-full bg-kite-gold px-2.5 py-0.5 text-[12px] font-semibold text-forest-green">
-                  {active.badge}
-                </p>
-                <h3 className="font-title text-[22px] font-bold text-warm-ivory">
-                  Kitchen tap replacement
-                </h3>
-              </div>
-
-              <div className="flex min-h-[372px] flex-col justify-between gap-4 p-5">
-                <div className="flex flex-col gap-4">
-                  <div className="border-b border-border pb-3">
-                    <div className="mb-1 flex items-center justify-between text-[13px] font-semibold">
-                      <span className="text-muted-green">Customer</span>
-                      <span className="tabular-nums text-forest-green">0412 348 910</span>
-                    </div>
-                    <p className="font-title text-[19px] font-bold text-ink">Sarah Mitchell</p>
-                    <p className="text-[14px] text-muted-green">42 Latrobe Terrace, Paddington</p>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5 border-b border-border pb-3">
-                    <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
-                      <span className="text-muted-green">{active.cardTitle}</span>
-                      <span className="tabular-nums text-forest-green">{active.cardSub}</span>
-                    </div>
-                    <p className="text-[14px] leading-[1.55] text-ink">{active.cardBody}</p>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <div>
-                      <p className="text-[13px] font-semibold text-muted-green">Estimated total</p>
-                      <p className="text-[14px] text-forest-green">GST included (AUD)</p>
-                    </div>
-                    <p className="font-display text-[26px] font-extrabold tabular-nums text-forest-green">
-                      $485.00
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveIndex((prev) => (prev + 1) % WALKTHROUGH_STEPS.length)}
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-forest-green px-5 py-3 text-[15px] font-semibold text-warm-ivory transition-colors hover:bg-deep-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-green focus-visible:ring-offset-2"
-                >
-                  <span>{active.cta}</span>
-                  <StitchIcon name="arrow-right" size={18} />
-                </button>
-              </div>
-            </div>
+          <div
+            id="walkthrough-panel"
+            data-rise="parts"
+            role="tabpanel"
+            aria-labelledby={`walkthrough-tab-${active.step}`}
+            className="lg:col-span-6"
+          >
+            <Example active={active} onNext={() => selectTab(nextIndex, true)} />
           </div>
         </div>
-      </div>
-    </section>
-  );
-}
-
-export function IndustriesGallery() {
-  const [highlightIdx, setHighlightIdx] = useState(0);
-
-  return (
-    <section id="industries" aria-labelledby="industries-heading" className="py-20 lg:py-32">
-      <div className="mx-auto max-w-[1280px] px-5 sm:px-6">
-        <div className="mb-10 flex flex-col justify-between gap-6 md:flex-row md:items-end lg:mb-12">
-          <div className="max-w-2xl">
-            <h2
-              id="industries-heading"
-              className="mb-3 font-headline text-[32px] font-extrabold leading-[1.15] tracking-[-0.025em] text-forest-green text-balance sm:text-[44px] lg:text-[52px]"
-            >
-              Whatever your trade, we&apos;ve got your back.
-            </h2>
-            <p className="text-[17px] leading-[1.6] text-muted-green sm:text-[19px]">
-              Tailored workflows for independent Australian tradespeople.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-label="Highlight previous trade"
-              onClick={() =>
-                setHighlightIdx((prev) => (prev - 1 + TRADE_CARDS.length) % TRADE_CARDS.length)
-              }
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-elevated text-forest-green transition-colors hover:bg-soft-sage"
-            >
-              <StitchIcon name="arrow-left" size={18} />
-            </button>
-            <button
-              type="button"
-              aria-label="Highlight next trade"
-              onClick={() => setHighlightIdx((prev) => (prev + 1) % TRADE_CARDS.length)}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-elevated text-forest-green transition-colors hover:bg-soft-sage"
-            >
-              <StitchIcon name="arrow-right" size={18} />
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {TRADE_CARDS.map((card, idx) => (
-            <Link
-              key={card.title}
-              href={`/find?trade=${encodeURIComponent(card.title)}`}
-              className={`group relative block h-[340px] overflow-hidden rounded-[20px] bg-deep-forest transition-all sm:h-[380px] ${
-                idx === highlightIdx ? "ring-2 ring-forest-green ring-offset-4 ring-offset-warm-ivory" : ""
-              }`}
-            >
-              <Image
-                src={card.image}
-                alt={card.alt}
-                fill
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                className="object-cover transition-transform duration-300 group-hover:scale-105"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-deep-forest/90 via-deep-forest/25 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 p-6 text-warm-ivory">
-                <h3 className="font-title text-[24px] font-bold">{card.title}</h3>
-                <p className="mt-1 text-[14px] text-warm-ivory/85">{card.subtitle}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
-
-        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-6 text-[14px] text-muted-green">
-          <span className="font-semibold text-forest-green">Also built for:</span>
-          {["Building", "Air conditioning", "Painting", "General maintenance"].map((trade) => (
-            <Link
-              key={trade}
-              href={`/find?trade=${encodeURIComponent(trade)}`}
-              className="inline-flex min-h-[44px] items-center hover:text-forest-green hover:underline"
-            >
-              {trade}
-            </Link>
-          ))}
-        </div>
+        <JobSummary />
       </div>
     </section>
   );

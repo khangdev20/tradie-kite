@@ -14,7 +14,13 @@ export interface MapPadding {
 }
 
 interface TradieMapboxProps {
-  tradies: { slug: string; businessName: string; suburb: string; hourlyRateCents: number | null; location: { lat: number; lng: number } }[];
+  tradies: {
+    slug: string;
+    businessName: string;
+    suburb: string;
+    hourlyRateCents: number | null;
+    location: { lat: number; lng: number };
+  }[];
   selectedSlug?: string;
   onSelect?: (slug: string) => void;
   height?: number | string;
@@ -22,10 +28,28 @@ interface TradieMapboxProps {
   fitTrigger?: number;
   controlsPosition?: "top-right" | "bottom-right";
   ariaLabel?: string;
+  onUnavailable?: () => void;
+  centerOnSelection?: boolean;
 }
 
 const BRISBANE_CENTER: [number, number] = [153.005, -27.461];
 const DEFAULT_PADDING: MapPadding = { top: 56, bottom: 56, left: 56, right: 56 };
+
+const rawToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN?.trim() || "";
+const token = rawToken.startsWith("pk.") ? rawToken : "";
+export const mapConfigured = !!token;
+
+// Preserve measured overlays, even when a full mobile sheet covers more than half the map.
+function cameraPadding(p: MapPadding, el: HTMLElement): MapPadding {
+  const x = Math.min(1, (el.clientWidth - 1) / Math.max(1, p.left + p.right));
+  const y = Math.min(1, (el.clientHeight - 1) / Math.max(1, p.top + p.bottom));
+  return {
+    top: Math.floor(p.top * y),
+    bottom: Math.floor(p.bottom * y),
+    left: Math.floor(p.left * x),
+    right: Math.floor(p.right * x),
+  };
+}
 
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined") return false;
@@ -40,14 +64,17 @@ export function TradieMapbox({
   padding = DEFAULT_PADDING,
   fitTrigger = 0,
   controlsPosition = "top-right",
+  onUnavailable,
+  centerOnSelection = true,
   ariaLabel = "Interactive Mapbox map of local tradies",
 }: TradieMapboxProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const markersRef = useRef<
-    Map<string, { marker: mapboxgl.Marker; wrapper: HTMLDivElement; btn: HTMLButtonElement }>
+    Map<string, { marker: mapboxgl.Marker; wrapper: HTMLDivElement; btn: HTMLElement }>
   >(new Map());
   const onSelectRef = useRef(onSelect);
+  const interactive = !!onSelect;
   const paddingRef = useRef(padding);
 
   useEffect(() => {
@@ -60,14 +87,15 @@ export function TradieMapbox({
 
   const [mapError, setMapError] = useState<string | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
-  const rawToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN?.trim() || "";
-  const token = rawToken.startsWith("pk.") ? rawToken : "";
+  useEffect(() => {
+    if (mapError || !token) onUnavailable?.();
+  }, [mapError, onUnavailable]);
 
   // Initialize Mapbox GL once (only when a valid public pk.* token is present).
   useEffect(() => {
     const container = containerRef.current;
     const markers = markersRef.current;
-    if (!container || mapRef.current || !token) return;
+    if (!container || mapRef.current || !token || mapError) return;
 
     mapboxgl.accessToken = token;
     const first = tradies[0];
@@ -95,7 +123,9 @@ export function TradieMapbox({
       setMapLoaded(true);
     });
     map.on("error", () => {
-      setMapError("Mapbox tiles could not load. Check NEXT_PUBLIC_MAPBOX_TOKEN (must be a public pk.* token).");
+      setMapError(
+        "Mapbox tiles could not load. Check NEXT_PUBLIC_MAPBOX_TOKEN (must be a public pk.* token).",
+      );
     });
 
     mapRef.current = map;
@@ -116,21 +146,16 @@ export function TradieMapbox({
       setMapLoaded(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, controlsPosition]);
+  }, [mapError, controlsPosition]);
 
   // Apply dynamic camera padding smoothly when floating overlays open/close.
   useEffect(() => {
     const map = mapRef.current;
     const container = containerRef.current;
-    if (!map || !mapLoaded || !container || container.clientWidth === 0 || container.clientHeight === 0) return;
+    if (!map || !mapLoaded || !container || container.clientWidth === 0 || container.clientHeight === 0)
+      return;
 
-    // Clamp padding to avoid exceeding container dimensions on compact screens.
-    const safePadding: MapPadding = {
-      top: Math.min(padding.top, Math.floor(container.clientHeight * 0.35)),
-      bottom: Math.min(padding.bottom, Math.floor(container.clientHeight * 0.45)),
-      left: Math.min(padding.left, Math.floor(container.clientWidth * 0.45)),
-      right: Math.min(padding.right, Math.floor(container.clientWidth * 0.35)),
-    };
+    const safePadding = cameraPadding(paddingRef.current, container);
 
     map.easeTo({
       padding: safePadding,
@@ -155,20 +180,21 @@ export function TradieMapbox({
       // Never apply CSS transform transitions or scale() on it, or pins will lag behind pan/zoom.
       const wrapper = document.createElement("div");
 
-      const btn = document.createElement("button");
-      btn.type = "button";
+      const btn = document.createElement(interactive ? "button" : "span");
+      if (interactive) btn.setAttribute("type", "button");
       btn.textContent = rateLabel(tradie.hourlyRateCents);
-      btn.setAttribute(
-        "aria-label",
-        `Select ${tradie.businessName} in ${tradie.suburb}, ${rateLabel(tradie.hourlyRateCents)}`,
-      );
+      if (interactive)
+        btn.setAttribute(
+          "aria-label",
+          `Select ${tradie.businessName} in ${tradie.suburb}, ${rateLabel(tradie.hourlyRateCents)}`,
+        );
       btn.style.minHeight = "44px";
       btn.style.padding = "6px 14px";
       btn.style.borderRadius = "9999px";
       btn.style.fontSize = "13px";
       btn.style.fontWeight = "700";
       btn.style.fontVariantNumeric = "tabular-nums";
-      btn.style.cursor = "pointer";
+      if (interactive) btn.style.cursor = "pointer";
       btn.style.boxShadow = "0 4px 14px rgba(8, 46, 35, 0.24)";
       btn.style.border = "1.5px solid #DCE5DE";
       btn.style.display = "inline-flex";
@@ -179,10 +205,11 @@ export function TradieMapbox({
         ? "none"
         : "transform 160ms ease, background-color 160ms ease";
 
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        onSelectRef.current?.(tradie.slug);
-      });
+      if (interactive)
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          onSelectRef.current?.(tradie.slug);
+        });
 
       wrapper.appendChild(btn);
 
@@ -190,18 +217,19 @@ export function TradieMapbox({
         .setLngLat([tradie.location.lng, tradie.location.lat])
         .addTo(map);
 
+      // Mapbox assigns role="img", which hides the nested button from assistive technology.
+      if (interactive) {
+        wrapper.removeAttribute("role");
+        wrapper.removeAttribute("aria-label");
+      } else {
+        wrapper.setAttribute("aria-label", `${tradie.businessName}, ${tradie.suburb}`);
+      }
       markersRef.current.set(tradie.slug, { marker, wrapper, btn });
       bounds.extend([tradie.location.lng, tradie.location.lat]);
     });
 
     if (container && container.clientWidth > 0 && container.clientHeight > 0) {
-      const p = paddingRef.current;
-      const safePadding: MapPadding = {
-        top: Math.min(p.top, Math.floor(container.clientHeight * 0.35)),
-        bottom: Math.min(p.bottom, Math.floor(container.clientHeight * 0.45)),
-        left: Math.min(p.left, Math.floor(container.clientWidth * 0.45)),
-        right: Math.min(p.right, Math.floor(container.clientWidth * 0.35)),
-      };
+      const safePadding = cameraPadding(paddingRef.current, container);
 
       if (tradies.length > 1 && !bounds.isEmpty()) {
         map.fitBounds(bounds, {
@@ -218,7 +246,7 @@ export function TradieMapbox({
         });
       }
     }
-  }, [tradies, mapLoaded, fitTrigger]);
+  }, [tradies, mapLoaded, fitTrigger, interactive]);
 
   // Highlight active marker & pan smoothly if off-screen.
   useEffect(() => {
@@ -226,7 +254,7 @@ export function TradieMapbox({
     const container = containerRef.current;
     markersRef.current.forEach(({ wrapper, btn }, slug) => {
       const active = slug === selectedSlug;
-      btn.setAttribute("aria-pressed", String(active));
+      if (interactive) btn.setAttribute("aria-pressed", String(active));
       btn.style.backgroundColor = active ? "#104B38" : "#FFFFFF";
       btn.style.color = active ? "#FFCB4B" : "#104B38";
       btn.style.borderColor = active ? "#082E23" : "#DCE5DE";
@@ -234,17 +262,19 @@ export function TradieMapbox({
       btn.style.transform = active ? "scale(1.08)" : "scale(1)";
     });
 
-    if (map && mapLoaded && selectedSlug && container && container.clientWidth > 0 && container.clientHeight > 0) {
+    if (
+      centerOnSelection &&
+      map &&
+      mapLoaded &&
+      selectedSlug &&
+      container &&
+      container.clientWidth > 0 &&
+      container.clientHeight > 0
+    ) {
       const selected = tradies.find((t) => t.slug === selectedSlug);
       if (selected && Number.isFinite(selected.location.lng) && Number.isFinite(selected.location.lat)) {
         const lngLat: [number, number] = [selected.location.lng, selected.location.lat];
-        const p = paddingRef.current;
-        const safePadding: MapPadding = {
-          top: Math.min(p.top, Math.floor(container.clientHeight * 0.35)),
-          bottom: Math.min(p.bottom, Math.floor(container.clientHeight * 0.45)),
-          left: Math.min(p.left, Math.floor(container.clientWidth * 0.45)),
-          right: Math.min(p.right, Math.floor(container.clientWidth * 0.35)),
-        };
+        const safePadding = cameraPadding(paddingRef.current, container);
         map.easeTo({
           center: lngLat,
           padding: safePadding,
@@ -252,7 +282,7 @@ export function TradieMapbox({
         });
       }
     }
-  }, [selectedSlug, tradies, mapLoaded]);
+  }, [selectedSlug, tradies, mapLoaded, interactive, centerOnSelection, fitTrigger]);
 
   if (!token || mapError) {
     return (
@@ -264,9 +294,7 @@ export function TradieMapbox({
         <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-elevated text-forest-green shadow-sm">
           <StitchIcon name="map-pin" size={24} />
         </div>
-        <p className="font-title text-[17px] font-bold text-forest-green">
-          Map unavailable
-        </p>
+        <p className="font-title text-[17px] font-bold text-forest-green">Map unavailable</p>
         <p className="max-w-sm text-[13px] text-muted-green">
           Service areas are still available in the profile details.
         </p>
@@ -274,11 +302,5 @@ export function TradieMapbox({
     );
   }
 
-  return (
-    <div
-      ref={containerRef}
-      style={{ height, width: "100%" }}
-      className="relative bg-soft-sage"
-    />
-  );
+  return <div ref={containerRef} style={{ height, width: "100%" }} className="relative bg-soft-sage" />;
 }

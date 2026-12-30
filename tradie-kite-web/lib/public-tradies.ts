@@ -9,6 +9,16 @@ export const tradeLabels = {
   OTHER: "General trade",
 } as const;
 
+export const tradeCodes = Object.keys(tradeLabels) as Array<keyof typeof tradeLabels>;
+
+export function tradeCode(value: string) {
+  return tradeCodes.find((code) => code === value || tradeLabels[code] === value);
+}
+
+export function directoryHref(code: keyof typeof tradeLabels) {
+  return `/find?trade=${code}`;
+}
+
 export interface PublicTradie {
   slug: string;
   businessName: string | null;
@@ -48,12 +58,7 @@ export function money(cents: number) {
 }
 
 export function displayTradie(t: PublicTradie) {
-  const photos: Partial<Record<PublicTradie["tradeType"], string>> = {
-    PLUMBER: "trade_plumbing",
-    ELECTRICIAN: "trade_electrical",
-    CARPENTER: "trade_carpentry",
-  };
-  let photo = `/images/stitch/${photos[t.tradeType] || "hero_tradie_ute"}.jpg`;
+  let photo: string | null = null;
   if (t.avatarUrl && URL.canParse(t.avatarUrl)) {
     const avatar = new URL(t.avatarUrl);
     if (
@@ -75,7 +80,6 @@ export function displayTradie(t: PublicTradie) {
     licenceLabel: t.licenceVerified ? "Licence verified" : "",
   };
 }
-
 
 export interface PublicProfile extends PublicTradie {
   id: string;

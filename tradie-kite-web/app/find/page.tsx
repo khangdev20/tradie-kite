@@ -13,7 +13,7 @@ export default function FindPage() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-warm-ivory text-ink">
       <StitchHeader />
-      <main id="main" className="relative flex-1 overflow-hidden">
+      <main id="main" className="relative mt-4 flex-1 overflow-hidden sm:mt-6">
         <Suspense
           fallback={
             <div className="flex h-full w-full items-center justify-center bg-soft-sage p-6">

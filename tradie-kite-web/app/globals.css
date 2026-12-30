@@ -14,12 +14,12 @@
 
   /* ═══ Brand Pack 01A Canonical Palette ═══ */
   --tk-forest-green: #104B38;
-  --tk-on-forest-green: #FFFDF2;
+  --tk-on-forest-green: #FAFAF7;
   --tk-deep-forest: #082E23;
-  --tk-on-deep-forest: #FFFDF2;
-  --tk-warm-ivory: #FFFDF2;
+  --tk-on-deep-forest: #FAFAF7;
+  --tk-warm-ivory: #FAFAF7;
   --tk-on-warm-ivory: #142D24;
-  --tk-warm-sand: #F5F1E6;
+  --tk-warm-sand: #F3F2ED;
   --tk-on-warm-sand: #142D24;
   --tk-soft-sage: #E8F1E9;
   --tk-on-soft-sage: #142D24;
@@ -35,9 +35,9 @@
   --tk-error: #BA1A1A;
 
   /* ═══ Override @tradiemate/ui --tm-* tokens for tradie-kite-web ═══ */
-  --tm-canvas: #FFFDF2;
+  --tm-canvas: #FAFAF7;
   --tm-surface: #FFFFFF;
-  --tm-fill: #F5F1E6;
+  --tm-fill: #F3F2ED;
   --tm-fill-button: #E8F1E9;
   --tm-fill-soft: #E8F1E9;
   --tm-ink: #142D24;
@@ -64,8 +64,8 @@
   --tm-on-forest-icon: #FFCB4B;
 
   /* ═══ Legacy web CSS variables mapped to Brand Pack 01A ═══ */
-  --bg-base: #FFFDF2;
-  --bg-surface: #F5F1E6;
+  --bg-base: #FAFAF7;
+  --bg-surface: #F3F2ED;
   --bg-elevated: #FFFFFF;
   --border: #DCE5DE;
   --border-strong: #C2D0C6;
@@ -97,7 +97,7 @@
   --info-light: #BBD4C2;
 
   --stone: #52675E;
-  --stone-pale: #F5F1E6;
+  --stone-pale: #F3F2ED;
   --stone-light: #DCE5DE;
 
   --star: #EFAE22;
@@ -116,6 +116,7 @@
   --duration-fast: 180ms;
   --duration-base: 240ms;
   --duration-slow: 280ms;
+  --tk-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-spring: cubic-bezier(0.19, 1, 0.22, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
@@ -607,17 +608,37 @@ body {
 
   .tm-empty-action { margin-top: 16px; }
 
-  /* ═══ Skeleton shimmer ═══ */
+  /* ═══ Skeleton shimmer & inline spinner ═══ */
   .tm-skeleton {
-    background: linear-gradient(90deg, var(--tk-warm-sand) 25%, var(--tk-border) 50%, var(--tk-warm-sand) 75%);
-    background-size: 200% 100%;
-    animation: tm-shimmer 1.6s infinite;
+    background: linear-gradient(
+      100deg,
+      var(--tk-warm-sand) 30%,
+      var(--tk-warm-ivory) 50%,
+      var(--tk-warm-sand) 70%
+    );
+    background-size: 220% 100%;
+    animation: tm-shimmer 1.75s ease-in-out infinite;
     border-radius: 12px;
   }
 
   @keyframes tm-shimmer {
     0% { background-position: 200% 0; }
     100% { background-position: -200% 0; }
+  }
+
+  .tm-spinner {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    border-radius: 9999px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: tm-spin 700ms linear infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes tm-spin {
+    to { transform: rotate(360deg); }
   }
 
   /* ═══ Avatars ═══ */
@@ -728,17 +749,246 @@ body {
   letter-spacing: -0.2px;
 }
 
-/* Native <details> summary marker suppression */
+/* Native <details> summary marker suppression & smooth disclosure */
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 .tm-details[open] > summary .tm-chevron { transform: rotate(180deg); }
-.tm-chevron { transition: transform 180ms ease; }
+.tm-chevron { transition: transform 220ms var(--tk-ease); }
 
-@media (prefers-reduced-motion: reduce) {
+/* ═══ ADR-0144 · Unified Site-Wide Motion (Drawers, Popovers, Accordions & Reveals) ═══ */
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .tm-drawer-dialog {
+    overflow: clip;
+    transition:
+      display 240ms allow-discrete,
+      overlay 240ms allow-discrete;
+  }
+
+  .tm-drawer-dialog::backdrop {
+    opacity: 0;
+    transition:
+      opacity 240ms var(--tk-ease),
+      display 240ms allow-discrete,
+      overlay 240ms allow-discrete;
+  }
+
+  .tm-drawer-dialog[open]::backdrop {
+    opacity: 1;
+  }
+
+  .tm-drawer-dialog > .tm-drawer-panel {
+    transform: translateX(100%);
+    opacity: 0.92;
+    transition:
+      transform 260ms var(--tk-ease),
+      opacity 200ms var(--tk-ease);
+  }
+
+  .tm-drawer-dialog[open] > .tm-drawer-panel {
+    transform: translateX(0);
+    opacity: 1;
+  }
+
+  @starting-style {
+    .tm-drawer-dialog[open]::backdrop {
+      opacity: 0;
+    }
+
+    .tm-drawer-dialog[open] > .tm-drawer-panel {
+      transform: translateX(100%);
+      opacity: 0.92;
+    }
+  }
+
+  .tm-popover-enter {
+    transform-origin: top left;
+    animation: tm-popover-in 180ms var(--tk-ease) both;
+  }
+
+  .tm-panel-enter {
+    animation: tm-panel-in 220ms var(--tk-ease) both;
+  }
+
+  .tm-slide-in-left {
+    animation: tm-slide-left-in 260ms var(--tk-ease) both;
+  }
+
+  .tm-spin-icon {
+    animation: tm-spin 900ms linear infinite;
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    details {
+      interpolate-size: allow-keywords;
+    }
+
+    details::details-content {
+      block-size: 0;
+      opacity: 0;
+      overflow: clip;
+      transition:
+        block-size 260ms var(--tk-ease),
+        opacity 200ms var(--tk-ease),
+        content-visibility 260ms allow-discrete;
+    }
+
+    details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+
+  @supports not (interpolate-size: allow-keywords) {
+    details[open] > :not(summary) {
+      animation: tm-panel-in 200ms var(--tk-ease) both;
+    }
+  }
+
+  @keyframes tm-popover-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.985);
+    }
+  }
+
+  @keyframes tm-panel-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  @keyframes tm-slide-left-in {
+    from {
+      opacity: 0;
+      transform: translateX(-16px);
+    }
+  }
+}
+
+@media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .tk-motion {
+    --tk-rise-distance: 22px;
+    --tk-rise-duration: 560ms;
+  }
+
+  @media (min-width: 40rem) {
+    .tk-motion {
+      --tk-rise-distance: 28px;
+      --tk-rise-duration: 640ms;
+    }
+  }
+
+  .tk-motion [data-rise=""][data-reveal="ready"],
+  .tk-motion [data-rise="parts"][data-reveal="ready"] [data-lift] {
+    opacity: 0;
+  }
+
+  .tk-motion [data-rise=""][data-reveal="entering"],
+  .tk-motion [data-rise="parts"][data-reveal="entering"] [data-lift] {
+    animation: tk-rise var(--tk-rise-duration) var(--tk-ease) var(--rise-delay, 0ms) backwards;
+  }
+
+  .tk-motion [data-rise="parts"][data-reveal="entering"] [data-lift] {
+    pointer-events: none;
+  }
+
+  .tk-motion[data-intro]:not(:target, :has(:target)) .tk-hero-pen svg {
+    animation: tk-pen-draw 480ms var(--tk-ease) backwards;
+  }
+
+  .tk-motion[data-intro]:not(:target, :has(:target)) .tk-hero-photo img {
+    animation: tk-photo-settle 760ms var(--tk-ease) backwards;
+  }
+
+  .tk-motion[data-intro]:not(:target, :has(:target)) .tk-hero-sheet {
+    animation: tk-sheet-rise 640ms var(--tk-ease) 100ms backwards;
+  }
+
+  @keyframes tk-rise {
+    from {
+      transform: translateY(var(--tk-rise-distance));
+      opacity: 0;
+    }
+  }
+
+  @keyframes tk-pen-draw {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes tk-photo-settle {
+    from {
+      transform: scale(1.04);
+    }
+  }
+
+  @keyframes tk-sheet-rise {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  .tm-skeleton {
+    animation: none;
+    background: var(--tk-warm-sand);
+  }
+
+  .tm-spinner {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: 0.65;
+  }
+}
+
+html:has(#mobile-nav-drawer) {
+  scroll-padding-top: 5.5rem;
+}
+
+@media (min-width: 40rem) {
+  html:has(#mobile-nav-drawer) {
+    scroll-padding-top: 6rem;
+  }
+}
+
+html:has(#mobile-nav-drawer[open]) {
+  overflow: hidden;
+}
+
+html:has(#compare-actions.sticky) {
+  scroll-padding-bottom: 7.5rem;
+}
+
+.directory-map .mapboxgl-ctrl-bottom-left,
+.directory-map .mapboxgl-ctrl-bottom-right {
+  bottom: var(--sheet-height);
+  z-index: 30;
+}
+
+.directory-map .mapboxgl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}
+
+/* Expand the 24px attribution control into its existing 10px clear margin. */
+.directory-map .mapboxgl-ctrl-attrib-button::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+/* Maintain the web target size even on hybrid devices reporting a fine pointer. */
+.account-form :is(.tm-seg-btn, .tm-input, .tm-btn) {
+  min-height: 44px;
 }

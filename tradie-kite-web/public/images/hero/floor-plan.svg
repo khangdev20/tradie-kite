@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 560" width="320" height="560" fill="none">
+  <defs>
+    <pattern id="paper" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M.5 32V.5H32" stroke="#104b38" stroke-opacity=".25"/>
+    </pattern>
+    <path id="tick" d="M-16 0H16M-5 5L5-5"/>
+  </defs>
+  <g transform="translate(78 216) rotate(-10)" stroke="#104b38" opacity=".18">
+    <path d="M-96-128H160V416H-96Z" fill="url(#paper)" stroke="none"/>
+    <path d="M-175-56H64V105H-56V252H-150M-56 105V-56M-55 47H64" stroke-width="2"/>
+    <path d="M-190-48H-67V65M-67 135V241H-125M-41-48H53V36H-41ZM-41 60H53V94H-41ZM2-48V36M11-48V36M20-48V36M29-48V36M38-48V36M47-48V36"/>
+    <path d="M-160-70H77V119H-43V265H-136M-56 252H84V110M-43 119H31V251M-43 222H31M-43 194H31M-43 168H31M-43 142H31M-6 119V241L-12 227M-6 241L0 227"/>
+    <path d="M-129-64H70V112H-50V259H-90M-60-61V105M-94 112H-56" stroke-width="6"/>
+    <path d="M-49 265V352H-157V266M-157 265V332A67 67 0 0 0-90 265M-49 353H-189" stroke-width="1.4"/>
+    <path d="M114-68V368M-133 385H76"/>
+    <use href="#tick" x="114" y="-56"/>
+    <use href="#tick" x="114" y="105"/>
+    <use href="#tick" x="114" y="252"/>
+    <use href="#tick" x="114" y="353"/>
+    <use href="#tick" transform="translate(-56 385) rotate(90)"/>
+    <use href="#tick" transform="translate(64 385) rotate(90)"/>
+    <path stroke-dasharray="11 6 2 6" d="M-166-104H168M-162 403H178M-149 46H168M-5-157V465M-56-127V467M-126 252H186"/>
+  </g>
+</svg>

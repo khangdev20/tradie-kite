@@ -1,0 +1,372 @@
+@reference "../globals.css";
+
+/* The home header floats 16px below the top at this breakpoint. */
+@media (min-width: 40rem) {
+  html:has(.tk-home #mobile-nav-drawer) {
+    scroll-padding-top: 6rem;
+  }
+}
+
+@layer components {
+  .tk-home {
+    --home-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --rise-distance: 24px;
+    --rise-duration: 600ms;
+  }
+
+  .tk-home .home-width {
+    @apply mx-auto w-full max-w-[1280px] px-4 sm:px-6;
+  }
+
+  .tk-home .heading-1,
+  .tk-home .heading-2,
+  .tk-home .heading-5 {
+    @apply font-headline font-bold text-balance;
+  }
+
+  .tk-home .heading-1 {
+    @apply max-w-[680px] text-4xl tracking-[-0.044em] text-forest-green max-[22rem]:text-[2rem]/9 sm:text-5xl xl:text-6xl;
+  }
+
+  .tk-home .heading-2 {
+    @apply text-3xl tracking-[-0.04em] sm:text-4xl lg:text-5xl;
+  }
+
+  .tk-home .heading-5 {
+    @apply text-xl tracking-tight text-forest-green sm:text-2xl;
+  }
+
+  .tk-home .home-mark {
+    position: relative;
+    display: inline-block;
+  }
+
+  .tk-home .home-mark svg {
+    top: calc(100% + 0.05em);
+    height: 0.22em;
+    transform-origin: left;
+  }
+
+  .tk-home #final-cta-heading .home-mark svg {
+    top: calc(100% + 0.15em);
+  }
+
+  .tk-home #walkthrough [role="tab"]::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 -4px;
+    width: 4px;
+    background: var(--tk-forest-green);
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+
+  .tk-home #walkthrough [aria-selected="true"]::before {
+    transform: scaleY(1);
+  }
+
+  .tk-home .button-md {
+    @apply text-[1rem]/6 font-semibold;
+  }
+
+  .tk-home .button-sm {
+    @apply text-sm font-semibold;
+  }
+
+  .tk-home .text-link {
+    @apply inline-flex min-h-11 items-center gap-2 font-semibold text-forest-green underline decoration-forest-green/50 underline-offset-4 hover:decoration-current;
+  }
+
+  /* Keep the entire native screen visible. Only the photograph can be cropped. */
+  .tk-home .job-art {
+    display: grid;
+    grid-template-columns: 53% 9% 38%;
+    /* Leave the lower left clear for the Find link below the photograph. */
+    grid-template-rows: auto auto minmax(5rem, 1fr);
+    max-width: 38rem;
+    width: 100%;
+    margin-inline: auto;
+    align-items: start;
+  }
+
+  .tk-home .job-photo {
+    grid-area: 2 / 1 / 3 / 3;
+    aspect-ratio: 7 / 10;
+  }
+
+  .tk-home .job-invoice {
+    grid-area: 2 / 2 / 4 / 4;
+    margin-top: 1.5rem;
+  }
+
+  .tk-home .job-caption {
+    grid-area: 1 / 1 / 2 / -1;
+    margin-bottom: 1rem;
+  }
+
+  @media (min-width: 40rem) {
+    .tk-home {
+      --rise-distance: 32px;
+      --rise-duration: 680ms;
+    }
+
+    .tk-home .job-art {
+      grid-template-columns: 59% 8% 33%;
+      grid-template-rows: auto 1fr;
+    }
+
+    .tk-home .job-photo {
+      aspect-ratio: 51 / 67;
+    }
+
+    .tk-home .job-invoice {
+      grid-row: 2;
+      margin-top: 2.5rem;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .tk-home .job-photo {
+      grid-row: 1;
+    }
+
+    .tk-home .job-invoice {
+      grid-row: 1 / 3;
+    }
+
+    .tk-home .job-caption {
+      grid-area: 2 / 1 / 3 / 2;
+      margin: 0.75rem 1rem 0 0;
+    }
+  }
+}
+
+/* The drawing sits behind the hero, including the gap around the floating header. */
+@media screen and (forced-colors: none) {
+  .tk-home .home-hero {
+    position: relative;
+    isolation: isolate;
+    container-type: inline-size;
+  }
+
+  .tk-home .home-hero::before,
+  .tk-home .home-hero::after,
+  .tk-home .job-art::before {
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .tk-home .home-hero::before {
+    content: "";
+    top: -5.5rem;
+    right: 0;
+    background: url("/images/hero/elevation.svg") no-repeat;
+  }
+
+  @media (width < 64rem) {
+    .tk-home .home-hero::before {
+      width: clamp(0px, 100% - 9rem, 16rem);
+      height: 9.25rem;
+      background-size: 42rem auto;
+      background-position: right -19rem top;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 38% 74%);
+    }
+
+    .tk-home .job-art {
+      position: relative;
+    }
+
+    /* Anchor to the photo row so wrapping the caption cannot move the paper over it. */
+    .tk-home .job-art::before {
+      content: "";
+      grid-area: 2 / 1 / -1 / -1;
+      inset: -0.875rem calc(50% - 50cqw) -2rem 0;
+      background: url("/images/hero/elevation.svg#linework") right -37rem top -9rem / 76rem auto no-repeat;
+      clip-path: polygon(100% 0, 100% 100%, 62% 100%, 51% 73%, 5% 29%);
+    }
+
+    @media (min-width: 23rem) {
+      .tk-home .job-art::before {
+        top: -2.5rem;
+      }
+    }
+
+    @media (min-width: 40rem) {
+      .tk-home .job-art::before {
+        bottom: -4rem;
+        background-size: 120rem auto;
+        background-position: right -58rem top -17rem;
+      }
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .tk-home .home-hero::before {
+      bottom: 0;
+      width: 50%;
+      /* Centre the roof in the space between the invoice and the edge of the page. */
+      background-position: min(100% + 58.5rem, 50% + 19.25rem) -4rem;
+      clip-path: polygon(
+        min(36%, 13.75rem) 0, 100% 0, 100% 100%, min(72%, 28rem) 100%,
+        min(59%, 22.5rem) calc(100% - 8rem), 1.5rem 42%
+      );
+    }
+  }
+
+  @media (min-width: 88rem) {
+    .tk-home .home-hero::after {
+      content: "";
+      bottom: 0;
+      left: 0;
+      width: min(20rem, 50% - 40rem);
+      height: 35rem;
+      background: url("/images/hero/floor-plan.svg") right bottom / 20rem auto no-repeat;
+    }
+  }
+}
+
+/* Without scripting or motion, the page always shows the final frame. */
+@media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* Interactive groups move their artwork and copy, keeping hit targets stationary. */
+  .tk-home [data-rise=""][data-reveal="ready"],
+  .tk-home [data-rise="parts"][data-reveal="ready"] [data-lift] {
+    opacity: 0;
+  }
+
+  .tk-home [data-rise=""][data-reveal="entering"],
+  .tk-home [data-rise="parts"][data-reveal="entering"] [data-lift] {
+    animation: home-rise var(--rise-duration) var(--home-ease) var(--rise-delay, 0ms) backwards;
+  }
+
+  .tk-home :is(button, summary) [data-lift] {
+    --rise-distance: 12px;
+  }
+
+  .tk-home [data-rise="parts"][data-reveal="entering"] [data-lift] {
+    pointer-events: none;
+  }
+
+  .tk-home [data-intro]:not(:target, :has(:target)) {
+    & #home-heading .home-mark svg {
+      animation: home-pen 480ms var(--home-ease) backwards;
+    }
+
+    & .job-photo img {
+      animation: home-photo 800ms var(--home-ease) backwards;
+    }
+
+    & .job-invoice {
+      --invoice-start: translateY(24px) rotate(1deg);
+      animation: home-invoice 720ms var(--home-ease) 120ms backwards;
+
+      @media (min-width: 64rem) {
+        --invoice-start: translateY(48px) rotate(2deg);
+      }
+    }
+  }
+
+  .tk-home #walkthrough[data-direction] {
+    --step-offset: 20px;
+  }
+
+  .tk-home #walkthrough[data-direction="backward"] {
+    --step-offset: -20px;
+  }
+
+  .tk-home #walkthrough[data-direction] img:not(.step-image-ready) {
+    transform: translateX(var(--step-offset));
+    opacity: 0;
+  }
+
+  .tk-home #walkthrough[data-direction] .step-image-ready {
+    transition: opacity 300ms var(--home-ease), transform 300ms var(--home-ease);
+
+    /* A cached screen can decode before the browser paints its first frame. */
+    @starting-style {
+      transform: translateX(var(--step-offset));
+      opacity: 0;
+    }
+  }
+
+  .tk-home #walkthrough [aria-selected="true"]::before {
+    transition: transform 300ms var(--home-ease);
+  }
+
+  .tk-home [data-reveal="ready"].payment-photo img {
+    transform: scale(1.04);
+  }
+
+  .tk-home [data-reveal="visible"].payment-photo img {
+    transition: transform 800ms var(--home-ease);
+  }
+
+  .tk-home [data-reveal="ready"].plan-features svg {
+    opacity: 0;
+    transform: scale(0.56);
+  }
+
+  .tk-home [data-reveal="visible"].plan-features svg {
+    transition: opacity 300ms var(--home-ease), transform 300ms var(--home-ease);
+  }
+
+  .tk-home [data-reveal="visible"].plan-features li:nth-child(2) svg { transition-delay: 70ms; }
+  .tk-home [data-reveal="visible"].plan-features li:nth-child(3) svg { transition-delay: 140ms; }
+
+  .tk-home [data-reveal="ready"] .home-mark svg {
+    transform: scaleX(0);
+  }
+
+  .tk-home [data-reveal="visible"] .home-mark svg {
+    transition: transform 480ms var(--home-ease);
+  }
+
+  .tk-home .job-summary > span {
+    transition: opacity 500ms var(--home-ease);
+  }
+
+  .tk-home [data-reveal="ready"] .job-summary > span {
+    opacity: 0.8;
+    transition: none;
+  }
+
+  .tk-home .job-summary > span:nth-of-type(2) { transition-delay: 100ms; }
+  .tk-home .job-summary > span:nth-of-type(3) { transition-delay: 200ms; }
+  .tk-home .job-summary > span:nth-of-type(4) { transition-delay: 300ms; }
+
+  @keyframes home-rise {
+    from { transform: translateY(var(--rise-distance)); opacity: 0; }
+  }
+
+  @keyframes home-pen {
+    from { transform: scaleX(0); }
+  }
+
+  @keyframes home-photo {
+    from { transform: scale(1.04); }
+  }
+
+  @keyframes home-invoice {
+    from { transform: var(--invoice-start); opacity: 0; }
+  }
+}
+
+/* A shorter duration alone does not stop a transition that is already running. */
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .tk-home *,
+  .tk-home *::before,
+  .tk-home *::after {
+    transition-property: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tk-home .home-mark svg,
+  .tk-home #walkthrough [role="tab"]::before {
+    display: none;
+  }
+
+  .tk-home #walkthrough [role="tab"][aria-selected="true"] {
+    border-left-color: Highlight;
+  }
+}

@@ -918,7 +918,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
       {statusRegion}
       <p className="mt-6 text-center text-[13px] text-tm-muted">
         Already set up?{" "}
-        <ButtonLink href="/sign-in" variant="text" className="min-h-11 text-[13px]">
+        <ButtonLink href="/sign-in" variant="text" className="min-h-11 min-w-11 text-[13px]">
           Sign in
         </ButtonLink>
       </p>

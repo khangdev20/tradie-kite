@@ -1,21 +1,93 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { apiPost, ApiError } from "@/lib/api";
 import { tradeLabels } from "@/lib/public-tradies";
-import { useMatchDraft } from "@/lib/match-draft";
+import { useMatchDraft, usePreviousResults, type Preferences } from "@/lib/match-draft";
 import { StitchIcon } from "@/components/stitch/StitchIcon";
 import { Specialty, JobLocation, type Origin } from "./MatchPreferences";
 import { MatchResults, type Match } from "./MatchResults";
+import { MatchSampleCompare } from "./MatchSampleCompare";
+import { WebMotion } from "@/components/stitch/WebMotion";
+import "./match-intro.css";
 
-const CATEGORIES = [
-  { trade: "PLUMBER", example: "Leaking kitchen mixer tap or blocked drain" },
-  { trade: "ELECTRICIAN", example: "Switchboard upgrade or ceiling fan install" },
-  { trade: "CARPENTER", example: "Timber deck boards or door hanging" },
-  { trade: "ROOFER", example: "Roof repairs or replacement gutters" },
-  { trade: "HVAC", example: "Split system clean or cooling fault" },
+const CATEGORIES: ReadonlyArray<{
+  trade: keyof typeof tradeLabels;
+  example: string;
+  image: string;
+  position: string;
+  wide?: boolean;
+}> = [
+  {
+    trade: "PLUMBER",
+    example: "Leaking kitchen mixer tap or blocked drain",
+    image: "/images/stitch/trade_plumbing.jpg",
+    position: "object-[50%_20%]",
+  },
+  {
+    trade: "ELECTRICIAN",
+    example: "Switchboard upgrade or ceiling fan install",
+    image: "/images/stitch/trade_electrical.jpg",
+    position: "object-[50%_20%]",
+  },
+  {
+    trade: "CARPENTER",
+    example: "Timber deck boards or door hanging",
+    image: "/images/stitch/trade_carpentry.jpg",
+    position: "object-[50%_30%]",
+  },
+  {
+    trade: "ROOFER",
+    example: "Roof repairs or replacement gutters",
+    image: "/images/match/trade_roofing.jpg",
+    position: "object-[50%_28%]",
+    wide: true,
+  },
+  {
+    trade: "HVAC",
+    example: "Split system clean or cooling fault",
+    image: "/images/match/trade_hvac.jpg",
+    position: "object-[50%_18%]",
+    wide: true,
+  },
+];
+
+const HOW_STEPS = [
+  {
+    num: "01",
+    title: "Tell us about the job",
+    desc: "Pick the trade, add your suburb, and let us know whether you need someone today or this week.",
+  },
+  {
+    num: "02",
+    title: "Compare suitable tradies",
+    desc: "Compare up to three profiles by call-out fee, current availability and reviews.",
+  },
+  {
+    num: "03",
+    title: "Request a job",
+    desc: "Share your preferred time and wait for the tradie to confirm. Agree on a price and pay them directly.",
+  },
 ] as const;
+
+function MatchPenMark({ children }: { children: string }) {
+  return (
+    <span className="match-mark tk-hero-pen">
+      {children}
+      <svg
+        aria-hidden="true"
+        focusable="false"
+        viewBox="0 0 236 16"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute left-0 w-full fill-kite-gold"
+      >
+        <path d="M1 9C15 3 138 -5 226 2C244 4 232 9 225 9C170 6 75 9 22 13C11 14 0 15 1 9Z" />
+      </svg>
+    </span>
+  );
+}
 
 const times = { today: "Today", tomorrow: "Tomorrow", week: "This week", flexible: "Flexible" };
 const advanced = process.env.NEXT_PUBLIC_SMART_MATCH_ADVANCED_ENABLED !== "false";
@@ -34,23 +106,29 @@ const steps = [
 ];
 
 export function MatchClient() {
-  const [stage, setStage] = useState<"intro" | "wizard" | "results">("intro");
-  const [wizardStep, setWizardStep] = useState(1);
-  const [trade, setTrade] = useState<keyof typeof tradeLabels | "">("");
-  const [jobSummary, setJobSummary] = useState("");
-  const [hasParts, setHasParts] = useState(false);
-  const [emergency, setEmergency] = useState(false);
-  const [suburb, setSuburb] = useState("");
-  const [urgency, setUrgency] = useState<keyof typeof times>("today");
-  const [priority, setPriority] = useState<keyof typeof priorities>("rating");
-  const [specialty, setSpecialty] = useState("");
-  const [origin, setOrigin] = useState<Origin | null>(null);
-  const [windowChoice, setWindowChoice] = useState<keyof typeof windows>("any");
+  const previous = usePreviousResults("match");
+  const [from, setFrom] = useState(previous?.source === "match" ? previous : null);
+  const saved = from?.preferences;
+  const [search, setSearch] = useState<Preferences | undefined>(saved);
+  const [stage, setStage] = useState<"intro" | "wizard" | "results">(saved ? "wizard" : "intro");
+  const [wizardStep, setWizardStep] = useState(saved ? 4 : 1);
+  const [trade, setTrade] = useState<keyof typeof tradeLabels | "">(saved?.trade ?? "");
+  const [jobSummary, setJobSummary] = useState(saved?.jobSummary ?? "");
+  const [hasParts, setHasParts] = useState(saved?.hasParts ?? false);
+  const [emergency, setEmergency] = useState(saved?.emergency ?? false);
+  const [suburb, setSuburb] = useState(saved?.suburb ?? "");
+  const [urgency, setUrgency] = useState<keyof typeof times>(saved?.urgency ?? "today");
+  const [priority, setPriority] = useState<keyof typeof priorities>(saved?.priority ?? "rating");
+  const [specialty, setSpecialty] = useState(saved?.specialty ?? "");
+  const [origin, setOrigin] = useState<Origin | null>(saved?.origin ?? null);
+  const [windowChoice, setWindowChoice] = useState<keyof typeof windows>(saved?.windowChoice ?? "any");
   const [enhancedResults, setEnhancedResults] = useState(false);
   const [matches, setMatches] = useState<Match[]>([]);
-  const [busy, setBusy] = useState(false);
+  const busy = !!search;
+  const refreshing = !!from && busy;
   const [error, setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
   const { choose } = useMatchDraft();
   const canUseNow = emergency || urgency === "today";
   const checkTime = advanced && (urgency === "today" || urgency === "tomorrow");
@@ -63,6 +141,20 @@ export function MatchClient() {
     ...(origin ? { closest: priorities.closest } : {}),
   };
   const effectivePriority = priority in availablePriorities ? priority : "rating";
+  const preferences: Preferences | undefined = trade
+    ? {
+        trade,
+        jobSummary,
+        hasParts,
+        emergency,
+        suburb,
+        urgency,
+        priority: effectivePriority,
+        specialty,
+        origin,
+        windowChoice,
+      }
+    : undefined;
   const description = [
     jobSummary.trim(),
     emergency && "Emergency call-out requested.",
@@ -74,16 +166,19 @@ export function MatchClient() {
 
   useEffect(() => {
     heading.current?.focus();
-  }, [stage, wizardStep]);
+  }, [stage, wizardStep, refreshing]);
 
   function back() {
     setError("");
     choose(null);
     if (wizardStep > 1) setWizardStep(wizardStep - 1);
-    else setStage("intro");
+    else {
+      setStage("intro");
+      requestAnimationFrame(() => startButton.current?.focus());
+    }
   }
 
-  async function next(event: React.FormEvent<HTMLFormElement>) {
+  function next(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setError("");
@@ -97,41 +192,77 @@ export function MatchClient() {
       return;
     }
     choose(null);
-    setBusy(true);
-    try {
-      const result = await apiPost<{ items: Match[]; advanced?: boolean }>("/public/tradies/match", {
-        trade,
-        suburb: suburb.trim(),
-        emergency,
-        urgency,
-        priority: effectivePriority,
-        specialty: specialty || undefined,
-        origin: origin ?? undefined,
-        window: checkTime ? windowChoice : undefined,
-      });
-      setEnhancedResults(advanced && result.advanced === true);
-      setMatches(result.items);
-      setStage("results");
-    } catch (failure) {
-      const status = failure instanceof ApiError ? failure.status : 0;
-      if (status === 422) setWizardStep(2);
-      setError(
-        status === 429
-          ? "Too many searches. Please try again in a minute."
-          : status === 422
-            ? "Check the suburb name and try again."
-            : "We couldn’t load matches. Try again or browse the directory.",
-      );
-    } finally {
-      setBusy(false);
-    }
+    if (!trade) return;
+    setFrom(null);
+    setSearch(preferences);
   }
 
-  if (stage === "results" && trade)
+  // A return from a profile runs the public search again. Never replay a job request.
+  useEffect(() => {
+    if (!search) return;
+    let current = true;
+    const timed = advanced && (search.urgency === "today" || search.urgency === "tomorrow");
+    apiPost<{ items: Match[]; advanced?: boolean }>("/public/tradies/match", {
+      trade: search.trade,
+      suburb: search.suburb.trim(),
+      emergency: search.emergency,
+      urgency: search.urgency,
+      priority: search.priority,
+      specialty: search.specialty || undefined,
+      origin: search.origin ?? undefined,
+      window: timed ? search.windowChoice : undefined,
+    })
+      .then((result) => {
+        if (!current) return;
+        setEnhancedResults(advanced && result.advanced === true);
+        setMatches(result.items);
+        setStage("results");
+        setSearch(undefined);
+      })
+      .catch((failure) => {
+        if (!current) return;
+        setSearch(undefined);
+        const status = failure instanceof ApiError ? failure.status : 0;
+        if (status === 422) setWizardStep(2);
+        setError(
+          status === 429
+            ? "Too many searches. Please try again in a minute."
+            : status === 422
+              ? "Check the suburb name and try again."
+              : "We couldn’t load matches. Try again or browse the directory.",
+        );
+      });
+    return () => {
+      current = false;
+    };
+  }, [search]);
+
+  if (refreshing)
+    return (
+      <div className="mx-auto max-w-[740px] px-5 py-12 sm:py-16">
+        <div
+          role="status"
+          className="tm-panel-enter rounded-[24px] border border-border bg-surface-elevated p-6 shadow-card sm:p-8"
+        >
+          <div className="flex items-center gap-3 font-semibold text-forest-green">
+            <span className="tm-spinner" aria-hidden="true" />
+            <span>Checking your matches…</span>
+          </div>
+          <div aria-hidden="true" className="mt-6 space-y-3">
+            <div className="tm-skeleton h-14 w-full" />
+            <div className="tm-skeleton h-14 w-full" />
+          </div>
+        </div>
+      </div>
+    );
+
+  if (stage === "results" && preferences)
     return (
       <MatchResults
         matches={matches}
-        trade={tradeLabels[trade]}
+        from={from}
+        preferences={preferences}
+        trade={tradeLabels[preferences.trade]}
         suburb={suburb.trim()}
         description={description}
         preferredTime={preferredTime}
@@ -144,6 +275,7 @@ export function MatchClient() {
         emergency={emergency}
         onEdit={() => {
           choose(null);
+          setFrom(null);
           setWizardStep(1);
           setStage("wizard");
         }}
@@ -151,167 +283,251 @@ export function MatchClient() {
     );
 
   return (
-    <div className="min-h-[calc(100vh-80px)] bg-warm-ivory">
+    <div
+      className={
+        stage === "intro"
+          ? "tk-match-intro bg-warm-ivory"
+          : "min-h-[calc(100vh-80px)] bg-warm-ivory"
+      }
+    >
       {/* STAGE 1: INTRO */}
       {stage === "intro" && (
-        <div className="mx-auto max-w-[1160px] px-5 py-12 sm:px-6 lg:py-20">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-            <div className="flex flex-col gap-5 lg:col-span-7">
-              <span className="inline-flex w-fit items-center gap-2 rounded-full bg-soft-sage px-3.5 py-1.5 text-[13px] font-semibold text-forest-green">
-                <StitchIcon name="sparkles" size={15} />
-                <span>Smart Matching · Free for Australian homeowners</span>
-              </span>
-              <h1 className="font-display text-[38px] font-extrabold leading-[1.1] tracking-[-0.03em] text-forest-green text-balance sm:text-[52px]">
-                Tell us what needs fixing. We&apos;ll match the right local tradie.
-              </h1>
-              <p className="max-w-xl text-[18px] leading-[1.6] text-ink">
-                Answer four quick questions to find tradies who list your suburb. Compare their rates and
-                reviews, then send a request to one you choose.
-              </p>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setWizardStep(1);
-                  setStage("wizard");
-                }}
-                className="mt-2 rounded-[20px] border border-border bg-surface-elevated p-4 shadow-elevated sm:p-5"
-              >
-                <label htmlFor="intro-job" className="mb-2 block text-[13px] font-semibold text-ink">
-                  What needs doing?
-                </label>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <input
-                    id="intro-job"
-                    maxLength={1500}
-                    type="text"
-                    value={jobSummary}
-                    onChange={(e) => setJobSummary(e.target.value)}
-                    placeholder="e.g. Kitchen sink mixer tap is dripping"
-                    className="input min-w-0 flex-1"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-xl bg-forest-green px-6 text-[15px] font-semibold text-warm-ivory transition-colors hover:bg-deep-forest"
-                  >
-                    <span>Find my matches</span>
-                    <StitchIcon name="arrow-right" size={18} />
-                  </button>
-                </div>
-                <p className="mt-2.5 text-[12px] text-muted-green">
-                  Takes under 60 seconds · No account needed · You pay your tradie directly (0% TradieKite
-                  cut)
+        <WebMotion pageKey="match">
+          <section className="match-hero">
+            <div className="match-width grid items-center gap-10 pb-12 pt-8 sm:pb-16 sm:pt-12 lg:grid-cols-12 lg:gap-12 lg:pb-18 lg:pt-14">
+              <div className="lg:col-span-6">
+                <p className="text-sm font-semibold text-forest-green sm:text-[1rem]/6">
+                  Smart Match for homeowners
                 </p>
-              </form>
-            </div>
-
-            {/* Right: Browse vs Smart Match */}
-            <div className="grid grid-cols-1 gap-4 lg:col-span-5">
-              <div className="rounded-[20px] bg-forest-green p-6 text-warm-ivory shadow-elevated">
-                <div className="mb-3 inline-flex rounded-full bg-kite-gold px-3 py-1 text-[12px] font-semibold text-forest-green">
-                  Recommended for quick jobs
-                </div>
-                <h2 className="font-title text-[22px] font-bold">Find me a tradie</h2>
-                <p className="mt-2 text-[15px] text-warm-ivory/85">
-                  Describe the issue once, see up to 4 local matches, and compare rates side by side.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWizardStep(1);
-                    setStage("wizard");
-                  }}
-                  className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-kite-gold px-5 text-[15px] font-semibold text-forest-green hover:bg-amber"
-                >
-                  <span>Start Smart Match</span>
-                  <StitchIcon name="arrow-right" size={18} />
-                </button>
-              </div>
-
-              <div className="rounded-[20px] border border-border bg-warm-sand p-6">
-                <h2 className="font-title text-[20px] font-bold text-forest-green">
-                  Browse tradies yourself
-                </h2>
-                <p className="mt-1.5 text-[15px] text-ink">
-                  Prefer to filter the local map and check profiles at your own pace?
-                </p>
-                <Link
-                  href="/find"
-                  className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border bg-surface-elevated px-4 text-[14px] font-semibold text-forest-green hover:bg-soft-sage"
-                >
-                  <span>Open Find a Tradie map</span>
-                  <StitchIcon name="arrow-right" size={16} />
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          {/* How Smart Matching works */}
-          <section aria-labelledby="how-match-heading" className="mt-16 border-t border-border pt-14">
-            <h2
-              id="how-match-heading"
-              className="font-headline text-[28px] font-bold text-forest-green sm:text-[34px]"
-            >
-              How Smart Matching works
-            </h2>
-            <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-              {[
-                {
-                  num: "01",
-                  title: "Tell us about the job",
-                  desc: "Pick the trade, add your suburb, and let us know whether you need someone today or this week.",
-                },
-                {
-                  num: "02",
-                  title: "Compare suitable tradies",
-                  desc: "Compare up to three profiles by call-out fee, current availability and reviews.",
-                },
-                {
-                  num: "03",
-                  title: "Request a job",
-                  desc: "Share your preferred time and wait for the tradie to confirm. Agree on a price and pay them directly.",
-                },
-              ].map((step) => (
-                <div key={step.num} className="rounded-[20px] border border-border bg-surface-elevated p-6">
-                  <span className="text-[13px] font-bold tabular-nums text-forest-green">{step.num}</span>
-                  <h3 className="mt-2 font-title text-[20px] font-bold text-ink">{step.title}</h3>
-                  <p className="mt-2 text-[15px] text-muted-green">{step.desc}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Popular Service Categories */}
-          <section aria-labelledby="popular-cats-heading" className="mt-14">
-            <h2 id="popular-cats-heading" className="font-headline text-[26px] font-bold text-forest-green">
-              Popular service categories
-            </h2>
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={tradeLabels[cat.trade]}
-                  type="button"
-                  onClick={() => {
-                    setTrade(cat.trade);
-                    setSpecialty("");
-                    setWizardStep(1);
-                    setStage("wizard");
-                  }}
-                  className="flex min-h-[100px] flex-col justify-between rounded-2xl border border-border bg-surface-elevated p-4 text-left transition-colors hover:border-forest-green hover:bg-soft-sage"
-                >
-                  <span className="font-title text-[17px] font-bold text-forest-green">
-                    {tradeLabels[cat.trade]}
+                <h1 className="match-h1 mt-4 sm:mt-5">
+                  Find the right{" "}
+                  <span className="block">
+                    local <MatchPenMark>tradie.</MatchPenMark>
                   </span>
-                  <span className="text-[13px] text-muted-green">{cat.example}</span>
-                </button>
-              ))}
+                </h1>
+                <p className="mt-5 max-w-md text-lg leading-relaxed text-ink text-pretty sm:text-[19px]">
+                  Compare rates, licences and availability from tradies who work in your suburb. You
+                  choose who to contact.
+                </p>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setWizardStep(1);
+                    setStage("wizard");
+                  }}
+                  className="mt-7 max-w-xl"
+                >
+                  <label
+                    htmlFor="intro-job"
+                    className="block text-sm font-semibold text-forest-green"
+                  >
+                    What needs doing?
+                  </label>
+                  <div className="mt-2 flex flex-col gap-2.5 sm:flex-row sm:items-stretch">
+                    <input
+                      id="intro-job"
+                      maxLength={1500}
+                      type="text"
+                      value={jobSummary}
+                      onChange={(e) => setJobSummary(e.target.value)}
+                      placeholder="e.g. Leaking kitchen tap"
+                      className="input min-h-12 min-w-0 flex-1 bg-surface-elevated"
+                    />
+                    <button
+                      ref={startButton}
+                      type="submit"
+                      aria-describedby="match-steps"
+                      className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-forest-green px-6 text-[15px] font-semibold text-warm-ivory transition-colors hover:bg-deep-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-green motion-reduce:transition-none"
+                    >
+                      Start Smart Match
+                      <StitchIcon name="arrow-right" size={18} />
+                    </button>
+                  </div>
+                  <p id="match-steps" className="mt-3 text-sm text-muted-green">
+                    Four steps · No account needed. Pay your tradie directly with 0% platform fees.
+                  </p>
+                </form>
+
+                <div className="mt-3">
+                  <Link
+                    href="/find"
+                    className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-forest-green underline decoration-forest-green/50 underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-green"
+                  >
+                    Browse local tradies
+                    <StitchIcon name="arrow-right" size={16} />
+                  </Link>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6">
+                <figure className="match-hero-art">
+                  <div className="match-hero-photo tk-hero-photo relative w-full overflow-hidden rounded-3xl bg-soft-sage shadow-card">
+                    <Image
+                      src="/images/stitch/day_in_life_story.jpg"
+                      alt="Australian plumber beside his work ute on a suburban street"
+                      fill
+                      sizes="(min-width: 1280px) 440px, (min-width: 1024px) 34vw, 92vw"
+                      priority
+                      className="object-cover object-[56%_22%]"
+                    />
+                  </div>
+
+                  <div
+                    aria-hidden="true"
+                    className="match-hero-sheet tk-hero-sheet relative z-10 rounded-2xl border border-forest-green/15 bg-surface-elevated p-5 shadow-elevated sm:rounded-3xl"
+                  >
+                    <div className="flex items-start justify-between gap-3 border-b border-border pb-3.5">
+                      <div>
+                        <p className="text-xs font-medium text-muted-green">Sample match</p>
+                        <p className="mt-0.5 font-title text-[1rem]/6 font-bold text-forest-green">
+                          Plumbing · Paddington
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-soft-sage px-2.5 py-1 text-xs font-semibold tabular-nums text-forest-green">
+                        <StitchIcon name="star" size={12} className="text-amber" />
+                        4.8
+                      </span>
+                    </div>
+                    <dl className="mt-3.5 space-y-2.5 text-sm">
+                      <div className="flex items-center justify-between gap-3">
+                        <dt className="text-muted-green">Call-out fee</dt>
+                        <dd className="font-bold tabular-nums text-forest-green">$0</dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <dt className="text-muted-green">Licence</dt>
+                        <dd className="inline-flex items-center gap-1.5 font-semibold text-forest-green">
+                          <StitchIcon name="verified" size={14} />
+                          Verified
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <dt className="text-muted-green">Availability</dt>
+                        <dd className="inline-flex items-center gap-1.5 font-medium text-ink">
+                          <span className="size-2 rounded-full bg-forest-green" />
+                          Marked available now
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 border-t border-border pt-2.5">
+                        <dt className="text-muted-green">Payment</dt>
+                        <dd className="font-semibold text-ink">Direct · 0% fee</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <figcaption className="match-hero-caption text-xs text-muted-green">
+                    <strong className="font-semibold text-forest-green">Sample match</strong> · Live
+                    results load at step 4
+                  </figcaption>
+                </figure>
+              </div>
             </div>
           </section>
-        </div>
+
+          {/* How Smart Matching works — calm borderless editorial rhythm matching homepage */}
+          <section
+            aria-labelledby="how-match-heading"
+            className="bg-soft-sage py-12 sm:py-16 lg:py-20"
+          >
+            <div className="match-width">
+              <h2 id="how-match-heading" data-rise="" className="match-h2">
+                How Smart Matching works
+              </h2>
+              <ol data-stagger="" className="mt-8 grid gap-6 lg:mt-12 lg:grid-cols-3 lg:gap-10">
+                {HOW_STEPS.map((step) => (
+                  <li
+                    key={step.num}
+                    data-rise=""
+                    className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 border-t border-forest-green/25 pt-4 lg:block lg:pt-6"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="text-sm font-semibold tabular-nums text-forest-green"
+                    >
+                      {step.num}
+                    </span>
+                    <h3 className="mt-0 font-title text-xl font-bold tracking-tight text-forest-green lg:mt-3">
+                      {step.title}
+                    </h3>
+                    <p className="col-start-2 max-w-prose text-[15px] leading-relaxed text-ink text-pretty lg:mt-3">
+                      {step.desc}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+
+          {/* Full-scale interactive comparison showcase */}
+          <MatchSampleCompare />
+
+          {/* Popular Service Categories — 5 real Australian trade photographs */}
+          <section
+            aria-labelledby="popular-cats-heading"
+            className="border-t border-border bg-warm-ivory py-12 sm:py-16 lg:py-20"
+          >
+            <div className="match-width">
+              <div data-rise="" className="max-w-2xl">
+                <h2 id="popular-cats-heading" className="match-h2">
+                  Popular service categories
+                </h2>
+                <p className="mt-3 text-[1rem]/6 text-muted-green">
+                  Choose a trade to start Smart Match with it selected.
+                </p>
+              </div>
+              <div data-stagger="" className="mt-8 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-6 lg:gap-y-8">
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={tradeLabels[cat.trade]}
+                    type="button"
+                    data-rise="parts"
+                    onClick={() => {
+                      setTrade(cat.trade);
+                      setSpecialty("");
+                      setWizardStep(1);
+                      setStage("wizard");
+                    }}
+                    className={`group flex min-h-24 items-center gap-4 rounded-2xl text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-green motion-reduce:transition-none sm:block ${
+                      cat.wide ? "lg:col-span-3" : "lg:col-span-2"
+                    }`}
+                  >
+                    <span
+                      data-lift=""
+                      className={`relative block size-24 shrink-0 overflow-hidden rounded-2xl bg-soft-sage sm:h-auto sm:w-full ${
+                        cat.wide ? "sm:aspect-[16/10]" : "sm:aspect-[4/3]"
+                      }`}
+                    >
+                      <Image
+                        src={cat.image}
+                        alt=""
+                        fill
+                        sizes={
+                          cat.wide
+                            ? "(min-width: 1280px) 610px, (min-width: 1024px) 46vw, (min-width: 640px) 46vw, 96px"
+                            : "(min-width: 1280px) 400px, (min-width: 1024px) 31vw, (min-width: 640px) 46vw, 96px"
+                        }
+                        className={`object-cover ${cat.position} transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100`}
+                      />
+                    </span>
+                    <span data-lift="" className="block sm:mt-4">
+                      <span className="inline-flex items-center gap-2 font-title text-xl font-bold tracking-tight text-forest-green group-hover:underline">
+                        {tradeLabels[cat.trade]}
+                        <StitchIcon name="arrow-right" size={18} />
+                      </span>
+                      <span className="mt-1 block text-sm leading-relaxed text-muted-green text-pretty">
+                        {cat.example}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        </WebMotion>
       )}
 
       {stage === "wizard" && (
-        <div className="mx-auto max-w-[740px] px-5 py-8 sm:py-12">
+        <div className="tm-panel-enter mx-auto max-w-[740px] px-5 py-8 sm:py-12">
           <div className="mb-6 flex items-center justify-between gap-3 font-semibold text-forest-green">
             <button
               type="button"
@@ -324,7 +540,10 @@ export function MatchClient() {
             <span role="status">Step {wizardStep} of 4</span>
           </div>
           <div className="mb-7 h-2 overflow-hidden rounded-full bg-border">
-            <div className="h-full bg-forest-green" style={{ width: wizardStep * 25 + "%" }} />
+            <div
+              className="h-full bg-forest-green transition-[width] duration-300 ease-(--tk-ease)"
+              style={{ width: wizardStep * 25 + "%" }}
+            />
           </div>
           <form
             onSubmit={next}
@@ -338,13 +557,14 @@ export function MatchClient() {
             >
               {steps[wizardStep - 1]}
             </h1>
+            <div key={wizardStep} className="tm-panel-enter grid gap-6">
             {wizardStep === 1 && (
               <>
                 <label className="grid gap-2 font-semibold">
                   Trade
                   <select
                     id="wizard-trade"
-                    className="input"
+                    className="input h-12"
                     required
                     value={trade}
                     onChange={(e) => {
@@ -494,10 +714,12 @@ export function MatchClient() {
                 )}
               </>
             )}
+            </div>
             <div role="alert" id="match-error" className="empty:hidden">
               {error}
             </div>
             <button className="btn btn-p min-h-12" disabled={busy} type="submit">
+              {busy && <span className="tm-spinner" aria-hidden="true" />}
               {busy ? "Finding matches…" : wizardStep === 4 ? "Show matches" : "Continue"}
             </button>
             {error && (

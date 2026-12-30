@@ -5,6 +5,7 @@ import { StitchHeader } from "@/components/stitch/StitchHeader";
 import { StitchFooter } from "@/components/stitch/StitchFooter";
 import { StitchIcon } from "@/components/stitch/StitchIcon";
 import { PaymentMethodLogos } from "@/components/stitch/PartnerLogos";
+import { WebMotion } from "@/components/stitch/WebMotion";
 
 export const metadata: Metadata = {
   title: "For Tradies — Run your trade. Grow your business. | TradieKite",
@@ -14,12 +15,13 @@ export const metadata: Metadata = {
 
 export default function ForTradiesPage() {
   return (
-    <div className="min-h-screen bg-warm-ivory text-ink">
+    <div className="min-h-screen bg-warm-ivory pt-2 text-ink sm:pt-4">
       <StitchHeader />
 
       <main id="main">
+        <WebMotion pageKey="for-tradies">
         {/* Hero */}
-        <section className="border-b border-border bg-forest-green py-20 text-warm-ivory lg:py-28">
+        <section className="-mt-[74px] border-b border-border bg-forest-green pb-20 pt-32 text-warm-ivory sm:-mt-[88px] sm:pt-36 lg:pb-28 lg:pt-44">
           <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-12 px-5 sm:px-6 lg:grid-cols-12">
             <div className="flex flex-col gap-6 lg:col-span-7">
               <span className="inline-flex w-fit items-center gap-2 rounded-full border border-kite-gold/40 bg-deep-forest px-3.5 py-1.5 text-[13px] font-semibold text-kite-gold">
@@ -53,7 +55,7 @@ export default function ForTradiesPage() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="relative h-[360px] overflow-hidden rounded-[24px] border border-warm-ivory/20 shadow-2xl sm:h-[440px]">
+              <div className="tk-hero-photo relative h-[360px] overflow-hidden rounded-[24px] border border-warm-ivory/20 shadow-2xl sm:h-[440px]">
                 <Image
                   src="/images/stitch/hero_tradie_ute.jpg"
                   alt="Australian tradie managing bookings beside his work ute"
@@ -70,7 +72,7 @@ export default function ForTradiesPage() {
         {/* Dual Track: Run vs Grow */}
         <section id="benefits" aria-labelledby="dual-track-heading" className="py-20 lg:py-28">
           <div className="mx-auto max-w-[1280px] px-5 sm:px-6">
-            <div className="mb-12 max-w-3xl">
+            <div data-rise="" className="mb-12 max-w-3xl">
               <h2
                 id="dual-track-heading"
                 className="font-headline text-[32px] font-extrabold leading-[1.15] tracking-[-0.025em] text-forest-green text-balance sm:text-[44px]"
@@ -79,8 +81,8 @@ export default function ForTradiesPage() {
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-              <article className="flex flex-col justify-between gap-6 rounded-[24px] bg-warm-sand p-8">
+            <div data-stagger="" className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+              <article data-rise="" className="flex flex-col justify-between gap-6 rounded-[24px] bg-warm-sand p-8">
                 <div>
                   <span className="inline-flex rounded-full bg-surface-elevated px-3 py-1 text-[12px] font-semibold text-forest-green">
                     On the job
@@ -126,7 +128,7 @@ export default function ForTradiesPage() {
                 </Link>
               </article>
 
-              <article className="flex flex-col justify-between gap-6 rounded-[24px] bg-soft-sage p-8">
+              <article data-rise="" className="flex flex-col justify-between gap-6 rounded-[24px] bg-soft-sage p-8">
                 <div>
                   <span className="inline-flex rounded-full bg-surface-elevated px-3 py-1 text-[12px] font-semibold text-forest-green">
                     Optional public profile
@@ -165,12 +167,13 @@ export default function ForTradiesPage() {
           <div className="mx-auto max-w-[1280px] px-5 sm:px-6">
             <h2
               id="faster-heading"
+              data-rise=""
               className="mb-12 font-headline text-[32px] font-extrabold text-forest-green sm:text-[42px]"
             >
               Getting started
             </h2>
 
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div data-stagger="" className="grid grid-cols-1 gap-6 md:grid-cols-3">
               {[
                 {
                   num: "01",
@@ -188,7 +191,11 @@ export default function ForTradiesPage() {
                   desc: "Once approved, add your service suburbs. Choose when to make your profile visible to customers.",
                 },
               ].map((step) => (
-                <div key={step.num} className="rounded-[20px] border border-border bg-surface-elevated p-7">
+                <div
+                  key={step.num}
+                  data-rise=""
+                  className="rounded-[20px] border border-border bg-surface-elevated p-7"
+                >
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-soft-sage font-display text-[15px] font-extrabold tabular-nums text-forest-green">
                     {step.num}
                   </span>
@@ -202,7 +209,7 @@ export default function ForTradiesPage() {
 
         {/* Final CTA */}
         <section className="bg-deep-forest py-20 text-warm-ivory">
-          <div className="mx-auto flex max-w-[900px] flex-col items-center gap-6 px-5 text-center sm:px-6">
+          <div data-rise="" className="mx-auto flex max-w-[900px] flex-col items-center gap-6 px-5 text-center sm:px-6">
             <h2 className="font-headline text-[36px] font-extrabold sm:text-[48px]">
               Less admin. More life.
             </h2>
@@ -225,6 +232,7 @@ export default function ForTradiesPage() {
             </div>
           </div>
         </section>
+        </WebMotion>
       </main>
 
       <StitchFooter />

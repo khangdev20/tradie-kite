@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { TradieAvatar } from "@/components/stitch/TradieAvatar";
 import Link from "next/link";
-import { useMatchDraft } from "@/lib/match-draft";
+import {
+  useMatchDraft,
+  useRestoreResult,
+  resultPosition,
+  type MatchReturn,
+  type Preferences,
+} from "@/lib/match-draft";
 import { displayTradie, money, rateLabel, type PublicTradie } from "@/lib/public-tradies";
 import { StitchIcon } from "@/components/stitch/StitchIcon";
 
@@ -11,6 +17,8 @@ export type Match = PublicTradie & { id: string; reasonCodes: string[]; timeFit?
 
 type Props = {
   matches: Match[];
+  from: MatchReturn | null;
+  preferences: Preferences;
   specialty: string;
   showDistance: boolean;
   checkTime: boolean;
@@ -60,6 +68,8 @@ const baseFields: [string, (t: Card) => string][] = [
 
 export function MatchResults({
   matches,
+  from,
+  preferences,
   specialty,
   showDistance,
   checkTime,
@@ -72,8 +82,12 @@ export function MatchResults({
   onEdit,
 }: Props) {
   const { choose } = useMatchDraft();
-  const [ids, setIds] = useState<string[]>([]);
-  const [compare, setCompare] = useState(false);
+  const stillListed = (id: string, slug: string) => matches.some((row) => row.id === id && row.slug === slug);
+  const retained = from?.selected.filter(({ id, slug }) => stillListed(id, slug)) ?? [];
+  const missing = !!from && !stillListed(from.profileId, from.slug);
+  const [ids, setIds] = useState(() => retained.map(({ id }) => id));
+  const [compare, setCompare] = useState(!!from?.compare && ids.length >= 2);
+  useRestoreResult(from, true, missing);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -90,14 +104,26 @@ export function MatchResults({
   const selected = cards.filter((t) => ids.includes(t.id));
 
   function actions(t: Card) {
-    const save = () => choose({ slug: t.slug, profileId: t.id, description, preferredTime, suburb });
+    const save = (target: string) =>
+      choose(
+        { slug: t.slug, profileId: t.id, description, preferredTime, suburb },
+        {
+          ...resultPosition(t.slug, target),
+          source: "match",
+          profileId: t.id,
+          preferences,
+          selected: selected.map(({ id, slug }) => ({ id, slug })),
+          compare,
+        },
+      );
     const slug = encodeURIComponent(t.slug);
     return (
       <div className="flex flex-wrap gap-2">
         <Link
           className="btn btn-s min-h-12 flex-1"
           aria-label={`View profile for ${t.businessName}`}
-          onNavigate={save}
+          data-result={t.slug}
+          onNavigate={() => save(t.slug)}
           href={`/p/${slug}?profile=${t.id}`}
         >
           View profile
@@ -105,7 +131,8 @@ export function MatchResults({
         <Link
           className="btn btn-p min-h-12 flex-1"
           aria-label={`Request a job with ${t.businessName}`}
-          onNavigate={save}
+          data-result={`request:${t.slug}`}
+          onNavigate={() => save(`request:${t.slug}`)}
           href={`/book?tradie=${slug}&profile=${t.id}`}
         >
           Request a job
@@ -132,6 +159,7 @@ export function MatchResults({
         <h1
           tabIndex={-1}
           ref={heading}
+          data-result=":heading"
           className="scroll-mt-28 font-headline text-4xl font-extrabold text-forest-green"
         >
           {compare ? "Compare tradies" : cards.length ? "Your local matches" : "No matches found"}
@@ -143,6 +171,11 @@ export function MatchResults({
               ? `${cards.length} ${cards.length === 1 ? "match" : "matches"} · ${priority}`
               : "Try another suburb or change your preferences."}
         </p>
+        {from && (missing || retained.length < from.selected.length) && (
+          <p role="status" className="rounded-xl bg-soft-sage p-3">
+            Some tradies are no longer available. We’ve updated your matches and selection.
+          </p>
+        )}
         {showDistance && !!cards.length && (
           <p className="text-sm text-muted-green">
             Distances are straight-line estimates to public service area pins.
@@ -234,22 +267,7 @@ export function MatchResults({
             <h2 id="match-list" className="font-headline text-xl font-bold text-forest-green">
               Recommended tradies
             </h2>
-            {cards.length > 1 && (
-              <div className="flex flex-wrap items-center gap-3">
-                <span role="status" className="text-sm text-muted-green">
-                  {ids.length === 3
-                    ? "3 selected. Remove one to change your selection."
-                    : `${ids.length} selected. Choose 2 or 3.`}
-                </span>
-                <button
-                  className="btn btn-o min-h-12"
-                  disabled={ids.length < 2}
-                  onClick={() => setCompare(true)}
-                >
-                  Compare
-                </button>
-              </div>
-            )}
+            {cards.length > 1 && <p className="text-sm text-muted-green">Choose 2 or 3 to compare.</p>}
           </div>
           <div className="grid gap-5 md:grid-cols-2">
             {cards.map((t) => {
@@ -260,14 +278,7 @@ export function MatchResults({
                   className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-border bg-surface-elevated p-5 shadow-card sm:p-6"
                 >
                   <div className="flex items-start gap-4">
-                    <Image
-                      src={t.photo}
-                      alt=""
-                      width={72}
-                      height={72}
-                      unoptimized
-                      className="size-[72px] shrink-0 rounded-2xl object-cover"
-                    />
+                    <TradieAvatar tradie={t} />
                     <div className="min-w-0">
                       <h3 className="font-headline text-xl font-bold text-forest-green">{t.businessName}</h3>
                       <p className="mt-1 text-sm text-muted-green">
@@ -318,6 +329,31 @@ export function MatchResults({
               );
             })}
           </div>
+          {cards.length > 1 && (
+            <div
+              id="compare-actions"
+              className={
+                ids.length
+                  ? "sticky bottom-2 z-10 mx-auto flex max-w-lg items-center justify-between gap-2 rounded-2xl border border-border bg-warm-ivory p-3 shadow-float"
+                  : "sr-only"
+              }
+            >
+              <span role="status" className="text-sm font-semibold leading-snug text-forest-green">
+                {ids.length === 3
+                  ? "3 selected. Remove one to change your selection."
+                  : `${ids.length} selected. Choose 2 or 3.`}
+              </span>
+              {ids.length > 0 && (
+                <button
+                  className="btn btn-p min-h-12 shrink-0"
+                  disabled={ids.length < 2}
+                  onClick={() => setCompare(true)}
+                >
+                  Compare ({ids.length})
+                </button>
+              )}
+            </div>
+          )}
         </section>
       )}
     </div>

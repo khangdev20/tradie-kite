@@ -5,15 +5,32 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { EmptyState } from "@tradiemate/ui";
+import { useMatchDraft } from "@/lib/match-draft";
 import { displayTradie, money, rateLabel, type PublicProfile } from "@/lib/public-tradies";
 import { ApiError, apiGet } from "@/lib/api";
 import { DEMO_TRADIES, formatAud } from "@/lib/stitch-mock-data";
 import { StitchIcon } from "@/components/stitch/StitchIcon";
+import { TradieAvatar } from "@/components/stitch/TradieAvatar";
 import { TradieMapbox } from "@/components/stitch/TradieMapbox";
 
 export function PublicProfilePage({ preview = false, expectedProfile }: { preview?: boolean; expectedProfile?: string }) {
   const params = useParams<{ slug: string }>();
   const slug = params?.slug;
+
+  const { results } = useMatchDraft();
+  const from = !preview && results?.slug === slug ? results : null;
+  const backHref = from?.source === "match" ? "/match" : from?.query ? `/find?${from.query}` : "/find";
+  const backLabel = from?.source === "match" ? "Back to matches" : "Back to Find a Tradie";
+  const backLink = (
+    <Link
+      replace={!!from}
+      href={backHref}
+      className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-forest-green hover:underline"
+    >
+      <StitchIcon name="arrow-left" size={16} />
+      <span>{backLabel}</span>
+    </Link>
+  );
 
   const demoTradie = preview ? DEMO_TRADIES.find((t) => t.slug === slug) : undefined;
 
@@ -21,7 +38,7 @@ export function PublicProfilePage({ preview = false, expectedProfile }: { previe
     queryKey: ["profile", slug, expectedProfile],
     gcTime: 0,
     refetchOnMount: "always",
-    queryFn: () => apiGet<PublicProfile>(`/public/profiles/${slug}`),
+    queryFn: ({ signal }) => apiGet<PublicProfile>(`/public/profiles/${encodeURIComponent(slug)}`, signal),
     enabled: !!slug && !demoTradie,
     retry: false,
   });
@@ -40,20 +57,25 @@ export function PublicProfilePage({ preview = false, expectedProfile }: { previe
   }
 
   if (error && !demoTradie && !(error instanceof ApiError && error.status === 404)) {
-    return <section className="mx-auto max-w-xl p-8" role="alert"><h1>Could not load profile</h1><button className="btn btn-s" onClick={() => refetch()}>Try again</button></section>;
+    return (
+      <section className="mx-auto max-w-xl p-8" role="alert">
+        {backLink}
+        <h1>Could not load profile</h1>
+        <button className="btn btn-s" onClick={() => refetch()}>
+          Try again
+        </button>
+      </section>
+    );
   }
-  if ((error || !data || data.slug !== slug || (expectedProfile && data.id !== expectedProfile)) && !demoTradie) {
+  if (
+    (error || !data || data.slug !== slug || (expectedProfile && data.id !== expectedProfile)) &&
+    !demoTradie
+  ) {
     return (
       <div className="mx-auto max-w-3xl px-5 py-20 sm:px-6">
-        <EmptyState
-          title="Profile not found"
-          description="This tradie profile may have been removed or the link is incorrect."
-        />
-        <div className="mt-6 flex justify-center">
-          <Link href="/find" className="btn btn-p">
-            Browse local tradies
-          </Link>
-        </div>
+        <h1 className="font-headline text-3xl font-extrabold text-forest-green">Profile not found</h1>
+        <p className="my-4">This tradie profile may have been removed or the link is incorrect.</p>
+        {backLink}
       </div>
     );
   }
@@ -66,9 +88,6 @@ export function PublicProfilePage({ preview = false, expectedProfile }: { previe
   const ownerSubline = data
     ? live!.trade
     : `${demoTradie!.ownerName} · ${demoTradie!.trade} · ${demoTradie!.suburb}, ${demoTradie!.state}`;
-  const initials = data
-    ? `${data.firstName.charAt(0)}${data.lastName.charAt(0)}`
-    : demoTradie!.initials;
   const rating = data ? data.avgRating : demoTradie!.rating;
   const totalReviews = data ? data.totalReviews : demoTradie!.reviewCount;
   const licenceVerified = data ? data.licenceVerified : true;
@@ -81,13 +100,10 @@ export function PublicProfilePage({ preview = false, expectedProfile }: { previe
   const bio = data ? data.bio : demoTradie!.bio;
 
   return (
-    <div className="mx-auto max-w-[1160px] px-5 py-10 sm:px-6 lg:py-14">
+    <div className="mx-auto max-w-[1160px] px-4 py-4 sm:px-6 lg:py-10">
       {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-[14px] text-muted-green">
-        <Link href="/find" className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-forest-green hover:underline">
-          <StitchIcon name="arrow-left" size={16} />
-          <span>Back to Find a Tradie</span>
-        </Link>
+      <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-[14px] text-muted-green">
+        {backLink}
       </nav>
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
@@ -112,11 +128,17 @@ export function PublicProfilePage({ preview = false, expectedProfile }: { previe
               </div>
             )}
 
-            <div className="p-6 sm:p-8">
-              <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-                {live && live.photo.startsWith("https:") ? <Image width={64} height={64} src={live.photo} alt="" className="rounded-full" /> : <span className="av av-lg shrink-0 border-2 border-forest-green/15">{initials}</span>}
+            <div className="p-4 sm:p-8">
+              <div className="flex items-start gap-3 sm:gap-5">
+                {live ? (
+                  <TradieAvatar tradie={live} />
+                ) : (
+                  <span aria-hidden="true" className="av av-lg shrink-0 border-2 border-forest-green/15">
+                    {demoTradie!.initials}
+                  </span>
+                )}
                 <div className="min-w-0 flex-1">
-                  <h1 className="font-headline text-[30px] font-extrabold leading-[1.15] tracking-[-0.02em] text-forest-green sm:text-[38px]">
+                  <h1 className="font-headline text-[24px] [overflow-wrap:anywhere] font-extrabold leading-[1.15] tracking-[-0.02em] text-forest-green sm:text-[38px]">
                     {displayName}
                   </h1>
                   <p className="mt-1 text-[15px] font-medium text-muted-green">{ownerSubline}</p>
@@ -149,19 +171,13 @@ export function PublicProfilePage({ preview = false, expectedProfile }: { previe
                 </div>
               </div>
 
-              {bio && (
-                <p className="mt-6 border-t border-border pt-6 text-[16px] leading-[1.65] text-ink">
-                  {bio}
-                </p>
-              )}
-
               {/* Credentials Grid */}
-              <dl className="mt-6 grid grid-cols-2 gap-4 rounded-2xl bg-warm-sand p-5 sm:grid-cols-3">
+              <dl className="mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-warm-sand p-3 sm:grid-cols-3 sm:p-5">
                 <div>
                   <dt className="text-[12px] font-semibold uppercase tracking-wider text-muted-green">
                     Hourly rate
                   </dt>
-                  <dd className="mt-1 font-display text-[20px] font-extrabold tabular-nums text-forest-green">
+                  <dd className="mt-1 font-display text-[16px] font-extrabold tabular-nums sm:text-[20px] text-forest-green">
                     {rateLabel(hourlyRateCents)}
                   </dd>
                 </div>
@@ -169,12 +185,14 @@ export function PublicProfilePage({ preview = false, expectedProfile }: { previe
                   <dt className="text-[12px] font-semibold uppercase tracking-wider text-muted-green">
                     Call-out fee
                   </dt>
-                  <dd className="mt-1 font-display text-[20px] font-extrabold tabular-nums text-ink">
+                  <dd className="mt-1 font-display text-[16px] font-extrabold tabular-nums sm:text-[20px] text-ink">
                     {demoTradie && !isLive
                       ? demoTradie.calloutFeeCents === 0
                         ? "$0"
                         : formatAud(demoTradie.calloutFeeCents)
-                      : data?.calloutFeeCents != null ? money(data.calloutFeeCents) : "Quote on request"}
+                      : data?.calloutFeeCents != null
+                        ? money(data.calloutFeeCents)
+                        : "Quote on request"}
                   </dd>
                 </div>
                 <div className="col-span-2 sm:col-span-1">
@@ -186,6 +204,26 @@ export function PublicProfilePage({ preview = false, expectedProfile }: { previe
                   </dd>
                 </div>
               </dl>
+              {live && data && (
+                <div className="mt-4 space-y-3">
+                  <p className="text-[15px] text-ink">
+                    <strong>Service area</strong> · {live.suburb}
+                  </p>
+                  {data.acceptsRequests ? (
+                    <Link
+                      className="btn btn-p min-h-[52px] w-full"
+                      href={`/book?tradie=${encodeURIComponent(live.slug)}&profile=${data.id}`}
+                    >
+                      Request a job
+                    </Link>
+                  ) : (
+                    <p role="status">This tradie is currently unavailable for new requests.</p>
+                  )}
+                </div>
+              )}
+              {bio && (
+                <p className="mt-6 border-t border-border pt-6 text-[16px] leading-[1.65] text-ink">{bio}</p>
+              )}
             </div>
           </section>
 
@@ -372,23 +410,24 @@ export function PublicProfilePage({ preview = false, expectedProfile }: { previe
             </div>
           </div>
         </aside>}
-        {live && data && (
-          <aside className="lg:col-span-4">
-            <section className="space-y-4 rounded-[24px] border border-border bg-surface-elevated p-6 shadow-card">
-              <h2 className="font-headline text-2xl font-bold">Service area</h2>
-              <p>{live.suburb}</p>
-              {live.location && <TradieMapbox tradies={[{ ...live, location: live.location }]} height={280} />}
-              {live.availableNow && data.acceptsRequests && <p>Available now</p>}
-              {live.emergencyCallouts && <p>Emergency call-outs</p>}
-              {!!live.tradeSpecialties?.length && <p>{live.tradeSpecialties.join(", ")}</p>}
-              {data.acceptsRequests ? (
-                <Link className="btn btn-p min-h-[52px] w-full" href={`/book?tradie=${encodeURIComponent(live.slug)}&profile=${data.id}`}>
-                  Request a job
-                </Link>
-              ) : <p role="status">This tradie is currently unavailable for new requests.</p>}
-            </section>
-          </aside>
-        )}
+        {live &&
+          data &&
+          (live.location ||
+            (live.availableNow && data.acceptsRequests) ||
+            live.emergencyCallouts ||
+            !!live.tradeSpecialties?.length) && (
+            <aside className="lg:col-span-4">
+              <section className="space-y-4 rounded-[24px] border border-border bg-surface-elevated p-6 shadow-card">
+                <h2 className="font-headline text-2xl font-bold">Service details</h2>
+                {live.location && (
+                  <TradieMapbox tradies={[{ ...live, location: live.location }]} height={280} />
+                )}
+                {live.availableNow && data.acceptsRequests && <p>Available now</p>}
+                {live.emergencyCallouts && <p>Emergency call-outs</p>}
+                {!!live.tradeSpecialties?.length && <p>{live.tradeSpecialties.join(", ")}</p>}
+              </section>
+            </aside>
+          )}
       </div>
     </div>
   );

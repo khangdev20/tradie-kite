@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -64 1920 1408" width="1920" height="1408" fill="none">
+  <!-- The second crop on narrow screens reuses the drawing without repeating the sun. -->
+  <style>#linework:target { display: none }</style>
+  <defs>
+    <pattern id="paper" width="32" height="32" y="10" patternUnits="userSpaceOnUse">
+      <path d="M.5 32V.5H32" stroke="#104b38" stroke-opacity=".08"/>
+    </pattern>
+    <pattern id="boards" width="8" height="14" patternUnits="userSpaceOnUse">
+      <path d="M0 1H8" stroke="#104b38" stroke-width=".85"/>
+    </pattern>
+    <pattern id="trim" width="24" height="22" patternUnits="userSpaceOnUse" y="216">
+      <path d="M1 0V22M3 2L23 20V2L3 20Z" stroke="#104b38"/>
+    </pattern>
+    <path id="post" d="M0 214V378H11V214M5 215V378M-5 216V244H16V216M11 258Q14 281 39 288V283Q19 278 16 258M0 258Q-3 281-28 288V283Q-8 278-5 258"/>
+    <path id="window" d="M0 371V263H55V371ZM4 366V268H51V366ZM27 268V366M4 317H51M4 321H51M16 268V317M40 268V317"/>
+    <g id="bay">
+      <use href="#post"/>
+      <use href="#window" x="35"/>
+    </g>
+    <path id="tick" d="M0-15V17M-5 5L5-5"/>
+  </defs>
+  <path fill="#dcecdf" d="M0-64H1920V1344H0Z"/>
+  <path fill="url(#paper)" d="M0-64H1920V1344H0Z"/>
+  <circle id="linework" cx="897" cy="222" r="112" fill="#ffda72"/>
+  <g transform="translate(960 310) scale(.94)" stroke="#104b38" stroke-width="1.5" stroke-linejoin="round" opacity=".31">
+    <!-- Roof and weatherboards -->
+    <path d="M-385 103H-197L0-42L311 190M-345 113H-200L0-30L293 190M-311 190L0-42M-293 190L0-30M-270 187L0-10L270 187" stroke-width="2.2"/>
+    <path d="M-270 187L0-10L270 187Z" fill="url(#boards)"/>
+    <path d="M-133 187L0-6L133 187M-57 187V32M-53 187V29M57 187V32M53 187V29M-2 187V-8M2 187V-8"/>
+    <path d="M-279 187H279M-286 197H286M-260 215H260M-260 224H260M-240 239H240M-240 248H240"/>
+    <path d="M-240 216H240V238H-240Z" fill="url(#trim)" stroke="none"/>
+    <!-- Verandah -->
+    <g stroke-width="1.35">
+      <use href="#bay" x="-226"/>
+      <use href="#bay" x="-113"/>
+      <use href="#bay"/>
+      <use href="#bay" x="113"/>
+      <use href="#post" x="226"/>
+    </g>
+    <path d="M-252 378H270M-250 386H263M-259 414H241M-200 422H243"/>
+    <!-- Construction lines and dimensions -->
+    <g stroke-width=".9">
+      <path stroke-dasharray="13 6 2 6" d="M0-135V504M-252-125V523M247-116V531M-380-42H350M-391 197H343M-490 386H398M-423 470H342M-400 255L136-143M-127-136L370 233"/>
+      <path d="M-264-83H259M-264 471H259M300-54V398"/>
+      <use href="#tick" y="-83"/>
+      <use href="#tick" x="-252" y="-83"/>
+      <use href="#tick" x="247" y="-83"/>
+      <use href="#tick" y="471"/>
+      <use href="#tick" x="-252" y="471"/>
+      <use href="#tick" x="247" y="471"/>
+      <use href="#tick" transform="translate(300 -42) rotate(90)"/>
+      <use href="#tick" transform="translate(300 197) rotate(90)"/>
+      <use href="#tick" transform="translate(300 386) rotate(90)"/>
+    </g>
+  </g>
+</svg>

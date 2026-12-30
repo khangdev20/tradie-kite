@@ -1,0 +1,131 @@
+@reference "../globals.css";
+
+@layer components {
+  .tk-match-intro .match-width {
+    @apply mx-auto w-full max-w-[1280px] px-4 sm:px-6;
+  }
+
+  .tk-match-intro .match-h1 {
+    @apply font-headline text-4xl font-bold tracking-[-0.044em] text-forest-green text-balance max-[22rem]:text-[2rem]/9 sm:text-5xl xl:text-[58px] xl:leading-[1.04];
+  }
+
+  .tk-match-intro .match-h2 {
+    @apply font-headline text-3xl font-bold tracking-[-0.04em] text-forest-green text-balance sm:text-4xl lg:text-[44px] lg:leading-[1.08];
+  }
+
+  .tk-match-intro .match-mark {
+    position: relative;
+    display: inline-block;
+  }
+
+  .tk-match-intro .match-mark svg {
+    top: calc(100% + 0.04em);
+    height: 0.22em;
+    transform-origin: left;
+  }
+
+  /* Editorial Hero composition: real photograph overlapped cleanly by one full-scale sample match card */
+  .tk-match-intro .match-hero-art {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    width: 100%;
+    max-width: 38rem;
+    margin-inline: auto;
+  }
+
+  .tk-match-intro .match-hero-photo {
+    aspect-ratio: 4 / 3;
+  }
+
+  @media (min-width: 40rem) {
+    .tk-match-intro .match-hero-art {
+      grid-template-columns: 44% 12% 44%;
+      grid-template-rows: auto auto;
+      gap: 0;
+      align-items: end;
+    }
+
+    .tk-match-intro .match-hero-photo {
+      grid-area: 1 / 1 / 2 / 3;
+      aspect-ratio: 4 / 5;
+    }
+
+    .tk-match-intro .match-hero-sheet {
+      grid-area: 1 / 2 / 3 / 4;
+      align-self: end;
+      margin-bottom: 0.75rem;
+    }
+
+    .tk-match-intro .match-hero-caption {
+      grid-area: 2 / 1 / 3 / 2;
+      margin-top: 0.75rem;
+    }
+  }
+
+  .tk-match-intro .match-tab-item {
+    position: relative;
+  }
+
+  @media (min-width: 64rem) {
+    .tk-match-intro .match-tab-item::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 -1px;
+      width: 3px;
+      background: var(--tk-forest-green);
+      transform: scaleY(0);
+      transform-origin: top;
+      transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tk-match-intro .match-tab-item[aria-selected="true"]::before {
+      transform: scaleY(1);
+    }
+  }
+}
+
+/* Architectural blueprint backdrop behind the hero composition — mirrors the homepage craft */
+@media screen and (forced-colors: none) {
+  .tk-match-intro .match-hero {
+    position: relative;
+    isolation: isolate;
+    overflow-x: clip;
+  }
+
+  .tk-match-intro .match-hero::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    top: -5.5rem;
+    right: 0;
+    background: url("/images/hero/elevation.svg") no-repeat;
+  }
+
+  @media (width < 64rem) {
+    .tk-match-intro .match-hero::before {
+      width: clamp(0px, 100% - 8rem, 18rem);
+      height: 11rem;
+      background-size: 40rem auto;
+      background-position: right -17rem top;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 34% 72%);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .tk-match-intro .match-hero::before {
+      width: min(44vw, 42rem);
+      height: calc(100% + 5.5rem);
+      background-size: 58rem auto;
+      background-position: right -6rem top 1.5rem;
+      clip-path: polygon(16% 0, 100% 0, 100% 100%, 0 100%);
+    }
+  }
+}
+
+@media print, (forced-colors: active) {
+  .tk-match-intro .match-hero::before {
+    display: none;
+  }
+}

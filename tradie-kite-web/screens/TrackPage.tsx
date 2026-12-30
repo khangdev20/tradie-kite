@@ -419,14 +419,10 @@ function TrackingView({ token, isDemoToken }: { token: string | null; isDemoToke
                 const done = idx <= currentStepIdx && phase !== "not_started";
                 return (
                   <li key={step.key} className="flex flex-col gap-1.5">
-                    <div
-                      className={`h-1.5 rounded-full ${
-                        done ? "bg-kite-gold" : "bg-warm-ivory/20"
-                      }`}
-                    />
+                    <div className={`h-1.5 rounded-full ${done ? "bg-kite-gold" : "bg-warm-ivory/20"}`} />
                     <span
                       className={`text-[12px] font-semibold ${
-                        done ? "text-warm-ivory" : "text-warm-ivory/55"
+                        done ? "text-warm-ivory" : "text-warm-ivory/80"
                       }`}
                     >
                       {step.label}
@@ -440,58 +436,54 @@ function TrackingView({ token, isDemoToken }: { token: string | null; isDemoToke
 
         {/* Vehicle & Trip Details */}
         <div className="p-6 sm:p-8">
-          <dl className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-            <div>
-              <dt className="text-[12px] font-semibold uppercase tracking-wider text-muted-green">
-                Tradie &amp; Vehicle
-              </dt>
-              <dd className="mt-1.5 flex items-center gap-2 text-[15px] font-semibold text-ink">
-                <StitchIcon name="car" size={18} className="text-forest-green" />
-                <span>{activeData.plateDisplay}</span>
-              </dd>
-            </div>
-
-            {onTheWay && activeData.distanceRemainingMeters !== null && (
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <dl className="flex flex-wrap gap-x-10 gap-y-4">
               <div>
                 <dt className="text-[12px] font-semibold uppercase tracking-wider text-muted-green">
-                  Distance away
+                  Tradie &amp; Vehicle
                 </dt>
-                <dd className="mt-1.5 font-display text-[20px] font-extrabold tabular-nums text-forest-green">
-                  {formatDistance(activeData.distanceRemainingMeters)}
+                <dd className="mt-1.5 flex items-center gap-2 text-[15px] font-semibold text-ink">
+                  <StitchIcon name="car" size={18} className="text-forest-green" />
+                  <span>{activeData.plateDisplay}</span>
                 </dd>
               </div>
-            )}
 
-            {phase === "arrived" && activeData.arrivedAt && (
-              <div>
-                <dt className="text-[12px] font-semibold uppercase tracking-wider text-muted-green">
-                  Arrived at
-                </dt>
-                <dd className="mt-1.5 font-display text-[20px] font-extrabold tabular-nums text-forest-green">
-                  {formatClock(activeData.arrivedAt)}
-                </dd>
-              </div>
-            )}
+              {onTheWay && activeData.distanceRemainingMeters !== null && (
+                <div>
+                  <dt className="text-[12px] font-semibold uppercase tracking-wider text-muted-green">
+                    Distance away
+                  </dt>
+                  <dd className="mt-1.5 font-display text-[20px] font-extrabold tabular-nums text-forest-green">
+                    {formatDistance(activeData.distanceRemainingMeters)}
+                  </dd>
+                </div>
+              )}
 
+              {phase === "arrived" && activeData.arrivedAt && (
+                <div>
+                  <dt className="text-[12px] font-semibold uppercase tracking-wider text-muted-green">
+                    Arrived at
+                  </dt>
+                  <dd className="mt-1.5 font-display text-[20px] font-extrabold tabular-nums text-forest-green">
+                    {formatClock(activeData.arrivedAt)}
+                  </dd>
+                </div>
+              )}
+            </dl>
             <div className="flex items-end sm:justify-end">
               {phase !== "done" && phase !== "cancelled" && !isDemoToken && (
-                <button
-                  type="button"
-                  onClick={() => refetch()}
-                  disabled={isFetching}
-                  className="btn btn-s"
-                >
-                  <StitchIcon name="sync" size={16} />
+                <button type="button" onClick={() => refetch()} disabled={isFetching} className="btn btn-s">
+                  <StitchIcon name="sync" size={16} className={isFetching ? "tm-spin-icon" : ""} />
                   <span>{isFetching ? "Refreshing…" : "Refresh status"}</span>
                 </button>
               )}
               {isDemoToken && (
-                <Link href="/p/daves-plumbing-co" className="btn btn-s">
+                <Link href="/p/daves-plumbing-co?preview=sample" className="btn btn-s">
                   View tradie profile
                 </Link>
               )}
             </div>
-          </dl>
+          </div>
 
           {onTheWay && !tradie && (
             <p className="mt-4 rounded-xl bg-warm-sand p-3.5 text-[14px] text-ink">
@@ -559,7 +551,8 @@ function TrackingView({ token, isDemoToken }: { token: string | null; isDemoToke
               </div>
             </div>
             <figcaption className="border-t border-border bg-surface-elevated px-5 py-3 text-[13px] text-muted-green">
-              Sample live route preview. When a tradie taps &ldquo;On my way&rdquo; in the app, live GPS updates every 10 seconds on Mapbox.
+              Sample live route preview. When a tradie taps &ldquo;On my way&rdquo; in the app, live GPS
+              updates every 10 seconds on Mapbox.
             </figcaption>
           </figure>
         )
