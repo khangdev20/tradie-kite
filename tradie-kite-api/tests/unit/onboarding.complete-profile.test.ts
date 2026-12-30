@@ -57,9 +57,6 @@ describe('OnboardingService.completeProfile', () => {
         }),
       },
     }))
-    vi.doMock('../../src/domain/legal', () => ({
-      validateLegalConsent: vi.fn().mockReturnValue(null),
-    }))
 
     const { OnboardingService } = await import('../../src/services/onboarding.service')
     const result = await OnboardingService.completeProfile({
@@ -73,14 +70,17 @@ describe('OnboardingService.completeProfile', () => {
       abn: '51824753556',
       has_public_liability: true,
       legal_consent: {
-        terms_version: '2026-11-29',
-        privacy_version: '2026-11-29',
-        disclaimer_version: '2026-11-29',
-        accepted_at: '2026-12-01T05:00:00.000Z',
+        terms_version: '2026-12-31',
+        privacy_version: '2026-12-31',
+        disclaimer_version: '2026-12-31',
       },
     })
 
-    expect(updateSet).toHaveBeenCalled()
+    expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({
+      termsVersion: '2026-12-31',
+      privacyVersion: '2026-12-31',
+      disclaimerVersion: '2026-12-31',
+    }))
     expect(result).toMatchObject({
       tradie_id: 'tradie-dave',
       onboarding_status: 'PROFILE_SUBMITTED',
@@ -91,11 +91,14 @@ describe('OnboardingService.completeProfile', () => {
     expect(insertValues).toHaveBeenCalledTimes(2)
   })
 
-  it('is idempotent once the profile is already past phone verification', async () => {
+  it('preserves previously accepted versions when an existing profile retries onboarding', async () => {
     const existing = {
       id: 'tradie-dave',
       authUserId: 'auth-dave',
       onboardingStatus: 'PROFILE_SUBMITTED',
+      termsVersion: '2026-11-29',
+      privacyVersion: '2026-11-29',
+      disclaimerVersion: '2026-11-29',
       abnEntityName: 'DAVE PLUMBING PTY LTD',
       abnVerificationStatus: 'VERIFIED',
     }
@@ -121,10 +124,6 @@ describe('OnboardingService.completeProfile', () => {
         lookup: vi.fn(),
       },
     }))
-    vi.doMock('../../src/domain/legal', () => ({
-      validateLegalConsent: vi.fn(),
-    }))
-
     const { OnboardingService } = await import('../../src/services/onboarding.service')
     const result = await OnboardingService.completeProfile({
       authUserId: 'auth-dave',
@@ -145,6 +144,7 @@ describe('OnboardingService.completeProfile', () => {
     })
 
     expect(update).not.toHaveBeenCalled()
+    expect(dbMock.insert).not.toHaveBeenCalled()
     expect(result).toMatchObject({
       tradie_id: 'tradie-dave',
       onboarding_status: 'PROFILE_SUBMITTED',

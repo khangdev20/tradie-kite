@@ -1,9 +1,9 @@
-# TradieMate — Privacy Policy
+# TradieKite — Privacy Policy
 
-**Version:** 2026-11-29
-**Effective date:** 29 November 2026
+**Version:** 2026-12-31
+**Effective date:** 31 December 2026
 
-> **Draft — pending Australian legal review.** This document is a working draft written to match how TradieMate actually works. It is not final legal advice and must be reviewed by an Australian lawyer before launch. Some data-location details are marked "to be confirmed" and must be verified before this policy is published.
+> **Draft — pending Australian legal review.** This document is a working draft written to match how the TradieKite service works. It is not final legal advice and must be reviewed by an Australian lawyer before launch. Some data-location details are marked "to be confirmed" and must be verified before this policy is published.
 
 ---
 
@@ -11,11 +11,11 @@
 
 This Privacy Policy explains how TradieMate ("we", "us", "our") collects, uses, stores and discloses personal information. We handle personal information in line with the **Privacy Act 1988 (Cth)** and the **Australian Privacy Principles (APPs)**.
 
-It covers the TradieMate mobile app, API, and the web pages we provide for tradies and their customers.
+It covers the TradieKite mobile app, API, and the web pages we provide for tradies and their customers.
 
 ## 2. Whose information we handle
 
-- **Tradies** — the people who sign up and use TradieMate to run their business.
+- **Tradies** — the people who sign up and use TradieKite to run their business.
 - **Customers** — people a tradie does work for, whose details the tradie adds, and who may open a tracking page, customer home page, or pay page by link.
 
 Tradies are responsible for having the right to add their customers' details and for giving customers any notice those customers need.
@@ -26,7 +26,7 @@ Tradies are responsible for having the right to add their customers' details and
 - Account and business details: name, mobile number, email, ABN, business name, logo, address.
 - Verification documents you upload: trade licence, public liability insurance, White Card, optional police check (photos or PDFs and their expiry dates).
 - Job data: jobs, notes, photos, parts, quotes, invoices, signatures, expenses and receipts.
-- Payment-related data: payout setup status and payment records. **Card numbers and bank account numbers are handled by Stripe, not stored by us.**
+- Payment-related data includes payout setup status and payment records. Stripe handles the card and bank account numbers used for payments. Files you upload can also contain financial details visible in the image.
 - Location data: your live location **only while live tracking is on** for a job.
 - Device and technical data: sign-in sessions, push-notification tokens, app and sync logs.
 
@@ -37,7 +37,11 @@ Tradies are responsible for having the right to add their customers' details and
 
 ## 4. How we collect it
 
-We collect most information directly from you when you use the app. Some comes from third parties we use to run the Service, for example Stripe (payment and payout status) and Xero (if you connect it). Document scanning uses AWS Textract to read text from a docket or receipt photo you upload.
+We collect most information directly from you when you use the app. Some comes from third parties we use to run the Service, for example Stripe (payment and payout status) and Xero (if you connect it).
+
+**Receipts and documents.** You can enter an expense by hand and attach a receipt. When you upload a document for verification, a person reviews it. We store files you upload in Cloudflare R2. Check the whole image first. Removing photo metadata does not hide visible card details or signatures. Keep unnecessary personal information out of the photo.
+
+**Image scanning.** We test receipt and document scanning with sample images and simulated OpenAI responses. We do not send your receipts or documents to OpenAI for scanning. Uploading a file or accepting our Terms does not give permission to send it for AI scanning.
 
 ## 5. Why we use it (purposes)
 
@@ -60,7 +64,6 @@ Any promotional messages we send follow the **Spam Act 2003 (Cth)**: we record c
 We share personal information only as needed to run the Service, with:
 - **Stripe** — card payments and payouts; Stripe holds card and bank details.
 - **Cloudflare R2** — storage of documents, receipts, job photos and signatures.
-- **AWS Textract** — scanning text from docket/receipt photos you upload.
 - **Twilio** — sending SMS.
 - **Firebase Cloud Messaging** — sending push notifications.
 - **Google Maps** — navigation, live tracking and service-area features.
@@ -71,7 +74,9 @@ We may also disclose information if required by law, to protect our rights or sa
 
 ## 8. Where your data is stored (overseas disclosure)
 
-We use a managed Postgres database for data and Cloudflare R2 for files. We aim to keep data in an **Australian region**, but the final database and file region is **to be confirmed** before launch; Cloudflare R2 location hints are not a guarantee, and AWS Textract has its own region. Some third parties above (for example Stripe, Firebase, Textract) may process or store data **overseas**. Where that happens, we take reasonable steps to require appropriate protection, consistent with APP 8. This section must be finalised with legal advice and the confirmed regions before the policy is published.
+We use a managed Postgres database for data and Cloudflare R2 for files. We aim to keep data in an **Australian region**. The database and file regions are **to be confirmed** before launch. Cloudflare R2 location hints do not guarantee where files are stored.
+
+Some providers, including Stripe and Firebase, may process or store data **overseas**. Where that happens, we take reasonable steps to require appropriate protection, consistent with APP 8. We must confirm the regions and review this section with an Australian lawyer before publication.
 
 ## 9. Location data
 
@@ -80,6 +85,8 @@ Your live location is collected **only while tracking is on** for a job, is shar
 ## 10. How long we keep it
 
 We keep personal information while your account is active and for as long as we need it for the purposes above or to meet legal and tax record-keeping obligations (for example, invoice and payment records).
+
+This includes receipt attachments and documents you upload for review. Finishing a review does not automatically delete the file.
 
 When you delete a **customer** who is referenced by an invoice, we **anonymise** that customer's details rather than delete them, so the invoice record stays complete.
 
@@ -91,7 +98,7 @@ You can delete your account in the app (Settings). When you do, we delete or ano
 
 ## 12. Security
 
-We take reasonable steps to protect personal information: access is scoped so every record belongs to one tradie account and the API filters every query by the signed-in tradie; sessions are checked on every request; sign-in codes are rate limited and expire; payment card and bank details are held by Stripe, not us. No system is perfectly secure, so we cannot guarantee absolute security.
+We take reasonable steps to protect personal information. We check sessions, restrict access to account records and limit how often sign-in codes can be requested. These codes expire. No system is perfectly secure, so we cannot guarantee absolute security.
 
 ## 13. Your privacy rights
 

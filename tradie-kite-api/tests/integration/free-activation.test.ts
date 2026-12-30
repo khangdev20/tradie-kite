@@ -76,7 +76,7 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
   })
 
   let applicant = 0
-  async function submitProfile(manual = false) {
+  async function submitProfile({ manual = false, checkOldConsent = false } = {}) {
     // Each simulated applicant has its own loopback address for per-IP limits.
     const remoteAddress = `127.0.0.${++applicant}`
     const email = randomUUID() + '@example.test'
@@ -89,9 +89,9 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
     expect(register.statusCode).toBe(201)
     const { tradie_id: tradieId, access_token: token } = register.json().data
     const headers = { authorization: 'Bearer ' + token }
-    const profile = () => app.inject({ method: 'POST', url: '/onboarding/profile', headers, remoteAddress, payload: {
+    const profile = (privacyVersion = '2026-12-31') => app.inject({ method: 'POST', url: '/onboarding/profile', headers, remoteAddress, payload: {
       ...name, email, phone, abn, business_name: 'Test business', has_public_liability: true,
-      legal_consent: { terms_version: '2026-11-29', privacy_version: '2026-11-29', disclaimer_version: '2026-11-29' },
+      legal_consent: { terms_version: '2026-12-31', privacy_version: privacyVersion, disclaimer_version: '2026-12-31' },
     } })
     const unverified = await profile()
     expect(unverified.statusCode, unverified.body).toBe(403)
@@ -102,6 +102,13 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
     expect(verified.statusCode).toBe(200)
     expect(verified.json().data.tradie_id).toBe(tradieId)
     headers.authorization = 'Bearer ' + verified.json().data.access_token
+    if (checkOldConsent) {
+      const stale = await profile('2026-11-29')
+      expect(stale.statusCode).toBe(400)
+      expect(stale.json()).toMatchObject({ code: 'PRIVACY_VERSION_MISMATCH', error: expect.stringContaining('Update the app') })
+      expect(await owner`select privacy_accepted_at from tradies where id = ${tradieId}`)
+        .toEqual([{ privacy_accepted_at: null }])
+    }
     if (manual) vi.mocked(lookup.lookup).mockResolvedValueOnce(null)
     const submitted = await profile()
     expect(submitted.statusCode, submitted.body).toBe(200)
@@ -121,7 +128,7 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
   }
 
   it('shows the rejection to the applicant until a replacement is completed, then activates only once', async () => {
-    const { headers, status, tradieId, upload } = await submitProfile()
+    const { headers, status, tradieId, upload } = await submitProfile({ checkOldConsent: true })
     const licence = await upload('TRADE_LICENCE')
     const insurance = await upload('PUBLIC_LIABILITY_INSURANCE')
     const approve = (documentId: string) => review({ tradieId, reference: 'QA-APPROVE',
@@ -305,7 +312,7 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
   })
 
   it('requires manual ABN verification and repairs an eligible older account on next sign-in', async () => {
-    const { status, tradieId, abn, credentials, upload } = await submitProfile(true)
+    const { status, tradieId, abn, credentials, upload } = await submitProfile({ manual: true })
     const licence = await upload('TRADE_LICENCE')
     await upload('PUBLIC_LIABILITY_INSURANCE')
     expect((await status()).blockers).toContain('ABN_MANUAL_REVIEW')

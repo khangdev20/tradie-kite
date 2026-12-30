@@ -168,7 +168,10 @@ export class OnboardingService {
     // 4. Validate legal consent
     const legalError = validateLegalConsent(legal_consent)
     if (legalError) {
-      throw Object.assign(new Error(legalError), { code: legalError, status: 400 })
+      const message = legalError.endsWith('_VERSION_MISMATCH')
+        ? 'Update the app or reload the page to review the latest Terms and Privacy Policy.'
+        : legalError
+      throw Object.assign(new Error(message), { code: legalError, status: 400 })
     }
 
     // 5. ABN lookup with Redis cache

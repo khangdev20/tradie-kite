@@ -1,8 +1,8 @@
 /** Must match tradie-kite-web/legal/constants.ts LEGAL_VERSIONS */
 export const CURRENT_LEGAL_VERSIONS = {
-  terms: '2026-11-29',
-  privacy: '2026-11-29',
-  disclaimer: '2026-11-29',
+  terms: '2026-12-31',
+  privacy: '2026-12-31',
+  disclaimer: '2026-12-31',
 } as const
 
 export type LegalConsentInput = {
