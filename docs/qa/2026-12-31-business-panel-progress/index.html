@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Business Panel · Tiến độ ngày 31/12/2026 · TRAD-207</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f8f8f4; color: #18332b; font: 17px/1.55 system-ui, sans-serif }
+    main { width: min(1060px, 92%); margin: 0 auto; padding: 3rem 0 }
+    h1, h2 { line-height: 1.2; letter-spacing: -.025em; text-wrap: balance }
+    h1 { font-size: clamp(2rem, 5vw, 3.4rem); margin: .65rem 0 1rem }
+    h2 { font-size: 1.5rem; margin: 2.5rem 0 .75rem }
+    p, li { max-width: 84ch; margin: .6rem 0 }
+    code { font: .93em ui-monospace, monospace; overflow-wrap: anywhere }
+    .meta, figcaption, footer { font-size: .94rem; color: #445c53 }
+    .meta { font-weight: 650 }
+    a { color: #085b46; text-underline-offset: .2em }
+    nav { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-top: 1.1rem }
+    nav a { display: inline-block; padding: .65rem 0 }
+    .score { background: #143f35; color: white; margin: 1.25rem 0; padding: 1.5rem 2rem; display: flex; gap: .75rem 2rem; flex-wrap: wrap; align-items: center }
+    .score strong { font-size: 3.3rem; line-height: 1.2; letter-spacing: -.04em }
+    .score p { margin: 0; flex: 1 1 21rem }
+    table { width: 100%; border-collapse: collapse; background: white; text-align: left }
+    th, td { vertical-align: top; padding: .75rem 1rem; border-bottom: 1px solid #cfdbd2 }
+    thead { background: #e4eee8 }
+    .count { white-space: nowrap; font-weight: 650; font-variant-numeric: tabular-nums }
+    figure { margin: 1.3rem 0 2rem; break-inside: avoid }
+    img { width: 100%; display: block; border: 1px solid #ccdad0; height: auto }
+    figcaption { margin-top: .65rem }
+    .phone { display: flex; gap: 1.4rem; align-items: center; flex-wrap: wrap }
+    .phone img { max-width: 265px }
+    .phone figcaption { flex: 1 1 16rem; max-width: 48ch }
+    footer { border-top: 1px solid #b9c9c0; margin-top: 2rem; padding-top: .75rem }
+    @media(max-width: 620px) {
+      main { padding: 1.25rem 0 }
+      body { font-size: 16px }
+      th, td { padding: .5rem .35rem; font-size: 14px; overflow-wrap: anywhere }
+      .score { padding: 1rem }
+    }
+    @media print { nav { display: none } body { background: white } .score { background: white; color: black; border: 1px solid } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="meta">TRAD-207 · 31/12/2026 · Bản kiểm tra <code>5294d9a</code></div>
+    <h1>Tiến độ Business Panel</h1>
+    <p><strong>Đã triển khai cả 3 đợt nghiệp vụ của ADR-0156.</strong> Cả 8 màn hình phục vụ công việc hằng ngày đều gọi API. TRAD-179 đang chờ nghiệm thu. Chưa xác nhận hệ thống sẵn sàng phát hành.</p>
+    <div class="score"><strong>67%</strong><p><b>12/18 mục trong bản đặc tả đầy đủ có kết nối API nghiệp vụ.</b> Sáu mục còn lại hiện dữ liệu mẫu. Tỷ lệ này đo số mục có kết nối. Mức độ hoàn thiện bên trong mỗi mục vẫn khác nhau.</p></div>
+    <nav aria-label="Mục lục"><a href="#coverage">Cách tính</a><a href="#scope">Ba đợt đã duyệt</a><a href="#checks">Kiểm thử</a><a href="#screens">Ảnh chụp</a><a href="#remaining">Còn lại</a></nav>
+  </header>
+  <section id="coverage">
+    <h2>Đối chiếu 18 mục trên 8 nhóm</h2>
+    <p>Dùng bảng mục điều hướng ở phần 1 của <code>docs/specs/2026-12-02-business-panel-modules.md</code> (bản nháp). Mỗi mục tính một lần, gồm bốn mục quản lý website bên trong Panel. Insights tính một mục dù có bốn thẻ. Sites và Digest không có dòng riêng trong bảng. Không tính ứng dụng di động hay phần website công khai.</p>
+    <table>
+      <thead><tr><th scope="col">Nhóm</th><th scope="col">Có API</th><th scope="col">Kết quả đối chiếu</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Home</th><td class="count">1/1</td><td>Overview tải công việc và số liệu theo quyền.</td></tr>
+        <tr><th scope="row">Inbox</th><td class="count">2/3</td><td>Enquiries và Reviews có API. Customer texts (SMS) còn dùng mẫu.</td></tr>
+        <tr><th scope="row">Work</th><td class="count">3/3</td><td>Quotes, Schedule và Customers có API đọc và ghi.</td></tr>
+        <tr><th scope="row">Money</th><td class="count">2/2</td><td>Payments và Reports dành cho chủ doanh nghiệp.</td></tr>
+        <tr><th scope="row">Website</th><td class="count">4/4</td><td>Edit site, Domain, Templates và Traffic gọi API. Bố cục kéo thả nhiều trang mới ở mức xem thử. Luồng mua mẫu Harbour vẫn mô phỏng.</td></tr>
+        <tr><th scope="row">Team</th><td class="count">0/1</td><td>Team dùng danh sách mẫu.</td></tr>
+        <tr><th scope="row">Account</th><td class="count">0/3</td><td>Settings, Integrations và Plan and billing trong Panel dùng mẫu.</td></tr>
+        <tr><th scope="row">Insights</th><td class="count">0/1</td><td>Trang phân tích có nhãn “Sample data”.</td></tr>
+      </tbody>
+    </table>
+    <p>Đã mở từng mục bằng Chrome trên bản build cục bộ với phiên chủ doanh nghiệp giả lập. Ghi nhận yêu cầu <code>/v1</code> khi tải, loại <code>/v1/me</code> dùng chung, đối chiếu với mã giao diện và các tuyến máy chủ. Trong phép đếm này, trình duyệt nhận dữ liệu thử hoặc phản hồi 503 chủ động mô phỏng. Ghi nhận yêu cầu không đảm bảo mọi thao tác trong màn hình thành công. Phần máy chủ được kiểm thử riêng.</p>
+  </section>
+  <section id="scope">
+    <h2>Ba đợt đã duyệt trong ADR-0156</h2>
+    <ol>
+      <li><code>5e573b2</code> · Mở Tổng quan, xử lý yêu cầu, quản lý khách hàng, tạo việc, xếp lịch và phân công.</li>
+      <li><code>64f541e</code> · Tạo và sửa nháp báo giá, tạo liên kết riêng, xác nhận trước khi nhắc khách.</li>
+      <li><code>d8674bb</code> · Lập và phát hành hóa đơn, đối chiếu số dư sau thanh toán một phần và xem báo cáo đúng kỳ.</li>
+    </ol>
+    <p>Phạm vi này ưu tiên vận hành mà không cần website. Người dùng tự gửi liên kết sau khi sao chép. Xử lý tại hiện trường vẫn thuộc ứng dụng di động. Đã đối chiếu báo cáo <code>af39903</code> với các lần chạy mới bên dưới.</p>
+  </section>
+  <section id="checks">
+    <h2>338/338 kiểm thử đạt</h2>
+    <p>Chạy lại trên bản sao sạch với PostgreSQL 17 và Redis tạm ở máy cục bộ. Gồm 165 ca giao diện Panel, 102 ca máy chủ Panel và 71 ca Core liên quan Panel (23 ca đơn vị, 48 ca tích hợp). Không bỏ qua ca nào trong các bộ đã chọn. TypeScript và Next.js build đạt. ESLint còn hai cảnh báo ở <code>Editor.tsx:138</code> và <code>server/routes/sites.ts:150</code>.</p>
+    <figure>
+      <img src="checks.png" width="1140" height="549" alt="Trích nhật ký Vitest, TypeScript, ESLint, Next.js và số mục gửi yêu cầu API trong Chrome.">
+      <figcaption>Chạy kiểm thử và build với cấu hình cục bộ. Kỳ vọng các lệnh trả mã 0. Nhật ký đã lọc cho thấy cả ba bộ kiểm thử đạt và lint không có lỗi. Lần chạy chính thức đã cấp URL xác thực và cấu hình cơ sở dữ liệu tạm để chạy đủ các ca tích hợp.</figcaption>
+    </figure>
+  </section>
+  <section id="screens">
+    <h2>Kiểm tra trên trình duyệt</h2>
+    <p>Các ảnh dưới đây chụp bản build Next.js trong Chrome. Phiên, tên doanh nghiệp và dữ liệu trả về đều giả lập. Không gửi tin hoặc thu tiền thật.</p>
+    <figure>
+      <img src="overview.png" width="1330" height="850" alt="Overview hiển thị sáu mục Work, hai mục Money, nút New job và lịch trong ngày của tài khoản thử.">
+      <figcaption>Chủ doanh nghiệp mở Overview ở 1330 × 850 khi chưa bật website. Kỳ vọng làm việc ngay. Đã thấy nút New job, lịch, số dư và đủ tám liên kết nghiệp vụ trong cây truy cập.</figcaption>
+    </figure>
+    <figure class="phone">
+      <img src="manager.png" width="390" height="690" alt="Thông báo từ chối truy cập Payments và liên kết quay lại Overview ở chiều rộng 390 px.">
+      <figcaption>Quản lý mở trực tiếp Payments ở 390 × 690. Kỳ vọng chặn dữ liệu tài chính. Panel giải thích chỉ chủ doanh nghiệp có quyền xem và hiện đường quay lại Overview.</figcaption>
+    </figure>
+    <figure>
+      <img src="sample.png" width="1270" height="850" alt="Trang Insights với nhãn Sample data cạnh tiêu đề và biểu đồ minh họa.">
+      <figcaption>Mở trực tiếp Insights ở 1270 × 850 để phân biệt số liệu mẫu. Đúng như mã nguồn, nhãn “Sample data” xuất hiện và trang không gửi yêu cầu lấy dữ liệu nghiệp vụ.</figcaption>
+    </figure>
+  </section>
+  <section id="remaining">
+    <h2>Việc còn lại trước khi phát hành</h2>
+    <p>Kiểm tra đăng nhập xuyên suốt với nhà cung cấp thật, VoiceOver, mức thu phóng thật 200% và thiết bị cảm ứng. Cần xác minh Core và Panel tương thích trên môi trường thử nghiệm trước khi chuyển lưu lượng. Đề xuất triển khai dev trong ADR-0160 còn chờ duyệt ở bản mã được kiểm tra.</p>
+    <p>ADR-0156 hoãn sáu mục dùng mẫu, Digest, xuất CSV và phát triển thêm website. Chỉ đánh giá hiện trạng, không chỉnh mã sản phẩm hay triển khai dịch vụ.</p>
+  </section>
+  <footer>Đối chiếu với TRAD-179, ADR-0156, ADR-0160 và <code>docs/qa/2026-12-30-business-panel-operations.md</code>. Phạm vi mã được kiểm tra là <code>tradie-kite-business/panel</code> và các kiểm thử Core liên quan.</footer>
+</main>
+</body>
+</html>
