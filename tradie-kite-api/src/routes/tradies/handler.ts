@@ -5,7 +5,7 @@ import { db } from '../../config/db'
 import { jobs, invoices, tradies } from '../../db/schema'
 import { customers } from '../../db/schema/customers'
 import { eq, and, or, inArray, count, gte, lt, sql } from 'drizzle-orm'
-import { startOfDay, endOfDay } from 'date-fns'
+import { addDays, startOfDay } from 'date-fns'
 import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 import { validateLegalConsent } from '../../domain/legal'
 import { ABNService } from '../../services/abn.service'
@@ -15,9 +15,9 @@ import { AppError } from '../../utils/errors'
 const AEST = 'Australia/Sydney'
 
 export async function getDashboardStats(orgId: string, now: Date = new Date()) {
-  const aestNow = toZonedTime(now, AEST)
-  const todayStart = fromZonedTime(startOfDay(aestNow), AEST)
-  const todayEnd = fromZonedTime(endOfDay(aestNow), AEST)
+  const localStart = startOfDay(toZonedTime(now, AEST))
+  const todayStart = fromZonedTime(localStart, AEST)
+  const nextStart = fromZonedTime(addDays(localStart, 1), AEST)
 
   const jobStats = db.select({
     total: count().as('jobs_today'),
@@ -26,13 +26,13 @@ export async function getDashboardStats(orgId: string, now: Date = new Date()) {
     eq(jobs.orgId, orgId),
     inArray(jobs.status, ['UPCOMING', 'COMMUTING', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED']),
     gte(jobs.scheduledAt, todayStart),
-    lt(jobs.scheduledAt, todayEnd),
+    lt(jobs.scheduledAt, nextStart),
   )).as('job_stats')
 
   const invoiceStats = db.select({
     pendingCount: sql<number>`count(*) filter (where status in ('DRAFT', 'SENT', 'OVERDUE'))`.as('pending_count'),
     outstanding: sql<number>`coalesce(sum(greatest(total_cents - paid_cents, 0)) filter (where status in ('SENT', 'OVERDUE')), 0)`.as('outstanding'),
-    todayRevenue: sql<number>`coalesce(sum(total_cents) filter (where status = 'PAID' and paid_at >= ${todayStart.toISOString()} and paid_at < ${todayEnd.toISOString()}), 0)`.as('today_revenue'),
+    todayRevenue: sql<number>`coalesce(sum(total_cents) filter (where status = 'PAID' and paid_at >= ${todayStart.toISOString()} and paid_at < ${nextStart.toISOString()}), 0)`.as('today_revenue'),
   }).from(invoices).where(eq(invoices.orgId, orgId)).as('invoice_stats')
 
   const nextJobId = db.select({ id: jobs.id }).from(jobs).where(and(

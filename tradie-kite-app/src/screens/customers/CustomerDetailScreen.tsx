@@ -307,6 +307,8 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
   const fullAddress = customer ? formatAddress(customer) : ''
   const mapsUrl = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(fullAddress)
   const customerInvoices = customer?.invoices ?? []
+  // Core returns the latest 50 rows and calculates balances across the full history.
+  const atInvoiceLimit = customerInvoices.length === 50
   const outstandingCents = customer?.outstandingCents
   const stats = customer ? [
     { label: 'Jobs', value: String(customer.jobs.length) },
@@ -524,10 +526,17 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
             {/* Invoices History */}
             {customerInvoices.length > 0 ? (
               <View style={styles.section}>
-                <SectionLabel
-                  label="Invoices"
-                  meta={`${customerInvoices.length} ${customerInvoices.length === 1 ? 'invoice' : 'invoices'}`}
-                />
+                {atInvoiceLimit ? (
+                  <>
+                    <SectionLabel label="Latest 50 invoices" />
+                    <AppText variant="label">Totals include all invoices</AppText>
+                  </>
+                ) : (
+                  <SectionLabel
+                    label="Invoices"
+                    meta={`${customerInvoices.length} ${customerInvoices.length === 1 ? 'invoice' : 'invoices'}`}
+                  />
+                )}
                 <View>
                   {customerInvoices.map((inv) => {
                     const status = invoiceStatusDisplay(inv)

@@ -77,6 +77,79 @@ afterEach(async () => {
 })
 
 describe('ADR-0065: EarningsScreen upgrade', () => {
+  it('F12 refreshes an open earnings week at Sydney midnight without reloading invoice history', async () => {
+    const midnight = Date.parse('2026-10-04T13:00:00Z')
+    jest.useFakeTimers({ now: midnight - 100 })
+    try {
+      mockApi.get.mockImplementation((url: string) => {
+        if (url.startsWith('/earnings/stats')) return body({ totalEarned: Date.now() < midnight ? 11000 : 22000 })
+        return body({ invoices: [], payouts: [] })
+      })
+      let r!: Renderer
+      await act(async () => {
+        r = ReactTestRenderer.create(<ThemeProvider scheme="light"><EarningsScreen navigation={navigation} /></ThemeProvider>)
+      })
+      live.push(r)
+      await act(async () => { r.root.findByType(SegmentedControl).props.onChange('week') })
+      expect(hasText(r, '$110.00')).toBe(true)
+      await act(async () => { jest.advanceTimersByTime(200) })
+      expect(hasText(r, '$220.00')).toBe(true)
+      expect(hasText(r, '$110.00')).toBe(false)
+      expect(mockApi.get.mock.calls.filter(([url]) => url.startsWith('/invoices'))).toHaveLength(1)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('F13 ranks all pages by payment or issue time before choosing three recent invoices', async () => {
+    const base = { totalCents: 11000, createdAt: '2026-12-25T01:00:00Z', timeZone: 'Australia/Sydney' }
+    const newer = Array.from({ length: 100 }, (_, i) => ({
+      ...base, id: String(i), invoiceNumber: 'NEW-' + i, status: i < 50 ? 'DRAFT' : 'VOID',
+    }))
+    const old = { ...base, createdAt: '2026-10-01T00:00:00Z' }
+    const paid = { ...old, id: 'p', invoiceNumber: 'INV-P', status: 'PAID', paidAt: '2026-12-29T02:00:00Z' }
+    mockApi.get.mockImplementation((url: string) => {
+      if (url.startsWith('/earnings/stats')) return body({ totalEarned: 11000, chartData: monthDays(31, { 29: 11000 }) })
+      if (url === '/invoices?limit=100') return body({ invoices: newer, meta: { nextCursor: 'next' } })
+      if (url === '/invoices?limit=100&cursor=next') return body({ invoices: [
+        { ...old, id: 'a', invoiceNumber: 'INV-A', status: 'SENT' },
+        { ...old, id: 'b', invoiceNumber: 'INV-B', status: 'OVERDUE', sentAt: '2026-12-10T00:00:00Z' },
+        { ...old, id: 'c', invoiceNumber: 'INV-C', status: 'SENT', sentAt: '2026-12-28T00:00:00Z' },
+        paid,
+      ] })
+      return body({ payouts: [] })
+    })
+    const r = await render(<EarningsScreen navigation={navigation} />)
+    expect(texts(r).filter(text => /^(INV-|NEW-)/.test(text))).toEqual(['INV-P', 'INV-C', 'INV-B'])
+    await press(r, 'INV-P, $110.00, Paid Tue 29 Dec')
+    expect(navigation.navigate).toHaveBeenCalledWith('Invoices', expect.objectContaining({
+      screen: 'InvoiceDetail', params: { invoice: paid },
+    }))
+  })
+
+  it('F13 refreshes Recent after a payment and ignores a late result from before leaving', async () => {
+    let resolve!: (result: unknown) => void
+    const first = new Promise(done => { resolve = done })
+    const events: Record<string, () => void> = {}
+    const nav = { ...navigation, addListener: (event: string, fn: () => void) => { events[event] = fn } }
+    let reads = 0
+    mockApi.get.mockImplementation((url: string) => {
+      if (url.startsWith('/earnings/stats')) return body({ totalEarned: reads ? 11000 : 0 })
+      if (url.startsWith('/invoices')) return ++reads === 1 ? first : body({ invoices: [{
+        id: 'p', invoiceNumber: 'INV-PAID', totalCents: 11000, status: 'PAID',
+        createdAt: '2026-09-01T00:00:00Z', paidAt: '2026-12-29T00:00:00Z',
+      }] })
+      return body({ payouts: [] })
+    })
+    const r = await render(<EarningsScreen navigation={nav} />)
+    await act(async () => { events.focus() })
+    expect(reads).toBe(1)
+    await act(async () => { events.blur(); events.focus() })
+    await act(async () => { resolve({ success: true, data: { invoices: [] } }) })
+    expect(hasText(r, 'INV-PAID')).toBe(true)
+    expect(reads).toBe(2)
+  })
+
   it('shows Ex-GST / GST breakdown, supports tap-to-inspect chart bars, and opens Recent invoice detail + shortcuts', async () => {
     mockApi.get.mockImplementation((url: string) => {
       if (url.startsWith('/earnings/stats')) {

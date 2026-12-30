@@ -6,7 +6,7 @@ import api from './apiService'
 const PAGE_SIZE = 100
 const INVOICES_URL = `/invoices?limit=${PAGE_SIZE}`
 
-export async function readInvoices(): Promise<Invoice[]> {
+export async function readInvoices({ saveOffline = true } = {}): Promise<Invoice[]> {
   const owner = snapshotOwner()
   const invoices = await allPages<Invoice>(async cursor => {
     const response = (await api.get(
@@ -31,6 +31,6 @@ export async function readInvoices(): Promise<Invoice[]> {
     }
     return { rows, next: response.data.meta?.nextCursor }
   })
-  saveSnapshot(owner, 'invoices', invoices)
+  if (saveOffline) saveSnapshot(owner, 'invoices', invoices)
   return invoices
 }

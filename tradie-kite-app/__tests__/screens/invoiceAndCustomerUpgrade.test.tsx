@@ -866,6 +866,8 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       expect(hasText(r, 'Tom Reilly')).toBe(true)
       expect(hasText(r, '$440.00')).toBe(true)
       expect(hasText(r, '$220.00')).toBe(true)
+      expect(texts(r)).toContain('2 invoices')
+      expect(hasText(r, 'Totals include all invoices')).toBe(false)
       expect(hasText(r, 'INV-0010')).toBe(true)
       expect(hasText(r, 'Hot water service')).toBe(true)
 
@@ -913,6 +915,23 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       expect(texts(r).filter(text => text === 'Done')).toHaveLength(1)
       await press(r, 'Hot water service, 20 Dec 2026, Done')
       expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j1' })
+    })
+
+    it('F13 labels the latest 50 invoices and keeps totals from the full customer history', async () => {
+      const invoices = Array.from({ length: 50 }, (_, i) => ({
+        id: 'i' + i, invoiceNumber: 'INV-' + (51 - i), status: 'SENT', totalCents: 1100,
+        createdAt: '2026-12-20T00:00:00.000Z',
+      }))
+      mockApi.get.mockResolvedValue({ data: {
+        id: 'c51', name: 'Sample Cafe', phone: '0400000000', jobs: [], invoices, outstandingCents: 56100,
+      } })
+      const route: any = { params: { customerId: 'c51' } }
+      const navigation: any = { navigate: jest.fn(), goBack: jest.fn() }
+      const r = await render(<CustomerDetailScreen navigation={navigation} route={route} />, true)
+      expect(texts(r)).toEqual(expect.arrayContaining([
+        'Latest 50 invoices', 'Totals include all invoices', '$561.00', 'INV-51', 'INV-2',
+      ]))
+      expect(texts(r)).not.toContain('50 invoices')
     })
 
     it('cancels edits without changing the saved customer and keeps a failed draft for retry', async () => {

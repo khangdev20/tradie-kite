@@ -23,7 +23,9 @@ import {
 } from '@tradiemate/ui-native'
 import { MoneyTotal } from '../../components/shared/MoneyTotal'
 import api from '../../services/apiService'
+import { readInvoices } from '../../services/invoiceListRead'
 import { useActiveRole } from '../../hooks/useActiveRole'
+import { useWorkDay } from '../../hooks/useWorkDay'
 import { formatAEST } from '../../utils/dates'
 import { formatAUD } from '../../utils/gst'
 import { invoiceStatusDisplay, type InvoiceSummary } from '../invoices/InvoiceDetailScreen'
@@ -84,10 +86,10 @@ const RECENT_COUNT = 3
 /** Newest paid or still-unpaid issued invoices (drafts and voids are not money in or owed). */
 function recentInvoices(list: InvoiceSummary[]): InvoiceSummary[] {
   const when = (inv: InvoiceSummary) =>
-    new Date(inv.status === 'PAID' && inv.paidAt ? inv.paidAt : inv.createdAt).getTime()
+    Date.parse(inv.status === 'PAID' && inv.paidAt ? inv.paidAt : inv.sentAt ?? inv.createdAt)
   return list
     .filter((inv) => inv.status === 'PAID' || inv.status === 'SENT' || inv.status === 'OVERDUE')
-    .sort((a, b) => when(b) - when(a))
+    .sort((a, b) => when(b) - when(a) || b.id.localeCompare(a.id))
     .slice(0, RECENT_COUNT)
 }
 
@@ -160,6 +162,8 @@ export function EarningsScreen({ navigation }: any) {
   const [payoutsState, setPayoutsState] = useState<'loading' | 'ready' | 'error' | 'forbidden'>('loading')
   const [recent, setRecent] = useState<InvoiceSummary[]>([])
   const statsReqId = useRef(0)
+  const recentReqId = useRef(0)
+  const { report } = useWorkDay()
 
   const fetchStats = useCallback(async (p: Period) => {
     const reqId = ++statsReqId.current
@@ -206,26 +210,40 @@ export function EarningsScreen({ navigation }: any) {
     }
   }, [])
 
-  // Recent (board): GET /invoices, newest first. Hidden when it fails or there is nothing yet.
+  // Pages are ordered by creation. An invoice paid today can be on the last page.
   const fetchRecent = useCallback(async () => {
+    const reqId = ++recentReqId.current
     try {
-      const res = (await api.get('/invoices?limit=25')) as any
-      const list = res?.data?.invoices
-      setRecent(Array.isArray(list) ? recentInvoices(list) : [])
+      const list = await readInvoices({ saveOffline: false })
+      if (reqId === recentReqId.current) setRecent(recentInvoices(list))
     } catch {
-      setRecent([])
+      if (reqId === recentReqId.current) setRecent([])
     }
   }, [])
 
   const activePeriod = useRef(period)
   useEffect(() => {
     activePeriod.current = period
+    setData(null)
     fetchStats(period)
-  }, [period, fetchStats])
+  }, [period, report, fetchStats])
 
   useEffect(() => {
     fetchRecent()
-  }, [fetchRecent])
+    // Refresh on a real return, e.g. after recording payment in the Invoices tab.
+    let away = false
+    const blur = navigation.addListener?.('blur', () => { away = true })
+    const focus = navigation.addListener?.('focus', () => {
+      if (!away) return
+      away = false
+      fetchStats(activePeriod.current)
+      fetchRecent()
+    })
+    return () => {
+      blur?.()
+      focus?.()
+    }
+  }, [fetchRecent, fetchStats, navigation])
 
   useEffect(() => {
     if (ownerAllowed) fetchPayouts()

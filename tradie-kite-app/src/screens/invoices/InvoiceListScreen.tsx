@@ -17,7 +17,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native'
-import { startOfDay, startOfWeek, format } from 'date-fns'
+import { addWeeks, startOfDay, startOfWeek, format } from 'date-fns'
 import { fromZonedTime } from 'date-fns-tz'
 import {
   AppText,
@@ -36,6 +36,7 @@ import {
 import { MoneyPair } from '../../components/shared/MoneyTotal'
 import { ReadStatus } from '../../components/shared/ReadStatus'
 import { useScreenRead } from '../../hooks/useScreenRead'
+import { useWorkDay } from '../../hooks/useWorkDay'
 import { useRefreshAfterSync } from '../../hooks/useRefreshAfterSync'
 import { useActiveRole } from '../../hooks/useActiveRole'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
@@ -282,13 +283,20 @@ export function InvoiceListScreen({ navigation, route }: any) {
     .reduce((sum, inv) => sum + invoiceBalance(inv), 0)
 
   // Earnings use Sydney's Monday. Invoice filters follow the issuing organisation.
-  const now = new Date()
+  const { now: reportNow } = useWorkDay()
   const sydney = 'Australia/Sydney'
-  const weekStart = fromZonedTime(startOfWeek(invoiceDate(now, sydney), { weekStartsOn: 1 }), sydney)
+  const monday = startOfWeek(invoiceDate(reportNow, sydney), { weekStartsOn: 1 })
+  const weekStart = fromZonedTime(monday, sydney).getTime()
+  const nextWeekStart = fromZonedTime(addWeeks(monday, 1), sydney).getTime()
   const paidThisWeek = invoices
-    .filter(inv => inv.status === 'PAID' && inv.paidAt && new Date(inv.paidAt) >= weekStart)
+    .filter(inv => {
+      if (inv.status !== 'PAID' || !inv.paidAt) return false
+      const paidAt = Date.parse(inv.paidAt)
+      return paidAt >= weekStart && paidAt < nextWeekStart
+    })
     .reduce((sum, inv) => sum + inv.totalCents, 0)
 
+  const now = new Date()
   const q = search.trim().toLowerCase()
   const dateFor = (inv: Invoice) =>
     tab === 'paid' ? inv.paidAt : tab === 'unpaid' ? inv.dueAt : inv.createdAt

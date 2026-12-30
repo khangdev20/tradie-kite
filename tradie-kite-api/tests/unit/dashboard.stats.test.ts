@@ -38,7 +38,7 @@ describe('ADR-0067: getDashboardStats completeness (ARRIVED/INVOICED/completed_t
     expect(sql).toContain('from "invoices" where "invoices"."org_id" = ')
     expect(params.filter((x: string) => x === 'org-1')).toHaveLength(5)
     expect(params).toEqual(expect.arrayContaining([
-      '2026-12-20T13:00:00.000Z', '2026-12-21T12:59:59.999Z', 'ARRIVED', 'INVOICED',
+      '2026-12-20T13:00:00.000Z', '2026-12-21T13:00:00.000Z', 'ARRIVED', 'INVOICED',
     ]))
     expect(stats).toMatchObject({
       jobs_today: 3,
@@ -53,6 +53,18 @@ describe('ADR-0067: getDashboardStats completeness (ARRIVED/INVOICED/completed_t
       customerName: 'Sarah Jenkins',
       customerPhone: '0412000111',
     })
+  })
+
+  it.each([
+    ['2026-04-05T03:00:00Z', '2026-04-04T13:00:00.000Z', '2026-04-05T14:00:00.000Z'],
+    ['2026-10-04T03:00:00Z', '2026-10-03T14:00:00.000Z', '2026-10-04T13:00:00.000Z'],
+  ])('F12 uses consecutive Sydney midnights on the DST change at %s', async (instant, start, nextStart) => {
+    query.mockResolvedValueOnce({ rows: [] })
+    await getDashboardStats('org-1', new Date(instant))
+    const [sql, params] = query.mock.calls[0]
+    expect(sql).toMatch(/paid_at >= \$\d+ and paid_at < \$\d+/)
+    expect(params).toEqual(expect.arrayContaining([start, nextStart]))
+    expect(params.filter((value: string) => value === nextStart)).toHaveLength(2)
   })
 
   it('keeps the invoice totals with no jobs or customer records', async () => {

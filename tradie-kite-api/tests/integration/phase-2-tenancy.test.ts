@@ -114,6 +114,46 @@ describe.skipIf(!fixture || !runtimeFixture)('ADR-0041 Core tenancy using a rest
     return response.json().data
   }
 
+  it('F12 assigns the last Sydney microsecond and Monday midnight to different days and weeks', async () => {
+    const a = await account()
+    const { customerId } = await work(a.orgId, a.id, 'Weekend')
+    await owner`insert into invoices (org_id, tradie_id, customer_id, invoice_number, sequence_number,
+        status, subtotal_cents, gst_cents, total_cents, paid_cents, paid_at) values
+      (${a.orgId}, ${a.id}, ${customerId}, 'SUN', 1, 'PAID', 10000, 1000, 11000, 11000, '2026-10-04 12:59:59.999999+00'),
+      (${a.orgId}, ${a.id}, ${customerId}, 'MON', 2, 'PAID', 20000, 2000, 22000, 22000, '2026-10-04 13:00:00+00')`
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      for (const [time, cents, day] of [
+        ['2026-10-04T12:59:59.999Z', 11000, 'Sun'],
+        ['2026-10-04T13:00:00.000Z', 22000, 'Mon'],
+      ] as const) {
+        vi.setSystemTime(new Date(time))
+        expect((await getData(a.auth, '/tradies/dashboard')).estimated_revenue_today_cents).toBe(cents)
+        const week = await getData(a.auth, '/earnings/stats?period=week')
+        expect(week.totalEarned).toBe(cents)
+        expect(week.chartData).toContainEqual({ label: day, amount: cents })
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('F13 keeps the full customer total when a payment falls outside the latest 50 invoices', async () => {
+    const a = await account()
+    const { customerId } = await work(a.orgId, a.id, 'Recent')
+    await owner`insert into invoices (org_id, tradie_id, customer_id, invoice_number, sequence_number,
+      status, subtotal_cents, gst_cents, total_cents, paid_cents, paid_at, created_at)
+      values (${a.orgId}, ${a.id}, ${customerId}, 'PAID-1', 1, 'PAID', 10000, 1000, 11000, 11000, now(), now() - interval '1 month')`
+    await owner`insert into invoices (org_id, tradie_id, customer_id, invoice_number, sequence_number,
+      status, subtotal_cents, gst_cents, total_cents)
+      select ${a.orgId}, ${a.id}, ${customerId}, 'DRAFT-' || n, n, 'DRAFT', 1000, 100, 1100 from generate_series(2, 51) n`
+    const customer = await getData(a.auth, '/customers/' + customerId)
+    expect(customer.invoices).toHaveLength(50)
+    expect(customer.invoices.every((row: { status: string }) => row.status === 'DRAFT')).toBe(true)
+    expect(customer.totalSpentCents).toBe(11000)
+    expect((await getData(a.auth, '/invoices?limit=100')).invoices[50].invoiceNumber).toBe('PAID-1')
+  })
+
   it('F08 keeps all 101 invoices, 26 customers and 26 expenses on ties, including legacy cursors', async () => {
     const a = await account()
     const time = '2026-12-28T00:00:00.123456Z'

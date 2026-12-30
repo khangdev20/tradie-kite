@@ -308,6 +308,29 @@ describe('Invoices list', () => {
     expect(hasText(r, '3 days overdue')).toBe(true)
   })
 
+  it.each([
+    ['2026-03-29T13:00:00Z', '2026-04-05T14:00:00Z'], // Sydney's 169-hour week
+    ['2026-09-27T14:00:00Z', '2026-10-04T13:00:00Z'], // Sydney's 167-hour week
+  ])('F12 counts each payment once as the Sydney week starting %s rolls over', async (start, nextStart) => {
+    const monday = Date.parse(start)
+    const nextMonday = Date.parse(nextStart)
+    jest.useFakeTimers({ now: nextMonday - 100 })
+    try {
+      const paid = (at: number, totalCents: number) => invoice({
+        id: String(at), status: 'PAID', paidAt: new Date(at).toISOString(), totalCents, timeZone: 'Australia/Perth',
+      })
+      serve({ '/invoices': { invoices: [
+        paid(monday - 1, 50000), paid(monday, 10000), paid(nextMonday - 1, 1000), paid(nextMonday, 22000),
+      ] } })
+      const r = await render(<InvoiceListScreen navigation={navigation} />)
+      expect(r.root.findByProps({ accessibilityLabel: 'Paid this week, $110.00' })).toBeDefined()
+      await act(async () => { jest.advanceTimersByTime(200) })
+      expect(r.root.findByProps({ accessibilityLabel: 'Paid this week, $220.00' })).toBeDefined()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('uses the remaining balance for totals and the Collect button at 200% text', async () => {
     jest.mocked(useWindowDimensions).mockReturnValue({ width: 320, height: 844, scale: 3, fontScale: 2 })
     const item = invoice({ customerName: 'Mia Carter', status: 'OVERDUE', totalCents: 11000, paidCents: 3000 })
