@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TradieKite · Phạm vi thử nghiệm AI · TRAD-200</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #fafaf6; color: #182e27; font: 17px/1.57 system-ui, sans-serif; overflow-wrap: anywhere }
+    main { margin: auto; width: min(940px, 90%); padding: 36px 0 56px }
+    header { border-top: 6px solid #124d3c; padding-top: 18px }
+    .meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; font-size: .84rem; font-weight: 650; color: #375c51 }
+    h1, h2, h3 { text-wrap: balance; color: #0e422f; line-height: 1.22 }
+    h1 { font: bold clamp(2.2rem, 5.5vw, 3.55rem)/1.13 Georgia, serif; margin: 28px 0 16px; letter-spacing: -.025em }
+    h2 { font-size: clamp(1.5rem, 3.5vw, 1.95rem); margin: 0 0 16px }
+    h3 { margin: 24px 0 6px; font-size: 1.16rem }
+    p { margin: 8px 0 14px; max-width: 81ch }
+    .lead { font-size: 1.2rem; line-height: 1.55; max-width: 72ch }
+    nav { display: flex; gap: 2px 24px; flex-wrap: wrap; margin: 15px 0 }
+    nav a { padding: 10px 0; font-weight: 600 }
+    a { color: #075342; text-underline-offset: .18em; text-decoration-thickness: 1px }
+    a:hover { text-decoration-thickness: 2px }
+    a:focus-visible { outline: 3px solid #94440d; outline-offset: 3px }
+    section, footer { border-top: 1px solid #afc2b8; padding: 28px 0 22px }
+    table { width: 100%; border-collapse: collapse; font-size: .98rem; font-variant-numeric: tabular-nums; margin: 18px 0 16px }
+    td, th { padding: 13px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid #cfd8d1 }
+    thead { background: #164737; color: white }
+    th[scope=row] { width: 24%; font-weight: 650 }
+    tbody tr:nth-child(even) { background: #eef3ee }
+    .status { color: #1d533f; display: block; margin-top: 4px; font-weight: 600; font-size: .91rem }
+    .wait { color: #883407 }
+    .decision { background: #faf0d7; border-left: 4px solid #bd751b; padding: 14px 18px; max-width: none }
+    .small, footer, figcaption { font-size: .92rem; color: #3a5149 }
+    code { font: .91em ui-monospace, Menlo, monospace }
+    li { margin: 0 0 12px; padding-left: 6px }
+    ol { padding-left: 1.4em }
+    li::marker { font-weight: bold; color: #12573e }
+    figure { margin: 24px 0 32px }
+    img { display: block; width: 100%; height: auto; border: 1px solid #bccdc4 }
+    figcaption { margin-top: 9px }
+    footer p { max-width: none }
+    @media (max-width: 650px) {
+      main { width: 91%; padding-top: 18px }
+      body { font-size: 16px }
+      .lead { font-size: 1.06rem }
+      .matrix, .matrix tbody, .matrix tr, .matrix th[scope=row], .matrix td { display: block; width: 100% }
+      .matrix thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+      .matrix th[scope=row] { border: 0; padding: 14px 10px 3px }
+      .matrix td { padding: 5px 10px 15px }
+      .scores { font-size: .9rem }
+      .scores td, .scores th { padding: 9px 5px }
+      .scores th[scope=row] { width: 42% }
+    }
+    @media print {
+      body { font-size: 11pt; background: white }
+      main { width: 100%; padding: 0 }
+      nav { display: none }
+      thead { color: #163d2d }
+      tr, figure, li { break-inside: avoid }
+      h2, h3 { break-after: avoid }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="meta"><span>TradieKite · TRAD-200 · Free và Solo</span><span>30/12/2026 · Bản rà soát <code>3b05f39</code></span></div>
+    <h1>Ưu tiên kiểm chứng nháp hóa đơn, giữ AI tắt cho khách thật</h1>
+    <p class="lead">Trong sáu ADR trực tiếp về AI, bốn đã được duyệt cho thử nghiệm hoặc giới thiệu và hai còn chờ. Chỉ nháp hóa đơn đã được đo với OpenAI thật trên dữ liệu giả. Lần đo trọn bộ chưa đạt cả hai ngưỡng.</p>
+    <nav aria-label="Nội dung"><a href="#pham-vi">Phạm vi đã duyệt</a><a href="#hoa-don">Kết quả AI-01</a><a href="#quyet-dinh">Việc cần chốt</a><a href="#kiem-tra">Ảnh kiểm tra</a></nav>
+  </header>
+  <section id="pham-vi">
+    <h2>Sáu ADR cho phép làm gì?</h2>
+    <p><a href="../../decisions/2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md">ADR-0015</a> và
+    <a href="../../decisions/2026-12-01-launch-delivery-sequence.md">ADR-0017</a> ưu tiên báo giá, chi phí, khách hàng và báo cáo thuế. Hãy đánh giá Free và Solo theo <a href="../../first-launch.md">checklist phát hành</a> riêng. Việc AI chưa đạt không cản ra mắt luồng thủ công và cũng không chứng minh Core đã sẵn sàng.</p>
+    <table class="matrix" aria-label="Phạm vi và giới hạn của từng quyết định AI">
+      <thead><tr><th scope="col">Quyết định</th><th scope="col">Phạm vi và tác động tới người dùng</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><a href="../../decisions/2026-12-29-openai-invoice-line-suggestions.md">ADR-0125</a><span class="status">Duyệt thử nội bộ</span></th>
+        <td><strong>AI-01 · Dòng hóa đơn từ ghi chú.</strong> Thợ chọn đoạn của việc đã hoàn tất, xác nhận gửi rồi kiểm tra nguồn, số lượng và giá. Thêm dòng chỉ sửa biểu mẫu. Core kiểm tra quyền, báo giá và GST khi tạo hóa đơn. Ký, gửi và thu tiền là các bước riêng.</td></tr>
+        <tr><th scope="row"><a href="../../decisions/2026-12-29-mobile-ai-invoice-entry.md">ADR-0130</a><span class="status">Duyệt bản Debug</span></th>
+        <td><strong>Lối vào AI-01 trên điện thoại.</strong> Tab Invoices có ví dụ chạy trên máy, tách khỏi sổ và hàng đợi. Gửi ghi chú của việc thử vẫn cần quyền từ Core. <a href="../../decisions/2026-12-30-mobile-compact-lists.md">ADR-0148</a> chỉ điều chỉnh vị trí nút. <a href="../2026-12-29-ai-invoice-entry/README.md">QA mobile</a> đã kiểm tra bản đóng gói không chứa lối vào thử và dữ liệu mẫu.</td></tr>
+        <tr><th scope="row"><a href="../../decisions/2026-12-29-openai-ocr.md">ADR-0129</a><span class="status">Duyệt mô phỏng</span></th>
+        <td><strong>AI-04 · Biên lai Solo và một luồng đọc giấy tờ riêng.</strong> Thợ tự chọn GST và lưu khoản chi. Số giấy phép và ngày hết hạn chỉ hỗ trợ người xét duyệt. Hai cờ riêng, ngân sách OCR tách khỏi AI-01. Đã thử ảnh giả với phản hồi mô phỏng, chưa cấp lượt OCR trả phí.</td></tr>
+        <tr><th scope="row"><a href="../../decisions/2026-12-30-web-ai-preview.md">ADR-0158</a><span class="status">Duyệt giới thiệu</span></th>
+        <td><strong>Năm ví dụ trên trang chủ.</strong> Hóa đơn, biên lai và giấy phép mang nhãn thử nội bộ. Thợ đọc để tạo việc và khách để lời nhắn còn ở mức ý tưởng. <a href="../2026-12-30-web-ai-examples/index.html">52/52 kiểm tra trên mỗi trình duyệt</a> đánh giá giao diện minh họa. Khách không nhận thêm quyền AI khi mua Solo.</td></tr>
+        <tr><th scope="row"><a href="../../decisions/2026-12-30-openai-in-job-voice.md">ADR-0152</a><span class="status wait">Chờ duyệt</span></th>
+        <td><strong>AI-05 · Nhận cuộc gọi nhỡ.</strong> Đề xuất chuyển cuộc gọi khi thợ bận hoặc không trả lời, kiểm tra thợ đang làm việc và xin phép khách trước khi đưa âm thanh sang AI. Khách xác nhận lưu lời nhắn, thợ duyệt mới tạo việc. Cần chốt ngoại lệ phạm vi, SIM, cước hai chặng và cách khôi phục hộp thư thoại.</td></tr>
+        <tr><th scope="row"><a href="../../decisions/2026-12-22-ai-assisted-website-drafts.md">ADR-0078</a><span class="status wait">Chờ duyệt, đã hoãn</span></th>
+        <td><strong>AI-16 · Soạn website cho Business.</strong> Chỉ dùng hồ sơ công khai và nội dung chủ chọn. Cần chứng minh việc lưu, xem trước và xuất bản giữ nguyên các sửa đổi của chủ. Giá thử còn là giả định. Để sau Free và Solo.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Đọc đúng danh sách 18 ý tưởng.</strong> <a href="../../specs/2026-12-28-ai-features-first-launch.md">Đặc tả AI</a> xếp AI-01 trước AI-02 (thợ tự đọc trong tối đa 30 giây), rồi AI-04 và AI-03 (báo giá). AI-02 chưa có ADR triển khai riêng. AI-05 xếp cuối. Trong <a href="../../decisions/2026-12-25-smart-match-live-ranking-and-availability.md">ADR-0082</a>, Smart Match dùng từ khóa cục bộ và quy tắc xếp hạng. AI-09 mới là hướng nghiên cứu thêm nếu quy tắc bỏ sót nhu cầu.</p>
+  </section>
+  <section id="hoa-don">
+    <h2>Nháp hóa đơn còn thiếu một lần chạy đủ 30 ca</h2>
+    <p>Đã tính lại từ 36 dòng trong <a href="../2026-12-29-ai-openai-verification.md">biên bản ngày 29/12</a> và đối chiếu với <a href="../2026-12-29-ai-invoice-live-test-plan.md">bộ đáp án</a>. Cả 36 yêu cầu nhận HTTP 200. Sáu kết quả ban đầu vẫn sai so với đáp án.</p>
+    <table class="scores" aria-label="Kết quả hai nhóm mẫu so với tiêu chí nghiệm thu">
+      <thead><tr><th scope="col">Nhóm mẫu</th><th scope="col">Lần đầu</th><th scope="col">Cần đạt</th><th scope="col">Thử lại sau sửa</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Đủ dữ kiện</th><td>16/20</td><td>≥ 18/20</td><td>4/4 ca từng sai</td></tr>
+        <tr><th scope="row">Cần thận trọng</th><td>8/10</td><td>10/10</td><td>2/2 ca từng sai</td></tr>
+      </tbody>
+    </table>
+    <p>C03 và C09 lệch đơn giá, C13 và C20 lệch cả số lượng, đơn vị và giá. E01 và E10 xử lý chưa đúng khi thiếu giá hoặc số giờ. Đây là lỗi của <strong>gợi ý trước khi thợ sửa</strong>. Không có hóa đơn thật được phát hành. Chỉ chạy lại sáu ca từng sai nên chưa biết 24 ca còn lại có giữ được kết quả sau sửa hay không.</p>
+    <p class="decision"><strong>Đợt cũ còn tối đa 4 lượt theo biên bản.</strong> Đã giữ chỗ 36/40 lượt, tương đương US$0,09/0,10. Phí theo token ước tính US$0,0046988 chưa đối soát, không làm tăng số lượt còn lại. Chạy đủ 30 ca thiếu ít nhất 26 lượt. Một đợt độc lập 30 lượt cần dự phòng US$0,075 theo mức cũ. Đây là đề xuất cần duyệt riêng.</p>
+    <p><a href="../../../tradie-kite-api/src/services/invoice-ai-budget.ts">Core giới hạn cả lượt và ngân sách</a> trong cùng một sổ. Trước khi thử lại cần đối soát sổ gốc, chốt hạn mức và cách ghi nhận đợt tiếp theo. Không đặt lại bộ đếm. Đề xuất A$5/tháng trong đặc tả dành cho giai đoạn sau.</p>
+    <h3>Điều gì xảy ra nếu tiền công nằm cạnh mã cổng?</h3>
+    <p>Với nguyên văn ví dụ INV-1, <a href="../../../tradie-kite-app/src/screens/invoices/InvoiceNoteDraft.tsx">app</a> gộp các câu thành một lựa chọn vì chỉ tách theo xuống dòng hoặc dấu chấm phẩy. <a href="../../../tradie-kite-api/src/services/invoice-ai-lines.ts">Core</a> chặn cả đoạn với mã <code>422 AI_PRIVATE_NOTES</code>. Tách riêng và chỉ chọn tiền công thì qua kiểm tra đầu vào. Chọn cả hai đoạn vẫn bị chặn.</p>
+    <p>Đây là cách chặn an toàn. Ca B04 đã dùng hai đoạn riêng. Nên bổ sung ca một dòng vào nghiệm thu để kiểm tra cách hướng dẫn thợ tách ghi chú hoặc nhập tay, đồng thời giữ nguyên bước xác nhận phần gửi đi.</p>
+  </section>
+  <section id="quyet-dinh">
+    <h2>Thứ tự quyết định đề xuất</h2>
+    <ol>
+      <li><strong>Chốt phạm vi thử lại AI-01.</strong> Mục 2 của đặc tả vẫn ghi ADR-0125 chờ duyệt. Bản ký duyệt và <a href="../../decisions/PRIORITIES.md">bảng ưu tiên</a> cho phép thử nội bộ. ADR nêu cả môi trường phát triển và staging, nhưng <a href="../../../tradie-kite-api/src/services/invoice-suggestions.service.ts">Core</a> chỉ nhận <code>NODE_ENV=development</code>. Ghi rõ môi trường, phiên bản mã, dữ liệu giả và ngân sách trước lần đo kế tiếp.</li>
+      <li><strong>Xử lý dữ liệu trước khi mời thợ.</strong> <a href="../../legal/privacy-policy.md">Chính sách riêng tư</a> và <a href="../../legal/terms-and-conditions.md">điều khoản</a> còn ghi Textract. <a href="../../decisions/2026-12-30-retire-legacy-third-party-remnants.md">ADR-0153</a> vẫn chờ duyệt. Ưu tiên sửa thông báo xử lý ảnh và đồng bộ phiên bản Core, web, app. Rà riêng việc gửi ghi chú, cách xin đồng ý và thời hạn lưu cho từng mục đích.</li>
+      <li><strong>Kiểm chứng OCR riêng.</strong> <a href="../../../tradie-kite-api/src/services/openai-ocr.service.ts">Bước chuẩn bị ảnh</a> bỏ siêu dữ liệu rồi nén ảnh. Dữ liệu thẻ hoặc chữ ký nhìn thấy trên ảnh vẫn có thể còn đó. Cần kiểm chứng cách loại bỏ hoặc từ chối ảnh nhạy cảm trước khi gửi. Chưa có bằng chứng lộ dữ liệu. Dùng bộ mẫu có đáp án riêng cho biên lai và giấy tờ, đo cả sai số lẫn chi phí.</li>
+      <li><strong>Chỉ xét thử ngoài công trình sau khi đạt cả hai ngưỡng và toàn bộ ca an toàn.</strong> Kiểm tra hai tổ chức, giá và GST từ app tới PDF, trang khách và sổ, thao tác ngoại tuyến, tắt AI, VoiceOver và TalkBack trên thiết bị thật. Dừng khi có lộ dữ liệu, tự gửi, ghi trùng, sai khách hoặc sai số tiền đã xác nhận.</li>
+    </ol>
+    <p><strong>Đo lợi ích sau khi được duyệt thử với người thật.</strong> Đặc tả đề xuất 10 thợ, ít nhất 30 cặp tác vụ, trung vị tiết kiệm ≥ 30% tính cả chờ và sửa, tỷ lệ hoàn tất không giảm. Khi mở dần, đánh giá sau ít nhất 14 ngày và 50 yêu cầu, với ≥ 60% yêu cầu dẫn tới lưu thành công có dùng gợi ý. Cân đối chi phí trước credit với doanh thu Solo thực thu. Các mốc này chưa có số đo thực địa.</p>
+    <p>Trong khi chờ kết quả, giữ AI-02 ở mức đặc tả. Chỉ cân nhắc AI-05 sau khi duyệt thử riêng trên một SIM. Mục tiêu US$1 trong ADR-0152 chỉ tính phần OpenAI. Luồng Vapi cũ có phản hồi đặt lịch mẫu, trong khi đề xuất chỉ lưu lời nhắn chờ thợ duyệt.</p>
+  </section>
+  <section id="kiem-tra">
+    <h2>Ảnh kiểm tra và giới hạn</h2>
+    <figure>
+      <img src="kiem-tra.png" width="900" height="497" alt="Kết quả tính lại 36 dòng QA và ba kiểm tra đầu vào. Hai lựa chọn chứa mã cổng bị chặn, chọn riêng tiền công thì đạt.">
+      <figcaption>Chạy kiểm tra cục bộ với dữ liệu giả. Dự kiến tái lập điểm số đã ghi và chặn đoạn có thông tin riêng. Kết quả khớp cả hai nhóm điểm và ba tình huống chọn đoạn. Đây là kiểm tra biểu thức tách đoạn và hàm xác thực, chưa chạy giao diện hay gọi API.</figcaption>
+    </figure>
+    <figure>
+      <img src="ket-luan-qa.png" width="900" height="358" alt="Phần kết luận QA ngày 29/12 ghi nhận chỉ AI-01 gọi OpenAI với ghi chú giả, OCR dùng phản hồi mô phỏng.">
+      <figcaption>Mở mục Kết luận của biên bản QA ngày 29/12 để xác định luồng nào gọi dịch vụ thật. Biên bản xác nhận chỉ nháp hóa đơn gọi OpenAI thật, cả hai luồng OCR dùng phản hồi mô phỏng. Chưa đo mức tiết kiệm thời gian.</figcaption>
+    </figure>
+    <p class="small">Đợt rà soát này chỉ kiểm tra tài liệu và một phần mã trên máy. Không gọi OpenAI, thay đổi cờ hay chạy lại các bộ kiểm thử ứng dụng. Chưa xác minh cấu hình triển khai và số lượt còn lại trực tiếp trên Redis. Các kết quả web và thiết bị nêu trên lấy từ báo cáo đã lưu.</p>
+  </section>
+  <footer>
+    <p><strong>Các commit đã xác nhận trong lịch sử <code>3b05f39</code></strong></p>
+    <p>Core hóa đơn <code>171db4b</code> · OCR <code>6161a9b</code> · Mobile <code>3e076f6</code> · Phạm vi và QA AI <code>c63e849</code> · Ví dụ web <code>e149f9e</code> · QA web <code>226efcd</code>.</p>
+    <p>TRAD-200 · Báo cáo phân tích. Các liên kết nguồn trỏ đến tệp trong kho mã tại thời điểm rà soát.</p>
+  </footer>
+</main>
+</body>
+</html>
