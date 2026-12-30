@@ -16,6 +16,42 @@ Lệnh đầu tiên tạo khóa ký và chứng chỉ tạm. Fastify chỉ lắn
 
 Bộ kiểm thử [lưu và duyệt](../tradie-kite-api/tests/integration/missed-call-review.test.ts) yêu cầu PostgreSQL và Redis thử nghiệm theo [cấu hình CI](../.github/workflows/ci.yml). Khi đã nạp môi trường thử chỉ dùng loopback, chạy `npm test -- tests/integration/missed-call-review.test.ts`. Nếu thiếu cấu hình thì bộ này bỏ qua, cần kiểm tra số ca thực chạy. Dùng vai trò Core hạn chế và ba bảng tạm trong schema riêng để kiểm tra ràng buộc cấu hình, lời nhắn và thông báo. Thao tác duyệt chạy qua dịch vụ tạo việc và bộ đếm hạn mức của Core trong cùng giao dịch. Không chạy với dữ liệu thật.
 
+## Thử giọng Realtime trực tiếp · TRAD-210
+
+Khi số Úc đang chờ duyệt, có thể kiểm tra một lượt hỏi đáp độc lập bằng [WebSocket Realtime](https://developers.openai.com/api/docs/guides/realtime-websocket). Dùng Node 24 trên máy thử. Nhập dữ liệu giả, không đưa nội dung của khách thật vào bài thử. Lệnh này không cần số điện thoại, SIP, webhook hay quyền truy cập DB.
+
+Chạy trong `tradie-kite-api`. Không có `--live`, lệnh chỉ kiểm tra đầu vào trên máy, không đọc khóa hoặc gửi dữ liệu. Dùng một trong các cách sau.
+
+```sh
+npm run --silent voice:direct
+printf '%s' 'Can I leave a message about a leaking tap?' | npm run --silent voice:direct -- --text
+mkdir -p tmp
+say -v Karen -o tmp/caller.wav --file-format=WAVE --data-format=LEI16@24000 \
+  'Hi, I have a leaking tap in the kitchen. Can I leave a message for the plumber?'
+npm run --silent voice:direct -- --wav tmp/caller.wav
+```
+
+Hai lệnh cuối dùng giọng máy macOS và WAV PCM16 mono 24 kHz. Có thể thay bằng tệp cùng định dạng từ 0,1 đến 8 giây. Chỉ dữ liệu PCM được gửi. `--text` đọc tối đa 300 byte UTF-8 từ stdin. Nếu cần thử giọng của chính mình trên macOS, `--mic` sử dụng FFmpeg để mở mic mặc định trong 6 giây, kể cả khi kiểm tra ngoại tuyến. Chỉ chạy khi người nói đồng ý và xung quanh không có cuộc trò chuyện riêng tư.
+
+**Gọi API có phí.** Dùng project Voice riêng, có quyền với [gpt-realtime-2.1-mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). Trong `.env.voice`, đặt `VOICE_OPENAI_PROJECT_ID_REF` và `VOICE_OPENAI_API_KEY_REF` trỏ tới hai trường 1Password có tên lần lượt là `VOICE_OPENAI_PROJECT_ID` và `VOICE_OPENAI_API_KEY`. Nếu đã điền trực tiếp mã project trong `VOICE_OPENAI_PROJECT_ID`, mã này được ưu tiên. Khóa hóa đơn, khóa chung và webhook không được dùng ở bước này.
+
+```sh
+npm run --silent voice:direct -- --wav tmp/caller.wav --live
+```
+
+Mỗi lần chạy gửi một đầu vào và yêu cầu một câu trả lời bằng giọng nói, tối đa 768 token đầu ra và 16 giây âm thanh, hẹn giờ 25 giây. Không tự thử lại. Không bật chép lời đầu vào, công cụ hay truy vết phiên. Lệnh bỏ qua bản chép đầu ra, ghi duy nhất `reply.wav` trong thư mục ngẫu nhiên dưới `tmp/` với quyền đọc/ghi của chủ tệp. Nghe bằng `afplay` với đường dẫn được in, sau đó xóa khi dùng xong. Đối chiếu tổng token với trang Usage. Chi phí hiển thị ước tính ở giá audio chưa trừ credit, gồm cả token văn bản. Đối chiếu sau phản hồi không bảo đảm trần hóa đơn khi có lỗi hoặc mất kết nối.
+
+## Webhook trên GCP Dev
+
+Core chỉ đăng ký hai POST khi `NODE_ENV=development` và `VOICE_VERIFY_WEBHOOKS=1`. Dùng [quy trình lên bản thử](deploy-api-gcp.md) và giữ cấu hình đã ghim trong Secret Manager. Giữ khóa điều khiển cuộc gọi và khóa Realtime ngoài revision này.
+
+| Đường dẫn | Cấu hình và phản hồi |
+| --- | --- |
+| `/webhooks/voice/telnyx` | Dùng `VOICE_TELNYX_PUBLIC_KEY` và `VOICE_TELNYX_CONNECTION_ID`. Xác minh chữ ký trên byte gốc, thời gian, ứng dụng và sự kiện v2 thuộc nhóm `call.initiated`, `call.gather.ended`, `call.hangup`. |
+| `/webhooks/voice/openai` | Cần `VOICE_OPENAI_WEBHOOK_SECRET` của project Voice để xác minh `realtime.call.incoming`. Để trống đến khi chuẩn bị SIP. |
+
+Kiểm tra độc lập từng bên. Sự kiện hợp lệ trả `204` và bị loại bỏ. Mỗi lần gửi lại đều phải qua xác minh. Sai chữ ký hoặc sai phạm vi trả `401`, quá 64 KiB trả `413`, định dạng sai trả `415`, thiếu cấu hình trả `503`. Không lưu sự kiện, không tạo phiên, trả lời hay chuyển cuộc gọi. Chỉ gán số khi đã được duyệt và đáp ứng các điều kiện thử ở dưới.
+
 ## Tự kiểm tra cấu hình đường dây
 
 [Mẫu cấu hình Voice](../tradie-kite-api/.env.voice.example) liệt kê các trường cần kiểm tra. Nếu đã có tệp `.env.voice` thì giữ nguyên. Dùng tham chiếu 1Password cho số điện thoại, đích khôi phục và khóa. Không điền giá trị bí mật trực tiếp. Chạy từ `tradie-kite-api`
@@ -32,7 +68,7 @@ Không truyền `--file` thì lệnh chỉ kiểm tra các biến `VOICE_*` tron
 | Thành phần | Điều kiện cần giữ khi nối đường dây |
 | --- | --- |
 | [Quyền nghe](../tradie-kite-api/src/services/missed-call/eligibility.ts) | Một thợ, một hồ sơ, một tổ chức. Cửa sổ đã duyệt và việc đang làm được xác nhận trực tuyến trong vòng 12 giờ kể từ lúc bắt đầu. Lệnh đồng bộ lại không cấp quyền. Nếu việc kết thúc ngoại tuyến, Core chỉ biết sau khi đồng bộ hoặc hết hạn. |
-| [Webhook](../tradie-kite-api/src/services/missed-call/ingress.ts) | Chỉ nhận JSON gốc, tối đa 64 KiB. `POST /webhooks/voice/telnyx` kiểm tra chữ ký Telnyx và chặng gọi. `POST /webhooks/voice/openai` kiểm tra chữ ký riêng của project và mã SIP. Cả hai đường dẫn chỉ được đăng ký trong bài diễn tập. Không đưa nội dung vào kho webhook chung. |
+| [Webhook](../tradie-kite-api/src/services/missed-call/ingress.ts) | Bộ mô phỏng kiểm tra cả chặng gọi và mã SIP sau khi xác minh chữ ký. [Core Dev](../tradie-kite-api/src/services/missed-call/dev-ingress.ts) dùng chung trình xác minh, chỉ xác nhận đã nhận sự kiện. Không đưa nội dung vào kho webhook chung. |
 | [Chuyển SIP](../tradie-kite-api/src/services/missed-call/transport.ts) | Phím 1 cho phép chuyển. Đích cố định theo project. Mã một lần trong `target_leg_client_state` và `X-Tradie-Session` phải khớp trong 20 giây. Cần kiểm chứng thực tế trường liên kết, chiều cuộc gọi, TLS và SRTP theo [Telnyx Transfer](https://developers.telnyx.com/api-reference/call-commands/transfer-call) và [OpenAI SIP](https://developers.openai.com/api/docs/guides/voice-sip?api=realtime&site_locale=en). |
 | [Phiên gọi](../tradie-kite-api/src/services/missed-call/session.ts) | Mỗi lượt do Core cho phép. Bản đề xuất phải hợp lệ và phản hồi phải hoàn tất. Chỉ chấp nhận phím 5 sau bằng chứng đã phát hết đúng phiên bản. Xóa quyền xác nhận khi sửa, ngắt hoặc hết hạn. [Sự kiện Realtime](https://developers.openai.com/api/reference/resources/realtime/server-events) phân biệt sinh xong với rút hết bộ đệm. Cả hai vẫn chưa chứng minh người gọi đã nghe hết. |
 | [Lời nhắn](../tradie-kite-api/tests/fixtures/missed-call-store.ts) | Không lưu bản chép, ghi âm hoặc tự tạo khách. Chỉ lưu bản xác nhận và thông báo chung. Xóa chi tiết khi xử lý, đóng tài khoản hoặc hết bảy ngày. Chỉ thợ được chọn khách, địa chỉ, lịch và tạo việc. Đây là kiểm chứng trong DB thử, chưa có migration hoặc tác vụ dọn dẹp trên hệ thống thật. |
