@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thử giọng Realtime và webhook Dev · TRAD-210</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#192c32;background:#f5f6f2}main{max-width:980px;margin:auto;padding:38px 40px 60px}header{border-top:5px solid #045e52;padding-top:18px}h1,h2{letter-spacing:-.025em;line-height:1.16;color:#0e373c;text-wrap:balance}h1{font-size:clamp(32px,5vw,54px);margin:.4em 0}h2{font-size:27px;margin:0 0 .65em}small{font-size:14px;color:#316058;font-weight:600}header p{font-size:20px;margin:0 0 20px}a{color:#005e56;text-underline-offset:4px}a:focus-visible{outline:3px solid #ab4600;outline-offset:4px}nav{display:flex;flex-wrap:wrap;gap:0 26px}nav a{padding:12px 0}section{border-top:1px solid #b8cbc7;margin:24px 0 0;padding-top:26px}figure{margin:22px 0}img{width:100%;display:block}figcaption{font-size:15px;color:#41565c;margin:10px 0}code{font-size:.91em;overflow-wrap:anywhere}strong{color:#0c4f48}aside{background:#f9ecd6;border-left:4px solid #985716;padding:14px 18px}ul{padding-left:1.2em}li{margin:9px 0}p{max-width:84ch}footer{font-size:15px;margin-top:26px;border-top:1px solid #b8cbc7;padding-top:15px} @media(max-width:580px){main{padding:25px 18px}header p{font-size:18px}nav{gap:0 14px}section{margin-top:14px}h2{font-size:24px}}@media print{figure{break-inside:avoid}nav{display:none}body{background:white}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<small>TRAD-210 · AI-05 · ADR-0152 · 31/12/2026 · GCP Dev</small>
+<h1>Thử giọng OpenAI Realtime trước khi nối cuộc gọi</h1>
+<p>OpenAI đã trả lời bằng giọng nói cho hai đầu vào thử. Core Dev đã mở endpoint xác minh chữ ký Telnyx. Đợt này không thao tác gán số, chuyển SIM hoặc nối cuộc gọi sang AI.</p>
+<nav aria-label="Các phần kiểm tra"><a href="#voice">Giọng nói</a><a href="#core">GCP Dev</a><a href="#checks">Kiểm thử</a><a href="#scope">Giới hạn</a></nav>
+</header>
+<section id="voice">
+<h2>Hai lượt cuối trên API thật</h2>
+<p>Thử từng lượt độc lập qua WebSocket với <code>gpt-realtime-2.1-mini</code>, giọng <code>marin</code>. Dữ liệu đầu vào hoàn toàn giả. Không mở micro, không lưu bản chép, không gửi tín hiệu hoặc âm thanh qua Telnyx.</p>
+<ul>
+<li><strong>Giọng đọc 4,73 giây.</strong> macOS đọc tình huống vòi nước bếp bị rò bằng tiếng Anh Úc. Trong 7,40 giây phản hồi, AI nhận đúng sự cố, hỏi khu vực và không khẳng định đã lưu lời nhắn. Câu giải thích về việc lưu còn thiếu tự nhiên.</li>
+<li><strong>Văn bản hỏi giá và hẹn giờ.</strong> Trong 9,70 giây phản hồi, AI nói thợ cần xác nhận giá và lịch. AI hỏi khu vực, không yêu cầu địa chỉ đường phố. Câu trả lời dài hơn mục tiêu 20 từ.</li>
+</ul>
+<figure><a href="direct.png"><img src="direct.png" alt="Kết quả hai lệnh Voice, số token, định dạng và âm lượng của hai tệp WAV."></a><figcaption>Chạy hai đầu vào trực tiếp, kiểm tra tệp có âm thanh và nghe lại. Cả hai WAV đều là PCM16 mono 24 kHz và chỉ chủ tệp có quyền đọc, ghi. Ảnh chụp đầu ra lệnh sau khi lọc thông tin riêng.</figcaption></figure>
+<aside><b>Phí và hai lượt dừng sớm.</b> Trong 6 yêu cầu có 4 lượt hoàn tất, ước tính tổng 0,027740 USD cho 4 lượt theo giá audio trước credit. Hai lượt còn lại thiếu số liệu, một lượt bị chặn ở bước kiểm tra âm thanh và một lượt hết token. Chưa xác định tổng phí trên hóa đơn.</aside>
+<p>Ở bản đầu, AI hỏi địa chỉ đầy đủ. Đã giới hạn câu hỏi vào khu vực, kiểm tra mảnh âm thanh rỗng hoặc thiếu dấu đệm và tách lỗi dung lượng khỏi lỗi mã hóa. Chưa xác định được nguyên nhân chính xác của lỗi âm thanh đầu tiên. Đã tăng giới hạn từ 384 lên 768 token cho một lượt, tối đa 16 giây âm thanh và 25 giây chờ. Không tự động gửi lại.</p>
+</section>
+<section id="core">
+<h2>Webhook trên tên miền Dev</h2>
+<p>Cloud Build đóng gói Core ở <code>3084fde</code> cùng lockfile và các gói dùng chung của bản đang chạy <code>c96642c</code>. Không thay đổi schema. Đã thử revision với 0% lưu lượng, sau đó chuyển 100% lưu lượng Dev, kiểm tra lại trên tên miền và xóa tag, tài khoản build, quyền và gói nguồn tạm.</p>
+<figure><a href="gcp.png"><img src="gcp.png" alt="Cloud Run Dev nhận 100% lưu lượng. Kiểm tra HTTP trả 200, 401, 415, 413 và 503 theo dự kiến."></a><figcaption>Gửi yêu cầu thử qua HTTPS. Health và tài liệu hoạt động, Jobs vẫn cần đăng nhập. Telnyx từ chối thiếu chữ ký, sai định dạng và vượt kích thước. Webhook OpenAI trả 503 theo thiết kế khi chưa có bí mật SIP. Kết quả không có nội dung webhook.</figcaption></figure>
+<p>Secret Manager dùng bản 6 với khóa công khai Telnyx, mã ứng dụng và cờ xác minh. Không đưa khóa API Voice, khóa điều khiển Telnyx hoặc số điện thoại vào bản triển khai. Có thể trả lưu lượng về <code>tm-core-temp-00015-wap</code> với cấu hình bản 5. Khóa Realtime trực tiếp chỉ dùng cục bộ.</p>
+</section>
+<section id="checks">
+<h2>Kiểm thử Core độc lập</h2>
+<p>TypeScript, build và kiểm tra migration đều đạt. Trình kiểm tra migration cần lịch sử Git để nhận diện tệp cũ nên đã chạy lại ở kho gốc. Bản build cô lập đã chạy 444 kiểm thử, bỏ qua 183 ca cần DB. Trên bản <code>63e8b0c</code>, cả 687 kiểm thử đều đạt trên PostgreSQL và Redis tạm, gồm 150 ca Voice. Không còn ca nào bị bỏ qua.</p>
+<figure><a href="tests.png"><img src="tests.png" alt="Các ca Voice với chữ ký giả lập, bài thử PostgreSQL, tổng Vitest và diễn tập bận hoặc không trả lời."></a><figcaption>Chạy bộ API và diễn tập HTTPS với hai nhà cung cấp mô phỏng. Chữ ký thử hợp lệ được xác nhận tại máy, phím 5 sớm bị bỏ qua và cả hai chặng giả lập đã kết thúc. Ảnh chỉ giữ các dòng Voice, tổng kiểm thử và kết quả diễn tập.</figcaption></figure>
+<p>Máy thử chạy Node 24, PostgreSQL 15 và Redis 8. Cấu hình CI dùng Node 22, PostgreSQL 16 và Redis 7.</p>
+</section>
+<section id="scope">
+<h2>Phạm vi đã xác minh</h2>
+<p>Đã tạo bốn trường ẩn trống trong 1Password cho Voice và kiểm tra lại. Hai trường phục vụ Realtime đã có giá trị khi chạy thử. Hai trường webhook có thể đợi đến bước SIP. Không có khóa, số điện thoại hoặc bản ghi cuộc gọi trong báo cáo.</p>
+<p>Chưa thử mic thật, hội thoại nhiều lượt, chữ ký do Telnyx gửi đến GCP, SIP, chất lượng hai chiều, phím bấm hoặc ngắt cuộc gọi thật. Chờ Telnyx duyệt số và kiểm tra quyền dùng SIM, cách khôi phục chuyển hướng, hạn mức cước và thời gian. Cần xác minh sự đồng ý của người gọi, kiểm soát phiên qua khởi động lại và kiểm tra ngắt cả hai chặng trước khi mở đường gọi.</p>
+</section>
+<footer><strong>Commit đã kiểm tra</strong><br><code>3084fde</code> webhook Dev · <code>d0e6c08</code> Realtime · <code>ab3f222</code> công cụ thử đầu vào · <code>63e8b0c</code> điều chỉnh sau khi nghe thử · <code>96b7869</code> hướng dẫn vận hành.</footer>
+</main>
+</body>
+</html>
