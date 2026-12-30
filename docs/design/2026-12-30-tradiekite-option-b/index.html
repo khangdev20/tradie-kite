@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>TradieKite · Option B</title>
+<style>
+:root{color-scheme:light;--blue:#134eca;--ink:#0e2035;--mute:#53637a;--line:#dce2e9;--bg:#eff2f6;--panel:218px;--gap:clamp(20px,2.55vw,68px)}
+*{box-sizing:border-box}
+body{color:var(--ink);background:var(--bg);margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a,button,select{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;min-width:44px;color:inherit;background:transparent;border:none;border-radius:9px;font:inherit;font-weight:550;cursor:pointer;text-decoration:none;padding:0}
+:focus-visible{outline:3px solid #154cba;outline-offset:3px}
+button:hover,a:hover{background:#e2eafa;color:#143d87}
+svg{display:block;flex:none}
+[hidden]{display:none!important}
+header,.row,.rail nav button,.heading,.label,.navctrl,.controls,footer,.demo,.center,.switch{display:flex;align-items:center}
+header{justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);background:#fff;min-height:70px;padding:8px 28px}
+.wordmark{width:145px;height:auto;margin-left:-4px}
+.wordmark+span{margin-left:18px;padding-left:18px;border-left:1px solid var(--line);font-weight:620;color:var(--mute);font-size:14px}
+.switch{background:#edf1f6;padding:3px;border-radius:11px;gap:3px}
+.switch button{min-height:44px;padding:0 14px;color:#4b5a71;font-size:14px}
+.switch [aria-pressed=true]{color:var(--ink);background:#fff;box-shadow:0 2px 4px #12294c16}
+.switch [aria-pressed=true] svg{color:var(--blue)}
+.shell{display:grid;grid-template-columns:var(--panel) minmax(0,1fr);min-height:calc(100svh - 70px)}
+.rail{background:#fff;border-right:1px solid var(--line);padding:32px 16px 22px;display:flex;flex-direction:column;gap:16px}
+.rail h2{font-size:14px;line-height:20px;margin:0 0 0 12px;color:var(--mute);font-weight:550}
+.rail nav{display:grid;gap:5px}
+.rail nav button{width:100%;padding:0 12px;justify-content:flex-start;gap:12px;min-height:48px;text-align:left}
+.rail nav button svg{color:var(--mute)}
+.rail nav button[aria-pressed=true]{color:var(--blue);background:#eaf1ff;font-weight:670}
+.rail nav button[aria-pressed=true] svg{color:var(--blue)}
+.disclaimer{color:var(--mute);margin-top:auto;padding:20px 10px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.6}
+main{min-width:0;margin:0 auto;padding:0 clamp(24px,3vw,60px);width:100%;max-width:1730px;align-self:start}
+.heading{justify-content:space-between;gap:22px;padding:18px 0 10px}
+h1{margin:0 0 4px;letter-spacing:-.037em;font-size:26px;line-height:1.18}p{margin:0;color:var(--mute);font-size:14px;text-wrap:pretty}
+.navctrl{display:flex;align-items:center;gap:6px;flex:none}
+.navctrl button{border:1px solid #cfdae4;background:#fff}
+.navctrl button:hover{border-color:#2358c0;color:var(--blue)}
+.navctrl span{font-size:14px;color:var(--mute);font-weight:590;margin-right:8px;font-variant-numeric:tabular-nums}
+.demo{justify-content:center;gap:var(--gap);align-items:flex-start;min-width:0;padding:0;min-height:calc(100svh - 244px)}
+.device{width:min(calc((100% - 2 * var(--gap)) / 3),calc((100svh - 263px)*.46209),436px);min-width:min(230px,28%);flex:none}
+.label{justify-content:space-between;color:#30405a;height:52px}
+.label b{font-weight:620;letter-spacing:-.017em}
+.label a{margin-right:-10px;color:var(--mute)}
+.label a svg{width:18px}
+.phone{overflow:hidden;position:relative;border-radius:11% / 5.1%;aspect-ratio:390/844;background:white;box-shadow:0 0 0 5px #15202c,0 0 0 6px #6b7682,0 10px 26px #1e2d4b22;isolation:isolate;line-height:0}
+.phone img{display:block;width:100%;height:100%;user-select:none}
+.phone .cover{display:block;width:100%;cursor:zoom-in}
+.cover:focus-visible{outline-offset:-4px}
+.cover:hover{box-shadow:inset 0 0 0 4px #145cf4}
+.single .device{width:min(calc((100svh - 215px)*.46208),431px);min-width:258px}
+.single .demo{align-items:center;padding-top:9px;gap:clamp(32px,6vw,104px)}
+.single .label{display:none}
+.aside{max-width:305px;width:36%}
+.screenlinks{display:grid;gap:5px;margin-bottom:24px}
+.screenlinks button{border-radius:8px;padding:9px 10px;display:flex;gap:10px;justify-content:flex-start;color:#344662;text-align:left}
+.screenlinks span{font-size:13px;display:grid;place-items:center;width:23px;height:23px;flex:none;background:#dce3eb;border-radius:50%}
+.screenlinks [aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 1px 3px #14223513}
+.screenlinks [aria-pressed=true] span{color:white;background:#145cf4}
+.aside>p{font-size:15px;color:#344662;margin:12px 0 18px}
+.aside>.row{gap:12px}
+#spots{font-size:14px;padding:0 14px;background:#fff;border:1px solid #c9d3df;gap:10px}
+#spots[aria-pressed=true]{background:#124de1;color:white}
+.orig{font-size:14px;color:var(--blue)}
+.aim{position:absolute;transform:translate(-50%,-50%);border-radius:7px}
+.aim:focus-visible,.hints .aim,.aim:hover{outline:2px dashed #1451b9;outline-offset:-2px;background:#387bff12;box-shadow:inset 0 0 0 3px #fffd}
+.aim:hover,.aim:focus-visible{background:#387bff20;outline-style:solid}
+footer{justify-content:center;gap:7px;color:var(--mute);font-size:13px;text-align:center;padding:17px 0 9px}
+footer svg{width:17px}
+.mobile{display:none}
+@media (max-width:1170px){:root{--panel:182px;--gap:22px}.rail{padding-inline:10px}.rail nav button{gap:9px;font-size:14px;padding:0 10px}main{padding-inline:24px}h1{font-size:23px}}
+@media (max-width:1020px){
+ .rail{display:none}.shell{display:block}.mobile{display:flex}
+ .picker{align-items:center;gap:6px;justify-content:space-between;position:relative;flex:1}
+ .picker select{appearance:none;padding:0 28px 0 10px;background:#fff;border:1px solid #c9d3df;width:100%;min-width:0;font-size:15px;display:block}
+ .picker>svg{position:absolute;right:9px;pointer-events:none;width:16px}
+ .heading{padding:12px 0 16px;gap:10px}.heading>.text{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .single .demo{gap:42px}
+ .demo{min-height:0}
+ .device{width:calc((100% - 2 * var(--gap)) / 3)}
+ .single .device{width:min(calc((100svh - 215px)*.46208),420px)}
+ .aside{width:41%}
+ .label{font-size:14px}
+ .navctrl span{margin-right:4px}
+}
+@media(max-width:704px){
+ header{min-height:58px;padding:6px 14px}.wordmark{width:115px}.wordmark+span{display:none}
+ .switch{padding:2px;gap:0}.switch button{min-height:44px;font-size:13px;padding:0 10px}.switch button svg{display:none}
+ main{padding:0 14px}.navctrl span{display:none}
+ .heading{padding:11px 0 12px}
+ .demo{flex-direction:column;align-items:center;gap:24px}
+ .demo .device,.single .device{width:min(390px,calc(100vw - 56px));min-width:0}
+ .single .demo{gap:14px;padding:7px 0 0}
+ .single .device{width:min(390px,calc(100vw - 48px),max(270px,calc((100svh - 147px)*.46208)))}
+ .single .aside>.row{order:-1}
+ .single .aside{width:100%;max-width:390px;display:flex;flex-direction:column}
+ .aside>p{margin:6px 0 12px;font-size:14px;text-align:center}
+ .aside>.row{justify-content:center;gap:18px}
+ .screenlinks{display:none}
+ footer{padding:14px 0 20px}
+ .device .label{font-size:15px}
+ .phone{box-shadow:0 0 0 4px #15202c,0 10px 26px #1e2d4b22}
+}
+@media(max-width:360px){.wordmark{width:98px}.switch button{padding:0 7px}.picker select{font-size:13px}header{padding:6px 10px}}
+@media(prefers-reduced-motion:no-preference){
+ .phone img{animation:reveal .19s cubic-bezier(.22,1,.36,1)}
+ @keyframes reveal{from{opacity:.65}to{opacity:1}}
+}
+@media(forced-colors:active){button[aria-pressed=true],.aim{outline:2px solid Highlight;outline-offset:-2px}}
+</style>
+<header>
+ <div class="row"><svg class="wordmark" role="img" aria-label="TradieKite" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 88" width="1320" height="352"><g transform="translate(2 1) scale(1)"><g transform="translate(-6 -1) scale(0.86)"><path d="M42 69 C39 79 24 68 19 81" fill="none" stroke="#104B38" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round"/><path fill="#104B38" d="M14 37 L84 13 L44 51 L35 42 L29 48 L45.5 64.5 L40 70 Z"/><path fill="#EFAE22" d="M40 70 L77 32 L68 74 Z"/></g><g transform="translate(84 62) scale(0.049)"><g fill="#104B38"><path transform="translate(0 0) scale(1 -1)" d="M376 562L376 0L205 0L205 562L5 562L5 708L576 708L576 562Z"/><path transform="translate(452.2244897959184 0) scale(1 -1)" d="M387 364Q376 367 365.5 368Q355 369 345 369Q312 369 289.5 357Q267 345 253.5 328Q240 311 234 291Q228 271 228 256L228 0L64 0L64 498L222 498L222 426L224 426Q243 464 278 488Q313 512 359 512Q369 512 378.5 511Q388 510 394 508Z"/><path transform="translate(793.4489795918367 0) scale(1 -1)" d="M358 217L337 217Q310 217 282.5 214.5Q255 212 233.5 205Q212 198 198 184.5Q184 171 184 149Q184 135 190.5 125Q197 115 207 109Q217 103 230 100.5Q243 98 255 98Q305 98 331.5 125.5Q358 153 358 200ZM57 430Q101 472 159.5 493Q218 514 279 514Q342 514 385.5 498.5Q429 483 456 450.5Q483 418 495.5 368.5Q508 319 508 251L508 0L358 0L358 53L355 53Q336 22 297.5 5Q259 -12 214 -12Q184 -12 152 -4Q120 4 93.5 22Q67 40 50 70Q33 100 33 144Q33 198 62.5 231Q92 264 138.5 282Q185 300 242 306Q299 312 353 312L353 320Q353 357 327 374.5Q301 392 263 392Q228 392 195.5 377Q163 362 140 341Z"/><path transform="translate(1320.6734693877552 0) scale(1 -1)" d="M441 0L441 65L439 65Q415 27 370.5 6.5Q326 -14 276 -14Q220 -14 176 8Q132 30 101.5 66.5Q71 103 55 151Q39 199 39 251Q39 303 55.5 350.5Q72 398 102.5 434Q133 470 176.5 491Q220 512 274 512Q329 512 367 491Q405 470 426 445L428 445L428 756L592 756L592 0ZM435 250Q435 274 426.5 297Q418 320 402.5 338Q387 356 365 367Q343 378 315 378Q286 378 264 367Q242 356 227 338.5Q212 321 204.5 298Q197 275 197 251Q197 227 204.5 203.5Q212 180 227 162Q242 144 264 133Q286 122 315 122Q343 122 365 133Q387 144 402.5 162Q418 180 426.5 203Q435 226 435 250Z"/><path transform="translate(1939.8979591836735 0) scale(1 -1)" d="M242 657Q242 638 234.5 621.5Q227 605 214.5 593Q202 581 184.5 574Q167 567 148 567Q108 567 81 593.5Q54 620 54 657Q54 675 61 691.5Q68 708 81 720Q94 732 111 739.5Q128 747 148 747Q167 747 184.5 740Q202 733 214.5 721Q227 709 234.5 692.5Q242 676 242 657ZM66 0L66 498L230 498L230 0Z"/><path transform="translate(2197.122448979592 0) scale(1 -1)" d="M407 306Q407 345 382.5 373Q358 401 309 401Q285 401 265 393.5Q245 386 230 373Q215 360 206 342.5Q197 325 196 306ZM558 243Q558 233 558 223Q558 213 557 204L196 204Q198 183 208.5 166Q219 149 235.5 136.5Q252 124 272.5 117Q293 110 315 110Q354 110 381 124.5Q408 139 425 162L539 90Q504 39 446.5 11.5Q389 -16 313 -16Q257 -16 207 1.5Q157 19 119.5 52.5Q82 86 60.5 135Q39 184 39 247Q39 308 60 357.5Q81 407 117 441.5Q153 476 202 495Q251 514 308 514Q363 514 409 495.5Q455 477 488 442Q521 407 539.5 357Q558 307 558 243Z"/><path transform="translate(2754.3469387755104 0) scale(1 -1)" d="M506 0L243 326L241 326L241 0L73 0L73 708L241 708L241 420L244 420L497 708L711 708L406 382L729 0Z"/><path transform="translate(3426.5714285714284 0) scale(1 -1)" d="M242 657Q242 638 234.5 621.5Q227 605 214.5 593Q202 581 184.5 574Q167 567 148 567Q108 567 81 593.5Q54 620 54 657Q54 675 61 691.5Q68 708 81 720Q94 732 111 739.5Q128 747 148 747Q167 747 184.5 740Q202 733 214.5 721Q227 709 234.5 692.5Q242 676 242 657ZM66 0L66 498L230 498L230 0Z"/><path transform="translate(3683.795918367347 0) scale(1 -1)" d="M242 375L242 185Q242 150 255.5 132.5Q269 115 304 115Q316 115 329.5 117Q343 119 352 123L354 3Q337 -3 311 -7.5Q285 -12 259 -12Q209 -12 175 0.5Q141 13 120.5 36.5Q100 60 91 92.5Q82 125 82 165L82 375L2 375L2 498L81 498L81 629L242 629L242 498L359 498L359 375Z"/><path transform="translate(4017.0204081632655 0) scale(1 -1)" d="M407 306Q407 345 382.5 373Q358 401 309 401Q285 401 265 393.5Q245 386 230 373Q215 360 206 342.5Q197 325 196 306ZM558 243Q558 233 558 223Q558 213 557 204L196 204Q198 183 208.5 166Q219 149 235.5 136.5Q252 124 272.5 117Q293 110 315 110Q354 110 381 124.5Q408 139 425 162L539 90Q504 39 446.5 11.5Q389 -16 313 -16Q257 -16 207 1.5Q157 19 119.5 52.5Q82 86 60.5 135Q39 184 39 247Q39 308 60 357.5Q81 407 117 441.5Q153 476 202 495Q251 514 308 514Q363 514 409 495.5Q455 477 488 442Q521 407 539.5 357Q558 307 558 243Z"/></g></g></g></svg><span>Option B</span></div>
+ <div class="switch" role="group" aria-label="Kiểu xem">
+   <button id="grid"><svg aria-hidden="true" width="20" height="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M104,40H56A16,16,0,0,0,40,56v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,104,40Zm0,64H56V56h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,64H152V56h48v48Zm-96,32H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm0,64H56V152h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Zm0,64H152V152h48v48Z"/></svg>Xem nhóm</button>
+   <button id="solo"><svg aria-hidden="true" width="20" height="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M176,16H80A24,24,0,0,0,56,40V216a24,24,0,0,0,24,24h96a24,24,0,0,0,24-24V40A24,24,0,0,0,176,16ZM72,64H184V192H72Zm8-32h96a8,8,0,0,1,8,8v8H72V40A8,8,0,0,1,80,32Zm96,192H80a8,8,0,0,1-8-8v-8H184v8A8,8,0,0,1,176,224Z"/></svg>Dùng thử</button>
+ </div>
+</header>
+<div class="shell">
+ <aside class="rail">
+   <h2>24 màn và trạng thái</h2>
+   <nav aria-label="Nhóm màn hình"></nav>
+   <p class="disclaimer">Bản mẫu trên điện thoại. Các nút chỉ mở ảnh, không lưu dữ liệu hay thực hiện giao dịch.</p>
+ </aside>
+ <main>
+   <div class="heading">
+     <div class="text" aria-live="polite"><h1></h1><p id="note"></p></div>
+     <div class="picker mobile"><select aria-label="Chọn màn hoặc nhóm"></select><svg aria-hidden="true" width="20" height="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg></div>
+     <div class="navctrl">
+       <span id="count"></span>
+       <button id="prev" aria-label="Xem trước"><svg aria-hidden="true" width="20" height="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></svg></button>
+       <button id="next" aria-label="Xem tiếp"><svg aria-hidden="true" width="20" height="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></svg></button>
+     </div>
+   </div>
+   <div class="demo" id="demo"></div>
+   <footer id="foot"><svg aria-hidden="true" width="20" height="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M196,88a27.86,27.86,0,0,0-13.35,3.39A28,28,0,0,0,144,74.7V44a28,28,0,0,0-56,0v80l-3.82-6.13A28,28,0,0,0,35.73,146l4.67,8.23C74.81,214.89,89.05,240,136,240a88.1,88.1,0,0,0,88-88V116A28,28,0,0,0,196,88Zm12,64a72.08,72.08,0,0,1-72,72c-37.63,0-47.84-18-81.68-77.68l-4.69-8.27,0-.05A12,12,0,0,1,54,121.61a11.88,11.88,0,0,1,6-1.6,12,12,0,0,1,10.41,6,1.76,1.76,0,0,0,.14.23l18.67,30A8,8,0,0,0,104,152V44a12,12,0,0,1,24,0v68a8,8,0,0,0,16,0V100a12,12,0,0,1,24,0v20a8,8,0,0,0,16,0v-4a12,12,0,0,1,24,0Z"/></svg><span></span></footer>
+ </main>
+</div>
+<template id="guides">
+ <div class="aside">
+  <div class="screenlinks" role="group" aria-label="Cùng nhóm"></div>
+  <p id="explain"></p>
+  <div class="row">
+   <button id="spots" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M88,24V16a8,8,0,0,1,16,0v8a8,8,0,0,1-16,0ZM16,104h8a8,8,0,0,0,0-16H16a8,8,0,0,0,0,16ZM124.42,39.16a8,8,0,0,0,10.74-3.58l8-16a8,8,0,0,0-14.31-7.16l-8,16A8,8,0,0,0,124.42,39.16Zm-96,81.69-16,8a8,8,0,0,0,7.16,14.31l16-8a8,8,0,1,0-7.16-14.31ZM219.31,184a16,16,0,0,1,0,22.63l-12.68,12.68a16,16,0,0,1-22.63,0L132.7,168,115,214.09c0,.1-.08.21-.13.32a15.83,15.83,0,0,1-14.6,9.59l-.79,0a15.83,15.83,0,0,1-14.41-11L32.8,52.92A16,16,0,0,1,52.92,32.8L213,85.07a16,16,0,0,1,1.41,29.8l-.32.13L168,132.69ZM208,195.31,156.69,144h0a16,16,0,0,1,4.93-26l.32-.14,45.95-17.64L48,48l52.2,159.86,17.65-46c0-.11.08-.22.13-.33a16,16,0,0,1,11.69-9.34,16.72,16.72,0,0,1,3-.28,16,16,0,0,1,11.3,4.69L195.31,208Z"/></svg>Vùng bấm</button>
+   <a class="orig" target="_blank" rel="noopener"><svg aria-hidden="true" width="20" height="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,104a8,8,0,0,1-16,0V59.32l-66.33,66.34a8,8,0,0,1-11.32-11.32L196.68,48H152a8,8,0,0,1,0-16h64a8,8,0,0,1,8,8Zm-40,24a8,8,0,0,0-8,8v72H48V80h72a8,8,0,0,0,0-16H48A16,16,0,0,0,32,80V208a16,16,0,0,0,16,16H176a16,16,0,0,0,16-16V136A8,8,0,0,0,184,128Z"/></svg>Ảnh gốc</a>
+  </div>
+ </div>
+</template>
+<noscript>Bật JavaScript để chuyển màn hoặc mở ảnh trong thư mục screens.</noscript>
+<script src="./boards.js"></script>
+<script>
+const one=s=>document.querySelector(s)
+const list=boards.flatMap(g=>g.items)
+const path=s=>'screens/'+s.name+'.webp'
+const mobile=matchMedia('(max-width:704px)')
+let group,chosen,single,hint=false
+function browse(key){if(location.hash!=='#'+key)location.hash=key}
+function step(d){
+ const rows=single?list:boards
+ const i=rows.indexOf(single?chosen:group)
+ const dest=rows[(i+d+rows.length)%rows.length]
+ browse(dest.id?'group-'+dest.id:dest.name)
+}
+function device(s){
+ const frame=document.createElement("section")
+ frame.className='device'
+ frame.ariaLabel=s.title
+ const img=document.createElement('img')
+ img.alt=s.body
+ img.src=path(s)
+ img.width=1170
+ img.height=2532
+ const label=document.createElement('div')
+ label.className='label'
+ label.innerHTML=`<b>${s.title}</b><a target="_blank" rel="noopener" href="${path(s)}" aria-label="Ảnh gốc ${s.title}"><svg aria-hidden="true" width="20" height="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,104a8,8,0,0,1-16,0V59.32l-66.33,66.34a8,8,0,0,1-11.32-11.32L196.68,48H152a8,8,0,0,1,0-16h64a8,8,0,0,1,8,8Zm-40,24a8,8,0,0,0-8,8v72H48V80h72a8,8,0,0,0,0-16H48A16,16,0,0,0,32,80V208a16,16,0,0,0,16,16H176a16,16,0,0,0,16-16V136A8,8,0,0,0,184,128Z"/></svg></a>`
+ const screen=document.createElement('div')
+ screen.className='phone'
+ if(!single){
+   const cover=document.createElement('button')
+   cover.className='cover'
+   cover.setAttribute("aria-label","Dùng thử "+s.title)
+   cover.onclick=()=>browse(s.name)
+   cover.append(img)
+   screen.append(cover)
+ }else{
+   screen.append(img)
+   img.addEventListener("click",()=>one("#spots").click())
+   s.links.forEach(([target,x,y,w,h])=>{
+     const dest=list.find(f=>f.name===target)
+     const btn=document.createElement('button')
+     btn.className='aim'
+     btn.dataset.to=target
+     btn.title='Xem '+dest.title
+     btn.setAttribute("aria-label",btn.title)
+     btn.style.cssText=`left:${100*(x+w/2)/390}%;top:${100*(y+h/2)/844}%;width:${100*w/390}%;height:${100*h/844}%`
+     btn.onclick=()=>browse(target)
+     screen.append(btn)
+   })
+ }
+ frame.append(label,screen)
+ return frame
+}
+const nav=one('nav')
+boards.forEach(g=>{
+ const el=document.createElement('button')
+ el.innerHTML=g.ico+g.label
+ el.onclick=()=>browse(single?g.items[0].name:'group-'+g.id)
+ el.dataset.group=g.id
+ nav.append(el)
+})
+function draw(){
+ const key=location.hash.slice(1)
+ const lookup=list.find(s=>s.name===key)
+ single=!!lookup||(!key&&mobile.matches)
+ group=boards.find(g=>lookup?g.items.includes(lookup):'group-'+g.id===key)||boards[0]
+ chosen=lookup||group.items[0]
+ const idx=boards.indexOf(group)
+ document.body.classList.toggle('single',single)
+ one('h1').textContent=single?chosen.title:group.label
+ one('#note').textContent=single?group.label+' · Dữ liệu mẫu':group.note
+ document.title=(single?chosen.title:group.label)+' · TradieKite B'
+ one('#count').textContent=single?(list.indexOf(chosen)+1)+' / '+list.length:idx+1+' / '+boards.length
+ one('#grid').setAttribute('aria-pressed',!single)
+ one('#solo').setAttribute('aria-pressed',single)
+ for(const btn of nav.children)btn.setAttribute('aria-pressed',btn.dataset.group===group.id)
+ const select=one('select')
+ select.innerHTML=boards.map(g=>single?
+   `<optgroup label="${g.label}">${g.items.map(s=>`<option value="${s.name}">${s.title}</option>`).join('')}</optgroup>`:
+   `<option value="group-${g.id}">${g.label}</option>`).join('')
+ select.value=single?chosen.name:'group-'+group.id
+ const demo=one('#demo')
+ const restore=demo.contains(document.activeElement) && document.activeElement.matches(":focus-visible")
+ demo.replaceChildren(...(single?[chosen]:group.items).map(device))
+ one('#foot span').textContent=single?'Bấm vào khoảng trống trên màn hình mẫu để hiện hoặc ẩn vùng bấm.':'Chọn một màn để dùng thử. Dùng phím ← và → để đổi nhóm.'
+ if(single){
+  demo.append(one('#guides').content.cloneNode(true))
+  for(const [i,s] of group.items.entries()){
+   const btn=document.createElement('button')
+   btn.setAttribute('aria-pressed',s===chosen)
+   btn.innerHTML=`<span>${i+1}</span>${s.title}`
+   btn.onclick=()=>browse(s.name)
+   one('.screenlinks').append(btn)
+  }
+  one('#explain').textContent=chosen.tip
+  one('.orig').href=path(chosen)
+  const show=()=>{
+    one('#spots').setAttribute('aria-pressed',hint)
+    demo.classList.toggle('hints',hint)
+  }
+  one('#spots').onclick=()=>{hint=!hint;show()}
+  show()
+ }
+ if(restore)one('#solo').focus({preventScroll:true})
+ window.scrollTo(0,0)
+}
+one('#grid').onclick=()=>browse('group-'+group.id)
+one('#solo').onclick=()=>browse(chosen.name)
+one('#prev').onclick=()=>step(-1)
+one('#next').onclick=()=>step(1)
+one('select').onchange=e=>browse(e.target.value)
+addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
+ if(e.key==='Escape'&&single)browse('group-'+group.id)
+})
+addEventListener('hashchange',draw)
+draw()
+</script>
+</html>

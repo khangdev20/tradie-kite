@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradieKite · Một ngày đi làm của thợ</title>
+<style>
+:root{--ink:#0d1b33;--blue:#164bcb;--muted:#4c6079;--line:#dce4ee;--soft:#eff5ff;--rust:#a33320;color:var(--ink);background:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;line-height:1.52}
+*{box-sizing:border-box}html{font-size:16px}body,h1,h2,h3,p,figure{margin:0}button,select{color:inherit;font:inherit;cursor:pointer}a{color:var(--blue);text-underline-offset:3px}button{border:0;background:none}button,a,select,summary{touch-action:manipulation}button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #08739f;outline-offset:2px}header{border-bottom:1px solid var(--line)}.wrap{max-width:1340px;margin:auto;padding-inline:clamp(19px,4.5vw,68px)}.bar,.brand,.foot,.lead{display:flex;align-items:center;justify-content:space-between;gap:14px}.bar{min-height:66px;font-size:.91rem}.brand{font-weight:750;font-size:1.23rem;letter-spacing:-.04em;gap:9px}.brand svg{width:27px;height:27px;color:var(--blue)}.meta,.sub,figcaption{color:var(--muted);font-size:.88rem}.meta{margin-right:auto;border-left:1px solid var(--line);padding-left:15px}.frame{display:grid;grid-template-columns:315px minmax(0,1fr);gap:clamp(30px,4vw,70px)}aside{border-right:1px solid var(--line);padding:29px 25px 20px 0;display:flex;flex-direction:column;max-height:calc(100vh - 66px);position:sticky;top:0}aside h1{font-size:1.42rem;letter-spacing:-.04em;line-height:1.22;margin-bottom:8px}.sub{margin:0 0 18px}.filter{display:block;font-weight:620;font-size:.82rem}select{margin-top:6px;display:block;background:white;border:1px solid #bccbde;border-radius:10px;padding:9px 10px;font-weight:550;font-size:.95rem;min-height:44px;width:100%;max-width:100%}nav{overflow:auto;scrollbar-width:thin;margin:17px -12px 0 -6px;padding:0 8px 0 6px}.navItem{display:grid;grid-template-columns:25px 1fr;gap:6px;align-items:baseline;min-height:48px;padding:12px 7px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);font-size:.93rem;font-weight:510;line-height:1.4}.idx{font-size:.79rem;font-variant-numeric:tabular-nums;color:var(--muted)}.navItem:hover{background:#f6f8fc}.navItem[aria-current]{background:var(--soft);border-radius:9px;border-bottom-color:transparent;color:var(--blue);font-weight:680}.navItem[aria-current] .idx{color:inherit}#main{min-width:0;padding:34px 0 50px}.lead{font-size:.9rem;color:var(--blue);font-weight:620}.position{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}h2{font-size:clamp(1.9rem,3vw,2.75rem);letter-spacing:-.045em;line-height:1.13;margin:15px 0 13px;max-width:31ch;text-wrap:balance}h3{font-size:1.02rem;letter-spacing:-.014em;margin:20px 0 3px}.path{color:var(--muted);font-size:.94rem}.story{font-size:1.08rem;margin-top:20px;max-width:74ch}.compare{margin:24px 0 8px;display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}.sample{display:flex;flex-direction:column;border-top:2px solid var(--line);padding:12px 0 0}.sample.after{border-color:var(--blue)}.tag{font-size:.88rem;font-weight:650;color:var(--muted);margin-bottom:10px}.after .tag{color:var(--blue)}.example{padding:17px 18px;min-height:150px;display:flex;flex-direction:column;justify-content:center;background:#f4f6f9;border-radius:13px;flex:1;gap:4px;overflow-wrap:anywhere}.after .example{background:var(--soft)}.example b{font-size:1.06rem;letter-spacing:-.02em}.example span{color:var(--muted);font-size:.95rem}.example strong{display:block;margin-top:7px;border-top:1px solid #cfd9e7;padding-top:11px;font-size:.96rem;font-weight:620;color:var(--rust)}.after .example strong{color:var(--blue)}figcaption{font-size:.8rem}.copy{max-width:74ch;color:#263c56}.copy h3{color:var(--ink)}.ev{border-block:1px solid var(--line);margin:23px 0 15px;color:var(--muted);font-size:.94rem}.ev summary{padding:13px 0;cursor:pointer;font-weight:620;color:var(--ink)}.ev div{padding-bottom:15px}.src{margin-top:9px;display:flex;flex-wrap:wrap;gap:4px 18px;overflow-wrap:anywhere;font-size:.88rem}.foot button,.outline{display:inline-flex;align-items:center;min-height:46px;border-radius:10px;font-weight:620;padding:9px 17px;color:var(--blue);background:var(--soft)}.foot .next{background:var(--blue);color:white}.foot button:disabled{opacity:.44;cursor:default}.mobilepick{display:none}.foot{margin-top:14px}#article:focus{outline:none}footer{border-top:1px solid var(--line);padding-block:21px;font-size:.85rem;color:var(--muted)}.printonly{display:none}
+@media(max-width:930px){.frame{grid-template-columns:minmax(0,1fr);gap:0}nav{display:none}aside{max-height:none;position:static;padding:20px 0 0;border:0}aside h1{font-size:1.25rem}.mobilepick{display:block;min-width:0}.filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:9px}#main{padding:23px 0 29px}.meta{display:none}.sub{margin-bottom:12px}.bar{min-height:55px}h2{font-size:1.85rem}.story{margin-top:14px;font-size:1rem}.compare{gap:10px;margin-top:18px}.example{padding:14px;justify-content:flex-start;min-height:140px}.example strong{margin-top:auto}.example span{padding-bottom:9px}.lead{flex-wrap:wrap}.path{font-size:.88rem}}
+@media(max-width:510px){.filters{grid-template-columns:1fr}.compare{grid-template-columns:1fr;gap:14px}.example{min-height:0}.sample{border-top:0;padding:0}.tag{margin-bottom:6px}.example span{padding-bottom:4px}.example strong{padding-top:7px}.brand{font-size:1.07rem}.bar{gap:8px;font-size:.85rem}.position{font-size:.81rem}.foot button{padding-inline:12px}.lead{gap:5px}.wrap{padding-inline:18px}select{font-size:1rem}}
+@media print{header,footer,aside,#main{display:none}.printonly{display:block}.printonly article{page-break-after:always;font-size:12pt}.printonly article:last-child{page-break-after:auto}.ev{display:block}.wrap{padding:0}.printonly h2{font-size:25pt}.example{border:1px solid var(--line)}a{color:#172135}}
+</style>
+<header><div class="wrap bar"><span class="brand"><svg viewBox="0 0 30 30" aria-hidden="true"><path fill="currentColor" d="M2 11 28 2 13 18l-7-4 5-1zM15 20l12-14-5 18z"/><path stroke="currentColor" stroke-width="2" d="M13 20q-1 5-5 5t-5 3" fill="none"/></svg>TradieKite</span><span class="meta">Rà soát ứng dụng · 30/12/2026</span><a href="README.md">Báo cáo đầy đủ</a></div></header>
+<div class="wrap frame">
+<aside>
+<h1>Một ngày đi làm của thợ</h1>
+<p class="sub">16 tình huống · 3 đợt đề xuất</p>
+<div class="filters">
+<label class="filter">Lọc theo công việc<select id="filter"><option value="">Tất cả tình huống</option><option value="first">Ưu tiên sửa trước</option><option>Nhận việc &amp; đặt lịch</option><option>Tại công trình</option><option>Thu tiền</option><option>Cuối ngày</option></select></label>
+<label class="filter mobilepick">Chọn tình huống<select id="jump"></select></label>
+</div>
+<nav aria-label="Tình huống" id="list"></nav>
+</aside>
+<main id="main">
+<noscript>Vui lòng mở <a href="README.md">bản đọc đầy đủ</a> nếu đã tắt JavaScript.</noscript>
+<article id="article" tabindex="-1" aria-labelledby="name"></article>
+<div class="foot"><button id="prev">← Trước</button><button id="next" class="next">Tiếp theo →</button></div>
+</main></div>
+<div class="printonly"></div>
+<footer><div class="wrap">Kiểm tra bằng dữ liệu mẫu trên mã hiện tại. Các minh họa chỉ dùng để so sánh, chưa triển khai vào ứng dụng.</div></footer>
+<script>
+const cases = [
+  {
+    "num": 1,
+    "code": "01",
+    "stage": 1,
+    "group": "Thu tiền",
+    "title": "Hóa đơn bỏ sót vật tư đang nhập",
+    "route": "Invoice → Add item → Create invoice",
+    "step": "Đã có $95 tiền công. Nhập thêm Copper elbows giá $15.50, chưa bấm Add, rồi bấm Create invoice. Ca thử không tính GST.",
+    "obs": "Nút tạo đổi màu nhưng vẫn bấm được. Yêu cầu gửi đi chỉ có $95 và app mở màn ký. Thợ dễ bỏ sót một khoản khi đang vội.",
+    "fix": "Khi còn dòng nhập dở, cho thợ thêm dòng đó hoặc hủy trước khi tạo. Đặt tổng sau khi thêm ngay cạnh nút. Nếu nhập thiếu, đưa con trỏ đến ô cần sửa và giữ dữ liệu.",
+    "test": "Thêm vật tư rồi tạo phải lưu đúng hai dòng, tổng $110.50. Hủy dòng mới giữ $95. Thử cả khi mất mạng và khi tạo từ báo giá đã duyệt.",
+    "now": [
+      "Copper elbows",
+      "Price ($)   15.50",
+      "Create invoice · $95.00"
+    ],
+    "plan": [
+      "Copper elbows",
+      "$95.00 labour + $15.50 parts",
+      "Add item · Total $110.50"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/invoices/InvoiceScreen.tsx",
+        "line": [
+          "237",
+          "334",
+          "389",
+          "417",
+          "452",
+          "653"
+        ]
+      }
+    ],
+    "ev": "Tiền công $95, vật tư $15.50. Yêu cầu tạo chỉ có một dòng $95. App chuyển đến Signature.",
+    "file": "invoiceAndCustomerUpgrade"
+  },
+  {
+    "num": 2,
+    "code": "02",
+    "stage": 1,
+    "group": "Nhận việc & đặt lịch",
+    "title": "Sửa liên hệ nhưng việc vẫn gắn với khách cũ",
+    "route": "Profile → Customers → New job for customer",
+    "step": "Mở hồ sơ A, điền tên và điện thoại của B ngay trong New job rồi lưu.",
+    "obs": "Biểu mẫu gửi tên và số của B cùng ID của A. Khi tạo online, API ưu tiên hồ sơ A. Nếu sau đó dùng theo dõi hành trình, hệ thống có thể gửi liên kết tới số của A.",
+    "fix": "Hiện một hàng khách đã liên kết với nút Change. Tìm theo tên hoặc số ngay trong New job. Chọn khách khác, tạo khách mới và sửa hồ sơ là ba thao tác riêng. Địa chỉ công trình vẫn sửa độc lập.",
+    "test": "Đổi sang B thì cả ID và liên hệ thuộc B. Nếu chỉ đổi địa chỉ thi công, liên hệ của A không đổi. Kiểm tra cả hai khách trùng tên và quay lại giữa chừng.",
+    "now": [
+      "Customer B",
+      "Phone   0400 000 002",
+      "Save job"
+    ],
+    "plan": [
+      "Customer A",
+      "0400 000 001 · Linked customer",
+      "Change customer"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/customers/CustomerDetailScreen.tsx",
+        "line": [
+          "311"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/screens/jobs/NewJobScreen.tsx",
+        "line": [
+          "136",
+          "238"
+        ]
+      },
+      {
+        "path": "tradie-kite-api/src/services/job.service.ts",
+        "line": [
+          "61",
+          "115",
+          "163"
+        ]
+      },
+      {
+        "path": "tradie-kite-api/src/routes/jobs/index.ts",
+        "line": [
+          "301"
+        ]
+      }
+    ],
+    "ev": "Khi đổi cả tên và số, app gửi ID của A cùng tên và số của B. Đã đối chiếu quy tắc ưu tiên ID ở API, không gửi tin nhắn thật.",
+    "file": "newJobUpgrade"
+  },
+  {
+    "num": 3,
+    "code": "03",
+    "stage": 1,
+    "group": "Nhận việc & đặt lịch",
+    "title": "Ngày chọn trong lịch bị mất khi thêm việc",
+    "route": "Today → Schedule → Ngày trống → Add job",
+    "step": "Chọn một ngày trống tuần tới. Chạm Add job và kiểm tra ngày trong mục When trước khi lưu.",
+    "obs": "Lịch hứa thêm việc vào ngày đã chọn nhưng không truyền ngày sang New job. Form lấy mốc nửa giờ tiếp theo tính từ hiện tại. Khi nút Save job cố định, ngày bị đặt lại dễ lọt khỏi tầm nhìn.",
+    "fix": "Giữ ngày đã chọn, cho chọn giờ trên chính ngày đó và hiện ngày giờ ngắn gọn gần Save job. Nếu thêm từ Jobs như thường lệ, giữ mặc định hiện có.",
+    "test": "Chọn ngày 10/01/2030 rồi lưu. Kiểm tra ngày địa phương của scheduledAt và ngày có việc khi quay lại lịch. Thử qua ranh giới tháng và năm.",
+    "now": [
+      "Thu 10 Jan 2030",
+      "Add job → New job",
+      "When · Next slot today"
+    ],
+    "plan": [
+      "Thu 10 Jan 2030",
+      "When   9:00 am – 10:00 am",
+      "Save job · 10 Jan"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/calendar/CalendarScreen.tsx",
+        "line": [
+          "251",
+          "275"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/screens/jobs/NewJobScreen.tsx",
+        "line": [
+          "52",
+          "136"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/i18n/locales/en-AU/main.json",
+        "line": [
+          "173"
+        ]
+      }
+    ],
+    "ev": "Ngày được chọn là 10/01/2030. Thao tác chuyển màn chỉ truyền NewJob và initial=false, thiếu ngày.",
+    "file": "dailyCoreUpgrade"
+  },
+  {
+    "num": 4,
+    "code": "04",
+    "stage": 1,
+    "group": "Thu tiền",
+    "title": "Đã nhận tiền mặt vẫn thấy Collect",
+    "route": "Invoices → Unpaid → Collect → Cash",
+    "step": "Ghi nhận tiền mặt cho hóa đơn đã phát hành khi ngoại tuyến. Trở về Unpaid trước khi đồng bộ. Mở chi tiết và menu More.",
+    "obs": "Danh sách vẫn mời thu. Chi tiết ẩn Collect nhưng còn Share payment reminder. Màn thanh toán có khóa chống ghi lặp. Rủi ro đã thấy là nhắc nhầm khách và khiến thợ nghi ngờ kết quả.",
+    "fix": "Dùng chung trạng thái chờ đồng bộ ở danh sách, chi tiết và menu. Thay Collect bằng trạng thái tiền mặt, cho xem hàng đợi và tạm ẩn nhắc nợ. Giữ số liệu kế toán theo máy chủ đến khi xác nhận.",
+    "test": "Chỉ cùng hóa đơn trong đúng hồ sơ bị khóa, kể cả khi ID tạm chuyển thành ID thật. Đồng bộ thành công chuyển sang Paid. Nếu lỗi, chỉ rõ bước xử lý tiếp.",
+    "now": [
+      "Ada · INV-0042",
+      "$286.00 · Unpaid",
+      "Collect"
+    ],
+    "plan": [
+      "Ada · INV-0042",
+      "$286.00 cash · Waiting to sync",
+      "View sync status"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/invoices/InvoiceListScreen.tsx",
+        "line": [
+          "80",
+          "180",
+          "244"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx",
+        "line": [
+          "379",
+          "498",
+          "654"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/screens/invoices/PaymentScreen.tsx",
+        "line": [
+          "111"
+        ]
+      }
+    ],
+    "ev": "Cùng một hóa đơn SENT trong hàng đợi. Danh sách có Collect, chi tiết không có Collect, mở More vẫn có Share payment reminder.",
+    "file": "moneyResync"
+  },
+  {
+    "num": 5,
+    "code": "05",
+    "stage": 2,
+    "group": "Tại công trình",
+    "title": "Vuốt khởi hành có thể gửi SMS mà thợ chưa biết",
+    "route": "Jobs → Confirmed → Slide to start commute",
+    "step": "Dùng ca đã đặt, có quyền theo dõi và đang online. Xem hai lựa chọn dưới cùng trước khi vuốt.",
+    "obs": "Nút trượt chỉ nói khởi hành. API cố gửi SMS kèm liên kết theo dõi nếu có số. Nút Start without tracking lại bắt đầu công việc ngay. Hai hành động khác nhau về cả trạng thái lẫn thông báo cho khách.",
+    "fix": "Trước khi vuốt, nêu rõ người nhận và việc chia sẻ vị trí. Phân biệt khởi hành với bắt đầu làm tại chỗ. Giữ cử chỉ xác nhận và hiển thị kết quả gửi thực tế.",
+    "test": "Thiếu số thì không hứa gửi. Khi có số, cho kiểm tra tên và số rút gọn. Chọn bắt đầu tại chỗ không gửi SMS. Không dùng SMS thật để thử.",
+    "now": [
+      "Slide to start commute",
+      "Mia · 1 King St",
+      "Start without tracking"
+    ],
+    "plan": [
+      "On my way to Mia",
+      "Share a tracking link by SMS · ••0012",
+      "Slide to start & text Mia"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx",
+        "line": [
+          "176",
+          "292",
+          "336",
+          "466",
+          "572"
+        ]
+      },
+      {
+        "path": "tradie-kite-api/src/routes/jobs/index.ts",
+        "line": [
+          "301"
+        ]
+      }
+    ],
+    "ev": "Với quyền theo dõi, nút ghi Slide to start commute. Màn hình chưa có nội dung nói về SMS hay tracking link. Kiểm tra đường gửi trong API, không kích hoạt dịch vụ.",
+    "file": "designResyncJobs"
+  },
+  {
+    "num": 6,
+    "code": "06",
+    "stage": 2,
+    "group": "Tại công trình",
+    "title": "Ghi chú có thể mất sau lần lưu lỗi",
+    "route": "Job → Notes → Edit → Back",
+    "step": "Điện thoại vẫn báo online. Ghi vật tư, đợi lưu bị timeout, sau đó rời và mở lại việc.",
+    "obs": "Có Retry khi còn trong màn hình. Sau lỗi, nội dung mới chỉ ở bộ nhớ của trình sửa. Khi trình sửa bị tháo và mở lại, thử nghiệm chỉ lấy được bản cũ.",
+    "fix": "Bảo vệ cả nút Back lẫn vuốt quay lại. Cho thử lại hoặc giữ bản nháp theo việc và hồ sơ. Chỉ bỏ sau khi xác nhận và báo rõ nếu chưa lưu được trên máy.",
+    "test": "Mô phỏng lỗi khi đang online, sửa tiếp rồi rời màn. Mở lại phải khôi phục đúng bản mới nhất. Đổi hồ sơ không được hiện nháp của người khác.",
+    "now": [
+      "Notes not saved",
+      "Extra material",
+      "Retry"
+    ],
+    "plan": [
+      "Keep your note?",
+      "Extra material · Not uploaded",
+      "Keep draft & leave"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/jobs/useJobNotes.ts",
+        "line": [
+          "29",
+          "45",
+          "65",
+          "75"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx",
+        "line": [
+          "445",
+          "596",
+          "609"
+        ]
+      }
+    ],
+    "ev": "Giả lập lỗi lưu. Hook báo saveFailed. Rời màn rồi mở lại hook, chỉ còn ghi chú cũ. Thao tác vuốt vật lý chưa được thử.",
+    "file": "moneyResync"
+  },
+  {
+    "num": 7,
+    "code": "07",
+    "stage": 2,
+    "group": "Nhận việc & đặt lịch",
+    "title": "Quay lại khi đổi khách có thể mất báo giá",
+    "route": "Invoices → Quotes → New quote → Change",
+    "step": "Chọn Sam, nhập một dòng Sink giá $100. Chọn Change để tìm khách khác rồi bấm Back khi chưa chọn ai.",
+    "obs": "Change xóa lựa chọn khách và công việc ngay lập tức. Back trong danh sách gọi thoát toàn bộ màn báo giá, chưa lưu nội dung. Thợ chỉ định hủy việc chọn khách.",
+    "fix": "Giữ khách và việc cũ đến khi xác nhận thay đổi. Back trong danh sách trả về đúng báo giá. Khi thoát hẳn mới hỏi có muốn bỏ nội dung chưa lưu.",
+    "test": "Quay về phải còn Sam, công việc, số lượng và giá. Đổi thật sang khách khác thì yêu cầu chọn lại việc phù hợp. Áp dụng cho cả sửa nháp và tạo mới.",
+    "now": [
+      "Choose customer",
+      "Change → Back",
+      "Exit quote"
+    ],
+    "plan": [
+      "Back to quote",
+      "Sam · Sink · $100.00",
+      "Continue editing"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/invoices/QuoteEditor.tsx",
+        "line": [
+          "38",
+          "119",
+          "163",
+          "179"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/screens/invoices/QuoteScreen.tsx",
+        "line": [
+          "24",
+          "156"
+        ]
+      }
+    ],
+    "ev": "Sau Change, nút Back của trình chọn gọi goBack một lần, chưa yêu cầu lưu báo giá.",
+    "file": "b8-slice1-trust"
+  },
+  {
+    "num": 8,
+    "code": "08",
+    "stage": 2,
+    "group": "Thu tiền",
+    "title": "Hủy chia sẻ nhưng hóa đơn vẫn hiện Sent",
+    "route": "Invoice → Send invoice → Hủy chia sẻ trên iOS",
+    "step": "Phát hành một hóa đơn nháp, sau đó đóng bảng chia sẻ mà chưa chọn người nhận.",
+    "obs": "API đã đặt SENT và có thể đã tạo hạn thanh toán trước khi mở chia sẻ. App báo Sharing cancelled, nhưng sau khi đóng thông báo vẫn thấy Sent. Lối gửi lại nằm dưới tên Share payment reminder.",
+    "fix": "Ghi rõ hóa đơn đã phát hành. Khi biết người dùng hủy hoặc lấy link lỗi, cho Share again ngay tại chỗ. Tránh suy đoán người nhận đã nhận hay đã xem.",
+    "test": "Hủy rồi chia sẻ lại không phát hành lần hai, không đổi ngày đến hạn và không gửi tự động. Khi không xác định được kết quả, tránh khẳng định đã giao.",
+    "now": [
+      "Sent · 25 Dec",
+      "Sharing cancelled",
+      "Share payment reminder"
+    ],
+    "plan": [
+      "Issued · 25 Dec",
+      "Sharing cancelled · Invoice saved",
+      "Share again"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx",
+        "line": [
+          "296",
+          "319",
+          "440",
+          "654"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/screens/invoices/InvoiceLink.tsx",
+        "line": [
+          "17"
+        ]
+      },
+      {
+        "path": "tradie-kite-api/src/routes/invoices/index.ts",
+        "line": [
+          "311"
+        ]
+      }
+    ],
+    "ev": "Giả lập iOS trả về dismissedAction. Có cảnh báo Sharing cancelled, nhãn Sent và lựa chọn Share payment reminder.",
+    "file": "invoiceAndCustomerUpgrade"
+  },
+  {
+    "num": 9,
+    "code": "09",
+    "stage": 3,
+    "group": "Nhận việc & đặt lịch",
+    "title": "Bấm In 1 hr lúc 08:01 lại ra 09:30",
+    "route": "New job → Schedule → In 1 hr",
+    "step": "Mở form lúc 08:01 rồi chọn In 1 hr. Kiểm tra lại khi để form mở qua một mốc nửa giờ.",
+    "obs": "App làm tròn lên 08:30 rồi cộng thêm một giờ thành 09:30. Các mốc được tính một lần khi mở form. Nhãn tương đối dễ khiến thợ hẹn sai giờ với khách.",
+    "fix": "Giữ quy tắc làm tròn nếu cần, nhưng ghi giờ thật ngay trên nút. Tính lại gợi ý khi trở lại form. Không tự đổi giờ mà thợ đã chọn.",
+    "test": "08:01 phải thấy 09:30 trước khi chọn nếu giữ cách làm tròn. Thử lúc 23:45 và ghi rõ ngày mai khi qua nửa đêm.",
+    "now": [
+      "08:01",
+      "In 1 hr",
+      "09:30 am"
+    ],
+    "plan": [
+      "Choose a time",
+      "Next available   8:30 am",
+      "9:30 am"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/utils/when.ts",
+        "line": [
+          "5",
+          "58"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/components/jobs/JobForm.tsx",
+        "line": [
+          "201",
+          "235"
+        ]
+      }
+    ],
+    "ev": "Hàm tính mốc tại 08:01 trả 09:30, chênh 89 phút. Nút lấy giờ tính sẵn lúc mở biểu mẫu.",
+    "file": "dailyCoreUpgrade"
+  },
+  {
+    "num": 10,
+    "code": "10",
+    "stage": 3,
+    "group": "Nhận việc & đặt lịch",
+    "title": "Ca đã xác nhận thiếu cách dời giờ",
+    "route": "Jobs → Upcoming → Job đã có lịch",
+    "step": "Khách gọi dời lịch sửa vòi từ 09:00 sang 13:00. Mở một việc tạo thủ công đã có ngày và địa chỉ.",
+    "obs": "Nút Edit trong chi tiết dành cho ghi chú. Form xếp lịch chỉ dùng cho một số yêu cầu chưa đủ thông tin. API đã có đường dẫn dời lịch nhưng app chưa gọi.",
+    "fix": "Đặt Reschedule cạnh ngày giờ cho việc đủ quyền ở trạng thái phù hợp. Hiện giờ cũ và mới, giữ mã việc, ghi chú và liên kết hóa đơn. Nêu rõ khách đã được thông báo hay chưa.",
+    "test": "Đổi giờ phải cập nhật Jobs, Schedule và Today sau khi máy chủ xác nhận. Nếu lịch đã đổi ở thiết bị khác, báo xung đột. Không tự gửi SMS.",
+    "now": [
+      "Confirmed · 9:00 am",
+      "Tap repair",
+      "Edit job notes"
+    ],
+    "plan": [
+      "Move this job?",
+      "9:00 am → 1:00 pm · Today",
+      "Confirm new time"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx",
+        "line": [
+          "176",
+          "394",
+          "557"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/utils/jobStatus.ts",
+        "line": [
+          "16"
+        ]
+      },
+      {
+        "path": "tradie-kite-api/src/routes/jobs/index.ts",
+        "line": [
+          "361"
+        ]
+      }
+    ],
+    "ev": "Việc MANUAL, UPCOMING, có địa chỉ và giờ. Edit trỏ đến ghi chú. Không tìm thấy thao tác dời lịch trong chi tiết.",
+    "file": "designResyncJobs"
+  },
+  {
+    "num": 11,
+    "code": "11",
+    "stage": 3,
+    "group": "Nhận việc & đặt lịch",
+    "title": "Cùng một ca có thể thuộc hai ngày khác nhau",
+    "route": "Schedule → Jobs today · Brisbane",
+    "step": "Đặt múi giờ máy là Brisbane. Lúc 08:00 ngày 30/12/2026, xem ca khẩn cấp 23:30 cùng ngày qua lịch và lối tắt Jobs today.",
+    "obs": "Lịch theo ngày trên điện thoại nên có ca này. Bộ lọc Jobs today khớp số liệu API theo Sydney, lúc đó đã qua nửa đêm ở Sydney. Ca không xuất hiện trong kết quả lọc.",
+    "fix": "Chốt một quy tắc ngày làm việc theo hồ sơ cho lịch, số đếm và bộ lọc. Nếu cần giữ múi giờ báo cáo riêng, ghi rõ. Giữ nguyên thời điểm gốc của cuộc hẹn.",
+    "test": "Thử Brisbane và Sydney ở cả hai mùa, gần nửa đêm. Chạm số việc hôm nay phải trả về đúng các việc được tính, kể cả sau khi app trở lại từ nền.",
+    "now": [
+      "Schedule · 30 Dec",
+      "Emergency call · 11:30 pm",
+      "Jobs today · 0"
+    ],
+    "plan": [
+      "30 Dec · Brisbane",
+      "Emergency call · 11:30 pm",
+      "Jobs today · 1"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/calendar/CalendarScreen.tsx",
+        "line": [
+          "148",
+          "164"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/screens/jobs/JobListScreen.tsx",
+        "line": [
+          "115",
+          "175"
+        ]
+      },
+      {
+        "path": "tradie-kite-api/src/routes/tradies/handler.ts",
+        "line": [
+          "15"
+        ]
+      }
+    ],
+    "ev": "Ca 23:30 ở Brisbane có trong lịch 30/12. Hàm isDashboardJob trả false lúc 08:00 cùng ngày. Đã dùng TZ=Australia/Brisbane.",
+    "file": "dailyCoreUpgrade"
+  },
+  {
+    "num": 12,
+    "code": "12",
+    "stage": 3,
+    "group": "Thu tiền",
+    "title": "Khách vắng mặt, khó quay lại hóa đơn vừa tạo",
+    "route": "Create invoice → Customer Signature → Back",
+    "step": "Tạo hóa đơn $95 rồi quay lại vì khách không ở công trình. Thử tăng số giờ công trên màn tạo còn mở.",
+    "obs": "Màn ký có Back và Done. Trình tạo vẫn cho tăng số lượng để thấy $190 nhưng nút tạo đã khóa, bản đã lưu vẫn là $95. Không có lối xem ngay bản vừa tạo tại đây.",
+    "fix": "Cho Review invoice hoặc Sign later đưa về đúng hóa đơn đã lưu. Khi quay lại, không để bản nhập trông như còn sửa được nếu các thay đổi không thể lưu.",
+    "test": "Giữ cùng một ID và tổng tiền. Tôn trọng yêu cầu chữ ký, quyền phát hành và hạn chế ngoại tuyến. Không tự gửi hoặc tạo thêm hóa đơn.",
+    "now": [
+      "Customer Signature",
+      "Back → Change labour to 2 hr",
+      "Create invoice · $190.00 (disabled)"
+    ],
+    "plan": [
+      "Invoice saved · $95.00",
+      "Signature pending",
+      "Review invoice"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/invoices/InvoiceScreen.tsx",
+        "line": [
+          "375",
+          "417",
+          "456",
+          "572"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/screens/invoices/SignatureScreen.tsx",
+        "line": [
+          "117",
+          "125"
+        ]
+      }
+    ],
+    "ev": "App điều hướng tới Signature với $95. Khi giữ màn tạo bên dưới và chỉnh số lượng, giao diện đổi thành $190 nhưng nút bị khóa, API giả chỉ nhận một yêu cầu.",
+    "file": "invoiceAndCustomerUpgrade"
+  },
+  {
+    "num": 13,
+    "code": "13",
+    "stage": 3,
+    "group": "Cuối ngày",
+    "title": "Hai công trình giống hệt nhau khi gắn chi phí",
+    "route": "Profile → Expenses → Add expense → Link job",
+    "step": "Khách Mia có hai Quick Job, một ở Milton, một ở Toowong. Mở Link job để gắn hóa đơn vật tư.",
+    "obs": "Quick Job dùng cùng tiêu đề Job for Mia. Hai lựa chọn đều ghi Mia ở dòng phụ vì có tên khách nên địa chỉ bị ẩn. Khi chọn xong chỉ còn tiêu đề.",
+    "fix": "Thêm ngày và địa chỉ ngắn vào từng lựa chọn, giữ lại khi thu gọn. Nếu vẫn trùng, thêm giờ hoặc số nhà. Ưu tiên tìm nhanh trong dữ liệu sẵn có.",
+    "test": "Thợ phân biệt hai công trình bằng mắt và bằng trình đọc màn hình, kiểm tra được nơi đã chọn trước Save expense. Giữ lựa chọn No job và tải thêm.",
+    "now": [
+      "Job for Mia · Mia",
+      "Job for Mia · Mia",
+      "Job · Job for Mia"
+    ],
+    "plan": [
+      "Job for Mia · 30 Dec",
+      "Milton · 1 King St",
+      "Toowong · 8 Park St"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/jobs/QuickJobScreen.tsx",
+        "line": [
+          "61"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/screens/expenses/ExpenseDetails.tsx",
+        "line": [
+          "45",
+          "87"
+        ]
+      }
+    ],
+    "ev": "Hai việc thử ở Milton và Toowong đều có tiêu đề Job for Mia, dòng phụ Mia. Khi chọn, nhãn chỉ có Job · Job for Mia.",
+    "file": "dailyCoreUpgrade"
+  },
+  {
+    "num": 14,
+    "code": "14",
+    "stage": 3,
+    "group": "Cuối ngày",
+    "title": "Khó biết thay đổi nào đang kẹt đồng bộ",
+    "route": "Offline & sync → Saved on this phone",
+    "step": "Tạo hai ghi chú cho hai việc. Giả lập một mục đã lỗi một lần và một mục đã chạm ngưỡng năm lần.",
+    "obs": "Cả hai hàng hiện Job notes và Not synced · Try again dù trạng thái thử lại khác nhau. Chạm hàng không có tác dụng. Có Sync now và nút bỏ cả nhóm với bước xác nhận.",
+    "fix": "Cho biết việc nào, giờ, trạng thái đang chờ hoặc cần can thiệp. Cho xem việc liên quan và dùng Sync now hiện có. Đặt thao tác bỏ dữ liệu cách xa thao tác phục hồi.",
+    "test": "Nhận ra ngay mục đã dừng thử tự động. Không lộ toàn văn ghi chú. Giữ phạm vi từng hồ sơ, thứ tự xử lý và khóa chống ghi lặp khi đồng bộ lại.",
+    "now": [
+      "Job notes",
+      "Not synced · Try again",
+      "Sync now"
+    ],
+    "plan": [
+      "Tap repair · Milton",
+      "Job notes · Needs attention",
+      "View job"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/settings/SyncHealthScreen.tsx",
+        "line": [
+          "34",
+          "56",
+          "105"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/hooks/useOfflineQueue.ts",
+        "line": [
+          "12",
+          "175",
+          "249",
+          "275"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/hooks/useAutoSync.ts",
+        "line": [
+          "47"
+        ]
+      }
+    ],
+    "ev": "Hai ghi chú của hai việc khác nhau, một mục lỗi một lần và một mục lỗi năm lần. Cả hai cùng tiêu đề, cùng dòng phụ và không phản hồi khi chạm vào hàng.",
+    "file": "moneyResync"
+  },
+  {
+    "num": 15,
+    "code": "15",
+    "stage": 3,
+    "group": "Cuối ngày",
+    "title": "Thông báo đã nhận tiền không mở hóa đơn",
+    "route": "Today → Notifications → Payment received",
+    "step": "Chạm thông báo thanh toán có sẵn ID và số hóa đơn. Thử mở lại thông báo khi đã đọc.",
+    "obs": "App đánh dấu đã đọc rồi dừng. Khi đã đọc, hàng không còn hành động. Thợ phải chuyển sang Invoices rồi tự tìm chứng từ.",
+    "fix": "Cho mở đúng hóa đơn từ cả thông báo đã đọc và chưa đọc. Kiểm tra quyền và hồ sơ trước khi mở. Khi không có ID hợp lệ, vẫn cho đọc thông báo.",
+    "test": "Tìm đúng chứng từ đã thanh toán kể cả khi Invoices đang lọc Unpaid. Quyền đã thay đổi thì giải thích lý do thay vì mở nhầm hồ sơ.",
+    "now": [
+      "Payment received",
+      "$95.00 paid for INV-003",
+      "Marked as read"
+    ],
+    "plan": [
+      "Payment received",
+      "$95.00 · INV-003",
+      "View invoice"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/notifications/NotificationsScreen.tsx",
+        "line": [
+          "49",
+          "155",
+          "295"
+        ]
+      },
+      {
+        "path": "tradie-kite-api/src/services/payment.service.ts",
+        "line": [
+          "492"
+        ]
+      }
+    ],
+    "ev": "Thử một thông báo có invoiceId. App gọi đánh dấu đã đọc nhưng không gọi điều hướng.",
+    "file": "designResyncJobs"
+  },
+  {
+    "num": 16,
+    "code": "16",
+    "stage": 3,
+    "group": "Cuối ngày",
+    "title": "Review invoices có thể mở nhầm danh sách",
+    "route": "Today → All done for today → Review invoices",
+    "step": "Kết thúc ca cuối, chỉ còn một hóa đơn nháp. Mở Review invoices khi tab Invoices đang để Unpaid hoặc trước đó xem Paid.",
+    "obs": "Máy chủ tính cả nháp trong số hóa đơn cần xem. Nút chỉ chuyển tab, không chỉ định danh sách. Unpaid loại nháp, còn bộ lọc cũ có thể vẫn được giữ.",
+    "fix": "Nếu chỉ có nháp, mở Drafts. Nếu chỉ còn cần thu, mở Unpaid. Khi có cả hai, hiển thị số lượng và lối chuyển rõ ràng. Dùng trạng thái từng hóa đơn để xác định số nháp.",
+    "test": "Ca thử chỉ có một nháp phải dẫn đúng đến nháp đó. Phân biệt lối tắt với việc chuyển tab thủ công. Không xóa bộ lọc người dùng ở lối vào thông thường.",
+    "now": [
+      "All done for today",
+      "Review invoices",
+      "Unpaid · 0"
+    ],
+    "plan": [
+      "All done for today",
+      "1 draft to review",
+      "Review draft"
+    ],
+    "refs": [
+      {
+        "path": "tradie-kite-app/src/screens/dashboard/DashboardScreen.tsx",
+        "line": [
+          "681",
+          "755"
+        ]
+      },
+      {
+        "path": "tradie-kite-app/src/screens/invoices/InvoiceListScreen.tsx",
+        "line": [
+          "240",
+          "277",
+          "317"
+        ]
+      },
+      {
+        "path": "tradie-kite-api/src/routes/tradies/handler.ts",
+        "line": [
+          "41"
+        ]
+      }
+    ],
+    "ev": "Thử ngày đã xong việc và một hóa đơn cần xem. Nút chỉ mở Invoices. Việc Unpaid loại bản nháp được kiểm tra ở mã lọc.",
+    "file": "todayDashboardUpgrade"
+  }
+]
+const el=id=>document.getElementById(id), filter=el('filter'), jump=el('jump'), nav=el('list'), display=el('article')
+const escapeHTML=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const label=x=>x.code+' · '+x.title
+const path=x=>'#case-'+x.code
+const current=()=>cases.find(c=>path(c)===location.hash)||cases[0]
+const set=()=>cases.filter(x=>filter.value===''||(filter.value==='first'?x.stage===1:x.group===filter.value))
+function example(parts,after){return '<div class="sample'+(after?' after':'')+'"><div class="tag">'+(after?'Đề xuất':'Hiện tại')+'</div><div class="example" lang="en-AU"><b>'+escapeHTML(parts[0])+'</b><span>'+escapeHTML(parts[1])+'</span><strong>'+escapeHTML(parts[2])+'</strong></div></div>'}
+function view(x,print){
+const explain='<p>'+escapeHTML(x.ev)+'</p><p class="src"><a href="checks.md#'+x.file.toLowerCase()+'">Ca thử '+x.code+'</a>'+x.refs.map(r=>'<a href="../../../'+r.path+'#L'+r.line[0]+'">'+r.path.split('/').pop()+' · '+r.line.join(', ')+'</a>').join('')+'</p>'
+return '<div class="lead"><span>'+x.group+' · Đợt '+x.stage+'</span><span class="position">Mục '+x.code+' / 16</span></div><h2'+(print?'':' id="name"')+'>'+escapeHTML(x.title)+'</h2><p class="path">'+escapeHTML(x.route)+'</p><p class="story">'+escapeHTML(x.step)+'</p><figure><div class="compare">'+example(x.now,false)+example(x.plan,true)+'</div><figcaption>Minh họa rút gọn bằng dữ liệu mẫu, chưa phải ảnh chụp màn hình.</figcaption></figure><div class="copy"><h3>Vướng ở đâu?</h3><p>'+escapeHTML(x.obs)+'</p><h3>Thay đổi đề xuất</h3><p>'+escapeHTML(x.fix)+'</p><h3>Cách kiểm tra sau khi sửa</h3><p>'+escapeHTML(x.test)+'</p></div>'+(print?'<div class="ev"><h3>Kết quả thử</h3>'+explain+'</div>':'<details class="ev"><summary>Kết quả thử và vị trí trong mã</summary><div>'+explain+'</div></details>')
+}
+function render(move){
+ const x=current()
+ if(!set().includes(x))filter.value=''
+ const a=set(),idx=a.indexOf(x),old=nav.scrollTop
+ nav.innerHTML=a.map(c=>'<a class="navItem" '+(c===x?'aria-current="true" ':'')+'href="'+path(c)+'"><span class="idx">'+c.code+'</span><span>'+escapeHTML(c.title)+'</span></a>').join('')
+ nav.scrollTop=old
+ const active=nav.querySelector('[aria-current]')
+ if(active.offsetTop< nav.offsetTop+nav.scrollTop)nav.scrollTop=active.offsetTop-nav.offsetTop
+ if(active.offsetTop+active.offsetHeight>nav.offsetTop+nav.scrollTop+nav.clientHeight)nav.scrollTop=active.offsetTop-nav.offsetTop+active.offsetHeight-nav.clientHeight
+ jump.replaceChildren(...a.map(c=>new Option(label(c),path(c))))
+ jump.value=path(x)
+ display.innerHTML=view(x,false)
+ document.title=x.title+' · TradieKite'
+ el('prev').disabled=idx===0
+ el('next').disabled=idx===a.length-1
+ for (const [id,d] of [['prev',-1],['next',1]]) el(id).onclick=()=>{if(a[idx+d])location.hash=path(a[idx+d])}
+ if(move){display.focus({preventScroll:true});window.scrollTo(0,0)}
+}
+filter.onchange=()=>{const next=set()[0];if(path(next)===location.hash||(!location.hash&&next.num===1))render(false);else location.hash=path(next)}
+jump.onchange=()=>location.hash=jump.value
+window.addEventListener('hashchange',()=>render(true))
+window.addEventListener('beforeprint',()=>document.querySelector('.printonly').innerHTML=cases.map(c=>'<article>'+view(c,true)+'</article>').join(''))
+render(false)
+</script>
+</html>
