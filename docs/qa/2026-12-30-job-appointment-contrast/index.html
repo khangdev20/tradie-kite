@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giờ hẹn trong Job Detail · TradieKite · TRAD-187</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; font: 1rem/1.55 system-ui, sans-serif; color: #112038; background: #f6f8fc }
+    main { width: min(94%, 54rem); margin: 0 auto; padding: clamp(1.3rem, 4vw, 3rem) .6rem 3.5rem }
+    h1, h2, h3 { margin: 0; line-height: 1.22; text-wrap: balance }
+    h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: -.025em; margin: .45rem 0 .75rem }
+    h2 { margin-bottom: 1rem; font-size: 1.4rem }
+    h3 { font-size: 1.1rem; margin-bottom: .8rem }
+    p { max-width: 75ch; margin: .6rem 0 }
+    small, summary, .accent { color: #124aa5; font-weight: 650 }
+    small { font-size: .9rem }
+    .pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: clamp(1.45rem, 4vw, 3rem) }
+    section, details { border-top: 1px solid #c6d3e2; padding-top: 1.4rem; margin-top: 1.6rem }
+    figure { margin: 0 }
+    img { display: block; width: 100%; height: auto; border: 1px solid #cad6e6; border-radius: .75rem }
+    a { display: block }
+    figcaption { color: #344963; margin-top: .8rem }
+    summary { padding: .4rem 0; cursor: pointer }
+    details[open] summary { margin-bottom: 1rem }
+    :focus-visible { outline: .2rem solid #1449cc; outline-offset: .25rem }
+    @media (max-width: 42rem) { .pair { grid-template-columns: 1fr } figure { width: min(100%, 25rem); margin-inline: auto } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <small>TradieKite · Job Detail · TRAD-187 · 30/12/2026</small>
+    <h1>Giờ hẹn và nút huỷ khi dời lịch</h1>
+    <p>Giờ hẹn và thời lượng ở đầu trang dùng chữ đậm. Dòng <strong>Current appointment</strong> nhấn vào giờ đang lưu. Nút <strong>Cancel</strong> có nền riêng, rộng bằng nút xác nhận.</p>
+    <p>Trong tình huống thử, lịch đã chuyển sang <strong>11 giờ</strong> khi thợ đang chọn <strong>8 giờ</strong>. Chọn ảnh để xem bản gốc.</p>
+  </header>
+  <section aria-label="So sánh ở cỡ chữ mặc định">
+    <div class="pair">
+      <figure>
+        <h3>Trước khi chỉnh</h3>
+        <a href="before.png"><img src="before.png" alt="Lịch 11 giờ có màu xám ở hai vị trí. Cancel là dòng chữ xanh bên trái." width="1284" height="2778"></a>
+        <figcaption>Khi lịch thay đổi, thợ cần nhận ra ngay giờ đã lưu và cách huỷ. Trong ảnh từ TRAD-185, giờ hẹn có cùng màu với phần giải thích và nút huỷ trông như liên kết.</figcaption>
+      </figure>
+      <figure>
+        <h3><span class="accent">Sau khi chỉnh</span></h3>
+        <a href="after.png"><img src="after.png" alt="Giờ 11 giờ và thời lượng một giờ in đậm. Nút Cancel nền nhạt ngay dưới Confirm new time." width="1284" height="2778"></a>
+        <figcaption>Thử lại cùng tình huống ở cỡ chữ mặc định. Hai dòng lịch hiện tại đều làm rõ 11 giờ. Ô chọn vẫn hiện 8 giờ và nút xác nhận vẫn nổi bật nhất.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section>
+    <h2>Kiểm tra khi sử dụng</h2>
+    <div class="pair">
+      <figure>
+        <h3>Giao diện tối</h3>
+        <a href="after-dark.png"><img src="after-dark.png" alt="Trên nền tối, giờ 11 giờ hiện bằng chữ sáng đậm, hai nút có hai màu nền khác nhau." width="1284" height="2778"></a>
+        <figcaption>Chuyển sang nền tối trong lúc chọn giờ. Cả hai mốc giờ cần dễ phân biệt. Giờ hiện tại, giờ chọn mới và hai nút đều đọc được.</figcaption>
+      </figure>
+      <figure>
+        <h3>Sau khi bấm Cancel</h3>
+        <a href="cancelled.png"><img src="cancelled.png" alt="Màn hình Job đã đóng phần dời lịch, vẫn hiện 11 giờ, một giờ làm việc và nút Reschedule." width="1284" height="2778"></a>
+        <figcaption>Bấm Cancel để bỏ lựa chọn 8 giờ. Phần dời lịch và cảnh báo đã đóng. Lịch 11 giờ vẫn được giữ khi trở về cỡ chữ thường.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <details>
+    <summary>Xem kiểm thử chữ lớn trên iOS</summary>
+    <div class="pair">
+      <figure>
+        <h3>Đổi cỡ chữ khi đang mở</h3>
+        <a href="after-large.png"><img src="after-large.png" alt="Giờ hiện tại in đậm, cụm 1 hr nằm trọn ở dòng dưới và nhãn Current appointment hiển thị đầy đủ." width="1284" height="2778"></a>
+        <figcaption>Tăng Dynamic Type để kiểm tra xuống dòng. Thời lượng cần giữ số và đơn vị cùng nhau. Cụm “1 hr” đã nằm trọn một dòng và giờ hiện tại vẫn rõ.</figcaption>
+      </figure>
+      <figure>
+        <h3>Cuộn đến các nút</h3>
+        <a href="after-actions.png"><img src="after-actions.png" alt="Nút Cancel và Confirm new time đọc được ở cỡ chữ trợ năng." width="1284" height="2778"></a>
+        <figcaption>Cuộn để kiểm tra thao tác ở cỡ chữ trợ năng. Nhãn hai nút hiện đủ, lựa chọn 8 giờ vẫn còn và Maestro bấm được Cancel.</figcaption>
+      </figure>
+    </div>
+  </details>
+  <section>
+    <h2>Phạm vi xác minh</h2>
+    <p><strong>App · <code>6dcfeb2</code></strong> · Type-check đạt. Jest đạt 935/935 ca trong 77 bộ. Lint có 0 lỗi và 11 cảnh báo có sẵn. Bài kiểm thử Job Detail kiểm tra cả cụm thời lượng 1 giờ 30 phút.</p>
+    <p>Ảnh chụp trên máy ảo iPhone 13 Pro Max, iOS 27.2, 428 × 926 pt, với màn hình React Native của app, dữ liệu mẫu và API mô phỏng phản hồi 409. Ảnh trước lấy từ báo cáo <code>ee0cea7</code>. Các giờ gợi ý khác nhau theo thời điểm chạy thử.</p>
+    <p>Chỉ thay đổi cách hiển thị trong Job Detail. Chưa thử trực tiếp trên iPhone thật, Android, VoiceOver hoặc TalkBack.</p>
+  </section>
+</main>
+</body>
+</html>
