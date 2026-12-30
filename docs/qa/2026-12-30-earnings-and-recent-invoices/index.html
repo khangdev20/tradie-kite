@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TradieKite · Doanh thu và hóa đơn gần đây · TRAD-201</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; font: 1rem/1.56 system-ui, sans-serif; color: #112038; background: #f6f8fb }
+    main { width: min(92%, 65rem); margin: clamp(1.5rem, 5vw, 4rem) auto }
+    h1, h2 { line-height: 1.2; margin: .55rem 0; text-wrap: balance }
+    h1 { font-size: clamp(1.8rem, 5vw, 2.9rem); letter-spacing: -.026em }
+    h2 { font-size: clamp(1.3rem, 3vw, 1.75rem) }
+    p { max-width: 79ch; margin: .65rem 0 }
+    small, summary, .label { color: #164f98; font-weight: 650 }
+    small { font-size: .94rem }
+    section { border-top: 1px solid #c6d2df; padding-top: 1.5rem; margin-top: 2rem }
+    table { width: 100%; text-align: left; border-collapse: collapse; margin: 1.4rem 0 }
+    th, td { border-bottom: 1px solid #d4dfea; vertical-align: top; padding: .65rem .65rem .65rem 0 }
+    thead { color: #435675 }
+    td:last-child { color: #075e48; font-weight: 650 }
+    .row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2rem 1.6rem; margin: 1.5rem 0; align-items: start }
+    .pair { grid-template-columns: repeat(2,minmax(0,1fr)); max-width: 46rem; margin-inline: auto }
+    figure { margin: 0 }
+    figure a { display: block }
+    img { width: 100%; height: auto; display: block; border-radius: .75rem; border: 1px solid #cfdae7 }
+    figcaption { margin-top: .8rem; color: #354d68 }
+    figcaption strong { color: #112038; display: block; margin-bottom: .25rem }
+    details { margin-top: .7rem }
+    summary { cursor: pointer; padding: .75rem 0 }
+    :focus-visible { outline: 3px solid #164f98; outline-offset: .18rem }
+    code { overflow-wrap: anywhere; font-size: .95em }
+    ul { padding-left: 1.3rem }
+    li + li { margin-top: .4rem }
+    @media(max-width: 51rem) { .row { grid-template-columns: repeat(2,minmax(0,1fr)) } }
+    @media(max-width: 36rem) { .row { grid-template-columns: 1fr } .row figure { max-width: 23rem; margin: auto } th, td { font-size: .94rem } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <small>TradieKite · Core và app · TRAD-201 · 30/12/2026</small>
+    <h1>Doanh thu theo giờ Sydney và hóa đơn gần đây</h1>
+    <p>Đã kiểm tra trên máy phát triển. Khoản thu sát nửa đêm thuộc đúng ngày và tuần. Hóa đơn tháng 10 vừa được trả trong tháng 12 hiện đầu danh sách Recent, dù có 100 bản nháp mới hơn.</p>
+  </header>
+  <section>
+    <div class="label">F12 · Ranh giới ngày và tuần</div>
+    <h2>Hai khoản thu cách nhau một phần triệu giây</h2>
+    <p>Ca thử Core với PostgreSQL 17 và Redis tách biệt. Đồng hồ được đặt vào đêm chuyển từ Chủ nhật sang thứ Hai sau khi Sydney bắt đầu giờ mùa hè. Mỗi kỳ tính từ lúc bắt đầu đến ngay trước kỳ sau.</p>
+    <table>
+      <thead><tr><th scope="col">Giờ Sydney</th><th scope="col">Today</th><th scope="col">Earnings · Week</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">04/10/2026<br>23:59:59,999999</th><td>A$110</td><td>A$110 · Chủ nhật</td></tr>
+        <tr><th scope="row">05/10/2026<br>00:00:00</th><td>A$220</td><td>A$220 · Thứ Hai</td></tr>
+      </tbody>
+    </table>
+    <p>App đã qua ca chuyển tuần dài 167 giờ và 169 giờ khi đặt múi giờ máy ở Brisbane và Perth. Invoices và Earnings tự cập nhật khi qua mốc tuần Sydney. Lịch làm việc vẫn theo thiết bị, ngày chứng từ theo tổ chức phát hành.</p>
+    <h2>Đối chiếu số tiền trong app</h2>
+    <p>Ca thử riêng trên iPhone 13 Pro Max mô phỏng, iOS 27.2. Các màn React Native chạy với tài khoản, dữ liệu và API mô phỏng. Khoản A$110 được nhận lúc 23:30 Chủ nhật 27/12 ở Brisbane, tức 00:30 thứ Hai tại Sydney. Chọn ảnh để xem bản gốc.</p>
+    <div class="row">
+      <figure>
+        <a href="earnings-month.png"><img src="earnings-month.png" alt="Earnings tháng 12 có A$110, biểu đồ ghi nhận trong khoảng 22 đến 28 tháng 12."></a>
+        <figcaption><strong>Mở Earnings</strong> Cần tính khoản vừa nhận vào tháng 12. Màn hình hiện A$110, gồm A$10 GST, đúng nhóm ngày 22–28.</figcaption>
+      </figure>
+      <figure>
+        <a href="earnings-week.png"><img src="earnings-week.png" alt="Earnings hiện A$110 ở cột thứ Hai ngày 28/12 của tuần đến 03/01/2027."></a>
+        <figcaption><strong>Chọn Week</strong> Khoản nhận lúc 00:30 ngày 28/12 tại Sydney phải thuộc thứ Hai. Biểu đồ đặt A$110 vào đúng cột đó.</figcaption>
+      </figure>
+      <figure>
+        <a href="invoices.png"><img src="invoices.png" alt="Danh sách Invoices hiện Paid this week A$110, To collect A$275."></a>
+        <figcaption><strong>So sánh với Invoices</strong> Tổng tuần phải khớp Earnings. Paid this week là A$110. A$275 đang chờ thu được tách riêng.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section>
+    <div class="label">F13 · Recent và hồ sơ khách</div>
+    <h2>Tìm lại INV-001 sau 100 nháp mới hơn</h2>
+    <p>Trước đây app chọn từ 25 hóa đơn tạo gần nhất. Giờ app dùng lại cách đọc đủ các trang của Invoices, loại nháp và hóa đơn hủy rồi xếp theo thời điểm thanh toán hoặc phát hành. Khi thiếu ngày phát hành, app dùng ngày tạo. Recent vẫn chỉ hiện ba dòng.</p>
+    <div class="row">
+      <figure>
+        <a href="recent.png"><img src="recent.png" alt="Recent có Sample Cafe đã trả A$110, River Studio còn A$220 và Hill Bakery còn A$55."></a>
+        <figcaption><strong>Cuộn tới Recent</strong> Cần thấy khoản vừa nhận từ hóa đơn cũ. INV-001 đứng đầu, tiếp theo là hai hóa đơn đã phát hành. Không có nháp.</figcaption>
+      </figure>
+      <figure>
+        <a href="inv-001.png"><img src="inv-001.png" alt="Hóa đơn INV-001 của Sample Cafe ghi ngày phát hành 12/10 và nhận tiền mặt 28/12."></a>
+        <figcaption><strong>Chạm dòng Sample Cafe</strong> Đích đến phải khớp hóa đơn đã trả. Màn hình hiện INV-001, Paid, A$110 và ngày nhận 28/12.</figcaption>
+      </figure>
+      <figure>
+        <a href="customer.png"><img src="customer.png" alt="Hồ sơ khách với Total paid A$110 và phần Latest 50 invoices ghi rõ phạm vi tính tổng."></a>
+        <figcaption><strong>Mở hồ sơ có 51 hóa đơn</strong> Khoản đã trả vẫn phải được tính dù nằm ngoài 50 dòng hiển thị. Total paid hiện A$110 và có chú thích về toàn bộ lịch sử.</figcaption>
+      </figure>
+    </div>
+    <details id="large">
+      <summary>Xem hồ sơ khách với chữ lớn trên iOS</summary>
+      <div class="row pair">
+      <figure>
+        <a href="customer-top.png"><img src="customer-top.png" alt="Chữ lớn, Total paid và Outstanding xếp theo chiều dọc, số tiền không bị cắt."></a>
+        <figcaption><strong>Tăng cỡ chữ</strong> Các giá trị cần đọc được đầy đủ. Total paid là A$110 và Outstanding là A$0, mỗi số nằm trên một hàng riêng.</figcaption>
+      </figure>
+      <figure>
+        <a href="customer-history.png"><img src="customer-history.png" alt="Chữ lớn, tiêu đề Latest 50 invoices và chú thích Totals include all invoices hiện trọn vẹn."></a>
+        <figcaption><strong>Cuộn xuống lịch sử</strong> Cần nhìn rõ giới hạn và phạm vi tổng. Cả hai dòng nằm trên hóa đơn đầu tiên và không bị cắt.</figcaption>
+      </figure>
+    </div>
+    </details>
+    <details>
+      <summary>Xem nhật ký API mô phỏng</summary>
+      <figure>
+        <a href="trace.png"><img src="trace.png" alt="Trích nhật ký API mô phỏng, trang 100 dòng đầu không chứa INV-001, trang sau có hóa đơn này."></a>
+        <figcaption><strong>Kiểm tra yêu cầu trên iOS</strong> INV-001 phải được tìm thấy ở trang hai. Nhật ký cho thấy Core mô phỏng trả 100 rồi 3 dòng. Đổi từ Month sang Week chỉ đọc lại thống kê. Các lần đọc cuối thuộc luồng mở chi tiết và quay lại Invoices.</figcaption>
+      </figure>
+    </details>
+  </section>
+  <section>
+    <h2>Kiểm thử và phạm vi còn lại</h2>
+    <p>Core đạt 530/530 ca trong 83 bộ. App đạt 956/956 ca trong 78 bộ. Cả hai qua kiểm tra kiểu dữ liệu. Lint app có 0 lỗi và 11 cảnh báo có sẵn.</p>
+    <figure>
+        <a href="checks.png"><img src="checks.png" alt="Vitest 530 ca đạt, Jest 956 ca đạt, sáu ca theo múi giờ đạt ở Brisbane và Perth, ESLint không có lỗi."></a>
+        <figcaption><strong>Đối chiếu kết quả tự động</strong> Các bộ kiểm thử phải đạt và lint không có lỗi. Ảnh chụp các dòng kết quả trực tiếp từ nhật ký lệnh, đã lược thông tin máy và dòng không liên quan.</figcaption>
+      </figure>
+    <ul>
+      <li>Giữ nguyên hợp đồng API. Khi mở hoặc làm mới Earnings, mỗi lượt đọc tối đa 100 hóa đơn. Lịch sử dài có thể khiến Recent hiện muộn hơn. Biểu đồ và tổng tiền tải riêng.</li>
+      <li>Chưa thử thiết bị thật, Android, VoiceOver, TalkBack hoặc môi trường đang phục vụ. Không thu tiền thật hoặc gọi dịch vụ thanh toán.</li>
+    </ul>
+    <p><strong>Commit đã kiểm tra</strong> · Core, app và kiểm thử F12–F13 · <code>fe59967</code>.</p>
+  </section>
+</main>
+</body>
+</html>

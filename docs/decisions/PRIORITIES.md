@@ -2,7 +2,7 @@
 
 30/12/2026 · [Điều kiện phát hành](../first-launch.md) · [Hồ sơ đã hoàn tất](complete/README.md) · [Quy trình duyệt](README.md#review-format)
 
-- **Việc tiếp theo trên API và app** — F12 và F13, thống nhất kỳ doanh thu và hiển thị đúng khoản vừa nhận trong Earnings.
+- **Việc tiếp theo trên API và app** — F01–F13 đã sửa local. Ưu tiên nghiệm thu các luồng P0 trên thiết bị và staging trước phát hành.
 - **Cần chuẩn bị ngay trên iOS** — Profile trong hai bản iPhone Debug và Release của `build-device` hết hạn lúc **01:29 ngày 01/01/2027 theo giờ Brisbane**. Cấp lại profile và kiểm tra quyền theo ADR-0126 và ADR-0131.
 - **Cần quyết định** — Ưu tiên an toàn thanh toán và theo dõi trên web (ADR-0134). Hoãn IAP trên iOS và Android đến khi có tài khoản Apple Developer.
 
@@ -33,12 +33,9 @@
 
 ## P2 · Kỳ doanh thu và lịch sử gần đây
 
-Các mã F thuộc [báo cáo TRAD-165](../qa/2026-12-30-provider-independent/README.md). Dùng [các bước tái hiện](../qa/2026-12-30-provider-independent/checks.md) để xác nhận trước khi sửa. Thay đổi hợp đồng API, kiến trúc hoặc luồng tương tác vẫn cần quyết định tương ứng.
+**Đã sửa local** — TRAD-201 · [F12 và F13, kiểm thử và ảnh](../qa/2026-12-30-earnings-and-recent-invoices/index.html). [Today](2026-12-27-today-money-summary.md), Invoices và [Earnings](2026-12-29-mobile-earnings-chart.md) dùng kỳ doanh thu tại Sydney. Lịch công việc vẫn theo thiết bị. Recent đọc đủ các trang hóa đơn trước khi chọn ba dòng. Hồ sơ khách ghi rõ 50 hóa đơn mới nhất khi chạm giới hạn. Tổng tiền vẫn tính trên toàn bộ lịch sử.
 
-| Thứ tự | Việc tiếp theo | Tiêu chí nghiệm thu với dữ liệu thử |
-| --- | --- | --- |
-| 1 | **F12 · Ngày và tuần doanh thu** · [ADR-0102](2026-12-27-today-money-summary.md) | Đối chiếu Today, Invoices và Earnings khi qua nửa đêm, đầu tuần và đổi giờ mùa hè. Tính mỗi khoản đúng một lần theo Sydney, giữ ngày thiết bị cho lịch. |
-| 2 | **F13 · Hoạt động gần đây** · [ADR-0128](2026-12-29-mobile-earnings-chart.md) | Hiện khoản vừa thu từ hóa đơn cũ dù có 25 nháp mới hơn. Kiểm tra phạm vi lịch sử khi khách có trên 50 hóa đơn. |
+Các mã F thuộc [báo cáo TRAD-165](../qa/2026-12-30-provider-independent/README.md). Dùng [các bước tái hiện](../qa/2026-12-30-provider-independent/checks.md) để nghiệm thu lại với dữ liệu thử. Thay đổi hợp đồng API, kiến trúc hoặc luồng tương tác vẫn cần quyết định tương ứng.
 
 **Phụ thuộc ngoài** — Chỉ ưu tiên D1 khi cần chạy Core với cấu hình tối thiểu hoặc D2 khi chờ bản đồ, PDF cản trở việc lưu. Hiện có thể dùng cấu hình thử và phản hồi mô phỏng để kiểm tra các lỗi trên.
 
