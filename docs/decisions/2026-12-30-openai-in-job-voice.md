@@ -19,8 +19,8 @@
 ## Metadata
 
 - **Date created:** 2026-12-30
-- **Ưu tiên ngày 31/12/2026 · P1** — Chủ dự án muốn hoàn thiện [AI-05](../specs/2026-12-28-ai-features-first-launch.md) sớm hơn. Ưu tiên xét thử nội bộ trước AI-02 và OCR, song song với kiểm chứng hóa đơn. Giữ nguyên [P0 của Free/Solo](PRIORITIES.md) và yêu cầu duyệt ngoại lệ phạm vi. Chưa cấp quyền chuyển hướng SIM hoặc chi tiêu.
-- **Scope of impact:** TRAD-166 · `tradie-kite-api`, `tradie-kite-app`, cấu hình điện thoại thử nghiệm. Không thay đổi web, Business Panel hay giá Free/Solo.
+- **Ưu tiên ngày 31/12/2026 · P1** — Chủ dự án muốn hoàn thiện [AI-05](../specs/2026-12-28-ai-features-first-launch.md) sớm hơn. Ưu tiên xét thử nội bộ trước AI-02 và OCR, song song với kiểm chứng hóa đơn. Giữ nguyên [P0 của Free/Solo](PRIORITIES.md) và ngoại lệ hẹp đã duyệt cho AI-05. Chưa cấp quyền chuyển hướng SIM hoặc chi tiêu.
+- **Scope of impact:** TRAD-166, TRAD-206 · `tradie-kite-api`, `tradie-kite-app`, cấu hình điện thoại thử nghiệm. Không thay đổi web, Business Panel hay giá Free/Solo.
 - **Related spec:** [AI-05, mục 4–5](../specs/2026-12-28-ai-features-first-launch.md), [hồ sơ](../specs/2026-11-30-auth-flow.md), [sản phẩm, nhóm B/G](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md), [mobile](../specs/2026-12-25-mobile-construction-style.md).
 - **Related decisions:** [ADR-0041](2026-12-04-phase-2-organisation-tenancy-and-storefront-sync.md), [ADR-0070](complete/2026-12-21-profile-tools-and-subscreens-upgrade.md), [ADR-0118](2026-12-28-free-activation-and-job-start.md), [ADR-0123](2026-12-28-calendar-offline-xero-and-release.md), [ADR-0145](2026-12-30-mobile-option-b-app-wide.md), [ADR-0149](2026-12-30-mobile-field-ux.md).
 
@@ -120,9 +120,12 @@ Khi thử đường dây, đối chiếu sự kiện xác nhận bằng dữ li�
 
 ### Kiểm tra tích hợp
 
-- [ ] Core chạy `npm run type-check`, `npm test`. Mobile chạy `npm run type-check`, `npm run lint`, `npm test -- --runInBand`. Kiểm tra migration và hồi quy Twilio/Vapi. Không đổi web.
-- [ ] Mô phỏng hai tổ chức, nhiều hồ sơ, nhận trực tiếp vào số ẩn, trạng thái đến sai thứ tự, đổi hồ sơ, gửi lại lệnh bắt đầu ngoại tuyến, kết thúc khi chưa đồng bộ, hết hạn và rút quyền. Xác minh luồng Vapi cũ không bật được thử nghiệm.
-- [ ] Kiểm tra từ chối, giấu số, sai chữ ký, thiếu mã SIP, mất WebSocket, hết credit, nói chen, sửa số, bấm gửi sớm hoặc hai lần. Trước xác nhận không có lời nhắn lưu trong hệ thống. Sau xác nhận chỉ có một lời nhắn, chưa có việc. Hai lần duyệt đồng thời chỉ sinh một việc và một lượt. Thử xóa dữ liệu, push lỗi, bàn phím, VoiceOver, TalkBack và chữ 200%.
+**31/12/2026 · TRAD-206** — [Hướng dẫn chạy](../ai-missed-call-pilot.md) · [Ảnh kiểm chứng](../qa/2026-12-31-missed-call-pilot/index.html). Đã chạy cục bộ với Fastify qua HTTPS, khóa tạm, dòng sự kiện Realtime giả lập và schema thử trên PostgreSQL. Không có kết nối nhà cung cấp, giao diện sản phẩm hoặc migration triển khai trong mốc này.
+
+- [x] Core chạy `npm run type-check`, `npm test` và build. Kiểm tra migration và hồi quy Twilio/Vapi. Không đổi web.
+- [x] Mô phỏng hai tổ chức, nhiều hồ sơ, nhận trực tiếp vào số ẩn, trạng thái đến sai thứ tự, đổi hồ sơ, gửi lại lệnh bắt đầu ngoại tuyến, kết thúc khi chưa đồng bộ, hết hạn và rút quyền. Xác minh luồng Vapi cũ không bật được thử nghiệm.
+- [x] Kiểm tra từ chối, giấu số, sai chữ ký, thiếu mã SIP, mất WebSocket, hết credit, nói chen, sửa số, bấm gửi sớm hoặc hai lần. Trước xác nhận không có lời nhắn lưu trong hệ thống. Sau xác nhận chỉ có một lời nhắn, chưa có việc. Hai lần duyệt đồng thời chỉ sinh một việc và một lượt. Thử xóa dữ liệu và push lỗi trong mô phỏng.
+- [ ] Sau khi thử đường dây đạt, nối mobile, chạy `npm run type-check`, `npm run lint`, `npm test -- --runInBand` và kiểm tra bàn phím, VoiceOver, TalkBack và chữ 200%.
 - [ ] **Đường dây thử.** Sau khi mô phỏng đạt và có quyền thử thật, dùng phiếu trên với SIM thử và dữ liệu giả. Không gắn số khách thật. Đối soát cước, giờ ngắt từng chặng và việc khôi phục cả hai đích cũ. Ghi rõ ca chưa kiểm chứng nếu phải dừng.
 
 ## 5. Human Sign-off
@@ -130,4 +133,4 @@ Khi thử đường dây, đối chiếu sự kiện xác nhận bằng dữ li�
 - **Decision** `APPROVED` · Phương án A
 - **Approver** Chủ dự án qua hội thoại
 - **Date approved** 2026-12-31
-- **Notes / Attached conditions** “Duyệt ADR-0152, triển khai AI Missed Call Assistant luôn nhé”. TRAD-166 ghi nhận quyết định. TRAD-206 triển khai mốc mô phỏng với dữ liệu giả và chuẩn bị kiểm tra đường dây. Chỉ thử thật sau khi có SIM thử được phép dùng, các đích để khôi phục, quyền dịch vụ và ngân sách đã xác nhận. Chỉ nối giao diện và các hành động vào sản phẩm sau khi đường dây đạt yêu cầu. Chưa cho phép thay đổi chuyển hướng, mua dịch vụ, phát sinh cước hay dùng dữ liệu khách thật.
+- **Notes / Attached conditions** “Duyệt ADR-0152, triển khai AI Missed Call Assistant luôn nhé”. TRAD-166 ghi nhận quyết định. TRAD-206 triển khai mốc mô phỏng với dữ liệu giả và chuẩn bị kiểm tra đường dây. Chỉ thử thật sau khi có SIM thử được phép dùng, các đích để khôi phục, quyền dịch vụ và ngân sách đã xác nhận. Chỉ nối giao diện và các hành động vào sản phẩm sau khi đường dây đạt yêu cầu. Chủ dự án ưu tiên “xây hạ tầng trước nhé”. Chưa cho phép thay đổi chuyển hướng, mua dịch vụ, phát sinh cước hay dùng dữ liệu khách thật.

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Missed Call Assistant · TRAD-206</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#102c24;background:#fbfcf8;font:1rem/1.6 system-ui,-apple-system,sans-serif}
+main{max-width:66rem;margin:auto;padding:clamp(1rem,4vw,3rem)}
+header{border-top:.35rem solid #176146}
+header p:first-child{color:#176146;font-size:.86rem;letter-spacing:.04em;font-weight:700;margin-top:1.5rem}
+h1,h2{line-height:1.15;letter-spacing:-.03em;text-wrap:balance}
+h1{font-size:clamp(2.2rem,5vw,3.65rem);margin:.4em 0}
+h2{font-size:clamp(1.55rem,3vw,2rem);margin:.25em 0 .75em}
+p,li{max-width:82ch}
+.lead{font-size:clamp(1.1rem,2vw,1.28rem);max-width:67ch}
+aside{padding:1rem 1.3rem;border-left:4px solid #ad6500;background:#f8efd9;max-width:85ch;margin:1.2rem 0}
+nav{display:flex;flex-wrap:wrap;gap:0 1.4rem}
+nav a{min-height:44px;display:inline-flex;align-items:center}
+a{color:#115e47;font-weight:650;text-underline-offset:.22em}
+a:focus-visible{outline:3px solid #9a5b00;outline-offset:3px}
+section,footer{border-top:1px solid #bdcbc4;margin-top:1.8rem;padding-top:1.25rem}
+figure{margin:1.3rem 0;break-inside:avoid}
+figure a{display:block}
+img{display:block;width:100%;height:auto;border-radius:.45rem}
+figcaption{font-size:.95rem;margin:.65rem 0;color:#345449;max-width:88ch}
+code{font:600 .93em/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+ul{padding-left:1.2rem}
+li{margin:.4rem 0}
+dl>div{display:grid;grid-template-columns:minmax(9rem,23%) 1fr;gap:1rem;border-top:1px solid #d3ded7;padding:.75rem 0}
+dt{font-weight:650}dd{margin:0}
+@media(max-width:600px){dl>div{grid-template-columns:1fr;gap:.25rem}}
+@media print{nav{display:none}body{font-size:10pt}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<p>TRAD-206 · TRAD-166 · ADR-0152 · 31/12/2026</p>
+<h1>AI Missed Call Assistant</h1>
+<p class="lead">Đã dựng hạ tầng thử cục bộ. Hai tình huống máy bận và không trả lời đều lưu đúng một lời nhắn sau khi người gọi xác nhận. Lời nhắn chưa làm phát sinh lịch hẹn hoặc lượt tạo việc.</p>
+<aside><strong>Đường gọi thật vẫn tắt.</strong> Dùng dữ liệu giả, khóa tạm, máy chủ HTTPS trên máy và sự kiện nhà cung cấp mô phỏng. Không đổi SIM, mua số, kết nối dịch vụ trả phí hoặc cập nhật hệ thống dùng chung.</aside>
+<nav aria-label="Nội dung"><a href="#https">Hạ tầng</a><a href="#checks">Năm cuộc thử</a><a href="#storage">Dữ liệu</a><a href="#next">Điều kiện thử thật</a><a href="#changes">Commit</a></nav>
+</header>
+<section id="https">
+<h2>Webhook qua HTTPS cục bộ</h2>
+<p>Chạy <code>npm run --silent voice:rehearse</code> trong <code>tradie-kite-api</code>. Fastify nhận yêu cầu HTTPS trên địa chỉ loopback. Chứng chỉ và chữ ký được xác minh trên dữ liệu gốc. Cuộc đầu nhận sự kiện Telnyx trước. Cuộc sau nhận lời mời OpenAI trước.</p>
+<figure><a href="rehearsal.png"><img src="rehearsal.png" alt="Hai ca busy và no-answer đều đạt, bỏ qua phím 5 sớm và lưu một lời nhắn mỗi cuộc."></a>
+<figcaption>Chạy bài diễn tập để kiểm tra hai thứ tự đến. Cả hai đều qua bước ghép phiên, từ chối yêu cầu thiếu chữ ký, không xử lý lặp và đóng hai chặng mô phỏng. Chọn ảnh để xem bản lớn.</figcaption></figure>
+<p>Không đăng ký hai endpoint vào Core đang phục vụ người dùng. Máy chủ thử chỉ tồn tại trong thời gian chạy lệnh. Phần SIP tạo lệnh dự kiến dùng TLS và SRTP. Bài thử dùng sự kiện Realtime mô phỏng, chưa truyền âm thanh.</p>
+</section>
+<section id="checks">
+<h2>Năm cuộc thử theo ADR-0152</h2>
+<dl>
+<div><dt>1 · Ngoài việc</dt><dd>Phát lời mời gọi lại hoặc nhắn số cũ. Không nối AI.</dd></div>
+<div><dt>2 · Từ chối</dt><dd>Phím 2 nghe lại hướng dẫn. Phím 0 kết thúc mà không lưu thông tin người gọi.</dd></div>
+<div><dt>3 · Máy bận</dt><dd>Phím 1 đồng ý nói với AI. Hai lần bấm 5 sau khi nghe xong chỉ tạo một bản ghi.</dd></div>
+<div><dt>4 · Không trả lời</dt><dd>Khi khách sửa số gọi lại, bản cũ mất hiệu lực. Phím 5 đến sớm bị bỏ qua. Chỉ bản cuối được gửi.</dd></div>
+<div><dt>5 · Sai mã SIP</dt><dd>Từ chối kết nối. Đợi xác nhận ngắt từng chặng. Chặn lượt thử thứ sáu.</dd></div>
+</dl>
+<figure><a href="scenarios.png"><img src="scenarios.png" alt="Kết quả Vitest của năm tình huống và tổng 70 ca Voice trong bảy tệp."></a><figcaption>Chạy bộ kiểm thử Voice để kiểm chứng giới hạn năm cuộc. Cả năm ca đạt trong cùng một phiên diễn tập. Ảnh trích kết quả 70/70 kiểm thử, đã lược đường dẫn và tiền tố lặp.</figcaption></figure>
+<p>Kiểm tra quyền theo tổ chức, hồ sơ, người được giao việc và thời hạn 12 giờ. Phát lại lệnh bắt đầu từ hàng đợi ngoại tuyến không cấp quyền. Khi kết thúc việc ngoại tuyến, máy chủ còn dựa trên trạng thái gần nhất đến lúc đồng bộ hoặc hết hạn.</p>
+</section>
+<section id="storage">
+<h2>Chỉ tính lượt khi thợ duyệt tạo việc</h2>
+<p>Đã chạy PostgreSQL và Redis tách biệt. Ba bảng phục vụ thử nghiệm nằm trong schema tạm. Dịch vụ Core tạo việc và kiểm tra hạn mức bằng vai trò cơ sở dữ liệu bị giới hạn. Thông báo đẩy được mô phỏng.</p>
+<ul>
+<li>Trước khi xác nhận, gác máy không lưu lời nhắn. Sau xác nhận, bản ghi và thông báo được ghi cùng giao dịch. Push thất bại vẫn mở được danh sách chờ.</li>
+<li>Duyệt đồng thời với khách, địa chỉ và lịch do thợ chọn chỉ tạo một việc <code>PHONE_CALL</code> và trừ một lượt. Hết hạn mức hoặc lỗi giao dịch giữ nguyên lời nhắn.</li>
+<li>Đổi hồ sơ bị chặn. Kiểm tra xóa chi tiết khi xử lý, đóng tài khoản hoặc sau bảy ngày trong schema thử.</li>
+</ul>
+<figure><a href="core.png"><img src="core.png" alt="Các tệp kiểm thử Voice, hồi quy cuộc gọi cũ, tổng kết Vitest và kiểm tra migration."></a><figcaption>Chạy toàn bộ Core với cơ sở dữ liệu mới để kiểm tra hồi quy. Đạt 615/615 ca trong 93 tệp, gồm 70 ca Voice và 8 ca tích hợp riêng. Ảnh trích các dòng liên quan và tổng từ nhật ký thật.</figcaption></figure>
+<p><code>npm run type-check</code>, <code>npm run build</code>, kiểm tra TypeScript riêng cho script và bộ thử, kiểm tra migration và giới hạn địa chỉ DB đều đạt. Không thay đổi schema sản phẩm.</p>
+</section>
+<section id="next">
+<h2>Điều kiện trước khi thử thật</h2>
+<figure><a href="preflight.png"><img src="preflight.png" alt="Lệnh preflight trả CONFIG INCOMPLETE với 12 nhóm cấu hình chưa đủ hoặc không hợp lệ."></a><figcaption>Chạy <code>npm run --silent voice:preflight</code> để kiểm tra khi chưa cấp cấu hình Voice. Công cụ dừng với mã 1 như dự kiến. Kết quả chỉ phản ánh môi trường của lệnh, không kiểm tra tài khoản hay số dư thực.</figcaption></figure>
+<p>Cần xác minh SIM thử và hai đích cũ để khôi phục, phạm vi hồ sơ, nhà cung cấp, project Voice riêng, ngân sách, khung giờ và nơi chạy HTTPS. Chưa có bộ điều khiển gọi thật, kết nối WebSocket tới nhà cung cấp, đo cước thật hoặc cơ chế duy trì trạng thái phiên qua khởi động lại.</p>
+<p>Cần đo độ trễ, thử phím bấm và xác nhận âm thanh phát hết trên máy nhận trước khi cho gửi. Chưa kiểm tra cuộc gọi thật, chuyển hướng SIM hay khôi phục voicemail. App và web không thay đổi. Kiểm thử giao diện mobile, VoiceOver và TalkBack thuộc bước nối sản phẩm sau khi thử đường dây đạt.</p>
+</section>
+<footer id="changes"><h2>Các commit đã xác minh</h2>
+<p><code>3ad8d4c</code> duyệt ADR · <code>6f5c17e</code> điều kiện việc · <code>223ac49</code> chữ ký · <code>32dee6c</code> xác nhận · <code>5294d9a</code> giao dịch · <code>ef6a9f8</code> thời hạn · <code>7dc7206</code> hồi quy phiên gọi · <code>29e4904</code> webhook · <code>621f162</code> cấu hình · <code>d82dba7</code> ngắt cuộc gọi · <code>5fb6e68</code> HTTPS, sự kiện Realtime và hướng dẫn chạy.</p>
+</footer>
+</main>
+</body>
+</html>

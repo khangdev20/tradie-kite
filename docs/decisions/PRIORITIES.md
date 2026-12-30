@@ -23,7 +23,7 @@
 
 ## P1 · Việc làm được khi chưa có nhà cung cấp
 
-**AI Missed Call Assistant · TRAD-166** — Đưa [ADR-0152](2026-12-30-openai-in-job-voice.md) lên xét sớm. Sau duyệt, mô phỏng thợ bận hoặc không trả lời, khách đồng ý nói với AI và xác nhận gửi đúng một lời nhắn. Kiểm tra điều kiện đường dây song song. Không đợi AI-02 hoặc OCR, không thêm điều kiện phát hành Free/Solo.
+**AI Missed Call Assistant · TRAD-166 và TRAD-206** — [ADR-0152](2026-12-30-openai-in-job-voice.md) đã duyệt. [Hạ tầng thử cục bộ](../ai-missed-call-pilot.md) đã kiểm tra hai kiểu chuyển cuộc gọi, xác nhận lời nhắn và duyệt tạo việc trong mô phỏng. [Ảnh kiểm chứng](../qa/2026-12-31-missed-call-pilot/index.html). Tiếp theo cần xác nhận SIM thử, hai đích khôi phục, cấu hình dịch vụ và ngân sách trước khi thử đường dây. Chưa nối app. Không thêm điều kiện phát hành Free/Solo.
 
 **Đã sửa local** — TRAD-199 · F08 và F11 theo [ADR-0148](2026-12-30-mobile-compact-lists.md) và [ADR-0103](2026-12-27-notifications-by-day.md). Giữ độ chính xác của thời điểm tạo khi phân trang. Đã lấy đủ 101 hóa đơn, 26 khách và 26 chi phí. Từ Today có thể cuộn đến tin cũ, mở hóa đơn rồi quay lại đúng tin đã đọc. [Kiểm thử và ảnh](../qa/2026-12-30-paging-and-notifications/index.html).
 
@@ -50,18 +50,17 @@ Các mã F thuộc [báo cáo TRAD-165](../qa/2026-12-30-provider-independent/RE
 | Chi phí, khách và thuế · [ADR-0121](2026-12-28-expense-tax-completion.md) · [ADR-0119](2026-12-28-invoice-correctness-and-customer-ledger.md) · [ADR-0123](2026-12-28-calendar-offline-xero-and-release.md) | Lặp lại [ca GST, sổ khách và phân quyền](../qa/2026-12-28-completeness-verification.md) trên hai tổ chức. Nếu bật Xero, xác minh worker ghi đúng một lần vào tổ chức Xero thử nghiệm. |
 | App tại công trình · [ADR-0145](2026-12-30-mobile-option-b-app-wide.md) · [ADR-0146](2026-12-30-mobile-today-stop-routes.md) · [ADR-0148](2026-12-30-mobile-compact-lists.md) · [ADR-0149](2026-12-30-mobile-field-ux.md) | Trên iPhone thật, thử Back và vuốt cạnh trái từ Job Detail về Today hoặc Jobs đã lọc. Xem thanh trượt ở 100% và 200%, kéo ngắn rồi thả. Chỉ hoàn tất job thử. Cuộn bản đồ qua hai điểm dừng, chuyển tab và đo riêng [thời gian API](../qa/2026-12-30-iphone-today-performance.md) và lúc Today dùng được. Kiểm tra VoiceOver và TalkBack trên từng nền tảng. |
 
-## Thứ tự xét duyệt 6 đề xuất
+## Thứ tự xét duyệt 5 đề xuất
 
-Cả sáu ADR dưới đây còn `PENDING_HUMAN_APPROVAL`. Thứ tự này ưu tiên rủi ro đối với khách đang trả tiền và các điều kiện để thử Free, Solo. Mỗi đề xuất cần được duyệt trước khi triển khai.
+Cả năm ADR dưới đây còn `PENDING_HUMAN_APPROVAL`. Thứ tự này ưu tiên rủi ro đối với khách đang trả tiền và các điều kiện để thử Free, Solo. Mỗi đề xuất cần được duyệt trước khi triển khai.
 
 | Thứ tự | Đề xuất | Quyết định cần chốt |
 | --- | --- | --- |
 | 1 | [ADR-0134 · Web khách hàng](2026-12-29-web-ux-reaudit-fixes.md) | Xem trước mục 04 khi chưa rõ kết quả thu tiền, 08 dừng theo dõi khi link trả 404/410, 01 và 05 khi bản đồ hoặc định vị mất tín hiệu. |
-| 2 | [ADR-0152 · AI nhận cuộc gọi](2026-12-30-openai-in-job-voice.md) · TRAD-166 | Xét ngoại lệ AI-05 cho thử nghiệm nội bộ. Duyệt mô phỏng trước. Chốt SIM, khôi phục chuyển hướng và ngân sách trước khi thử đường dây. |
-| 3 | [ADR-0153 · Tích hợp cũ](2026-12-30-retire-legacy-third-party-remnants.md) · TRAD-172 | Xét phần dọn tích hợp, lockfile và kiểm tra CI còn lại. Quyền riêng tư OCR đã tách sang [ADR-0167](2026-12-31-ocr-image-privacy.md). |
-| 4 | [ADR-0005 · Mời khách](2026-11-28-mobile-invite-screen.md) · TRAD-15 | Xét cùng luồng Customers thuộc B8. Chốt cách ghi nhận đồng ý trước khi gửi SMS. |
-| 5 | [ADR-0018 · Mẫu website](2026-12-01-site-template-presets-import.md) | Để sau khi ra mắt Free và Solo. Xét lại nhu cầu nhập mẫu cho Business. |
-| 6 | [ADR-0078 · AI soạn website](2026-12-22-ai-assisted-website-drafts.md) | Để cùng nhóm Business. Xác nhận nhu cầu và phạm vi trước khi mở thử nghiệm. |
+| 2 | [ADR-0153 · Tích hợp cũ](2026-12-30-retire-legacy-third-party-remnants.md) · TRAD-172 | Xét phần dọn tích hợp, lockfile và kiểm tra CI còn lại. Quyền riêng tư OCR đã tách sang [ADR-0167](2026-12-31-ocr-image-privacy.md). |
+| 3 | [ADR-0005 · Mời khách](2026-11-28-mobile-invite-screen.md) · TRAD-15 | Xét cùng luồng Customers thuộc B8. Chốt cách ghi nhận đồng ý trước khi gửi SMS. |
+| 4 | [ADR-0018 · Mẫu website](2026-12-01-site-template-presets-import.md) | Để sau khi ra mắt Free và Solo. Xét lại nhu cầu nhập mẫu cho Business. |
+| 5 | [ADR-0078 · AI soạn website](2026-12-22-ai-assisted-website-drafts.md) | Để cùng nhóm Business. Xác nhận nhu cầu và phạm vi trước khi mở thử nghiệm. |
 
 **Đã sửa local · TRAD-204** — [ADR-0167](2026-12-31-ocr-image-privacy.md) khóa gửi biên lai và giấy tờ đi quét từ Core và worker. Chỉ mô phỏng trong test. Khi phát hành, cập nhật đồng bộ Core, worker, web và app để dùng bản điều khoản `2026-12-31`. [Kiểm thử và ảnh](../qa/2026-12-31-ocr-image-privacy/index.html).
 

@@ -2,7 +2,7 @@
 
 **Đề xuất sản phẩm · 28/12/2026 · TRAD-90 · Free và Solo tại Úc**
 
-**Cập nhật 31/12/2026 · TRAD-166.** Ưu tiên thử nội bộ **AI-05 · AI Missed Call Assistant** ở mức P1, song song với AI-01 và trước AI-02, AI-04. [ADR-0152](../decisions/2026-12-30-openai-in-job-voice.md) cần được duyệt trước khi bắt đầu mô phỏng. Thứ tự mở cho người dùng Free và Solo bên dưới vẫn giữ nguyên.
+**Cập nhật 31/12/2026 · TRAD-166.** Ưu tiên thử nội bộ **AI-05 · AI Missed Call Assistant** ở mức P1, song song với AI-01 và trước AI-02, AI-04. [ADR-0152](../decisions/2026-12-30-openai-in-job-voice.md) đã duyệt. TRAD-206 có [hạ tầng mô phỏng cục bộ](../ai-missed-call-pilot.md). Chỉ nối app khi đường dây thử đã đạt. Thứ tự mở cho người dùng Free và Solo bên dưới vẫn giữ nguyên.
 
 **Cập nhật 29/12/2026 · TRAD-94.** Giữ OpenAI cho đợt AI đầu tiên. Giới hạn ngân sách thử nghiệm và chỉ mở rộng khi doanh thu Solo thực thu đủ bù phí sử dụng ở giá đầy đủ, kể cả khi hết credit. Không xây cơ chế chuyển nhà cung cấp.
 
