@@ -1,17 +1,17 @@
 # ADR-0166 · Kể chuyện công việc theo nghề và tách các liên kết tìm thợ
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Dùng mẫu A cho “Built for your trade.” trên trang chủ. Bốn ảnh chụp tại nơi làm việc đi kèm bốn cách dùng TradieKite. Giữ đủ tám nghề đang giới thiệu.
-- [ ] Gom năm liên kết hiện có vào hàng “Find a local tradie”. Ba ảnh đầu sẽ thôi nhận bấm. Giữ nguyên địa chỉ từng bộ lọc và thao tác quay lại từ danh bạ.
-- [ ] Xếp lại ảnh và chữ theo chiều rộng thực tế để giữ đủ nội dung khi tăng cỡ chữ. Giữ nhịp xuất hiện theo từng hàng của ADR-0138.
+- [x] Dùng mẫu A cho “Built for your trade.” trên trang chủ. Bốn ảnh chụp tại nơi làm việc đi kèm bốn cách dùng TradieKite. Giữ đủ tám nghề đang giới thiệu.
+- [x] Gom năm liên kết hiện có vào hàng “Find a local tradie”. Ba ảnh đầu sẽ thôi nhận bấm. Giữ nguyên địa chỉ từng bộ lọc và thao tác quay lại từ danh bạ.
+- [x] Xếp lại ảnh và chữ theo chiều rộng thực tế để giữ đủ nội dung khi tăng cỡ chữ. Giữ nhịp xuất hiện theo từng hàng của ADR-0138.
 
 ## Serious impacts
 
-- [ ] Khách quen bấm vào ba ảnh đầu có thể bỏ lỡ lối đến danh bạ. Làm riêng vùng tìm thợ có tiêu đề và các liên kết gạch chân luôn hiện. Không thêm lối dẫn sai ngành cho Landscaping, Building hay General maintenance.
-- [ ] Chữ lớn có thể tràn khỏi màn hình và che liên kết. Cho ảnh chuyển lên trên phần chữ khi cần. Giữ đủ chữ và viền tiêu điểm, tránh che phần tràn bằng cách cắt nội dung.
+- [x] Khách quen bấm vào ba ảnh đầu có thể bỏ lỡ lối đến danh bạ. Làm riêng vùng tìm thợ có tiêu đề và các liên kết gạch chân luôn hiện. Không thêm lối dẫn sai ngành cho Landscaping, Building hay General maintenance.
+- [x] Chữ lớn có thể tràn khỏi màn hình và che liên kết. Cho ảnh chuyển lên trên phần chữ khi cần. Giữ đủ chữ và viền tiêu điểm, tránh che phần tràn bằng cách cắt nội dung.
 
 ## Metadata
 
@@ -60,13 +60,15 @@ Chữ thường đạt tối thiểu 4,5:1, chữ lớn và điều khiển đ�
 
 ## 4. Xác minh sau khi duyệt
 
-- [ ] Chạy type-check, lint, build và bộ kiểm thử UX trên Chromium và WebKit. So sánh số đo ở 320, 360, 390, 768, 1024, 1312 và 1440 px, gồm cỡ chữ 200%.
-- [ ] Thử Tab, Shift+Tab, Enter, chạm, Back với đủ năm bộ lọc. Kiểm tra thứ tự và cây trợ năng, dùng browser_snapshot nếu có Playwright MCP.
-- [ ] Kiểm tra ảnh lỗi, tắt JavaScript, giảm chuyển động, màu hệ thống và nhịp một lần trên mỗi hàng. Chụp ảnh bản dựng, cập nhật báo cáo.
+- [x] Type-check, lint và build thành công. Chromium và WebKit đều đạt 60/60 bài UX. Đo 42 độ rộng từ 320 đến 1440 px và 5 cỡ chữ từ 100% đến 200%. Phần ngành nghề không tràn ngang.
+- [x] Thử Tab, Shift+Tab, Enter, chạm mô phỏng, Back và năm bộ lọc. Kiểm tra cây trợ năng bằng Playwright `ariaSnapshot()` cục bộ vì không có Playwright MCP. axe-core không phát hiện vi phạm ở 5 độ rộng trên mỗi trình duyệt.
+- [x] Thử khi tắt JavaScript và chặn các ảnh, giảm chuyển động, màu hệ thống và hiệu ứng một lần theo hàng. [Báo cáo và ảnh bản dựng](../qa/2026-12-30-web-trade-gallery/index.html) ghi nhận giới hạn còn lại ở thanh đầu trang khi tăng chữ.
+
+Trên Chromium, khi đi từ địa chỉ có phần neo, Back có thể cuộn về đầu phần đó dù liên kết đã có tiêu điểm. Trong hàm khôi phục tiêu điểm của trang chủ, cho phép trình duyệt cuộn đến liên kết khi quay lại riêng nhóm `#industries` từ địa chỉ có phần neo. Đã kiểm tra cả khi đi từ bảng giá và FAQ. Không thay đổi bố cục hay thao tác của thanh đầu trang.
 
 ## 5. Human Sign-off
 
-- **Decision** `PENDING_HUMAN_APPROVAL`
-- **Approver** Chờ chủ dự án
-- **Date approved** Chưa có
-- **Phạm vi cần duyệt** Mẫu A, gồm thay đổi vùng bấm trong `#industries`.
+- **Decision** `APPROVED`
+- **Approver** Chủ dự án trong cuộc trò chuyện TRAD-202
+- **Date approved** 2026-12-31
+- **Phạm vi đã duyệt** “Duyệt A · Gom 5 liên kết dưới dải ảnh”. Triển khai mẫu desktop và mobile, chuyển ba vùng bấm trên ảnh xuống nhóm liên kết, xử lý tràn chữ trong `#industries` và giữ năm bộ lọc hiện có.

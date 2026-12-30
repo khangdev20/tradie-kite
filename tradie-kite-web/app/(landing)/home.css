@@ -182,6 +182,98 @@
     stroke-linecap: round;
   }
 
+  /* Keep both ends of the tape in view as the space beside the heading shrinks. */
+  .tk-home .trade-tape {
+    @apply h-11 max-w-20 grow @max-[22rem]:hidden @min-[38rem]:h-16 @min-[38rem]:max-w-[19.75rem] @min-[60rem]:h-[5.5rem] @min-[60rem]:max-w-[27.25rem] forced-colors:hidden;
+    background: url("/images/stitch/trade-tape.svg") right center / auto 100% no-repeat;
+  }
+
+  .tk-home .trade-tape::before {
+    content: "";
+    display: block;
+    height: 100%;
+    aspect-ratio: 1 / 4;
+    background: inherit;
+    background-position: left center;
+    background-color: var(--tk-warm-ivory);
+  }
+
+  .tk-home .trade-story {
+    @apply grid grid-cols-1 items-center gap-4 @min-[16rem]:grid-cols-[min(31.25%,7rem)_minmax(0,1fr)] @min-[38rem]:block;
+  }
+
+  .tk-home .trade-photo {
+    @apply aspect-[2/1] rounded-2xl;
+  }
+
+  @container (16rem <= width < 38rem) {
+    .tk-home .trade-photo {
+      aspect-ratio: 28 / 27;
+      clip-path: polygon(0 0, 100% 0, 85% 100%, 0 100%);
+    }
+
+    .tk-home .trade-story:not(:last-child) .trade-copy {
+      @apply relative grid content-center self-stretch after:absolute after:inset-x-0 after:-bottom-3 after:border-b after:border-border;
+    }
+  }
+
+  /* Neighbouring photos overlap inside the gutters. Only the photos are clipped. */
+  @container (min-width: 38rem) {
+    .tk-home .trade-photo {
+      --cut: 2.875rem;
+      @apply -mx-[1.125rem] h-[clamp(14rem,33cqi,18rem)] aspect-auto rounded-none @min-[60rem]:h-[clamp(13rem,21.1cqi,16.25rem)];
+      clip-path: polygon(var(--left-cut, var(--cut)) 0, 100% 0, calc(100% - var(--right-cut, var(--cut))) 100%, 0 100%);
+    }
+
+    .tk-home .trade-copy {
+      @apply pt-5 pr-5;
+    }
+
+    .tk-home .trade-story:first-child .trade-photo {
+      --left-cut: 0px;
+      @apply ml-0 rounded-l-3xl;
+    }
+
+    .tk-home .trade-story:last-child .trade-photo {
+      --right-cut: 0px;
+      @apply mr-0 rounded-r-3xl;
+    }
+  }
+
+  @container (38rem <= width < 60rem) {
+    .tk-home .trade-story:nth-child(odd) .trade-photo {
+      --left-cut: 0px;
+      @apply ml-0 rounded-l-3xl;
+    }
+
+    .tk-home .trade-story:nth-child(even) .trade-photo {
+      --right-cut: 0px;
+      @apply mr-0 rounded-r-3xl;
+    }
+  }
+
+  .tk-home .trade-directory {
+    @apply mt-6 rounded-2xl bg-soft-sage px-5 py-4 @max-[16rem]:px-3 forced-colors:border;
+  }
+
+  .tk-home .trade-links {
+    @apply mt-2 grid gap-x-4 text-[0.9375rem]/6 @min-[19rem]:grid-cols-[1fr_minmax(9rem,1fr)] @min-[41rem]:flex @min-[41rem]:flex-wrap @min-[41rem]:justify-between @min-[48rem]:text-[1rem]/6;
+  }
+
+  @container (min-width: 60rem) {
+    .tk-home .trade-directory {
+      @apply mt-7 flex items-center gap-6 py-5 @min-[68rem]:gap-10 @min-[68rem]:px-7;
+    }
+
+    .tk-home .trade-directory h3 {
+      @apply shrink-0 border-r border-forest-green/25 pr-6 text-[1.375rem] @min-[68rem]:pr-12;
+    }
+
+    .tk-home .trade-links {
+      @apply mt-0 grow @min-[68rem]:pr-12;
+    }
+  }
+
   .tk-home .home-mark {
     position: relative;
     display: inline-block;

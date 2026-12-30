@@ -1,4 +1,4 @@
-// ADR-0132, ADR-0133, ADR-0135–0139, ADR-0158, ADR-0161 and ADR-0162. Run against local next start with external Playwright.
+// ADR-0132, ADR-0133, ADR-0135–0139, ADR-0158, ADR-0161, ADR-0162 and ADR-0164–0166. Run against local next start with external Playwright.
 // WEB_TEST_ORIGIN=http://127.0.0.1:3000 BROWSER=chromium node --test scripts/check-web-ux.mjs
 import { strict as assert } from "node:assert";
 import { createRequire } from "node:module";
@@ -1026,6 +1026,71 @@ async function approachFromBelow(locator) {
     scrollTo({ top, behavior: "instant" });
   });
 }
+
+test("trade examples are read-only and each directory link restores focus on Back", async (t) => {
+  const { page, state } = await session(t);
+  await page.goto(origin + "/#industries");
+  const section = page.getByRole("region", { name: "Built for your trade." });
+  const nav = section.getByRole("navigation", { name: "Find a local tradie" });
+  const trades = [
+    ["Plumbing", "PLUMBER"],
+    ["Electrical", "ELECTRICIAN"],
+    ["Carpentry", "CARPENTER"],
+    ["Air conditioning", "HVAC"],
+    ["Painting", "PAINTER"],
+  ];
+  assert.equal(await section.getByRole("img").count(), 4);
+  assert.equal(await section.getByRole("link").count(), trades.length);
+  assert.deepEqual(await nav.getByRole("link").allTextContents(), trades.map(([label]) => label));
+  await page.locator('[data-home-action="tracking"]').focus();
+  for (const [label, code] of trades) {
+    const target = nav.getByRole("link", { name: label, exact: true });
+    await focusNext(page);
+    assert(await target.evaluate((el) => el === document.activeElement));
+    await page.keyboard.press("Enter");
+    await page.waitForURL(origin + "/find?trade=" + code);
+    await page.waitForFunction((label) => document.querySelector("#find-trade")?.value === label, label);
+    await page.getByRole("link", { name: "View profile for Creek Plumbing" }).waitFor();
+    assert.equal(state.searches.at(-1).get("trade"), code);
+    await page.goBack();
+    await target.and(page.locator(":focus")).waitFor();
+    const box = await target.boundingBox();
+    assert(box.y >= 0 && box.y + box.height <= page.viewportSize().height, label);
+  }
+});
+
+test("trade photos, captions and directory targets fit through double text size", async (t) => {
+  const { page } = await session(t);
+  await page.goto(origin + "/#industries");
+  await page.evaluate(() => document.fonts.ready);
+  const section = page.locator("#industries");
+  for (const size of [100, 200]) {
+    await page.evaluate((value) => { document.documentElement.style.fontSize = value + "%"; }, size);
+    for (const width of [320, 360, 390, 768, 1008, 1024, 1312, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const result = await section.evaluate((el) => {
+        const links = Array.from(el.querySelectorAll("a"), (a) => a.getBoundingClientRect());
+        const fits = [el, ...el.querySelectorAll("p, h2, h3, a, nav")].every(
+          (item) => item.scrollWidth <= item.clientWidth + 1,
+        );
+        // Legacy text-base utilities can set a near-white colour instead of font size.
+        const readable = [...el.querySelectorAll(".trade-copy p, a")].every((item) => {
+          const sample = item.matches("a") ? el.querySelector("nav h3") : el;
+          return getComputedStyle(item).color === getComputedStyle(sample).color;
+        });
+        return {
+          fits,
+          readable,
+          targets: links.every((r) => r.width >= 44 && r.height >= 44),
+          rows: new Set(links.map((r) => r.top)).size,
+        };
+      });
+      const at = width + "px with " + size + "% text";
+      assert(result.fits && result.readable && result.targets, at);
+      if (width >= 768 && size === 100) assert.equal(result.rows, 1, at);
+    }
+  }
+});
 
 for (const [width, delays] of [
   [390, [0, 0, 0, 0]],

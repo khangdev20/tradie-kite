@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 446 90" fill="none" stroke="#104B38" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <pattern id="ticks" width="40" height="24" y="58" patternUnits="userSpaceOnUse">
+      <path d="M0 0v8M4 0v4M8 0v4M12 0v4M16 0v4M20 0v10M24 0v4M28 0v4M32 0v4M36 0v4M40 0v8" stroke-width="1.25" stroke-linecap="butt"/>
+    </pattern>
+  </defs>
+  <path opacity=".34" stroke-width="1" d="M283 83H445M308 30H439M359 0V90M424 12V89M324 43l7-7M312 43h26M325 44V27"/>
+  <path fill="#FFCB4B" d="M3 57H350V71H3Z"/>
+  <rect x="18" y="58" width="324" height="11" fill="url(#ticks)" stroke="none"/>
+  <path d="M3 57h15v9H6v14H2Z" fill="#FAFAF7"/>
+  <circle cx="9" cy="61.5" r=".8" fill="#104B38" stroke-width="1"/>
+  <circle cx="14" cy="61.5" r=".8" fill="#104B38" stroke-width="1"/>
+  <g transform="translate(340)">
+    <path d="M14 26Q23 9 47 8h10q25 2 30 23l4 13v24q0 10-9 10H14l-8-4V43l9-16" fill="#FFCB4B"/>
+    <path fill="#104B38" d="M15 22Q29 0 60 9l4 6-7 6-10-2-11 1-6 3-6 4Z"/>
+    <path d="M21 19Q33 6 55 10" stroke="#FAFAF7" stroke-width="1.4"/>
+    <path d="M3 54l1-13 8-15q2-7 9-5l8 5-8 15-1 13Z" fill="#104B38"/>
+    <path d="M5 39l10-16 8 4-9 15Z" fill="#FAFAF7"/>
+    <path d="M11 33l6 3m-4-6 6 3m-4-6 6 3" stroke-width="1.3"/>
+    <path d="M0 56l8-4h11l5 9h46l10-8V38l-9-16 6-6q12 8 14 25l2 25q0 12-9 12H13L0 71Z" fill="#104B38"/>
+    <path d="M90 53q0-24-12-32M1 60h8l6 10h61m-60 4h49" stroke="#FAFAF7" stroke-width="1.2"/>
+    <path d="M82 37l7 5m-6 2 6 4m-6 2 6 4M52 65h16" stroke="#FFCB4B"/>
+    <circle cx="50" cy="41" r="23" fill="#FFCB4B"/>
+    <circle cx="50" cy="41" r="18.5" fill="#FAFAF7" stroke-width="1.6"/>
+    <path d="M37 39L62 30 47 47Z" fill="#104B38" stroke="none"/>
+    <path d="M61 33l-4 17-9-3Z" fill="#FFCB4B" stroke="none"/>
+    <path d="M47 47q-6 1-6 5" stroke-width="2.2"/>
+    <path d="M26 78h51v2H26Z" fill="#082E23"/>
+  </g>
+</svg>

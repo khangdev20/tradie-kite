@@ -36,7 +36,10 @@ function useHomeActionFocus(homePage: boolean) {
       );
       // An immediate Back can fire before Next has made the home page visible again.
       if (!target) return;
-      target.focus({ preventScroll: true });
+      // On Back, a fragment can put the trade links below the viewport again.
+      // Let native focus bring just the returning directory link into view.
+      const returningToTrade = location.hash && target.closest("#industries");
+      target.focus({ preventScroll: !returningToTrade });
       if (document.activeElement === target) history.replaceState(state, "");
     }
 
