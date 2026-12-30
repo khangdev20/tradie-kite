@@ -172,7 +172,7 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
     await sql`update jobs set status = 'CANCELLED', version = 3 where id = ${jobId}`
     const queue = [
       ...completionQueue(jobId),
-      { action: 'UPDATE_NOTES', payload: { jobId: other.jobId, notes: 'Other job' } },
+      { action: 'UPDATE_NOTES', payload: { jobId: other.jobId, baseNotes: '', notes: 'Other job' } },
     ]
     const rows = await sync(account, queue)
     expect(rows[0]).toMatchObject({ status: 'FAILED', error: 'INVALID_JOB_TRANSITION' })

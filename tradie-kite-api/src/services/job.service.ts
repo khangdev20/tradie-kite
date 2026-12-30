@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { jobNotesBodySchema } from '@tradiemate/contracts'
 import { db, type DbTransaction } from '../config/db'
 import { idempotencyKeys } from '../db/schema/audit'
 import { EntitlementService } from './entitlement.service'
@@ -251,16 +252,26 @@ export class JobService {
     return this.formatJobResponse(row.job, row.customer)
   }
 
-  static async updateNotes(jobId: string, orgId: string, notes: string) {
-    await this.getJobInOrg(jobId, orgId)
+  static async updateNotes(jobId: string, orgId: string, input: unknown) {
+    const parsed = jobNotesBodySchema.safeParse(input)
+    if (!parsed.success) throw new AppError('Invalid job notes.', 422, 'INVALID_JOB_NOTES')
+    const { notes, baseNotes } = parsed.data
+    const scope = and(eq(jobs.id, jobId), eq(jobs.orgId, orgId))
 
-    const [updated] = await db
-      .update(jobs)
-      .set({ notes, updatedAt: new Date() })
-      .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId)))
-      .returning()
+    // Compare only the field the user edited. Queued status changes keep their job version.
+    if (baseNotes !== undefined && baseNotes !== notes) {
+      const [updated] = await db.update(jobs)
+        .set({ notes, updatedAt: new Date() })
+        .where(and(scope, sql`coalesce(${jobs.notes}, '') = ${baseNotes}`))
+        .returning()
+      if (updated) return updated
+    }
 
-    return updated
+    // An identical save (including a lost response) needs no new write.
+    const [current] = await db.select().from(jobs).where(scope).limit(1)
+    if (!current) throw new AppError('Job not found.', 404, 'JOB_NOT_FOUND')
+    if ((current.notes ?? '') === notes) return current
+    throw new AppError('Check the latest job notes before saving your changes.', 409, 'NOTES_CONFLICT')
   }
 
   static async coordinates(address: string) {

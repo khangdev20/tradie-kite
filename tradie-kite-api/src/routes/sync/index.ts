@@ -99,9 +99,7 @@ export async function syncRoutes(fastify: FastifyInstance) {
           }
         }
         if (item.action === 'UPDATE_NOTES') {
-          const notes = z.string().max(5000).safeParse(item.payload.notes)
-          if (!notes.success) throw new AppError('Invalid job notes.', 422, 'INVALID_JOB_NOTES')
-          await JobService.updateNotes(jobId, orgId, notes.data)
+          await JobService.updateNotes(jobId, orgId, item.payload)
           await markSyncProcessed(queueScope, item.idempotencyKey)
           results.push({ action: item.action, status: 'SUCCESS' })
           syncedCount++

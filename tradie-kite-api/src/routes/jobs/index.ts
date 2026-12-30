@@ -7,7 +7,7 @@ import { jobs } from '../../db/schema/jobs'
 import { invoices } from '../../db/schema/invoices'
 import { customers } from '../../db/schema/customers'
 import { trackingSessions } from '../../db/schema/location'
-import { eq, and, asc, desc, lt, or, sql } from 'drizzle-orm'
+import { eq, and, asc, desc, isNotNull, lt, or, sql } from 'drizzle-orm'
 import { JobService, JobStatus, CreateJobInput } from '../../services/job.service'
 import { EntitlementService } from '../../services/entitlement.service'
 import { AppError } from '../../utils/errors'
@@ -17,7 +17,7 @@ import { firestore } from '../../config/firebase'
 import { env } from '../../config/env'
 import twilio from 'twilio'
 import { issueLink, requireReviewable } from '../../services/customer-link.service'
-import { listCursorQuerySchema, jobCreateBodySchema, jobTransitionBodySchema } from '@tradiemate/contracts'
+import { listCursorQuerySchema, jobCreateBodySchema, jobRescheduleBodySchema, jobTransitionBodySchema } from '@tradiemate/contracts'
 import { decodeCreatedCursor, nextCreatedCursor } from '../../utils/cursor'
 import { customerUrl } from '../../utils/tracking-link'
 import { customerWebOrigin } from '../../config/integrations'
@@ -141,18 +141,14 @@ export async function jobRoutes(fastify: FastifyInstance) {
     })
   })
 
-  // 4. Update job notes
-  fastify.patch<{ Params: { id: string }; Body: { notes: string } }>('/:id', async (request) => {
-    const { notes } = request.body
-    if (notes === undefined) {
-      throw new AppError('Notes field is required.', 400, 'VALIDATION_ERROR')
-    }
-
-    const updated = await JobService.updateNotes(request.params.id, requireTenant(request).orgId, notes)
-    return {
-      success: true,
-      data: updated,
-    }
+  // Both notes routes share the sync precondition but keep their original response shapes.
+  fastify.patch<{ Params: { id: string } }>('/:id', async request => {
+    const data = await JobService.updateNotes(request.params.id, requireTenant(request).orgId, request.body)
+    return { success: true, data }
+  })
+  fastify.patch<{ Params: { id: string } }>('/:id/notes', async request => {
+    const { id, notes } = await JobService.updateNotes(request.params.id, requireTenant(request).orgId, request.body)
+    return { success: true, data: { id, notes } }
   })
 
   fastify.patch<{ Params: { id: string } }>('/:id/request-decision', async (request) => {
@@ -359,46 +355,36 @@ export async function jobRoutes(fastify: FastifyInstance) {
   })
 
   // 8. Reschedule job
-  fastify.patch<{
-    Params: { id: string }
-    Body: { scheduledAt: string; estimatedDurationMin?: number }
-  }>('/:id/reschedule', async (request) => {
+  fastify.patch<{ Params: { id: string } }>('/:id/reschedule', async request => {
     const { id: jobId } = request.params
-    const { scheduledAt, estimatedDurationMin } = request.body
-    if (!scheduledAt) {
-      throw new AppError('scheduledAt is required.', 400, 'VALIDATION_ERROR')
+    const { orgId } = requireTenant(request)
+    const parsed = jobRescheduleBodySchema.safeParse(request.body)
+    if (!parsed.success || !z.string().uuid().safeParse(jobId).success) {
+      throw new AppError('Check the job, time and version.', 422, 'VALIDATION_ERROR')
     }
-
+    const { scheduledAt, estimatedDurationMin, expectedVersion } = parsed.data
     const newDate = new Date(scheduledAt)
-    if (isNaN(newDate.getTime())) {
-      throw new AppError('Invalid scheduledAt date format.', 400, 'INVALID_DATE')
+    if (!Number.isFinite(newDate.getTime())) {
+      throw new AppError('Invalid scheduledAt date format.', 422, 'INVALID_DATE')
     }
-
-    await JobService.getJobInOrg(jobId, requireTenant(request).orgId)
-
-    const updateValues: Record<string, any> = {
-      scheduledAt: newDate,
-      updatedAt: new Date(),
+    const job = await JobService.getJobInOrg(jobId, orgId)
+    if (job.status !== 'UPCOMING' || !job.scheduledAt) {
+      throw new AppError('Only scheduled upcoming jobs can be moved.', 409, 'INVALID_JOB_TRANSITION')
     }
-    if (estimatedDurationMin !== undefined) {
-      updateValues.estimatedDurationMin = estimatedDurationMin
-    }
+    JobService.requireScheduledRequest(job)
 
-    const [updated] = await db
-      .update(jobs)
-      .set(updateValues)
-      .where(and(eq(jobs.id, jobId), eq(jobs.orgId, requireTenant(request).orgId)))
-      .returning()
-
-    return {
-      success: true,
-      data: {
-        id: updated.id,
-        scheduledAt: updated.scheduledAt,
-        estimatedDurationMin: updated.estimatedDurationMin,
-        updatedAt: updated.updatedAt,
-      },
-    }
+    const [updated] = await db.update(jobs).set({
+      scheduledAt: newDate, estimatedDurationMin, reminderSentAt: null,
+      updatedAt: new Date(), version: sql`${jobs.version} + 1`,
+    }).where(and(
+      eq(jobs.id, jobId), eq(jobs.orgId, orgId), eq(jobs.status, 'UPCOMING'),
+      isNotNull(jobs.scheduledAt), eq(jobs.version, expectedVersion),
+    )).returning({
+      id: jobs.id, scheduledAt: jobs.scheduledAt, estimatedDurationMin: jobs.estimatedDurationMin,
+      updatedAt: jobs.updatedAt, version: jobs.version,
+    })
+    if (!updated) throw new AppError('This booking changed. Check the latest details.', 409, 'VERSION_CONFLICT')
+    return { success: true, data: updated }
   })
 
   // 9. Approve job completion
@@ -415,25 +401,4 @@ export async function jobRoutes(fastify: FastifyInstance) {
       data: { message: 'Job completion approved.' },
     }
   })
-  // 5. Update job notes
-  fastify.patch<{
-    Params: { id: string }
-    Body: { notes: string }
-  }>('/:id/notes', async (request) => {
-    const { notes } = request.body
-    // Verify ownership
-    await JobService.getJobInOrg(request.params.id, requireTenant(request).orgId)
-
-    const [updated] = await db
-      .update(jobs)
-      .set({ notes, updatedAt: new Date() })
-      .where(and(eq(jobs.id, request.params.id), eq(jobs.orgId, requireTenant(request).orgId)))
-      .returning()
-
-    return {
-      success: true,
-      data: { id: updated.id, notes: updated.notes },
-    }
-  })
-
 }

@@ -182,7 +182,7 @@ describe.skipIf(!fixtureUrl)('phase 3 pricing, CAS, partner foundation', () => {
     const queue = [
       { action: 'CREATE_JOB', payload: { id: jobId, title: 'Offline sink', customerId: customer.id, address: '2 Test St' } },
       { action: 'UPDATE_STATUS', payload: { jobId, status: 'IN_PROGRESS', expectedVersion: 1 } },
-      { action: 'UPDATE_NOTES', payload: { jobId, notes: 'Fixed' } },
+      { action: 'UPDATE_NOTES', payload: { jobId, baseNotes: '', notes: 'Fixed' } },
       { action: 'UPDATE_STATUS', payload: { jobId, status: 'COMPLETED', expectedVersion: 2 } },
       { action: 'CREATE_INVOICE', payload: {
         jobId, invoiceId, items: [{ description: 'Labour', quantity: 1, unitPriceCents: 10000 }],
@@ -300,6 +300,109 @@ describe.skipIf(!fixtureUrl)('phase 3 pricing, CAS, partner foundation', () => {
       expect(syncInvoice.total_cents).toBe(expectedTotal)
       expect(syncInvoice.gst_registered_at_issue).toBe(gstRegistered)
     }
+  })
+
+  it('only moves an existing appointment once for the version both devices saw', async () => {
+    const owner = await actor()
+    const other = await actor()
+    const [job] = await sql`insert into jobs
+      (org_id, tradie_id, title, address, scheduled_at, estimated_duration_min, notes, reminder_sent_at)
+      values (${owner.orgId}, ${owner.id}, 'Repair', 'Test St', now(), 45, 'Keep this', now()) returning id, version`
+    const url = '/jobs/' + job.id + '/reschedule'
+    const move = (scheduledAt: string, expectedVersion?: number, headers = owner.auth) =>
+      api.inject({ method: 'PATCH', url, headers, payload: { scheduledAt, expectedVersion }, remoteAddress: '127.0.0.8' })
+    const times = ['2027-01-02T08:00:00+10:00', '2027-01-02T13:30:00+10:00']
+    expect((await move(times[0])).statusCode).toBe(422)
+    expect((await move(times[0], job.version, other.auth)).statusCode).toBe(404)
+    const results = await Promise.all(times.map(time => move(time, job.version)))
+    expect(results.map(r => r.statusCode).sort()).toEqual([200, 409])
+    const winner = results.findIndex(r => r.statusCode === 200)
+    const saved = new Date(times[winner]).toISOString()
+    expect(results[winner].json().data).toMatchObject({ id: job.id, scheduledAt: saved, version: 2, estimatedDurationMin: 45 })
+    expect(results[1 - winner].json().error.code).toBe('VERSION_CONFLICT')
+    expect((await move(times[winner], job.version)).statusCode).toBe(409)
+    const [row] = await sql`select scheduled_at, reminder_sent_at, version, notes from jobs where id = ${job.id}`
+    expect(row).toEqual({ scheduled_at: new Date(saved), reminder_sent_at: null, version: 2, notes: 'Keep this' })
+    expect((await move(times[1 - winner], 2)).json().data.version).toBe(3)
+  })
+
+  it('cannot reschedule an unscheduled request or a job that has already started or closed', async () => {
+    const a = await actor()
+    const [job] = await sql`insert into jobs (org_id, tradie_id, title, address)
+      values (${a.orgId}, ${a.id}, 'Repair', 'Test St') returning id`
+    const move = () => api.inject({
+      method: 'PATCH', url: '/jobs/' + job.id + '/reschedule', headers: a.auth, remoteAddress: '127.0.0.8',
+      payload: { scheduledAt: '2027-01-01T02:00:00Z', expectedVersion: 1 },
+    })
+    expect((await move()).statusCode).toBe(409)
+    const original = new Date('2027-01-01T00:00:00Z')
+    await sql`update jobs set source = 'WEBSITE', address = 'Milton', suburb = 'Milton', scheduled_at = ${original}
+      where id = ${job.id}`
+    expect((await move()).json().error.code).toBe('SCHEDULE_REQUIRED')
+    for (const status of ['COMMUTING', 'IN_PROGRESS', 'CANCELLED', 'COMPLETED', 'INVOICED']) {
+      await sql`update jobs set source = 'MANUAL', status = ${status} where id = ${job.id}`
+      const rejected = await move()
+      expect(rejected.statusCode).toBe(409)
+      expect(rejected.json().error.code).toBe('INVALID_JOB_TRANSITION')
+    }
+    expect(await sql`select scheduled_at, version from jobs where id = ${job.id}`).toEqual([{ scheduled_at: original, version: 1 }])
+  })
+
+  it('protects both notes routes against competing edits and treats exact retries as reads', async () => {
+    const a = await actor()
+    const b = await actor()
+    const [job] = await sql`insert into jobs (org_id, tradie_id, title) values (${a.orgId}, ${a.id}, 'Repair') returning id`
+    const patch = (path: string, payload: object, headers = a.auth) => api.inject({
+      method: 'PATCH', url: '/jobs/' + job.id + path, payload, headers, remoteAddress: '127.0.0.8',
+    })
+    expect((await patch('', { notes: 'Legacy' })).statusCode).toBe(409)
+    expect((await patch('/notes', { baseNotes: '', notes: 'Other' }, b.auth)).statusCode).toBe(404)
+    expect((await patch('', { baseNotes: null, notes: 'Invalid' })).statusCode).toBe(422)
+    expect((await patch('/notes', { baseNotes: '', notes: 'x'.repeat(5001) })).statusCode).toBe(422)
+    const drafts = ['First device', 'Second device']
+    const edits = await Promise.all(drafts.map((notes, i) => patch(i ? '/notes' : '', { baseNotes: '', notes })))
+    expect(edits.map(r => r.statusCode).sort()).toEqual([200, 409])
+    const winner = edits.findIndex(r => r.statusCode === 200)
+    const notes = drafts[winner]
+    expect(edits[winner].json().data).toMatchObject({ id: job.id, notes })
+    expect(edits[1 - winner].json().error.code).toBe('NOTES_CONFLICT')
+    expect(edits[1 - winner].body).not.toContain(notes)
+    const read = async () => (await sql`select notes, version, updated_at from jobs where id = ${job.id}`)[0]
+    const saved = await read()
+    expect(saved).toMatchObject({ notes, version: 1 })
+    expect((await patch('', { notes })).statusCode).toBe(200)
+    expect((await patch('/notes', { notes, baseNotes: '' })).json().data).toEqual({ id: job.id, notes })
+    expect(await read()).toEqual(saved)
+    expect((await patch('', { notes: '', baseNotes: 'Stale' })).statusCode).toBe(409)
+    expect((await patch('/notes', { notes: '', baseNotes: notes })).statusCode).toBe(200)
+    expect(await read()).toMatchObject({ notes: '', version: 1 })
+  })
+
+  it('keeps rejected offline notes retryable without blocking a queued status change', async () => {
+    const a = await actor()
+    const [job] = await sql`insert into jobs (org_id, tradie_id, title, notes)
+      values (${a.orgId}, ${a.id}, 'Repair', 'New on server') returning id`
+    const sync = async (queue: object[]) => {
+      const res = await api.inject({
+        method: 'POST', url: '/sync', headers: a.auth, remoteAddress: '127.0.0.8',
+        payload: { orgId: a.orgId, profileId: a.profileId, queue },
+      })
+      expect(res.statusCode).toBe(200)
+      expect(res.body).not.toContain('New on server')
+      return res.json().data.results
+    }
+    const note = (baseNotes?: string) => ({
+      action: 'UPDATE_NOTES', idempotencyKey: randomUUID(), payload: { jobId: job.id, notes: 'On device', baseNotes },
+    })
+    const stale = note('Before')
+    const status = { action: 'UPDATE_STATUS', payload: { jobId: job.id, status: 'IN_PROGRESS', expectedVersion: 1 } }
+    const conflict = { status: 'FAILED', error: 'NOTES_CONFLICT' }
+    expect(await sync([stale, status])).toMatchObject([conflict, { status: 'SUCCESS' }])
+    expect(await sync([stale, note()])).toMatchObject([conflict, conflict])
+    const read = () => sql`select notes, status, version from jobs where id = ${job.id}`
+    expect(await read()).toEqual([{ notes: 'New on server', status: 'IN_PROGRESS', version: 2 }])
+    expect(await sync([note('New on server'), note()])).toMatchObject([{ status: 'SUCCESS' }, { status: 'SUCCESS' }])
+    expect(await read()).toEqual([{ notes: 'On device', status: 'IN_PROGRESS', version: 2 }])
   })
 
   it('returns 409 when concurrent status transitions race', async () => {
