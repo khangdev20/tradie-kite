@@ -74,6 +74,114 @@
     }
   }
 
+  /* The schedule and report reflow independently, including at larger text sizes. */
+  .tk-home .day-schedule,
+  .tk-home .day-report {
+    @apply px-5 pt-6 @max-[19rem]/day:px-3 @min-[36rem]/day:px-8 @min-[58rem]/day:px-9 @min-[58rem]/day:pt-8;
+  }
+
+  .tk-home .day-schedule {
+    @apply overflow-clip pb-2 @min-[58rem]/day:pb-3;
+  }
+
+  .tk-home .day-report {
+    @apply pb-3 @min-[58rem]/day:pb-6;
+  }
+
+  .tk-home .day-caption {
+    @apply flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-b pb-4 text-[0.8125rem]/5 font-semibold @min-[24rem]:pb-[1.125rem] @min-[24rem]:text-sm;
+  }
+
+  .tk-home .day-caption h3 {
+    @apply font-display text-[1.375rem]/7 font-extrabold tracking-[-0.035em] @min-[24rem]:text-[1.6875rem]/8;
+  }
+
+  .tk-home .day-report h3 {
+    @apply text-forest-green;
+  }
+
+  .tk-home .day-visit {
+    --marker-space: 34px;
+    position: relative;
+    padding-left: var(--marker-space);
+  }
+
+  @container (min-width: 24rem) {
+    .tk-home .day-visit {
+      --marker-space: 2.5rem;
+    }
+  }
+
+  .tk-home .day-visit:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 9px;
+    top: 23px;
+    bottom: -2px;
+    border-left: 2px solid currentColor;
+    opacity: 0.45;
+  }
+
+  .tk-home .day-visit:nth-last-child(2)::before {
+    bottom: -0.875rem;
+  }
+
+  .tk-home .day-marker {
+    @apply absolute top-px size-[22px] rounded-full border-[3px] border-current;
+    left: calc(-1px - var(--marker-space));
+  }
+
+  .tk-home .day-marker::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    background: currentColor;
+    border-radius: 50%;
+  }
+
+  @container (width < 15rem) {
+    .tk-home .day-visit {
+      padding-left: 0;
+    }
+
+    .tk-home .day-visit::before,
+    .tk-home .day-visit > svg,
+    .tk-home .day-marker {
+      display: none;
+    }
+  }
+
+  .tk-home .day-next::after {
+    content: "";
+    position: absolute;
+    top: -1.25rem;
+    right: -1rem;
+    width: 5.75rem;
+    aspect-ratio: 230 / 200;
+    pointer-events: none;
+    background: url("/images/stitch/example-trip.svg") center / contain no-repeat;
+    @apply @max-[19rem]:hidden forced-colors:hidden;
+  }
+
+  @container (min-width: 28rem) {
+    .tk-home .day-next {
+      padding-right: min(37%, 13rem);
+    }
+
+    .tk-home .day-next::after {
+      top: -0.25rem;
+      right: -1.25rem;
+      width: min(39%, 14rem);
+      @apply @min-[36rem]/day:-right-8;
+    }
+  }
+
+  .tk-home .day-symbol {
+    @apply size-8 shrink-0 fill-none stroke-forest-green stroke-2 lg:size-10 @max-[16rem]/day:hidden forced-colors:hidden;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
   .tk-home .home-mark {
     position: relative;
     display: inline-block;
@@ -83,6 +191,10 @@
     top: calc(100% + 0.05em);
     height: 0.22em;
     transform-origin: left;
+  }
+
+  .tk-home #panel-heading .home-mark svg {
+    height: 0.32em;
   }
 
   .tk-home #final-cta-heading .home-mark svg {

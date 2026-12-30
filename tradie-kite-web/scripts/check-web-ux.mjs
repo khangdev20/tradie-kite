@@ -799,6 +799,64 @@ test("plan drawings leave prices clear and the comparison fits at double text si
   }
 });
 
+test("the example day leads to the trip preview and restores focus on Back", async (t) => {
+  const { page } = await session(t);
+  await page.goto(origin + "/#business-panel");
+  const day = page.getByRole("region", { name: "Your day, at a glance." });
+  assert.deepEqual(await day.getByRole("heading", { level: 3 }).allTextContents(), [
+    "Today’s schedule", "December overview", "Expenses and receipts", "Licence and insurance reminders",
+  ]);
+  assert(await day.getByText("Example day").isVisible());
+  assert(await day.getByText("Example report").isVisible());
+  assert.deepEqual(await day.locator("time").allTextContents(), ["8:30 am", "1:30 pm", "3:30 pm"]);
+  const next = day.locator("ol li").last();
+  assert.match(await next.innerText(), /Up next/);
+  assert(await next.getByText("Bathroom rough-in").isVisible());
+  assert.equal(await day.getByRole("link").count(), 1);
+  const preview = next.getByRole("link", { name: "Preview trip tracking" });
+  assert.equal(await preview.getAttribute("href"), "/track/demo-tk-4821");
+  assert((await preview.boundingBox()).height >= 44);
+  await page.locator("#pricing summary").focus();
+  await focusNext(page);
+  assert(await preview.evaluate((el) => el === document.activeElement));
+  await page.keyboard.press("Enter");
+  await page.waitForURL(origin + "/track/demo-tk-4821");
+  await page.goBack();
+  await day.locator('[data-home-action="tracking"]:focus').waitFor();
+});
+
+test("the single monthly report keeps each amount intact and separated at double text size", async (t) => {
+  const { page } = await session(t);
+  await page.goto(origin + "/#business-panel");
+  await page.evaluate(() => document.fonts.ready);
+  const day = page.locator("#business-panel");
+  assert.deepEqual(await day.locator("dt").allTextContents(), ["Paid this month", "Outstanding", "Booking requests"]);
+  assert.deepEqual(await day.locator("dd").allTextContents(), ["$14,820.00", "$1,240.00", "4 new"]);
+  assert.equal(await day.getByText("$14,820.00", { exact: true }).count(), 1);
+  assert.equal(await day.getByText("$1,240.00", { exact: true }).count(), 1);
+  assert.deepEqual(await day.locator("ul li > span").allTextContents(), ["+$485.00", "+$310.00", "+$890.00"]);
+  for (const size of [100, 200]) {
+    await page.evaluate((value) => { document.documentElement.style.fontSize = value + "%"; }, size);
+    for (const width of [320, 360, 390, 768, 976, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const fits = await day.evaluate((section) => {
+        const values = Array.from(section.querySelectorAll("dd, ul li > span"), (el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getBoundingClientRect();
+        });
+        const report = section.querySelector(".day-report").getBoundingClientRect();
+        return values.every((value, i) => {
+          if (value.left < report.left || value.right > report.right) return false;
+          const previous = values[i - 1];
+          return !previous || value.top >= previous.bottom || value.left >= previous.right + 8;
+        }) && [...section.querySelectorAll("div, p, h3, dd, a")].every((el) => el.scrollWidth <= el.clientWidth + 1);
+      });
+      assert(fits, `Day or totals overflow at ${width}px with ${size}% text`);
+    }
+  }
+});
+
 // ADR-0155. Run with the server's WEB_APP_URL set to WEB_TEST_ORIGIN and sign-in configured.
 test("Solo has a fixed sign-in destination and survives provider failure and account setup", async (t) => {
   const { page, button, link } = await session(t);

@@ -1,23 +1,23 @@
 # ADR-0164 · Dẫn người đọc từ lịch hôm nay đến báo cáo tháng trên trang chủ
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Chọn mẫu A. Mở đầu “Your day, at a glance.” bằng lịch ba việc. Nhấn việc tiếp theo lúc 3:30 pm và đặt “Preview trip tracking” ngay dưới việc đó.
-- [ ] Gộp hai bản báo cáo trùng số thành một ví dụ tháng 12. Bỏ khung trình duyệt và menu minh họa. Đặt chi phí, Xero và nhắc gia hạn sau báo cáo.
-- [ ] Xử lý riêng cách trình bày số tiền của `#business-panel` trong mục 06 của [ADR-0134](2026-12-29-web-ux-reaudit-fixes.md). Chín mục còn lại giữ nguyên trạng thái.
+- [x] Chọn mẫu A. Mở đầu “Your day, at a glance.” bằng lịch ba việc. Nhấn việc tiếp theo lúc 3:30 pm và đặt “Preview trip tracking” ngay dưới việc đó.
+- [x] Gộp hai bản báo cáo trùng số thành một ví dụ tháng 12. Bỏ khung trình duyệt và menu minh họa. Đặt chi phí, Xero và nhắc gia hạn sau báo cáo.
+- [x] Xử lý riêng cách trình bày số tiền của `#business-panel` trong mục 06 của [ADR-0134](2026-12-29-web-ux-reaudit-fixes.md). Chín mục còn lại giữ nguyên trạng thái.
 
 ## Serious impacts
 
-- [ ] Thợ có thể nhầm số mẫu là tiền thật của mình, hoặc nghĩ có cả Business Panel trong Solo. Ghi rõ “Example day” và “Example report”, không liên kết tài khoản hay hứa thêm quyền.
-- [ ] Số tiền dễ bị đọc sai khi cột hẹp. Giữ đủ hai chữ số thập phân, để từng nhãn đi cùng số và xuống hàng trước khi chạm nhau.
-- [ ] Người xem có thể nghĩ ứng dụng tự chia sẻ vị trí. Nêu rõ chủ động gửi liên kết riêng khi lên đường trên Solo và kết thúc theo dõi khi dừng chuyến. Hình tuyến đường hoàn toàn minh họa.
+- [x] Thợ có thể nhầm số mẫu là tiền thật của mình, hoặc nghĩ có cả Business Panel trong Solo. Ghi rõ “Example day” và “Example report”, không liên kết tài khoản hay hứa thêm quyền.
+- [x] Số tiền dễ bị đọc sai khi cột hẹp. Giữ đủ hai chữ số thập phân, để từng nhãn đi cùng số và xuống hàng trước khi chạm nhau.
+- [x] Người xem có thể nghĩ ứng dụng tự chia sẻ vị trí. Nêu rõ chủ động gửi liên kết riêng khi lên đường trên Solo và kết thúc theo dõi khi dừng chuyến. Hình tuyến đường hoàn toàn minh họa.
 
 ## Metadata
 
 - **Ngày tạo** 30/12/2026 · TRAD-196
-- **Phạm vi** Riêng [BusinessPanel trên trang chủ](../../tradie-kite-web/app/%28landing%29/page.tsx#L262), giữ `#business-panel` sau bảng giá và trước danh sách ngành nghề.
+- **Phạm vi** Riêng [BusinessPanel trên trang chủ](../../tradie-kite-web/app/%28landing%29/page.tsx#L362), giữ `#business-panel` sau bảng giá và trước danh sách ngành nghề.
 - **Tài liệu** [Product Specification](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md), [mục Tổng quan](../specs/2026-12-02-business-panel-modules.md#3-module-1-home), [phạm vi Business](../specs/2026-11-28-business-website-and-panel.md), [UI](../specs/2026-11-30-ui-component-system-greenfield.md), [Web v2](../web_design_system_v2_spec.md).
 - **Quyết định liên quan** [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0136](2026-12-29-web-landing-page-design.md), [ADR-0138](2026-12-29-web-home-scroll-reveal.md), [ADR-0156](2026-12-30-business-panel-operations.md).
 
@@ -25,7 +25,7 @@
 
 Người xem khó biết đọc từ đâu. Phần mở đầu hứa minh họa một buổi chiều, nhưng trên bản cục bộ ở 390 px, lịch bắt đầu sau khoảng 1.435 px tính từ đầu phần này. Trước đó có ba đoạn về tính năng và hai lần hiện cùng cặp số $14,820.00 và $1,240.00. Tại 320 px, khoảng cách đo giữa hai vùng chữ của báo cáo đầu là 7 px. Đây là số đo bố cục, chưa có nghiên cứu theo dõi ánh mắt.
 
-[ADR-0136](2026-12-29-web-landing-page-design.md) yêu cầu giữ ví dụ báo cáo và tách mục 06 của ADR-0134 để chờ duyệt. Nếu duyệt ADR này, dùng một báo cáo đáp ứng tiêu chí của mục 06 thay cho việc sửa hai bản song song. Phạm vi khác của ADR-0134 vẫn chờ quyết định riêng.
+[ADR-0136](2026-12-29-web-landing-page-design.md) yêu cầu giữ ví dụ báo cáo và tách mục 06 của ADR-0134 để chờ duyệt. Theo phương án đã duyệt, dùng một báo cáo đáp ứng tiêu chí của mục 06 thay cho việc sửa hai bản song song. Phạm vi khác của ADR-0134 vẫn chờ quyết định riêng.
 
 ## 2. Phương án và đánh đổi
 
@@ -61,13 +61,15 @@ Thứ tự DOM cũng là thứ tự nhìn. Dùng Tab và Shift+Tab qua liên k�
 
 ## 4. Kiểm tra sau khi duyệt
 
-- [ ] Chạy type-check, lint, build và bộ kiểm thử web trên Chromium và WebKit.
-- [ ] Đo tại 320, 360, 390, 768, 1024 và 1440 px và chữ 200%. Giữ các vùng chữ số cách nhau tối thiểu 8 px hoặc xuống hàng riêng. Không để đường kẻ, phần thập phân hoặc minh họa đè chữ.
-- [ ] Kiểm tra bàn phím, chạm, Back, thứ tự đọc và cây trợ năng, dùng browser_snapshot nếu có Playwright MCP. Kiểm tra tắt JavaScript, giảm chuyển động, màu hệ thống và chụp lại bản chạy thật.
+- [x] Type-check, lint và build thành công. Cả Chromium và WebKit đều đạt 58/58 bài kiểm thử web.
+- [x] Đo 31 độ rộng từ 320 đến 1440 px, gồm 320, 360, 390, 768, 1024 và 1440 px, với năm cỡ chữ từ 100% đến 200%. Số tiền hiện đủ phần thập phân và cách nhau ít nhất 8 px hoặc xuống hàng riêng. Hình tuyến đường không đè chữ.
+- [x] Kiểm tra bàn phím, chạm mô phỏng, Back, thứ tự đọc, tắt JavaScript, giảm chuyển động và màu hệ thống. Đọc cây trợ năng bằng Playwright `ariaSnapshot()` do phiên này không có Playwright MCP.
+
+[Báo cáo và ảnh chụp bản dựng cục bộ](../qa/2026-12-30-web-business-reading/index.html) ghi nhận vị trí tiêu đề lịch ở 390 px thay đổi từ 1.435 px xuống 201 px tính từ đầu phần này. Một số phần khác của trang vẫn tràn ngang khi tăng chữ lên 200%.
 
 ## 5. Human Sign-off
 
-- **Decision** `PENDING_HUMAN_APPROVAL`
-- **Approver** Chờ chủ dự án
-- **Date approved** Chưa có
-- **Phạm vi chờ duyệt** Mẫu A và riêng phần số tiền trong mục 06 nêu trên.
+- **Decision** `APPROVED`
+- **Approver** Chủ dự án trong cuộc trò chuyện TRAD-196
+- **Date approved** 2026-12-30
+- **Phạm vi đã duyệt** Chủ dự án gửi lại hình mẫu A “Your day, at a glance.” và yêu cầu “tiếp tục update cái này nhé”. Áp dụng mẫu A và riêng phần số tiền trong mục 06 nêu trên.

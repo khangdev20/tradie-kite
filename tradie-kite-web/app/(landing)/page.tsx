@@ -259,200 +259,152 @@ function Payments() {
   );
 }
 
+function DaySchedule() {
+  return (
+    <div
+      className="day-schedule @container bg-forest-green text-warm-ivory forced-colors:[&_svg]:text-current"
+      data-rise="parts"
+    >
+      <div data-lift="" className="day-caption border-warm-ivory/25">
+        <h3>Today’s schedule</h3>
+        <p className="text-soft-sage">Example day</p>
+      </div>
+      <ol className="mt-4 @min-[24rem]:mt-6">
+        {[
+          { time: "08:30", label: "8:30 am", job: "Hot water service", status: "Completed" },
+          { time: "13:30", label: "1:30 pm", job: "Sarah Mitchell", status: "Paid" },
+        ].map(({ time, label, job, status }) => (
+          <li key={time} data-lift="" className="day-visit flex flex-wrap items-baseline gap-x-3 pb-6">
+            <StitchIcon
+              name="check-circle"
+              size={22}
+              strokeWidth={1.5}
+              className="absolute top-0.5 -left-px text-soft-sage/85"
+            />
+            <time dateTime={time} className="w-full text-sm font-semibold text-soft-sage @min-[24rem]:w-[5.75rem] @min-[24rem]:text-base">
+              {label}
+            </time>
+            <span className="font-semibold @min-[24rem]:text-[1.0625rem]">{job}</span>
+            <span className="text-sm font-medium text-soft-sage @min-[15rem]:ml-auto @min-[24rem]:text-[0.9375rem]">
+              {status}
+            </span>
+          </li>
+        ))}
+        <li className="day-visit day-next pt-3.5">
+          <div data-lift="">
+            <p className="relative text-[1.0625rem]/6 font-bold text-kite-gold">
+              <span aria-hidden="true" className="day-marker" />
+              <time dateTime="15:30">3:30 pm</time> · Up next
+            </p>
+            <p className="mt-1.5 font-display text-2xl/7 font-extrabold tracking-[-0.04em] @max-[15rem]:text-xl @min-[28rem]:text-[2rem]/10">
+              Bathroom rough-in
+            </p>
+            <p className="mt-2 max-w-[17rem] leading-[1.45] font-medium text-pretty @min-[28rem]:mt-4 @min-[28rem]:leading-[1.6]">
+              On Solo, share a private link when you set off. Tracking stops when you end the trip.
+            </p>
+          </div>
+          <Link
+            href="/track/demo-tk-4821"
+            data-home-action="tracking"
+            className="text-link mt-0.5 max-w-full font-bold text-warm-ivory decoration-warm-ivory/60 focus-visible:outline-kite-gold"
+          >
+            Preview trip tracking <StitchIcon name="arrow-right" size={24} className="text-kite-gold" />
+          </Link>
+        </li>
+      </ol>
+    </div>
+  );
+}
+
+function DecemberReport() {
+  return (
+    <div className="day-report @container bg-white" data-rise="">
+      <div className="day-caption border-border">
+        <h3>December overview</h3>
+        <p className="text-muted-green">Example report</p>
+      </div>
+      <dl className="grid gap-3.5 border-b border-border py-4 @min-[29rem]:grid-cols-[1fr_1fr_0.78fr] @min-[29rem]:py-[1.6875rem]">
+        {[
+          ["Paid this month", "$14,820.00"],
+          ["Outstanding", "$1,240.00"],
+          ["Booking requests", "4 new"],
+        ].map(([label, value]) => (
+          <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-3 @min-[29rem]:block">
+            <dt className="text-[0.9375rem]/5 font-medium text-muted-green">{label}</dt>
+            <dd className="font-display text-lg/6 font-extrabold tracking-tight whitespace-nowrap text-forest-green tabular-nums @min-[29rem]:mt-1 @min-[29rem]:text-[1.75rem]/9">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <h4 className="mt-5 font-display text-xl font-extrabold tracking-tight text-forest-green @min-[24rem]:text-[1.3125rem]">
+        Recent payments
+      </h4>
+      <ul className="mt-2 divide-y divide-border">
+        {[
+          ["Sarah Mitchell", "INV-0148", "+$485.00"],
+          ["M. Henderson", "INV-0147", "+$310.00"],
+          ["Bardon Café", "INV-0146", "+$890.00"],
+        ].map(([name, invoice, amount]) => (
+          <li key={invoice} className="flex flex-wrap items-center justify-between gap-x-3 py-2 leading-6 @min-[24rem]:py-3 @min-[24rem]:leading-[1.625rem]">
+            <div className="grid grow @min-[24rem]:grid-cols-2 @min-[24rem]:items-baseline">
+              <span className="font-medium">{name}</span>
+              <span className="text-sm text-muted-green @min-[24rem]:text-[0.9375rem]">{invoice}</span>
+            </div>
+            <span className="font-semibold whitespace-nowrap text-forest-green tabular-nums @min-[24rem]:text-[1.0625rem]">{amount}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function BusinessPanel() {
   return (
     <section
       id="business-panel"
       aria-labelledby="panel-heading"
-      className="border-y border-border bg-warm-sand py-12 lg:py-20"
+      className="border-y border-border bg-warm-sand pt-10 pb-11 text-[1rem]/[1.6] lg:pt-11 lg:pb-16"
     >
-      <div className="home-width">
+      <div className="home-width @container/day">
         <div data-rise="">
-          <h2 id="panel-heading" className="heading-2 text-forest-green">
-            Your business, organised.
+          <h2 id="panel-heading" className="heading-2 font-extrabold text-forest-green min-[23rem]:max-sm:text-[2rem]/9" data-reveal="idle">
+            Your day, <PenMark>at a glance.</PenMark>
           </h2>
-          <p className="mt-4 max-w-prose text-lg text-pretty">
-            Check jobs, invoices and payments on your phone. This example shows how a busy afternoon
-            might look.
+          <p className="mt-6 max-w-[21rem] text-[1.0625rem]/6 text-pretty sm:max-w-none sm:text-lg lg:mt-7 lg:text-[1.1875rem]/7">
+            Sarah’s paid for the new tap. You’ve got one more job this afternoon.
           </p>
         </div>
-        <div className="my-8 grid items-start gap-8 lg:my-12 lg:grid-cols-2 lg:items-center lg:gap-12">
-          <div className="divide-y divide-forest-green/20">
-            <div data-rise="" className="pb-4">
-              <h3 className="heading-5">Expenses and receipts</h3>
-              <p className="mt-2 max-w-prose text-pretty">
-                On Solo, attach supplier receipts and check your GST and quarterly BAS estimate.
-                Connect Xero to sync invoices, payments and expenses.
-              </p>
-            </div>
-            <div className="pt-4">
-              <div data-rise="">
-                <h3 className="heading-5">Customer communication</h3>
-                <p className="mt-2 max-w-prose text-pretty">
-                  With Solo, share a private link when you start a trip. Your customer can follow your
-                  arrival until you end the trip.
-                </p>
-              </div>
-              <Link
-                href="/track/demo-tk-4821"
-                data-home-action="tracking"
-                className="text-link mt-1"
-              >
-                Preview trip tracking <StitchIcon name="arrow-right" size={18} />
-              </Link>
-            </div>
-            <div data-rise="" className="pt-4">
-              <h3 className="heading-5">Licence and insurance reminders</h3>
-              <p className="mt-2 max-w-prose text-pretty">
-                Save renewal dates for your trade licence and public liability insurance. Solo
-                reminds you when they are coming up.
-              </p>
-            </div>
-          </div>
-          <div data-rise="">
-            <p className="mb-2 text-sm font-medium text-muted-green">Example report</p>
-            <article className="flex flex-col justify-between gap-6 bg-soft-sage px-4 py-6 max-sm:-mx-4 max-[22rem]:px-2 sm:rounded-3xl sm:p-8">
-              <div>
-                <h3 className="mb-2 font-title text-[24px] font-bold text-forest-green sm:text-[26px]">
-                  Business insights
-                </h3>
-                <p className="text-[16px] text-ink">
-                  Know what you&apos;ve earned, what&apos;s still owing, and where your week stands
-                  without opening a spreadsheet.
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-6 border-t border-forest-green/15 pt-4">
-                <div>
-                  <p className="text-[13px] font-semibold text-muted-green">Paid this month</p>
-                  <p className="font-display text-[28px] font-extrabold tabular-nums text-forest-green sm:text-[34px]">
-                    $14,820.00
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[13px] font-semibold text-muted-green">Outstanding</p>
-                  <p className="font-display text-[28px] font-extrabold tabular-nums text-ink sm:text-[34px]">
-                    $1,240.00
-                  </p>
-                </div>
-              </div>
-            </article>
-          </div>
+        <div className="mt-7 grid grid-cols-1 overflow-clip rounded-3xl @min-[58rem]/day:mt-10 @min-[58rem]/day:grid-cols-[1.026fr_1fr] forced-colors:border">
+          <DaySchedule />
+          <DecemberReport />
         </div>
-        <div data-rise="" className="overflow-hidden rounded-[24px] border border-border bg-surface-elevated shadow-elevated">
-          <div className="flex items-center justify-between border-b border-border bg-soft-sage px-3 py-3 sm:px-5">
-            <div className="hidden items-center gap-2 sm:flex" aria-hidden="true">
-              <span className="h-3 w-3 rounded-full bg-border" />
-              <span className="h-3 w-3 rounded-full bg-border" />
-              <span className="h-3 w-3 rounded-full bg-border" />
-            </div>
-            <span className="text-[13px] font-semibold text-muted-green">
-              app.tradiekite.com.au/panel
-            </span>
-            <span className="text-[13px] font-semibold text-forest-green">Example</span>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12">
-            <div className="hidden flex-col gap-1.5 border-r border-border bg-warm-ivory p-5 lg:col-span-3 lg:flex">
-              <p className="mb-3 font-title text-[18px] font-bold text-forest-green">
-                Business Panel
+        <div data-stagger="" className="mt-10 grid grid-cols-1 gap-6 @min-[44rem]/day:grid-cols-2 @min-[44rem]/day:gap-12 @min-[58rem]/day:mt-12 @min-[58rem]/day:gap-20">
+          <div data-rise="" className="flex items-start gap-4 lg:gap-5">
+            <svg aria-hidden="true" viewBox="0 0 40 40" className="day-symbol">
+              <path d="M6 3H34V38L29 34L24 38L19 34L14 38L10 34L6 38ZM12 11H20M12 16H27M12 21H23" />
+              <path d="M12 30L16 27L37 24L38 27L16 30Z" className="fill-kite-gold" />
+            </svg>
+            <div>
+              <h3 className="heading-5 font-extrabold">Expenses and receipts</h3>
+              <p className="mt-2 text-balance lg:mt-3">
+                On Solo, attach receipts and check GST and your quarterly BAS estimate.
+                Sync invoices, payments and expenses with Xero.
               </p>
-              {[
-                { icon: "dashboard" as const, label: "Overview", active: true },
-                { icon: "calendar" as const, label: "Today's schedule", active: false },
-                { icon: "users" as const, label: "Customers", active: false },
-                { icon: "receipt" as const, label: "Invoices", active: false },
-                { icon: "globe" as const, label: "Business website", active: false },
-              ].map((row) => (
-                <div
-                  key={row.label}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold ${
-                    row.active ? "bg-soft-sage text-forest-green" : "text-ink"
-                  }`}
-                >
-                  <StitchIcon
-                    name={row.icon}
-                    size={16}
-                    className={row.active ? "text-forest-green" : "text-muted-green"}
-                  />
-                  <span>{row.label}</span>
-                </div>
-              ))}
             </div>
-
-            <div className="flex flex-col gap-8 p-4 sm:p-5 lg:col-span-9 lg:p-7">
-              <div className="grid grid-cols-1 gap-6 border-b border-border pb-6 sm:grid-cols-3">
-                <div>
-                  <p className="text-[13px] font-semibold text-muted-green">
-                    Revenue overview (Dec)
-                  </p>
-                  <p className="mt-1 font-display text-[30px] font-extrabold tabular-nums text-forest-green">
-                    $14,820.00
-                  </p>
-                </div>
-                <div className="sm:border-l sm:border-border sm:pl-6">
-                  <p className="text-[13px] font-semibold text-muted-green">
-                    Outstanding invoices
-                  </p>
-                  <p className="mt-1 font-display text-[30px] font-extrabold tabular-nums text-ink">
-                    $1,240.00
-                  </p>
-                </div>
-                <div className="sm:border-l sm:border-border sm:pl-6">
-                  <p className="text-[13px] font-semibold text-muted-green">Booking requests</p>
-                  <p className="mt-1 font-display text-[30px] font-extrabold tabular-nums text-forest-green">
-                    4 new
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
-                <div>
-                  <p className="mb-3 font-title text-[19px] font-bold text-forest-green">
-                    Today&apos;s schedule
-                  </p>
-                  <div className="flex flex-col divide-y divide-border text-[14px]">
-                    <div className="flex justify-between gap-3 py-2.5">
-                      <span>8:30 am · Hot water service</span>
-                      <span className="font-semibold text-forest-green">Completed</span>
-                    </div>
-                    <div className="flex justify-between gap-3 py-2.5">
-                      <span>1:30 pm · Sarah Mitchell</span>
-                      <span className="font-semibold tabular-nums text-forest-green">
-                        $485.00 Paid
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-3 py-2.5">
-                      <span>3:30 pm · Bathroom rough-in</span>
-                      <span className="text-muted-green">Scheduled</span>
-                    </div>
-                  </div>
-                </div>
-                <div>
-                  <p className="mb-3 font-title text-[19px] font-bold text-forest-green">
-                    Recent payments
-                  </p>
-                  <div className="flex flex-col divide-y divide-border text-[14px]">
-                    <div className="flex justify-between gap-3 py-2.5">
-                      <span>Sarah Mitchell · #INV-0148</span>
-                      <span className="font-semibold tabular-nums text-forest-green">
-                        +$485.00
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-3 py-2.5">
-                      <span>M. Henderson · #INV-0147</span>
-                      <span className="font-semibold tabular-nums text-forest-green">
-                        +$310.00
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-3 py-2.5">
-                      <span>Bardon Café · #INV-0146</span>
-                      <span className="font-semibold tabular-nums text-forest-green">
-                        +$890.00
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+          </div>
+          <div data-rise="" className="flex items-start gap-4 border-border lg:gap-5 @max-[44rem]/day:border-t @max-[44rem]/day:pt-6">
+            <svg aria-hidden="true" viewBox="0 0 40 40" className="day-symbol">
+              <path d="M20 3Q13 8 4 9V20Q4 31 20 39Q36 31 36 20V9Q27 8 20 3Z" />
+              <circle cx="24" cy="20" r="8" className="fill-kite-gold stroke-none" />
+              <path d="M13 20L19 26L29 14" strokeWidth="2.5" />
+            </svg>
+            <div>
+              <h3 className="heading-5 font-extrabold">Licence and insurance reminders</h3>
+              <p className="mt-2 text-balance lg:mt-3">
+                Save the renewal dates for your trade licence and public liability insurance.
+                Solo reminds you when they’re due.
+              </p>
             </div>
           </div>
         </div>
