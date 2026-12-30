@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-196 · Lịch hôm nay và báo cáo tháng</title>
+<style>
+* {box-sizing:border-box}
+body {color:#142d24;background:#fafaf7;font:16px/1.55 system-ui,sans-serif;margin:auto;padding:3rem 4vw;max-width:1140px}
+header {padding-bottom:1.25rem;border-bottom:2px solid #104b38}
+h1,h2,strong {color:#104b38;line-height:1.2}
+h1 {text-wrap:balance;font-size:clamp(1.9rem,4.2vw,3.1rem);letter-spacing:-.04em;margin:.35em 0}
+h2 {margin:1.6em 0 .75em;font-size:1.5rem}
+small {color:#52675e;font-weight:600}
+p,ul {max-width:80ch}
+figure {margin:0 0 1.6rem}
+a {display:block;width:fit-content;margin:auto;color:#104b38}
+a:focus-visible {outline:3px solid #104b38;outline-offset:3px}
+img {max-width:100%;display:block;height:auto;border-radius:8px;border:1px solid #ccdcd0}
+figcaption {margin:.7em auto;max-width:80ch}
+strong {display:block;margin-bottom:.2em}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:2rem}
+table {border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td {padding:.6rem;text-align:right;border-bottom:1px solid #ccdcd0}
+th:first-child {text-align:left}
+li {margin-top:.55rem}
+@media(max-width:650px){body{padding-top:1.5rem}.pair{display:block}th,td{padding:.4rem .15rem;font-size:.88rem}}
+</style>
+</head>
+<body>
+<header>
+<small>TradieKite · TRAD-196 · ADR-0164 · 30/12/2026</small>
+<h1>Đọc lịch trước, xem báo cáo sau</h1>
+<p>Trên điện thoại rộng 390 px, lịch công việc bắt đầu cách đầu phần giới thiệu 1.435 px. Hai báo cáo trước đó lặp lại cả số tiền đã thu lẫn số còn nợ. Mẫu A đưa lịch lên đầu và chỉ giữ một báo cáo.</p>
+<small>Đề xuất <code>9a3491e</code> · Chờ duyệt · Chưa sửa mã trang chủ</small>
+</header>
+<main>
+<h2>Mẫu A trên máy tính</h2>
+<figure>
+  <a href="../../design/2026-12-30-web-business-reading/desktop.png"><img src="../../design/2026-12-30-web-business-reading/desktop.png" alt="Lịch xanh đậm có mốc 3:30 pm cạnh báo cáo tháng 12 trên nền trắng"></a>
+  <figcaption><strong>Bản vẽ đề xuất · 1312 px</strong>Đọc tiếp câu chuyện của Sarah để tìm công việc tiếp theo. Bản vẽ nhấn “Bathroom rough-in” bằng chữ lớn và mốc vàng. Liên kết xem chuyến đi đặt ngay dưới công việc. Mỗi tổng tiền chỉ hiện một lần.</figcaption>
+</figure>
+<h2>Đối chiếu điện thoại</h2>
+<div class="pair">
+<figure>
+  <a href="before-390.png"><img src="before-390.png" alt="Lịch ở cuối phần giới thiệu, sau ba đoạn tính năng và hai bản báo cáo."></a>
+  <figcaption><strong>Ảnh trang hiện tại · 390 px</strong>Cuộn đến phần Your business, organised. Câu mở đầu nhắc tới lịch buổi chiều nhưng phải qua cả hai nhóm số liệu mới đến ba công việc.</figcaption>
+</figure>
+<figure>
+  <a href="../../design/2026-12-30-web-business-reading/mobile.png"><img src="../../design/2026-12-30-web-business-reading/mobile.png" alt="Mốc tiếp theo và liên kết theo dõi ở đầu trang, tổng tiền xếp dọc phía dưới."></a>
+  <figcaption><strong>Bản vẽ đề xuất · 390 px</strong>Tìm mốc 3:30 pm và đường dẫn xem chuyến đi. Cả hai nằm trong 600 px đầu của mẫu. Tiền và số yêu cầu đặt việc có ba hàng riêng. Đây là bản vẽ tĩnh, chưa đo trên trang sau sửa.</figcaption>
+</figure>
+</div>
+<h2>Đo bản đang chạy</h2>
+<p>Playwright trên Chromium và WebKit cho cùng số đo sau làm tròn. Đơn vị là px CSS. Vị trí lịch và báo cáo tính từ đầu phần <code>#business-panel</code> sau khi phông chữ tải xong, giảm chuyển động bật.</p>
+<table>
+<thead><tr><th scope="col">Độ rộng</th><th scope="col">Đầu báo cáo</th><th scope="col">Đầu lịch</th><th scope="col">Chiều cao phần</th></tr></thead>
+<tbody>
+<tr><th scope="row">320</th><td>882</td><td>1578</td><td>2131</td></tr>
+<tr><th scope="row">360</th><td>775</td><td>1471</td><td>1912</td></tr>
+<tr><th scope="row">390</th><td>739</td><td>1435</td><td>1876</td></tr>
+<tr><th scope="row">768</th><td>625</td><td>1134</td><td>1376</td></tr>
+<tr><th scope="row">1024</th><td>308</td><td>899</td><td>1180</td></tr>
+<tr><th scope="row">1440</th><td>308</td><td>873</td><td>1155</td></tr>
+</tbody>
+</table>
+<p>Ở 320 px, hai vùng chữ số tiền trong báo cáo đầu cách nhau khoảng 7 px. Mục tiêu sau duyệt là 8 px trở lên hoặc xếp từng cặp nhãn và số thành hàng riêng.</p>
+<figure>
+  <a href="before-1440.png"><img src="before-1440.png" alt="Hai lần xuất hiện của cặp số $14,820.00 và $1,240.00 trên trang chủ."></a>
+  <figcaption><strong>Ảnh trang hiện tại · 1440 px</strong>Kiểm tra thứ tự trên màn hình rộng. Số tiền ở Business insights trùng với phần tóm tắt của Business Panel. Lịch xuất hiện dưới cả hai.</figcaption>
+</figure>
+<h2>Hồ sơ quyết định</h2>
+<figure>
+  <a href="decision.png"><img src="decision.png" alt="ADR-0164 đang chờ duyệt, ghi ba quyết định và các rủi ro cần tránh."></a>
+  <figcaption><strong>Ảnh tài liệu đã kết xuất · 9a3491e</strong>Mở bản ghi đã lưu để kiểm tra trạng thái và phạm vi. Giới hạn thay đổi ở phần minh họa trang chủ, bao gồm mục 06 của ADR-0134. Các mục khác vẫn chờ duyệt riêng.</figcaption>
+</figure>
+<p>Đã kiểm tra 15 liên kết cục bộ trong bản ghi và nội dung của hai bản vẽ. Mọi tên, hóa đơn và khoản thu trong ảnh đều là ví dụ. Chưa thử nghiệm với người dùng. Sau khi được duyệt cần kiểm tra bản dựng web, bàn phím, cây trợ năng, chạm, Back, cỡ chữ 200%, màu hệ thống và giảm chuyển động trên giao diện thật.</p>
+</main>
+</body>
+</html>
