@@ -4,7 +4,7 @@
 
 - **Việc tiếp theo trên API và app** — Kiểm tra số còn phải thu trên hóa đơn đã nhận một phần (F04, [ADR-0119](2026-12-28-invoice-correctness-and-customer-ledger.md)), sau đó kiểm tra tạo trùng job và khách khi mất phản hồi (F05). Cả hai đều dùng được dữ liệu thử cục bộ.
 - **Cần chuẩn bị ngay trên iOS** — Profile trong hai bản iPhone Debug và Release của `build-device` hết hạn lúc **01:29 ngày 01/01/2027 theo giờ Brisbane**. Cấp lại profile và kiểm tra quyền theo ADR-0126 và ADR-0131.
-- **Cần quyết định** — Ưu tiên an toàn thanh toán và theo dõi trên web (ADR-0134), sau đó là cấu hình thử thuê bao Solo (ADR-0154).
+- **Cần quyết định** — Ưu tiên an toàn thanh toán và theo dõi trên web (ADR-0134).
 
 [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) giới hạn phạm vi Free và Solo. [ADR-0017](2026-12-01-launch-delivery-sequence.md) đặt kiểm tra danh tính, tiền và liên kết khách trước khi nghiệm thu các luồng nghiệp vụ. Đây là thứ tự đề xuất. Giữ nguyên trạng thái và phạm vi của từng ADR.
 
@@ -41,22 +41,22 @@ Các mã F thuộc [báo cáo TRAD-165](../qa/2026-12-30-provider-independent/RE
 
 | Luồng đã có | Cần xác nhận thêm |
 | --- | --- |
+| Thuê bao Solo · [ADR-0154](2026-12-30-stripe-sandbox-solo-plan-provisioning-script.md) · TRAD-174 | Đã duyệt cấu hình giá tháng A$19 và A$29 trên Stripe Sandbox. Kiểm tra Checkout và webhook thuê bao riêng với khoản khách trả thợ qua Connect. |
 | Báo giá → job → hóa đơn · [ADR-0120](2026-12-28-quotes-and-customer-decisions.md) · [ADR-0124](2026-12-28-accepted-quote-to-payment.md) | Trên cùng một bản staging, khách duyệt một lần, app nhận đúng trạng thái. Đối chiếu dòng hàng, giá, GST và chữ ký tới lúc thu tiền. Nếu khách từ chối thì không có job. |
 | Chi phí, khách và thuế · [ADR-0121](2026-12-28-expense-tax-completion.md) · [ADR-0119](2026-12-28-invoice-correctness-and-customer-ledger.md) · [ADR-0123](2026-12-28-calendar-offline-xero-and-release.md) | Lặp lại [ca GST, sổ khách và phân quyền](../qa/2026-12-28-completeness-verification.md) trên hai tổ chức. Nếu bật Xero, xác minh worker ghi đúng một lần vào tổ chức Xero thử nghiệm. |
 | App tại công trình · [ADR-0145](2026-12-30-mobile-option-b-app-wide.md) · [ADR-0146](2026-12-30-mobile-today-stop-routes.md) · [ADR-0148](2026-12-30-mobile-compact-lists.md) · [ADR-0149](2026-12-30-mobile-field-ux.md) | Trên iPhone thật, thử Back và vuốt cạnh trái từ Job Detail về Today hoặc Jobs đã lọc. Xem thanh trượt ở 100% và 200%, kéo ngắn rồi thả. Chỉ hoàn tất job thử. Cuộn bản đồ qua hai điểm dừng, chuyển tab và đo riêng [thời gian API](../qa/2026-12-30-iphone-today-performance.md) và lúc Today dùng được. Kiểm tra VoiceOver và TalkBack trên từng nền tảng. |
 
-## Thứ tự xét duyệt 7 đề xuất
+## Thứ tự xét duyệt 6 đề xuất
 
-Cả bảy ADR dưới đây còn `PENDING_HUMAN_APPROVAL`. Thứ tự này ưu tiên rủi ro đối với khách đang trả tiền và các điều kiện để thử Free, Solo. Mỗi đề xuất cần được duyệt trước khi triển khai.
+Cả sáu ADR dưới đây còn `PENDING_HUMAN_APPROVAL`. Thứ tự này ưu tiên rủi ro đối với khách đang trả tiền và các điều kiện để thử Free, Solo. Mỗi đề xuất cần được duyệt trước khi triển khai.
 
 | Thứ tự | Đề xuất | Quyết định cần chốt |
 | --- | --- | --- |
 | 1 | [ADR-0134 · Web khách hàng](2026-12-29-web-ux-reaudit-fixes.md) | Xem trước mục 04 khi chưa rõ kết quả thu tiền, 08 dừng theo dõi khi link trả 404/410, 01 và 05 khi bản đồ hoặc định vị mất tín hiệu. |
-| 2 | [ADR-0154 · Solo trên Stripe Sandbox](2026-12-30-stripe-sandbox-solo-plan-provisioning-script.md) · TRAD-171 | Gói Solo mặc định đang ẩn. Xét script mặc định chỉ kiểm tra để chuẩn bị thử giá A$19/A$29, Checkout và webhook thuê bao. Tách riêng khỏi khoản khách trả thợ qua Connect. |
-| 3 | [ADR-0153 · Tích hợp cũ](2026-12-30-retire-legacy-third-party-remnants.md) · TRAD-172 | Trước khi thử OCR với ảnh thật, sửa thông tin Textract/OpenAI và khớp phiên bản điều khoản của Core, web, app. Đổi tên module và dọn lockfile có thể làm sau. |
-| 4 | [ADR-0005 · Mời khách](2026-11-28-mobile-invite-screen.md) · TRAD-15 | Xét cùng luồng Customers thuộc B8. Chốt cách ghi nhận đồng ý trước khi gửi SMS. |
-| 5 | [ADR-0152 · AI nhận cuộc gọi](2026-12-30-openai-in-job-voice.md) · TRAD-166 | Hoãn AI-05. Chỉ thử khi có ngoại lệ phạm vi, cách xin đồng ý, ngân sách và đường dây thử. |
-| 6 | [ADR-0018 · Mẫu website](2026-12-01-site-template-presets-import.md) | Để sau khi ra mắt Free và Solo. Xét lại nhu cầu nhập mẫu cho Business. |
-| 7 | [ADR-0078 · AI soạn website](2026-12-22-ai-assisted-website-drafts.md) | Để cùng nhóm Business. Xác nhận nhu cầu và phạm vi trước khi mở thử nghiệm. |
+| 2 | [ADR-0153 · Tích hợp cũ](2026-12-30-retire-legacy-third-party-remnants.md) · TRAD-172 | Trước khi thử OCR với ảnh thật, sửa thông tin Textract/OpenAI và khớp phiên bản điều khoản của Core, web, app. Đổi tên module và dọn lockfile có thể làm sau. |
+| 3 | [ADR-0005 · Mời khách](2026-11-28-mobile-invite-screen.md) · TRAD-15 | Xét cùng luồng Customers thuộc B8. Chốt cách ghi nhận đồng ý trước khi gửi SMS. |
+| 4 | [ADR-0152 · AI nhận cuộc gọi](2026-12-30-openai-in-job-voice.md) · TRAD-166 | Hoãn AI-05. Chỉ thử khi có ngoại lệ phạm vi, cách xin đồng ý, ngân sách và đường dây thử. |
+| 5 | [ADR-0018 · Mẫu website](2026-12-01-site-template-presets-import.md) | Để sau khi ra mắt Free và Solo. Xét lại nhu cầu nhập mẫu cho Business. |
+| 6 | [ADR-0078 · AI soạn website](2026-12-22-ai-assisted-website-drafts.md) | Để cùng nhóm Business. Xác nhận nhu cầu và phạm vi trước khi mở thử nghiệm. |
 
 **AI hóa đơn và OCR** — [ADR-0125](2026-12-29-openai-invoice-line-suggestions.md), [ADR-0129](2026-12-29-openai-ocr.md) và [ADR-0130](2026-12-29-mobile-ai-invoice-entry.md) đã duyệt phạm vi thử. [Đợt đo AI-01](../qa/2026-12-29-ai-openai-verification.md) đạt 16/20 và 8/10, sau đó chỉ chạy lại sáu ca. Giữ tắt cho khách thật. Cần đạt ít nhất 18/20 ca rõ và 10/10 ca cần thận trọng trong cùng lần chạy, đánh giá ngoài công trình và kiểm chứng OCR riêng.

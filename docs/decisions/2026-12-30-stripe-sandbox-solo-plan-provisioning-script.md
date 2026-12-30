@@ -1,16 +1,16 @@
 # ADR-0154 · Script khởi tạo gói thuê bao Solo trên Stripe Sandbox và đồng bộ danh mục DB
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
-- [ ] Thêm script CLI `tradie-kite-api/scripts/setup-stripe-solo.ts` và script npm `stripe:setup-solo` trong `tradie-kite-api/package.json` (chạy qua `node ../scripts/with-1password.mjs` để giải tham chiếu `op://` của `STRIPE_SECRET_KEY` trong bộ nhớ) nhằm khởi tạo idempotent Product **TradieKite Solo** cùng hai mức giá thuê bao tháng bằng AUD (`A$19.00` founding = `1900` cents và `A$29.00` standard = `2900` cents) trên **Stripe Sandbox**, khớp toàn bộ kiểm tra `matchesSoloPrice()` và `configuredSolo()` của Core API.
-- [ ] Mặc định chạy ở chế độ `--dry-run` (chỉ đọc và kiểm tra, không tạo đối tượng mới và không ghi DB); chỉ thực thi ghi khi có cờ `--apply`, đồng thời từ chối cứng mọi khoá không bắt đầu bằng `sk_test_` hoặc phản hồi Stripe có `livemode: true`.
-- [ ] Khi chạy `--apply` (trừ khi truyền `--stripe-only`), kết nối qua `DIRECT_DATABASE_URL` (role owner có quyền ghi, do `tm_core_runtime` chỉ có quyền `SELECT` trên `subscription_plans` và `plan_entitlements` theo migration `0013`) để kích hoạt dòng `SOLO` (`is_public = true`, `stripe_price_id` theo `--tier=founding` mặc định A$19 hoặc `--tier=standard` A$29) và đảm bảo `plan_entitlements` khớp `SOLO_ENTITLEMENTS`.
+- [x] Thêm script CLI `tradie-kite-api/scripts/setup-stripe-solo.ts` và script npm `stripe:setup-solo` trong `tradie-kite-api/package.json` (chạy qua `node ../scripts/with-1password.mjs` để giải tham chiếu `op://` của `STRIPE_SECRET_KEY` trong bộ nhớ) nhằm khởi tạo idempotent Product **TradieKite Solo** cùng hai mức giá thuê bao tháng bằng AUD (`A$19.00` founding = `1900` cents và `A$29.00` standard = `2900` cents) trên **Stripe Sandbox**, khớp toàn bộ kiểm tra `matchesSoloPrice()` và `configuredSolo()` của Core API.
+- [x] Mặc định chạy ở chế độ `--dry-run` (chỉ đọc và kiểm tra, không tạo đối tượng mới và không ghi DB); chỉ thực thi ghi khi có cờ `--apply`, đồng thời từ chối cứng mọi khoá không bắt đầu bằng `sk_test_` hoặc phản hồi Stripe có `livemode: true`.
+- [x] Khi chạy `--apply` (trừ khi truyền `--stripe-only`), kết nối qua `DIRECT_DATABASE_URL` (role owner có quyền ghi, do `tm_core_runtime` chỉ có quyền `SELECT` trên `subscription_plans` và `plan_entitlements` theo migration `0013`) để kích hoạt dòng `SOLO` (`is_public = true`, `stripe_price_id` theo `--tier=founding` mặc định A$19 hoặc `--tier=standard` A$29) và đảm bảo `plan_entitlements` khớp `SOLO_ENTITLEMENTS`.
 
 ## Serious impacts
-- [ ] **Rủi ro ghi nhầm lên Stripe Live hoặc cơ sở dữ liệu từ xa ngoài ý muốn:** Chặn cứng nếu `STRIPE_SECRET_KEY` không bắt đầu bằng `sk_test_` hoặc chưa được giải từ `op://`; xác minh `livemode === false` trên đối tượng Stripe; mặc định `--dry-run`; và yêu cầu thêm cờ tường minh `--allow-remote-db` nếu host của `DIRECT_DATABASE_URL` không phải loopback (`localhost` / `127.0.0.1` / `::1`).
-- [ ] **Rủi ro lộ khoá bí mật từ 1Password hoặc URL DB trong log terminal:** Nạp biến môi trường trên RAM qua `scripts/with-1password.mjs`, tuyệt đối không log giá trị `STRIPE_SECRET_KEY` hay mật khẩu DB (chỉ in `product.id`, `price.id`, `unit_amount`, `currency`, `livemode` và kết quả kiểm tra `configuredSolo`).
-- [ ] **Rủi ro sinh trùng nhiều Product/Price trên Stripe Sandbox khi chạy lặp:** Tra cứu lại theo `lookup_keys` cố định (`tradiekite_solo_founding_monthly_aud`, `tradiekite_solo_standard_monthly_aud`) và `metadata` (`app = 'tradiekite'`, `plan_code = 'SOLO'`) trước khi tạo mới kèm `idempotencyKey`.
+- [x] **Rủi ro ghi nhầm lên Stripe Live hoặc cơ sở dữ liệu từ xa ngoài ý muốn:** Chặn cứng nếu `STRIPE_SECRET_KEY` không bắt đầu bằng `sk_test_` hoặc chưa được giải từ `op://`; xác minh `livemode === false` trên đối tượng Stripe; mặc định `--dry-run`; và yêu cầu thêm cờ tường minh `--allow-remote-db` nếu host của `DIRECT_DATABASE_URL` không phải loopback (`localhost` / `127.0.0.1` / `::1`).
+- [x] **Rủi ro lộ khoá bí mật từ 1Password hoặc URL DB trong log terminal:** Nạp biến môi trường trên RAM qua `scripts/with-1password.mjs`, tuyệt đối không log giá trị `STRIPE_SECRET_KEY` hay mật khẩu DB (chỉ in `product.id`, `price.id`, `unit_amount`, `currency`, `livemode` và kết quả kiểm tra `configuredSolo`).
+- [x] **Rủi ro sinh trùng nhiều Product/Price trên Stripe Sandbox khi chạy lặp:** Tra cứu lại theo `lookup_keys` cố định (`tradiekite_solo_founding_monthly_aud`, `tradiekite_solo_standard_monthly_aud`) và `metadata` (`app = 'tradiekite'`, `plan_code = 'SOLO'`) trước khi tạo mới kèm `idempotencyKey`.
 
 ## Metadata
 - **Date created:** 2026-12-30
@@ -90,7 +90,7 @@
 ---
 
 ## 5. Human Sign-off
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** `<Name / Handle>`
-- **Date approved:** `<YYYY-MM-DD>`
-- **Notes / Attached conditions:** `<None / Details of requested changes>`
+- **Decision:** `APPROVED`
+- **Approver:** `Chủ dự án`
+- **Date approved:** `2026-12-30`
+- **Notes / Attached conditions:** `“duyệt ADR-0154, triển khai giúp tôi nhé”. Áp dụng cho Stripe Sandbox và danh mục Solo thử nghiệm. Không tạo thuê bao giả hay thao tác trên Stripe Live.`
