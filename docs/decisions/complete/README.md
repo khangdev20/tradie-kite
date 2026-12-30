@@ -12,6 +12,7 @@ These records document work completed within each approved scope. Check the veri
 - [ADR-0079 · Development OTP for web and mobile](./2026-12-22-dev-default-otp-all-accounts.md)
 - [ADR-0127 · Offline recovery, subscriptions and profile review](./2026-12-29-offline-subscription-and-review.md)
 - [ADR-0147 · Job completion evidence in the Core API](./2026-12-30-job-completion-proof-api.md)
+- [ADR-0154 · Stripe Sandbox pricing and Solo entitlements](./2026-12-30-stripe-sandbox-solo-plan-provisioning-script.md)
 
 ## Jobs, scheduling and field work
 
