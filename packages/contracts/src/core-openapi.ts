@@ -49,6 +49,13 @@ function ref(name: string): JsonSchema {
   return { $ref: `#/components/schemas/${name}` }
 }
 
+const invoiceDates = {
+  timeZone: { type: 'string', description: 'IANA time zone of the issuing organisation.' },
+  dueAt: { type: ['string', 'null'], format: 'date-time', description: 'Payable through this local date. Drafts have no due date.' },
+  status: { type: 'string', description: 'Core returns OVERDUE for outstanding invoices after the due day.' },
+  overdueDays: { type: ['integer', 'null'], minimum: 1, description: 'Calendar days past due, or null when unknown or not overdue.' },
+}
+
 const schemas: Record<string, JsonSchema> = {
   CoreError: toSchema(coreErrorBodySchema),
   CursorMeta: toSchema(listCursorMetaSchema),
@@ -59,7 +66,10 @@ const schemas: Record<string, JsonSchema> = {
   },
   InvoiceAmounts: {
     type: 'object', required: ['totalCents', 'paidCents'],
-    properties: { totalCents: { type: 'integer' }, paidCents: { type: 'integer' } },
+    properties: {
+      totalCents: { type: 'integer' }, paidCents: { type: 'integer' }, ...invoiceDates,
+      paidAt: { type: ['string', 'null'], format: 'date-time', description: 'Time payment was received, including confirmed offline cash.' },
+    },
     description: 'Original total and amount received. Paid and void invoices have no balance due.',
   },
   OcrSettings: toSchema(legacySuccessEnvelopeSchema(ocrSettingsSchema)),
@@ -293,6 +303,17 @@ export const coreOpenApiDocument = {
         responses: invoiceResponse('Invoice detail', ref('InvoiceAmounts')),
       },
     },
+    '/invoices/{id}/send': {
+      patch: {
+        operationId: 'issueInvoice', tags: ['Invoices'], security: [{ bearerAuth: [] }], parameters: [pathId],
+        responses: invoiceResponse('First issue sets a seven-calendar-day term. Replaying does not extend it or notify the customer.', {
+          type: 'object', properties: {
+            ...invoiceDates, invoiceId: { type: 'string', format: 'uuid' },
+            sentAt: { type: ['string', 'null'], format: 'date-time' }, alreadySent: { type: 'boolean' },
+          },
+        }),
+      },
+    },
     '/invoices/{id}/paid': {
       patch: {
         operationId: 'markInvoicePaid', tags: ['Invoices'], security: [{ bearerAuth: [] }], parameters: [pathId],
@@ -319,11 +340,13 @@ export const coreOpenApiDocument = {
               action: { type: 'string' }, idempotencyKey: { type: 'string' },
               payload: { type: 'object', properties: {
                 expectedAmountCents, baseNotes: toSchema(jobNotesBodySchema.shape.baseNotes.unwrap()),
+                timestamp: { type: 'string', format: 'date-time', description: 'For offline cash, send the original time of receipt with its offset. Only legacy requests without a timestamp use server time.' },
+                timestampConfirmed: { type: 'boolean', description: 'Set only after the user checks the receipt time. Required for cash older than 30 days. Future times remain invalid.' },
               } },
             } } },
           },
         }),
-        responses: { '200': { description: 'One result per action. Keep failed payments (INVOICE_BALANCE_CHANGED) and conflicting notes (NOTES_CONFLICT) for review.' } },
+        responses: { '200': { description: 'One result per action. Keep failed payments (INVOICE_BALANCE_CHANGED or CASH_TIME_REVIEW) and conflicting notes (NOTES_CONFLICT) for review.' } },
       },
     },
     '/jobs': {
