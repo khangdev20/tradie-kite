@@ -1,16 +1,16 @@
 # ADR-0157 · F04 Thu đúng số còn nợ và F05 thử lại một lần lưu
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] **F04** · Core trả số đã thu. App hiển thị và xác nhận đúng số còn nợ. Nếu số dư đã đổi, dừng trước khi ghi thu và yêu cầu xem lại.
-- [ ] **F05** · Dùng một khóa cho mỗi lần tạo job hoặc khách. Khi mất phản hồi, thử lại cùng thao tác chỉ tạo một bản ghi và tính hạn mức một lần.
+- [x] **F04** · Core trả số đã thu. App hiển thị và xác nhận đúng số còn nợ. Nếu số dư đã đổi, dừng trước khi ghi thu và yêu cầu xem lại.
+- [x] **F05** · Dùng một khóa cho mỗi lần tạo job hoặc khách. Khi mất phản hồi, thử lại cùng thao tác chỉ tạo một bản ghi và tính hạn mức một lần.
 
 ## Serious impacts
 
-- [ ] Thợ có thể yêu cầu khách trả lại phần đã trả. Core đối chiếu ngay trong giao dịch, giữ khoản tiền mặt chờ đối soát khi có xung đột và bảo toàn tổng gốc, GST, biên nhận.
-- [ ] Thử lại có thể tạo trùng hoặc gộp nhầm hai việc thật. Tách khóa theo tổ chức, hồ sơ và loại thao tác. Lần tạo mới có chủ ý luôn có khóa mới.
+- [x] Thợ có thể yêu cầu khách trả lại phần đã trả. Core đối chiếu ngay trong giao dịch, giữ khoản tiền mặt chờ đối soát khi có xung đột và bảo toàn tổng gốc, GST, biên nhận.
+- [x] Thử lại có thể tạo trùng hoặc gộp nhầm hai việc thật. Tách khóa theo tổ chức, hồ sơ và loại thao tác. Lần tạo mới có chủ ý luôn có khóa mới.
 
 ## Metadata
 
@@ -52,6 +52,7 @@ New Job, Quick Job và biểu mẫu tạo khách giữ khóa cùng lần lưu ch
 
 ## 5. Human Sign-off
 
-- **Decision** · `PENDING_HUMAN_APPROVAL`
-- **Approver** · Chờ xác nhận
-- **Date approved** · Chưa duyệt
+- **Decision** · `APPROVED`
+- **Approver** · Chủ dự án
+- **Date approved** · 30/12/2026
+- **Phạm vi** · “Duyệt A, sửa cả F04 và F05” trong cuộc trò chuyện sau khi xem phương án tại `c616115`. Theo dõi triển khai tại TRAD-181.
