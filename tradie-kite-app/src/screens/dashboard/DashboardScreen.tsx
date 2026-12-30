@@ -827,7 +827,7 @@ export function DashboardScreen({ navigation }: any) {
                 key={item.id ?? `${item.action}-${idx}`}
                 leading={<StatusDot tone="warning" />}
                 title={info.title}
-                subtitle={info.subtitle}
+                subtitle={item.noteConflict ? t('noteConflict.review') : info.subtitle}
                 divider={idx < Math.min(queue.length, 3) - 1}
                 onPress={() => navigation.navigate('Profile', { screen: 'SyncHealth', initial: false })}
               />

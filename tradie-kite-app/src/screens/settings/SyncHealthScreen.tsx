@@ -37,10 +37,10 @@ export function SyncHealthScreen({ navigation }: any) {
   const styles = useStyles()
   const [sending, setSending] = React.useState(false)
   const isSyncing = sending || syncing || networkStatus === 'syncing'
+  const canSync = queue.some(item => !item.noteConflict)
   const connection = isConnected == null ? t('sync.check') : isConnected ? t('settings.connected') : t('read.offline')
-  const pending = queue.length === 0
-    ? t('sync.empty')
-    : t('sync.pending', { count: queue.length })
+  const pending = queue.length === 0 ? t('sync.empty')
+    : canSync ? t('sync.pending', { count: queue.length }) : t('noteConflict.title')
 
   const handleSyncNow = async () => {
     if (isSyncing || !queue.length) return
@@ -119,7 +119,7 @@ export function SyncHealthScreen({ navigation }: any) {
             {rows.map(({ item, label, invoice, jobId }, index) => {
               const info = formatQueueAction(item.action, t)
               const paused = (item.retryCount ?? 0) >= MAX_RETRIES
-              const state = t(paused ? 'fieldDay.paused' : 'fieldDay.pending')
+              const state = t(item.noteConflict ? 'noteConflict.review' : paused ? 'fieldDay.paused' : 'fieldDay.pending')
               const time = new Date(item.timestamp).toLocaleString(language, {
                 day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
               })
@@ -134,7 +134,7 @@ export function SyncHealthScreen({ navigation }: any) {
                   leading={<StatusDot tone="warning" />}
                   title={[info.title, label].join(' · ')}
                   subtitle={[time, state].join(' · ')}
-                  subtitleTone={paused ? 'danger' : 'muted'}
+                  subtitleTone={paused || item.noteConflict ? 'danger' : 'muted'}
                   onPress={open}
                   chevron={!!open}
                   accessibilityHint={open ? t(invoice ? 'fieldDay.viewInvoice' : 'fieldDay.viewJob') : undefined}
@@ -143,9 +143,11 @@ export function SyncHealthScreen({ navigation }: any) {
               )
             })}
           </ListGroup>
-          <View style={styles.actions}>
-            <Button label={isSyncing ? t('today.syncing') : t('auth.syncFirst')} onPress={handleSyncNow} disabled={isSyncing} />
-          </View>
+          {canSync ? (
+            <View style={styles.actions}>
+              <Button label={isSyncing ? t('today.syncing') : t('auth.syncFirst')} onPress={handleSyncNow} disabled={isSyncing} />
+            </View>
+          ) : null}
           <View style={styles.discard}>
             <Button label={t('sync.discardAll')} variant="text" onPress={handleClear} wrapLabel disabled={isSyncing} />
           </View>

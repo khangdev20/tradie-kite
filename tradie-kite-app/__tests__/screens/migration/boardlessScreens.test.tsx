@@ -290,6 +290,17 @@ describe('Offline & sync queue', () => {
     expect(hasText(empty, 'backed up')).toBe(false)
   })
 
+  it('shows where to review a notes conflict without exposing either version or retrying it', async () => {
+    mockStableQueue.splice(0, 1, {
+      id: 'change', action: 'UPDATE_NOTES', noteConflict: true, timestamp: new Date().toISOString(),
+      payload: { jobId: 'job-1', notes: 'Private edit', baseNotes: 'Private original' },
+    })
+    const view = await screen()
+    expect(hasText(view, 'Review both versions in Job Detail')).toBe(true)
+    expect(hasText(view, 'Private')).toBe(false)
+    expect(hasText(view, 'Sync now')).toBe(false)
+  })
+
   it('distinguishes queued work from paused retries without displaying private notes', async () => {
     const changes = [1, 5].map(retryCount => ({
       id: 'change-' + retryCount, action: 'UPDATE_NOTES', timestamp: new Date(2026, 11, 27, 9, 30).toISOString(),

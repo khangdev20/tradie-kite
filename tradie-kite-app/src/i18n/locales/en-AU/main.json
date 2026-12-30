@@ -675,7 +675,7 @@
     "pending_other": "{{count}} changes waiting to upload",
     "connect": "Connect to the internet to sync queued changes.",
     "failed": "Sync failed",
-    "failure": "Some changes could not be uploaded. Try again shortly.",
+    "failure": "Some changes couldn’t sync. Check the items below before trying again.",
     "done": "Sync complete",
     "sent_one": "{{count}} change synced.",
     "sent_other": "{{count}} changes synced.",
@@ -762,6 +762,20 @@
     "removeMessage": "{{name}} will lose access on every device. Your personal details and documents will be removed. Financial records are kept for 7 years. Cancel any paid subscription separately before deleting. Other teams keep their job history. This can’t be undone.",
     "signOutMessage": "Sign {{name}} out on all devices, including this one. Personal customer links will stop working. Sign in again to continue."
   },
+  "noteConflict": {
+    "title": "Choose which notes to keep",
+    "review": "Review both versions in Job Detail",
+    "mine": "On this device",
+    "saved": "Saved on the job",
+    "empty": "No notes",
+    "useMine": "Use my notes",
+    "useSaved": "Keep saved notes",
+    "replace": "Replace the saved job notes with the notes on this device?",
+    "discard": "Discard the notes on this device and keep the saved job notes?",
+    "refresh": "Check the latest saved notes before choosing.",
+    "changed": "The saved notes changed again. Review both versions.",
+    "failed": "Couldn’t confirm your choice. Both versions are still available for review."
+  },
   "fieldEditor": {
     "customer": "Customer",
     "trip": "Start trip",
@@ -828,6 +842,7 @@
     "to": "New appointment",
     "moveConfirm": "Confirm new time",
     "moveOffline": "Connect to reschedule.",
+    "moveChanged": "The appointment changed. Check the current time and your selection before confirming again.",
     "movePast": "Choose a future time.",
     "moveHelp": "This updates your schedule only. Let your customer know.",
     "moveSuccess": "Appointment updated. Your customer hasn’t been notified.",

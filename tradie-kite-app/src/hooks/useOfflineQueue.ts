@@ -55,12 +55,13 @@ export interface QueueItem {
   payload: any
   timestamp: string
   retryCount?: number
+  noteConflict?: boolean
 }
 
 interface OfflineQueueState {
   queue: QueueItem[]
   aliases: Record<string, string>
-  addToQueue: (action: QueueItem['action'], payload: any, jobSaveKey?: string) => boolean
+  addToQueue: (action: QueueItem['action'], payload: any, jobSaveKey?: string, noteConflict?: boolean) => boolean
   removeFromQueue: (id: string) => void
   cancelJobPhoto: (jobId: string, id: string) => 'removed' | 'syncing' | 'changed'
   clearQueue: () => void
@@ -91,7 +92,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
       queue: [],
       aliases: {},
 
-      addToQueue: (action, payload, jobSaveKey) => {
+      addToQueue: (action, payload, jobSaveKey, noteConflict) => {
         const accountId = TokenStorage.getTradieId()
         const context = useAuthStore.getState().profileContext
         if (!accountId || context?.account.id !== accountId) return false
@@ -122,10 +123,15 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
           newItem.payload = { jobId: payload.jobId }
           stagePhoto(newItem, payload.dataUrl)
         }
-        // Offline notes are last-write-wins. A new ID also protects an edit made during a sync.
-        set((state) => ({ queue: [...state.queue.filter(item => action !== 'UPDATE_NOTES' ||
-          item.action !== action || item.tradieId !== accountId || item.orgId !== orgId ||
-          item.profileId !== profileId || item.payload.jobId !== payload.jobId), newItem] }))
+        // Coalesce keystrokes, keeping the original baseline even when it was unknown.
+        let previous: QueueItem | undefined
+        if (action === 'UPDATE_NOTES') {
+          previous = get().queue.find(item => item.action === action && item.tradieId === accountId &&
+            item.orgId === orgId && item.profileId === profileId && item.payload.jobId === payload.jobId)
+          if (previous) newItem.payload.baseNotes = previous.payload.baseNotes
+          if (noteConflict || previous?.noteConflict) newItem.noteConflict = true
+        }
+        set(state => ({ queue: [...state.queue.filter(item => item !== previous), newItem] }))
         return true
       },
 
@@ -201,7 +207,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
           if (action === 'CREATE_INVOICE' || action === 'SAVE_SIGNATURE') blockedInvoices.add(payload.invoiceId)
         }
         const queue = get().queue.filter(item => {
-          if (!belongs(item)) return false
+          if (!belongs(item) || item.noteConflict) return false
           if (retryPaused || (item.retryCount ?? 0) < MAX_RETRIES) return true
           holdDependents(item)
           return false
@@ -213,6 +219,8 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
           const headers = { Authorization: `Bearer ${token}`, 'X-Expected-Profile-Id': profileId }
           const succeeded = new Set<string>()
           const failed = new Set<string>()
+          // A later edit has a new ID. Advance its baseline only if Core accepted this exact text.
+          const noteResults = new Map<string, string | null>()
           const ids: Record<string, string> = {}
           const key = (id: string) => aliasKey(tradieId, orgId, profileId, id)
           const resolve = (id: string) => ids[key(id)] ?? id
@@ -253,6 +261,10 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
             batch.forEach((item, index) => {
               const row = response.data?.results?.[index]
               if (row?.action && row.action !== item.action) return
+              if (item.action === 'UPDATE_NOTES' && row?.error === 'NOTES_CONFLICT') {
+                noteResults.set(item.payload.jobId, null)
+                return
+              }
               if (row?.status === 'SKIPPED' && row.error === 'Waiting for earlier change') return
               if (row?.status !== 'SUCCESS' && !(row?.status === 'SKIPPED' && row.error === 'Already processed')) {
                 failed.add(item.id)
@@ -262,6 +274,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
                 item.action === 'CREATE_INVOICE' ? item.payload.invoiceId : undefined
               if (typeof temporary === 'string' && temporary.startsWith('local-') && !row.serverId) return
               if (temporary && row.serverId) ids[key(temporary)] = row.serverId
+              if (item.action === 'UPDATE_NOTES') noteResults.set(item.payload.jobId, item.payload.notes)
               succeeded.add(item.id)
             })
             for (const item of batch) if (!succeeded.has(item.id)) holdDependents(item)
@@ -289,8 +302,12 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
             queue: state.queue.flatMap(item => {
               if (item.tradieId !== tradieId || item.orgId !== orgId || item.profileId !== profileId) return [item]
               if (succeeded.has(item.id)) return []
+              const payload = remap(item.payload, resolve)
+              const saved = item.action === 'UPDATE_NOTES' ? noteResults.get(item.payload.jobId) : undefined
+              if (typeof saved === 'string') payload.baseNotes = saved
               return [{
-                ...item, payload: remap(item.payload, resolve),
+                ...item, payload,
+                ...(saved === null && { noteConflict: true }),
                 ...(failed.has(item.id) && { retryCount: Math.min(MAX_RETRIES, (item.retryCount ?? 0) + 1) }),
               }]
             }),

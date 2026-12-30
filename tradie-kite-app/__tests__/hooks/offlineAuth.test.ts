@@ -233,6 +233,57 @@ describe('offline queue session ownership', () => {
     expect(await restartQueue()).toMatchObject([{ action: 'RECORD_CASH_PAYMENT', payload: cash, retryCount: 1 }])
   })
 
+  it('keeps the original note and latest edit through a conflict, restart and manual sync', async () => {
+    TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
+    useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })
+    const { addToQueue, syncQueue } = useOfflineQueueStore.getState()
+    const jobId = 'same-job'
+    addToQueue('UPDATE_NOTES', { jobId, baseNotes: 'Original', notes: 'Draft' })
+    addToQueue('UPDATE_NOTES', { jobId, baseNotes: 'Draft', notes: 'Edited' })
+    addToQueue('UPDATE_STATUS', { jobId, expectedVersion: 1, status: 'IN_PROGRESS' })
+    const post = jest.spyOn(api, 'post').mockImplementationOnce(async () => {
+      addToQueue('UPDATE_NOTES', { jobId, baseNotes: 'Edited', notes: '' })
+      return { success: true, data: { results: [
+        { status: 'FAILED', error: 'NOTES_CONFLICT' }, { status: 'SUCCESS' },
+      ] } } as any
+    })
+    await expect(syncQueue()).resolves.toEqual({ success: false, syncedCount: 1 })
+    expect(post.mock.calls[0][1]).toMatchObject({ queue: [
+      { payload: { jobId, baseNotes: 'Original', notes: 'Edited' } },
+      { action: 'UPDATE_STATUS' },
+    ] })
+    expect(await restartQueue()).toMatchObject([
+      { noteConflict: true, payload: { jobId, baseNotes: 'Original', notes: '' } },
+    ])
+    addToQueue('UPDATE_NOTES', { jobId, baseNotes: 'Do not rebase', notes: 'Local' })
+    await expect(syncQueue(true)).resolves.toEqual({ success: false, syncedCount: 0 })
+    expect(post).toHaveBeenCalledTimes(1)
+    useAuthStore.setState({ profileContext: context('a', 'other') })
+    addToQueue('UPDATE_NOTES', { jobId, baseNotes: '', notes: 'Other' })
+    post.mockResolvedValueOnce({ success: true, data: { results: [{ status: 'SUCCESS' }] } })
+    await expect(syncQueue()).resolves.toEqual({ success: true, syncedCount: 1 })
+    expect(await restartQueue()).toMatchObject([
+      { profileId: 'personal', noteConflict: true, payload: { jobId, baseNotes: 'Original', notes: 'Local' } },
+    ])
+  })
+
+  it('does not promote a later edit to the base of a legacy note or retry a direct conflict', async () => {
+    TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
+    useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })
+    const { addToQueue, syncQueue } = useOfflineQueueStore.getState()
+    addToQueue('UPDATE_NOTES', { jobId: 'job-a', notes: 'Old queue' })
+    addToQueue('UPDATE_NOTES', { jobId: 'job-a', baseNotes: 'From server', notes: 'Edited' })
+    addToQueue('UPDATE_NOTES', { jobId: 'job-b', baseNotes: '', notes: 'Direct' }, undefined, true)
+    const post = jest.spyOn(api, 'post').mockResolvedValueOnce({
+      success: true, data: { results: [{ status: 'FAILED', error: 'NOTES_CONFLICT' }] },
+    })
+    await syncQueue(true)
+    const rows = await restartQueue()
+    expect(rows.map(row => row.noteConflict)).toEqual([true, true])
+    expect(rows[0].payload.baseNotes).toBeUndefined()
+    expect(post.mock.calls[0][1]).toMatchObject({ queue: [{ payload: { jobId: 'job-a', notes: 'Edited' } }] })
+  })
+
   it('keeps dependencies and original IDs through partial sync and restart, including edits added mid-request', async () => {
     TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
     useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })
@@ -258,7 +309,7 @@ describe('offline queue session ownership', () => {
     await expect(syncQueue()).resolves.toEqual({ success: false, syncedCount: 4 })
     await restartQueue()
     expect(pending().map(item => item.payload)).toEqual([
-      { invoiceId: 'invoice-db', signatureData: 'ink' }, { jobId: 'job-db', notes: 'During' },
+      { invoiceId: 'invoice-db', signatureData: 'ink' }, { jobId: 'job-db', notes: 'During', baseNotes: 'Before' },
     ])
     await expect(syncQueue()).resolves.toEqual({ success: true, syncedCount: 2 })
     expect(post).toHaveBeenCalledTimes(2)
