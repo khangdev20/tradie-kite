@@ -1,16 +1,16 @@
 # ADR-0162 · Ngày thu tiền mặt và hạn trả hóa đơn
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] **F06 · Thu tiền khi mất mạng.** Ghi nhận theo lúc thợ xác nhận đã nhận tiền. Giữ riêng giờ máy chủ ghi sổ. Chỉ yêu cầu kiểm tra lại nếu giờ sai, ở tương lai hoặc đã quá 30 ngày.
-- [ ] **F07 · Hạn trả.** Tính 7 ngày lịch từ lần phát hành đầu, kể cả nháp cũ. Hết ngày hạn theo múi giờ tổ chức, hóa đơn vẫn còn nợ mới chuyển sang nhóm quá hạn. Giữ hạn của hóa đơn đã phát hành.
+- [x] **F06 · Thu tiền khi mất mạng.** Ghi nhận theo lúc thợ xác nhận đã nhận tiền. Giữ riêng giờ máy chủ ghi sổ. Chỉ yêu cầu kiểm tra lại nếu giờ sai, ở tương lai hoặc đã quá 30 ngày.
+- [x] **F07 · Hạn trả.** Tính 7 ngày lịch từ lần phát hành đầu, kể cả nháp cũ. Hết ngày hạn theo múi giờ tổ chức, hóa đơn vẫn còn nợ mới chuyển sang nhóm quá hạn. Giữ hạn của hóa đơn đã phát hành.
 
 ## Serious impacts
 
-- [ ] **Lệch kỳ thu hoặc thu trùng.** Giữ tiền mặt chờ kiểm tra trên đúng hóa đơn, tiếp tục khóa thu và nhắc nợ. Gửi lại không thay ngày, số tiền hay số dòng thu đã ghi.
-- [ ] **Khách bị báo trễ sai ngày.** Áp dụng cùng ngày hạn cho thợ, khách và PDF. Không tự nhắc nợ, không sửa hồi tố chứng từ đã phát hành.
+- [x] **Lệch kỳ thu hoặc thu trùng.** Giữ tiền mặt chờ kiểm tra trên đúng hóa đơn, tiếp tục khóa thu và nhắc nợ. Gửi lại không thay ngày, số tiền hay số dòng thu đã ghi.
+- [x] **Khách bị báo trễ sai ngày.** Áp dụng cùng ngày hạn cho thợ, khách và PDF. Không tự nhắc nợ, không sửa hồi tố chứng từ đã phát hành.
 
 ## Metadata
 
@@ -58,6 +58,7 @@ Cách này vẫn ghi sai kỳ nhận tiền và có thể bỏ sót hóa đơn n
 
 ## 5. Human Sign-off
 
-- **Decision** · `PENDING_HUMAN_APPROVAL`
-- **Approver** · Chờ chủ dự án
-- **Date approved** · Chưa duyệt
+- **Decision** · `APPROVED`
+- **Approver** · Chủ dự án
+- **Date approved** · 30/12/2026
+- **Phạm vi** · “Duyệt A, sửa cả F06 và F07” theo đề xuất tại `c552cd7`.
