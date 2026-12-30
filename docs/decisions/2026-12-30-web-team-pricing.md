@@ -1,17 +1,17 @@
 # ADR-0165 · Cột Team trong bảng giá trang chủ
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Chuyển thông báo về Team ở dưới bảng thành cột thứ ba ở màn hình rộng. Trên màn hình nhỏ, đặt một hàng gọn sau Solo.
-- [ ] Dùng “Team”, “Coming soon” và một câu về đội thợ nhỏ. Không thêm giá, lịch ra mắt, danh sách quyền lợi, nút mua hay biểu mẫu liên hệ.
-- [ ] Chỉ thay đổi vị trí thông báo trong `#pricing`. Giữ hai gói mở đăng ký, bảy quyền lợi trên mỗi thẻ và bảng so sánh 14 dòng cho Free và Solo.
+- [x] Chuyển thông báo về Team ở dưới bảng thành cột thứ ba ở màn hình rộng. Trên màn hình nhỏ, đặt một hàng gọn sau Solo.
+- [x] Dùng “Team”, “Coming soon” và một câu về đội thợ nhỏ. Không thêm giá, lịch ra mắt, danh sách quyền lợi, nút mua hay biểu mẫu liên hệ.
+- [x] Chỉ thay đổi vị trí thông báo trong `#pricing`. Giữ hai gói mở đăng ký, bảy quyền lợi trên mỗi thẻ và bảng so sánh 14 dòng cho Free và Solo.
 
 ## Serious impacts
 
-- [ ] Người xem có thể hiểu nhầm Team đã bán hoặc có thể nâng cấp ngay. Đặt “Coming soon” ngay vị trí giá, không dùng dấu kiểm, trạng thái rê chuột hoặc nút giả.
-- [ ] Cột mới có thể ép chữ, che giá hoặc tách điều kiện ưu đãi A$19 khỏi giá chuẩn A$29. Dành nhiều chiều rộng hơn cho hai gói hiện có, chuyển Team xuống dưới trước khi thiếu chỗ.
+- [x] Người xem có thể hiểu nhầm Team đã bán hoặc có thể nâng cấp ngay. Đặt “Coming soon” ngay vị trí giá, không dùng dấu kiểm, trạng thái rê chuột hoặc nút giả.
+- [x] Cột mới có thể ép chữ, che giá hoặc tách điều kiện ưu đãi A$19 khỏi giá chuẩn A$29. Dành nhiều chiều rộng hơn cho hai gói hiện có, chuyển Team xuống dưới trước khi thiếu chỗ.
 
 ## Metadata
 
@@ -60,13 +60,13 @@ Chữ thường đạt ít nhất 4,5:1, chữ lớn và thành phần giao di�
 
 ## 4. Kiểm tra sau khi duyệt
 
-- [ ] Chạy type-check, lint, build và bộ kiểm thử web với Chromium và WebKit.
-- [ ] Kiểm tra các mốc 320, 390, 768, 1024, hai phía mốc ba cột, 1280 và 1440 px, cỡ chữ 200%, hình lỗi, màu hệ thống và giảm chuyển động.
-- [ ] Kiểm tra bàn phím, liên kết, trạng thái tĩnh của Team và cây trợ năng bằng browser_snapshot nếu có Playwright MCP. Xác nhận chỉ có Free và Solo trong bảng, bảy quyền lợi mỗi gói và một thông báo Team. Chụp lại bản chạy thật.
+- [x] Type-check, lint, build và 56/56 bài kiểm thử web trên từng trình duyệt Chromium và WebKit đều đạt.
+- [x] Đã đo 24 độ rộng từ 320 đến 1440 px ở năm cỡ chữ gốc từ 100% đến 200%, gồm 1151 và 1152 px. Hình tủ đồ dùng nền trang trí ẩn khỏi cây trợ năng để không hiện biểu tượng ảnh vỡ khi tải lỗi. Đã thử màu hệ thống và giảm chuyển động.
+- [x] Đã thử bàn phím, chạm, liên kết, trạng thái tĩnh của Team và cây trợ năng bằng Playwright ariaSnapshot. Bảng chỉ có Free và Solo, mỗi thẻ bảy quyền lợi. Chỉ có một thông báo Team.
 
 ## 5. Human Sign-off
 
-- **Decision** `PENDING_HUMAN_APPROVAL`
-- **Approver** Chờ chủ dự án
-- **Date approved** Chưa có
-- **Phạm vi chờ duyệt** Phương án A, chỉ thông báo Team trên trang chủ.
+- **Decision** `APPROVED`
+- **Approver** Chủ dự án, xác nhận trong cuộc trò chuyện TRAD-198
+- **Date approved** 2026-12-30
+- **Phạm vi đã duyệt** “Duyệt A · Team — Coming soon”, chỉ thông báo Team trên trang chủ.

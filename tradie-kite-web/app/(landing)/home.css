@@ -36,6 +36,44 @@
     @apply text-xl tracking-tight text-forest-green sm:text-2xl;
   }
 
+  .tk-home .plan-grid {
+    @apply grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-y-0;
+  }
+
+  .tk-home .team-notice {
+    @apply flex items-center justify-between gap-3 px-6 py-5 max-[23rem]:px-4 md:col-span-2 md:mt-6;
+  }
+
+  .tk-home .team-status {
+    @apply mb-3 text-[1.75rem]/tight sm:text-4xl;
+  }
+
+  .tk-home .team-locker {
+    @apply aspect-[320/398] w-[36%] max-w-28 shrink-0 max-[22rem]:w-1/4;
+    background: url("/images/pricing/crew-locker.svg") center / contain no-repeat;
+  }
+
+  /* Keep Team below the plans until all three fit at the reader's font size. */
+  @container pricing (min-width: 69rem) {
+    .tk-home .plan-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 0.8fr);
+    }
+
+    .tk-home .team-notice {
+      @apply col-span-1 row-span-4 mt-0 flex-col items-start p-7;
+    }
+
+    .tk-home .team-status {
+      @apply mb-4;
+      font-size: clamp(2rem, 3.4cqi, 2.625rem);
+      line-height: 3rem;
+    }
+
+    .tk-home .team-locker {
+      @apply my-auto w-full max-w-none;
+    }
+  }
+
   .tk-home .home-mark {
     position: relative;
     display: inline-block;

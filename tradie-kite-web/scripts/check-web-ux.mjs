@@ -15,6 +15,12 @@ before(async () => {
 });
 after(async () => browser?.close());
 
+function focusNext(page) {
+  // WebKit on macOS uses Option+Tab to include all controls in keyboard navigation.
+  const allControls = process.platform === "darwin" && browser.browserType().name() === "webkit";
+  return page.keyboard.press(allControls ? "Alt+Tab" : "Tab");
+}
+
 const people = ["Creek", "Fern", "Hill", "South"].map((name, idx) => ({
   id: `00000000-0000-4000-a000-00000000000${idx + 1}`,
   slug: name.toLowerCase(),
@@ -706,7 +712,7 @@ test("the mobile home page shows the free limit, example and both available plan
   await page.locator("#pricing:focus").waitFor();
   const header = await page.locator("header").boundingBox();
   assert((await pricing.boundingBox()).y >= header.y + header.height);
-  assert.deepEqual(await pricing.getByRole("heading", { level: 3 }).allTextContents(), ["Free", "Solo"]);
+  assert.deepEqual(await pricing.getByRole("heading", { level: 3 }).allTextContents(), ["Free", "Solo", "Team"]);
   const [free, solo] = await pricing.getByRole("article").allTextContents();
   assert.match(free, /A\$0.*Up to 30 jobs a month.*No credit card required/);
   assert.match(solo, /A\$29.*A\$19.*first 3 months after launch.*stay subscribed/);
@@ -722,7 +728,14 @@ test("the mobile home page shows the free limit, example and both available plan
   }
   assert.equal(await link("Check offer terms").getAttribute("href"), "/offer#fine");
   assert.equal(await link("Review Solo").getAttribute("href"), "/billing");
-  assert(await pricing.getByText(/Team is in development/).isVisible());
+  const team = pricing.locator(".team-notice");
+  assert(await team.getByText("Coming soon", { exact: true }).isVisible());
+  assert(await team.getByText("For tradies who run a small crew.").isVisible());
+  assert.doesNotMatch(await team.innerText(), /\$|a month/);
+  assert.equal(await team.locator("a, button, [tabindex], ul").count(), 0);
+  await link("Review Solo").focus();
+  await focusNext(page);
+  assert(await pricing.locator("summary").evaluate((el) => el === document.activeElement));
   await pricing.locator("summary").press("Space");
   const comparison = pricing.getByRole("table", { name: "Monthly plan features" });
   assert.deepEqual(await comparison.getByRole("columnheader").allTextContents(), ["Feature", "Free", "Solo"]);
@@ -749,8 +762,22 @@ test("plan drawings leave prices clear and the comparison fits at double text si
   assert.equal(await drawings.count(), 2);
   await drawings.evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
 
-  for (const width of [1440, 768, 390, 320]) {
+  const team = pricing.locator(".team-notice");
+  const solo = pricing.getByRole("article").last();
+  for (const width of [1440, 1152, 1151, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
+    const card = await solo.boundingBox();
+    const notice = await team.boundingBox();
+    const locker = await team.locator(".team-locker").boundingBox();
+    if (width >= 1152) {
+      assert(notice.x > card.x + card.width && notice.y === card.y);
+      assert(locker.width > notice.width / 2);
+    } else {
+      assert(notice.y > card.y + card.height);
+      const status = await team.getByText("Coming soon").boundingBox();
+      assert(locker.x > status.x + status.width);
+      assert(notice.height < card.height / 2);
+    }
     for (const plan of await pricing.getByRole("article").all()) {
       const price = await plan.locator("p").first().boundingBox();
       const drawing = await plan.locator("img").boundingBox();
@@ -763,9 +790,9 @@ test("plan drawings leave prices clear and the comparison fits at double text si
   await pricing.locator("summary").press("Enter");
   await pricing.getByRole("table").waitFor();
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-  for (const width of [320, 390, 768, 1440]) {
+  for (const width of [320, 330, 390, 768, 1152, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    const fits = await pricing.locator("article, details, th, td").evaluateAll((items) =>
+    const fits = await pricing.locator(".plan-grid, article, .team-notice, .team-notice p, details, th, td").evaluateAll((items) =>
       items.every((el) => el.scrollWidth <= el.clientWidth),
     );
     assert(fits, `Pricing overflows at ${width}px with double text size`);
@@ -1400,11 +1427,8 @@ for (const width of [320, 390, 768, 1440]) {
     assert.equal(await buttons.count(), 5);
     assert.equal(await buttons.filter({ hasText: "Internal testing" }).count(), 3);
     assert.equal(await buttons.filter({ hasText: "Under consideration" }).count(), 2);
-    // WebKit on macOS uses Option+Tab to include native buttons in keyboard navigation.
-    const tab = process.platform === "darwin" && browser.browserType().name() === "webkit"
-      ? "Alt+Tab" : "Tab";
     for (const [i, [name, input, output, hint]] of aiCases.entries()) {
-      await page.keyboard.press(tab);
+      await focusNext(page);
       const button = buttons.nth(i);
       assert(await button.evaluate((el) => document.activeElement === el));
       assert((await button.innerText()).includes(name));

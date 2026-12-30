@@ -51,7 +51,7 @@ export function Pricing() {
       id="pricing"
       tabIndex={-1}
       aria-labelledby="pricing-heading"
-      className="home-width py-12 sm:py-16 forced-colors:[&_svg]:text-current"
+      className="home-width @container/pricing py-12 sm:py-16 forced-colors:[&_svg]:text-current"
     >
       <div data-rise="">
         <h2 id="pricing-heading" className="heading-2 text-forest-green">
@@ -61,14 +61,14 @@ export function Pricing() {
           All prices are in Australian dollars and include GST.
         </p>
       </div>
-      <div data-stagger="" className="mt-8 grid gap-6 md:grid-cols-2 md:gap-y-0 lg:mt-12 lg:gap-x-8">
+      <div data-stagger="" className="plan-grid mt-8 lg:mt-12">
         {plans.map(({ name, price, drawing, features }) => {
           const free = name === "Free";
           return (
             <article
               key={name}
               data-rise="parts"
-              className={`grid grid-cols-1 rounded-3xl p-6 max-[23rem]:px-4 md:row-span-4 md:grid-rows-subgrid lg:p-8 forced-colors:border ${
+              className={`grid grid-cols-1 rounded-3xl p-6 max-[23rem]:px-4 md:row-span-4 md:grid-rows-subgrid lg:p-7 forced-colors:border ${
                 free ? "bg-soft-sage" : "bg-deep-forest text-warm-ivory"
               }`}
             >
@@ -152,6 +152,17 @@ export function Pricing() {
             </article>
           );
         })}
+        {/* Team is a notice, separate from the plans available for comparison and sign-up. */}
+        <div className="team-notice rounded-3xl border border-forest-green/20 bg-white">
+          <div className="min-w-0">
+            <h3 className="heading-5">Team</h3>
+            <p className="team-status mt-2 font-display font-bold tracking-tight text-forest-green @max-[17rem]/pricing:text-2xl">
+              Coming soon
+            </p>
+            <p className="text-pretty">For tradies who run a small crew.</p>
+          </div>
+          <span aria-hidden="true" className="team-locker @max-[17rem]/pricing:hidden forced-colors:hidden" />
+        </div>
       </div>
       <p className="mt-6 text-pretty text-muted-green">
         TradieKite takes 0% of customer payments. Stripe processing fees may apply.
@@ -191,7 +202,6 @@ export function Pricing() {
           </tbody>
         </table>
       </details>
-      <p className="mt-6 text-sm text-muted-green">Team is in development for small trade crews.</p>
     </section>
   );
 }
