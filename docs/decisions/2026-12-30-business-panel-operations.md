@@ -80,10 +80,12 @@ Theo [Design System v2](../web_design_system_v2_spec.md) và [bố cục Panel](
 
 ## 4. Verification Plan
 
-- [ ] Đợt 1. Đăng nhập không có website, liên kết trực tiếp, đích không hợp lệ và Solo. Thử chủ, quản lý và thợ trên hai tổ chức, mở khách trang hai và khách không tồn tại, đổi hồ sơ giữa lúc lưu. Tạo việc từ cả ba điểm vào, đổi tuần qua ngày đổi giờ, phân lại việc không kéo thả. Kiểm tra từ chối khi hết hạn mức hoặc thiếu giấy phép.
-- [ ] Đợt 2. Lưu và mở lại nháp, xung đột hai tab, tạo liên kết, quyết định khách bằng dữ liệu thử. Nháp cũ vừa gửi không bị nhắc. Kiểm tra giới hạn ba ngày, nhóm nhận thay đổi và gửi lặp với SMS giả lập.
-- [ ] Đợt 3. Từ chối tài khoản quản lý mở trực tiếp các trang và API tài chính. Thử GST bật và tắt, số lượng lẻ, báo giá đã duyệt, việc đã có hóa đơn, thanh toán một phần và chứng từ đã hủy. Đối chiếu Panel với Core sau tải lại. Không gửi tin hoặc thu tiền thật.
-- [ ] Mỗi đợt kiểm tra gửi đồng thời, mất phản hồi, thử lại và đổi nội dung cùng khóa trên PostgreSQL và Redis tạm. Kiểm tra hợp đồng, type-check, lint, build, test giao diện và server Panel, kiểm thử Worker HTTP cục bộ. Core chạy `npm run type-check`, `npm test` cùng kiểm thử tích hợp. Web chạy type-check, lint, build và hồi quy đăng nhập khi thay đổi.
+[Kết quả kiểm tra cục bộ từng đợt và các giới hạn](../qa/2026-12-30-business-panel-operations.md) · TRAD-179. Còn bước kiểm tra thủ công bằng trình đọc màn hình và zoom thực 200%. Chưa triển khai lên môi trường phục vụ người dùng.
+
+- [x] Đợt 1. Đăng nhập không có website, liên kết trực tiếp, đích không hợp lệ và Solo. Thử chủ, quản lý và thợ trên hai tổ chức, mở khách trang hai và khách không tồn tại, đổi hồ sơ giữa lúc lưu. Tạo việc từ cả ba điểm vào, đổi tuần qua ngày đổi giờ, phân lại việc không kéo thả. Kiểm tra từ chối khi hết hạn mức hoặc thiếu giấy phép.
+- [x] Đợt 2. Lưu và mở lại nháp, xung đột hai tab, tạo liên kết, quyết định khách bằng dữ liệu thử. Nháp cũ vừa gửi không bị nhắc. Kiểm tra giới hạn ba ngày, nhóm nhận thay đổi và gửi lặp với SMS giả lập.
+- [x] Đợt 3. Từ chối tài khoản quản lý mở trực tiếp các trang và API tài chính. Thử GST bật và tắt, số lượng lẻ, báo giá đã duyệt, việc đã có hóa đơn, thanh toán một phần và chứng từ đã hủy. Đối chiếu Panel với Core sau tải lại. Không gửi tin hoặc thu tiền thật.
+- [x] Mỗi đợt kiểm tra gửi đồng thời, mất phản hồi, thử lại và đổi nội dung cùng khóa trên PostgreSQL và Redis tạm. Kiểm tra hợp đồng, type-check, lint, build, test giao diện và server Panel, kiểm thử Worker HTTP cục bộ. Core chạy `npm run type-check`, `npm test` cùng kiểm thử tích hợp. Web chạy type-check, lint, build và hồi quy đăng nhập khi thay đổi.
 - [ ] Kiểm tra màn hình hẹp và rộng, bàn phím, đọc màn hình, gõ liên tục, zoom, tương phản, giảm chuyển động và trạng thái tải, trống, lỗi. Chụp cây truy cập bằng `browser_snapshot` khi có Playwright MCP. Xác minh các URL website hiện có vẫn dùng được.
 - [ ] Triển khai thay đổi tương thích ở Core trước giao diện từng đợt. Nếu cần lùi, rút thao tác tương ứng khỏi Panel và giữ nguyên dữ liệu Core đã tạo. Ghi bằng chứng từng đợt trước khi đóng phạm vi.
 
