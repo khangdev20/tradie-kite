@@ -6,6 +6,10 @@ import { z } from 'zod'
 
 const uuid = z.string().uuid()
 
+export const createKeySchema = z.string().trim().min(1).max(128)
+export const expectedAmountSchema = z.number().int().min(1).optional()
+export const collectionBodySchema = z.object({ invoiceId: uuid, expectedAmountCents: expectedAmountSchema })
+
 /** Nested error shape for partner routes and newly standardised Core responses. */
 export const coreErrorBodySchema = z.object({
   error: z.object({

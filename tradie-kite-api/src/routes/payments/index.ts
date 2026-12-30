@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { collectionBodySchema as collectionBody } from '@tradiemate/contracts'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
 import { StripeService } from '../../services/stripe.service'
 import { EntitlementService } from '../../services/entitlement.service'
-import { PaymentService, expectedAmountSchema, requireStripeAccount } from '../../services/payment.service'
+import { PaymentService, requireStripeAccount } from '../../services/payment.service'
 import { AppError } from '../../utils/errors'
 import { requireTenant } from '../../utils/tenant'
 import { InternalOrgService } from '../../services/internal-org.service'
@@ -14,7 +15,6 @@ import { issueDocumentLink } from '../../services/customer-link.service'
 import { closeInvoiceCheckout, publicInvoiceOrigin } from '../../services/invoice-checkout.service'
 
 const invoiceBody = z.object({ invoiceId: z.string().uuid() })
-const collectionBody = invoiceBody.extend({ expectedAmountCents: expectedAmountSchema })
 const confirmBody = invoiceBody.extend({ paymentIntentId: z.string().startsWith('pi_').max(255) })
 const reconcileBody = z.object({ invoiceIds: z.array(z.string().uuid()).max(50).optional() })
 

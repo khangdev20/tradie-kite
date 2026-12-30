@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyRequest } from 'fastify'
-import { jobCreateBodySchema } from '@tradiemate/contracts'
+import { createKeySchema, jobCreateBodySchema } from '@tradiemate/contracts'
 import { z } from 'zod'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
@@ -168,7 +168,7 @@ export async function syncRoutes(fastify: FastifyInstance) {
         } else if (item.action === 'CREATE_JOB') {
           const parsed = jobCreateBodySchema.safeParse(item.payload)
           if (!parsed.success) throw new AppError('Invalid job.', 422, 'VALIDATION_ERROR')
-          const key = z.string().trim().min(1).max(128).safeParse(item.idempotencyKey)
+          const key = createKeySchema.safeParse(item.idempotencyKey)
           if (!key.success) throw new AppError('Job save key required.', 422, 'IDEMPOTENCY_KEY_REQUIRED')
           if (!item.payload.id && await isDuplicateSync(queueScope, key.data)) {
             // Older clients saved unlinked jobs with a Redis receipt only.

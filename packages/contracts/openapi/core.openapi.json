@@ -136,6 +136,40 @@
         ],
         "additionalProperties": false
       },
+      "CollectionBody": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedAmountCents": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "invoiceId"
+        ],
+        "additionalProperties": false,
+        "description": "Send the balance shown in cents as expectedAmountCents. Core checks it under lock. Legacy requests without it cannot collect a partially paid invoice."
+      },
+      "InvoiceAmounts": {
+        "type": "object",
+        "required": [
+          "totalCents",
+          "paidCents"
+        ],
+        "properties": {
+          "totalCents": {
+            "type": "integer"
+          },
+          "paidCents": {
+            "type": "integer"
+          }
+        },
+        "description": "Original total and amount received. Paid and void invoices have no balance due."
+      },
       "OcrSettings": {
         "type": "object",
         "properties": {
@@ -1365,7 +1399,271 @@
         ],
         "responses": {
           "200": {
-            "description": "Cursor page of invoices"
+            "description": "Cursor page of invoices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "invoices": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/InvoiceAmounts"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invoices/{id}": {
+      "get": {
+        "operationId": "getInvoice",
+        "tags": [
+          "Invoices"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invoice detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/InvoiceAmounts"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invoices/{id}/paid": {
+      "patch": {
+        "operationId": "markInvoicePaid",
+        "tags": [
+          "Invoices"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "paymentMethod"
+                ],
+                "properties": {
+                  "paymentMethod": {
+                    "type": "string",
+                    "enum": [
+                      "CASH",
+                      "BANK_TRANSFER"
+                    ]
+                  },
+                  "expectedAmountCents": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Balance shown at confirmation, required for partial balances."
+                  },
+                  "signatureData": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment request processed"
+          },
+          "409": {
+            "description": "Check invoice status. INVOICE_BALANCE_CHANGED requires a fresh balance and confirmation."
+          },
+          "422": {
+            "description": "Invalid payment request"
+          }
+        }
+      }
+    },
+    "/payments/record-cash": {
+      "post": {
+        "operationId": "recordCash",
+        "tags": [
+          "Payments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment request processed"
+          },
+          "409": {
+            "description": "Check invoice status. INVOICE_BALANCE_CHANGED requires a fresh balance and confirmation."
+          },
+          "422": {
+            "description": "Invalid payment request"
+          }
+        }
+      }
+    },
+    "/payments/tap-to-pay": {
+      "post": {
+        "operationId": "startTapToPay",
+        "tags": [
+          "Payments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment request processed"
+          },
+          "409": {
+            "description": "Check invoice status. INVOICE_BALANCE_CHANGED requires a fresh balance and confirmation."
+          },
+          "422": {
+            "description": "Invalid payment request"
+          }
+        }
+      }
+    },
+    "/sync": {
+      "post": {
+        "operationId": "syncChanges",
+        "tags": [
+          "Sync"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "For CREATE_JOB use the original Idempotency-Key as idempotencyKey. For RECORD_CASH_PAYMENT and PAY_INVOICE include payload.expectedAmountCents exactly as confirmed, even across retries.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "orgId",
+                  "profileId",
+                  "queue"
+                ],
+                "properties": {
+                  "orgId": {
+                    "type": "string"
+                  },
+                  "profileId": {
+                    "type": "string"
+                  },
+                  "queue": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "action",
+                        "payload"
+                      ],
+                      "properties": {
+                        "action": {
+                          "type": "string"
+                        },
+                        "idempotencyKey": {
+                          "type": "string"
+                        },
+                        "payload": {
+                          "type": "object",
+                          "properties": {
+                            "expectedAmountCents": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "description": "Balance shown at confirmation, required for partial balances."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One result per action. Keep failed payments for review, including INVOICE_BALANCE_CHANGED."
           }
         }
       }
@@ -1415,6 +1713,19 @@
       },
       "post": {
         "operationId": "createJob",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Reuse for the same save and profile, including CREATE_JOB retries via sync. A new save needs a new key."
+          }
+        ],
         "tags": [
           "Jobs"
         ],
@@ -1435,7 +1746,13 @@
         },
         "responses": {
           "201": {
-            "description": "Job created"
+            "description": "Created or replayed with the same ID"
+          },
+          "409": {
+            "description": "Key reused for different input or saved record unavailable"
+          },
+          "422": {
+            "description": "Invalid save key or input"
           }
         }
       }
@@ -1929,6 +2246,19 @@
       },
       "post": {
         "operationId": "createCustomer",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Reuse for the same save and profile, including CREATE_JOB retries via sync. A new save needs a new key."
+          }
+        ],
         "tags": [
           "Customers"
         ],
@@ -1949,7 +2279,16 @@
         },
         "responses": {
           "201": {
-            "description": "Customer created"
+            "description": "Created or replayed with the same ID"
+          },
+          "400": {
+            "description": "Invalid customer details"
+          },
+          "409": {
+            "description": "Key reused for different input or saved record unavailable"
+          },
+          "422": {
+            "description": "Invalid save key or input"
           }
         }
       }

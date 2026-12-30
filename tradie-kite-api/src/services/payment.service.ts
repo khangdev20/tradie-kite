@@ -1,5 +1,5 @@
 import type Stripe from 'stripe'
-import { z } from 'zod'
+import { expectedAmountSchema } from '@tradiemate/contracts'
 import { and, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { db, type DbTransaction } from '../config/db'
 import { stripe } from '../config/stripe'
@@ -27,8 +27,6 @@ type Settlement = { invoice: Invoice; alreadyPaid: boolean }
 type StripeEvidence = { intent: Stripe.PaymentIntent; stripeAccount: string | null | undefined }
 type TapState = 'canceled' | 'paid' | 'pending' | 'resumable'
 type TapResult = { state: TapState; status: Invoice['status'] }
-
-export const expectedAmountSchema = z.number().int().positive().optional()
 
 export function parseExpectedAmount(value: unknown) {
   const result = expectedAmountSchema.safeParse(value)

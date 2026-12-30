@@ -7,6 +7,9 @@ import { zodToJsonSchema } from 'zod-to-json-schema'
 import { apiErrorSchema } from './api-error'
 import {
   coreErrorBodySchema,
+  createKeySchema,
+  collectionBodySchema,
+  expectedAmountSchema,
   listCursorMetaSchema,
   customerCreateBodySchema,
   invoiceCreateBodySchema,
@@ -48,6 +51,15 @@ const schemas: Record<string, JsonSchema> = {
   CoreError: toSchema(coreErrorBodySchema),
   CursorMeta: toSchema(listCursorMetaSchema),
   InvoiceCreateBody: toSchema(invoiceCreateBodySchema),
+  CollectionBody: {
+    ...toSchema(collectionBodySchema),
+    description: 'Send the balance shown in cents as expectedAmountCents. Core checks it under lock. Legacy requests without it cannot collect a partially paid invoice.',
+  },
+  InvoiceAmounts: {
+    type: 'object', required: ['totalCents', 'paidCents'],
+    properties: { totalCents: { type: 'integer' }, paidCents: { type: 'integer' } },
+    description: 'Original total and amount received. Paid and void invoices have no balance due.',
+  },
   OcrSettings: toSchema(legacySuccessEnvelopeSchema(ocrSettingsSchema)),
   ReceiptSuggestion: toSchema(legacySuccessEnvelopeSchema(receiptSuggestionSchema)),
   InvoiceSettings: toSchema(legacySuccessEnvelopeSchema(invoiceSettingsSchema)),
@@ -120,6 +132,35 @@ const proofErrors = {
   '404': jobError('JOB_NOT_FOUND. The job does not exist or is inaccessible.'),
   '422': jobError('VALIDATION_ERROR. Check the job ID, required profile header and any submitted fields.'),
 }
+
+const createKey = {
+  name: 'Idempotency-Key', in: 'header', required: false, schema: toSchema(createKeySchema),
+  description: 'Reuse for the same save and profile, including CREATE_JOB retries via sync. A new save needs a new key.',
+}
+const createResponses = {
+  '201': { description: 'Created or replayed with the same ID' },
+  '409': { description: 'Key reused for different input or saved record unavailable' },
+  '422': { description: 'Invalid save key or input' },
+}
+const collectionResponses = {
+  '200': { description: 'Payment request processed' },
+  '409': { description: 'Check invoice status. INVOICE_BALANCE_CHANGED requires a fresh balance and confirmation.' },
+  '422': { description: 'Invalid payment request' },
+}
+const jsonBody = (schema: JsonSchema) => ({ required: true, content: { 'application/json': { schema } } })
+const invoiceResponse = (description: string, data: JsonSchema) => ({
+  '200': { description, content: { 'application/json': { schema: { type: 'object', properties: { data } } } } },
+})
+const expectedAmountCents = {
+  ...toSchema(expectedAmountSchema.unwrap()),
+  description: 'Balance shown at confirmation, required for partial balances.',
+}
+const collect = (operationId: string) => ({
+  operationId, tags: ['Payments'], security: [{ bearerAuth: [] }],
+  requestBody: jsonBody(ref('CollectionBody')),
+  responses: collectionResponses,
+})
+const invoiceId = { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }
 
 export const coreOpenApiDocument = {
   openapi: '3.1.0',
@@ -225,7 +266,46 @@ export const coreOpenApiDocument = {
           { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } },
           { name: 'status', in: 'query', schema: { type: 'string' } },
         ],
-        responses: { '200': { description: 'Cursor page of invoices' } },
+        responses: invoiceResponse('Cursor page of invoices', {
+          type: 'object', properties: { invoices: { type: 'array', items: ref('InvoiceAmounts') } },
+        }),
+      },
+    },
+    '/invoices/{id}': {
+      get: {
+        operationId: 'getInvoice', tags: ['Invoices'], security: [{ bearerAuth: [] }], parameters: [invoiceId],
+        responses: invoiceResponse('Invoice detail', ref('InvoiceAmounts')),
+      },
+    },
+    '/invoices/{id}/paid': {
+      patch: {
+        operationId: 'markInvoicePaid', tags: ['Invoices'], security: [{ bearerAuth: [] }], parameters: [invoiceId],
+        requestBody: jsonBody({
+          type: 'object', required: ['paymentMethod'], properties: {
+            paymentMethod: { type: 'string', enum: ['CASH', 'BANK_TRANSFER'] },
+            expectedAmountCents,
+            signatureData: { type: 'string' },
+          },
+        }),
+        responses: collectionResponses,
+      },
+    },
+    '/payments/record-cash': { post: collect('recordCash') },
+    '/payments/tap-to-pay': { post: collect('startTapToPay') },
+    '/sync': {
+      post: {
+        operationId: 'syncChanges', tags: ['Sync'], security: [{ bearerAuth: [] }],
+        description: 'For CREATE_JOB use the original Idempotency-Key as idempotencyKey. For RECORD_CASH_PAYMENT and PAY_INVOICE include payload.expectedAmountCents exactly as confirmed, even across retries.',
+        requestBody: jsonBody({
+          type: 'object', required: ['orgId', 'profileId', 'queue'], properties: {
+            orgId: { type: 'string' }, profileId: { type: 'string' },
+            queue: { type: 'array', items: { type: 'object', required: ['action', 'payload'], properties: {
+              action: { type: 'string' }, idempotencyKey: { type: 'string' },
+              payload: { type: 'object', properties: { expectedAmountCents } },
+            } } },
+          },
+        }),
+        responses: { '200': { description: 'One result per action. Keep failed payments for review, including INVOICE_BALANCE_CHANGED.' } },
       },
     },
     '/jobs': {
@@ -242,13 +322,14 @@ export const coreOpenApiDocument = {
       },
       post: {
         operationId: 'createJob',
+        parameters: [createKey],
         tags: ['Jobs'],
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
           content: { 'application/json': { schema: ref('JobCreateBody') } },
         },
-        responses: { '201': { description: 'Job created' } },
+        responses: createResponses,
       },
     },
     '/jobs/{id}/status': {
@@ -334,13 +415,14 @@ export const coreOpenApiDocument = {
       },
       post: {
         operationId: 'createCustomer',
+        parameters: [createKey],
         tags: ['Customers'],
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
           content: { 'application/json': { schema: ref('CustomerCreateBody') } },
         },
-        responses: { '201': { description: 'Customer created' } },
+        responses: { ...createResponses, '400': { description: 'Invalid customer details' } },
       },
     },
     '/partner/leads': {
