@@ -1,5 +1,5 @@
 // Browser helpers for calling TradieKite Core with the session cookie.
-// Shared by the sign-in form and the sign-up wizard (ADR-0019, ADR-0056).
+// Shared by sign-in, the sign-up wizard and billing (ADR-0019, ADR-0056, ADR-0155).
 
 /** Normalises 04XX XXX XXX / +614XXXXXXXX to E.164, or null if it is not an Australian mobile. */
 export function australianMobile(value: string) {
@@ -49,6 +49,8 @@ export class CoreError extends Error {
 
 interface CoreRequest {
   method?: 'GET' | 'POST'
+  credentials?: 'include' | 'omit'
+  expectedProfileId?: string
   /** JSON body (sets Content-Type: application/json) */
   json?: unknown
   /** Multipart body (the browser sets the boundary) */
@@ -57,17 +59,23 @@ interface CoreRequest {
 }
 
 /**
- * Calls Core with `credentials: 'include'`. Resolves with the parsed body for 2xx.
+ * Includes Core credentials by default. Resolves with the parsed body for 2xx.
  * Throws CoreError with friendly copy (status 0 = network or timeout); callers can
  * switch on `code` for specific messages.
  */
-export async function coreFetch<T = unknown>(url: string, { method = 'GET', json, form, timeoutMs = 15_000 }: CoreRequest = {}) {
+export async function coreFetch<T = unknown>(url: string, {
+  method = 'GET', credentials = 'include', expectedProfileId, json, form, timeoutMs = 15_000,
+}: CoreRequest = {}) {
   let response: Response
   try {
     response = await fetch(url, {
       method,
-      credentials: 'include',
-      headers: json === undefined ? undefined : { 'Content-Type': 'application/json' },
+      credentials,
+      cache: 'no-store',
+      headers: {
+        ...(json === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(expectedProfileId ? { 'X-Expected-Profile-Id': expectedProfileId } : {}),
+      },
       body: form ?? (json === undefined ? undefined : JSON.stringify(json)),
       redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),

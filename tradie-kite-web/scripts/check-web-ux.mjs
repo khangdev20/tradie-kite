@@ -1105,3 +1105,128 @@ test("a slow or broken screenshot never blocks reading or advancing the example"
     release();
   }
 });
+
+async function billingSession(t) {
+  const ui = await session(t, 320, 720);
+  const headers = {
+    "access-control-allow-origin": origin,
+    "access-control-allow-credentials": "true",
+    "access-control-allow-headers": "content-type,x-expected-profile-id",
+    "access-control-allow-methods": "GET,POST,OPTIONS",
+  };
+  const mock = {
+    plan: { code: "SOLO", priceCents: 1900, currency: "AUD", billingInterval: "MONTH", checkoutAvailable: true },
+    account: { profileId: "owner", planCode: "FREE", canManageBilling: false, checkoutPending: false },
+    posts: [],
+  };
+  await ui.page.route("**/api/v1/billing/*", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.split("/").at(-1);
+    const respond = (data) => route.fulfill({ headers, json: { data } });
+    const fail = (status, code) => route.fulfill({ headers, status, json: { error: { code } } });
+    if (request.method() === "OPTIONS") return route.fulfill({ headers, status: 204 });
+    if (path === "plans") return respond({ plans: [mock.plan] });
+    if (path === "subscription") {
+      if (mock.offline) return route.abort();
+      if (mock.denied) return fail(...mock.denied);
+      return respond(mock.account);
+    }
+    mock.posts.push([path, request.postDataJSON(), request.headers()["x-expected-profile-id"]]);
+    if (mock.reject) return fail(...mock.reject);
+    return respond(mock.urls);
+  });
+  return { ...ui, mock, visit: (query = "") => ui.page.goto(origin + "/billing" + query) };
+}
+
+test("Solo asks guests to sign in, sends unfinished profiles to setup and blocks non-owners", async (t) => {
+  const { page, mock, visit, link } = await billingSession(t);
+  mock.denied = [401, "UNAUTHORIZED"];
+  await visit("?return=success");
+  await page.getByText("A$19", { exact: true }).waitFor();
+  assert.equal(await link("Sign in to continue").getAttribute("href"), "/sign-in?intent=solo");
+  assert.equal(await link("Create a free account").getAttribute("href"), "/join?intent=solo");
+  mock.denied = [403, "ONBOARDING_INCOMPLETE"];
+  await visit();
+  assert.equal(await link("Check account setup").getAttribute("href"), "/join?intent=solo");
+  mock.denied = [403, "BILLING_OWNER_REQUIRED"];
+  await visit();
+  await page.getByText(/Only the account owner/).waitFor();
+  assert.equal(await page.getByRole("button", { name: /Stripe|subscription/ }).count(), 0);
+  assert.deepEqual(mock.posts, []);
+});
+
+test("Solo requires confirmation, sends a single profile-bound request and refuses a spoofed Stripe URL", async (t) => {
+  const { page, mock, visit, button } = await billingSession(t);
+  mock.plan.priceCents = 2900;
+  mock.urls = { checkoutUrl: "https://checkout.stripe.com.invalid/redirect" };
+  await visit("?plan=FREE&return_to=https://outside.invalid");
+  const buy = button("Continue to Stripe");
+  await buy.waitFor();
+  assert.equal(await page.getByText("A$29", { exact: true }).count(), 1);
+  assert.equal(await page.getByText(/founding price/).count(), 0);
+  assert.equal(await page.locator("h1").count(), 1);
+  assert.match(await page.locator("main").ariaSnapshot(), /heading "Review Solo" \[level=1\]/);
+  assert((await buy.boundingBox()).height >= 48);
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth));
+  assert.deepEqual(mock.posts, []);
+  await buy.evaluate((el) => { el.click(); el.click(); });
+  await page.getByText(/Couldn’t open Stripe/).waitFor();
+  assert.equal(new URL(page.url()).origin, origin);
+  assert.deepEqual(mock.posts, [["checkout-session", { channel: "web", planCode: "SOLO" }, "owner"]]);
+});
+
+test("Solo waits for Core after success, shows cancellation and opens only the Portal", async (t) => {
+  const { page, mock, visit, button } = await billingSession(t);
+  await visit("?return=success");
+  await page.getByText(/waiting for payment confirmation/).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.tagName), "H1");
+  assert.equal(await button("Continue to Stripe").count(), 0);
+  assert.deepEqual(mock.posts, []);
+  Object.assign(mock.account, {
+    planCode: "SOLO", canManageBilling: true, cancelAtPeriodEnd: true, currentPeriodEnd: "2027-01-30T05:00:00Z",
+  });
+  await page.getByText(/switch to Free on 30 January 2027/).waitFor();
+  mock.urls = { portalUrl: "https://billing.stripe.com/fixture" };
+  await page.route(mock.urls.portalUrl, (route) => route.fulfill({ body: "Sandbox Portal" }));
+  await button("Manage subscription").press("Enter");
+  await page.waitForURL(mock.urls.portalUrl);
+  assert.deepEqual(mock.posts, [["portal-session", { channel: "web" }, "owner"]]);
+});
+
+test("Solo recovers from a lost connection and refuses checkout until the profile is reviewed again", async (t) => {
+  const { page, mock, visit, button } = await billingSession(t);
+  mock.offline = true;
+  await visit("?return=cancel");
+  await page.getByText(/Check your connection/).waitFor();
+  mock.offline = false;
+  mock.account.checkoutPending = true;
+  mock.account.canManageBilling = true;
+  mock.reject = [409, "PROFILE_ENDED"];
+  await button("Check again").click();
+  await button("Resume checkout").click();
+  await page.getByText(/Your account changed/).waitFor();
+  assert.equal(await button("Resume checkout").count(), 0);
+  mock.account.profileId = "other";
+  mock.reject = [409, "CHECKOUT_PENDING"];
+  await button("Check again").click();
+  await button("Resume checkout").click();
+  await page.getByText(/already have a checkout open/).waitFor();
+  assert.deepEqual(mock.posts.map((p) => p[2]), ["owner", "other"]);
+});
+
+test("Solo treats a missing price and an expired session as unavailable for checkout", async (t) => {
+  const { page, mock, visit, button, link } = await billingSession(t);
+  mock.plan.checkoutAvailable = false;
+  await visit();
+  await page.getByText(/checkout is temporarily unavailable/).waitFor();
+  assert.equal(await button("Continue to Stripe").count(), 0);
+  mock.plan.checkoutAvailable = true;
+  mock.reject = [401, "UNAUTHORIZED"];
+  await button("Check again").click();
+  await button("Continue to Stripe").waitFor();
+  mock.denied = [401, "UNAUTHORIZED"];
+  await button("Continue to Stripe").click();
+  await link("Sign in to continue").waitFor();
+  assert.equal(mock.posts.length, 1);
+});
