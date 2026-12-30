@@ -71,6 +71,13 @@ export async function paymentRoutes(fastify: FastifyInstance) {
     return { success: true, data }
   })
 
+  fastify.post('/tap-to-pay/cancel', async (request) => {
+    const body = parseBody(confirmBody, request.body)
+    const { orgId, profileId } = requireTenant(request)
+    const data = await PaymentService.cancelTapToPay({ ...body, orgId, profileId, requestId: request.id })
+    return { success: true, data }
+  })
+
   fastify.post('/confirm', async (request) => {
     const body = parseBody(confirmBody, request.body)
     const { orgId, profileId } = requireTenant(request)

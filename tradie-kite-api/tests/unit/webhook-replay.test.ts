@@ -23,12 +23,21 @@ const row = (provider: string, id = 'row-1') => ({
 describe('replayPendingWebhooks', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('runs the real processor before marking a row processed', async () => {
+  it('waits for the Twilio processor before marking a row processed', async () => {
     vi.mocked(WebhookInboxService.getPendingBatch).mockResolvedValueOnce([row('twilio-call')] as any)
 
-    const summary = await replayPendingWebhooks()
+    let finish!: () => void
+    const processing = new Promise<void>(resolve => { finish = resolve })
+    vi.mocked(CallToJobService.processTwilioCall).mockImplementationOnce(async () => {
+      await processing
+      return { jobId: 'job-1', created: true }
+    })
+    const replay = replayPendingWebhooks()
+    await vi.waitFor(() => expect(CallToJobService.processTwilioCall).toHaveBeenCalledWith({ callSid: 'CA1' }))
+    expect(WebhookInboxService.markProcessed).not.toHaveBeenCalled()
 
-    expect(CallToJobService.processTwilioCall).toHaveBeenCalledWith({ callSid: 'CA1' })
+    finish()
+    const summary = await replay
     expect(WebhookInboxService.markProcessed).toHaveBeenCalledWith('row-1')
     expect(summary).toEqual({ processed: 1, failed: 0 })
   })

@@ -4,13 +4,14 @@ import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  intentCreate: vi.fn(), intentRetrieve: vi.fn(), tokenCreate: vi.fn(), subscriptionRetrieve: vi.fn(), notify: vi.fn(),
+  intentCreate: vi.fn(), intentRetrieve: vi.fn(), intentCancel: vi.fn(),
+  tokenCreate: vi.fn(), subscriptionRetrieve: vi.fn(), notify: vi.fn(),
 }))
 vi.mock('../../src/config/stripe', async (importOriginal) => {
   const { stripe } = await importOriginal<typeof import('../../src/config/stripe')>()
   return { stripe: {
     webhooks: stripe.webhooks,
-    paymentIntents: { create: mocks.intentCreate, retrieve: mocks.intentRetrieve },
+    paymentIntents: { create: mocks.intentCreate, retrieve: mocks.intentRetrieve, cancel: mocks.intentCancel },
     terminal: { connectionTokens: { create: mocks.tokenCreate } },
     subscriptions: { retrieve: mocks.subscriptionRetrieve },
   } }
@@ -49,7 +50,7 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
 
   async function actor() {
     const result = await api.inject({
-      method: 'POST', url: '/auth/email/register',
+      method: 'POST', url: '/auth/email/register', remoteAddress: '127.0.0.2',
       payload: {
         email: `phase1-${randomUUID()}@example.test`,
         password: 'LocalPhaseOneFixture!',
@@ -104,9 +105,26 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
         1100, 'card_present', 'processing', 'fixture') returning id`
     const intent = {
       id: intentId, status: 'succeeded', amount: 1100, amount_received: 1100, currency: 'aud',
+      amount_capturable: 0, capture_method: 'automatic', payment_method_types: ['card_present'],
       metadata: { invoice_id: fixture.invoiceId, payment_attempt_id: attempt.id }, transfer_data: null,
     }
     return { ...fixture, stripeAccount, intent, attemptId: attempt.id as string }
+  }
+
+  async function terminalFixture() {
+    const fixture = await stripeFixture()
+    const { auth, invoiceId, intent } = fixture
+    // Exercise Terminal as a separate device without exhausting the suite's shared per-IP limit.
+    const remoteAddress = '127.0.0.3'
+    const unread = { ...intent, status: 'requires_payment_method', amount_received: 0 }
+    return {
+      ...fixture, unread, canceled: { ...unread, status: 'canceled' },
+      cancel: (headers = auth) => api.inject({ method: 'POST', url: '/payments/tap-to-pay/cancel', headers, remoteAddress,
+        payload: { invoiceId, paymentIntentId: intent.id } }),
+      cash: () => api.inject({ method: 'POST', url: '/payments/record-cash', headers: auth, remoteAddress, payload: { invoiceId } }),
+      check: async () => (await api.inject({ method: 'POST', url: '/payments/reconcile', headers: auth, remoteAddress,
+        payload: { invoiceIds: [invoiceId] } })).json().data.results[0],
+    }
   }
 
   function deliver(event: object, path = '/webhooks/stripe', signed = true) {
@@ -125,6 +143,109 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
       from invoices where id = ${invoice}`
     return row
   }
+
+  async function sync(account: Awaited<ReturnType<typeof actor>>, queue: object[]) {
+    const response = await api.inject({
+      method: 'POST', url: '/sync', headers: account.auth, remoteAddress: '127.0.0.4',
+      payload: { orgId: account.orgId, profileId: account.profileId, queue },
+    })
+    expect(response.statusCode).toBe(200)
+    return response.json().data.results
+  }
+
+  function completionQueue(jobId: string) {
+    const invoiceId = 'local-invoice-' + randomUUID()
+    return [
+      { action: 'UPDATE_STATUS', payload: { jobId, status: 'COMPLETED', expectedVersion: 2 } },
+      { action: 'CREATE_INVOICE', payload: {
+        jobId, invoiceId, items: [{ description: 'Repair', quantity: 1, unitPriceCents: 10000 }],
+      } },
+      { action: 'RECORD_CASH_PAYMENT', payload: { invoiceId } },
+    ].map(item => ({ ...item, idempotencyKey: randomUUID() }))
+  }
+
+  it('keeps a cancelled job out of invoicing and cash sync without blocking other jobs', async () => {
+    const account = await actor()
+    const cancelled = await work(account)
+    const other = await work(account)
+    const jobId = cancelled.jobId
+    await sql`update jobs set status = 'CANCELLED', version = 3 where id = ${jobId}`
+    const queue = [
+      ...completionQueue(jobId),
+      { action: 'UPDATE_NOTES', payload: { jobId: other.jobId, notes: 'Other job' } },
+    ]
+    const rows = await sync(account, queue)
+    expect(rows[0]).toMatchObject({ status: 'FAILED', error: 'INVALID_JOB_TRANSITION' })
+    expect(rows[1]).toMatchObject({ status: 'SKIPPED', error: 'Waiting for earlier change' })
+    expect(rows[2]).toMatchObject({ status: 'SKIPPED', error: 'Waiting for earlier change' })
+    expect(rows[3].status).toBe('SUCCESS')
+    expect((await postInvoice(account.auth, cancelled, randomUUID())).statusCode).toBe(409)
+    expect((await sync(account, queue.slice(1, 2)))[0].status).toBe('FAILED')
+    expect(await sql`select id from invoices where job_id = ${jobId}`).toHaveLength(0)
+    expect(await sql`select id from payment_ledger where org_id = ${account.orgId}`).toHaveLength(0)
+  })
+
+  it('waits even if completion fails during the initial sync receipt lookup', async () => {
+    const { redis } = await import('../../src/utils/redis')
+    const account = await actor()
+    const { jobId } = await work(account)
+    await sql`update jobs set status = 'IN_PROGRESS', version = 2 where id = ${jobId}`
+    const queue = completionQueue(jobId)
+    const get = redis.get.bind(redis)
+    const lookup = vi.spyOn(redis, 'get').mockImplementation(async key => {
+      if (String(key).endsWith(queue[0].idempotencyKey)) throw new Error('Lookup unavailable')
+      return get(key)
+    })
+    try {
+      expect(await sync(account, queue)).toMatchObject([
+        { status: 'FAILED' }, { status: 'SKIPPED' }, { status: 'SKIPPED' },
+      ])
+      expect(await sql`select id from invoices where job_id = ${jobId}`).toHaveLength(0)
+    } finally {
+      lookup.mockRestore()
+    }
+    expect((await sync(account, queue)).map((row: { status: string }) => row.status)).toEqual(['SUCCESS', 'SUCCESS', 'SUCCESS'])
+    await sync(account, queue)
+    expect(await sql`select id from payment_ledger where org_id = ${account.orgId}`).toHaveLength(1)
+  })
+
+  it('does not post manual money to an existing draft after its job is cancelled', async () => {
+    const f = await invoiceFixture()
+    await sql`update jobs set status = 'CANCELLED' where id = ${f.jobId}`
+    const [result] = await sync(f, [{ action: 'RECORD_CASH_PAYMENT', payload: { invoiceId: f.invoiceId } }])
+    expect(result).toMatchObject({ status: 'FAILED', error: 'INVOICE_NOT_PAYABLE' })
+    expect(await postingState(f.invoiceId)).toMatchObject({ status: 'DRAFT', ledger: 0, audit: 0 })
+  })
+
+  it('waits for a failed signature, then signs and settles once on replay', async () => {
+    const { StorageService } = await import('../../src/services/storage.service')
+    const { AppError } = await import('../../src/utils/errors')
+    const f = await invoiceFixture()
+    const other = await work(f)
+    const otherId = (await postInvoice(f.auth, other, randomUUID())).json().data.id
+    const queue = [
+      { action: 'SAVE_SIGNATURE', payload: { invoiceId: f.invoiceId, signatureData: 'a'.repeat(220) } },
+      { action: 'RECORD_CASH_PAYMENT', payload: { invoiceId: f.invoiceId } },
+      { action: 'RECORD_CASH_PAYMENT', payload: { invoiceId: otherId } },
+    ].map(item => ({ ...item, idempotencyKey: randomUUID() }))
+    const upload = vi.spyOn(StorageService, 'uploadSignature')
+      .mockRejectedValueOnce(new AppError('Unavailable', 503, 'STORAGE_UNAVAILABLE'))
+    try {
+      const first = await sync(f, queue)
+      expect(first[0]).toMatchObject({ status: 'FAILED', error: 'STORAGE_UNAVAILABLE' })
+      expect(first[1]).toMatchObject({ status: 'SKIPPED', error: 'Waiting for earlier change' })
+      expect(first[2].status).toBe('SUCCESS')
+      expect(await postingState(f.invoiceId)).toMatchObject({ status: 'DRAFT', ledger: 0, audit: 0 })
+      expect(await postingState(otherId)).toMatchObject({ status: 'PAID', ledger: 1 })
+      expect(await sync(f, queue.slice(0, 2))).toMatchObject([{ status: 'SUCCESS' }, { status: 'SUCCESS' }])
+      await sync(f, queue)
+      expect(upload).toHaveBeenCalledTimes(2)
+      expect(await postingState(f.invoiceId)).toMatchObject({ status: 'PAID', ledger: 1, audit: 1 })
+      expect(await sql`select id from invoices where id = ${f.invoiceId} and signed_at is not null`).toHaveLength(1)
+    } finally {
+      upload.mockRestore()
+    }
+  })
 
   it('defaults to active profiles and rejects cross-org invoice relationships at API and DB boundaries', async () => {
     expect(env.AUTH_REQUIRE_PROFILE).toBe('1')
@@ -337,6 +458,7 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
 
     const pendingIntent = (metadata: Record<string, string>) => ({
       id: `pi_${org.invoiceId}`, status: 'requires_payment_method', amount: 1100, currency: 'aud',
+      amount_capturable: 0, amount_received: 0, capture_method: 'automatic', payment_method_types: ['card_present'],
       metadata, transfer_data: null, client_secret: 'test_fixture_secret',
     })
     mocks.intentCreate.mockRejectedValueOnce(new Error('Lost Stripe response'))
@@ -344,6 +466,10 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
     const start = () => api.inject({ method: 'POST', url: '/payments/tap-to-pay', headers: org.auth,
       payload: { invoiceId: org.invoiceId } })
     expect((await start()).statusCode).toBe(500)
+    const check = await api.inject({ method: 'POST', url: '/payments/reconcile', headers: org.auth,
+      payload: { invoiceIds: [org.invoiceId] } })
+    expect(check.json().data.results[0]).toMatchObject({ tapToPay: 'resumable', reconciled: false })
+    expect(mocks.intentCreate).toHaveBeenCalledTimes(1)
     const retry = await start()
     expect(retry.statusCode).toBe(200)
     const [first, second] = mocks.intentCreate.mock.calls.slice(-2)
@@ -354,6 +480,105 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
     mocks.intentRetrieve.mockResolvedValueOnce(pendingIntent({ invoice_id: org.invoiceId, payment_attempt_id: rows[0].id }))
     expect((await start()).json()).toEqual(retry.json())
     expect(mocks.intentRetrieve).toHaveBeenCalledWith(rows[0].external_id, {}, { stripeAccount })
+    mocks.intentRetrieve.mockResolvedValueOnce({ ...pendingIntent(first[0].metadata), status: 'requires_capture' })
+    expect((await start()).statusCode).toBe(409)
+  })
+
+  it('unlocks cash only after Stripe cancels on the originating account, including duplicate requests', async () => {
+    const f = await terminalFixture()
+    await sql`update payment_provider_accounts set is_default = false where org_id = ${f.orgId}`
+    expect((await f.cash()).statusCode).toBe(409)
+    mocks.intentRetrieve.mockResolvedValueOnce(f.unread)
+    expect(await f.check()).toMatchObject({ tapToPay: 'resumable', reconciled: false })
+    expect(mocks.intentCancel).not.toHaveBeenCalled()
+    mocks.intentRetrieve.mockResolvedValueOnce(f.unread)
+    mocks.intentCancel.mockResolvedValueOnce(f.canceled)
+    expect((await f.cancel()).json().data.state).toBe('canceled')
+    expect(mocks.intentCancel).toHaveBeenCalledWith(f.intent.id, { cancellation_reason: 'abandoned' },
+      { stripeAccount: f.stripeAccount, idempotencyKey: `tap-cancel:${f.attemptId}` })
+    expect((await f.cancel()).json().data.state).toBe('canceled')
+    expect(mocks.intentCancel).toHaveBeenCalledTimes(1)
+    expect(await postingState(f.invoiceId)).toMatchObject({ ledger: 0, paid_cents: 0 })
+    expect((await f.cash()).statusCode).toBe(200)
+    expect(await postingState(f.invoiceId)).toMatchObject({ status: 'PAID', ledger: 1 })
+  })
+
+  it('never cancels a different organisation, a Checkout, an authorization, or a mismatched intent', async () => {
+    const f = await terminalFixture()
+    const calls = mocks.intentCancel.mock.calls.length
+    const retrieves = mocks.intentRetrieve.mock.calls.length
+    expect((await f.cancel((await actor()).auth)).statusCode).toBe(422)
+    await sql`update payment_attempts set method = 'card', checkout_session_id = ${'cs_' + randomUUID()} where id = ${f.attemptId}`
+    expect((await f.cancel()).statusCode).toBe(422)
+    expect(mocks.intentRetrieve).toHaveBeenCalledTimes(retrieves)
+    await sql`update payment_attempts set method = 'card_present', checkout_session_id = null where id = ${f.attemptId}`
+    for (const overrides of [{ status: 'processing' }, { status: 'requires_capture' }, { status: 'requires_confirmation' },
+      { amount_capturable: 1100 }, { amount_received: 1100 }]) {
+      mocks.intentRetrieve.mockResolvedValueOnce({ ...f.unread, ...overrides })
+      expect((await f.cancel()).json().data.state).toBe('pending')
+    }
+    for (const overrides of [{ amount: 100 }, { id: 'pi_other' }, { currency: 'usd' }, { payment_method_types: ['card'] },
+      { metadata: { ...f.unread.metadata, payment_attempt_id: randomUUID() } }]) {
+      mocks.intentRetrieve.mockResolvedValueOnce({ ...f.unread, ...overrides })
+      expect((await f.cancel()).statusCode).toBe(422)
+    }
+    expect(mocks.intentCancel).toHaveBeenCalledTimes(calls)
+    expect((await f.cash()).statusCode).toBe(409)
+  })
+
+  it('settles once if confirmation wins the race with cancellation', async () => {
+    const f = await terminalFixture()
+    mocks.intentRetrieve.mockResolvedValueOnce(f.unread).mockResolvedValueOnce(f.intent)
+    mocks.intentCancel.mockRejectedValueOnce(new Error('Already confirmed'))
+    expect((await f.cancel()).json().data.state).toBe('paid')
+    expect((await f.cancel()).json().data.state).toBe('paid')
+    expect((await f.cash()).statusCode).toBe(409)
+    expect(await postingState(f.invoiceId)).toMatchObject({ status: 'PAID', ledger: 1, audit: 1 })
+  })
+
+  it('keeps a mismatched cancellation response locked and reuses the same idempotency key', async () => {
+    const f = await terminalFixture()
+    mocks.intentRetrieve.mockResolvedValueOnce(f.unread).mockResolvedValueOnce(f.unread)
+    mocks.intentCancel.mockResolvedValueOnce({ ...f.canceled, id: 'pi_unrelated' }).mockRejectedValueOnce(new Error('Timeout'))
+    expect((await f.cancel()).statusCode).toBe(422)
+    expect((await f.cash()).statusCode).toBe(409)
+    mocks.intentRetrieve.mockResolvedValueOnce(f.canceled)
+    expect((await f.cancel()).json().data.state).toBe('canceled')
+    const [first, second] = mocks.intentCancel.mock.calls.slice(-2)
+    expect(second).toEqual(first)
+    expect(await postingState(f.invoiceId)).toMatchObject({ ledger: 0, paid_cents: 0 })
+  })
+
+  it('keeps cash locked on network loss, recovers a missed cancellation and protects a new reservation', async () => {
+    const f = await terminalFixture()
+    mocks.intentRetrieve.mockResolvedValueOnce(f.unread).mockRejectedValueOnce(new Error('Offline'))
+    mocks.intentCancel.mockRejectedValueOnce(new Error('Lost cancellation response'))
+    expect((await f.cancel()).statusCode).toBeGreaterThanOrEqual(500)
+    expect((await f.cash()).statusCode).toBe(409)
+    mocks.intentRetrieve.mockResolvedValueOnce(f.canceled)
+    expect(await f.check()).toMatchObject({ tapToPay: 'canceled', reconciled: true })
+    await sql`insert into payment_attempts (org_id, invoice_id, provider_account_id, provider, amount_cents, method, request_id)
+      select org_id, invoice_id, provider_account_id, provider, amount_cents, method, 'new-attempt'
+      from payment_attempts where id = ${f.attemptId}`
+    expect((await f.cancel()).json().data.state).toBe('pending')
+    expect((await f.check()).tapToPay).not.toBe('canceled')
+    await sql`update payment_attempts set created_at = now() - interval '24 hours'
+       where invoice_id = ${f.invoiceId} and status = 'created'`
+    expect((await f.check()).tapToPay).not.toBe('resumable')
+    expect((await f.check()).tapToPay).not.toBe('canceled')
+    expect((await f.cash()).statusCode).toBe(409)
+  })
+
+  it('recognises a verified cancellation webhook that arrived before the phone checked status', async () => {
+    const f = await terminalFixture()
+    const event = { id: `evt_${randomUUID()}`, type: 'payment_intent.canceled', account: f.stripeAccount, data: { object: f.canceled } }
+    expect((await deliver(event)).statusCode).toBe(200)
+    await vi.waitFor(async () => {
+      const [row] = await sql`select status from payment_attempts where id = ${f.attemptId}`
+      expect(row.status).toBe('canceled')
+    })
+    expect(await f.check()).toMatchObject({ tapToPay: 'canceled' })
+    expect((await f.cash()).statusCode).toBe(200)
   })
 
   it('deduplicates billing effects when both signed routes receive the same Stripe event', async () => {

@@ -105,15 +105,22 @@ async function applyStripeEvent(tx: DbTransaction, event: Stripe.Event, subscrip
         }
         if (event.type === 'payment_intent.canceled') {
           const attemptId = uuid.safeParse(intent.metadata.payment_attempt_id)
+          if (intent.status !== 'canceled' || intent.amount_received !== 0 || intent.amount_capturable !== 0) {
+            throw new AppError('Stripe has not confirmed a cancellation.', 422, 'PAYMENT_MISMATCH')
+          }
           await tx.update(paymentAttempts).set({ status: 'canceled', externalId: intent.id, updatedAt: new Date() })
             .where(and(
               eq(paymentAttempts.orgId, account.orgId),
               eq(paymentAttempts.invoiceId, invoiceId.data),
               eq(paymentAttempts.providerAccountId, account.id),
+              eq(paymentAttempts.amountCents, intent.amount),
+              eq(paymentAttempts.currency, intent.currency.toUpperCase()),
+              isNull(paymentAttempts.checkoutSessionId),
+              attemptId.success ? eq(paymentAttempts.id, attemptId.data) : eq(paymentAttempts.method, 'card'),
               sql`${paymentAttempts.requestId} not like 'checkout/%'`,
               inArray(paymentAttempts.status, ['created', 'processing']),
               or(eq(paymentAttempts.externalId, intent.id), attemptId.success
-                ? and(eq(paymentAttempts.id, attemptId.data), isNull(paymentAttempts.externalId)) : undefined),
+                ? isNull(paymentAttempts.externalId) : undefined),
             ))
           return
         }

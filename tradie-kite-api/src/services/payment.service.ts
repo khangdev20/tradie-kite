@@ -1,9 +1,10 @@
 import type Stripe from 'stripe'
-import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { db, type DbTransaction } from '../config/db'
 import { stripe } from '../config/stripe'
 import { matchesCheckout, releaseCheckout } from './checkout-state'
 import { invoices } from '../db/schema/invoices'
+import { jobs } from '../db/schema/jobs'
 import { paymentEvents } from '../db/schema/financials'
 import { paymentAttempts, paymentLedger, paymentProviderAccounts } from '../db/schema/org-payments'
 import { AppError } from '../utils/errors'
@@ -23,6 +24,8 @@ type SettlementActor = { orgId: string; profileId?: string; requestId: string }
 type PaymentScope = { invoiceId: string; orgId: string }
 type Settlement = { invoice: Invoice; alreadyPaid: boolean }
 type StripeEvidence = { intent: Stripe.PaymentIntent; stripeAccount: string | null | undefined }
+type TapState = 'canceled' | 'paid' | 'pending' | 'resumable'
+type TapResult = { state: TapState; status: Invoice['status'] }
 
 export function requireManualMethod(value: unknown): ManualMethod {
   if (value !== 'CASH' && value !== 'BANK_TRANSFER') {
@@ -52,6 +55,27 @@ export async function requireStripeAccount(orgId: string, capability: 'card_paym
 function rejectStripePayment(reason: string, intentId: string, invoiceId?: string): never {
   console.warn('Stripe payment verification refused', { reason, intentId, invoiceId })
   throw new AppError('Stripe payment could not be verified for this invoice.', 422, 'PAYMENT_MISMATCH')
+}
+
+function verifyReservation(intent: Stripe.PaymentIntent, attempt: Attempt) {
+  if ((attempt.externalId && intent.id !== attempt.externalId) ||
+    intent.metadata.invoice_id !== attempt.invoiceId || intent.metadata.payment_attempt_id !== attempt.id ||
+    intent.amount !== attempt.amountCents || intent.currency.toUpperCase() !== attempt.currency.toUpperCase() ||
+    intent.transfer_data != null || intent.application_fee_amount ||
+    (attempt.method === 'card_present' && (intent.capture_method !== 'automatic' ||
+      !intent.payment_method_types?.includes('card_present') ||
+      (intent.status === 'canceled' && (intent.amount_received !== 0 || intent.amount_capturable !== 0))))) {
+    rejectStripePayment('intent reservation does not match', intent.id, attempt.invoiceId)
+  }
+}
+
+function canCollect(intent: Stripe.PaymentIntent) {
+  return intent.status === 'requires_payment_method' && intent.amount_received === 0 && intent.amount_capturable === 0
+}
+
+// Stripe may prune the idempotency key after 24 hours. Leave room for a slow request.
+function canRetryCreation(createdAt: Date) {
+  return Date.now() - createdAt.getTime() < 23 * 60 * 60_000
 }
 
 export class PaymentService {
@@ -85,7 +109,7 @@ export class PaymentService {
     }
 
     // After Stripe's idempotency window a create call could create a second intent.
-    if (!attempt.externalId && Date.now() - attempt.createdAt.getTime() >= 23 * 60 * 60_000) {
+    if (!attempt.externalId && !canRetryCreation(attempt.createdAt)) {
       throw new AppError('This payment needs reconciliation before it can be retried.', 409, 'PAYMENT_IN_PROGRESS')
     }
 
@@ -101,11 +125,7 @@ export class PaymentService {
         method: params.method,
       })
 
-    if (intent.metadata.invoice_id !== params.invoiceId || intent.metadata.payment_attempt_id !== attempt.id ||
-      intent.amount !== attempt.amountCents || intent.currency.toUpperCase() !== attempt.currency.toUpperCase() ||
-      intent.transfer_data != null) {
-      rejectStripePayment('intent reservation does not match', intent.id, params.invoiceId)
-    }
+    verifyReservation(intent, attempt)
 
     await db.transaction(async (tx) => {
       const invoice = await lockInvoice(tx, params)
@@ -126,13 +146,19 @@ export class PaymentService {
       } else if (intent.status === 'canceled') {
         await tx.update(paymentAttempts).set({ status: 'canceled', updatedAt: new Date() })
           .where(and(eq(paymentAttempts.id, attempt.id), inArray(paymentAttempts.status, openStatuses)))
+      } else if (!linked) {
+        // The reader or a webhook may have finished this attempt during the Stripe call.
+        const [active] = await tx.select({ id: paymentAttempts.id }).from(paymentAttempts)
+          .where(and(openAttempt(params), eq(paymentAttempts.id, attempt.id), eq(paymentAttempts.externalId, intent.id)))
+        if (!active) throw new AppError('Check payment status before trying again.', 409, 'PAYMENT_CONFIRMATION_REQUIRED')
       }
     })
 
     if (intent.status === 'canceled') {
       throw new AppError('The previous attempt was cancelled. Start payment again.', 409, 'PAYMENT_CANCELLED')
     }
-    if (intent.status === 'succeeded' || intent.status === 'processing') {
+    if (intent.status === 'succeeded' || intent.status === 'processing' ||
+      (attempt.method === 'card_present' && !canCollect(intent))) {
       if (intent.status === 'succeeded') {
         await this.verifyAndSettleStripePayment({
           ...params, evidence: { intent, stripeAccount }, source: 'reconciliation',
@@ -142,6 +168,64 @@ export class PaymentService {
     }
 
     return { clientSecret: intent.client_secret, paymentIntentId: intent.id }
+  }
+
+  static async cancelTapToPay(params: PaymentScope & SettlementActor & { paymentIntentId: string }) {
+    const [row] = await db.select({
+      attempt: paymentAttempts, account: paymentProviderAccounts.externalAccountId, status: invoices.status,
+    }).from(paymentAttempts)
+      .innerJoin(invoices, and(eq(invoices.orgId, paymentAttempts.orgId), eq(invoices.id, paymentAttempts.invoiceId)))
+      .innerJoin(paymentProviderAccounts, and(eq(paymentProviderAccounts.orgId, params.orgId),
+        eq(paymentProviderAccounts.id, paymentAttempts.providerAccountId), eq(paymentProviderAccounts.provider, 'stripe')))
+      .where(and(eq(paymentAttempts.orgId, params.orgId), eq(paymentAttempts.invoiceId, params.invoiceId),
+        eq(paymentAttempts.externalId, params.paymentIntentId), eq(paymentAttempts.method, 'card_present'),
+        eq(paymentAttempts.provider, 'stripe'), isNull(paymentAttempts.checkoutSessionId))).limit(1)
+    if (!row) rejectStripePayment('terminal attempt not found', params.paymentIntentId, params.invoiceId)
+    return this.resolveTapToPay(params, row.attempt, row.account, row.status, true)
+  }
+
+  private static async resolveTapToPay(
+    scope: PaymentScope & SettlementActor, attempt: Attempt, stripeAccount: string,
+    status: Invoice['status'], cancelRequested: boolean,
+  ): Promise<TapResult> {
+    const pending = { state: 'pending', status } as const
+    const paymentIntentId = attempt.externalId
+    if (!paymentIntentId || attempt.checkoutSessionId || attempt.method !== 'card_present') return pending
+    if (status === 'PAID') return { state: 'paid', status }
+    if (attempt.status !== 'canceled') {
+      if (!openStatuses.includes(attempt.status)) return pending
+      const retrieve = () => stripe.paymentIntents.retrieve(paymentIntentId, {}, { stripeAccount })
+      let intent = await retrieve()
+      verifyReservation(intent, attempt)
+      if (canCollect(intent)) {
+        if (!cancelRequested) return { state: 'resumable', status }
+        // Never hold an invoice lock over a network call. A concurrent confirmation can win.
+        try {
+          intent = await stripe.paymentIntents.cancel(intent.id, { cancellation_reason: 'abandoned' },
+            { stripeAccount, idempotencyKey: `tap-cancel:${attempt.id}` })
+        } catch {
+          intent = await retrieve()
+        }
+        verifyReservation(intent, attempt)
+      }
+      if (intent.status === 'succeeded') {
+        const result = await this.verifyAndSettleStripePayment({
+          ...scope, evidence: { intent, stripeAccount }, source: 'reconciliation',
+        })
+        return { state: 'paid', status: result.invoice.status }
+      }
+      if (intent.status !== 'canceled') return pending
+    }
+
+    return db.transaction(async (tx): Promise<TapResult> => {
+      const invoice = await lockInvoice(tx, scope)
+      if (invoice.status === 'PAID') return { state: 'paid', status: invoice.status }
+      await tx.update(paymentAttempts).set({ status: 'canceled', updatedAt: new Date() })
+        .where(and(openAttempt(scope), eq(paymentAttempts.id, attempt.id), eq(paymentAttempts.externalId, paymentIntentId)))
+      // A delayed duplicate must never unlock a newer attempt, including Checkout.
+      const [open] = await tx.select({ id: paymentAttempts.id }).from(paymentAttempts).where(openAttempt(scope))
+      return { state: open || invoice.status === 'VOID' ? 'pending' : 'canceled', status: invoice.status }
+    })
   }
 
   static async markInvoicePaid(params: PaymentScope & SettlementActor & {
@@ -160,6 +244,14 @@ export class PaymentService {
       const [pendingCard] = await tx.select({ id: paymentAttempts.id }).from(paymentAttempts)
         .where(openAttempt(params)).limit(1)
       if (pendingCard) throw new AppError('Resolve the card payment before recording a manual payment.', 409, 'PAYMENT_IN_PROGRESS')
+      // A draft can predate cancellation. Keep the job locked until this manual payment commits.
+      if (invoice.jobId) {
+        const [job] = await tx.select({ status: jobs.status }).from(jobs)
+          .where(and(eq(jobs.orgId, params.orgId), eq(jobs.id, invoice.jobId))).for('update')
+        if (!job || job.status === 'CANCELLED') {
+          throw new AppError('This job is no longer payable.', 409, 'INVOICE_NOT_PAYABLE')
+        }
+      }
       return this.settle(tx, invoice, {
         ...params, method,
         externalId: `invoice:${invoice.id}`,
@@ -340,10 +432,20 @@ export class PaymentService {
       .orderBy(paymentAttempts.updatedAt)
       .limit(50)
 
-    const results: Array<{ invoiceId: string; status: Invoice['status']; reconciled: boolean }> = []
+    const results: Array<{ invoiceId: string; status: Invoice['status']; reconciled: boolean; tapToPay?: TapState }> = []
     for (const { reservation: attempt, status, account } of pending) {
       try {
         const scope = { orgId, invoiceId: attempt.invoiceId, requestId, source: 'reconciliation' as const }
+        if (attempt.method === 'card_present') {
+          const tap = await this.resolveTapToPay(scope, attempt, account, status, false)
+          if (tap.state === 'pending' || tap.state === 'resumable') {
+            await db.update(paymentAttempts).set({ updatedAt: new Date() })
+              .where(and(openAttempt(scope), eq(paymentAttempts.id, attempt.id)))
+          }
+          results.push({ invoiceId: attempt.invoiceId, status: tap.status, tapToPay: tap.state,
+            reconciled: tap.state === 'paid' || tap.state === 'canceled' })
+          continue
+        }
         let result: Settlement
         if (attempt.checkoutSessionId) {
           const session = await stripe.checkout.sessions.retrieve(attempt.checkoutSessionId,
@@ -371,9 +473,27 @@ export class PaymentService {
     }
     const remainingIds = invoiceIds?.filter((id) => !results.some((result) => result.invoiceId === id))
     if (remainingIds?.length) {
-      const remaining = await db.select({ invoiceId: invoices.id, status: invoices.status }).from(invoices)
+      // A cancellation webhook may have closed the attempt before the user checked it.
+      // Include unlinked reservations in the open check, even after a lost create response.
+      const remaining = await db.selectDistinctOn([invoices.id], {
+        invoiceId: invoices.id, status: invoices.status, method: paymentAttempts.method, attemptStatus: paymentAttempts.status,
+        createdAt: paymentAttempts.createdAt, externalId: paymentAttempts.externalId,
+      })
+        .from(invoices).leftJoin(paymentAttempts, and(eq(paymentAttempts.orgId, orgId),
+          eq(paymentAttempts.invoiceId, invoices.id)))
         .where(and(eq(invoices.orgId, orgId), inArray(invoices.id, remainingIds)))
-      results.push(...remaining.map((invoice) => ({ ...invoice, reconciled: invoice.status === 'PAID' })))
+        .orderBy(invoices.id, desc(inArray(paymentAttempts.status, openStatuses)), desc(paymentAttempts.createdAt))
+      for (const { invoiceId, status, method, attemptStatus, createdAt, externalId } of remaining) {
+        let tapToPay: TapState | undefined
+        if (status !== 'VOID' && status !== 'PAID') {
+          if (method === 'card_present' && attemptStatus === 'canceled') tapToPay = 'canceled'
+          // The phone may have lost the first request before either Core or Stripe responded.
+          // Only an explicit retry can create or recover it. Checking never creates an intent.
+          if (!attemptStatus || (method === 'card_present' && openStatuses.includes(attemptStatus) &&
+            !externalId && createdAt && canRetryCreation(createdAt))) tapToPay = 'resumable'
+        }
+        results.push({ invoiceId, status, reconciled: status === 'PAID', tapToPay })
+      }
     }
     return results
   }

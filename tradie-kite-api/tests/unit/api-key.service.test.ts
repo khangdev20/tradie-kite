@@ -17,6 +17,7 @@ vi.mock('../../src/config/db', () => ({
 
 import { hashApiKey, mintApiKey, requireScope, resolveApiKey } from '../../src/services/api-key.service'
 import { db } from '../../src/config/db'
+import { env } from '../../src/config/env'
 import { AppError } from '../../src/utils/errors'
 
 describe('api-key.service', () => {
@@ -25,8 +26,17 @@ describe('api-key.service', () => {
     const sec = mintApiKey('secret')
     expect(pub.raw.startsWith('pk_live_')).toBe(true)
     expect(sec.raw.startsWith('sk_live_')).toBe(true)
+    expect(pub.hash).not.toBe(sec.hash)
+    // Keep the input and JWT_SECRET fixed so only the configured pepper can
+    // account for the change, including in the hash returned at mint time.
+    const original = env.API_KEY_PEPPER
+    try {
+      env.API_KEY_PEPPER = 'alternate-api-key-pepper-for-test-only'
+      expect(hashApiKey(pub.raw)).not.toBe(pub.hash)
+    } finally {
+      env.API_KEY_PEPPER = original
+    }
     expect(hashApiKey(pub.raw)).toBe(pub.hash)
-    expect(hashApiKey(pub.raw)).not.toBe(hashApiKey(sec.raw))
   })
 
   it('rejects missing scopes with 403 SCOPE_DENIED', () => {

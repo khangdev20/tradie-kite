@@ -61,6 +61,47 @@ describe.skipIf(!fixtureUrl)('phase 3 pricing, CAS, partner foundation', () => {
     }
   }
 
+  it('keeps Quick Job customers with a shared number separate and leaves their addresses alone', async () => {
+    const a = await actor()
+    const [original] = await sql`insert into customers (org_id, tradie_id, name, phone)
+      values (${a.orgId}, ${a.id}, 'First customer', '0400111222') returning id`
+    const job = { title: 'Repair', address: '2 Site St', customerName: 'Second customer', customerPhone: '0400 111 222' }
+    const created = await api.inject({ method: 'POST', url: '/jobs', headers: a.auth, payload: job })
+    expect(created.statusCode).toBe(201)
+    const second = created.json().data
+    expect(second.customerId).not.toBe(original.id)
+    expect(second.customerName).toBe(job.customerName)
+
+    const queue = ['Second customer', 'Third customer'].map(customerName => ({
+      action: 'CREATE_JOB', idempotencyKey: randomUUID(),
+      payload: { ...job, id: 'local-job-' + randomUUID(), customerName, customerPhone: '+61 400 111 222' },
+    }))
+    const result = await api.inject({ method: 'POST', url: '/sync', headers: a.auth,
+      payload: { orgId: a.orgId, profileId: a.profileId, queue } })
+    expect(result.json().data.results).toMatchObject([{ status: 'SUCCESS' }, { status: 'SUCCESS' }])
+    expect(await sql`select name, address, total_jobs from customers where org_id = ${a.orgId} order by name`).toEqual([
+      { name: 'First customer', address: null, total_jobs: 0 },
+      { name: 'Second customer', address: null, total_jobs: 2 },
+      { name: 'Third customer', address: null, total_jobs: 1 },
+    ])
+    expect(await sql`select id from jobs where org_id = ${a.orgId} and address = ${job.address}`).toHaveLength(3)
+  })
+
+  it('requires an explicit customer when the same name and number identify two profiles', async () => {
+    const a = await actor()
+    const [chosen] = await sql`insert into customers (org_id, tradie_id, name, phone, address)
+      values (${a.orgId}, ${a.id}, 'Sam Lee', '0400111222', 'Home'),
+             (${a.orgId}, ${a.id}, 'SAM LEE', '+61 400 111 222', 'Office') returning id, address`
+    const job = { title: 'Repair', address: '2 Site St', customerName: 'Sam Lee', customerPhone: '0400 111 222' }
+    const create = (payload: object) => api.inject({ method: 'POST', url: '/jobs', headers: a.auth, payload })
+    expect((await create(job)).statusCode).toBe(409)
+    expect(await sql`select id from jobs where org_id = ${a.orgId}`).toHaveLength(0)
+    const response = await create({ ...job, customerId: chosen.id })
+    expect(response.statusCode).toBe(201)
+    expect(response.json().data.customerId).toBe(chosen.id)
+    expect(await sql`select id, address from customers where id = ${chosen.id}`).toEqual([chosen])
+  })
+
   it('replays lost offline creates, links the original customer and resolves dependent IDs', async () => {
     const account = await actor()
     await sql`update organisations set abn = '51824753556' where id = ${account.orgId}`

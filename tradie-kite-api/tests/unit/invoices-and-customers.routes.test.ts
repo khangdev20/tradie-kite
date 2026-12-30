@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
+import type { SQL } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
+import { expectEqualities } from '../helpers/query-filters'
 
 const INVOICE_ID = '11111111-1111-4111-8111-111111111111'
 const CUSTOMER_ID = '22222222-2222-4222-8222-222222222222'
@@ -136,13 +139,17 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
 
       let selectIdx = 0
       let foundInvoice = true
+      const invoiceWhere = vi.fn()
       const dbMock = {
         select: vi.fn(() => {
           const call = selectIdx++
           const chain: any = {
             from: vi.fn(() => chain),
             leftJoin: vi.fn(() => chain),
-            where: vi.fn(() => chain),
+            where: (condition: SQL) => {
+              if (call === 0) invoiceWhere(condition)
+              return chain
+            },
             orderBy: vi.fn(() => Promise.resolve(lineItems)),
             limit: vi.fn(() => Promise.resolve(foundInvoice && call === 0 ? [invoiceRow] : [])),
           }
@@ -160,6 +167,7 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
       // Valid owned invoice
       const okRes = await app.inject({ method: 'GET', url: `/api/v1/invoices/${INVOICE_ID}` })
       expect(okRes.statusCode).toBe(200)
+      expectEqualities(invoiceWhere.mock.calls[0][0], 'invoices', { id: INVOICE_ID, org_id: 'org-1' })
       const okBody = okRes.json()
       expect(okBody.data.items).toHaveLength(1)
       expect(okBody.data.items[0].description).toBe('Labour 2hrs')
@@ -180,11 +188,13 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
       expect(invalidRes.statusCode).toBe(404)
       expect(invalidRes.json().code).toBe('INVOICE_NOT_FOUND')
 
-      // Missing / cross-org invoice returns 404
+      // The no-row response is meaningful only if the query scoped the invoice to this tenant.
+      invoiceWhere.mockClear()
       foundInvoice = false
       selectIdx = 0
       const missingRes = await app.inject({ method: 'GET', url: `/api/v1/invoices/${INVOICE_ID}` })
       expect(missingRes.statusCode).toBe(404)
+      expectEqualities(invoiceWhere.mock.calls[0][0], 'invoices', { id: INVOICE_ID, org_id: 'org-1' })
       expect(missingRes.json().code).toBe('INVOICE_NOT_FOUND')
 
       await app.close()
@@ -341,7 +351,8 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
         suburb: 'Bardon',
         totalJobs: 2,
         totalSpentCents: 44000,
-        outstandingCents: 33500,
+        // A partial payment makes the balance different from the history's gross total.
+        outstandingCents: 30500,
       }
       const customerJobs = [
         { id: JOB_ID, title: 'Hot water service', status: 'COMPLETED', createdAt: new Date('2026-12-20T00:00:00.000Z') },
@@ -356,7 +367,7 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
 
       let selectIdx = 0
       const dbMock = {
-        select: vi.fn(() => {
+        select: vi.fn((_fields: { outstandingCents: SQL }) => {
           const call = selectIdx++
           const chain: any = {
             from: vi.fn(() => chain),
@@ -393,8 +404,15 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
       expect(body.success).toBe(true)
       expect(body.data.jobs).toHaveLength(1)
       expect(body.data.invoices).toHaveLength(5)
-      // SENT (22000) + OVERDUE (11500) = 33500; PAID, DRAFT, VOID excluded
-      expect(body.data.outstandingCents).toBe(33500)
+      // Inspect the actual aggregate selected by the route, independently of
+      // the stubbed DB result. The limited history is not the source of the total.
+      const [projection] = dbMock.select.mock.calls[0]
+      const aggregate = new PgDialect().sqlToQuery(projection.outstandingCents).sql.replace(/\s+/g, ' ')
+      expect(aggregate).toContain('sum(i.total_cents - i.paid_cents)')
+      expect(aggregate).toContain('i.org_id = "customers"."org_id"')
+      expect(aggregate).toContain('i.customer_id = "customers"."id"')
+      expect(aggregate).toContain("i.status in ('SENT', 'OVERDUE')")
+      expect(body.data.outstandingCents).toBe(30500)
 
       await app.close()
     })

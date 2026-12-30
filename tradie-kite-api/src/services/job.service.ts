@@ -4,7 +4,7 @@ import { idempotencyKeys } from '../db/schema/audit'
 import { EntitlementService } from './entitlement.service'
 import { jobs } from '../db/schema/jobs'
 import { customers } from '../db/schema/customers'
-import { eq, and, sql } from 'drizzle-orm'
+import { eq, and, inArray, sql } from 'drizzle-orm'
 import { AppError } from '../utils/errors'
 import { MapboxService } from './mapbox.service'
 import { PartnerWebhookService } from './partner-webhook.service'
@@ -60,7 +60,7 @@ export class JobService {
 
   static formatJobResponse(
     job: typeof jobs.$inferSelect,
-    customer?: typeof customers.$inferSelect | null
+    customer?: Pick<typeof customers.$inferSelect, 'name' | 'phone'> | null
   ) {
     return {
       ...job,
@@ -74,26 +74,25 @@ export class JobService {
     tradieId: string,
     name: string,
     phone: string,
-    address?: string,
     exec: DbTransaction | typeof db = db,
   ) {
-    const normalizedPhone = phone.replace(/\s/g, '')
-
-    const [existing] = await exec
+    // A household can share a phone. Only reuse an unambiguous name and number pair.
+    const digits = phone.replace(/\D/g, '').replace(/^61(?=\d{9}$)/, '0')
+    const numbers = /^0\d{9}$/.test(digits) ? [digits, '61' + digits.slice(1)] : [digits]
+    const matches = await exec
       .select()
       .from(customers)
-      .where(and(eq(customers.orgId, orgId), eq(customers.phone, normalizedPhone)))
-      .limit(1)
+      .where(and(
+        eq(customers.orgId, orgId),
+        sql`lower(trim(${customers.name})) = lower(${name})`,
+        inArray(sql`regexp_replace(${customers.phone}, '[^0-9]', '', 'g')`, numbers),
+      ))
+      .limit(2)
 
-    if (existing) {
-      if (address && !existing.address) {
-        await exec
-          .update(customers)
-          .set({ address, updatedAt: new Date() })
-          .where(and(eq(customers.id, existing.id), eq(customers.orgId, orgId)))
-      }
-      return existing
+    if (matches.length > 1) {
+      throw new AppError('More than one customer matches. Start this job from Customers.', 409, 'VALIDATION_ERROR')
     }
+    if (matches.length === 1) return matches[0]
 
     const [created] = await exec
       .insert(customers)
@@ -101,8 +100,7 @@ export class JobService {
         tradieId,
         orgId,
         name,
-        phone: normalizedPhone,
-        address: address ?? null,
+        phone: phone.replace(/\s/g, ''),
         source: 'MANUAL',
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -162,7 +160,7 @@ export class JobService {
       await EntitlementService.consumeJobSlot(tradieId, tx)
       if (!customerId && input.customerName && input.customerPhone) {
         customerRecord = await this.findOrCreateCustomer(
-          orgId, tradieId, input.customerName, input.customerPhone, input.address, tx,
+          orgId, tradieId, input.customerName, input.customerPhone, tx,
         )
         customerId = customerRecord.id
       }

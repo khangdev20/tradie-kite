@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { queryChain } from '../helpers/query-chain'
+import { expectEqualities } from '../helpers/query-filters'
 
 const mocks = vi.hoisted(() => ({
   select: vi.fn(), insert: vi.fn(), update: vi.fn(), transaction: vi.fn(),
@@ -41,9 +42,14 @@ describe('manual settlement', () => {
   })
 
   it('returns 404 for an invoice outside the active organisation', async () => {
-    mocks.select.mockReturnValueOnce(queryChain([]))
-    await expect(PaymentService.markInvoicePaid({ ...input, method: 'CASH' })).rejects.toMatchObject({ statusCode: 404 })
+    const lookup = queryChain([])
+    mocks.select.mockReturnValueOnce(lookup)
+    await expect(PaymentService.markInvoicePaid({ ...input, method: 'CASH' })).rejects.toMatchObject({
+      statusCode: 404, code: 'INVOICE_NOT_FOUND',
+    })
+    expectEqualities(lookup.where.mock.calls[0][0], 'invoices', { id: 'inv-1', org_id: 'org-1' })
     expect(mocks.insert).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
   })
 
   it('refuses cash while a card attempt is open', async () => {

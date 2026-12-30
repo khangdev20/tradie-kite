@@ -38,9 +38,12 @@ export function requireInvoiceKey(value: unknown) {
 }
 
 async function findInvoiceCustomer(tx: DbTransaction, orgId: string, jobId: string, customerId?: string) {
-  const [job] = await tx.select({ customerId: jobs.customerId }).from(jobs)
+  const [job] = await tx.select({ customerId: jobs.customerId, status: jobs.status }).from(jobs)
     .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId))).limit(1).for('share')
   if (!job) throw new AppError('Job not found.', 404, 'JOB_NOT_FOUND')
+  if (job.status === 'CANCELLED') {
+    throw new AppError('You can’t invoice a cancelled job.', 409, 'JOB_NOT_COMPLETED')
+  }
 
   const linkedCustomerId = customerId ?? job.customerId
   if (linkedCustomerId) {

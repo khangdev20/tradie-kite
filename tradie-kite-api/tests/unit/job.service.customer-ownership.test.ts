@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { expectEqualities } from '../helpers/query-filters'
 
+const lookup = vi.hoisted(() => ({ where: vi.fn(), limit: vi.fn() }))
 vi.mock('../../src/config/db', () => {
-  const chain: any = { from: () => chain, where: () => chain, limit: vi.fn() }
+  const chain = { from: () => chain, ...lookup }
+  lookup.where.mockReturnValue(chain)
   return {
     db: {
       select: () => chain,
@@ -27,7 +30,7 @@ describe('JobService.createJob customer ownership', () => {
   })
 
   it('rejects a foreign/nonexistent customerId before geocoding or insert', async () => {
-    ;(db.select().limit as any).mockResolvedValue([])
+    lookup.limit.mockResolvedValue([])
 
     await expect(
       JobService.createJob('tradie-1', {
@@ -37,6 +40,9 @@ describe('JobService.createJob customer ownership', () => {
       }, 'org-1'),
     ).rejects.toThrow(/Customer not found/)
 
+    expectEqualities(lookup.where.mock.calls[0][0], 'customers', {
+      id: 'customer-foreign', org_id: 'org-1',
+    })
     expect(MapboxService.geocodeAddress).not.toHaveBeenCalled()
     expect(db.insert).not.toHaveBeenCalled()
     expect(db.update).not.toHaveBeenCalled()

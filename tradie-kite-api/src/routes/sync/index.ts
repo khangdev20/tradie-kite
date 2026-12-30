@@ -70,17 +70,29 @@ export async function syncRoutes(fastify: FastifyInstance) {
     }[] = []
     const newJobs = new Map<string, string>()
     const newInvoices = new Map<string, string>()
+    const pendingCompletions = new Set<string>()
+    const blockedInvoices = new Set<string>()
 
     for (const item of queue) {
+      const jobId = newJobs.get(item.payload.jobId) ?? item.payload.jobId
+      const invoiceId = newInvoices.get(item.payload.invoiceId) ?? item.payload.invoiceId
+      const completing = item.action === 'UPDATE_STATUS' && item.payload.status === 'COMPLETED'
+      if (completing) pendingCompletions.add(jobId)
       try {
         if (item.action !== 'CREATE_INVOICE' && item.action !== 'CREATE_JOB' &&
             item.idempotencyKey && (await isDuplicateSync(queueScope, item.idempotencyKey))) {
+          if (completing) pendingCompletions.delete(jobId)
           results.push({ action: item.action, status: 'SKIPPED', error: 'Already processed' })
           continue
         }
 
-        const jobId = newJobs.get(item.payload.jobId) ?? item.payload.jobId
-        const invoiceId = newInvoices.get(item.payload.invoiceId) ?? item.payload.invoiceId
+        // A failed prerequisite holds only its own invoice. Never acknowledge the dependent write.
+        if ((item.action === 'CREATE_INVOICE' && pendingCompletions.has(jobId)) ||
+            (['SAVE_SIGNATURE', 'PAY_INVOICE', 'RECORD_CASH_PAYMENT'].includes(item.action) && blockedInvoices.has(invoiceId))) {
+          if (item.action === 'CREATE_INVOICE') blockedInvoices.add(invoiceId)
+          results.push({ action: item.action, status: 'SKIPPED', error: 'Waiting for earlier change' })
+          continue
+        }
         if (item.action === 'UPDATE_STATUS' || item.action === 'UPDATE_NOTES' || item.action === 'CREATE_INVOICE') {
           if (!z.string().uuid().safeParse(jobId).success) {
             throw new AppError('Waiting for job sync.', 409, 'JOB_NOT_FOUND')
@@ -140,6 +152,7 @@ export async function syncRoutes(fastify: FastifyInstance) {
           }
 
           await markSyncProcessed(queueScope, item.idempotencyKey)
+          if (completing) pendingCompletions.delete(jobId)
           results.push({ action: 'UPDATE_STATUS', status: 'SUCCESS' })
           syncedCount++
         } else if (item.action === 'CREATE_INVOICE') {
@@ -190,6 +203,7 @@ export async function syncRoutes(fastify: FastifyInstance) {
           results.push({ action: item.action, status: 'FAILED', error: 'Action not supported' })
         }
       } catch (err) {
+        if (item.action === 'CREATE_INVOICE' || item.action === 'SAVE_SIGNATURE') blockedInvoices.add(invoiceId)
         const code = err instanceof AppError ? err.code : 'SYNC_FAILED'
         request.log.warn({ action: item.action, code }, 'Sync item failed')
         results.push({ action: item.action, status: 'FAILED', error: code })
