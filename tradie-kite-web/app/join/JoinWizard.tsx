@@ -19,6 +19,7 @@ import {
 } from "@/components/ds";
 import { LEGAL_DOCS, LEGAL_VERSIONS } from "@/legal/constants";
 import { australianMobile, CoreError, coreFetch, nationalMobile } from "@/lib/core-client";
+import { LegalLinks } from "./LegalLinks";
 
 type TradeType = "PLUMBER" | "ELECTRICIAN" | "CARPENTER" | "HVAC" | "PAINTER" | "TILER" | "ROOFER" | "OTHER";
 type DocType = "TRADE_LICENCE" | "PUBLIC_LIABILITY_INSURANCE" | "WHITE_CARD";
@@ -491,7 +492,8 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin, solo }: {
         if (failure.code === "ABN_INVALID") return showFieldErrors({ abn: abnError({ abn: abnDigits, kind: "invalid" }) });
         if (failure.code === "ABN_INACTIVE") return showFieldErrors({ abn: abnError({ abn: abnDigits, kind: "inactive" }) });
         if (failure.code?.endsWith("_VERSION_MISMATCH")) {
-          throw new CoreError("Our terms have changed. Reload the page and try again.", failure.status);
+          setConsent(false);
+          throw new CoreError("Our terms have changed. Reload the page to review the latest documents before agreeing.", failure.status);
         }
         if (failure.status === 400) throw new CoreError("Some details weren’t accepted. Check them and try again.", 400);
         throw failure;
@@ -802,8 +804,10 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin, solo }: {
           error={fieldErrors.liability}
         />
         <div>
+          <LegalLinks />
           <Checkbox
             name="consent"
+            className="[&_label]:min-h-[44px]"
             checked={consent}
             onChange={(e) => setConsent(e.target.checked)}
             aria-invalid={fieldErrors.consent ? true : undefined}
