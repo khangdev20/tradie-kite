@@ -18,11 +18,11 @@ export function Sidebar({ brand, children, density, container }: SidebarProps) {
   const [open, setOpen] = useState(false)
   const compact = density === 'os'
   const surface = cn('bg-sidebar', compact
-    ? 'border-tm-os-sidebar-line px-2.5 py-3'
+    ? 'border-tm-os-sidebar-line px-2.5 py-2 md:py-3'
     : 'border-tm-hairline-strong px-4 pt-4 pb-2')
   const toggle = cn(
     'min-h-11 min-w-11 px-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-cta',
-    compact ? 'rounded-md text-[13px]' : 'rounded-tm-control text-tm-small',
+    compact ? 'rounded-md border border-tm-os-control-line bg-tm-surface text-[14px]' : 'rounded-tm-control text-tm-small',
   )
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export function Sidebar({ brand, children, density, container }: SidebarProps) {
           }}
         >
           <SheetTitle className="sr-only">Business navigation</SheetTitle>
-          <SidebarHeader>
+          <SidebarHeader className="mb-2 flex shrink-0 items-center justify-between gap-2">
             {brand}
             <SheetClose className={toggle}>Close</SheetClose>
           </SidebarHeader>
@@ -104,8 +104,8 @@ export function SidebarMenuButton({
       aria-current={isActive ? 'page' : undefined}
       className={cn(
         'flex min-h-11 w-full items-center transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tm-cta',
-        compact ? 'tm-os-nv gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground' : 'gap-3 rounded-[10px] px-3 text-tm-small',
-        compact && (isActive ? 'bg-sidebar-accent font-medium' : 'hover:bg-tm-os-nav-hover'),
+        compact ? 'tm-os-nv gap-2.5 rounded-lg px-2.5 text-[14px] text-sidebar-foreground' : 'gap-3 rounded-[10px] px-3 text-tm-small',
+        compact && (isActive ? 'bg-sidebar-accent font-semibold shadow-[inset_3px_0_0_var(--tm-cta)]' : 'hover:bg-tm-os-nav-hover'),
         !compact && (isActive ? 'bg-card font-medium text-sidebar-foreground shadow-[inset_3px_0_0_0_var(--tm-cta)]' : 'text-tm-muted hover:bg-sidebar-accent'),
         className,
       )}

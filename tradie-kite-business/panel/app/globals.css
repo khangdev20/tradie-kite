@@ -121,53 +121,63 @@ body {
   outline-offset: 2px;
 }
 
-/* Keep the existing compact type scale while making controls usable with gloves. */
+/* Keep the shared OS palette while meeting the Panel touch target minimum. */
 .tm-os :is(.tm-btn[data-variant], .tm-icon-btn, input.tm-input, .tm-seg-btn, .tm-chip, .tm-tabs a, .tm-textlink),
-.panel-work .tm-os :is(button, .tm-input) {
+.panel-work .tm-os :is(button:not([role="checkbox"]), .tm-input) {
   min-height: var(--touch-min);
   min-width: var(--touch-min);
 }
 .panel-work .tm-os .tm-toolbar .tm-btn[data-variant="primary"] { min-height: 48px; }
-.panel-work .tm-os .tm-toolbar .tm-page-actions { max-width: 100%; }
-.panel-work .tm-os .tm-toolbar h1 { flex-basis: min-content; }
+/* Administrative pages share one header and reading column. Keep Puck and
+   the standalone website preview outside this scope. */
+.panel-work .tm-os-main { scroll-padding-top: 6rem; }
+.panel-work[data-editor] .tm-os-main { background: var(--tm-canvas); }
+.panel-work .tm-toolbar {
+  min-height: 72px;
+  gap: 8px 16px;
+  padding: 10px 28px;
+}
+.panel-work .tm-page-title {
+  flex-basis: max-content;
+  font-size: 22px;
+  line-height: 1.3;
+  letter-spacing: -.025em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* The route announcement target receives programmatic focus on navigation. */
+.panel-work .tm-page-title[tabindex="-1"]:focus { outline: none; }
+.panel-work .tm-page-actions { max-width: 100%; }
+.panel-work .tm-page > .tm-page-body {
+  max-width: 1480px;
+  margin-inline: auto;
+  padding: 24px 28px 48px;
+}
+.panel-work .tm-page-lead { font-size: 14px; line-height: 1.5; }
+.panel-work .tm-os .tm-page-body h2 { font-size: 16px; line-height: 1.4; }
 .panel-work .tm-os .tm-gh:has(:is(button, a)) {
   height: auto;
   min-height: 56px;
   flex-wrap: wrap;
   padding-block: 5px;
 }
-.panel-work .tm-os .tm-statband {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
-  gap: 1px;
-  background: var(--tm-os-row-line);
-}
-.panel-work .tm-os .tm-stat {
-  background: var(--tm-surface);
-  border: 0;
-  overflow-wrap: anywhere;
-}
-.panel-work .tm-os .tm-grp[tabindex]:focus-visible { outline: 2px solid var(--tm-cta); outline-offset: 2px; }
-.panel-work .tm-os :is(button, input, textarea, select, a):focus-visible {
+.panel-work .tm-os :is(.tm-grp[tabindex], button, input, textarea, select, a):focus-visible {
   outline: 2px solid var(--tm-cta);
   outline-offset: 2px;
 }
-@media (max-width: 767px) {
-  .panel-work .tm-os .tm-page-body { padding: 16px; }
-  .panel-work .tm-os .tm-statband { display: block; }
-  .panel-work .tm-os .tm-stat {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 0 12px;
-    padding-block: 9px;
-  }
-  .panel-work .tm-os .tm-stat + .tm-stat { border-top: 1px solid var(--tm-os-row-line); }
-  .panel-work .tm-os .tm-stat dd { margin: 0; text-align: right; }
-  .panel-work .tm-os .tm-stat dd:first-of-type { font-size: 18px; }
-  .panel-work .tm-os .tm-stat dd + dd { grid-column: 1 / -1; }
-  .panel-work .tm-os .tm-toolbar { padding-inline: 16px; }
-  .panel-work .tm-os .tm-toolbar .tm-page-actions { flex-wrap: wrap; }
+.panel-work .tm-os :is(.tm-os-nv, .tm-grp li > a):focus-visible {
+  outline-offset: -3px;
+}
+@media (max-width: 1023px) {
+  .panel-work .tm-toolbar { min-height: 64px; padding: 8px 16px; gap: 6px 12px; }
+  .panel-work .tm-page > .tm-page-body { padding: 16px 16px 32px; }
+  .panel-work .tm-page-title { font-size: 20px; }
+  .panel-work .tm-page-actions { flex-wrap: wrap; }
+}
+/* A wrapped toolbar must not cover the form on short or zoomed viewports. */
+@media (max-width: 639px), (max-height: 580px) {
+  .panel-work .tm-toolbar { position: static; }
+  .panel-work .tm-os-main { scroll-padding-top: 8px; }
 }
 
 /* Sites table */

@@ -9,10 +9,10 @@ import { Sidebar, SidebarContent, SidebarMenu, SidebarMenuButton, SidebarMenuIte
 function SidebarBrand({ compact }: { compact: boolean }) {
   const size = compact ? 24 : 32
   return (
-    <div className={compact ? 'flex items-center gap-2 px-2 pt-1 pb-2.5' : 'flex items-center gap-2.5 px-3'}>
+    <div className={compact ? 'flex items-center gap-2 px-2 md:pt-1 md:pb-3.5' : 'flex items-center gap-2.5 px-3'}>
       <Image src="/brand/tradiekite-mark-on-light.svg" alt="" width={size} height={size} unoptimized />
       {compact ? (
-        <span className="text-[14px] font-semibold text-tm-ink">TradieKite</span>
+        <span className="text-[16px] font-semibold tracking-tight text-tm-ink">TradieKite</span>
       ) : (
         <span className="leading-tight">
           <span className="block text-[16px] font-semibold tracking-[-0.2px] text-tm-ink">TradieKite</span>
@@ -34,7 +34,7 @@ type PanelSidebarProps = {
 
 export function PanelSidebar({ groups, pathname, backHref, density, accountMenu, container }: PanelSidebarProps) {
   const compact = density === 'os'
-  const size = compact ? 16 : 20
+  const size = compact ? 18 : 20
   const idleIcon = compact ? 'text-tm-os-nav-icon' : undefined
   return (
     <Sidebar key={pathname} brand={<SidebarBrand compact={compact} />} density={density} container={container}>
@@ -46,12 +46,12 @@ export function PanelSidebar({ groups, pathname, backHref, density, accountMenu,
         {groups.map(group => (
           <div key={group.label} data-slot="sidebar-group">
             <p data-slot="sidebar-group-label" className={compact
-              ? 'px-2 pt-3.5 pb-1 text-[11px] font-semibold text-tm-os-group-label'
+              ? 'px-2.5 pt-4 pb-1 text-[12px] font-semibold text-tm-os-group-label'
               : 'px-3 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-[0.8px] text-tm-muted uppercase'}
             >
               {group.label}
             </p>
-            <SidebarMenu>
+            <SidebarMenu className={compact ? 'grid grid-cols-2 gap-x-1 md:block' : undefined}>
               {group.items.map(item => {
                 const active = item.href === pathname
                 return (

@@ -2,7 +2,7 @@ import type { LicenceStatus } from '@tradiemate/contracts/panel'
 import type {
   Overview, QuoteListItem, QuotesSummary, ReportsSummary, ReviewListItem, ScheduleResponse,
 } from '../api/facade'
-import { formatAUD, formatDay, relativeTime } from '../format'
+import { businessDay, formatAUD, formatDay, relativeTime } from '../format'
 
 // —— Comparison notes (ADR-0042 B4) ——
 /**
@@ -28,7 +28,7 @@ export type OverviewTile = { label: string; value: string; sub?: string; subTone
 export function overviewTiles(o: Overview): OverviewTile[] {
   if (!o.money) return []
   const m = o.money
-  const paidNote = changeNote(m.paidThisMonthCents, m.paidPreviousMonthToDateCents, 'last month')
+  const paidNote = changeNote(m.paidThisMonthCents, m.paidPreviousMonthToDateCents, 'the same period last month')
   const tiles: OverviewTile[] = [
     {
       label: 'Paid this month',
@@ -36,8 +36,12 @@ export function overviewTiles(o: Overview): OverviewTile[] {
       sub: paidNote ?? undefined,
       subTone: paidNote ? changeTone(m.paidThisMonthCents, m.paidPreviousMonthToDateCents) : undefined,
     },
-    { label: 'Owed to you', value: formatAUD(m.owedCents), sub: `${formatAUD(m.overdueCents)} overdue`, subTone: 'warning' },
-    { label: 'Keep for BAS', value: formatAUD(m.keepForBasCents) },
+    {
+      label: 'Owed to you', value: formatAUD(m.owedCents),
+      sub: m.overdueCents > 0 ? `${formatAUD(m.overdueCents)} overdue` : 'Nothing overdue',
+      subTone: m.overdueCents > 0 ? 'warning' : undefined,
+    },
+    { label: 'Keep for BAS', value: formatAUD(m.keepForBasCents), sub: 'This month’s GST estimate' },
   ]
   // Forecast: money in only (ADR-0042 B2, decision 5). Nothing about money going out.
   if (m.expectedNext30Cents != null) {
@@ -45,32 +49,38 @@ export function overviewTiles(o: Overview): OverviewTile[] {
     tiles.push({
       label: 'Expected next 30 days',
       value: formatAUD(m.expectedNext30Cents),
-      sub: count != null ? `${count} invoice${count === 1 ? '' : 's'} due` : 'Money coming in',
+      sub: m.overdueCents > 0
+        ? 'Includes overdue invoices'
+        : count != null ? `${count} invoice${count === 1 ? '' : 's'} due` : 'Expected payments',
     })
   }
   return tiles
 }
-export type OverviewJob = { id: string; time: string; work: string; suburb: string; person: string; status: string; tone: 'positive' | 'warning' | 'neutral' }
+export type OverviewJob = { id: string; href: string; time: string; work: string; suburb: string; person: string; status: string; tone: 'positive' | 'warning' | 'neutral' }
 export function overviewToday(o: Overview, timeZone: string): OverviewJob[] {
   return o.today.map((j) => ({
     id: j.jobId,
+    href: j.scheduledAt
+      ? `/dashboard/schedule?day=${businessDay(0, new Date(j.scheduledAt), timeZone)}#job-${j.jobId}`
+      : '/dashboard/schedule',
     time: j.scheduledAt ? new Date(j.scheduledAt).toLocaleTimeString('en-AU', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }) : '—',
     work: j.title,
     suburb: j.suburb ?? '',
-    person: j.profileName ?? 'Unassigned',
+    person: j.profileName ?? (j.profileId ? 'Assigned' : 'Unassigned'),
     status: j.status.charAt(0).toUpperCase() + j.status.slice(1).toLowerCase().replaceAll('_', ' '),
-    tone: /COMPLETED|DONE/i.test(j.status) ? 'neutral' : /IN_PROGRESS|COMMUTING/i.test(j.status) ? 'positive' : 'warning',
+    tone: /IN_PROGRESS|COMMUTING/i.test(j.status) ? 'positive'
+      : !j.profileId && !/COMPLETED|DONE|INVOICED/i.test(j.status) ? 'warning' : 'neutral',
   }))
 }
-export type OverviewTask = { id: string; title: string; detail: string | null; href: string; action: string; icon: 'message' | 'calendar' | 'card' | 'alert' | 'star'; chip: 'green' | 'neutral' | 'red' | 'amber' }
+export type OverviewTask = { id: string; title: string; detail: string | null; href: string; action: string; icon: 'message' | 'card' | 'star'; chip: 'neutral' | 'red' | 'amber' }
 /** One entry per kind Core sends (ADR-0042 D3). */
 const TASK_META: Record<Overview['needsAttention'][number]['kind'], Omit<OverviewTask, 'id' | 'title' | 'detail'>> = {
-  invoice_overdue: { href: '/dashboard/payments', action: 'Remind', icon: 'card', chip: 'red' },
-  review_reply: { href: '/dashboard/reviews', action: 'Reply', icon: 'star', chip: 'neutral' },
-  quote_stale: { href: '/dashboard/quotes', action: 'Nudge', icon: 'message', chip: 'amber' },
+  invoice_overdue: { href: '/dashboard/payments', action: 'View invoice', icon: 'card', chip: 'red' },
+  review_reply: { href: '/dashboard/reviews', action: 'View reviews', icon: 'star', chip: 'neutral' },
+  quote_stale: { href: '/dashboard/quotes', action: 'View quotes', icon: 'message', chip: 'amber' },
 }
 export function overviewTasks(o: Overview): OverviewTask[] {
-  return o.needsAttention.map(t => {
+  return o.needsAttention.filter(t => t.kind !== 'invoice_overdue' || o.money != null).map(t => {
     const meta = TASK_META[t.kind]
     const href = t.kind === 'invoice_overdue' ? `${meta.href}?invoice=${encodeURIComponent(t.id)}` : meta.href
     return { ...meta, href, id: `${t.kind}:${t.id}`, title: t.label, detail: t.detail ?? null }
@@ -101,14 +111,14 @@ export function overviewWebsite(native: {
   viewsThisMonth?: number
   requestsThisMonth?: number
   lastPublishedAt?: string | null
-}): WebsiteStat[] | null {
+}, timeZone?: string): WebsiteStat[] | null {
   if (native.viewsThisMonth == null && native.requestsThisMonth == null && native.lastPublishedAt === undefined) {
     return null
   }
   const stats: WebsiteStat[] = []
   if (native.viewsThisMonth != null) stats.push({ label: 'Visits this month', value: native.viewsThisMonth.toLocaleString('en-AU') })
   if (native.requestsThisMonth != null) stats.push({ label: 'Requests this month', value: native.requestsThisMonth.toLocaleString('en-AU') })
-  stats.push({ label: 'Last published', value: native.lastPublishedAt ? formatDay(native.lastPublishedAt) : 'Not published yet' })
+  if (native.lastPublishedAt) stats.push({ label: 'Last published', value: formatDay(native.lastPublishedAt, timeZone) })
   return stats
 }
 

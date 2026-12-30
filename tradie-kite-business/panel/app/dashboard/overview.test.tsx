@@ -47,10 +47,10 @@ describe('Overview', () => {
     renderPage()
     await waitFor(() => expect(screen.getByText('Paid this month')).toBeTruthy())
     // Period comparison worded, not an arrow (ADR-0042 B4, §3.1). 1248000 vs 1095000 = +14%.
-    expect(screen.getByText('Up 14% on last month')).toBeTruthy()
+    expect(screen.getByText('Up 14% on the same period last month')).toBeTruthy()
     // Forecast, money in only (ADR-0042 B2, decision 5).
     expect(screen.getByText('Expected next 30 days')).toBeTruthy()
-    expect(screen.getByText('6 invoices due')).toBeTruthy()
+    expect(screen.getByText('Includes overdue invoices')).toBeTruthy()
     // Task detail second line (ADR-0042 B1).
     expect(screen.getByText('Hamilton Cafe · $640 owing')).toBeTruthy()
     // Payment meta: invoice number + method (ADR-0042 B1).
@@ -63,9 +63,44 @@ describe('Overview', () => {
   it('empty: no jobs, no tasks, no payments', async () => {
     mockFetch(() => ({ body: { core: { money, today: [], needsAttention: [], recentPayments: [] }, native } }))
     renderPage()
-    await waitFor(() => expect(screen.getByText('No jobs today.')).toBeTruthy())
-    expect(screen.getByText('Nothing needs you right now.')).toBeTruthy()
-    expect(screen.getByText('No recent payments.')).toBeTruthy()
+    await waitFor(() => expect(screen.getByText('No jobs scheduled today.')).toBeTruthy())
+    expect(screen.getByText('No follow-ups pending.')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Recent payments' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Needs attention' })).toBeNull()
+  })
+
+  it('puts work first and opens a job on its local calendar day', async () => {
+    const job = { ...core.today[0], scheduledAt: '2026-12-03T22:30:00Z', profileName: null, profileId: null, status: 'SCHEDULED' }
+    mockFetch(() => ({ body: { ...overview, core: { ...core, today: [job] } } }))
+    renderPage()
+    const link = await screen.findByRole('link', { name: /Hot water.*Paddington.*Unassigned/ })
+    expect(link.getAttribute('href')).toBe(`/dashboard/schedule?day=2026-12-04#job-${job.jobId}`)
+    const headings = screen.getAllByRole('heading', { level: 2 }).map(el => el.textContent)
+    expect(headings).toEqual(['Today', 'Needs attention', 'Money (AUD)', 'Your website'])
+    const destination = screen.getByRole('region', { name: 'Needs attention' })
+    expect(screen.getByRole('link', { name: 'Needs attention' }).getAttribute('href')).toBe('#' + destination.id)
+    expect(destination.tabIndex).toBe(-1)
+  })
+
+  it('does not warn about zero overdue or infer publication status without history', async () => {
+    mockFetch(() => ({ body: {
+      core: { ...core, money: { ...money, overdueCents: 0, overdueCount: 0 }, needsAttention: [] },
+      native: { ...native, lastPublishedAt: null },
+    } }))
+    renderPage()
+    await screen.findByText('Nothing overdue')
+    expect(screen.getByText('6 invoices due')).toBeTruthy()
+    expect(screen.queryByText(/not published/i)).toBeNull()
+    expect(screen.queryByText('Last published')).toBeNull()
+  })
+
+  it('hides even cached owner figures and invoice actions from managers', async () => {
+    role = 'manager'
+    mockFetch(() => ({ body: overview }))
+    renderPage()
+    await screen.findByText('Hot water')
+    expect(screen.queryByText(/overdue|owing|INV 1042|Paid this month/)).toBeNull()
+    expect(screen.queryByRole('link', { name: /invoice|payments/i })).toBeNull()
   })
 
   it('offers scheduling independently of website setup', async () => {

@@ -1,150 +1,172 @@
 'use client'
 
-import { ButtonLink } from "../../components/ui/button";
-import { Group, GroupHeader } from "../../components/ui/card";
-import { Tag } from "../../components/ui/badge";
-import { DashboardPage, GroupRow, Icon, StatBand } from "@tradiemate/ui";
-import { NewJobButton } from "../../components/new-job";
-import { usePanelSession } from "../panel-session";
-import { useOverview } from "../../lib/queries/facade";
-import { overviewTiles, overviewToday, overviewTasks, overviewPayments, overviewWebsite } from "../../lib/adapters/wave23";
-import { ErrorState, LoadingState } from "../../components/states";
-import { BUSINESS_TZ } from "../../lib/format";
-import { editorHref } from "./_links";
+import { DashboardPage, Icon } from '@tradiemate/ui'
+import { ButtonLink, TextLink } from '../../components/ui/button'
+import { Group, CardHeader } from '../../components/ui/card'
+import { Tag } from '../../components/ui/badge'
+import { NewJobButton } from '../../components/new-job'
+import { SummaryMetrics } from '../../components/summary-metrics'
+import { usePanelSession } from '../panel-session'
+import { useOverview } from '../../lib/queries/facade'
+import {
+  overviewTiles, overviewToday, overviewTasks, overviewPayments, overviewWebsite,
+  type OverviewJob, type OverviewTask,
+} from '../../lib/adapters/wave23'
+import { ErrorState, LoadingState } from '../../components/states'
+import { BUSINESS_TZ } from '../../lib/format'
+import { editorHref } from './_links'
 
-const CHIP: Record<string, string> = {
-  green: "bg-tm-os-tag-green-bg text-tm-forest",
-  neutral: "bg-tm-os-row-line text-tm-os-tag-neutral-text",
-  red: "bg-tm-danger-tint text-tm-danger-text",
-  amber: "bg-tm-os-tag-amber-bg text-tm-os-tag-amber-text",
-};
+const CHIP = {
+  neutral: 'bg-tm-os-row-line text-tm-os-tag-neutral-text',
+  red: 'bg-tm-danger-tint text-tm-danger-text',
+  amber: 'bg-tm-os-tag-amber-bg text-tm-os-tag-amber-text',
+}
+const header = 'flex min-h-14 flex-wrap items-center justify-between gap-x-3 border-b border-tm-os-row-line px-4 py-1.5'
+const heading = 'font-semibold tracking-tight'
+const rows = 'divide-y divide-tm-os-row-line'
+const row = 'px-4 py-3 text-[14px] leading-5 wrap-anywhere hover:bg-tm-fill-soft'
+const note = 'text-[13px] text-tm-os-muted'
+const empty = 'px-4 py-5 text-[14px] text-tm-os-muted'
 
-/** Revenue-style deltas: up is good (CTA), down is bad (danger). Words stay in the note. */
-const REVENUE_SUB_TONE = { positive: "text-tm-cta", warning: "text-tm-danger-text" } as const;
-const WARN_SUB = "text-tm-warn-text";
+function Today({ jobs }: { jobs: OverviewJob[] }) {
+  return (
+    <Group aria-labelledby="today-title">
+      <CardHeader className={header}>
+        <h2 id="today-title" className={heading}>Today</h2>
+        <TextLink href="/dashboard/schedule">View schedule</TextLink>
+      </CardHeader>
+      {jobs.length ? (
+        <ul className={rows}>
+          {jobs.map(job => (
+            <li key={job.id}>
+              <ButtonLink href={job.href} unstyled className={`${row} grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-1.5 sm:grid-cols-[5rem_1fr_auto_auto] sm:gap-x-3`}>
+                <span className="font-medium tabular-nums">{job.time}</span>
+                <span className="col-span-full row-start-2 min-w-0 sm:col-span-1 sm:row-auto">
+                  <span className="block font-medium">{job.work}</span>
+                  <span className={note}>{job.suburb && `${job.suburb} · `}{job.person}</span>
+                </span>
+                <Tag tone={job.tone}>{job.status}</Tag>
+                <Icon name="chevronRight" size={16} className="text-tm-os-muted" />
+              </ButtonLink>
+            </li>
+          ))}
+        </ul>
+      ) : <p className={empty}>No jobs scheduled today.</p>}
+    </Group>
+  )
+}
 
-function overviewDateLine(timeZone: string, now = new Date()): string {
-  return new Intl.DateTimeFormat("en-AU", {
-    timeZone,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  }).format(now);
+function Attention({ tasks }: { tasks: OverviewTask[] }) {
+  return (
+    <Group id="attention" tabIndex={-1} aria-labelledby="attention-title">
+      <CardHeader className={header}>
+        <h2 id="attention-title" className={heading}>Needs attention</h2>
+      </CardHeader>
+      {tasks.length ? (
+        <ul className={rows}>
+          {tasks.map(task => (
+            <li key={task.id}>
+              <ButtonLink href={task.href} unstyled aria-label={`${task.action}: ${task.title}${task.detail ? ' · ' + task.detail : ''}`}
+                className={`${row} flex items-start gap-3`}>
+                <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-lg ${CHIP[task.chip]}`}>
+                  <Icon name={task.icon} size={17} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-medium">{task.title}</span>
+                  {task.detail && <span className={`block ${note}`}>{task.detail}</span>}
+                  <span className="mt-1 inline-flex items-center gap-1 text-[13px] font-medium text-tm-cta">
+                    {task.action}<Icon name="arrowRight" size={14} />
+                  </span>
+                </span>
+              </ButtonLink>
+            </li>
+          ))}
+        </ul>
+      ) : <p className={empty}>No follow-ups pending.</p>}
+    </Group>
+  )
 }
 
 export default function OverviewPage() {
-  const overview = useOverview();
-  const timeZone = usePanelSession().timezone ?? BUSINESS_TZ;
-  // `/v1/overview` sends `{ core, native }` (ADR-0042 D1).
-  const data = overview.data?.core;
-  const native = overview.data?.native;
-  const tiles = data ? overviewTiles(data) : [];
-  const website = native?.sitesLive ? overviewWebsite(native) : null;
+  const overview = useOverview()
+  const session = usePanelSession()
+  const timeZone = session.timezone ?? BUSINESS_TZ
+  const core = overview.data?.core
+  const native = overview.data?.native
+  // Also guard the view while a previously cached profile is being replaced.
+  const data = core && session.role !== 'owner' ? { ...core, money: null } : core
+  const tasks = data ? overviewTasks(data) : []
+  const website = native?.sitesLive ? overviewWebsite(native, timeZone) : null
+  const now = new Date()
+  const date = new Intl.DateTimeFormat('en-AU', { timeZone, weekday: 'long', day: 'numeric', month: 'long' }).format(now)
+  const shortDate = new Intl.DateTimeFormat('en-AU', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(now)
+
   return (
-    <DashboardPage
-      title="Overview"
-      actions={<NewJobButton />}
-    >
+    <DashboardPage title="Overview" actions={<NewJobButton />}>
       {overview.isLoading && <LoadingState label="Loading overview" />}
       {overview.error && <ErrorState message={overview.error.message} onRetry={() => overview.refetch()} />}
       {data && (
         <>
-          <p className="mb-3 text-[13px] text-tm-os-muted">{overviewDateLine(timeZone)}</p>
-          {tiles.length ? (
-            <StatBand
-              items={tiles.map(({ label, value, sub, subTone }) => ({
-                label,
-                value,
-                sub: subTone === "warning" && label === "Owed to you"
-                  ? <span className={WARN_SUB}>{sub}</span>
-                  : subTone
-                    ? <span className={REVENUE_SUB_TONE[subTone]}>{sub}</span>
-                    : sub,
-              }))}
-            />
-          ) : null}
-          <div className={`${tiles.length ? "mt-4 " : ""}grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_420px]`}>
-            <div className="flex min-w-0 flex-col gap-4">
-              <Group aria-label="Today">
-                <GroupHeader actions={<ButtonLink href="/dashboard/schedule" size="sm" variant="secondary">Week view</ButtonLink>}>
-                  Today
-                </GroupHeader>
-                {overviewToday(data, timeZone).map((job) => (
-                  <GroupRow key={job.id}>
-                    <span className="w-16 shrink-0 text-tm-os-muted tabular-nums">{job.time}</span>
-                    <span className="min-w-0 flex-1 break-words font-medium">
-                      {job.work}{job.suburb && <span className="font-normal text-tm-os-muted"> · {job.suburb}</span>}
-                    </span>
-                    <span className="hidden w-16 shrink-0 text-tm-os-muted sm:block">{job.person}</span>
-                    <span className="flex shrink-0 justify-end sm:w-[132px]">
-                      <Tag tone={job.tone}>{job.status}</Tag>
-                    </span>
-                  </GroupRow>
-                ))}
-                {!data.today.length && <GroupRow><span className="text-tm-os-muted">No jobs today.</span></GroupRow>}
-              </Group>
-              {website && website.length ? (
-                <Group aria-label="Your website">
-                  <GroupHeader
-                    actions={
-                      <>
-                        <ButtonLink href={editorHref} size="sm" variant="secondary">Edit site</ButtonLink>
-                        <ButtonLink href="/dashboard/traffic" size="sm" variant="secondary">Traffic</ButtonLink>
-                      </>
-                    }
-                  >
-                    Your website
-                  </GroupHeader>
-                  {website.map((stat) => (
-                    <GroupRow key={stat.label}>
-                      <span className="min-w-0 flex-1 truncate text-tm-os-muted">{stat.label}</span>
-                      <span className="shrink-0 font-medium tabular-nums">{stat.value}</span>
-                    </GroupRow>
-                  ))}
-                </Group>
-              ) : null}
-            </div>
-            <div className="flex min-w-0 flex-col gap-4">
-              <Group aria-label="Needs you">
-                <GroupHeader actions={data.needsAttention.length ? <Tag tone="danger" dot={false}>{data.needsAttention.length}</Tag> : null}>Needs you</GroupHeader>
-                {overviewTasks(data).map((task) => (
-                  <GroupRow key={task.id} className="min-h-[52px]!">
-                    <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-[7px] ${CHIP[task.chip]}`}>
-                      <Icon name={task.icon} size={16} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{task.title}</span>
-                      {task.detail ? <span className="mt-px block wrap-anywhere text-[12px] text-tm-os-muted">{task.detail}</span> : null}
-                    </span>
-                    <ButtonLink href={task.href} size="sm" variant="secondary" aria-label={`${task.action}: ${task.title}`}>
-                      {task.action}
-                    </ButtonLink>
-                  </GroupRow>
-                ))}
-                {!data.needsAttention.length && <GroupRow><span className="text-tm-os-muted">Nothing needs you right now.</span></GroupRow>}
-              </Group>
-              {data.money ? (
-              <Group aria-label="Recent payments">
-                <GroupHeader actions={<ButtonLink href="/dashboard/payments" size="sm" variant="secondary">All payments</ButtonLink>}>
-                  Recent payments
-                </GroupHeader>
-                {overviewPayments(data).map((payment) => (
-                  <GroupRow key={payment.id} href={`/dashboard/payments?invoice=${encodeURIComponent(payment.id)}`}>
-                    <span className="min-w-0 flex-1 truncate">
-                      <span className="font-medium">{payment.name}</span>
-                      {payment.meta ? <span className="text-tm-os-muted"> · {payment.meta}</span> : null}
-                    </span>
-                    <span className="shrink-0 font-medium tabular-nums">{payment.amount}</span>
-                    <span className="w-14 shrink-0 text-right text-tm-os-muted">{payment.when}</span>
-                  </GroupRow>
-                ))}
-                {!data.recentPayments.length && <GroupRow><span className="text-tm-os-muted">No recent payments.</span></GroupRow>}
-              </Group>
-              ) : null}
-            </div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 text-[14px] text-tm-os-muted">
+            <p><span className="max-[380px]:hidden">{date}</span><span className="min-[380px]:hidden">{shortDate}</span></p>
+            {tasks.length > 0 && (
+              <a className="inline-flex min-h-11 items-center gap-1 font-medium text-tm-cta hover:underline xl:hidden" href="#attention">
+                Needs attention <Icon name="chevronDown" size={16} />
+              </a>
+            )}
           </div>
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)]">
+            <Today jobs={overviewToday(data, timeZone)} />
+            <Attention tasks={tasks} />
+          </div>
+          {data.money && (
+            <section className="mt-4" aria-labelledby="money-title">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3">
+                <h2 id="money-title" className={heading}>Money <span className={`${note} font-normal`}>(AUD)</span></h2>
+                <TextLink href="/dashboard/payments">All payments</TextLink>
+              </div>
+              <SummaryMetrics label="Money summary" items={overviewTiles(data).map(({ label, value, sub, subTone }) => ({
+                label, value, note: sub, noteTone: subTone,
+              }))} />
+              {data.recentPayments.length > 0 && (
+                <Group className="mt-4" aria-labelledby="payments-title">
+                  <CardHeader className={header}>
+                    <h3 id="payments-title" className={heading}>Recent payments</h3>
+                  </CardHeader>
+                  <ul className={rows}>
+                    {overviewPayments(data).map(payment => (
+                      <li key={payment.id}>
+                        <ButtonLink unstyled href={`/dashboard/payments?invoice=${encodeURIComponent(payment.id)}`}
+                          className={`${row} flex items-center justify-between gap-3`}>
+                          <span className="min-w-0 font-medium">
+                            {payment.name}
+                            {payment.meta && <span className={`block font-normal ${note}`}>{payment.meta}</span>}
+                          </span>
+                          <span className="text-right font-medium tabular-nums">
+                            {payment.amount}<span className={`block font-normal ${note}`}>{payment.when}</span>
+                          </span>
+                        </ButtonLink>
+                      </li>
+                    ))}
+                  </ul>
+                </Group>
+              )}
+            </section>
+          )}
+          {website && website.length > 0 && (
+            <section className="mt-4" aria-labelledby="website-title">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3">
+                <h2 id="website-title" className={heading}>Your website</h2>
+                <div className="flex gap-4">
+                  <TextLink href={editorHref}>Edit site</TextLink>
+                  <TextLink href="/dashboard/traffic">Traffic</TextLink>
+                </div>
+              </div>
+              <SummaryMetrics label="Website activity" items={website} />
+            </section>
+          )}
         </>
       )}
     </DashboardPage>
-  );
+  )
 }

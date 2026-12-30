@@ -91,14 +91,14 @@ describe('D1: Overview parses the { core, native } response', () => {
   })
 })
 
-describe('D3: Needs-you tasks map the kinds Core sends', () => {
+describe('D3: Needs attention tasks map the kinds Core sends', () => {
   it('links each task to its screen with a specific action', async () => {
     mockFetch(() => ok(overviewResponse))
     renderPage(<OverviewPage />)
-    const remind = await screen.findByRole('link', { name: 'Remind: Invoice INV-1 is overdue' })
+    const remind = await screen.findByRole('link', { name: 'View invoice: Invoice INV-1 is overdue' })
     expect(remind.getAttribute('href')).toBe(`/dashboard/payments?invoice=${uuid('3')}`)
-    expect(screen.getByRole('link', { name: 'Reply: A review needs a reply' }).getAttribute('href')).toBe('/dashboard/reviews')
-    expect(screen.getByRole('link', { name: 'Nudge: A quote has had no answer' }).getAttribute('href')).toBe('/dashboard/quotes')
+    expect(screen.getByRole('link', { name: 'View reviews: A review needs a reply' }).getAttribute('href')).toBe('/dashboard/reviews')
+    expect(screen.getByRole('link', { name: 'View quotes: A quote has had no answer' }).getAttribute('href')).toBe('/dashboard/quotes')
     expect(screen.queryByRole('link', { name: /^Open:/ })).toBeNull()
   })
 })
@@ -252,7 +252,7 @@ describe('D12: no invented workspace data', () => {
     session.current = { ...session.current, role }
     renderPage(<DashboardShell><p>Body</p></DashboardShell>)
     const nav = within(screen.getByRole('navigation', { name: 'Control panel' }))
-    for (const name of ['Payments', 'Reports']) {
+    for (const name of ['Payments', 'Reports', 'Domain']) {
       expect(!!nav.queryByRole('link', { name })).toBe(role === 'owner')
     }
     expect(nav.getByRole('link', { name: 'Sites' }).getAttribute('href')).toBe('/sites')
