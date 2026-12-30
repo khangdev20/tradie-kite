@@ -89,11 +89,14 @@ WCAG AA tối thiểu 4.5:1 cho chữ thường, 3:1 cho chữ lớn và chỉ b
 
 ## 4. Verification Plan
 
-- [ ] Sau duyệt, chạy `npm run type-check`, `npm run lint`, `npm run build` trong `tradie-kite-web`.
-- [ ] Kiểm tra 320, 390, 768 và 1440 px. So với hiện trạng, giữ “Start free” và điều kiện Free trên màn đầu 390 × 844. Thử liên kết AI, giá, ví dụ năm bước, tìm thợ và đăng ký.
-- [ ] Kiểm tra bàn phím, VoiceOver, tương phản, chữ 200%, giảm chuyển động và không JavaScript. Chụp cây trợ năng với `browser_snapshot` khi có Playwright MCP và kiểm tra tên, nhãn, thứ tự đọc.
-- [ ] Lần lượt mở năm ví dụ, bấm nhanh, đổi chiều máy, tải ảnh lỗi và thu gọn trên di động. Xác minh không nhảy focus, không có liên kết trỏ nhầm dữ liệu, nháp chỉ có hai giờ công và biên lai chỉ có một tổng A$110.
-- [ ] Đếm đủ ba mục thử nội bộ, hai ý tưởng. Xác nhận người đọc phân biệt được lời thợ đọc và lời khách nhắn. Không có lời hứa mở bán, quyền lợi AI trong giá hoặc yêu cầu tới dịch vụ AI.
+- [x] Sau duyệt, chạy `npm run type-check`, `npm run lint`, `npm run build` trong `tradie-kite-web`.
+- [x] Kiểm tra 320, 390, 768 và 1440 px. So với hiện trạng, giữ “Start free” và điều kiện Free trên màn đầu 390 × 844. Thử liên kết AI, giá, ví dụ năm bước, tìm thợ và đăng ký.
+- [x] Kiểm tra bàn phím, tương phản, chữ 200%, giảm chuyển động và không JavaScript. Đã đọc cây trợ năng từ Playwright cục bộ. Phiên này không có Playwright MCP.
+- [ ] Kiểm tra VoiceOver trên iPhone và TalkBack trên Android thật.
+- [x] Lần lượt mở năm ví dụ, bấm nhanh, đổi chiều máy, tải ảnh lỗi và thu gọn trên di động. Xác minh không nhảy focus, không có liên kết trỏ nhầm dữ liệu, nháp chỉ có hai giờ công và biên lai chỉ có một tổng A$110.
+- [x] Đếm đủ ba mục thử nội bộ, hai ý tưởng. Xác nhận người đọc phân biệt được lời thợ đọc và lời khách nhắn. Không có lời hứa mở bán, quyền lợi AI trong giá hoặc yêu cầu tới dịch vụ AI.
+
+[Báo cáo TRAD-186](../qa/2026-12-30-web-ai-examples/index.html) · Web tại `e149f9e` đạt 52/52 trên Chromium và 52/52 trên WebKit. Đặt dữ kiện được nối ở cuối lời đọc hoặc ghi chú để đường bút không che chữ. Khi tăng cỡ chữ gốc lên 200%, mục AI vừa chiều rộng 320 px. Thanh điều hướng chung vẫn có thể tràn ở màn hẹp.
 
 ## 5. Human Sign-off
 

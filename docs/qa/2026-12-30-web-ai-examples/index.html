@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-186 · Năm ví dụ AI trên trang chủ TradieKite</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; color: #142d24; background: #fafaf7; font: 1rem/1.6 system-ui, sans-serif }
+  main { max-width: 76rem; width: 92%; margin: 3rem auto }
+  header { background: #082e23; color: #fafaf7; border-radius: 1rem; padding: clamp(1rem,4vw,3rem) }
+  header p:first-child { margin: 0; color: #ffcb4b; font-weight: 600 }
+  h1,h2 { line-height: 1.15; text-wrap: balance }
+  h1 { font-size: clamp(2rem,4vw,3.5rem); margin: .35em 0 }
+  h2 { font-size: 1.6rem; margin: 0 0 1rem }
+  p,li { max-width: 80ch }
+  a { color: inherit; text-underline-offset: .25em }
+  a:focus-visible { outline: 3px solid #aa7111; outline-offset: 3px }
+  nav { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem }
+  nav a { padding-block: .65rem; font-weight: 600 }
+  section { margin-top: 2rem; padding-top: 2rem; border-top: 1px solid #bdcec0 }
+  .pair,.frames { display: grid; grid-template-columns: minmax(0, 2.35fr) minmax(0,1fr); gap: 1.5rem }
+  .frames { grid-template-columns: 1fr 1fr }
+  figure { margin: 0; min-width: 0 }
+  figure a { display: block; width: fit-content; max-width: 100% }
+  img { display:block; max-width: 100%; height: auto; border-radius: .5rem }
+  figcaption { margin: .75rem 0 1rem; font-size: .94rem; color: #315646 }
+  code { overflow-wrap: anywhere }
+  @media(max-width:47rem){.pair,.frames {grid-template-columns: 1fr} main {margin: 1rem auto}}
+</style>
+<main>
+<header>
+  <p>TradieKite · TRAD-186 · 30/12/2026</p>
+  <h1>Năm ví dụ AI trên trang chủ</h1>
+  <p>Trang giới thiệu cách thợ kiểm tra dữ kiện từ ghi chú, biên lai, giấy phép, lời đọc và tin nhắn. Ba mục đang thử nội bộ. Hai mục còn lại đang được cân nhắc. Người xem chỉ thao tác với ví dụ cố định.</p>
+  <nav aria-label="Nội dung báo cáo">
+    <a href="#invoice">Hoá đơn</a><a href="#receipt">Biên lai</a><a href="#licence">Giấy phép</a><a href="#voice">Giọng nói</a><a href="#calls">Cuộc gọi</a><a href="#hero">Đầu trang</a><a href="#motion">Chuyển động</a><a href="#checks">Kiểm thử</a>
+  </nav>
+</header>
+<p><strong>52/52 Chromium · 52/52 WebKit</strong> · Đã kiểm tra trên bản production chạy cục bộ. Ảnh chụp thật bằng Chromium, dữ liệu giả lập và hình vật tư tạo bằng AI. Chọn ảnh để mở ở kích thước gốc.</p>
+<section id="invoice">
+  <h2>Nháp hoá đơn</h2>
+  <div class="pair">
+    <figure><a href="live-invoice-1440.jpg"><img src="live-invoice-1440.jpg" alt="Ghi chú của thợ và hai giờ công trên hoá đơn trên máy tính"></a><figcaption>Chọn Invoice drafts ở 1440 px để giữ đúng 2 giờ công. Quan sát thấy dòng công ghi 2 giờ và chờ đơn giá, không tính thêm vòi khách cung cấp.</figcaption></figure>
+    <figure><a href="live-invoice-390.jpg"><img src="live-invoice-390.jpg" alt="Ghi chú của thợ và hai giờ công trên hoá đơn trên điện thoại"></a><figcaption>Chọn Invoice drafts ở 390 px. Ví dụ cần mở ngay dưới tên mục. Ảnh cho thấy nguồn và kết quả nằm trọn trong cột, dòng công ghi 2 giờ và chờ đơn giá, không tính thêm vòi khách cung cấp.</figcaption></figure>
+  </div>
+</section>
+<section id="receipt">
+  <h2>Quét biên lai</h2>
+  <div class="pair">
+    <figure><a href="live-receipt-1440.jpg"><img src="live-receipt-1440.jpg" alt="Hai cút nối bằng đồng cạnh biên lai A$110 và nháp chi phí trên máy tính"></a><figcaption>Chọn Receipt scanning ở 1440 px để ghi tổng một lần. Quan sát thấy mẫu EXP-1 ghi A$110, đã gồm A$10 GST. Ngày và nhà cung cấp khớp.</figcaption></figure>
+    <figure><a href="live-receipt-390.jpg"><img src="live-receipt-390.jpg" alt="Hai cút nối bằng đồng cạnh biên lai A$110 và nháp chi phí trên điện thoại"></a><figcaption>Chọn Receipt scanning ở 390 px. Ví dụ cần mở ngay dưới tên mục. Ảnh cho thấy nguồn và kết quả nằm trọn trong cột, mẫu EXP-1 ghi A$110, đã gồm A$10 GST. Ngày và nhà cung cấp khớp.</figcaption></figure>
+  </div>
+</section>
+<section id="licence">
+  <h2>Đọc giấy phép</h2>
+  <div class="pair">
+    <figure><a href="live-licence-1440.jpg"><img src="live-licence-1440.jpg" alt="Giấy phép DEMO với ngày hết hạn và lời nhắc xét duyệt trên máy tính"></a><figcaption>Chọn Licence details ở 1440 px để trích hạn dùng, để người duyệt quyết định. Quan sát thấy ngày 14/12/2027 khớp bản gốc, không có dấu phê duyệt.</figcaption></figure>
+    <figure><a href="live-licence-390.jpg"><img src="live-licence-390.jpg" alt="Giấy phép DEMO với ngày hết hạn và lời nhắc xét duyệt trên điện thoại"></a><figcaption>Chọn Licence details ở 390 px. Ví dụ cần mở ngay dưới tên mục. Ảnh cho thấy nguồn và kết quả nằm trọn trong cột, ngày 14/12/2027 khớp bản gốc, không có dấu phê duyệt.</figcaption></figure>
+  </div>
+</section>
+<section id="voice">
+  <h2>Tạo việc bằng giọng nói</h2>
+  <div class="pair">
+    <figure><a href="live-voice-1440.jpg"><img src="live-voice-1440.jpg" alt="Lời thợ đọc và nháp công việc tại Paddington trên máy tính"></a><figcaption>Chọn Voice to job ở 1440 px để giữ khu vực, không tự đặt giờ. Quan sát thấy nháp ghi Paddington và yêu cầu xác nhận địa chỉ, thời gian.</figcaption></figure>
+    <figure><a href="live-voice-390.jpg"><img src="live-voice-390.jpg" alt="Lời thợ đọc và nháp công việc tại Paddington trên điện thoại"></a><figcaption>Chọn Voice to job ở 390 px. Ví dụ cần mở ngay dưới tên mục. Ảnh cho thấy nguồn và kết quả nằm trọn trong cột, nháp ghi Paddington và yêu cầu xác nhận địa chỉ, thời gian.</figcaption></figure>
+  </div>
+</section>
+<section id="calls">
+  <h2>Lời nhắn khi nhỡ cuộc gọi</h2>
+  <div class="pair">
+    <figure><a href="live-calls-1440.jpg"><img src="live-calls-1440.jpg" alt="Điện thoại và lời nhắn báo rò rỉ, yêu cầu gọi lại trên máy tính"></a><figcaption>Chọn Missed calls ở 1440 px để phân biệt lời nhắn với lịch hẹn. Quan sát thấy mẫu nêu sự đồng ý của người gọi và yêu cầu gọi lại. Chưa đặt lịch.</figcaption></figure>
+    <figure><a href="live-calls-390.jpg"><img src="live-calls-390.jpg" alt="Điện thoại và lời nhắn báo rò rỉ, yêu cầu gọi lại trên điện thoại"></a><figcaption>Chọn Missed calls ở 390 px. Ví dụ cần mở ngay dưới tên mục. Ảnh cho thấy nguồn và kết quả nằm trọn trong cột, mẫu nêu sự đồng ý của người gọi và yêu cầu gọi lại. Chưa đặt lịch.</figcaption></figure>
+  </div>
+</section>
+<section id="hero">
+  <h2>Liên kết ở đầu trang</h2>
+  <div class="pair">
+    <figure><a href="live-hero-1440.jpg"><img src="live-hero-1440.jpg" alt="Phần chữ đầu trang có liên kết See 5 ways AI could help trên máy tính"></a><figcaption>Mở trang chủ ở 1440 px để thấy liên kết AI bên dưới điều kiện Free. Quan sát thấy nút Start free, giá và liên kết xem ví dụ vẫn tách biệt.</figcaption></figure>
+    <figure><a href="live-hero-390.jpg"><img src="live-hero-390.jpg" alt="Phần chữ đầu trang có liên kết See 5 ways AI could help trên điện thoại"></a><figcaption>Mở trang ở 390 px. Nút chính và điều kiện Free cần nằm trong màn đầu. Cả hai đều hiện phía trên liên kết AI.</figcaption></figure>
+  </div>
+</section>
+<section id="motion">
+  <h2>Một nét bút trong nửa giây</h2>
+  <p>Đổi từ hoá đơn sang biên lai. Tạm dừng hoạt ảnh CSS thật bằng công cụ trình duyệt để kiểm tra hai thời điểm. Nét vàng có viền xanh giúp duy trì tương phản trên giấy ngà.</p>
+  <div class="frames">
+    <figure><a href="live-motion-151.jpg"><img src="live-motion-151.jpg" alt="Nét vàng đang đi từ tổng trên ảnh tới nháp chi phí"></a><figcaption>Ở 151 ms, nét cần xuất phát từ tổng biên lai. Quan sát thấy nét đang chạy, đầu mũi tên chưa hiện và số tiền đã đọc được.</figcaption></figure>
+    <figure><a href="live-motion-500.jpg"><img src="live-motion-500.jpg" alt="Nét vàng kết thúc trước tổng chi phí A$110"></a><figcaption>Đến 500 ms, mũi tên cần dừng bên trái kết quả. Nét kết thúc ngay cạnh A$110, không chạy lặp.</figcaption></figure>
+  </div>
+</section>
+<section>
+  <h2>Màn hình hẹp và máy tính bảng</h2>
+  <div class="pair">
+    <figure><a href="live-receipt-768.jpg"><img src="live-receipt-768.jpg" alt="Bố cục một cột trên màn hình 768 px"></a><figcaption>Mở quét biên lai tại 768 px. Cần giữ tên và trạng thái liền nhau. Cả năm tên hiển thị và nháp nằm ngay dưới mục được chọn.</figcaption></figure>
+    <figure><a href="live-receipt-320.jpg"><img src="live-receipt-320.jpg" alt="Biên lai trên màn hình rộng 320 px"></a><figcaption>Mở lại trên 320 px để kiểm tra tràn chữ. Hai số tiền đọc được và đường nối được ẩn khi thiếu chỗ.</figcaption></figure>
+  </div>
+</section>
+<section>
+  <h2>Bàn phím và tương phản</h2>
+  <div class="pair">
+    <figure><a href="live-contrast-1440.jpg"><img src="live-contrast-1440.jpg" alt="Nút Receipt scanning có khung focus trong chế độ màu tương phản"></a><figcaption>Bật màu tương phản cao và dùng Enter. Trạng thái cần nhận biết được khi thiếu màu vàng. Khung focus, vạch chọn, văn bản và kết quả vẫn hiện.</figcaption></figure>
+    <figure><a href="live-keyboard.jpg"><img src="live-keyboard.jpg" alt="Tiêu điểm bàn phím bao quanh mục quét biên lai đang mở"></a><figcaption>Tab tới biên lai rồi nhấn Enter. Focus cần ở lại trên nút. Khung vàng bao đúng hàng đang mở, không bị thanh đầu che.</figcaption></figure>
+  </div>
+</section>
+<section id="checks">
+<h2>Đã xác minh</h2>
+<ul>
+<li>Đã đối chiếu <code>49b7f5b</code> ghi duyệt ADR-0158 và <code>e149f9e</code> triển khai trang chủ, ảnh WebP 258 KiB, biểu tượng và kiểm thử. Đã kiểm tra Git diff và commit. Công việc nối tiếp bản thiết kế TRAD-183.</li>
+<li><code>npm run type-check</code>, <code>npm run lint</code> và <code>npm run build</code> đều đạt. Next.js tạo 27/27 trang tĩnh. Còn cảnh báo metadataBase mặc định ở môi trường local.</li>
+<li><code>node --test scripts/check-web-ux.mjs</code> đạt toàn bộ 52 bài trên từng trình duyệt. Đã cấu hình các URL vòng lặp cục bộ. Các ca đăng nhập, thanh toán, bản đồ và API dùng dịch vụ mô phỏng. Không phát sinh gọi AI hay cước thật.</li>
+<li>Ở 320, 390, 768 và 1440 px, đổi giữa năm ví dụ, thử chạm nhanh, thu gọn và đổi kích thước. Kiểm tra lần chọn cuối chỉ mở một vùng và không gửi yêu cầu dữ liệu. Bộ kiểm thử phân biệt yêu cầu tải trước trang nội bộ của Next.js.</li>
+<li>Đã thử Tab, Enter và Space. WebKit macOS dùng Option+Tab để đi qua nút. Cây trợ năng từ Playwright cục bộ xác nhận tiêu đề h2, năm h3, trạng thái mở, vùng có nhãn và h4 cho kết quả. Khi tắt JavaScript và chặn hình minh hoạ, cả năm mẫu vẫn đọc được. Bật giảm chuyển động sẽ dừng hiệu ứng.</li>
+</ul>
+<h2>Giới hạn</h2>
+<p>Chưa thử VoiceOver hay TalkBack trên điện thoại thật. Không có Playwright MCP trong phiên này. Thử tăng cỡ chữ gốc lên 200% cho thấy riêng mục AI vừa khung 320 px, còn thanh điều hướng chung có thể tràn ngang khi phóng chữ ở màn nhỏ. Chưa thay đổi thanh điều hướng. Chưa triển khai lên máy chủ công khai hoặc bật tính năng AI cho khách hàng.</p>
+</section>
+</main>
+</html>
