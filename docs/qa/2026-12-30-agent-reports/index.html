@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo bàn giao bằng HTML · TradieKite · TRAD-182</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f6f6f0; color: #17372f; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif }
+  main { width: min(1100px, 92%); margin: auto; padding: 30px 0 60px }
+  header, footer, .section { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px }
+  header, footer { font-size: 14px; color: #445e54; padding: 12px 0; border-bottom: 1px solid #bfcec5 }
+  header b { font-size: 19px; color: #114e3a }
+  h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0 }
+  h1 { font-size: clamp(32px, 5vw, 52px); letter-spacing: -.035em; margin: 34px 0 12px }
+  h2 { font-size: clamp(22px, 3vw, 30px); letter-spacing: -.02em }
+  h3 { font-size: 19px; margin-bottom: 6px }
+  p { max-width: 78ch; margin: 8px 0 18px }
+  .intro { font-size: 18px; max-width: 70ch }
+  .section { border-top: 1px solid #bfcec5; padding-top: 25px; margin-top: 32px }
+  .section span, small, code { font: 14px/1.55 ui-monospace, monospace; color: #325b4c; overflow-wrap: anywhere }
+  .columns { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 24px }
+  figure { margin: 0; display: flex; flex-direction: column; align-items: stretch; gap: 12px }
+  figcaption { font-size: 15px }
+  .columns figcaption { flex: 1 }
+  .rule { display: grid; grid-template-columns: 1.6fr 1fr; gap: 26px; align-items: center; margin-top: 20px }
+  .rule li { margin-block: 10px }
+  img { width: 100%; height: auto; display: block }
+  button { display: block; width: 100%; padding: 0; border: 1px solid #bbc9bf; border-radius: 10px; background: white; overflow: hidden; cursor: zoom-in; color: inherit; font: inherit }
+  button:hover { border-color: #12523c }
+  button:focus-visible { outline: 3px solid #115a41; outline-offset: 4px }
+  dialog { width: fit-content; max-width: 96vw; max-height: 95dvh; padding: 12px; border: none; border-radius: 12px }
+  dialog::backdrop { background: #091c18ce }
+  dialog img { max-height: 79dvh; width: auto; max-width: 100%; object-fit: contain }
+  dialog button { margin-left: auto; margin-bottom: 8px; padding: 8px 16px; min-height: 44px; width: auto; cursor: pointer }
+  footer { margin-top: 32px; border-top: 1px solid #bfcec5; border-bottom: none }
+  @media (max-width: 760px) { .columns, .rule { grid-template-columns: 1fr } .columns { margin: 0 auto; max-width: 390px; gap: 32px } .rule figcaption { grid-row: 1 } }
+  @media print { body { background: white } .columns { display: grid; grid-template-columns: repeat(3, 1fr) } figure, .section { break-inside: avoid } dialog { display: none } }
+</style>
+<main>
+  <header><b>TradieKite</b><span>TRAD-182 · 30/12/2026</span></header>
+  <h1>Báo cáo bàn giao bằng HTML</h1>
+  <p class="intro">Sau mỗi công việc, agent gửi đường dẫn tới báo cáo có ảnh chụp kết quả, các bước đã kiểm tra và những gì còn cần xác minh.</p>
+  <div class="section"><h2>Quy tắc đã cập nhật</h2><span>AGENTS.md · 7f19267</span></div>
+  <figure class="rule">
+    <button type="button" aria-label="Phóng to ảnh quy tắc trong AGENTS.md"><img src="agent-rule.png" alt="Năm mục hướng dẫn về báo cáo HTML, ảnh chụp, bảo mật, kiểm tra và bàn giao trong AGENTS.md."></button>
+    <figcaption>
+      <h3>Kiểm tra hướng dẫn chung</h3>
+      <p>Đã mở bản hiển thị của <code>AGENTS.md</code> sau khi commit và xác nhận đủ năm mục trong quy tắc mới.</p>
+      <ul>
+        <li>Claude và Cursor cùng tham chiếu hướng dẫn này.</li>
+        <li>Với API, CLI hoặc tài liệu, ảnh thể hiện kết quả kiểm thử, phản hồi hoặc nội dung vừa cập nhật.</li>
+        <li>Nếu không thể chụp ảnh an toàn, agent ghi rõ lý do và cung cấp bằng chứng khác.</li>
+      </ul>
+      <small>docs/qa/YYYY-MM-DD-&lt;task&gt;/index.html</small>
+    </figcaption>
+  </figure>
+  <div class="section"><h2>Ví dụ từ Business Panel</h2><span>TRAD-179 · ADR-0156</span></div>
+  <p>Ba ảnh chụp từ lần kiểm tra Panel bằng Chromium ở 390 × 844 px. Dữ liệu khách hàng và phản hồi API được mô phỏng. Chọn ảnh để phóng to.</p>
+  <div class="columns">
+    <figure>
+      <figcaption><h3>01 · Lập lịch công việc</h3>Mở biểu mẫu tạo việc và kiểm tra giờ hẹn. Ảnh cho thấy khách đã chọn, địa chỉ và giờ hẹn 11 giờ theo múi giờ Brisbane.<br><small>5e573b2</small></figcaption>
+      <button type="button" aria-label="Phóng to ảnh tạo việc"><img src="job.png" alt="Biểu mẫu New job hiển thị khách, công việc, địa chỉ và múi giờ Australia/Brisbane."></button>
+    </figure>
+    <figure>
+      <figcaption><h3>02 · Lưu báo giá nháp</h3>Chọn công việc và nhập số lượng lẻ. Biểu mẫu giữ số lượng 1,5 với đơn giá 100 AUD và cho phép lưu nháp trước khi chia sẻ.<br><small>64f541e</small></figcaption>
+      <button type="button" aria-label="Phóng to ảnh báo giá"><img src="quote.png" alt="Báo giá mới có việc liên kết, số lượng, đơn giá và nút Save draft."></button>
+    </figure>
+    <figure>
+      <figcaption><h3>03 · Xem trước hóa đơn</h3>Kiểm tra số tiền trước khi cấp số nháp. Màn hình hiển thị 150 AUD trước thuế, GST 15 AUD và tổng cộng 165 AUD.<br><small>d8674bb</small></figcaption>
+      <button type="button" aria-label="Phóng to ảnh hóa đơn"><img src="invoice.png" alt="Màn hình Review invoice hiện tổng tiền 165 AUD và thông báo cấp số khi tạo nháp."></button>
+    </figure>
+  </div>
+  <div class="section"><h2>Phạm vi đã xác minh</h2><span>QA Panel · af39903</span></div>
+  <p>Đợt cuối đạt 165 kiểm thử giao diện Panel, 623 kiểm thử Core và Business, 45 kiểm thử web và một kiểm thử HTTP của Worker Panel. Chưa kiểm tra bằng VoiceOver, zoom thực 200% hoặc màn hình cảm ứng thật.</p>
+  <footer><span>Báo cáo nội bộ · Kiểm tra cục bộ</span><span>Không gửi SMS hoặc thu tiền thật.</span></footer>
+</main>
+<dialog aria-label="Ảnh phóng to">
+  <form method="dialog"><button>Đóng</button></form>
+  <img alt="">
+</dialog>
+<script>
+  const dialog = document.querySelector('dialog')
+  const preview = dialog.querySelector('img')
+  for (const button of document.querySelectorAll('figure button')) {
+    button.addEventListener('click', () => {
+      const image = button.querySelector('img')
+      preview.src = image.src
+      preview.alt = image.alt
+      dialog.showModal()
+    })
+  }
+</script>
+</html>
