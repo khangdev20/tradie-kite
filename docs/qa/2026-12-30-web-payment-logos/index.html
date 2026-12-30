@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-191 · Logo thanh toán trên trang chủ</title>
+<style>
+  body { max-width: 1120px; padding: 2.5vw 4vw; margin: auto; color: #142d24; background: #f9faf7; font: 16px/1.55 system-ui,sans-serif }
+  h1,h2 { line-height: 1.2; letter-spacing: -.02em; color: #104b38 }
+  h1 { font-size: clamp(1.9rem, 4vw, 2.7rem); margin: .5em 0 }
+  h2 { margin-top: 1.6em }
+  p { max-width: 84ch }
+  section { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1.6rem }
+  figure { margin: 0 }
+  figcaption { padding-top: .6rem }
+  img,a { display: block; width: 100% }
+  a:focus-visible { outline: 3px solid #1253a0; outline-offset: 4px }
+  code { font-size: .94em }
+  @media (max-width: 720px) { section { grid-template-columns: 1fr } }
+</style>
+<main>
+  <p>TRAD-191 · Trang chủ TradieKite · 30/12/2026 · <code>52170c4</code></p>
+  <h1>Logo thanh toán trên nền xanh</h1>
+  <p>Visa và Stripe dùng chữ trắng. Mastercard giữ biểu tượng hai vòng tròn đỏ và cam. Bỏ nền trắng và các góc bo quanh nhóm logo. Nút Start free và đích đăng ký vẫn giữ nguyên.</p>
+  <section aria-label="So sánh ở 1440 px">
+    <figure><a href="chromium-before-1440.png"><img src="chromium-before-1440.png" alt="Nút vàng cạnh một dải trắng bo tròn bao quanh cả ba logo."></a><figcaption><strong>Trước.</strong> Mở vùng thanh toán để đối chiếu phản hồi ở 1440 px. Nền trắng xuất hiện quanh ba logo, tách khỏi nền xanh.</figcaption></figure>
+    <figure><a href="chromium-after-1440.png"><img src="chromium-after-1440.png" alt="Logo Visa trắng, Mastercard đỏ cam và Powered by Stripe màu sáng trên nền xanh."></a><figcaption><strong>Sau.</strong> Mở lại cùng vùng. Logo cần nằm trực tiếp trên nền xanh. Không còn dải trắng, các logo và nút cùng trục ngang.</figcaption></figure>
+  </section>
+  <h2>Bố cục thực tế</h2>
+    <figure><a href="chromium-after-1440-section.jpg"><img src="chromium-after-1440-section.jpg" alt="Khối Get paid on the spot với nút vàng, dải logo và ảnh thanh toán bằng thẻ."></a><figcaption><strong>Chromium, 1440 px.</strong> Kiểm tra toàn bộ phần thanh toán. Nút cần nổi bật và tách khỏi ba logo. Nút màu vàng vẫn dẫn đến trang đăng ký, các logo không nhận thao tác.</figcaption></figure>
+  <h2>Màn hình hẹp</h2>
+  <section aria-label="Màn hình hẹp">
+    <figure><a href="chromium-after-390.png"><img src="chromium-after-390.png" alt="Ba logo ở giữa dưới nút Start free toàn chiều rộng."></a><figcaption><strong>Chromium, 390 px.</strong> Thu nhỏ màn hình để kiểm tra căn giữa. Cả ba logo nằm trọn trên một hàng dưới nút.</figcaption></figure>
+    <figure><a href="webkit-after-320.png"><img src="webkit-after-320.png" alt="Dải logo đầy đủ ở 320 px với khoảng trống hai bên."></a><figcaption><strong>WebKit, 320 px.</strong> Kiểm tra mép phải. Chữ Stripe hiện đủ và nhóm logo không gây cuộn ngang.</figcaption></figure>
+  </section>
+  <h2>Tương phản, in và trang dùng chung</h2>
+  <section aria-label="Các trạng thái kiểm tra">
+    <figure><a href="mode-light.png"><img src="mode-light.png" alt="Visa và Stripe màu đen trên nền trắng ở chế độ màu bắt buộc."></a><figcaption>Bật chế độ màu bắt buộc nền sáng trên Chromium. Các chữ cần đủ đậm. Visa, Powered by và Stripe đều chuyển sang đen.</figcaption></figure>
+    <figure><a href="mode-dark.png"><img src="mode-dark.png" alt="Visa và Stripe màu trắng trên nền đen."></a><figcaption>Chuyển sang màu bắt buộc nền tối. Các chữ cần đủ sáng. Cả ba nhãn màu trắng đều hiện rõ.</figcaption></figure>
+    <figure><a href="mode-print.png"><img src="mode-print.png" alt="Ba thương hiệu ở màu gốc trên bản xem trước khi in."></a><figcaption>Mô phỏng chế độ in. Để tránh mất chữ trắng trên giấy, Visa và Stripe đã trở về màu gốc.</figcaption></figure>
+    <figure><a href="chromium-after-tradies.png"><img src="chromium-after-tradies.png" alt="Ba ô logo riêng trên trang For Tradies."></a><figcaption>Mở For Tradies để xác nhận kiểu cũ được giữ nguyên. Ảnh Chromium của nhóm logo trước và sau khớp từng byte.</figcaption></figure>
+  </section>
+  <h2>Kiểm tra bản dựng cục bộ</h2>
+  <p>Đạt type-check, lint, build và 54/54 bài kiểm thử trên mỗi trình duyệt Chromium và WebKit. Bản dựng vẫn báo cảnh báo có sẵn về metadataBase. Đã kiểm tra tại 320, 390, 416, 768, 1024, 1152 và 1440 px. Cây trợ năng vẫn có nhóm Supported payment methods và đủ tên ba thương hiệu.</p>
+  <p>Ảnh chụp dùng nội dung công khai của trang mẫu. Không thực hiện giao dịch. Chưa thử trên thiết bị thật hoặc triển khai lên trang công khai.</p>
+</main>
+</html>
