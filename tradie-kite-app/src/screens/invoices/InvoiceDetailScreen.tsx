@@ -19,6 +19,7 @@ import {
 } from '@tradiemate/ui-native'
 import { clearCashReview, paymentParams, useCashConfirmation } from './cashPayment'
 import { InvoiceTotalCard } from './InvoiceTotalCard'
+import { invoiceBalance } from './invoiceBalance'
 import { shareInvoiceLink, type ShareOutcome } from './InvoiceLink'
 import { useInvoiceScrollDivider } from './useInvoiceScrollDivider'
 import { InvoiceShortcuts, type InvoiceAction } from './InvoiceShortcuts'
@@ -46,6 +47,7 @@ export interface InvoiceSummary {
   gstCents: number
   gstRegisteredAtIssue?: boolean | null
   totalCents: number
+  paidCents?: number
   jobId: string | null
   customerId?: string | null
   customerName?: string | null
@@ -276,16 +278,24 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
     }
   }, [offline])
 
+  const balance = invoiceBalance(invoice)
   const markPaid = async (method: 'BANK_TRANSFER') => {
     if (!canAct.current) return
     setMarkingPaid(true)
     try {
-      const res = (await api.patch(`/invoices/${invoice.id}/paid`, { paymentMethod: method })) as any
+      const res = (await api.patch(`/invoices/${invoice.id}/paid`, {
+        paymentMethod: method, expectedAmountCents: balance,
+      })) as any
       setInvoice((current) => ({ ...current, status: res.data.status, paymentMethod: method }))
       if (res.data.alreadyPaid) Alert.alert('Already paid', 'This invoice was already paid.')
       else AccessibilityInfo.announceForAccessibility(`${invoice.invoiceNumber} marked as paid.`)
       await refresh(true)
     } catch (err: any) {
+      if (err?.code === 'INVOICE_BALANCE_CHANGED' || err?.code === 'INVOICE_NOT_PAYABLE') {
+        Alert.alert(t('collect.check'), t('collect.balanceChanged'))
+        await refresh(false)
+        return
+      }
       const msg = err?.message || 'Please try again.'
       AccessibilityInfo.announceForAccessibility(`Couldn’t mark as paid. ${msg}`)
       Alert.alert('Couldn’t mark as paid', msg)
@@ -328,7 +338,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
     if (method === 'CASH') return cash.confirm()
     Alert.alert(
       'Mark as paid?',
-      `Mark ${invoice.invoiceNumber} (${formatAUD(invoice.totalCents)}) as paid by ${METHOD_WORDS[method]}? You can’t undo this in the app.`,
+      `Mark ${invoice.invoiceNumber} (${formatAUD(balance)}) as paid by ${METHOD_WORDS[method]}? You can’t undo this in the app.`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Mark as paid', onPress: () => markPaid(method) },
@@ -443,7 +453,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
   const cashQueued = cash.queued || awaitingCashCheck
   const unpaid = invoice.status !== 'PAID' && invoice.status !== 'VOID'
   const isDraft = invoice.status === 'DRAFT'
-  const canCollect = unpaid && !cashQueued && !issueUnknown && invoice.id === id && (!local || !!localDraft)
+  const canCollect = balance > 0 && !cashQueued && !issueUnknown && invoice.id === id && (!local || !!localDraft)
   React.useLayoutEffect(() => {
     canAct.current = canCollect
     return () => { canAct.current = false }
@@ -506,6 +516,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
   }
 
   const total = formatAUD(invoice.totalCents)
+  const partiallyPaid = unpaid && (invoice.paidCents ?? 0) > 0
   const totals: Array<[string, string]> = [
     ['Subtotal', formatAUD(invoice.subtotalCents)],
     [(invoice.gstRegisteredAtIssue ?? invoice.gstCents > 0) ? 'GST (10%)' : 'GST', formatAUD(invoice.gstCents)],
@@ -564,7 +575,8 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
         <InvoiceTotalCard
           number={invoice.invoiceNumber}
           status={status}
-          total={total}
+          total={partiallyPaid ? formatAUD(balance) : total}
+          balanceLabel={partiallyPaid ? t('collect.balance') : undefined}
           syncsToXero={unpaid && xeroConnected}
         />
 
@@ -686,6 +698,12 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
               <AppText variant="navTitle">Total</AppText>
               <AppText variant="stat" weight="600" tabular align="right" style={styles.price}>{total}</AppText>
             </View>
+            {partiallyPaid && invoice.paidCents != null ? (
+              <View accessible style={styles.row}>
+                <AppText variant="bodySm">{t('collect.received')}</AppText>
+                <AppText variant="bodySm" tabular style={styles.price}>{formatAUD(invoice.paidCents)}</AppText>
+              </View>
+            ) : null}
             <View style={[styles.rule, styles.details, dateColumns && styles.row]}>
               {details.map(([title, value]) => (
                 <View key={title} accessible accessibilityLabel={`${title}, ${value}`} style={dateColumns ? styles.dateColumn : styles.row}>
@@ -745,7 +763,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
             icon: 'share',
             onPress: shareSummary,
           },
-          ...(canCollect && !offline
+          ...(canCollect && !partiallyPaid && !offline
             ? [
                 {
                   label: 'Void invoice',

@@ -160,7 +160,9 @@ export function SignatureScreen({ route, navigation }: any) {
             </AppText>
           ) : null}
           <AppText variant="label" tone="muted">
-            {customerName ? `${customerName} agrees to pay for` : 'Customer agrees to pay for'}
+            {context.paidCents
+              ? `${customerName || 'Customer'} agrees to pay the balance for`
+              : customerName ? `${customerName} agrees to pay for` : 'Customer agrees to pay for'}
           </AppText>
           <View style={styles.summaryHead}>
             <AppText variant="subtitle" style={styles.jobTitle}>
@@ -190,6 +192,12 @@ export function SignatureScreen({ route, navigation }: any) {
                   <AppText variant="label" tone="muted" tabular>{formatAud(gstCents)}</AppText>
                 </View>
               )}
+              {context.paidCents ? (
+                <View style={styles.lineRow}>
+                  <AppText variant="label" tone="muted" style={styles.lineDesc}>{t('collect.received')}</AppText>
+                  <AppText variant="label" tone="muted" tabular>−{formatAud(context.paidCents)}</AppText>
+                </View>
+              ) : null}
             </View>
           ) : null}
           <Pressable accessibilityRole="button" accessibilityLabel={t('fieldInvoice.review')}

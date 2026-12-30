@@ -1,4 +1,5 @@
 import { identifiable, paymentParams, pendingCashIds, readCollection, useCashConfirmation } from './cashPayment'
+import { invoiceDisplayAmount } from './invoiceBalance'
 import type { PaymentParams } from '../../app/navigation/types'
 import type { InvoiceSummary } from './InvoiceDetailScreen'
 import { snapshot, snapshotOwner } from '../../offline/snapshots'
@@ -40,7 +41,7 @@ type Props = {
   route: { params: PaymentParams }
   navigation: { goBack: () => void; popToTop: () => void; navigate?: (screen: 'Profile', params: { screen: 'SyncHealth'; initial: false }) => void }
 }
-type CollectCard = (invoiceId: string, onStatus: (status: string) => void) => Promise<TapResult>
+type CollectCard = (invoiceId: string, amount: number, onStatus: (status: string) => void) => Promise<TapResult>
 const canceledMessage = 'Card payment cancelled. You can try again or choose another payment method.'
 
 export function PaymentScreen(props: Props) {
@@ -80,7 +81,7 @@ function TerminalPaymentView(props: Props & { profileId: string; checkAfterSync:
   return (
     <PaymentView
       {...props}
-      collectCard={(id, onStatus) => collectTerminalPayment(terminal, id, props.profileId, onStatus)}
+      collectCard={(id, amount, onStatus) => collectTerminalPayment(terminal, id, props.profileId, amount, onStatus)}
     />
   )
 }
@@ -105,7 +106,7 @@ function PaymentView({
     if (identifiable(initial)) return
     const cached = snapshot<InvoiceSummary>('invoice:' + invoiceId) ??
       snapshot<InvoiceSummary[]>('invoices')?.find(row => row.id === invoiceId)
-    if (cached?.id === invoiceId && cached.totalCents === initial.amountCents) return paymentParams(cached)
+    if (cached?.id === invoiceId && invoiceDisplayAmount(cached) === initial.amountCents) return paymentParams(cached)
   })
   const invoice = verified ?? initial
   const { amountCents, gstCents } = invoice
@@ -211,12 +212,19 @@ function PaymentView({
     setStep('working')
     announce('Preparing Tap to Pay')
     try {
-      const status = await collectCard(invoiceId, announce)
+      const status = await collectCard(invoiceId, amountCents, announce)
       showStatus(status, status === 'paid' ? 'card' : undefined)
     } catch (error) {
-      if ((error as { code?: string })?.code === 'UNSUPPORTED_READER') setUnsupported(true)
+      const code = (error as { code?: string })?.code
+      if (code === 'INVOICE_BALANCE_CHANGED' || code === 'INVOICE_NOT_PAYABLE') {
+        setReview(true)
+        setStep('ready')
+        announce(t('collect.balanceChanged'))
+        return
+      }
+      if (code === 'UNSUPPORTED_READER') setUnsupported(true)
       setStep(step === 'resumable' || tapToPayLock(profileId, invoiceId).pending() ? 'pending' : 'ready')
-      announce((error as { code?: string })?.code === 'UNSUPPORTED_READER'
+      announce(code === 'UNSUPPORTED_READER'
         ? t('methods.device') : error instanceof Error ? error.message : 'Unable to start the card payment.')
     }
   }
@@ -386,7 +394,8 @@ function PaymentView({
     >
       <MoneyTotal
         centered
-        label={step === 'paid' ? 'Total paid' : step === 'cashQueued' ? 'Cash awaiting sync' : t('methods.amount')}
+        label={step === 'paid' ? (invoice.paidCents ? 'Balance paid' : 'Total paid') : step === 'cashQueued' ? 'Cash awaiting sync'
+          : invoice.paidCents ? t('collect.balance') : t('methods.amount')}
         amount={formatAUD(amountCents)}
         detail={local ? t('collect.waiting') : invoice.invoiceNumber}
       />
@@ -473,7 +482,7 @@ function PaymentView({
         <View>
           <ListGroup>
             <ListRow title={paidMethod === 'cash' ? 'Cash received' : 'Amount paid'} value={formatAUD(amountCents)} />
-            {gstCents != null ? <ListRow title="GST included" value={formatAUD(gstCents)} /> : null}
+            {gstCents != null && !invoice.paidCents ? <ListRow title="GST included" value={formatAUD(gstCents)} /> : null}
             {paidMethod ? <ListRow
               title="Card fee"
               value={paidMethod === 'cash' ? '$0.00' : 'Charged by Stripe'}

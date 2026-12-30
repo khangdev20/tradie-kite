@@ -27,6 +27,7 @@ import { useActiveRole } from '../../hooks/useActiveRole'
 import { formatAEST } from '../../utils/dates'
 import { formatAUD } from '../../utils/gst'
 import { invoiceStatusDisplay, type InvoiceSummary } from '../invoices/InvoiceDetailScreen'
+import { invoiceDisplayAmount } from '../invoices/invoiceBalance'
 import { EarningsChart } from './EarningsChart'
 import type { EarningsPeriod as Period, EarningsPoint } from './earningsSeries'
 
@@ -415,7 +416,7 @@ export function EarningsScreen({ navigation }: any) {
                 <MoneyRow
                   key={inv.id}
                   title={title}
-                  amount={formatAUD(inv.totalCents)}
+                  amount={formatAUD(invoiceDisplayAmount(inv))}
                   detail={detail}
                   tone={status.tone}
                   divider={i < recent.length - 1}

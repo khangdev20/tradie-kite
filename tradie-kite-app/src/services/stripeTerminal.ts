@@ -47,6 +47,7 @@ export async function collectTerminalPayment(
   terminal: ReturnType<typeof Terminal.useStripeTerminal>,
   invoiceId: string,
   profileId: string,
+  expectedAmountCents: number,
   onStatusChange: (status: string) => void,
 ): Promise<TapResult> {
   const headers = { 'X-Expected-Profile-Id': profileId }
@@ -83,11 +84,12 @@ export async function collectTerminalPayment(
     let intent
     try {
       const { data } = await api.post<unknown, { data: { clientSecret: string | null; paymentIntentId: string } }>(
-        '/payments/tap-to-pay', { invoiceId }, { headers },
+        '/payments/tap-to-pay', { invoiceId, expectedAmountCents }, { headers },
       )
       intent = data
     } catch (error) {
       if (!wasPending && error instanceof ApiError && (error.status === 403 ||
+        error.code === 'INVOICE_BALANCE_CHANGED' || error.code === 'INVOICE_NOT_PAYABLE' ||
         error.code === 'STRIPE_CONNECT_NOT_READY' || error.code === 'STRIPE_CONNECT_NOT_CONFIGURED')) {
         lock.clear()
         throw error

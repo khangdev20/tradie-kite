@@ -10,6 +10,7 @@ import api from '../../services/apiService'
 import { useAuthStore } from '../../store/auth.store'
 import { formatAUD } from '../../utils/gst'
 import type { InvoiceSummary } from './InvoiceDetailScreen'
+import { invoiceBalance, invoiceDisplayAmount } from './invoiceBalance'
 
 // The flag carries no customer data. It is scoped and cleared alongside that account's cache.
 const inFlight = new Set<string>()
@@ -26,7 +27,8 @@ export function clearCashReview(profile: string | undefined, id: string) {
 export function paymentParams(invoice: InvoiceSummary): PaymentParams {
   return {
     profileId: useAuthStore.getState?.()?.profileContext?.activeProfile.id,
-    invoiceId: invoice.id, amountCents: invoice.totalCents, gstCents: invoice.gstCents,
+    invoiceId: invoice.id, amountCents: invoiceDisplayAmount(invoice), gstCents: invoice.gstCents,
+    ...(invoice.paidCents && invoiceBalance(invoice) > 0 ? { paidCents: invoice.paidCents } : {}),
     invoiceNumber: invoice.id.startsWith('local-invoice-') ? undefined : invoice.invoiceNumber,
     customerName: invoice.customerName ?? undefined, jobTitle: invoice.jobTitle ?? undefined,
     jobId: invoice.jobId ?? undefined, status: invoice.status,
@@ -134,8 +136,9 @@ export function useCashConfirmation(request: CashRequest) {
       let writing = false
       try {
         if (!valid()) return review()
+        const expectedAmountCents = invoice.amountCents
         if (mode === 'queue') {
-          if (!addToQueue('RECORD_CASH_PAYMENT', { invoiceId: id })) return review()
+          if (!addToQueue('RECORD_CASH_PAYMENT', { invoiceId: id, expectedAmountCents })) return review()
           request.onQueued?.()
           return
         }
@@ -153,12 +156,13 @@ export function useCashConfirmation(request: CashRequest) {
         writing = true
         type Recorded = { success: boolean; data: { invoiceId: string; status: string; alreadyPaid?: boolean } }
         const result = mode === 'detail'
-          ? await api.patch<unknown, Recorded>('/invoices/' + id + '/paid', { paymentMethod: 'CASH' }, options)
-          : await api.post<unknown, Recorded>('/payments/record-cash', { invoiceId: id }, options)
+          ? await api.patch<unknown, Recorded>('/invoices/' + id + '/paid', { paymentMethod: 'CASH', expectedAmountCents }, options)
+          : await api.post<unknown, Recorded>('/payments/record-cash', { invoiceId: id, expectedAmountCents }, options)
         if (!result?.success || result.data?.invoiceId !== id || result.data.status !== 'PAID') return review(t('collect.unknown'))
         offlineStorage.delete(key)
         if (current.current === fingerprint && owner === snapshotOwner()) request.onPaid(!!result.data.alreadyPaid)
       } catch (error: any) {
+        if (error?.code === 'INVOICE_BALANCE_CHANGED') return review(t('collect.balanceChanged'))
         if (error?.status === 409 && current.current && owner === snapshotOwner()) {
           request.onReview()
           Alert.alert(t('collect.conflict'), isChinese ? t('collect.blocked') : error.message)

@@ -278,6 +278,17 @@ describe('Invoices list', () => {
     expect(hasText(r, '3 days overdue')).toBe(true)
   })
 
+  it('uses the remaining balance for totals and the Collect button at 200% text', async () => {
+    jest.mocked(useWindowDimensions).mockReturnValue({ width: 320, height: 844, scale: 3, fontScale: 2 })
+    const item = invoice({ customerName: 'Mia Carter', status: 'OVERDUE', totalCents: 11000, paidCents: 3000 })
+    serve({ '/invoices': { invoices: [item] } })
+    const r = await render(<InvoiceListScreen navigation={navigation} />)
+    expect(r.root.findByProps({ accessibilityLabel: 'To collect, $80.00' })).toBeDefined()
+    expect(hasText(r, '$110.00')).toBe(false)
+    await act(async () => pressable(r, 'Collect payment for INV-0042, Mia Carter, $80.00').props.onPress())
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Payment', expect.objectContaining({ amountCents: 8000 }))
+  })
+
   it('includes every cursor page in invoice totals', async () => {
     mockApi.get.mockResolvedValueOnce({success:true,data:{invoices:[invoice({id:'a'})],meta:{nextCursor:'x/y'}}})
       .mockResolvedValueOnce({success:true,data:{invoices:[invoice({id:'b'})],meta:{nextCursor:null}}})
@@ -523,7 +534,7 @@ describe('Earnings', () => {
       '/invoices': {
         invoices: [
           invoice({ id: 'p', invoiceNumber: 'INV-0040', status: 'PAID', totalCents: 30800, paidAt: now.toISOString() }),
-          invoice({ id: 's', invoiceNumber: 'INV-0041', status: 'SENT', totalCents: 28600 }),
+          invoice({ id: 's', invoiceNumber: 'INV-0041', status: 'SENT', totalCents: 11000, paidCents: 3000 }),
           invoice({ id: 'd', invoiceNumber: 'INV-0043', status: 'DRAFT', totalCents: 9900 }),
         ],
       },
@@ -533,6 +544,8 @@ describe('Earnings', () => {
     expect(hasText(r, 'Recent')).toBe(true)
     expect(hasText(r, 'INV-0040')).toBe(true)
     expect(hasText(r, 'INV-0041')).toBe(true)
+    expect(hasText(r, '$80.00')).toBe(true)
+    expect(hasText(r, '$110.00')).toBe(false)
     expect(hasText(r, 'Awaiting payment')).toBe(true)
     expect(hasText(r, 'INV-0043')).toBe(false)
     // ADR-0051: Pending stat and payouts stay, no invented delta

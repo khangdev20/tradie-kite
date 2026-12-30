@@ -135,9 +135,38 @@ describe('Invoice detail: Mark as paid', () => {
     await act(async () => {
       await buttons.find((b) => b.text === 'Mark as paid').onPress()
     })
-    expect(mockApi.patch).toHaveBeenCalledWith('/invoices/i1/paid', { paymentMethod: 'BANK_TRANSFER' })
+    expect(mockApi.patch).toHaveBeenCalledWith('/invoices/i1/paid', { paymentMethod: 'BANK_TRANSFER', expectedAmountCents: 55000 })
     expect(hasText(r, 'Paid')).toBe(true)
     expect(r.root.findAll((n) => n.props.accessibilityLabel === 'Mark INV-0002 as paid').length).toBe(0)
+  })
+
+  it('keeps the original total and GST but only confirms the remaining balance', async () => {
+    const partial = { subtotalCents: 10000, gstCents: 1000, totalCents: 11000, paidCents: 3000 }
+    mockApi.get.mockImplementation(() => body(invoice(partial)))
+    const alert = jest.spyOn(Alert, 'alert')
+    const r = await open(partial)
+    expect(r.root.findAllByProps({ accessibilityLabel: 'Balance due, $80.00' }).length).toBeGreaterThan(0)
+    expect(r.root.findAllByProps({ accessibilityLabel: 'Invoice total, $110.00' }).length).toBeGreaterThan(0)
+    expect(hasText(r, '$10.00')).toBe(true)
+    expect(hasText(r, '$30.00')).toBe(true)
+    await press(r, 'Get signature')
+    expect(navigation.navigate).toHaveBeenCalledWith('Signature', expect.objectContaining({
+      amountCents: 8000, paidCents: 3000, gstCents: 1000,
+    }))
+    await press(r, 'Collect payment')
+    expect(navigation.navigate).toHaveBeenCalledWith('Payment', expect.objectContaining({ amountCents: 8000, paidCents: 3000 }))
+    await press(r, 'Mark INV-0002 as paid')
+    await press(r, 'Bank transfer')
+    const { message, buttons } = confirmButtons(alert)
+    expect(message).toContain('$80.00')
+    mockApi.patch.mockRejectedValueOnce({ code: 'INVOICE_BALANCE_CHANGED', status: 409 })
+    mockApi.get.mockImplementation(() => body(invoice({ ...partial, paidCents: 4000 })))
+    await act(async () => buttons.find(b => b.text === 'Mark as paid').onPress())
+    expect(mockApi.patch).toHaveBeenCalledWith('/invoices/i1/paid', { paymentMethod: 'BANK_TRANSFER', expectedAmountCents: 8000 })
+    expect(mockApi.patch).toHaveBeenCalledTimes(1)
+    expect(confirmButtons(alert).message).toContain('balance has changed')
+    expect(hasText(r, '$70.00')).toBe(true)
+    mockApi.get.mockReset()
   })
 
   it('makes no call when the method sheet is cancelled', async () => {
@@ -172,7 +201,7 @@ describe('Invoice detail: Mark as paid', () => {
     await act(async () => {
       await confirmButtons(alert).buttons.find((b) => b.text === 'Mark as paid').onPress()
     })
-    expect(mockApi.patch).toHaveBeenCalledWith('/invoices/i1/paid', { paymentMethod: 'CASH' }, { headers: { 'X-Expected-Profile-Id': 'p1' } })
+    expect(mockApi.patch).toHaveBeenCalledWith('/invoices/i1/paid', { paymentMethod: 'CASH', expectedAmountCents: 55000 }, { headers: { 'X-Expected-Profile-Id': 'p1' } })
     expect(alert).toHaveBeenLastCalledWith('Already paid', 'This invoice was already paid.')
   })
 

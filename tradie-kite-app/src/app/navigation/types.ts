@@ -49,6 +49,7 @@ export type PaymentParams = Partial<InvoiceJob> & {
   invoiceId: string
   amountCents: number
   gstCents?: number
+  paidCents?: number
 }
 
 export type SignatureParams = PaymentParams & {

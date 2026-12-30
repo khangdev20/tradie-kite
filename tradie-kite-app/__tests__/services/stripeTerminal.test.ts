@@ -1,4 +1,4 @@
-import api from '../../src/services/apiService'
+import api, { ApiError } from '../../src/services/apiService'
 import { tapToPayLock } from '../../src/offline/tapToPay'
 import { collectTerminalPayment, readPaymentStatus } from '../../src/services/stripeTerminal'
 
@@ -36,7 +36,7 @@ function reader() {
 
 function collect(terminal: ReturnType<typeof reader>) {
   return collectTerminalPayment(terminal as unknown as Parameters<typeof collectTerminalPayment>[0],
-    invoiceId, profileId, progress)
+    invoiceId, profileId, 8000, progress)
 }
 
 beforeEach(() => {
@@ -57,6 +57,15 @@ it('checks this device before opening a Stripe payment session', async () => {
   expect(lock.pending()).toBe(false)
 })
 
+it.each(['INVOICE_BALANCE_CHANGED', 'INVOICE_NOT_PAYABLE'])('never presents a card on %s before reservation', async code => {
+  const terminal = reader()
+  post.mockRejectedValueOnce(Object.assign(new ApiError('Check invoice'), { code, status: 409 }))
+  await expect(collect(terminal)).rejects.toMatchObject({ code })
+  expect(lock.pending()).toBe(false)
+  expect(terminal.collectPaymentMethod).not.toHaveBeenCalled()
+  expect(post).toHaveBeenCalledTimes(1)
+})
+
 it.each(['returned', 'thrown'])('automatically requests cancellation for a %s CANCELED from collect only', async (mode) => {
   const terminal = reader()
   if (mode === 'returned') terminal.collectPaymentMethod.mockResolvedValue({ error: canceled })
@@ -64,7 +73,7 @@ it.each(['returned', 'thrown'])('automatically requests cancellation for a %s CA
   post.mockResolvedValueOnce(session).mockResolvedValueOnce({ data: { state: 'canceled' } })
   expect(await collect(terminal)).toBe('canceled')
   expect(post.mock.calls).toEqual([
-    ['/payments/tap-to-pay', { invoiceId }, options],
+    ['/payments/tap-to-pay', { invoiceId, expectedAmountCents: 8000 }, options],
     ['/payments/tap-to-pay/cancel', request, options],
   ])
   expect(terminal.confirmPaymentIntent).not.toHaveBeenCalled()

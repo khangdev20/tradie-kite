@@ -47,6 +47,7 @@ import { useHaptics } from '@tradiemate/ui-native'
 import { trackEvent } from '../../services/analytics'
 import { formatAUD } from '../../utils/gst'
 import { readInvoiceQuotes } from '../invoices/AcceptedQuote'
+import { invoiceDisplayAmount } from '../invoices/invoiceBalance'
 import { useAuthStore } from '../../store/auth.store'
 import { isToday } from 'date-fns'
 import { jobStatusDisplay, needsAppointment, needsResponse } from '../../utils/jobStatus'
@@ -739,7 +740,7 @@ export function JobDetailScreen({ route, navigation }: any) {
           <View style={[styles.section, styles.statusRow]}>
             <AppText variant="navTitle" accessibilityRole="header">{job.invoice.invoiceNumber}</AppText>
             {Number.isSafeInteger(job.invoice.totalCents) ? (
-              <AppText variant="subtitle" tabular>{formatAUD(job.invoice.totalCents)}</AppText>
+              <AppText variant="subtitle" tabular>{formatAUD(invoiceDisplayAmount(job.invoice))}</AppText>
             ) : null}
           </View>
         ) : !job.invoice && !local && (job.status === 'IN_PROGRESS' || job.status === 'COMPLETED') ? (

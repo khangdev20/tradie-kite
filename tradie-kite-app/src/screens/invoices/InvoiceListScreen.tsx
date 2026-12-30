@@ -47,6 +47,7 @@ import { useTabScrollToTop } from '../../hooks/useTabScrollToTop'
 import { formatAUD } from '../../utils/gst'
 import { readInvoices } from '../../services/invoiceListRead'
 import { invoiceStatusDisplay, type InvoiceSummary as Invoice } from './InvoiceDetailScreen'
+import { invoiceBalance, invoiceDisplayAmount } from './invoiceBalance'
 import { invoiceDateLine } from './invoiceDateLine'
 import { useInvoiceScrollDivider } from './useInvoiceScrollDivider'
 
@@ -81,13 +82,13 @@ function InvoiceRow({ invoice, now, searching, single, largeText, onPress, cashQ
   const title = customerName || jobTitle || invoiceNumber
   const secondaryJob = customerName && jobTitle ? jobTitle : null
   const overdue = !cashQueued && invoice.status === 'OVERDUE'
-  const collectible = !cashQueued && (overdue || invoice.status === 'SENT')
+  const collectible = !cashQueued && (overdue || invoice.status === 'SENT') && invoiceBalance(invoice) > 0
   const hasAction = collectible || cashQueued
   const missingDue = collectible && !invoice.dueAt ? t('invoices.noDue') : null
   const paidDate = invoice.status === 'PAID' && !!invoice.paidAt
   const dateLine = invoiceDateLine(invoice, t, language)
   const status = invoiceStatusDisplay(invoice, now, t, 'list')
-  const amount = formatAUD(invoice.totalCents)
+  const amount = formatAUD(invoiceDisplayAmount(invoice))
   const stacked = largeText || amount.length > 11
   const sideBySide = collectible && !stacked
   const reference = title === invoiceNumber ? null : invoiceNumber
@@ -277,7 +278,7 @@ export function InvoiceListScreen({ navigation, route }: any) {
   // Money the customer has been asked for: sent or overdue. Drafts are not issued yet.
   const totalToCollect = invoices
     .filter(inv => inv.status === 'SENT' || inv.status === 'OVERDUE')
-    .reduce((sum, inv) => sum + inv.totalCents, 0)
+    .reduce((sum, inv) => sum + invoiceBalance(inv), 0)
 
   // Paid since Monday (same week start as GET /earnings/stats?period=week), from paidAt.
   const now = new Date()
@@ -301,7 +302,7 @@ export function InvoiceListScreen({ navigation, route }: any) {
   })
 
   const overdueInvoices = filteredInvoices.filter(i => i.status === 'OVERDUE')
-  const overdueTotal = overdueInvoices.reduce((sum, i) => sum + i.totalCents, 0)
+  const overdueTotal = overdueInvoices.reduce((sum, i) => sum + invoiceBalance(i), 0)
   const datePrefix = tab === 'paid' ? t('invoices.paid') : tab === 'unpaid' ? t('invoices.due') : t('invoices.created')
   const groupTitle = (key: string) => {
     if (key === 'missing') {

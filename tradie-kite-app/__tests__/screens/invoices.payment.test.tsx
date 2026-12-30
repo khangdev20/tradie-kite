@@ -135,7 +135,7 @@ it('offers offline cash without claiming it was posted', async () => {
   await act(async () => button('Record cash payment').props.onPress())
   expect(mockQueue).not.toHaveBeenCalled()
   await act(async () => (Alert.alert as jest.Mock).mock.calls.at(-1)[2][1].onPress())
-  expect(mockQueue).toHaveBeenCalledWith('RECORD_CASH_PAYMENT', { invoiceId: 'invoice-1' })
+  expect(mockQueue).toHaveBeenCalledWith('RECORD_CASH_PAYMENT', { invoiceId: 'invoice-1', expectedAmountCents: 1100 })
   expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith('Cash payment queued for sync')
   expect(mockCollect).not.toHaveBeenCalled()
 })
@@ -149,7 +149,7 @@ it('queues cash behind the signature if connectivity returns before upload', asy
   expect(button('Payment link or QR')).toBeUndefined()
   await act(async () => button('Record cash payment').props.onPress())
   await act(async () => answer(1))
-  expect(mockQueue).toHaveBeenCalledWith('RECORD_CASH_PAYMENT', { invoiceId: 'invoice-1' })
+  expect(mockQueue).toHaveBeenCalledWith('RECORD_CASH_PAYMENT', { invoiceId: 'invoice-1', expectedAmountCents: 1100 })
   expect(api.post).not.toHaveBeenCalled()
   expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith('Cash payment queued for sync')
 })
@@ -258,7 +258,26 @@ it('identifies cash, does nothing on cancel, and commits once after a fresh chec
   expect(button('Share receipt')).toBeDefined()
 })
 
-it.each([{ status: 'PAID' }, { status: 'VOID' }, { totalCents: 1101 }, { customerName: 'Other' }])(
+it('blocks collection after Tap to Pay reports a changed balance, then confirms only the new amount', async () => {
+  mockCollect.mockRejectedValueOnce(Object.assign(new Error('Changed'), { code: 'INVOICE_BALANCE_CHANGED' }))
+  await mount()
+  await act(async () => button('Start Tap to Pay').props.onPress())
+  expect(mockCollect).toHaveBeenCalledWith(expect.anything(), 'invoice-1', 'profile-1', 1100, expect.any(Function))
+  expect(button('Record cash payment')).toBeUndefined()
+  const row = { ...liveInvoice, totalCents: 11000, paidCents: 3000, gstCents: 1000 }
+  ;(api.get as jest.Mock).mockResolvedValueOnce({ success: true, data: row }).mockResolvedValueOnce({ success: true, data: row })
+  await act(async () => button('Check payment status').props.onPress())
+  await act(async () => button('Record cash payment').props.onPress())
+  expect((Alert.alert as jest.Mock).mock.calls.at(-1)[1]).toContain('$80.00 AUD')
+  ;(api.post as jest.Mock).mockResolvedValueOnce({ success: true, data: { invoiceId: 'invoice-1', status: 'PAID' } })
+  await act(async () => answer(1))
+  expect(api.post).toHaveBeenCalledWith('/payments/record-cash',
+    { invoiceId: 'invoice-1', expectedAmountCents: 8000 }, expect.anything())
+  expect(button('Share receipt')).toBeDefined()
+  expect(JSON.stringify(renderer.toJSON())).not.toContain('GST included')
+})
+
+it.each([{ status: 'PAID' }, { status: 'VOID' }, { totalCents: 1101 }, { paidCents: 100 }, { customerName: 'Other' }])(
   'blocks a changed invoice at confirmation %j', async change => {
     await mount()
     ;(api.get as jest.Mock).mockResolvedValueOnce({ success: true, data: { ...liveInvoice, ...change } })
