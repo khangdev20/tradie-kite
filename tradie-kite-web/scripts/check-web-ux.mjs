@@ -618,6 +618,15 @@ for (const width of [320, 352, 1152]) {
     }
     assert.equal(await link("See tradie features").getAttribute("href"), "/for-tradies");
     assert.equal(await page.locator("#payments :is(a, button) img").count(), 0);
+    const logos = page.locator("#payments").getByRole("group", { name: "Supported payment methods" });
+    assert.deepEqual(await logos.getByRole("img").evaluateAll((images) => images.map((img) => img.alt)),
+      ["Visa", "Mastercard", "Stripe"]);
+    assert(await logos.evaluate((group) => {
+      const rect = group.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= innerWidth && group.scrollWidth <= group.clientWidth &&
+        [group, ...group.querySelectorAll("span")].every((el) =>
+          getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)");
+    }), "Payment marks should fit directly on the green section");
     await link("See a sample job").press("Enter");
     await page.waitForURL(origin + "/#walkthrough");
     const area = page.locator("#walkthrough");

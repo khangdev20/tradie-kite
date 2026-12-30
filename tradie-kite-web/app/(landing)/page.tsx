@@ -205,7 +205,7 @@ function Payments() {
     <section
       id="payments"
       aria-labelledby="payments-heading"
-      className="bg-forest-green py-12 text-warm-ivory sm:py-16 lg:py-20"
+      className="bg-forest-green py-12 text-warm-ivory sm:py-16 lg:py-20 print:bg-transparent print:text-ink print:[&_p]:text-ink"
     >
       <div className="home-width grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
         <div>
