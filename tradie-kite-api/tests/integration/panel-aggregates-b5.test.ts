@@ -16,7 +16,7 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B5 aggregates', () => {
   let headers: Record<string, string>
   let seq = 0
 
-  type Org = { accountId: string; orgId: string }
+  type Org = { accountId: string; orgId: string; ownerProfileId: string }
   let A: Org
   let B: Org
   let tz: string
@@ -32,8 +32,8 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B5 aggregates', () => {
     })
     expect(res.statusCode, res.body).toBe(201)
     const accountId = res.json().data.tradie_id as string
-    const [p] = await sql`select org_id from profiles where account_id = ${accountId}`
-    return { accountId, orgId: p.org_id as string }
+    const [p] = await sql`select id, org_id from profiles where account_id = ${accountId}`
+    return { accountId, orgId: p.org_id as string, ownerProfileId: p.id as string }
   }
 
   /** An instant `hour` hours after the local midnight starting `day`. */
@@ -63,7 +63,7 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B5 aggregates', () => {
   }
 
   const get = async (o: Org, path: string) => {
-    const res = await api.inject({ method: 'GET', url: `/internal/orgs/${o.orgId}${path}`, headers })
+    const res = await api.inject({ method: 'GET', url: `/internal/orgs/${o.orgId}${path}`, headers: { ...headers, 'x-actor-profile-id': o.ownerProfileId } })
     expect(res.statusCode, `${path}: ${res.body}`).toBe(200)
     return res.json().data
   }

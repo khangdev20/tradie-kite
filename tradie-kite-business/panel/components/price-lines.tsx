@@ -57,7 +57,8 @@ export function PriceLines({ lines, setLines, issues, max = 50, min = 1, showKin
 }) {
   const container = useRef<HTMLDivElement>(null)
   const focusIndex = useRef<number | null>(null)
-  const nextKey = useRef(lines.length)
+  // Editing again after review can remount this list with gaps in the keys.
+  const nextKey = useRef(Math.max(0, ...lines.map(line => line.key + 1)))
 
   useEffect(() => {
     if (focusIndex.current === null) return

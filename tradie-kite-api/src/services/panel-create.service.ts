@@ -25,7 +25,7 @@ const owner = alias(tradies, 'owner')
 
 export async function requirePanelActor(exec: typeof db | DbTransaction, org: ResolvedOrg, profileId: string) {
   const query = exec.select({
-    accountId: profiles.accountId, onboarded: owner.isOnboarded, timezone: organisations.timezone,
+    accountId: profiles.accountId, role: profiles.role, onboarded: owner.isOnboarded, timezone: organisations.timezone,
   }).from(organisations)
     .innerJoin(owner, eq(owner.id, organisations.ownerId))
     .innerJoin(profiles, eq(profiles.orgId, organisations.id))
@@ -37,6 +37,14 @@ export async function requirePanelActor(exec: typeof db | DbTransaction, org: Re
     ))
   const [actor] = await (exec === db ? query : query.for('share'))
   if (!actor) throw new AppError('Your current profile cannot make this change.', 403, 'FORBIDDEN_ROLE')
+  return actor
+}
+
+export async function requirePanelOwner(exec: typeof db | DbTransaction, org: ResolvedOrg, profileId: string) {
+  const actor = await requirePanelActor(exec, org, profileId)
+  if (actor.role !== 'owner' || actor.accountId !== org.ownerId) {
+    throw new AppError('Only the business owner can access payments and reports.', 403, 'FORBIDDEN_ROLE')
+  }
   return actor
 }
 

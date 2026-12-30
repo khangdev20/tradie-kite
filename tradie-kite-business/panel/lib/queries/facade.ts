@@ -2,9 +2,11 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import type { PanelCustomerCreateBody, PanelJobCreateBody } from '@tradiemate/contracts/panel'
+import type { PanelCustomerCreateBody, PanelInvoicePreviewBody, PanelJobCreateBody } from '@tradiemate/contracts/panel'
 import {
   createCustomer, createJob,
+  createInvoice, fetchInvoiceJobs, fetchInvoiceJob, fetchInvoice, issueInvoice, previewInvoice, shareInvoice,
+  type InvoiceActionInput, type CreateInvoiceInput,
   fetchCustomer, fetchCustomerJobs, fetchCustomers, fetchInvoices, fetchPaymentsSummary, remindInvoice, saveCustomerNotes,
 } from '../api/facade'
 import { usePanelSession } from '../../app/panel-session'
@@ -96,13 +98,93 @@ export function useCreateJob() {
 }
 
 export function usePaymentsSummary() {
-  const { orgId, profileId } = usePanelSession()
-  return useQuery({ queryKey: scopedKey(orgId, profileId, 'payments-summary'), queryFn: fetchPaymentsSummary })
+  const { orgId, profileId, role } = usePanelSession()
+  return useQuery({
+    queryKey: scopedKey(orgId, profileId, 'payments-summary'),
+    queryFn: () => fetchPaymentsSummary(profileId), enabled: role === 'owner',
+  })
 }
 
 export function useInvoices() {
+  const { orgId, profileId, role } = usePanelSession()
+  return useCursorList(scopedKey(orgId, profileId, 'invoices'), cursor => fetchInvoices(profileId, cursor), role === 'owner')
+}
+
+export function useInvoiceJobs(q = '') {
+  const { orgId, profileId, role } = usePanelSession()
+  const search = q.trim()
+  return useCursorList(scopedKey(orgId, profileId, 'invoice-jobs', search),
+    cursor => fetchInvoiceJobs(profileId, cursor, search), role === 'owner')
+}
+
+export function useInvoiceJob(id: string | undefined) {
+  const { orgId, profileId, role } = usePanelSession()
+  return useQuery({
+    queryKey: scopedKey(orgId, profileId, 'invoice-job', id ?? 'none'),
+    queryFn: () => fetchInvoiceJob(profileId, id as string),
+    enabled: role === 'owner' && !!id, staleTime: 0,
+  })
+}
+
+export function useInvoice(id: string | undefined) {
+  const { orgId, profileId, role } = usePanelSession()
+  return useQuery({
+    queryKey: scopedKey(orgId, profileId, 'invoice', id ?? 'none'),
+    queryFn: () => fetchInvoice(profileId, id as string),
+    enabled: role === 'owner' && !!id, staleTime: 0,
+  })
+}
+
+function useRefreshInvoices() {
+  const qc = useQueryClient()
   const { orgId, profileId } = usePanelSession()
-  return useCursorList(scopedKey(orgId, profileId, 'invoices'), fetchInvoices)
+  return useCallback(() => Promise.all([
+    'invoices', 'invoice', 'invoice-jobs', 'invoice-job', 'payments-summary',
+    'overview', 'reports', 'customer', 'customers', 'customer-jobs',
+  ].map(resource => qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, resource) }))), [qc, orgId, profileId])
+}
+
+export function usePreviewInvoice() {
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshInvoices()
+  return useMutation({
+    ...directWrite,
+    mutationFn: (body: PanelInvoicePreviewBody) => previewInvoice(profileId, body),
+    onError: error => error instanceof PanelApiError && error.status === 409 ? refresh() : undefined,
+  })
+}
+
+export function useCreateInvoice() {
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshInvoices()
+  return useMutation({
+    ...directWrite,
+    mutationFn: (input: CreateInvoiceInput) => createInvoice(profileId, input),
+    onSettled: refresh,
+  })
+}
+
+export function useIssueInvoice() {
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshInvoices()
+  return useMutation({
+    ...directWrite,
+    mutationFn: (input: InvoiceActionInput) => issueInvoice(profileId, input),
+    onSettled: refresh,
+  })
+}
+
+// A private link belongs only to the calling dialog, outside the mutation cache.
+export function useShareInvoice() {
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshInvoices()
+  return useCallback(async (input: InvoiceActionInput) => {
+    try {
+      return await shareInvoice(profileId, input)
+    } finally {
+      await refresh()
+    }
+  }, [profileId, refresh])
 }
 
 export function useSaveCustomerNotes() {
@@ -120,11 +202,12 @@ export function useSaveCustomerNotes() {
 }
 
 export function useRemindInvoice() {
-  const qc = useQueryClient()
-  const { orgId, profileId } = usePanelSession()
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshInvoices()
   return useMutation({
-    mutationFn: (vars: { id: string; idempotencyKey: string }) => remindInvoice(vars.id, profileId, vars.idempotencyKey),
-    onSuccess: () => qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'invoices') }),
+    ...directWrite,
+    mutationFn: (input: InvoiceActionInput) => remindInvoice(profileId, input),
+    onSettled: refresh,
   })
 }
 // —— Wave 2/3 ——
@@ -139,8 +222,11 @@ export function useOverview() {
   return useQuery({ queryKey: scopedKey(orgId, profileId, 'overview'), queryFn: () => fetchOverview(profileId) })
 }
 export function useReports(period: string) {
-  const { orgId, profileId } = usePanelSession()
-  return useQuery({ queryKey: scopedKey(orgId, profileId, 'reports', period), queryFn: () => fetchReports(period) })
+  const { orgId, profileId, role } = usePanelSession()
+  return useQuery({
+    queryKey: scopedKey(orgId, profileId, 'reports', period),
+    queryFn: () => fetchReports(profileId, period), enabled: role === 'owner',
+  })
 }
 export function useQuotesSummary() {
   const { orgId, profileId } = usePanelSession()

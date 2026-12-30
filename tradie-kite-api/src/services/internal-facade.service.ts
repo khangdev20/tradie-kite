@@ -57,7 +57,9 @@ function nudgeRevision(candidates: unknown[]) {
   return createHmac('sha256', env.JWT_SECRET).update(JSON.stringify(candidates)).digest('hex')
 }
 const QUOTE_NUDGE_BATCH = 20
-const REPORT_ROW_CAP = 20_000
+const openBalance = sql`greatest(${invoices.totalCents} - ${invoices.paidCents}, 0)`
+const isOwed = sql`${invoices.status} in ('SENT','OVERDUE') and ${openBalance} > 0`
+const isPastDue = sql`(${invoices.status} = 'OVERDUE' or (${invoices.status} = 'SENT' and ${invoices.dueAt} < now())) and ${openBalance} > 0`
 
 const num = (v: unknown): number => {
   const n = Number(v ?? 0)
@@ -304,7 +306,7 @@ const keysetBefore = (createdAt: AnyPgColumn, id: AnyPgColumn, anchor: string | 
  * The outer table is named in full: drizzle renders a lone column unqualified, which the
  * subquery would bind to `invoices` instead.
  */
-const customerOverdueSql = sql<string>`(select coalesce(sum(i.total_cents - i.paid_cents), 0)::bigint from invoices i
+const customerOverdueSql = sql<string>`(select coalesce(sum(greatest(i.total_cents - i.paid_cents, 0)), 0)::bigint from invoices i
   where i.org_id = "customers"."org_id" and i.customer_id = "customers"."id"
     and (i.status = 'OVERDUE' or (i.status = 'SENT' and i.due_at < now())))`
 
@@ -437,13 +439,14 @@ export class InternalFacadeService {
         status: jobs.status,
         scheduledAt: jobs.scheduledAt,
         completedAt: jobs.completedAt,
+        invoiceId: invoices.id,
         invoiceNumber: invoices.invoiceNumber,
         invoiceStatus: invoices.status,
         totalCents: invoices.totalCents,
         paidCents: invoices.paidCents,
       })
       .from(jobs)
-      .leftJoin(invoices, and(eq(invoices.jobId, jobs.id), eq(invoices.orgId, jobs.orgId), ne(invoices.status, 'VOID')))
+      .leftJoin(invoices, and(eq(invoices.jobId, jobs.id), eq(invoices.orgId, jobs.orgId), eq(invoices.customerId, jobs.customerId), ne(invoices.status, 'VOID')))
       .where(and(
         ownedBy(jobs, org),
         eq(jobs.customerId, customerId),
@@ -459,8 +462,9 @@ export class InternalFacadeService {
       status: r.status,
       scheduledAt: r.scheduledAt?.toISOString() ?? null,
       completedAt: r.completedAt?.toISOString() ?? null,
-      invoice: r.invoiceNumber && r.invoiceStatus && r.totalCents !== null
+      invoice: r.invoiceId && r.invoiceNumber && r.invoiceStatus && r.totalCents !== null
         ? {
+            id: r.invoiceId,
             number: r.invoiceNumber,
             status: r.invoiceStatus,
             totalCents: r.totalCents,
@@ -488,13 +492,13 @@ export class InternalFacadeService {
     const monthStart = startOfUnitTz('month', org.timezone)
     const [agg] = await db
       .select({
-        owed: sql<string>`coalesce(sum(case when ${invoices.status} in ('SENT','OVERDUE') then ${invoices.totalCents} - ${invoices.paidCents} else 0 end), 0)::bigint`,
-        overdue: sql<string>`coalesce(sum(case when ${invoices.status} = 'OVERDUE' or (${invoices.status} = 'SENT' and ${invoices.dueAt} < now()) then ${invoices.totalCents} - ${invoices.paidCents} else 0 end), 0)::bigint`,
+        owed: sql<string>`coalesce(sum(case when ${isOwed} then ${openBalance} else 0 end), 0)::bigint`,
+        overdue: sql<string>`coalesce(sum(case when ${isPastDue} then ${openBalance} else 0 end), 0)::bigint`,
         paidMonth: sql<string>`coalesce(sum(case when ${invoices.status} = 'PAID' and ${invoices.paidAt} >= ${monthStart} then ${invoices.totalCents} else 0 end), 0)::bigint`,
         gstMonth: sql<string>`coalesce(sum(case when ${invoices.status} = 'PAID' and ${invoices.paidAt} >= ${monthStart} then ${invoices.gstCents} else 0 end), 0)::bigint`,
         invoiceCount: sql<string>`count(*)::bigint`,
-        owedCount: sql<string>`(count(*) filter (where ${invoices.status} in ('SENT','OVERDUE')))::bigint`,
-        overdueCount: sql<string>`(count(*) filter (where ${invoices.status} = 'OVERDUE' or (${invoices.status} = 'SENT' and ${invoices.dueAt} < now())))::bigint`,
+        owedCount: sql<string>`(count(*) filter (where ${isOwed}))::bigint`,
+        overdueCount: sql<string>`(count(*) filter (where ${isPastDue}))::bigint`,
       })
       .from(invoices)
       .where(ownedBy(invoices, org))
@@ -529,7 +533,10 @@ export class InternalFacadeService {
         id: invoices.id,
         number: invoices.invoiceNumber,
         status: invoices.status,
+        jobId: jobs.id,
+        customerId: customers.id,
         totalCents: invoices.totalCents,
+        paidCents: invoices.paidCents,
         gstCents: invoices.gstCents,
         customerName: customers.name,
         dueAt: invoices.dueAt,
@@ -538,7 +545,7 @@ export class InternalFacadeService {
         profileName: profiles.displayName,
       })
       .from(invoices)
-      .leftJoin(customers, eq(customers.id, invoices.customerId))
+      .leftJoin(customers, and(eq(customers.id, invoices.customerId), eq(customers.orgId, invoices.orgId)))
       .leftJoin(jobs, and(eq(jobs.id, invoices.jobId), eq(jobs.orgId, invoices.orgId)))
       .leftJoin(profiles, and(eq(profiles.id, jobs.assignedProfileId), eq(profiles.orgId, org.orgId)))
       .where(and(
@@ -551,13 +558,16 @@ export class InternalFacadeService {
 
     const mapped: InvoiceListItem[] = rows.map((r) => ({
       ...r,
+      // Historical PAID records may predate paid_cents. Closed and draft invoices are never collectible.
+      paidCents: r.status === 'PAID' ? r.totalCents : r.paidCents,
+      outstandingCents: r.status === 'SENT' || r.status === 'OVERDUE' ? Math.max(0, r.totalCents - r.paidCents) : 0,
       dueAt: r.dueAt?.toISOString() ?? null,
       paidAt: r.paidAt?.toISOString() ?? null,
     }))
     return paginate(mapped, query.limit)
   }
 
-  static async remindInvoice(org: ResolvedOrg, invoiceId: string) {
+  static async remindInvoice(org: ResolvedOrg, invoiceId: string, expectedOutstandingCents: number) {
     const [row] = await db
       .select({
         id: invoices.id,
@@ -570,18 +580,22 @@ export class InternalFacadeService {
         customerPhone: customers.phone,
       })
       .from(invoices)
-      .leftJoin(customers, eq(customers.id, invoices.customerId))
+      .leftJoin(customers, and(eq(customers.id, invoices.customerId), eq(customers.orgId, invoices.orgId)))
       .where(and(eq(invoices.id, invoiceId), ownedBy(invoices, org)))
       .limit(1)
     if (!row) throw new AppError('Invoice not found.', 404, 'INVOICE_NOT_FOUND')
-    if (row.status !== 'SENT' && row.status !== 'OVERDUE') {
+    const outstanding = row.totalCents - row.paidCents
+    if ((row.status !== 'SENT' && row.status !== 'OVERDUE') || outstanding <= 0) {
       throw new AppError('Only sent or overdue invoices can be reminded.', 409, 'INVOICE_NOT_REMINDABLE')
     }
-    if (!row.customerPhone) {
-      throw new AppError('This invoice has no customer phone number.', 409, 'CUSTOMER_PHONE_MISSING')
+    if (outstanding !== expectedOutstandingCents) {
+      throw new AppError('The balance changed. Review the invoice again.', 409, 'INVOICE_BALANCE_CHANGED')
+    }
+    if (!row.customerPhone?.trim()) {
+      throw new AppError('This invoice has no customer phone number.', 409, 'INVOICE_CUSTOMER_MISSING')
     }
 
-    const owing = GSTService.toAUD(Math.max(0, row.totalCents - row.paidCents))
+    const owing = GSTService.toAUD(outstanding)
     const body = `Hi ${firstName(row.customerName ?? '')}, a friendly reminder that invoice ${row.number} from ${org.name} (${owing}) is awaiting payment. Thanks!`
     const sent = await sendTransactionalSms({
       orgId: org.orgId,
@@ -600,37 +614,27 @@ export class InternalFacadeService {
     const { fromDay, days } = resolveReportWindow(query.period, query.from, now, org.timezone)
     const { start: rangeStartSql, end: rangeEndSql } = dayWindowSql(fromDay, days, org.timezone)
 
-    const startRows = await db.execute(sql`select ${rangeStartSql} as t`)
-    const rangeStart = new Date((startRows as unknown as Array<{ t: Date | string }>)[0]!.t)
-
+    // Aggregate the full range to one row per local day. Calendar-day offsets keep
+    // weekly boundaries at midnight even when a week contains a DST transition.
+    const rangeStart = new Date(utcDay(fromDay))
     const paidRows = await db
       .select({
-        paidAt: invoices.paidAt,
-        subtotalCents: invoices.subtotalCents,
-        gstCents: invoices.gstCents,
-        totalCents: invoices.totalCents,
+        day: sql<string>`(${invoices.paidAt} at time zone ${tzText(org.timezone)})::date::text`.as('local_day'),
+        subtotalCents: sql<number>`sum(${invoices.subtotalCents})`.mapWith(Number),
+        gstCents: sql<number>`sum(${invoices.gstCents})`.mapWith(Number),
+        totalCents: sql<number>`sum(${invoices.totalCents})`.mapWith(Number),
       })
       .from(invoices)
       .where(and(
-        ownedBy(invoices, org),
-        eq(invoices.status, 'PAID'),
-        gte(invoices.paidAt, rangeStartSql as unknown as SQL),
-        lt(invoices.paidAt, rangeEndSql as unknown as SQL),
+        ownedBy(invoices, org), eq(invoices.status, 'PAID'),
+        gte(invoices.paidAt, rangeStartSql), lt(invoices.paidAt, rangeEndSql),
       ))
-      .limit(REPORT_ROW_CAP)
+      .groupBy(sql`local_day`)
 
-    let gstCollected = 0
-    let salesInclGstCents = 0
-    const dated: Array<{ paidAt: Date; revenueCents: number }> = []
-    const datedInclGst: Array<{ paidAt: Date; revenueCents: number }> = []
-    for (const r of paidRows) {
-      gstCollected += r.gstCents
-      salesInclGstCents += r.totalCents
-      if (r.paidAt) {
-        dated.push({ paidAt: r.paidAt, revenueCents: r.subtotalCents })
-        datedInclGst.push({ paidAt: r.paidAt, revenueCents: r.totalCents })
-      }
-    }
+    const gstCollected = paidRows.reduce((sum, r) => sum + r.gstCents, 0)
+    const salesInclGstCents = paidRows.reduce((sum, r) => sum + r.totalCents, 0)
+    const dated = paidRows.map(r => ({ paidAt: new Date(utcDay(r.day)), revenueCents: r.subtotalCents }))
+    const datedInclGst = paidRows.map(r => ({ paidAt: new Date(utcDay(r.day)), revenueCents: r.totalCents }))
 
     const current = await this.periodHeadline(org, fromDay, days)
     const byProfile = await this.revenueByProfile(org, rangeStartSql, rangeEndSql)
@@ -715,7 +719,7 @@ export class InternalFacadeService {
         repeat: sql<string>`(count(distinct ${customers.id}) filter (where ${customers.totalJobs} > 1))::bigint`,
       })
       .from(invoices)
-      .leftJoin(customers, eq(customers.id, invoices.customerId))
+      .leftJoin(customers, and(eq(customers.id, invoices.customerId), eq(customers.orgId, invoices.orgId)))
       .where(and(
         ownedBy(invoices, org),
         eq(invoices.status, 'PAID'),
@@ -783,7 +787,7 @@ export class InternalFacadeService {
       .leftJoin(customers, and(eq(customers.id, invoices.customerId), eq(customers.orgId, invoices.orgId)))
       .where(and(
         ownedBy(invoices, org),
-        or(eq(invoices.status, 'OVERDUE'), and(eq(invoices.status, 'SENT'), lt(invoices.dueAt, sql`now()`))),
+        isPastDue,
       ))
       .orderBy(asc(invoices.dueAt))
       .limit(5)
@@ -813,7 +817,7 @@ export class InternalFacadeService {
         paymentMethod: invoices.paymentMethod,
       })
       .from(invoices)
-      .leftJoin(customers, eq(customers.id, invoices.customerId))
+      .leftJoin(customers, and(eq(customers.id, invoices.customerId), eq(customers.orgId, invoices.orgId)))
       .where(and(ownedBy(invoices, org), eq(invoices.status, 'PAID'), sql`${invoices.paidAt} is not null`))
       .orderBy(desc(invoices.paidAt))
       .limit(5)
@@ -838,7 +842,7 @@ export class InternalFacadeService {
       .from(invoices)
       .where(and(
         ownedBy(invoices, org),
-        inArray(invoices.status, ['SENT', 'OVERDUE']),
+        isOwed,
         or(eq(invoices.status, 'OVERDUE'), lt(invoices.dueAt, sql`now() + interval '30 days'`)),
       ))
 

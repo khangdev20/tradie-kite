@@ -12,6 +12,7 @@ import {
   customerDetailSchema,
   customerJobSchema,
   customerSummarySchema,
+  invoiceJobsQuerySchema,
   invoiceListItemSchema,
   listCustomersQuerySchema,
   listInvoicesQuerySchema,
@@ -23,6 +24,9 @@ import {
   overviewSchema,
   panelContextResponseSchema,
   panelCustomerCreateBodySchema,
+  panelInvoiceActionSchema,
+  panelInvoiceCreateBodySchema,
+  panelInvoicePreviewBodySchema,
   panelJobCreateBodySchema,
   panelQuoteDraftSchema,
   panelQuoteShareSchema,
@@ -31,6 +35,7 @@ import {
   quoteListItemSchema,
   quotesSummarySchema,
   remindInvoiceResponseSchema,
+  remindInvoiceBodySchema,
   replyToReviewBodySchema,
   reportsQuerySchema,
   reportsSummarySchema,
@@ -51,8 +56,12 @@ import { findAuthAccount, sendProfileError } from '../../middleware/auth.middlew
 import { resolveSessionProfile, SessionProfileError } from '../../services/session-profile.service'
 import { InternalOrgService, type ResolvedOrg } from '../../services/internal-org.service'
 import { InternalFacadeService } from '../../services/internal-facade.service'
-import { createPanelRecord } from '../../services/panel-create.service'
+import { db } from '../../config/db'
+import { createPanelRecord, requirePanelOwner } from '../../services/panel-create.service'
 import { getPanelQuote, savePanelQuote, sharePanelQuote } from '../../services/panel-quote.service'
+import {
+  changePanelInvoice, getInvoiceJob, getPanelInvoice, listInvoiceJobs, previewPanelInvoice,
+} from '../../services/panel-invoice.service'
 import { InternalAuditService, InternalIdempotency } from '../../services/internal-audit.service'
 import { JobFromEnquiryService } from '../../services/job-from-enquiry.service'
 import { sendTransactionalSms } from '../../services/sms.service'
@@ -106,6 +115,13 @@ function requirePanelProfileId(request: FastifyRequest) {
   if (!profileId || !UUID_RE.test(profileId)) {
     throw new AppError('An active business profile is required.', 403, 'FORBIDDEN_ROLE')
   }
+  return profileId
+}
+
+async function requireFinanceOwner(request: FastifyRequest, org: ResolvedOrg) {
+  const profileId = actorProfileId(request)
+  if (!profileId || !UUID_RE.test(profileId)) throw new AppError('An owner profile is required.', 403, 'FORBIDDEN_ROLE')
+  await requirePanelOwner(db, org, profileId)
   return profileId
 }
 
@@ -434,12 +450,14 @@ export async function internalRoutes(fastify: FastifyInstance) {
 
   fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/payments/summary', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    await requireFinanceOwner(request, org)
     const data = paymentsSummarySchema.parse(await InternalFacadeService.paymentsSummary(org))
     return reply.send({ success: true, data })
   })
 
   fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/payments/invoices', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    await requireFinanceOwner(request, org)
     const query = parseOrThrow(listInvoicesQuerySchema, request.query, 'query')
     const data = cursorPageSchema(invoiceListItemSchema).parse(await InternalFacadeService.listInvoices(org, query))
     return reply.send({ success: true, data })
@@ -447,6 +465,7 @@ export async function internalRoutes(fastify: FastifyInstance) {
 
   fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/reports', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    await requireFinanceOwner(request, org)
     const query = parseOrThrow(reportsQuerySchema, request.query, 'query')
     const data = reportsSummarySchema.parse(await InternalFacadeService.reports(org, query))
     return reply.send({ success: true, data })
@@ -496,6 +515,53 @@ export async function internalRoutes(fastify: FastifyInstance) {
     const data = cursorPageSchema(reviewListItemSchema).parse(await InternalFacadeService.listReviews(org, query))
     return reply.send({ success: true, data })
   })
+
+  // ADR-0156. The owner and active org are rechecked in each invoice transaction.
+  fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/payments/invoice-jobs', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const query = parseOrThrow(invoiceJobsQuerySchema, request.query, 'invoice job query')
+    const data = await listInvoiceJobs(org, requirePanelProfileId(request), query)
+    return reply.send({ success: true, data })
+  })
+
+  fastify.get<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/payments/invoice-jobs/:id', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const data = await getInvoiceJob(org, requirePanelProfileId(request), requireUuid(request.params.id, 'job id'))
+    return reply.send({ success: true, data })
+  })
+
+  fastify.get<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/payments/invoices/:id', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const data = await getPanelInvoice(org, requirePanelProfileId(request), requireUuid(request.params.id, 'invoice id'))
+    return reply.send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/payments/invoices/preview', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const body = parseOrThrow(panelInvoicePreviewBodySchema, request.body, 'invoice preview')
+    const data = await previewPanelInvoice(org, requirePanelProfileId(request), body)
+    return reply.send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/payments/invoices', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const body = parseOrThrow(panelInvoiceCreateBodySchema, request.body, 'invoice')
+    const data = await changePanelInvoice(org, panelCreateContext(request), { action: 'invoice.created', body })
+    return reply.code(201).send({ success: true, data })
+  })
+
+  for (const verb of ['issue', 'link'] as const) {
+    fastify.post<{ Params: { orgId: string; id: string } }>(`/orgs/:orgId/payments/invoices/:id/${verb}`, async (request, reply) => {
+      if (verb === 'link') reply.header('Cache-Control', 'private, no-store')
+      const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+      const id = requireUuid(request.params.id, 'invoice id')
+      const { expectedOutstandingCents } = parseOrThrow(panelInvoiceActionSchema, request.body, 'balance')
+      const data = await changePanelInvoice(org, panelCreateContext(request), {
+        action: verb === 'issue' ? 'invoice.issued' : 'invoice.link_issued', id, expectedOutstandingCents,
+      })
+      return reply.send({ success: true, data })
+    })
+  }
 
   // —— Facade writes (ADR-0036 phase 3b): Idempotency-Key + audit_log ——
 
@@ -601,13 +667,16 @@ export async function internalRoutes(fastify: FastifyInstance) {
   fastify.post<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/payments/invoices/:id/remind', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
     const id = requireUuid(request.params.id, 'invoice id')
+    const profileId = await requireFinanceOwner(request, org)
+    const { expectedOutstandingCents } = parseOrThrow(remindInvoiceBodySchema, request.body, 'confirmed balance')
     const data = await idempotentWrite(request, org, {
       name: 'payments.invoices.remind',
       entityId: id,
-      hashPayload: { id },
+      hashPayload: { id, profileId, expectedOutstandingCents },
+      matchRequest: true,
       schema: remindInvoiceResponseSchema,
       run: async () => {
-        const { messageId } = await InternalFacadeService.remindInvoice(org, id)
+        const { messageId } = await InternalFacadeService.remindInvoice(org, id, expectedOutstandingCents)
         return { messageId }
       },
       audit: { action: 'invoice.reminded', entity: 'invoice', changes: (d) => ({ messageId: d.messageId }) },

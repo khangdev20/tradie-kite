@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import postgres from 'postgres'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/services/mapbox.service', () => ({ MapboxService: { geocodeAddress: vi.fn(async () => null) } }))
 
@@ -320,6 +320,204 @@ describe.skipIf(!fixtureUrl)('ADR-0156 Panel operations', () => {
       expect((await read('quotes?state=expired')).items)
         .toContainEqual(expect.objectContaining({ id: legacy.id, state: 'expired', sentAt: null }))
       expect((await read('quotes?state=notOpened')).items.some((q: { id: string }) => q.id === legacy.id)).toBe(false)
+    })
+  })
+
+  describe('owner invoices', () => {
+    let client = 150
+    beforeEach(() => { client++ })
+    const line = { description: 'Tap repair', quantity: 1.25, unitPriceCents: 8000 }
+    const extra = { description: 'Additional work', quantity: 1.005, unitPriceCents: 100 }
+    const request = (path: string, payload?: object, key: string = randomUUID(), actor = owner.profileId) =>
+      api.inject({
+        method: payload ? 'POST' : 'GET', url: `/internal/orgs/${owner.orgId}/payments/${path}`, payload,
+        remoteAddress: `127.0.0.${client}`,
+        headers: { ...auth, ...(key && { 'idempotency-key': key }), ...(actor && { 'x-actor-profile-id': actor }) },
+      })
+    async function invoiceJob(name: string, status = 'COMPLETED', org = owner) {
+      const [customer] = await sql`insert into customers (org_id, tradie_id, name, phone)
+        values (${org.orgId}, ${org.accountId}, ${name}, '0400123456') returning id`
+      const [job] = await sql`insert into jobs (org_id, tradie_id, customer_id, title, status)
+        values (${org.orgId}, ${org.accountId}, ${customer.id}, ${'Repair ' + name}, ${status}) returning id`
+      return { jobId: job.id as string, customerId: customer.id as string, expectedGstRegistered: false, items: [line] }
+    }
+    async function accepted(body: { jobId: string; customerId: string }, description: string) {
+      const [quote] = await sql`insert into quotes (org_id, job_id, customer_id, status, total_cents, gst_cents)
+        values (${owner.orgId}, ${body.jobId}, ${body.customerId}, 'accepted', 11000, 1000) returning id`
+      await sql`insert into quote_items (org_id, quote_id, description, qty, kind, unit_price_cents, line_total_cents, gst_cents)
+        values (${owner.orgId}, ${quote.id}, ${description}, 1.25, 'labour', 8000, 10000, 1000)`
+      return quote.id as string
+    }
+
+    it('requires a verified owner for every operation, including previews, details and job selection', async () => {
+      const body = await invoiceJob('Access')
+      const id = randomUUID()
+      const amount = { expectedOutstandingCents: 10000 }
+      for (const actor of ['', manager, tradie, other.profileId]) {
+        const denied = (path: string, payload?: object) => request(path, payload, randomUUID(), actor)
+        for (const res of [
+          await denied('invoice-jobs'), await denied('invoice-jobs/' + body.jobId), await denied('invoices/' + id),
+          await denied('invoices/preview', body), await denied('invoices', { ...body, expectedTotalCents: 10000 }),
+          await denied(`invoices/${id}/issue`, amount), await denied(`invoices/${id}/link`, amount),
+        ]) expect(res.statusCode, res.body).toBe(403)
+      }
+      const foreign = await invoiceJob('Private', 'COMPLETED', other)
+      await sql`insert into invoices (id, org_id, tradie_id, customer_id, job_id, invoice_number, sequence_number,
+        status, subtotal_cents, gst_cents, total_cents) values (${id}, ${other.orgId}, ${other.accountId}, ${foreign.customerId},
+        ${foreign.jobId}, 'OTHER-7654', 7654, 'SENT', 10000, 0, 10000)`
+      expect((await request('invoice-jobs/' + foreign.jobId)).statusCode).toBe(404)
+      expect((await request('invoice-jobs?cursor=' + foreign.jobId)).statusCode).toBe(422)
+      expect((await request('invoices/preview', foreign)).statusCode).toBe(404)
+      expect((await request('invoices/preview', { ...body, customerId: foreign.customerId })).statusCode).toBe(404)
+      expect((await request('invoices', { ...body, expectedTotalCents: 10000 }, '')).statusCode).toBe(422)
+      expect((await request('invoices/preview', { ...body, totalCents: 1 })).statusCode).toBe(422)
+      expect((await request('invoices/' + id)).statusCode).toBe(404)
+      expect((await request(`invoices/${id}/issue`, amount)).statusCode).toBe(404)
+      expect((await request(`invoices/${id}/link`, amount)).statusCode).toBe(404)
+    })
+
+    it('pages only completed work with customers, checks ABN, GST, preview amount and quota before numbering', async () => {
+      const upcoming = await invoiceJob('Preview A', 'UPCOMING')
+      const first = await invoiceJob('Preview B')
+      const second = await invoiceJob('Preview C')
+      const page = (cursor = '') => request('invoice-jobs?q=preview&limit=1' + (cursor && '&cursor=' + cursor))
+      const start = (await page()).json().data
+      const next = (await page(start.nextCursor)).json().data
+      expect([start.items[0].jobId, next.items[0].jobId]).toEqual([second.jobId, first.jobId])
+      expect(next.nextCursor).toBeNull()
+      expect((await request('invoice-jobs?q=Repair%20Preview%20C')).json().data.items)
+        .toMatchObject([{ jobId: second.jobId, invoiceId: null }])
+      const preview = (body: object) => request('invoices/preview', body, '')
+      expect((await preview(upcoming)).json().error.code).toBe('JOB_NOT_COMPLETED')
+      expect((await preview({ ...first, customerId: second.customerId })).json().error.code).toBe('INVOICE_CUSTOMER_MISMATCH')
+      await sql`update organisations set abn = null, gst_registered = false where id = ${owner.orgId}`
+      expect((await preview(first)).json().error.code).toBe('INVOICE_ABN_REQUIRED')
+      const job = 'invoice-jobs/' + first.jobId
+      expect((await request(job)).json().data.hasAbn).toBe(false)
+      await sql`update organisations set abn = '10000000000' where id = ${owner.orgId}`
+      const counter = () => sql`select counter from invoice_sequence where org_id = ${owner.orgId}`
+      const before = await counter()
+      expect((await preview(first)).json().data).toEqual({ subtotalCents: 10000, gstCents: 0, totalCents: 10000 })
+      expect((await request('invoices', { ...first, expectedTotalCents: 9900 })).json().error.code).toBe('INVOICE_TOTAL_CHANGED')
+      const [override] = await sql`insert into entitlement_overrides (tradie_id, entitlements, reason)
+        values (${owner.accountId}, '{"maxInvoicesPerMonth":0}', 'fixture') returning id`
+      try {
+        const denied = await request('invoices', { ...first, expectedTotalCents: 10000 })
+        expect(denied.json().error.code).toBe('SUBSCRIPTION_LIMIT_REACHED')
+      } finally {
+        await sql`delete from entitlement_overrides where id = ${override.id}`
+      }
+      await sql`update organisations set gst_registered = true where id = ${owner.orgId}`
+      expect((await request('invoices', { ...first, expectedTotalCents: 10000 })).json().error.code).toBe('INVOICE_GST_CHANGED')
+      expect(await counter()).toEqual(before)
+      expect((await request(job)).json().data).toMatchObject({ hasAbn: true, gstRegistered: true, invoiceId: null })
+    })
+
+    it('preserves the selected quote and extras and allocates one number despite retries or fresh keys', async () => {
+      await sql`update organisations set abn = '10000000000', gst_registered = true where id = ${owner.orgId}`
+      const job = await invoiceJob('Quote choice')
+      const quoteId = await accepted(job, line.description)
+      const another = await accepted(job, 'Alternative')
+      const jobDetail = () => request('invoice-jobs/' + job.jobId)
+      expect((await jobDetail()).json().data.acceptedQuotes).toMatchObject([
+        { id: another }, { id: quoteId, items: [{ ...line, kind: 'labour' }] },
+      ])
+      const review = { ...job, expectedGstRegistered: true, items: [line, extra] }
+      expect((await request('invoices/preview', review)).json().error.code).toBe('INVOICE_QUOTE_CHANGED')
+      const payload = { ...review, quoteId }
+      expect((await request('invoices/preview', payload)).json().data)
+        .toEqual({ subtotalCents: 10101, gstCents: 1010, totalCents: 11111 })
+      const create = { ...payload, expectedTotalCents: 11111 }
+      for (const bad of [{ quoteId: another }, { items: [extra, line] }, { items: [{ ...line, unitPriceCents: 1 }] }]) {
+        expect((await request('invoices', { ...create, ...bad })).json().error.code).toBe('INVOICE_QUOTE_CHANGED')
+      }
+      const key = randomUUID()
+      const save = () => request('invoices', create, key)
+      const [a, b] = await Promise.all([save(), save()])
+      expect(a.statusCode, a.body).toBe(201)
+      const { id } = a.json().data
+      expect(b.json().data).toEqual({ id })
+      expect((await save()).json().data).toEqual({ id })
+      expect((await request('invoices', create, key, manager)).statusCode).toBe(403)
+      expect((await request('invoices', { ...create, items: [line] }, key)).json().error.code).toBe('IDEMPOTENCY_CONFLICT')
+      expect((await request('invoices', create)).json().error)
+        .toMatchObject({ code: 'INVOICE_ALREADY_EXISTS', details: { invoiceId: id } })
+      expect((await jobDetail()).json().data.invoiceId).toBe(id)
+      const detail = await request('invoices/' + id)
+      expect(detail.statusCode, detail.body).toBe(200)
+      expect(detail.json().data).toMatchObject({
+        id, status: 'DRAFT', quoteId, approvedLineCount: 1, totalCents: 11111, outstandingCents: 0,
+        items: [{ ...line, lineTotalCents: 10000 }, { ...extra, lineTotalCents: 101 }],
+      })
+      expect(await sql`select kind from invoice_items where invoice_id = ${id} order by sort_order`)
+        .toEqual([{ kind: 'labour' }, { kind: null }])
+      expect(await sql`select id from invoices where job_id = ${job.jobId}`).toEqual([{ id }])
+      expect(await sql`select action, profile_id from audit_log where entity_id = ${id}`)
+        .toEqual([{ action: 'invoice.created', profile_id: owner.profileId }])
+    })
+
+    it('checks the locked balance, issues once and never replays or persists a private link', async () => {
+      await sql`update organisations set abn = '10000000000', gst_registered = false where id = ${owner.orgId}`
+      const job = await invoiceJob('Balance')
+      const save = () => request('invoices', { ...job, expectedTotalCents: 10000 })
+      const [created, duplicate] = (await Promise.all([save(), save()])).sort((a, b) => a.statusCode - b.statusCode)
+      expect(created.statusCode, created.body).toBe(201)
+      const { id } = created.json().data
+      expect(duplicate.json().error).toMatchObject({ code: 'INVOICE_ALREADY_EXISTS', details: { invoiceId: id } })
+      const path = 'invoices/' + id
+      const issue = (expectedOutstandingCents: number, key: string = randomUUID()) =>
+        request(path + '/issue', { expectedOutstandingCents }, key)
+      const share = (expectedOutstandingCents: number, key: string = randomUUID()) =>
+        request(path + '/link', { expectedOutstandingCents }, key)
+      expect((await share(10000)).json().error.code).toBe('INVOICE_NOT_ISSUED')
+      expect((await issue(0)).json().error.code).toBe('INVOICE_BALANCE_CHANGED')
+      const issueKey = randomUUID()
+      const issued = await Promise.all([issue(10000, issueKey), issue(10000, issueKey)])
+      expect(issued.map(r => r.json().data)).toEqual([{ id }, { id }])
+      expect((await request(path)).json().data).toMatchObject({ status: 'SENT', sentAt: expect.any(String) })
+      expect((await request('invoice-jobs/' + job.jobId)).json().data.invoiceId).toBe(id)
+      expect(await sql`select status from jobs where id = ${job.jobId}`).toEqual([{ status: 'INVOICED' }])
+      await sql`update invoices set paid_cents = 3000 where id = ${id}`
+      expect((await request(path)).json().data).toMatchObject({ paidCents: 3000, outstandingCents: 7000 })
+      expect((await share(10000)).json().error.code).toBe('INVOICE_BALANCE_CHANGED')
+      const key = randomUUID()
+      const [shared, retry] = (await Promise.all([share(7000, key), share(7000, key)])).sort((a, b) => a.statusCode - b.statusCode)
+      expect(shared.statusCode).toBe(200)
+      expect(shared.headers['cache-control']).toContain('no-store')
+      const link = new URL(shared.json().data.url)
+      expect(link.pathname + link.search).toBe('/invoice')
+      const token = link.hash.slice(1)
+      expect(token.length).toBe(43)
+      expect(retry.json().error.code).toBe('LINK_ALREADY_ISSUED')
+      expect((await share(7000, key)).json().error.code).toBe('LINK_ALREADY_ISSUED')
+      const stored = await sql`select response from idempotency_keys where key = ${key}`
+      const audit = await sql`select * from audit_log where entity_id = ${id} order by at`
+      expect(stored).toEqual([{ response: { id } }])
+      expect(audit.map(r => r.action)).toEqual(['invoice.created', 'invoice.issued', 'invoice.link_issued'])
+      expect(JSON.stringify([stored, audit, retry.json(), (await request(path)).json()]).includes(token)).toBe(false)
+      await sql`update invoices set paid_cents = total_cents where id = ${id}`
+      expect((await share(0)).json().error.code).toBe('INVOICE_NOT_PAYABLE')
+      await sql`update invoices set status = 'PAID', paid_cents = 0, paid_at = now() where id = ${id}`
+      expect((await request(path)).json().data).toMatchObject({ paidCents: 10000, outstandingCents: 0 })
+      expect((await share(7000)).statusCode).toBe(409)
+      expect((await share(0)).statusCode).toBe(200)
+      expect((await issue(10000)).json().error.code).toBe('INVOICE_CANNOT_SEND')
+    })
+
+    it('rejects a void document and permits a replacement for the completed job', async () => {
+      await sql`update organisations set abn = '10000000000', gst_registered = false where id = ${owner.orgId}`
+      const job = await invoiceJob('Replacement')
+      const [voided] = await sql`insert into invoices (org_id, tradie_id, customer_id, job_id, invoice_number, sequence_number,
+        status, subtotal_cents, gst_cents, total_cents) values (${owner.orgId}, ${owner.accountId}, ${job.customerId},
+        ${job.jobId}, 'VOID-7654', 7654, 'VOID', 10000, 0, 10000) returning id`
+      const path = 'invoices/' + voided.id
+      expect((await request(path)).json().data).toMatchObject({ status: 'VOID', outstandingCents: 0 })
+      expect((await request(path + '/issue', { expectedOutstandingCents: 10000 })).statusCode).toBe(409)
+      expect((await request(path + '/link', { expectedOutstandingCents: 0 })).statusCode).toBe(409)
+      expect((await request('invoice-jobs/' + job.jobId)).json().data.invoiceId).toBeNull()
+      const newDraft = await request('invoices', { ...job, expectedTotalCents: 10000 })
+      expect(newDraft.statusCode, newDraft.body).toBe(201)
+      expect(newDraft.json().data.id).not.toBe(voided.id)
     })
   })
 })

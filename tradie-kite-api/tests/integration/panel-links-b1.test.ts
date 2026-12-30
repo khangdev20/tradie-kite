@@ -81,7 +81,7 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B1 links and identity', () => {
   }
 
   const get = async (o: Org, path: string) => {
-    const res = await api.inject({ method: 'GET', url: `/internal/orgs/${o.orgId}${path}`, headers })
+    const res = await api.inject({ method: 'GET', url: `/internal/orgs/${o.orgId}${path}`, headers: { ...headers, 'x-actor-profile-id': o.ownerProfileId } })
     expect(res.statusCode, `${path}: ${res.body}`).toBe(200)
     return res.json().data
   }
@@ -161,7 +161,7 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B1 links and identity', () => {
     const second = await get(A, `/customers/${ids.sam}/jobs?limit=1&cursor=${first.nextCursor}`)
     expect(second.items).toEqual([expect.objectContaining({
       jobId: ids.tapJob, title: 'Leaking tap', status: 'INVOICED',
-      invoice: { number: expect.stringMatching(/^INV-B1-/), status: 'SENT', totalCents: 11000, owedCents: 10000 },
+      invoice: { id: ids.tapInvoice, number: expect.stringMatching(/^INV-B1-/), status: 'SENT', totalCents: 11000, owedCents: 10000 },
     })])
     expect(second.nextCursor).toBeNull()
 

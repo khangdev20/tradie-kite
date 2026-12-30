@@ -65,9 +65,14 @@ function makeCore(overrides: Record<string, unknown> = {}) {
     listCustomers: vi.fn(async () => page),
     getCustomer: vi.fn(async () => ({ id: ENTITY, name: 'Sam' })),
     listCustomerJobs: vi.fn(async () => page),
-    getPaymentsSummary: vi.fn(async () => ({ owedCents: 100 })),
+    getPaymentsSummary: vi.fn(async () => ({
+      owedCents: 100, overdueCents: 0, paidThisMonthCents: 0, gstCents: 0, nextPayoutCents: null, nextPayoutAt: null,
+    })),
     listInvoices: vi.fn(async () => page),
-    getReports: vi.fn(async () => ({ period: 'month' })),
+    getReports: vi.fn(async () => ({
+      period: 'week', revenueCents: 0, jobsCount: 0, averageJobCents: 0, repeatRate: null, weeklyRevenueCents: [],
+      basGstCollectedCents: 0, basGstOnExpensesCents: 0, exclusions: [],
+    })),
     getOverview: vi.fn(async () => ({ money: { owedCents: 1 }, today: [], needsAttention: [], recentPayments: [] })),
     getSchedule: vi.fn(async () => ({ from: '2026-12-01', to: '2026-12-07', days: [], unassigned: [] })),
     getQuotesSummary: vi.fn(async () => ({ winRate: null, waitingCents: 0, averageReplyHours: null, exclusions: [] })),
@@ -284,10 +289,11 @@ describe('facade reads', () => {
       expect(core.listCustomers).toHaveBeenCalledWith(ORG_A, { limit: 10, cursor: ENTITY })
 
       await instance.inject({ url: '/v1/payments/invoices?status=OVERDUE', headers: headersA })
-      expect(core.listInvoices).toHaveBeenCalledWith(ORG_A, { status: 'OVERDUE', limit: 25 })
+      const actor = expect.objectContaining({ actorProfileId: PROFILE_A })
+      expect(core.listInvoices).toHaveBeenCalledWith(ORG_A, { status: 'OVERDUE', limit: 25 }, actor)
 
       await instance.inject({ url: '/v1/reports?period=week&from=2026-11-01', headers: headersA })
-      expect(core.getReports).toHaveBeenCalledWith(ORG_A, { period: 'week', from: '2026-11-01' })
+      expect(core.getReports).toHaveBeenCalledWith(ORG_A, { period: 'week', from: '2026-11-01' }, actor)
 
       await instance.inject({ url: '/v1/reviews?needsReply=true', headers: headersA })
       expect(core.listReviews).toHaveBeenCalledWith(ORG_A, { needsReply: true, limit: 25 })
@@ -301,6 +307,7 @@ describe('facade reads', () => {
       for (const url of ['/v1/payments/summary', '/v1/quotes/summary', '/v1/reviews/summary', `/v1/customers/${ENTITY}`]) {
         expect((await instance.inject({ url, headers: headersA })).statusCode, url).toBe(200)
       }
+      expect(core.getPaymentsSummary).toHaveBeenCalledWith(ORG_A, actor)
     } finally { await instance.close() }
   })
 
@@ -533,7 +540,7 @@ describe('customer history (ADR-0042 B1)', () => {
   const history = {
     items: [
       { jobId: ENTITY, title: 'Leaking tap', status: 'INVOICED', scheduledAt: null, completedAt: '2026-12-01T00:00:00.000Z',
-        invoice: { number: 'INV-7', status: 'SENT', totalCents: 11000, owedCents: 10000 } },
+        invoice: { id: ENTITY, number: 'INV-7', status: 'SENT', totalCents: 11000, owedCents: 10000 } },
       { jobId: ENTITY, title: 'Hot water', status: 'UPCOMING', scheduledAt: null, completedAt: null, invoice: null },
     ],
     nextCursor: ENTITY,
@@ -681,9 +688,11 @@ describe('facade writes', () => {
 
       const remind = await instance.inject({
         method: 'POST', url: `/v1/payments/invoices/${ENTITY}/remind`, headers: { ...headersA, 'idempotency-key': 'rem-1' },
+        payload: { expectedOutstandingCents: 10000 },
       })
       expect(remind.json()).toEqual({ messageId: 'sms_2' })
-      expect(core.remindInvoice).toHaveBeenCalledWith(ORG_A, ENTITY, 'rem-1', expect.anything())
+      expect(core.remindInvoice).toHaveBeenCalledWith(ORG_A, ENTITY, { expectedOutstandingCents: 10000 }, 'rem-1',
+        expect.objectContaining({ actorProfileId: PROFILE_A }))
     } finally { await instance.close() }
   })
 
@@ -709,9 +718,12 @@ describe('facade writes', () => {
       expect(down.statusCode).toBe(502)
       expect(down.json().code).toBe('CORE_UNAVAILABLE')
 
-      const quiet = await instance.inject({ method: 'POST', url: `/v1/payments/invoices/${ENTITY}/remind`, headers: headersA })
+      const quiet = await instance.inject({
+        method: 'POST', url: `/v1/payments/invoices/${ENTITY}/remind`, headers: { ...headersA, 'idempotency-key': 'rem-1' },
+        payload: { expectedOutstandingCents: 10000 },
+      })
       expect(quiet.statusCode).toBe(409)
-      expect(quiet.json().details).toEqual({ retryAfter: 60 })
+      expect(quiet.json().details).toEqual({ code: 'SMS_QUIET_HOURS', retryAfter: 60 })
     } finally { await instance.close() }
   })
 

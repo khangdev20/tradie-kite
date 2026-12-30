@@ -96,7 +96,7 @@ describe('D3: Needs-you tasks map the kinds Core sends', () => {
     mockFetch(() => ok(overviewResponse))
     renderPage(<OverviewPage />)
     const remind = await screen.findByRole('link', { name: 'Remind: Invoice INV-1 is overdue' })
-    expect(remind.getAttribute('href')).toBe('/dashboard/payments')
+    expect(remind.getAttribute('href')).toBe(`/dashboard/payments?invoice=${uuid('3')}`)
     expect(screen.getByRole('link', { name: 'Reply: A review needs a reply' }).getAttribute('href')).toBe('/dashboard/reviews')
     expect(screen.getByRole('link', { name: 'Nudge: A quote has had no answer' }).getAttribute('href')).toBe('/dashboard/quotes')
     expect(screen.queryByRole('link', { name: /^Open:/ })).toBeNull()
@@ -214,7 +214,7 @@ describe('D2 / D8 / D10: Schedule', () => {
     const fn = mockFetch((url) => (url.includes('/assignment') ? ok({ ok: true }) : ok(schedule)))
     renderPage(<ScheduleBoard />)
     fireEvent.click(await screen.findByText('Outdoor tap, Red Hill'))
-    fireEvent.click(screen.getByRole('gridcell', { name: 'Dave, Thu, 3 Dec' }))
+    fireEvent.click(screen.getByRole('gridcell', { name: 'Put here, Dave, Thu, 3 Dec' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Assign' }))
     await waitFor(() => expect(callsTo(fn, '/assignment', 'PUT')).toHaveLength(1))
     const call = callsTo(fn, '/assignment', 'PUT')[0]!

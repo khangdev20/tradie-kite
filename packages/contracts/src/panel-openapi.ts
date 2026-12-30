@@ -55,6 +55,15 @@ import {
   okResponseSchema,
   panelCustomerCreateBodySchema,
   panelCustomerCreatedSchema,
+  panelInvoiceActionSchema,
+  panelInvoiceCreateBodySchema,
+  panelInvoiceDetailSchema,
+  panelInvoiceJobDetailSchema,
+  panelInvoiceJobSchema,
+  panelInvoiceLinkSchema,
+  panelInvoicePreviewBodySchema,
+  panelInvoicePreviewSchema,
+  panelInvoiceSavedSchema,
   panelJobCreateBodySchema,
   panelJobCreatedSchema,
   panelQuoteDetailSchema,
@@ -67,6 +76,7 @@ import {
   quoteListItemSchema,
   quoteStateSchema,
   quotesSummarySchema,
+  remindInvoiceBodySchema,
   remindInvoiceResponseSchema,
   replyToReviewBodySchema,
   reportsSummarySchema,
@@ -145,6 +155,16 @@ const schemas: Record<string, JsonSchema> = {
   UpdateCustomerNotesBody: toSchema(updateCustomerNotesBodySchema),
   PaymentsSummary: toSchema(paymentsSummarySchema),
   InvoicesPage: toSchema(cursorPageSchema(invoiceListItemSchema)),
+  InvoiceJobsPage: toSchema(cursorPageSchema(panelInvoiceJobSchema)),
+  InvoiceJobDetail: toSchema(panelInvoiceJobDetailSchema),
+  InvoicePreviewBody: toSchema(panelInvoicePreviewBodySchema),
+  InvoicePreview: toSchema(panelInvoicePreviewSchema),
+  InvoiceCreateBody: toSchema(panelInvoiceCreateBodySchema),
+  InvoiceSaved: toSchema(panelInvoiceSavedSchema),
+  InvoiceDetail: toSchema(panelInvoiceDetailSchema),
+  InvoiceAction: toSchema(panelInvoiceActionSchema),
+  InvoiceLink: toSchema(panelInvoiceLinkSchema),
+  RemindInvoiceBody: toSchema(remindInvoiceBodySchema),
   RemindInvoiceResponse: toSchema(remindInvoiceResponseSchema),
   ReportsSummary: toSchema(reportsSummarySchema),
   QuotesSummary: toSchema(quotesSummarySchema),
@@ -174,6 +194,7 @@ function op(
     response: string
     status?: '200' | '201' | '202'
     intent?: boolean
+    expectedProfile?: boolean
     params?: Record<string, JsonSchema>
     query?: Record<string, JsonSchema>
   },
@@ -186,7 +207,7 @@ function op(
       '401': { description: 'Unauthorized', content: { 'application/json': { schema: ref('ApiError') } } },
       '403': { description: 'Forbidden', content: { 'application/json': { schema: ref('ApiError') } } },
       '404': { description: 'Not found', content: { 'application/json': { schema: ref('ApiError') } } },
-      ...(opts.intent && { '409': { description: 'Profile, data or request key conflict', content: { 'application/json': { schema: ref('ApiError') } } } }),
+      ...((opts.intent || opts.expectedProfile) && { '409': { description: 'Profile, data or request key conflict', content: { 'application/json': { schema: ref('ApiError') } } } }),
       '422': { description: 'Validation', content: { 'application/json': { schema: ref('ApiError') } } },
     },
   }
@@ -200,11 +221,11 @@ function op(
     }
   }
   const parameters: unknown[] = []
+  if (opts.intent || opts.expectedProfile) {
+    parameters.push({ name: 'X-Expected-Profile-Id', in: 'header', required: true, schema: idParam })
+  }
   if (opts.intent) {
-    parameters.push(
-      { name: 'X-Expected-Profile-Id', in: 'header', required: true, schema: idParam },
-      { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 1, maxLength: 128 } },
-    )
+    parameters.push({ name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 1, maxLength: 128 } })
   }
   if (opts.params) {
     for (const [name, schema] of Object.entries(opts.params)) {
@@ -489,25 +510,55 @@ export const panelOpenApiDocument = {
       }),
     },
     '/v1/payments/summary': {
-      get: op('Payments summary (owner)', { tag: 'Facade', response: 'PaymentsSummary' }),
+      get: op('Payments summary (owner)', { tag: 'Facade', expectedProfile: true, response: 'PaymentsSummary' }),
+    },
+    '/v1/payments/invoice-jobs': {
+      get: op('Find jobs to invoice or reopen (owner)', {
+        tag: 'Facade', expectedProfile: true, response: 'InvoiceJobsPage',
+        query: { ...cursorQuery, q: { type: 'string', minLength: 1, maxLength: 200 } },
+      }),
+    },
+    '/v1/payments/invoice-jobs/{id}': {
+      get: op('Read job and accepted quotes (owner)', { tag: 'Facade', expectedProfile: true, params: { id: idParam }, response: 'InvoiceJobDetail' }),
+    },
+    '/v1/payments/invoices/preview': {
+      post: op('Calculate invoice totals without assigning a number (owner)', {
+        tag: 'Facade', expectedProfile: true, body: 'InvoicePreviewBody', response: 'InvoicePreview',
+      }),
     },
     '/v1/payments/invoices': {
-      get: op('List invoices', {
-        tag: 'Facade',
+      get: op('List invoices (owner)', {
+        tag: 'Facade', expectedProfile: true,
         response: 'InvoicesPage',
         query: { ...cursorQuery, status: { type: 'string', enum: ['DRAFT', 'SENT', 'PAID', 'OVERDUE', 'VOID'] } },
       }),
+      post: op('Create a numbered invoice draft (owner)', {
+        tag: 'Facade', intent: true, status: '201', body: 'InvoiceCreateBody', response: 'InvoiceSaved',
+      }),
+    },
+    '/v1/payments/invoices/{id}': {
+      get: op('Read invoice and balance (owner)', { tag: 'Facade', expectedProfile: true, params: { id: idParam }, response: 'InvoiceDetail' }),
+    },
+    '/v1/payments/invoices/{id}/issue': {
+      post: op('Issue an invoice without messaging the customer (owner)', {
+        tag: 'Facade', intent: true, params: { id: idParam }, body: 'InvoiceAction', response: 'InvoiceSaved',
+      }),
+    },
+    '/v1/payments/invoices/{id}/link': {
+      post: op('Create a private invoice link (owner)', {
+        tag: 'Facade', intent: true, params: { id: idParam }, body: 'InvoiceAction', response: 'InvoiceLink',
+      }),
     },
     '/v1/payments/invoices/{id}/remind': {
-      post: op('Text a payment reminder', {
-        tag: 'Facade',
+      post: op('Text a payment reminder for the confirmed balance (owner)', {
+        tag: 'Facade', intent: true, body: 'RemindInvoiceBody',
         response: 'RemindInvoiceResponse',
         params: { id: idParam },
       }),
     },
     '/v1/reports': {
       get: op('Reports (owner)', {
-        tag: 'Facade',
+        tag: 'Facade', expectedProfile: true,
         response: 'ReportsSummary',
         query: {
           period: { type: 'string', enum: ['week', 'month', 'quarter', 'year'] },

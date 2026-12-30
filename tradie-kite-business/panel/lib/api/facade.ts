@@ -6,10 +6,19 @@ import {
   invoiceListItemSchema,
   okResponseSchema,
   panelCustomerCreatedSchema,
+  panelInvoiceDetailSchema,
+  panelInvoiceJobDetailSchema,
+  panelInvoiceJobSchema,
+  panelInvoiceLinkSchema,
+  panelInvoicePreviewSchema,
+  panelInvoiceSavedSchema,
   panelJobCreatedSchema,
   paymentsSummarySchema,
   remindInvoiceResponseSchema,
   type PanelCustomerCreateBody,
+  type PanelInvoiceAction,
+  type PanelInvoiceCreateBody,
+  type PanelInvoicePreviewBody,
   type PanelJobCreateBody,
 } from '@tradiemate/contracts/panel'
 import { PanelApiError, request } from '../api'
@@ -19,11 +28,14 @@ const cursorPage = <T extends z.ZodTypeAny>(item: T) =>
 
 export const customersPageSchema = cursorPage(customerSummarySchema)
 export const invoicesPageSchema = cursorPage(invoiceListItemSchema)
+const invoiceJobsPageSchema = cursorPage(panelInvoiceJobSchema)
 export const customerJobsPageSchema = cursorPage(customerJobSchema)
 export type CustomerSummary = z.infer<typeof customerSummarySchema>
 export type CustomerDetail = z.infer<typeof customerDetailSchema>
 export type CustomerJob = z.infer<typeof customerJobSchema>
 export type InvoiceListItem = z.infer<typeof invoiceListItemSchema>
+export type InvoiceActionInput = PanelInvoiceAction & { id: string; idempotencyKey: string }
+export type CreateInvoiceInput = { body: PanelInvoiceCreateBody; idempotencyKey: string }
 export type PaymentsSummary = z.infer<typeof paymentsSummarySchema>
 
 const forProfile = (id: string) => ({ headers: { 'X-Expected-Profile-Id': id } })
@@ -60,13 +72,57 @@ export function createJob(body: PanelJobCreateBody, profileId: string, idempoten
   }, { schema: panelJobCreatedSchema, idempotencyKey })
 }
 
-export function fetchPaymentsSummary() {
-  return request('/v1/payments/summary', undefined, { schema: paymentsSummarySchema })
+export function fetchPaymentsSummary(profileId: string) {
+  return request('/v1/payments/summary', forProfile(profileId), { schema: paymentsSummarySchema })
 }
 
-export function fetchInvoices(cursor?: string) {
+export function fetchInvoices(profileId: string, cursor?: string) {
   const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
-  return request(`/v1/payments/invoices${qs}`, undefined, { schema: invoicesPageSchema })
+  return request(`/v1/payments/invoices${qs}`, forProfile(profileId), { schema: invoicesPageSchema })
+}
+
+export function fetchInvoiceJobs(profileId: string, cursor?: string, q?: string) {
+  const params = new URLSearchParams()
+  if (cursor) params.set('cursor', cursor)
+  if (q) params.set('q', q)
+  return request(`/v1/payments/invoice-jobs${params.size ? `?${params}` : ''}`, forProfile(profileId), { schema: invoiceJobsPageSchema })
+}
+
+export function fetchInvoiceJob(profileId: string, id: string) {
+  return request(`/v1/payments/invoice-jobs/${encodeURIComponent(id)}`, forProfile(profileId), { schema: panelInvoiceJobDetailSchema })
+}
+
+export function previewInvoice(profileId: string, body: PanelInvoicePreviewBody) {
+  return request('/v1/payments/invoices/preview', {
+    method: 'POST', body: JSON.stringify(body), ...forProfile(profileId),
+  }, { schema: panelInvoicePreviewSchema })
+}
+
+export function createInvoice(profileId: string, { body, idempotencyKey }: CreateInvoiceInput) {
+  return request('/v1/payments/invoices', {
+    method: 'POST', body: JSON.stringify(body), ...forProfile(profileId),
+  }, { schema: panelInvoiceSavedSchema, idempotencyKey })
+}
+
+export function fetchInvoice(profileId: string, id: string) {
+  return request(`/v1/payments/invoices/${encodeURIComponent(id)}`, forProfile(profileId), { schema: panelInvoiceDetailSchema })
+}
+
+function invoiceAction<T>(profileId: string, { id, idempotencyKey, expectedOutstandingCents }: InvoiceActionInput,
+  action: 'issue' | 'link' | 'remind', schema: z.ZodType<T>) {
+  return request(`/v1/payments/invoices/${encodeURIComponent(id)}/${action}`, {
+    method: 'POST', body: JSON.stringify({ expectedOutstandingCents }), redirect: 'error', ...forProfile(profileId),
+  }, { schema, idempotencyKey })
+}
+
+export function issueInvoice(profileId: string, input: InvoiceActionInput) {
+  return invoiceAction(profileId, input, 'issue', panelInvoiceSavedSchema)
+}
+export function shareInvoice(profileId: string, input: InvoiceActionInput) {
+  return invoiceAction(profileId, input, 'link', panelInvoiceLinkSchema)
+}
+export function remindInvoice(profileId: string, input: InvoiceActionInput) {
+  return invoiceAction(profileId, input, 'remind', remindInvoiceResponseSchema)
 }
 
 export function saveCustomerNotes(id: string, notes: string, expectedProfileId: string, idempotencyKey: string) {
@@ -75,11 +131,6 @@ export function saveCustomerNotes(id: string, notes: string, expectedProfileId: 
   }, { schema: okResponseSchema, idempotencyKey })
 }
 
-export function remindInvoice(id: string, expectedProfileId: string, idempotencyKey: string) {
-  return request(`/v1/payments/invoices/${id}/remind`, {
-    method: 'POST', headers: { 'X-Expected-Profile-Id': expectedProfileId },
-  }, { schema: remindInvoiceResponseSchema, idempotencyKey })
-}
 // —— Wave 2/3 reads ——
 import {
   overviewResponseSchema,
@@ -118,8 +169,8 @@ export type ScheduleResponse = z.infer<typeof scheduleResponseSchema>
 export function fetchOverview(profileId: string) {
   return request('/v1/overview', forProfile(profileId), { schema: overviewResponseSchema })
 }
-export function fetchReports(period: string) {
-  return request(`/v1/reports?period=${encodeURIComponent(period)}`, undefined, { schema: reportsSummarySchema })
+export function fetchReports(profileId: string, period: string) {
+  return request(`/v1/reports?period=${encodeURIComponent(period)}`, forProfile(profileId), { schema: reportsSummarySchema })
 }
 export function fetchQuotesSummary(profileId: string) {
   return request('/v1/quotes/summary', forProfile(profileId), { schema: quotesSummarySchema })

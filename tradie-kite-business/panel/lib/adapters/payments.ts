@@ -7,40 +7,43 @@ export type InvoiceRow = {
   customer: string
   /** Person on the invoice's job (ADR-0042 B1); "—" when nobody is assigned. */
   tradie: string
-  amount: string
+  total: string
+  outstanding: string
   status: string
   tone: 'danger' | 'positive' | 'warning' | 'neutral'
   when: string
-  overdue: boolean
 }
 
-const STATUS: Record<string, { label: string; tone: InvoiceRow['tone'] }> = {
+export const invoiceStatus: Record<string, { label: string; tone: InvoiceRow['tone'] }> = {
   OVERDUE: { label: 'Overdue', tone: 'danger' },
   PAID: { label: 'Paid', tone: 'positive' },
-  SENT: { label: 'Sent', tone: 'warning' },
+  SENT: { label: 'Issued', tone: 'warning' },
   DRAFT: { label: 'Draft', tone: 'neutral' },
   VOID: { label: 'Void', tone: 'neutral' },
 }
 
-export function toInvoiceRow(i: InvoiceListItem): InvoiceRow {
-  const s = STATUS[i.status] ?? { label: i.status, tone: 'neutral' as const }
-  const when = i.paidAt ? `Paid ${formatDate(i.paidAt)}` : i.dueAt ? `Due ${formatDate(i.dueAt)}` : 'Not sent'
+export function toInvoiceRow(i: InvoiceListItem, timezone?: string): InvoiceRow {
+  const s = invoiceStatus[i.status] ?? { label: i.status, tone: 'neutral' as const }
+  const owing = i.status === 'SENT' || i.status === 'OVERDUE'
+  const when = i.status === 'PAID' && i.paidAt ? `Paid ${formatDate(i.paidAt, timezone)}`
+    : owing && i.dueAt ? `Due ${formatDate(i.dueAt, timezone)}` : '—'
   return {
     id: i.id,
     number: i.number,
     customer: i.customerName ?? '—',
     tradie: i.profileName ?? '—',
-    amount: formatAUD(i.totalCents),
+    total: formatAUD(i.totalCents),
+    // A missing balance on an older response is unknown, never the face value.
+    outstanding: owing && i.outstandingCents != null ? formatAUD(i.outstandingCents) : '—',
     status: s.label,
     tone: s.tone,
     when,
-    overdue: i.status === 'OVERDUE',
   }
 }
 
 export type PaymentMetric = { label: string; value: string; note: string; warn?: boolean }
 
-export function toPaymentMetrics(s: PaymentsSummary): PaymentMetric[] {
+export function toPaymentMetrics(s: PaymentsSummary, timezone?: string): PaymentMetric[] {
   return [
     { label: 'Owed to you', value: formatAUD(s.owedCents), note: 'Outstanding invoices' },
     { label: 'Overdue', value: formatAUD(s.overdueCents), note: 'Past due', warn: true },
@@ -48,7 +51,7 @@ export function toPaymentMetrics(s: PaymentsSummary): PaymentMetric[] {
     {
       label: 'Next payout',
       value: s.nextPayoutCents == null ? '–' : formatAUD(s.nextPayoutCents),
-      note: s.nextPayoutAt ? formatDate(s.nextPayoutAt) : 'No payout scheduled',
+      note: s.nextPayoutAt ? formatDate(s.nextPayoutAt, timezone) : 'No payout scheduled',
     },
   ]
 }

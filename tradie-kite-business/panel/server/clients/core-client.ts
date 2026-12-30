@@ -190,9 +190,12 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     listCustomers: (orgId, query) => get(`${org(orgId)}/customers`, query),
     getCustomer: (orgId, customerId) => get(`${org(orgId)}/customers/${encodeURIComponent(customerId)}`),
     listCustomerJobs: (orgId, customerId, query) => get(`${org(orgId)}/customers/${encodeURIComponent(customerId)}/jobs`, query),
-    getPaymentsSummary: (orgId) => get(`${org(orgId)}/payments/summary`),
-    listInvoices: (orgId, query) => get(`${org(orgId)}/payments/invoices`, query),
-    getReports: (orgId, query) => get(`${org(orgId)}/reports`, query),
+    getPaymentsSummary: (orgId, ctx) => get(`${org(orgId)}/payments/summary`, undefined, ctx),
+    listInvoices: (orgId, query, ctx) => get(`${org(orgId)}/payments/invoices`, query, ctx),
+    listInvoiceJobs: (orgId, query, ctx) => get(`${org(orgId)}/payments/invoice-jobs`, query, ctx),
+    getInvoiceJob: (orgId, id, ctx) => get(`${org(orgId)}/payments/invoice-jobs/${encodeURIComponent(id)}`, undefined, ctx),
+    getInvoice: (orgId, id, ctx) => get(`${org(orgId)}/payments/invoices/${encodeURIComponent(id)}`, undefined, ctx),
+    getReports: (orgId, query, ctx) => get(`${org(orgId)}/reports`, query, ctx),
     getOverview: (orgId) => get(`${org(orgId)}/overview`),
     getSchedule: (orgId, query) => get(`${org(orgId)}/schedule`, query),
     getQuotesSummary: (orgId) => get(`${org(orgId)}/quotes/summary`),
@@ -223,8 +226,16 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
       post(`${org(orgId)}/quotes/nudge`, body, { idempotencyKey, ...ctx }, 20_000),
     replyToReview: (orgId, reviewId, reply, idempotencyKey, ctx) =>
       put(`${org(orgId)}/reviews/${encodeURIComponent(reviewId)}/reply`, { reply }, { idempotencyKey, ...ctx }),
-    remindInvoice: (orgId, invoiceId, idempotencyKey, ctx) =>
-      post(`${org(orgId)}/payments/invoices/${encodeURIComponent(invoiceId)}/remind`, {}, { idempotencyKey, ...ctx }),
+    previewInvoice: (orgId, body, ctx) =>
+      post(`${org(orgId)}/payments/invoices/preview`, body, ctx),
+    createInvoice: (orgId, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/payments/invoices`, body, { idempotencyKey, ...ctx }),
+    issueInvoice: (orgId, id, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/payments/invoices/${encodeURIComponent(id)}/issue`, body, { idempotencyKey, ...ctx }),
+    shareInvoice: (orgId, id, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/payments/invoices/${encodeURIComponent(id)}/link`, body, { idempotencyKey, ...ctx }),
+    remindInvoice: (orgId, id, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/payments/invoices/${encodeURIComponent(id)}/remind`, body, { idempotencyKey, ...ctx }),
 
     /**
      * Forward the user's own credential to core's public POST /auth/profile.

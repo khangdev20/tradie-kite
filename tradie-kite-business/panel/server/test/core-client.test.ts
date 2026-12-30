@@ -16,11 +16,12 @@ describe('core client facade methods', () => {
     vi.stubGlobal('fetch', fetchMock)
     const core = createCoreClient('http://core.test/', TOKEN)
 
-    const page = await core.listInvoices(ORG, { status: 'PAID', limit: 10, cursor: undefined })
+    const page = await core.listInvoices(ORG, { status: 'PAID', limit: 10, cursor: undefined }, { actorProfileId: 'p1' })
     expect(page).toEqual({ items: [], nextCursor: null })
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe(`http://core.test/internal/orgs/${ORG}/payments/invoices?status=PAID&limit=10`)
     expect((init.headers as Record<string, string>).authorization).toBe(`Bearer ${TOKEN}`)
+    expect(init.headers).toMatchObject({ 'x-actor-profile-id': 'p1' })
   })
 
   it('reads a customer\'s history from the customers group (ADR-0042 B1)', async () => {
@@ -40,7 +41,7 @@ describe('core client facade methods', () => {
       .mockResolvedValueOnce(json({ success: true, data: { owedCents: 5 } }))
     vi.stubGlobal('fetch', fetchMock)
     const core = createCoreClient('http://core.test', TOKEN)
-    await expect(core.getPaymentsSummary(ORG)).resolves.toEqual({ owedCents: 5 })
+    await expect(core.getPaymentsSummary(ORG, { actorProfileId: 'p1' })).resolves.toEqual({ owedCents: 5 })
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 

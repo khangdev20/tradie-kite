@@ -37,8 +37,8 @@ export function quoteLines(tx: DbTransaction, orgId: string, id: string) {
 export const canReadQuotes = (role: string) => role === 'owner' || role === 'manager'
 
 // A job can have more than one proposal. Return distinct choices in one read, never a merged bill.
-export async function acceptedJobQuotes(orgId: string, jobId: string) {
-  const rows = await db.select({
+export async function acceptedJobQuotes(orgId: string, jobId: string, exec: typeof db | DbTransaction = db) {
+  const rows = await exec.select({
     id: quotes.id, totalCents: quotes.totalCents, gstCents: quotes.gstCents,
     createdAt: quotes.createdAt, line: lineFields,
   }).from(quotes)

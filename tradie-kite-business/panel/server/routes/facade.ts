@@ -6,6 +6,8 @@ import {
   assignJobBodySchema,
   cursorPageSchema,
   cursorQuerySchema,
+  invoiceJobsQuerySchema,
+  invoiceListItemSchema,
   listCustomersQuerySchema,
   listInvoicesQuerySchema,
   listQuotesQuerySchema,
@@ -14,6 +16,15 @@ import {
   nudgeQuotesResponseSchema,
   panelCustomerCreateBodySchema,
   panelCustomerCreatedSchema,
+  panelInvoiceActionSchema,
+  panelInvoiceCreateBodySchema,
+  panelInvoiceDetailSchema,
+  panelInvoiceJobDetailSchema,
+  panelInvoiceJobSchema,
+  panelInvoiceLinkSchema,
+  panelInvoicePreviewBodySchema,
+  panelInvoicePreviewSchema,
+  panelInvoiceSavedSchema,
   panelJobCreateBodySchema,
   panelJobCreatedSchema,
   panelQuoteDetailSchema,
@@ -22,10 +33,14 @@ import {
   panelQuoteSavedSchema,
   panelQuoteShareSchema,
   panelQuoteUpdateSchema,
+  paymentsSummarySchema,
   quoteListItemSchema,
   quotesSummarySchema,
+  remindInvoiceBodySchema,
+  remindInvoiceResponseSchema,
   replyToReviewBodySchema,
   reportsQuerySchema,
+  reportsSummarySchema,
   scheduleQuerySchema,
   updateCustomerNotesBodySchema,
   type CoreApiClient,
@@ -42,6 +57,8 @@ export type FacadeRouteOptions = { db: DB; core: CoreApiClient }
 const WRITE_ROLES = ['owner', 'manager'] as const
 const idSchema = z.string().uuid()
 const quotePageSchema = cursorPageSchema(quoteListItemSchema)
+const invoicePageSchema = cursorPageSchema(invoiceListItemSchema)
+const invoiceJobsPageSchema = cursorPageSchema(panelInvoiceJobSchema)
 
 function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, input: unknown, what: string): T {
   const result = schema.safeParse(input)
@@ -53,11 +70,7 @@ function paramId(request: FastifyRequest, name = 'id'): string {
   return parse(idSchema, (request.params as Record<string, string>)[name], name)
 }
 
-/**
- * Idempotency-Key from the client, else a deterministic key from `seed`.
- * Seeds for repeatable sends (nudge/remind) include an hour bucket so a double-click dedupes
- * without blocking a legitimate resend later.
- */
+/** Idempotency-Key from the client, else a deterministic key for a repeatable update. */
 export function idempotencyKeyFor(request: FastifyRequest, seed: string): string {
   const raw = request.headers['idempotency-key']
   const header = typeof raw === 'string' ? raw.trim() : ''
@@ -67,8 +80,6 @@ export function idempotencyKeyFor(request: FastifyRequest, seed: string): string
   }
   return createHash('sha256').update(seed).digest('hex')
 }
-
-const hourBucket = () => Math.floor(Date.now() / 3_600_000)
 
 // A create must carry the browser's original intent key. A generated key could
 // duplicate a job if its response was lost or merge two intentional creates.
@@ -106,9 +117,34 @@ async function checkedCore<T>(schema: z.ZodType<T>, call: () => Promise<T>, unav
         case 'QUOTE_EXPIRED': throw conflict('This quote has expired.', { code })
         case 'QUOTE_JOB_UNAVAILABLE': throw conflict('Choose an upcoming job for this customer.', { code })
         case 'INVALID_QUOTE_TOTAL': throw validation('Check the quote total and line prices.')
-        case 'LINK_ALREADY_ISSUED': throw conflict('A link was already issued. Reopen the quote to create another.', { code })
+        case 'LINK_ALREADY_ISSUED': throw conflict('A link was already issued. Reopen the document to create another.', { code })
+        case 'INVOICE_NOT_FOUND': throw notFound('This invoice is no longer available.')
+        case 'JOB_NOT_FOUND': throw notFound('This job is no longer available.')
+        case 'INVOICE_ALREADY_EXISTS': {
+          const existing = z.object({ invoiceId: idSchema }).safeParse(error.details)
+          throw conflict('This job already has an invoice. Open the existing invoice.', { code, ...existing.data })
+        }
+        case 'JOB_NOT_COMPLETED': throw conflict('Choose a completed job.', { code })
+        case 'INVOICE_CUSTOMER_MISMATCH': throw conflict('The customer changed. Check the job again.', { code })
+        case 'INVOICE_CUSTOMER_MISSING': throw conflict('Check that this invoice has a customer and a phone number.', { code })
+        case 'INVOICE_ABN_REQUIRED': throw conflict('Add an ABN before creating the invoice.', { code })
+        case 'INVOICE_QUOTE_CHANGED': throw conflict('Review the accepted quote again before continuing.', { code })
+        case 'INVOICE_GST_CHANGED': throw conflict('GST registration changed. Check the invoice again.', { code })
+        case 'INVOICE_TOTAL_CHANGED': throw conflict('The total changed. Review the invoice again.', { code })
+        case 'INVOICE_BALANCE_CHANGED': throw conflict('The balance changed. Check the amount before continuing.', { code })
+        case 'INVOICE_CANNOT_SEND': throw conflict('This invoice can no longer be issued.', { code })
+        case 'INVOICE_NOT_ISSUED': throw conflict('Issue this invoice before creating a link.', { code })
+        case 'INVOICE_NOT_PAYABLE': throw conflict('This invoice has no payable balance. Check its status.', { code })
+        case 'INVOICE_NOT_REMINDABLE': throw conflict('This invoice is no longer eligible for a reminder.', { code })
         case 'NUDGE_GROUP_CHANGED': throw conflict('The recipients changed. Check the updated group before sending.', { code })
-        case 'SMS_QUIET_HOURS': throw conflict('Reminders are unavailable during quiet hours.', { code })
+        case 'SMS_OPTED_OUT': throw conflict('This customer has opted out of text messages.', { code })
+        case 'SMS_QUIET_HOURS':
+        case 'SMS_RATE_LIMITED': {
+          const wait = z.object({ retryAfter: z.number().int().nonnegative() }).safeParse(error.details)
+          throw conflict(code === 'SMS_QUIET_HOURS'
+            ? 'Reminders are unavailable during quiet hours.'
+            : 'Too many reminders have been sent. Try again later.', { code, ...wait.data })
+        }
         case 'SMS_PROVIDER_UNAVAILABLE': throw coreUnavailable('Text reminders are temporarily unavailable.')
         case 'WEB_URL_REQUIRED': throw coreUnavailable('Customer sharing is not configured.')
       }
@@ -138,9 +174,10 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
     requestId: request.id,
   })
 
-  // —— Overview: core money/today/needs-attention + Native counts ——
+  // These mixed-role reads include owner balances. Resolve the role again
+  // before redaction so a cached owner session cannot outlive a role change.
   app.get('/v1/overview', async (request) => {
-    const session = await app.requireSession(request)
+    const session = await app.requireSession(request, true)
 
     const since = new Date(Date.now() - 6 * 24 * 60 * 60_000).toISOString().slice(0, 10)
     // Traffic days are UTC days, so "this month" is the UTC month to date (ADR-0042 B3 known limit).
@@ -208,7 +245,7 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
   })
 
   app.get('/v1/customers', async (request) => {
-    const session = await app.requireSession(request)
+    const session = await app.requireSession(request, true)
     const query = parse(listCustomersQuerySchema, request.query, 'query')
     // Filtering by who owes would show money to a role that may not see it (ADR-0042 B2).
     if (query.owing && !canSeeMoney(session.role)) throw forbiddenRole('Only the owner can filter customers by what they owe')
@@ -217,7 +254,7 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
   })
 
   app.get('/v1/customers/:id', async (request) => {
-    const session = await app.requireSession(request)
+    const session = await app.requireSession(request, true)
     const id = paramId(request)
     const customer = await viaCore(() => core.getCustomer(session.orgId, id))
     if (customer.id !== id) throw notFound('Customer not found.')
@@ -226,7 +263,7 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
 
   /** Customer history (ADR-0042 B1): jobs and invoices, invoice amounts hidden from managers. */
   app.get('/v1/customers/:id/jobs', async (request) => {
-    const session = await app.requireSession(request)
+    const session = await app.requireSession(request, true)
     const id = paramId(request)
     const query = parse(cursorQuerySchema, request.query, 'query')
     const page = await viaCore(() => core.listCustomerJobs(session.orgId, id, query))
@@ -241,30 +278,99 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
     return viaCore(() => core.updateCustomerNotes(session.orgId, id, body.notes, key, ctxOf(request, session.profileId)))
   })
 
-  // —— Payments: owner only, reads and the reminder (ADR-0037 route table, ADR-0042 D11) ——
+  // Bind each financial read and write to a freshly verified owner and the
+  // profile displayed by the browser, including when another tab switched.
+  async function financeContext(request: FastifyRequest) {
+    const session = await app.requireSession(request, true)
+    if (!canSeeMoney(session.role)) throw forbiddenRole()
+    if (request.headers['x-expected-profile-id'] !== session.profileId) {
+      throw new ApiError('PROFILE_CHANGED', 'Check your active profile and try again.')
+    }
+    return { orgId: session.orgId, ctx: ctxOf(request, session.profileId) }
+  }
+
   app.get('/v1/payments/summary', async (request) => {
-    const session = await app.requireRole(request, ['owner'])
-    return viaCore(() => core.getPaymentsSummary(session.orgId))
+    const { orgId, ctx } = await financeContext(request)
+    return checkedCore(paymentsSummarySchema, () => core.getPaymentsSummary(orgId, ctx), 'Could not load payments.')
   })
 
   app.get('/v1/payments/invoices', async (request) => {
-    const session = await app.requireRole(request, ['owner'])
+    const { orgId, ctx } = await financeContext(request)
     const query = parse(listInvoicesQuerySchema, request.query, 'query')
-    return viaCore(() => core.listInvoices(session.orgId, query))
+    return checkedCore(invoicePageSchema, () => core.listInvoices(orgId, query, ctx), 'Could not load invoices.')
+  })
+
+  app.get('/v1/payments/invoice-jobs', async (request) => {
+    const { orgId, ctx } = await financeContext(request)
+    const query = parse(invoiceJobsQuerySchema, request.query, 'query')
+    return checkedCore(invoiceJobsPageSchema, () => core.listInvoiceJobs(orgId, query, ctx), 'Could not load jobs.')
+  })
+
+  app.get('/v1/payments/invoice-jobs/:id', async (request) => {
+    const { orgId, ctx } = await financeContext(request)
+    const id = paramId(request)
+    const job = await checkedCore(panelInvoiceJobDetailSchema, () => core.getInvoiceJob(orgId, id, ctx), 'Could not open this job.')
+    if (job.jobId !== id) throw notFound('Job not found.')
+    return job
+  })
+
+  app.post('/v1/payments/invoices/preview', async (request) => {
+    const { orgId, ctx } = await financeContext(request)
+    const body = parse(panelInvoicePreviewBodySchema, request.body, 'invoice preview')
+    return checkedCore(panelInvoicePreviewSchema, () => core.previewInvoice(orgId, body, ctx), 'Could not calculate invoice totals.')
+  })
+
+  app.post('/v1/payments/invoices', async (request, reply) => {
+    const { orgId, ctx } = await financeContext(request)
+    const body = parse(panelInvoiceCreateBodySchema, request.body, 'invoice')
+    const key = intentKey(request)
+    const saved = await checkedCore(panelInvoiceSavedSchema, () => core.createInvoice(orgId, body, key, ctx))
+    return reply.code(201).send(saved)
+  })
+
+  app.get('/v1/payments/invoices/:id', async (request) => {
+    const { orgId, ctx } = await financeContext(request)
+    const id = paramId(request)
+    const invoice = await checkedCore(panelInvoiceDetailSchema, () => core.getInvoice(orgId, id, ctx), 'Could not open this invoice.')
+    if (invoice.id !== id) throw notFound('Invoice not found.')
+    return invoice
+  })
+
+  app.post('/v1/payments/invoices/:id/issue', async (request) => {
+    const { orgId, ctx } = await financeContext(request)
+    const id = paramId(request)
+    const body = parse(panelInvoiceActionSchema, request.body, 'invoice amount')
+    const key = intentKey(request)
+    const saved = await checkedCore(panelInvoiceSavedSchema, () => core.issueInvoice(orgId, id, body, key, ctx),
+      'Could not confirm the issue. Check the invoice before trying again.')
+    if (saved.id !== id) throw coreUnavailable('Check the invoice status before trying again.')
+    return saved
+  })
+
+  app.post('/v1/payments/invoices/:id/link', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const { orgId, ctx } = await financeContext(request)
+    const id = paramId(request)
+    const body = parse(panelInvoiceActionSchema, request.body, 'invoice balance')
+    const key = intentKey(request)
+    return checkedCore(panelInvoiceLinkSchema, () => core.shareInvoice(orgId, id, body, key, ctx),
+      'Could not confirm the link. Check the invoice before issuing another link.')
   })
 
   app.post('/v1/payments/invoices/:id/remind', async (request) => {
-    const session = await app.requireRole(request, ['owner'])
+    const { orgId, ctx } = await financeContext(request)
     const id = paramId(request)
-    const key = idempotencyKeyFor(request, `invoice.remind:${session.orgId}:${id}:${hourBucket()}`)
-    return viaCore(() => core.remindInvoice(session.orgId, id, key, ctxOf(request, session.profileId)))
+    const body = parse(remindInvoiceBodySchema, request.body, 'invoice balance')
+    const key = intentKey(request)
+    return checkedCore(remindInvoiceResponseSchema, () => core.remindInvoice(orgId, id, body, key, ctx),
+      'Could not confirm the reminder. Check the invoice before trying again.')
   })
 
   // —— Reports (owner) ——
   app.get('/v1/reports', async (request) => {
-    const session = await app.requireRole(request, ['owner'])
+    const { orgId, ctx } = await financeContext(request)
     const query = parse(reportsQuerySchema, request.query, 'query')
-    return viaCore(() => core.getReports(session.orgId, query))
+    return checkedCore(reportsSummarySchema, () => core.getReports(orgId, query, ctx), 'Could not load the report.')
   })
 
   // —— Quotes ——

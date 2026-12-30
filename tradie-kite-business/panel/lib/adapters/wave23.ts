@@ -62,17 +62,21 @@ export function overviewToday(o: Overview, timeZone: string): OverviewJob[] {
     tone: /COMPLETED|DONE/i.test(j.status) ? 'neutral' : /IN_PROGRESS|COMMUTING/i.test(j.status) ? 'positive' : 'warning',
   }))
 }
-export type OverviewTask = { title: string; detail: string | null; href: string; action: string; icon: 'message' | 'calendar' | 'card' | 'alert' | 'star'; chip: 'green' | 'neutral' | 'red' | 'amber' }
+export type OverviewTask = { id: string; title: string; detail: string | null; href: string; action: string; icon: 'message' | 'calendar' | 'card' | 'alert' | 'star'; chip: 'green' | 'neutral' | 'red' | 'amber' }
 /** One entry per kind Core sends (ADR-0042 D3). */
-const TASK_META: Record<Overview['needsAttention'][number]['kind'], Omit<OverviewTask, 'title' | 'detail'>> = {
+const TASK_META: Record<Overview['needsAttention'][number]['kind'], Omit<OverviewTask, 'id' | 'title' | 'detail'>> = {
   invoice_overdue: { href: '/dashboard/payments', action: 'Remind', icon: 'card', chip: 'red' },
   review_reply: { href: '/dashboard/reviews', action: 'Reply', icon: 'star', chip: 'neutral' },
   quote_stale: { href: '/dashboard/quotes', action: 'Nudge', icon: 'message', chip: 'amber' },
 }
 export function overviewTasks(o: Overview): OverviewTask[] {
-  return o.needsAttention.map((t) => ({ title: t.label, detail: t.detail ?? null, ...TASK_META[t.kind] }))
+  return o.needsAttention.map(t => {
+    const meta = TASK_META[t.kind]
+    const href = t.kind === 'invoice_overdue' ? `${meta.href}?invoice=${encodeURIComponent(t.id)}` : meta.href
+    return { ...meta, href, id: `${t.kind}:${t.id}`, title: t.label, detail: t.detail ?? null }
+  })
 }
-export type OverviewPayment = { name: string; amount: string; when: string; meta: string | null }
+export type OverviewPayment = { id: string; name: string; amount: string; when: string; meta: string | null }
 const PAYMENT_METHOD_LABEL: Record<string, string> = {
   card: 'Card', cash: 'Cash', bank_transfer: 'Bank transfer', other: 'Other',
 }
@@ -81,6 +85,7 @@ export function overviewPayments(o: Overview): OverviewPayment[] {
     // Payment line detail: invoice number and how it was paid (ADR-0042 B1).
     const parts = [p.invoiceNumber, p.method ? PAYMENT_METHOD_LABEL[p.method] : null].filter(Boolean) as string[]
     return {
+      id: p.invoiceId,
       name: p.customerName ?? 'Customer',
       amount: formatAUD(p.amountCents),
       when: relativeTime(p.paidAt),

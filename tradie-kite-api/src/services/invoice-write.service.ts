@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db, type DB, type DbTransaction } from '../config/db'
 import { customers } from '../db/schema/customers'
@@ -14,7 +14,7 @@ import { calculateInvoiceTotals, formatInvoiceNumber } from './invoice.service'
 import { canReadQuotes, ownQuote, quoteLines } from './quote.service'
 import { StorageService } from './storage.service'
 import { ABNService } from './abn.service'
-import { invoiceCreateBodySchema } from '@tradiemate/contracts'
+import { invoiceCreateBodySchema, type InvoiceCreateBody } from '@tradiemate/contracts'
 
 const invoiceInput = invoiceCreateBodySchema
 
@@ -37,10 +37,21 @@ export function requireInvoiceKey(value: unknown) {
   return value.trim()
 }
 
-async function findInvoiceCustomer(tx: DbTransaction, orgId: string, jobId: string, customerId?: string) {
+async function findInvoiceCustomer(tx: DbTransaction, orgId: string, jobId: string, customerId: string | undefined, panel: boolean) {
   const [job] = await tx.select({ customerId: jobs.customerId, status: jobs.status }).from(jobs)
-    .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId))).limit(1).for('share')
+    .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId))).limit(1).for(panel ? 'update' : 'share')
   if (!job) throw new AppError('Job not found.', 404, 'JOB_NOT_FOUND')
+  if (panel) {
+    // Serialize fresh keys for the same job and reopen an existing invoice even
+    // if issuing it already changed the job state to INVOICED.
+    const [existing] = await tx.select({ invoiceId: invoices.id }).from(invoices).where(and(
+      eq(invoices.orgId, orgId), eq(invoices.jobId, jobId), ne(invoices.status, 'VOID'),
+    )).limit(1)
+    if (existing) throw new AppError('An invoice already exists for this job.', 409, 'INVOICE_ALREADY_EXISTS', existing)
+    if (job.status !== 'COMPLETED' || !job.customerId) {
+      throw new AppError('Choose a completed job with a customer.', 409, 'JOB_NOT_COMPLETED')
+    }
+  }
   if (job.status === 'CANCELLED') {
     throw new AppError('You can’t invoice a cancelled job.', 409, 'JOB_NOT_COMPLETED')
   }
@@ -60,24 +71,82 @@ async function findInvoiceCustomer(tx: DbTransaction, orgId: string, jobId: stri
 type Invoice = typeof invoices.$inferSelect
 type CreatedInvoice = { statusCode: 201; body: { success: true; data: Invoice } }
 
-// The first lines are the customer's agreement. Only subsequent lines are extras.
-// Linking in this transaction also lets a valid replacement supersede a void invoice.
-async function attachQuote(tx: DbTransaction, quoteId: string, invoice: Invoice,
-  jobCustomerId: string | null, lines: ReturnType<typeof calculateInvoiceTotals>['lines']) {
+// Preview and creation check the same agreement. Lock it until the resulting
+// invoice (including a replacement after voiding) has been linked.
+async function approvedLines(tx: DbTransaction, orgId: string, input: InvoiceCreateBody, jobCustomerId: string | null,
+  lines: ReturnType<typeof calculateInvoiceTotals>['lines'], panel: boolean) {
   const mismatch = () => new AppError('Reopen the job to check the accepted quote.', 409, 'INVOICE_QUOTE_CHANGED')
-  if (!jobCustomerId || !invoice.jobId) throw mismatch()
-  const [linked] = await tx.update(quotes).set({ invoiceId: invoice.id }).where(and(
-    ownQuote(invoice.orgId, quoteId), eq(quotes.jobId, invoice.jobId),
+  if (!input.quoteId && !panel) return []
+  if (!jobCustomerId) throw mismatch()
+  const [accepted] = await tx.select({ id: quotes.id }).from(quotes).where(and(
+    eq(quotes.orgId, orgId), eq(quotes.jobId, input.jobId),
     eq(quotes.customerId, jobCustomerId), eq(quotes.status, 'accepted'),
-  )).returning({ id: quotes.id })
-  if (!linked) throw mismatch()
-  const approved = await quoteLines(tx, invoice.orgId, quoteId)
+    input.quoteId ? eq(quotes.id, input.quoteId) : undefined,
+  )).limit(1).for('update')
+  if (!input.quoteId && !accepted) return []
+  if (!input.quoteId || !accepted) throw mismatch()
+  const approved = await quoteLines(tx, orgId, input.quoteId)
   if (!approved.length || approved.some((item, index) => {
     const line = lines[index]
     return !line || line.description !== item.description || Number(line.qty) !== item.quantity ||
       line.unitPriceCents !== item.unitPriceCents || line.lineTotalCents !== item.lineTotalCents
   })) throw mismatch()
   return approved
+}
+
+export async function prepareInvoiceDraft(
+  tx: DbTransaction, orgId: string, input: InvoiceCreateBody, source: 'standard' | 'panel',
+) {
+  const panel = source === 'panel'
+  const { customerId, jobCustomerId } = await findInvoiceCustomer(tx, orgId, input.jobId, input.customerId, panel)
+  // Even a draft is numbered and can be collected directly, without an explicit send.
+  const { abn, name, gstRegistered } = await readInvoiceIssuer(orgId, tx)
+  if (!abn) throw new AppError('Verify your business ABN before creating an invoice.', 409, 'INVOICE_ABN_REQUIRED')
+  if (input.expectedGstRegistered !== undefined && input.expectedGstRegistered !== gstRegistered) {
+    throw new AppError('Your GST setting changed. Review the new total before creating this invoice.', 409, 'INVOICE_GST_CHANGED')
+  }
+  const totals = calculateInvoiceTotals(input.items, { gstRegistered })
+  const approved = await approvedLines(tx, orgId, input, jobCustomerId, totals.lines, panel)
+  return { orgId, input, customerId, abn, name, gstRegistered, totals, approved }
+}
+
+/** Called within the same transaction as prepareInvoiceDraft. */
+export async function writeInvoiceDraft(
+  tx: DbTransaction, draft: Awaited<ReturnType<typeof prepareInvoiceDraft>>, tradieId: string, offlineInvoiceId?: string,
+) {
+  const { orgId, input, customerId, abn, name, gstRegistered, totals, approved } = draft
+  const [sequence] = await tx.insert(invoiceSequence).values({ orgId, counter: 1 })
+    .onConflictDoUpdate({ target: invoiceSequence.orgId, set: { counter: sql`${invoiceSequence.counter} + 1` } })
+    .returning({ counter: invoiceSequence.counter })
+  await EntitlementService.requireUsageLimit(tradieId, 'invoicesCreated', 'maxInvoicesPerMonth', tx)
+
+  const [invoice] = await tx.insert(invoices).values({
+    id: offlineInvoiceId,
+    orgId,
+    tradieId,
+    jobId: input.jobId,
+    customerId,
+    invoiceNumber: formatInvoiceNumber(sequence.counter),
+    sequenceNumber: sequence.counter,
+    status: 'DRAFT',
+    subtotalCents: totals.subtotalCents,
+    gstCents: totals.gstCents,
+    totalCents: totals.totalCents,
+    gstRegisteredAtIssue: gstRegistered,
+    abnAtIssue: abn,
+    issuerNameAtIssue: name,
+    dueAt: new Date(Date.now() + 7 * 86_400_000),
+  }).onConflictDoNothing().returning()
+  if (!invoice) throw new AppError('An invoice already exists for this job.', 409, 'INVOICE_ALREADY_EXISTS')
+
+  if (input.quoteId) {
+    await tx.update(quotes).set({ invoiceId: invoice.id }).where(ownQuote(orgId, input.quoteId))
+  }
+  await tx.insert(invoiceItems).values(totals.lines.map((line, index) => ({
+    ...line, invoiceId: invoice.id, kind: approved[index]?.kind,
+  })))
+  await EntitlementService.incrementUsage(tradieId, 'invoicesCreated', tx)
+  return invoice
 }
 
 export async function createInvoice(params: {
@@ -118,44 +187,8 @@ export async function createInvoice(params: {
       return { response: previous.response as CreatedInvoice, replay: true }
     }
 
-    const { customerId, jobCustomerId } = await findInvoiceCustomer(tx, orgId, input.jobId, input.customerId)
-    // Even a draft is numbered and can be collected directly, without an explicit send.
-    const { abn, name, gstRegistered } = await readInvoiceIssuer(orgId, tx)
-    if (!abn) throw new AppError('Verify your business ABN before creating an invoice.', 409, 'INVOICE_ABN_REQUIRED')
-    if (input.expectedGstRegistered !== undefined && input.expectedGstRegistered !== gstRegistered) {
-      throw new AppError('Your GST setting changed. Review the new total before creating this invoice.', 409, 'INVOICE_GST_CHANGED')
-    }
-    const totals = calculateInvoiceTotals(input.items, { gstRegistered })
-    const [sequence] = await tx.insert(invoiceSequence).values({ orgId, counter: 1 })
-      .onConflictDoUpdate({ target: invoiceSequence.orgId, set: { counter: sql`${invoiceSequence.counter} + 1` } })
-      .returning({ counter: invoiceSequence.counter })
-    await EntitlementService.requireUsageLimit(tradieId, 'invoicesCreated', 'maxInvoicesPerMonth', tx)
-
-    const [invoice] = await tx.insert(invoices).values({
-      id: offlineInvoiceId,
-      orgId,
-      tradieId,
-      jobId: input.jobId,
-      customerId,
-      invoiceNumber: formatInvoiceNumber(sequence.counter),
-      sequenceNumber: sequence.counter,
-      status: 'DRAFT',
-      subtotalCents: totals.subtotalCents,
-      gstCents: totals.gstCents,
-      totalCents: totals.totalCents,
-      gstRegisteredAtIssue: gstRegistered,
-      abnAtIssue: abn,
-      issuerNameAtIssue: name,
-      dueAt: new Date(Date.now() + 7 * 86_400_000),
-    }).onConflictDoNothing().returning()
-    if (!invoice) throw new AppError('An invoice already exists for this job.', 409, 'INVOICE_ALREADY_EXISTS')
-
-    const approved = input.quoteId ? await attachQuote(tx, input.quoteId, invoice, jobCustomerId, totals.lines) : []
-    await tx.insert(invoiceItems).values(totals.lines.map((line, index) => ({
-      ...line, invoiceId: invoice.id, kind: approved[index]?.kind,
-    })))
-    await EntitlementService.incrementUsage(tradieId, 'invoicesCreated', tx)
-
+    const draft = await prepareInvoiceDraft(tx, orgId, input, 'standard')
+    const invoice = await writeInvoiceDraft(tx, draft, tradieId, offlineInvoiceId)
     const response: CreatedInvoice = { statusCode: 201, body: { success: true, data: invoice } }
     await tx.update(idempotencyKeys).set({ response, status: 'completed' }).where(keyPredicate)
     return { response, replay: false }

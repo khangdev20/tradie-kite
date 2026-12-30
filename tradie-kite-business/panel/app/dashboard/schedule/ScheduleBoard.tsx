@@ -197,7 +197,9 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
                         <div
                           key={day}
                           role="gridcell"
-                          aria-label={blocked ? `${person.name}, ${dayLabels[di]}. Blocked: ${person.licenceText}` : `${person.name}, ${dayLabels[di]}`}
+                          aria-label={blocked
+                            ? `${person.name}, ${dayLabels[di]}. Blocked: ${person.licenceText}`
+                            : `${canPlace && !cellJobs.length ? "Put here, " : ""}${person.name}, ${dayLabels[di]}`}
                           aria-disabled={picked != null && blocked ? true : undefined}
                           onDragOver={(e) => { if (!blocked) allowDrop(e, cell); }}
                           onDragLeave={() => setDropCell((c) => (c === cell ? null : c))}

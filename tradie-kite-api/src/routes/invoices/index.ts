@@ -3,7 +3,6 @@ import { canSuggestInvoiceLines, suggestInvoiceLines } from '../../services/invo
 import { registerQuoteActions } from './quotes'
 import { acceptedJobQuotes, canReadQuotes } from '../../services/quote.service'
 import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
-import { addDays } from 'date-fns'
 import { z } from 'zod'
 import { listCursorQuerySchema } from '@tradiemate/contracts'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
@@ -17,6 +16,7 @@ import { paymentAttempts } from '../../db/schema/org-payments'
 import { invoiceInOrg, lockInvoice, openAttempt, setJobBilled } from '../../services/invoice-lifecycle.service'
 import { requireTenant } from '../../utils/tenant'
 import { AppError } from '../../utils/errors'
+import { issueInvoice } from '../../services/invoice-issue.service'
 import { createInvoice, readInvoiceIssuer, requireInvoiceKey, saveInvoiceSignature } from '../../services/invoice-write.service'
 import { PaymentService, parseExpectedAmount, requireManualMethod } from '../../services/payment.service'
 import { generateInvoicePdf } from '../../services/pdf.service'
@@ -24,7 +24,6 @@ import { getObjectBuffer, getSignedS3Url } from '../../services/s3.service'
 import { decodeCreatedCursor, nextCreatedCursor } from '../../utils/cursor'
 
 const INVOICE_PDF_TTL_SECONDS = 60
-const DEFAULT_DUE_DAYS = 7
 const invoiceIdSchema = z.string().uuid()
 
 async function ensureInvoicePdfKey(invoice: typeof invoices.$inferSelect, orgId: string): Promise<string> {
@@ -300,30 +299,7 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
     return db.transaction(async tx => {
       const scope = { orgId, invoiceId: id }
       const invoice = await lockInvoice(tx, scope)
-      if (invoice.status === 'PAID' || invoice.status === 'VOID') {
-        throw new AppError('Paid or void invoices cannot be sent.', 409, 'INVOICE_CANNOT_SEND')
-      }
-      const alreadySent = invoice.status === 'SENT' || invoice.status === 'OVERDUE'
-      if (!alreadySent) {
-        const legacyIssuer = invoice.abnAtIssue ? null : await readInvoiceIssuer(orgId, tx)
-        if (!invoice.abnAtIssue && !legacyIssuer?.abn) {
-          throw new AppError('Verify your business ABN before sending an invoice.', 409, 'INVOICE_ABN_REQUIRED')
-        }
-        const now = new Date()
-        await tx.update(invoices).set({
-          status: 'SENT', sentAt: now, dueAt: invoice.dueAt ?? addDays(now, DEFAULT_DUE_DAYS), updatedAt: now,
-          ...(legacyIssuer ? { abnAtIssue: legacyIssuer.abn, issuerNameAtIssue: legacyIssuer.name, pdfUrl: null } : {}),
-        }).where(invoiceInOrg(scope)).returning({ id: invoices.id })
-        await setJobBilled(tx, invoice, true)
-        return {
-          success: true,
-          data: { invoiceId: id, status: 'SENT', sentAt: now, dueAt: invoice.dueAt ?? addDays(now, DEFAULT_DUE_DAYS), alreadySent },
-        }
-      }
-      return {
-        success: true,
-        data: { invoiceId: id, status: invoice.status, sentAt: invoice.sentAt, dueAt: invoice.dueAt, alreadySent },
-      }
+      return { success: true, data: await issueInvoice(tx, invoice) }
     })
   })
 

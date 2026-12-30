@@ -218,3 +218,160 @@ describe('Panel quotes (ADR-0156)', () => {
     } finally { await app.close() }
   })
 })
+
+describe('Panel invoices (ADR-0156)', () => {
+  const id = '66666666-6666-4666-8666-666666666666'
+  const line = { description: 'Service', quantity: 1.5, unitPriceCents: 20000 }
+  const preview = { customerId, jobId, expectedGstRegistered: false, items: [line] }
+  const totals = { subtotalCents: 30000, totalCents: 30000, gstCents: 0 }
+  const create = { ...preview, expectedTotalCents: totals.totalCents }
+  const balance = { expectedOutstandingCents: 10000 }
+  const row = { jobId, title: 'Service call', customerId, customerName: 'Sam', invoiceId: null }
+  const job = { ...row, hasAbn: true, gstRegistered: false, acceptedQuotes: [] }
+  const detail = {
+    id, ...totals, number: 'INV-1', customerId, customerName: 'Sam', jobId, jobTitle: row.title, status: 'SENT',
+    paidCents: 20000, outstandingCents: 10000, issuedAt: '2026-12-20T00:00:00Z', dueAt: null, sentAt: null, paidAt: null,
+    items: [{ ...line, lineTotalCents: 30000 }],
+  }
+  const link = { url: 'https://customer.example.test/invoice#private', expiresAt: '2027-01-01T00:00:00Z' }
+  const reads = ['summary', 'invoices', 'invoices/' + id, 'invoice-jobs', 'invoice-jobs/' + jobId]
+  const posts = ['invoices/preview', 'invoices', ...['issue', 'link', 'remind'].map(action => 'invoices/' + id + '/' + action)]
+
+  it('rechecks mixed-role reads and hides nested balances even if an owner session was cached', async () => {
+    const config = options('owner')
+    const fresh = options('manager').verifier
+    const cached = config.verifier
+    const ownerRow = { id: customerId, spentCents: 100, owedCents: 15, overdueCents: 10 }
+    const fetchCore = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(result({ items: [ownerRow], nextCursor: null }))
+      .mockResolvedValueOnce(result(ownerRow))
+      .mockResolvedValueOnce(result({ items: [{ jobId, invoice: detail }], nextCursor: null }))
+    vi.stubGlobal('fetch', fetchCore)
+    const app = buildApp({ ...config, verifier: {
+      verify: (input, flags) => (flags.fresh ? fresh : cached).verify(input, flags),
+    } })
+    try {
+      const hidden = { id: customerId, spentCents: null, owedCents: null, overdueCents: null }
+      const get = (path: string) => app.inject({ url: '/v1/' + path, headers })
+      expect((await get('customers')).json().items).toEqual([hidden])
+      expect((await get('customers/' + customerId)).json()).toEqual(hidden)
+      expect((await get('customers/' + customerId + '/jobs')).json().items[0].invoice)
+        .toEqual({ number: detail.number, status: detail.status, totalCents: null, owedCents: null })
+      expect((await get('payments/summary')).statusCode).toBe(403)
+      expect(fetchCore).toHaveBeenCalledTimes(3)
+    } finally { await app.close() }
+  })
+
+  it.each(['manager', 'tradie'] as const)('blocks a %s on all financial reads, previews and writes', async role => {
+    const fetchCore = vi.fn()
+    vi.stubGlobal('fetch', fetchCore)
+    const app = buildApp(options(role))
+    try {
+      for (const path of reads) {
+        expect((await app.inject({ url: '/v1/payments/' + path, headers })).statusCode).toBe(403)
+      }
+      expect((await app.inject({ url: '/v1/reports?period=month', headers })).statusCode).toBe(403)
+      for (const path of posts) {
+        expect((await app.inject({ method: 'POST', url: '/v1/payments/' + path, headers, payload: {} })).statusCode).toBe(403)
+      }
+      expect(fetchCore).not.toHaveBeenCalled()
+    } finally { await app.close() }
+  })
+
+  it('checks profile, job and invoice identity and excludes private links from reads', async () => {
+    const fetchCore = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(result({ items: [row], nextCursor: null }))
+      .mockResolvedValueOnce(result({ ...job, jobId: id }))
+      .mockResolvedValueOnce(result(job))
+      .mockResolvedValueOnce(result({ ...detail, id: jobId }))
+      .mockResolvedValueOnce(result({ ...detail, ...link }))
+    vi.stubGlobal('fetch', fetchCore)
+    const app = buildApp(options('owner'))
+    try {
+      for (const auth of [{ cookie: 'fixture=1' }, { ...headers, 'x-expected-profile-id': jobId }]) {
+        const mismatch = await app.inject({ url: '/v1/payments/invoices', headers: auth })
+        expect(mismatch.statusCode).toBe(409)
+        expect(mismatch.json().code).toBe('PROFILE_CHANGED')
+      }
+      expect(fetchCore).not.toHaveBeenCalled()
+      const get = (path: string) => app.inject({ url: '/v1/payments/' + path, headers })
+      expect((await get('invoice-jobs?limit=5&q=%20Sam%20&orgId=' + id)).json().items).toEqual([row])
+      const url = new URL(String(fetchCore.mock.calls[0][0]))
+      expect(url.pathname).toBe('/internal/orgs/' + orgId + '/payments/invoice-jobs')
+      expect(Object.fromEntries(url.searchParams)).toEqual({ q: 'Sam', limit: '5' })
+      expect((await get('invoice-jobs/' + jobId)).statusCode).toBe(404)
+      expect((await get('invoice-jobs/' + jobId)).json()).toEqual(job)
+      expect((await get('invoices/' + id)).statusCode).toBe(404)
+      expect((await get('invoices/' + id)).json()).toEqual(detail)
+      for (const [, init] of fetchCore.mock.calls) expect(init?.headers).toMatchObject({ 'x-actor-profile-id': profileId })
+    } finally { await app.close() }
+  })
+
+  it('separates preview, confirmation, issue, private link and partial balance reminder on Workers', async () => {
+    const fetchCore = vi.fn<typeof fetch>()
+    vi.stubGlobal('fetch', fetchCore)
+    const app = await createFetchApp(options('owner'))
+    const send = (path: string, body: unknown, intent = true) => app.request(origin + '/v1/payments/invoices' + path, {
+      method: 'POST', body: JSON.stringify(body), headers: {
+        cookie: headers.cookie, origin, 'x-expected-profile-id': profileId, 'content-type': 'application/json',
+        ...(intent && { 'idempotency-key': 'save' + path }),
+      },
+    })
+    expect((await send('', preview)).status).toBe(422)
+    expect((await send('', create, false)).status).toBe(422)
+    expect((await send('/preview', { ...preview, totalCents: 1 })).status).toBe(422)
+    expect((await send('/' + id + '/remind', { expectedOutstandingCents: 0 })).status).toBe(422)
+    expect((await send('/' + id + '/remind', { ...balance, phone: 'private' })).status).toBe(422)
+    expect(fetchCore).not.toHaveBeenCalled()
+
+    for (const [path, input, response] of [
+      ['/preview', preview, totals],
+      ['', create, { id }],
+      ['/' + id + '/issue', { expectedOutstandingCents: totals.totalCents }, { id }],
+      ['/' + id + '/link', balance, link],
+      ['/' + id + '/remind', balance, { messageId: 'sent' }],
+      ['/' + id + '/link', { expectedOutstandingCents: 0 }, link],
+    ] as const) {
+      fetchCore.mockResolvedValueOnce(result({ ...response, url: link.url }))
+      const res = await send(path, input, path !== '/preview')
+      expect(res.status).toBe(path ? 200 : 201)
+      expect(await res.json()).toEqual(response)
+      if (path.endsWith('/link')) expect(res.headers.get('cache-control')).toBe('private, no-store')
+      const [url, init] = fetchCore.mock.calls.at(-1)!
+      expect(url).toBe('https://core.example.test/internal/orgs/' + orgId + '/payments/invoices' + path)
+      expect(init).toMatchObject({ method: 'POST', cache: 'no-store', redirect: 'error' })
+      expect(JSON.parse(String(init?.body))).toEqual(input)
+      expect(init?.headers).toMatchObject({ 'x-actor-profile-id': profileId, 'x-request-id': expect.any(String) })
+      expect(new Headers(init?.headers).get('idempotency-key')).toBe(path === '/preview' ? null : 'save' + path)
+    }
+  })
+
+  it('allows only a validated existing invoice ID on conflicts and never replays a lost link', async () => {
+    const fetchCore = vi.fn<typeof fetch>()
+    vi.stubGlobal('fetch', fetchCore)
+    const app = buildApp(options('owner'))
+    try {
+      for (const [path, payload, code] of [
+        ['', create, 'INVOICE_ALREADY_EXISTS'], ['', create, 'INVOICE_TOTAL_CHANGED'],
+        ['/' + id + '/issue', balance, 'INVOICE_BALANCE_CHANGED'],
+        ['/' + id + '/remind', balance, 'SMS_OPTED_OUT'], ['/' + id + '/link', balance, 'LINK_ALREADY_ISSUED'],
+      ] as const) {
+        fetchCore.mockResolvedValueOnce(Response.json({ error: {
+          code, message: link.url, details: { invoiceId: id, ...link },
+        } }, { status: 409 }))
+        const res = await app.inject({ method: 'POST', url: '/v1/payments/invoices' + path, headers, payload })
+        expect(res.statusCode).toBe(409)
+        expect(res.json().details).toEqual(code === 'INVOICE_ALREADY_EXISTS' ? { code, invoiceId: id } : { code })
+        expect(res.body).not.toContain(link.url)
+      }
+      fetchCore.mockRejectedValueOnce(new Error(link.url))
+        .mockResolvedValueOnce(result({ ...link, url: 'https://example.test/invoice?token=private' }))
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await app.inject({ method: 'POST', url: '/v1/payments/invoices/' + id + '/link', headers, payload: balance })
+        expect(res.statusCode).toBe(502)
+        expect(res.body).not.toContain('private')
+      }
+      expect(fetchCore).toHaveBeenCalledTimes(7)
+    } finally { await app.close() }
+  })
+})

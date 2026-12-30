@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expectRetryRecovery } from '../retry-test-helper'
 import ReportsPage from './page'
 
@@ -77,18 +77,30 @@ describe('Reports', () => {
     })
   })
 
-  it('hides the by-person breakdown from managers even with a populated response', async () => {
-    role = 'manager'
-    mockFetch(() => ({ body: reports }))
+  it('shows the selected financial year separately from the current BAS quarter', async () => {
+    const requests = mockFetch(url => ({ body: url.includes('period=year')
+      ? { ...reports, period: 'year', from: '2026-07-01' } : reports }))
     renderPage()
-    await screen.findByText('Revenue each week')
+    await screen.findByText('1 Oct 2026 – 5 Dec 2026')
+    fireEvent.click(screen.getByRole('radio', { name: 'Financial year' }))
+    await screen.findByText(/^1 Jul(y)? 2026 – 5 Dec 2026$/)
+    expect(screen.getByText('BAS quarter · 1 Oct 2026 – 5 Dec 2026')).toBeTruthy()
+    expect(requests.mock.calls.some(([url]) => url.includes('period=year'))).toBe(true)
+  })
+
+  it('does not fetch or show financial figures for managers', () => {
+    role = 'manager'
+    const request = mockFetch(() => ({ body: reports }))
+    renderPage()
+    expect(request).not.toHaveBeenCalled()
+    expect(screen.queryByText('Revenue each week')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'By person' })).toBeNull()
     expect(screen.queryByText('Dave P.')).toBeNull()
     expect(screen.queryByText('No one assigned')).toBeNull()
   })
 
-  it('surfaces a 403 for manager requests to the reports endpoint', async () => {
-    role = 'manager'
+  it('surfaces a 403 if the owner permission was revoked', async () => {
+    role = 'owner'
     mockFetch(() => ({ status: 403, body: { error: 'Only the owner can see reports', code: 'FORBIDDEN_ROLE' } }))
     renderPage()
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('owner'))

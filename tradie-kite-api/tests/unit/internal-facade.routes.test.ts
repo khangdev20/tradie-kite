@@ -29,6 +29,7 @@ vi.mock('../../src/services/outbox.service', () => ({ OutboxService: { resolveOr
 vi.mock('../../src/services/job-from-enquiry.service', () => ({ JobFromEnquiryService: {} }))
 vi.mock('../../src/services/sms.service', () => ({ sendTransactionalSms: vi.fn() }))
 vi.mock('../../src/services/internal-payment.service', () => ({ InternalPaymentService: {} }))
+vi.mock('../../src/services/panel-create.service', () => ({ requirePanelOwner: vi.fn() }))
 vi.mock('../../src/services/internal-facade.service', () => ({ InternalFacadeService: facade }))
 vi.mock('../../src/services/internal-org.service', () => ({
   InternalOrgService: {
@@ -204,7 +205,7 @@ describe('internal facade routes', () => {
     facade.remindInvoice.mockResolvedValue({ messageId: 'sms_1', invoiceNumber: 'INV-1' })
     const ok = await app.inject({
       method: 'POST', url: `/internal/orgs/${ORG}/payments/invoices/${CUSTOMER}/remind`,
-      headers: { ...auth, 'idempotency-key': 'k5' },
+      headers: { ...auth, 'idempotency-key': 'k5', 'x-actor-profile-id': PROFILE }, payload: { expectedOutstandingCents: 12000 },
     })
     expect(ok.statusCode).toBe(200)
     expect(ok.json().data).toEqual({ messageId: 'sms_1' })

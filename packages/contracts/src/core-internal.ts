@@ -163,6 +163,12 @@ export const invoiceListItemSchema = z.object({
   status: z.string(),
   totalCents: z.number().int(),
   gstCents: z.number().int(),
+  // Older readers can still list invoices. Only enable money actions with a
+  // balance confirmed by Core, including partial payments and void invoices.
+  paidCents: z.number().int().nonnegative().optional(),
+  outstandingCents: z.number().int().nonnegative().optional(),
+  jobId: uuid.nullish(),
+  customerId: uuid.nullish(),
   customerName: z.string().nullable(),
   dueAt: isoDateTime.nullable(),
   paidAt: isoDateTime.nullable(),
@@ -408,17 +414,17 @@ export const panelQuoteDetailSchema = panelQuoteSavedSchema.extend({
 
 // Only the explicit share action may return a document link. Keep the
 // fragment out of persisted saves, quote details and summary responses.
-export const panelQuoteLinkSchema = z.object({
-  url: z.string().url().refine(value => {
+function documentLink(path: '/quote' | '/invoice') {
+  return z.string().url().refine(value => {
     try {
       const url = new URL(value)
       const local = /^(?:localhost\.?|127(?:\.\d{1,3}){3}|\[::1\]|0\.0\.0\.0)$/.test(url.hostname)
-      return (url.protocol === 'https:' || (url.protocol === 'http:' && local)) && url.pathname === '/quote'
+      return (url.protocol === 'https:' || (url.protocol === 'http:' && local)) && url.pathname === path
         && !url.search && !url.username && !url.password && url.hash.length > 1
     } catch { return false }
-  }),
-  validUntil: dayString,
-})
+  })
+}
+export const panelQuoteLinkSchema = z.object({ url: documentLink('/quote'), validUntil: dayString })
 
 export type PanelQuoteDraft = z.infer<typeof panelQuoteDraftSchema>
 export type PanelQuoteShare = z.infer<typeof panelQuoteShareSchema>
@@ -482,6 +488,7 @@ export const customerJobSchema = z.object({
   scheduledAt: isoDateTime.nullable(),
   completedAt: isoDateTime.nullable(),
   invoice: z.object({
+    id: uuid.optional(),
     number: z.string(),
     status: z.string(),
     totalCents: z.number().int().nullable(),
@@ -495,6 +502,68 @@ export const reportPeriodSchema = z.enum(['week', 'month', 'quarter', 'year'])
 export type ReportPeriod = z.infer<typeof reportPeriodSchema>
 
 export const invoiceStatusFilterSchema = z.enum(['DRAFT', 'SENT', 'PAID', 'OVERDUE', 'VOID'])
+
+export const invoiceJobsQuerySchema = cursorQuerySchema.extend({
+  q: z.string().trim().min(1).max(200).optional(),
+})
+export const panelInvoiceJobSchema = z.object({
+  jobId: uuid, title: z.string(), customerId: uuid, customerName: z.string(), invoiceId: uuid.nullable(),
+})
+export const panelInvoiceJobDetailSchema = panelInvoiceJobSchema.extend({
+  hasAbn: z.boolean(),
+  gstRegistered: z.boolean(),
+  acceptedQuotes: z.array(z.object({
+    id: uuid, totalCents: z.number().int(), gstCents: z.number().int(),
+    createdAt: isoDateTime.optional(),
+    items: z.array(panelQuoteLineSchema.extend({ lineTotalCents: z.number().int() }).strip()).min(1),
+  })),
+})
+export const panelInvoicePreviewBodySchema = z.object({
+  jobId: uuid,
+  customerId: uuid,
+  quoteId: uuid.optional(),
+  expectedGstRegistered: z.boolean(),
+  items: z.array(panelQuoteLineSchema.omit({ kind: true })).min(1).max(100),
+}).strict()
+export const panelInvoicePreviewSchema = z.object({
+  subtotalCents: z.number().int(), gstCents: z.number().int(), totalCents: z.number().int(),
+})
+export const panelInvoiceCreateBodySchema = panelInvoicePreviewBodySchema.extend({
+  expectedTotalCents: z.number().int().nonnegative(),
+})
+export const panelInvoiceSavedSchema = z.object({ id: uuid })
+export const panelInvoiceDetailSchema = invoiceListItemSchema.extend({
+  status: invoiceStatusFilterSchema,
+  jobId: uuid.nullable(),
+  jobTitle: z.string().nullable(),
+  customerId: uuid.nullable(),
+  quoteId: uuid.nullish(),
+  approvedLineCount: z.number().int().nonnegative().optional(),
+  subtotalCents: z.number().int(),
+  paidCents: z.number().int().nonnegative(),
+  outstandingCents: z.number().int().nonnegative(),
+  issuedAt: isoDateTime,
+  sentAt: isoDateTime.nullable(),
+  items: z.array(z.object({
+    description: z.string(), quantity: z.number().positive(),
+    unitPriceCents: z.number().int(), lineTotalCents: z.number().int(),
+  })),
+})
+// Issued receipts can be shared with a zero balance, never reminded.
+export const panelInvoiceActionSchema = z.object({ expectedOutstandingCents: z.number().int().nonnegative() }).strict()
+export const remindInvoiceBodySchema = panelInvoiceActionSchema.extend({ expectedOutstandingCents: z.number().int().positive() })
+export const panelInvoiceLinkSchema = z.object({ url: documentLink('/invoice'), expiresAt: isoDateTime })
+export type InvoiceJobsQuery = z.infer<typeof invoiceJobsQuerySchema>
+export type PanelInvoiceJob = z.infer<typeof panelInvoiceJobSchema>
+export type PanelInvoiceJobDetail = z.infer<typeof panelInvoiceJobDetailSchema>
+export type PanelInvoicePreviewBody = z.infer<typeof panelInvoicePreviewBodySchema>
+export type PanelInvoicePreview = z.infer<typeof panelInvoicePreviewSchema>
+export type PanelInvoiceCreateBody = z.infer<typeof panelInvoiceCreateBodySchema>
+export type PanelInvoiceSaved = z.infer<typeof panelInvoiceSavedSchema>
+export type PanelInvoiceDetail = z.infer<typeof panelInvoiceDetailSchema>
+export type PanelInvoiceAction = z.infer<typeof panelInvoiceActionSchema>
+export type PanelInvoiceLink = z.infer<typeof panelInvoiceLinkSchema>
+export type RemindInvoiceBody = z.infer<typeof remindInvoiceBodySchema>
 
 /** `owing=true` keeps customers with an unpaid balance; filtered by Core so paging stays correct (ADR-0042 B2). */
 export const listCustomersQuerySchema = cursorQuerySchema.extend({

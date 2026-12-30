@@ -2,11 +2,15 @@ import type { PropsWithChildren } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateCustomer, useCreateJob, useCustomers, useNudgeQuotes, useSaveQuote, useShareQuote } from './facade'
+import {
+  useCreateCustomer, useCreateJob, useCustomers, useNudgeQuotes, useSaveQuote, useShareQuote,
+  useCreateInvoice, useInvoice, useInvoiceJob, useInvoiceJobs, useIssueInvoice, usePreviewInvoice, useRemindInvoice, useShareInvoice,
+  useCustomer, useCustomerJobs, useInvoices, useOverview, usePaymentsSummary, useReports,
+} from './facade'
 import { scopedKey } from './keys'
 
 vi.mock('../../app/panel-session', () => ({
-  usePanelSession: () => ({ orgId: 'org', profileId: 'active' }),
+  usePanelSession: () => ({ orgId: 'org', profileId: 'active', role: 'owner' }),
 }))
 
 const customerId = '33333333-3333-4333-8333-333333333333'
@@ -131,5 +135,103 @@ describe('Quote actions', () => {
       method: 'POST', body: JSON.stringify({ nudgeRevision: 'original' }),
     }))
     expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+  })
+})
+
+describe('Invoice actions', () => {
+  const id = '66666666-6666-4666-8666-666666666666'
+  const body = { customerId, jobId, expectedGstRegistered: false,
+    items: [{ description: 'Repair', quantity: 1.5, unitPriceCents: 10000 }] }
+  const totals = { subtotalCents: 15000, totalCents: 15000, gstCents: 0 }
+
+  it('binds customer, overview and financial reads to the profile open in this tab', async () => {
+    const { wrapper, fetcher } = fixture()
+    fetcher.mockImplementation(async () => Response.json({ code: 'PROFILE_CHANGED' }, { status: 409 }))
+    const { result } = renderHook(() => [
+      useCustomers(), useCustomer(customerId), useCustomerJobs(customerId), useOverview(),
+      useInvoices(), useInvoice(id), useInvoiceJob(jobId), usePaymentsSummary(), useReports('month'),
+    ], { wrapper })
+    await waitFor(() => expect(result.current.every(query => query.isError)).toBe(true))
+    expect(fetcher).toHaveBeenCalledTimes(result.current.length)
+    for (const [, init] of fetcher.mock.calls) {
+      expect(new Headers(init?.headers).get('X-Expected-Profile-Id')).toBe('active')
+      expect(init?.cache).toBe('no-store')
+    }
+  })
+
+  it('keeps job search and paging on the active profile', async () => {
+    const { wrapper, fetcher } = fixture()
+    fetcher.mockResolvedValueOnce(Response.json({ items: [], nextCursor: jobId }))
+      .mockResolvedValueOnce(Response.json({ items: [], nextCursor: null }))
+    const { result } = renderHook(() => useInvoiceJobs(' Sam '), { wrapper })
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true))
+    await act(async () => { await result.current.fetchNextPage() })
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      '/v1/payments/invoice-jobs?q=Sam', '/v1/payments/invoice-jobs?cursor=' + jobId + '&q=Sam',
+    ])
+    for (const [, init] of fetcher.mock.calls) expect(new Headers(init?.headers).get('X-Expected-Profile-Id')).toBe('active')
+  })
+
+  it('previews before assigning a number and keeps issue separate from link creation', async () => {
+    const { wrapper, fetcher } = fixture()
+    fetcher.mockResolvedValueOnce(Response.json(totals))
+      .mockResolvedValueOnce(Response.json({ id })).mockResolvedValueOnce(Response.json({ id }))
+    const { result } = renderHook(() => ({
+      preview: usePreviewInvoice(), create: useCreateInvoice(), issue: useIssueInvoice(),
+    }), { wrapper })
+    await act(async () => {
+      const preview = await result.current.preview.mutateAsync(body)
+      expect(preview).toEqual(totals)
+      expect(fetcher).toHaveBeenCalledTimes(1)
+      await result.current.create.mutateAsync({ body: { ...body, expectedTotalCents: preview.totalCents }, idempotencyKey: 'new' })
+      await result.current.issue.mutateAsync({ id, expectedOutstandingCents: preview.totalCents, idempotencyKey: 'issue' })
+    })
+    expect(fetcher.mock.calls.map(([url, init]) => [
+      url, new Headers(init?.headers).get('Idempotency-Key'), JSON.parse(String(init?.body)),
+    ])).toEqual([
+      ['/v1/payments/invoices/preview', null, body],
+      ['/v1/payments/invoices', 'new', { ...body, expectedTotalCents: 15000 }],
+      ['/v1/payments/invoices/' + id + '/issue', 'issue', { expectedOutstandingCents: 15000 }],
+    ])
+  })
+
+  it('refreshes balances only under the active profile after a reminder conflict and never auto-retries', async () => {
+    const { client, wrapper, fetcher } = fixture()
+    const affected = [
+      ['overview'], ['customers', 'owing'], ['customer', customerId], ['customer-jobs', customerId],
+      ['payments-summary'], ['invoices'], ['invoice', id], ['invoice-job', jobId], ['invoice-jobs', 'Sam'], ['reports', 'month'],
+    ].map(([resource, ...parts]) => scopedKey('org', 'active', resource, ...parts))
+    const untouched = [scopedKey('other', 'active', 'invoice', id), scopedKey('org', 'other', 'payments-summary')]
+    for (const key of [...affected, ...untouched]) client.setQueryData(key, {})
+    fetcher.mockResolvedValueOnce(Response.json({ code: 'CONFLICT', details: { code: 'INVOICE_BALANCE_CHANGED' } }, { status: 409 }))
+    const { result } = renderHook(useRemindInvoice, { wrapper })
+    await act(async () => {
+      await expect(result.current.mutateAsync({ id, expectedOutstandingCents: 8000, idempotencyKey: 'reminder' }))
+        .rejects.toMatchObject({ status: 409, details: { code: 'INVOICE_BALANCE_CHANGED' } })
+    })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher).toHaveBeenCalledWith('/v1/payments/invoices/' + id + '/remind', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ expectedOutstandingCents: 8000 }),
+    }))
+    for (const key of affected) expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+    for (const key of untouched) expect(client.getQueryState(key)?.isInvalidated).toBe(false)
+  })
+
+  it('keeps a private receipt link out of query and mutation caches', async () => {
+    const { client, wrapper, fetcher } = fixture()
+    const link = { url: 'https://customer.example.test/invoice#private', expiresAt: '2027-01-01T00:00:00Z' }
+    const key = scopedKey('org', 'active', 'invoice', id)
+    client.setQueryData(key, { id })
+    fetcher.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(Response.json(link))
+    const { result } = renderHook(useShareInvoice, { wrapper })
+    await expect(result.current({ id, expectedOutstandingCents: 0, idempotencyKey: 'initial' })).rejects.toMatchObject({ status: 503 })
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    await expect(result.current({ id, expectedOutstandingCents: 0, idempotencyKey: 'again' })).resolves.toEqual(link)
+    expect(client.getMutationCache().getAll()).toHaveLength(0)
+    expect(JSON.stringify(client.getQueriesData({}))).not.toContain('private')
+    expect(fetcher).toHaveBeenLastCalledWith('/v1/payments/invoices/' + id + '/link', expect.objectContaining({
+      cache: 'no-store', redirect: 'error', body: JSON.stringify({ expectedOutstandingCents: 0 }),
+    }))
   })
 })

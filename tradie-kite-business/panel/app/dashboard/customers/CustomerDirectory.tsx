@@ -250,13 +250,20 @@ function CustomerDetails({ customer, address, showMoney, onEdit }: {
             <div key={row.id} className="border-t border-tm-os-row-line px-3.5 py-2 text-[13px]">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="min-w-0 truncate font-medium">{row.title}</span>
-                {row.amount ? <span className="shrink-0 tabular-nums">{row.amount}</span> : null}
+                {showMoney && row.amount ? <span className="shrink-0 tabular-nums">{row.amount}</span> : null}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-tm-os-muted">
                 <span>{row.when}</span>
                 {row.invoiceNumber ? (
-                  <span>· {row.invoiceNumber} {row.invoiceStatus ? `(${row.invoiceStatus})` : ''}{row.owed && row.owed !== '$0.00' ? ` · ${row.owed} owing` : ''}</span>
+                  <span>· {row.invoiceNumber} {row.invoiceStatus ? `(${row.invoiceStatus})` : ''}{showMoney && row.owed && row.owed !== '$0.00' ? ` · ${row.owed} owing` : ''}</span>
                 ) : null}
+                {showMoney && row.invoiceId && (
+                  <a href={`/dashboard/payments?invoice=${encodeURIComponent(row.invoiceId)}`}
+                    aria-label={`Open invoice ${row.invoiceNumber}`}
+                    className="inline-flex min-h-11 items-center font-medium text-tm-cta underline underline-offset-2">
+                    Open invoice
+                  </a>
+                )}
               </div>
             </div>
           ))}

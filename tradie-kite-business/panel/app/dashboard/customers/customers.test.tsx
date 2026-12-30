@@ -21,7 +21,7 @@ const detail = { ...customer, email: 'sarah@example.com', notes: 'Dog in yard.',
 const historyJob = {
   jobId: '33333333-3333-4333-8333-333333333333', title: 'Hot water unit', status: 'COMPLETED',
   scheduledAt: '2026-11-28T00:00:00Z', completedAt: '2026-11-29T00:00:00Z',
-  invoice: { number: 'INV 1051', status: 'OVERDUE', totalCents: 64000, owedCents: 64000 },
+  invoice: { id: '77777777-7777-4777-8777-777777777777', number: 'INV 1051', status: 'OVERDUE', totalCents: 79000, owedCents: 64000 },
 }
 // Managers get the same customer with money redacted to null (ADR-0042 D11).
 const managerCustomer = { ...customer, spentCents: null, owedCents: null, overdueCents: null }
@@ -54,7 +54,10 @@ describe('Customers directory', () => {
     // History region is wired (ADR-0042 B1).
     expect(screen.getByRole('heading', { name: 'History' })).toBeTruthy()
     await waitFor(() => expect(screen.getByText('Hot water unit')).toBeTruthy())
-    expect(screen.getByText(/INV 1051/)).toBeTruthy()
+    expect(screen.getByText(/INV 1051.*\$640.00 owing/)).toBeTruthy()
+    expect(screen.getByText('$790.00')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Open invoice INV 1051' }).getAttribute('href'))
+      .toBe('/dashboard/payments?invoice=' + historyJob.invoice.id)
     // Owner sees the balance (owed) in the detail.
     expect(screen.getByText(/overdue/)).toBeTruthy()
   })
@@ -104,6 +107,7 @@ describe('Customers directory', () => {
     expect(screen.queryByText('Owing')).toBeNull()
     expect(screen.queryByText(/overdue/)).toBeNull()
     await waitFor(() => expect(screen.getByText('Hot water unit')).toBeTruthy())
+    expect(screen.queryByRole('link', { name: /Open invoice/ })).toBeNull()
     // No invoice amount shown for a manager.
     expect(screen.queryByText('$640.00')).toBeNull()
   })

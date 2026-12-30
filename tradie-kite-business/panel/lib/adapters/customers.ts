@@ -64,6 +64,7 @@ export type CustomerHistoryRow = {
   status: string
   /** "Scheduled 4 Dec", "Done 8 Dec", or "—". */
   when: string
+  invoiceId: string | null
   invoiceNumber: string | null
   invoiceStatus: string | null
   /** Formatted amount; null when there is no invoice or the role may not see money. */
@@ -83,6 +84,7 @@ export function toCustomerHistoryRow(j: CustomerJob, timeZone?: string): Custome
     title: j.title,
     status: j.status,
     when,
+    invoiceId: j.invoice?.id ?? null,
     invoiceNumber: j.invoice?.number ?? null,
     invoiceStatus: j.invoice?.status ?? null,
     amount: j.invoice && j.invoice.totalCents != null ? formatAUD(j.invoice.totalCents) : null,

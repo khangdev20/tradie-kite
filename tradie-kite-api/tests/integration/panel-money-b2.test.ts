@@ -1,13 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import postgres from 'postgres'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 /**
  * ADR-0042 step B2 "Money": balances, counts, forecast (money in only), sales including GST and
  * the BAS quarter, read from a real database. Org B holds look-alike rows that must never count
  * in org A. Runs only against the disposable loopback database (role c1_test).
  */
+const sms = vi.hoisted(() => vi.fn(async () => ({ messageId: 'SM-reminder' })))
+vi.mock('../../src/services/sms.service', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../src/services/sms.service')>()),
+  sendTransactionalSms: sms,
+}))
+
 const fixtureUrl = process.env.C1_TEST_DATABASE_URL
 
 describe.skipIf(!fixtureUrl)('ADR-0042 B2 money', () => {
@@ -16,7 +22,7 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B2 money', () => {
   let headers: Record<string, string>
   let seq = 0
 
-  type Org = { accountId: string; orgId: string }
+  type Org = { accountId: string; orgId: string; ownerProfileId: string }
   let A: Org
   let B: Org
   let tz: string
@@ -32,8 +38,8 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B2 money', () => {
     })
     expect(res.statusCode, res.body).toBe(201)
     const accountId = res.json().data.tradie_id as string
-    const [p] = await sql`select org_id from profiles where account_id = ${accountId}`
-    return { accountId, orgId: p.org_id as string }
+    const [p] = await sql`select id, org_id from profiles where account_id = ${accountId}`
+    return { accountId, orgId: p.org_id as string, ownerProfileId: p.id as string }
   }
 
   async function customer(o: Org, name: string) {
@@ -59,7 +65,7 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B2 money', () => {
   }
 
   const get = async (o: Org, path: string) => {
-    const res = await api.inject({ method: 'GET', url: `/internal/orgs/${o.orgId}${path}`, headers })
+    const res = await api.inject({ method: 'GET', url: `/internal/orgs/${o.orgId}${path}`, headers: { ...headers, 'x-actor-profile-id': o.ownerProfileId } })
     expect(res.statusCode, `${path}: ${res.body}`).toBe(200)
     return res.json().data
   }
@@ -209,5 +215,71 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B2 money', () => {
     expect(reports.bas).toBeNull()
     expect(reports.exclusions.join(' ')).toMatch(/no expenses/i)
     expect(await get(B, '/payments/summary')).toMatchObject({ invoiceCount: 2, owedCount: 1, overdueCount: 1 })
+  })
+
+  it('requires the current owner for financial reads and writes, even with a valid service token', async () => {
+    const [manager] = await sql`insert into profiles (org_id, account_id, role, display_name, status)
+      values (${A.orgId}, ${B.accountId}, 'manager', 'Manager', 'active') returning id`
+    const { items } = await get(A, '/payments/invoices')
+    for (const id of [manager.id, B.ownerProfileId, undefined]) {
+      const actor = id ? { ...headers, 'x-actor-profile-id': id } : headers
+      for (const path of ['payments/invoices', 'payments/summary', 'reports?period=month']) {
+        const res = await api.inject({ url: `/internal/orgs/${A.orgId}/${path}`, headers: actor })
+        expect(res.statusCode, res.body).toBe(403)
+      }
+      const res = await api.inject({
+        method: 'POST', url: `/internal/orgs/${A.orgId}/payments/invoices/${items[0].id}/remind`,
+        headers: { ...actor, 'idempotency-key': randomUUID() }, payload: { expectedOutstandingCents: 11000 },
+      })
+      expect(res.statusCode, res.body).toBe(403)
+    }
+    expect(sms).not.toHaveBeenCalled()
+  })
+
+  it('reconciles partial payments on reload, checks the amount before SMS and replays only the same intent', async () => {
+    const { items } = await get(A, '/payments/invoices')
+    type Invoice = { id: string; customerId: string; status: string; paidCents: number; outstandingCents: number }
+    const partial = items.find((row: Invoice) => row.customerId === ids.sam && row.status === 'SENT') as Invoice
+    expect(partial).toMatchObject({ paidCents: 1000, outstandingCents: 10000 })
+    const send = (id: string, cents: number, key: string = randomUUID()) => api.inject({
+      method: 'POST', url: `/internal/orgs/${A.orgId}/payments/invoices/${id}/remind`,
+      headers: { ...headers, 'idempotency-key': key, 'x-actor-profile-id': A.ownerProfileId },
+      payload: { expectedOutstandingCents: cents },
+    })
+    for (const status of ['VOID', 'DRAFT', 'PAID']) {
+      const row = items.find((r: Invoice) => r.status === status)
+      expect(row.outstandingCents).toBe(0)
+      expect((await send(row.id, 11000)).statusCode).toBe(409)
+    }
+    expect((await send(partial.id, 11000)).json().error.code).toBe('INVOICE_BALANCE_CHANGED')
+    expect(sms).not.toHaveBeenCalled()
+    const key = randomUUID()
+    const sent = await send(partial.id, 10000, key)
+    expect(sent.statusCode, sent.body).toBe(200)
+    expect(sms).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining('$100.00') }))
+    const replay = await send(partial.id, 10000, key)
+    expect(replay.json().data).toEqual(sent.json().data)
+    expect((await send(partial.id, 5000, key)).json().error.code).toBe('IDEMPOTENCY_CONFLICT')
+    expect(sms).toHaveBeenCalledTimes(1)
+    const rows = (await get(A, '/payments/invoices')).items as Invoice[]
+    const outstanding = rows.reduce((sum, r) => sum + r.outstandingCents, 0)
+    expect((await get(A, '/overview')).money.owedCents).toBe(outstanding)
+    expect((await get(A, '/payments/summary')).owedCents).toBe(outstanding)
+    expect((await get(A, `/customers/${ids.sam}`)).owedCents).toBe(
+      rows.filter(r => r.customerId === ids.sam).reduce((sum, r) => sum + r.outstandingCents, 0))
+  })
+
+  it('uses local midnight for weekly buckets across the Sydney spring clock change', async () => {
+    const sydney = await register()
+    await sql`update organisations set timezone = 'Australia/Sydney' where id = ${sydney.orgId}`
+    const id = await customer(sydney, 'Daylight')
+    for (const at of ['2026-09-30 23:59', '2026-10-07 23:59', '2026-10-08 00:01', '2026-10-31 00:00']) {
+      await invoice(sydney, id, 'PAID', { paidAt: sql`${at}::text::timestamp at time zone 'Australia/Sydney'` })
+    }
+    const report = await get(sydney, '/reports?period=month&from=2026-10-01')
+    expect(report).toMatchObject({
+      from: '2026-10-01', to: '2026-10-30', revenueCents: 20000, salesInclGstCents: 22000,
+      weeklyRevenueCents: [10000, 10000, 0, 0, 0], weeklySalesInclGstCents: [11000, 11000, 0, 0, 0],
+    })
   })
 })

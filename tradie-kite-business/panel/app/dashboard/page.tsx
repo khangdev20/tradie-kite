@@ -114,13 +114,13 @@ export default function OverviewPage() {
               <Group aria-label="Needs you">
                 <GroupHeader actions={data.needsAttention.length ? <Tag tone="danger" dot={false}>{data.needsAttention.length}</Tag> : null}>Needs you</GroupHeader>
                 {overviewTasks(data).map((task) => (
-                  <GroupRow key={task.title} className="min-h-[52px]!">
+                  <GroupRow key={task.id} className="min-h-[52px]!">
                     <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-[7px] ${CHIP[task.chip]}`}>
                       <Icon name={task.icon} size={16} />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{task.title}</span>
-                      {task.detail ? <span className="mt-px block truncate text-[12px] text-tm-os-muted">{task.detail}</span> : null}
+                      {task.detail ? <span className="mt-px block wrap-anywhere text-[12px] text-tm-os-muted">{task.detail}</span> : null}
                     </span>
                     <ButtonLink href={task.href} size="sm" variant="secondary" aria-label={`${task.action}: ${task.title}`}>
                       {task.action}
@@ -135,7 +135,7 @@ export default function OverviewPage() {
                   Recent payments
                 </GroupHeader>
                 {overviewPayments(data).map((payment) => (
-                  <GroupRow key={`${payment.name}-${payment.when}`}>
+                  <GroupRow key={payment.id} href={`/dashboard/payments?invoice=${encodeURIComponent(payment.id)}`}>
                     <span className="min-w-0 flex-1 truncate">
                       <span className="font-medium">{payment.name}</span>
                       {payment.meta ? <span className="text-tm-os-muted"> · {payment.meta}</span> : null}

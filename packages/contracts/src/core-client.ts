@@ -31,6 +31,16 @@ import type {
   PanelQuoteDetail,
   PanelQuoteLink,
   NudgeQuotesBody,
+  PanelInvoiceJob,
+  PanelInvoiceJobDetail,
+  PanelInvoicePreviewBody,
+  PanelInvoicePreview,
+  PanelInvoiceCreateBody,
+  PanelInvoiceSaved,
+  PanelInvoiceDetail,
+  PanelInvoiceAction,
+  PanelInvoiceLink,
+  RemindInvoiceBody,
 } from './core-internal'
 
 /**
@@ -92,9 +102,13 @@ export interface CoreApiClient {
   getCustomer(orgId: string, customerId: string): Promise<CustomerDetailDto>
   /** GET /internal/orgs/:orgId/customers/:id/jobs: the customer's jobs and invoices (ADR-0042 B1). */
   listCustomerJobs(orgId: string, customerId: string, query?: { cursor?: string; limit?: number }): Promise<CursorPage<CustomerJobDto>>
-  getPaymentsSummary(orgId: string): Promise<PaymentsSummaryDto>
-  listInvoices(orgId: string, query?: { status?: string; cursor?: string; limit?: number }): Promise<CursorPage<InvoiceListItemDto>>
-  getReports(orgId: string, query: { period: string; from?: string }): Promise<ReportsSummaryDto>
+  getPaymentsSummary(orgId: string, ctx: CoreCallContext): Promise<PaymentsSummaryDto>
+  listInvoices(orgId: string, query: { status?: string; cursor?: string; limit?: number }, ctx: CoreCallContext): Promise<CursorPage<InvoiceListItemDto>>
+  listInvoiceJobs(orgId: string, query: { q?: string; cursor?: string; limit?: number }, ctx: CoreCallContext): Promise<CursorPage<PanelInvoiceJob>>
+  getInvoiceJob(orgId: string, id: string, ctx: CoreCallContext): Promise<PanelInvoiceJobDetail>
+  previewInvoice(orgId: string, body: PanelInvoicePreviewBody, ctx: CoreCallContext): Promise<PanelInvoicePreview>
+  getInvoice(orgId: string, id: string, ctx: CoreCallContext): Promise<PanelInvoiceDetail>
+  getReports(orgId: string, query: { period: string; from?: string }, ctx: CoreCallContext): Promise<ReportsSummaryDto>
   getOverview(orgId: string): Promise<OverviewDto>
   getSchedule(orgId: string, query: { from: string; to: string }): Promise<ScheduleResponseDto>
   getQuotesSummary(orgId: string): Promise<QuotesSummaryDto>
@@ -118,7 +132,10 @@ export interface CoreApiClient {
   shareQuote(orgId: string, id: string, body: PanelQuoteShare, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteLink>
   nudgeQuotes(orgId: string, body: NudgeQuotesBody, idempotencyKey: string, ctx: CoreCallContext): Promise<{ nudged: number }>
   replyToReview(orgId: string, reviewId: string, reply: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
-  remindInvoice(orgId: string, invoiceId: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ messageId: string }>
+  createInvoice(orgId: string, body: PanelInvoiceCreateBody, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelInvoiceSaved>
+  issueInvoice(orgId: string, id: string, body: PanelInvoiceAction, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelInvoiceSaved>
+  shareInvoice(orgId: string, id: string, body: PanelInvoiceAction, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelInvoiceLink>
+  remindInvoice(orgId: string, id: string, body: RemindInvoiceBody, idempotencyKey: string, ctx: CoreCallContext): Promise<{ messageId: string }>
 
   /**
    * POST /auth/profile on core (public session API) with the caller's own credential.
@@ -140,6 +157,7 @@ export function unsupportedCoreFacade(): Pick<
   | 'replyToReview' | 'remindInvoice' | 'switchProfile'
   | 'createCustomer' | 'createJob'
   | 'getQuote' | 'createQuote' | 'updateQuote' | 'shareQuote'
+  | 'listInvoiceJobs' | 'getInvoiceJob' | 'getInvoice' | 'previewInvoice' | 'createInvoice' | 'issueInvoice' | 'shareInvoice'
 > {
   return {
     listCustomers: notWired('listCustomers'),
@@ -147,6 +165,13 @@ export function unsupportedCoreFacade(): Pick<
     listCustomerJobs: notWired('listCustomerJobs'),
     getPaymentsSummary: notWired('getPaymentsSummary'),
     listInvoices: notWired('listInvoices'),
+    listInvoiceJobs: notWired('listInvoiceJobs'),
+    getInvoiceJob: notWired('getInvoiceJob'),
+    previewInvoice: notWired('previewInvoice'),
+    getInvoice: notWired('getInvoice'),
+    createInvoice: notWired('createInvoice'),
+    issueInvoice: notWired('issueInvoice'),
+    shareInvoice: notWired('shareInvoice'),
     getReports: notWired('getReports'),
     getOverview: notWired('getOverview'),
     getSchedule: notWired('getSchedule'),
