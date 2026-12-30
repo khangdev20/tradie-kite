@@ -1,0 +1,57 @@
+import { createHmac, generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto'
+import { PilotWebhooks, type VerifiedInbound } from '../../src/services/missed-call/webhooks'
+
+/** Local, ephemeral keys. Never consult provider settings or make a network request. */
+export function pilotEvents() {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  const key = randomBytes(32)
+  const connectionId = 'pilot'
+  const destination = '+61491570006'
+  const sipDestination = 'sip:proj_pilot@sip.api.openai.com;transport=tls'
+  const webhooks = new PilotWebhooks({
+    telnyxPublicKey: Buffer.from(publicKey.export({ format: 'jwk' }).x!, 'base64url').toString('base64'),
+    openaiSecret: 'whsec_' + key.toString('base64'), connectionId, destination, sipDestination,
+  })
+  const seconds = () => Math.floor(Date.now() / 1000)
+  const request = (input: object, provider: 'telnyx' | 'openai', at = seconds(), delivery: string = randomUUID()) => {
+    const raw = Buffer.isBuffer(input) ? input : Buffer.from(JSON.stringify(input))
+    const headers: Record<string, string> = provider === 'telnyx' ? {
+      'telnyx-timestamp': String(at),
+      'telnyx-signature-ed25519': sign(null, Buffer.concat([Buffer.from(`${at}|`), raw]), privateKey).toString('base64'),
+    } : {
+      'webhook-id': delivery, 'webhook-timestamp': String(at),
+      'webhook-signature': 'v1,' + createHmac('sha256', key).update(`${delivery}.${at}.`).update(raw).digest('base64'),
+    }
+    return { raw, headers }
+  }
+  const telnyx = (sessionId: string) => ({ data: {
+    event_type: 'call.initiated', record_type: 'event', id: randomUUID(), occurred_at: new Date().toISOString(),
+    payload: {
+      call_session_id: sessionId, call_leg_id: randomUUID(), call_control_id: 'v3:' + randomUUID(),
+      connection_id: connectionId, direction: 'incoming', to: destination, from: 'anonymous',
+    },
+  } })
+  const openai = (callId: string, token: string) => ({
+    object: 'event', id: randomUUID(), type: 'realtime.call.incoming', created_at: seconds(),
+    data: { call_id: callId, sip_headers: [{ name: 'X-Tradie-Session', value: token }] },
+  })
+  return {
+    webhooks, request, telnyx, openai,
+    initiated(sessionId: string, reason: VerifiedInbound['reason']) {
+      const { raw, headers } = request(telnyx(sessionId), 'telnyx')
+      return webhooks.telnyx(raw, headers, { sessionId, reason })
+    },
+    outgoing(sessionId: string, token: string, legId: string = randomUUID()) {
+      const { data } = telnyx(sessionId)
+      const { raw, headers } = request({ data: { ...data, payload: {
+        ...data.payload, direction: 'outgoing', to: sipDestination, call_leg_id: legId,
+        client_state: Buffer.from(token).toString('base64'),
+      } } }, 'telnyx')
+      return webhooks.outgoing(raw, headers)
+    },
+    incoming(callId: string, token: string) {
+      const { raw, headers } = request(openai(callId, token), 'openai')
+      return webhooks.openai(raw, headers)
+    },
+  }
+}
