@@ -37,6 +37,15 @@
     "changed": "The photo list changed. Close this preview and select the photo again.",
     "close": "Close photo"
   },
+  "createRetry": {
+    "review": "Review previous save",
+    "heading": "Save not confirmed",
+    "unknown": "We couldn’t confirm the save. Review the previous save to try again.",
+    "help": "Retry sends the original details once more. Start new clears this retry. Check your list first as the original may already be saved.",
+    "retry": "Retry save",
+    "fresh": "Start new",
+    "profile": "Reopen this form with the original profile."
+  },
   "jobForm": {
     "heading": "New job",
     "save": "Save job",
@@ -138,6 +147,9 @@
     "clearDates": "Clear date filter"
   },
   "collect": {
+    "balance": "Balance due",
+    "received": "Already paid",
+    "balanceChanged": "The balance has changed. Check the invoice before collecting again.",
     "conflict": "Couldn’t mark as paid",
     "cash": "Record cash payment",
     "title": "Mark as paid?",
