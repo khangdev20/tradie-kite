@@ -2,6 +2,13 @@
 
 > **Central Vendor-Agnostic Agent Constitution** — Applies to every AI coding agent (Claude Code, Cursor, Antigravity, Windsurf, Cline, Codex...) working on this repository.
 
+## Commit each completed task
+
+- As soon as a coherent piece of work is complete and verified, create a local Git commit without waiting for a reminder or further approval. This applies to code, tests, documentation, ADRs and agent rules.
+- Review the diff and commit only the changes for that task. Preserve unrelated staged and unstaged edits. Keep secrets and local artifacts out of commits.
+- Use a descriptive commit message, verify the commit and report its short hash. If a commit fails, resolve the issue or report the blocker.
+- Committing a pending ADR leaves the Stage 2 approval gate in force. Push only when the user explicitly requests it.
+
 ---
 
 ## 1. Workspace & Tech Stack Overview
