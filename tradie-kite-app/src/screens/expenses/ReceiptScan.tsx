@@ -4,6 +4,7 @@ import { format, parseISO } from 'date-fns'
 import { AppText, Button, Icon, makeStyles } from '@tradiemate/ui-native'
 import type { ReceiptSuggestion } from '@tradiemate/contracts'
 import api from '../../services/apiService'
+import { imageScanningAvailable } from '../../services/imageScanning'
 import { formatAUD } from '../../utils/gst'
 import { receiptBlob, type Receipt } from './receipts'
 
@@ -44,6 +45,7 @@ export function ReceiptScan({ receipt, profileId, navigation, onApply }: Props) 
   }, [])
 
   useEffect(() => {
+    if (!imageScanningAvailable()) return
     const controller = new AbortController()
     api.get(endpoint, { timeout: 3000, signal: controller.signal, headers: { 'X-Expected-Profile-Id': profileId } })
       .then(response => { if (!controller.signal.aborted) setAllowed(response.data?.canScan === true) })
@@ -64,7 +66,7 @@ export function ReceiptScan({ receipt, profileId, navigation, onApply }: Props) 
   }, [reviewing, cancel])
 
   async function scan() {
-    if (!loaded || pending.current) return
+    if (!imageScanningAvailable() || !loaded || pending.current) return
     const controller = new AbortController()
     pending.current = controller
     setNotice('')

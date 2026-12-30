@@ -209,7 +209,7 @@ describe('migrated screens render in light and dark', () => {
           <ThemeProvider scheme={scheme}><DocumentUploadScreen /></ThemeProvider>,
         )
         expect(hasText(r, 'Document Verification')).toBe(true)
-        expect(hasText(r, 'Scan Document')).toBe(true)
+        expect(hasText(r, 'Take photo')).toBe(true)
       })
     })
   }

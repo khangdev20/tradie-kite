@@ -1,32 +1,26 @@
 import React, { useState, useEffect, useRef } from 'react'
 import {
   View,
-  ScrollView,
   type TextInput,
-  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Alert,
   Switch,
-  Pressable,
-  Modal,
   useWindowDimensions,
   AccessibilityInfo,
 } from 'react-native'
 import {
   AppText,
   Button,
-  CheckCircle,
-  Icon,
   NavHeader,
   ProgressSegments,
   Screen,
   ScreenFooter,
   makeStyles,
-  useReducedMotion,
   useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
+import { LegalAgreement } from './LegalAgreement'
 import { FormField, useFormScroll } from '../../components/shared/FormField'
 import { validateABN } from '../../utils/abn'
 import { useAuthStore } from '../../store/auth.store'
@@ -44,7 +38,7 @@ function formatAbn(numbersOnly: string) {
 export function ABNScreen({ route, navigation }: any) {
   const { tradeType } = route.params || { tradeType: 'OTHER' }
   const { submitOnboardingProfile, isLoading, firstName: sessionFirstName } = useAuthStore()
-  const { height: windowHeight, width, fontScale } = useWindowDimensions()
+  const { width, fontScale } = useWindowDimensions()
   const stackNames = width / fontScale < 400
   const form = useFormScroll()
   const lastNameRef = useRef<TextInput>(null)
@@ -57,12 +51,6 @@ export function ABNScreen({ route, navigation }: any) {
   const { colors } = useTheme()
   const styles = useStyles()
   const scrollHeader = useScrollHeader()
-  const reducedMotion = useReducedMotion()
-  // Bound the sheet with a real pixel maxHeight — percentage maxHeight + flex:1
-  // ScrollView inside RN Modal collapses body copy and footer buttons to hairlines.
-  const modalMaxHeight = Math.round(windowHeight * 0.8)
-  const modalBodyMaxHeight = Math.max(160, modalMaxHeight - 180)
-
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
@@ -78,8 +66,6 @@ export function ABNScreen({ route, navigation }: any) {
   // Legal Consents
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [privacyAccepted, setPrivacyAccepted] = useState(false)
-  const [disclaimerAccepted, setDisclaimerAccepted] = useState(false)
-  const [activeModal, setActiveModal] = useState<'terms' | 'privacy' | 'disclaimer' | null>(null)
 
   useEffect(() => {
     // /tradies/me is not a real route — prefill from onboarding status (+ session name).
@@ -167,7 +153,7 @@ export function ABNScreen({ route, navigation }: any) {
       return
     }
 
-    if (!termsAccepted || !privacyAccepted || !disclaimerAccepted) {
+    if (!termsAccepted || !privacyAccepted) {
       Alert.alert('Consents Required', 'Open each Legal Agreement and tap I Accept to continue.')
       return
     }
@@ -185,6 +171,12 @@ export function ABNScreen({ route, navigation }: any) {
       })
       navigation.navigate('DocumentUpload')
     } catch (err: any) {
+      if (err instanceof ApiError && err.code?.endsWith('_VERSION_MISMATCH')) {
+        setTermsAccepted(false)
+        setPrivacyAccepted(false)
+        Alert.alert('Agreements have changed', 'Update TradieKite and review the latest Terms and Privacy Policy to continue.')
+        return
+      }
       Alert.alert('Profile Activation Failed', err.message || 'Failed to complete profile registration.')
     }
   }
@@ -192,7 +184,7 @@ export function ABNScreen({ route, navigation }: any) {
   const cleanAbn = abn.replace(/\s/g, '')
   const cleanAbnLength = cleanAbn.length
   const isAbnValid = cleanAbnLength === 11 && validateABN(cleanAbn) && !abnError
-  const consentsAccepted = termsAccepted && privacyAccepted && disclaimerAccepted
+  const consentsAccepted = termsAccepted && privacyAccepted
 
   // Field border state (ADR-0034-A1): error on bad checksum, success once valid,
   // warning while the field is incomplete. Colour is always paired with the text below.
@@ -221,7 +213,7 @@ export function ABNScreen({ route, navigation }: any) {
     !phone.trim() && 'Mobile number',
     !isAbnValid && 'Valid ABN',
     !businessName.trim() && 'Business name',
-    !consentsAccepted && 'Accept Terms, Privacy, and Disclaimer',
+    !consentsAccepted && 'Accept Terms and Privacy',
   ].filter(Boolean) as string[]
 
   const isFormValid = missingRequirements.length === 0
@@ -431,51 +423,11 @@ export function ABNScreen({ route, navigation }: any) {
           <View style={styles.section}>
             <AppText variant="headline" weight="600" accessibilityRole="header">Legal Agreements</AppText>
             <View style={styles.fields}>
-              <AppText variant="caption" tone="muted">
-                Open each document and tap I Accept.
+              <AppText variant="bodySm" tone="muted">
+                Open each document and tap I Accept. This does not give permission to send your images for AI scanning.
               </AppText>
-
-              <Pressable
-                style={({ pressed }) => [styles.consentRow, pressed && styles.pressed]}
-                onPress={() => { Keyboard.dismiss(); setActiveModal('terms') }}
-                accessibilityRole="button"
-                accessibilityState={{ checked: termsAccepted }}
-                accessibilityLabel="Terms of Service"
-              >
-                <CheckCircle checked={termsAccepted} />
-                <AppText variant="label" style={styles.consentText}>
-                  I accept the <AppText variant="label" tone="accent" weight="600">Terms of Service</AppText>
-                </AppText>
-                <Icon name="chevronRight" size={16} color={colors.textSubtle} />
-              </Pressable>
-
-              <Pressable
-                style={({ pressed }) => [styles.consentRow, styles.consentDivider, pressed && styles.pressed]}
-                onPress={() => { Keyboard.dismiss(); setActiveModal('privacy') }}
-                accessibilityRole="button"
-                accessibilityState={{ checked: privacyAccepted }}
-                accessibilityLabel="Privacy Policy"
-              >
-                <CheckCircle checked={privacyAccepted} />
-                <AppText variant="label" style={styles.consentText}>
-                  I agree to the <AppText variant="label" tone="accent" weight="600">Privacy Policy</AppText>
-                </AppText>
-                <Icon name="chevronRight" size={16} color={colors.textSubtle} />
-              </Pressable>
-
-              <Pressable
-                style={({ pressed }) => [styles.consentRow, styles.consentDivider, pressed && styles.pressed]}
-                onPress={() => { Keyboard.dismiss(); setActiveModal('disclaimer') }}
-                accessibilityRole="button"
-                accessibilityState={{ checked: disclaimerAccepted }}
-                accessibilityLabel="Identity and License Verification Disclaimer"
-              >
-                <CheckCircle checked={disclaimerAccepted} />
-                <AppText variant="label" style={styles.consentText}>
-                  I consent to the <AppText variant="label" tone="accent" weight="600">Identity & License Verification Disclaimer</AppText>
-                </AppText>
-                <Icon name="chevronRight" size={16} color={colors.textSubtle} />
-              </Pressable>
+              <LegalAgreement page="terms" accepted={termsAccepted} onChange={setTermsAccepted} />
+              <LegalAgreement page="privacy" accepted={privacyAccepted} onChange={setPrivacyAccepted} />
             </View>
           </View>
           {missingRequirements.length > 0 ? (
@@ -485,163 +437,6 @@ export function ABNScreen({ route, navigation }: any) {
           ) : null}
         </View>
       </Screen>
-
-      <Modal
-        visible={activeModal !== null}
-        animationType={reducedMotion ? 'none' : 'fade'}
-        transparent={true}
-        onRequestClose={() => setActiveModal(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContainer, { maxHeight: modalMaxHeight }]} accessibilityViewIsModal onAccessibilityEscape={() => setActiveModal(null)}>
-            <View style={styles.modalHeader}>
-              <AppText variant="title" style={styles.modalTitle} accessibilityRole="header">
-                {activeModal === 'terms' && 'Terms of Service'}
-                {activeModal === 'privacy' && 'Privacy Policy'}
-                {activeModal === 'disclaimer' && 'Verification Disclaimer'}
-              </AppText>
-              <Pressable
-                onPress={() => setActiveModal(null)}
-                style={styles.modalCloseButton}
-                accessibilityRole="button"
-                accessibilityLabel="Close"
-              >
-                <Icon name="close" size={24} color={colors.text} />
-              </Pressable>
-            </View>
-
-            <ScrollView
-              style={{ maxHeight: modalBodyMaxHeight }}
-              contentContainerStyle={styles.modalScrollContent}
-              bounces={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              {activeModal === 'terms' && (
-                <>
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>Welcome to TradieKite</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    These Terms of Service govern your use of the TradieKite mobile application and services. By accessing or using our platform, you agree to comply with and be bound by these terms.
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>1. Scope of Services</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    TradieKite provides a platform designed specifically for tradespeople ("tradies") to manage invoices, organize jobs, track quotes, and receive customer payments.
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>2. ABN & Identity Verification</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    To maintain a secure platform, all users must supply a valid Australian Business Number (ABN). We verify ABNs directly with the Australian Business Register (ABR).
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>3. User Account Security</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    You are responsible for keeping your credentials secure and confidential. Any activity under your account is your responsibility.
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>4. Invoice & Payment Terms</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    Customer invoicing and card processing is integrated with Stripe. All transactions are subject to Stripe's Services Agreement. TradieKite does not hold client credit card details.
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>5. Acceptable Conduct</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    You agree to provide accurate, honest descriptions of services, invoices, and prices. Misleading, fraudulent, or illegal practices are strictly prohibited.
-                  </AppText>
-                </>
-              )}
-
-              {activeModal === 'privacy' && (
-                <>
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>Commitment to Privacy</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    At TradieKite, we protect your personal and business data. This Privacy Policy describes what information we collect, how it is used, and who we share it with.
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>1. Information We Collect</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    We collect information you provide directly to us, including your name, email address, mobile phone number, ABN, trading name, and uploaded verification documents.
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>2. How We Use Data</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    Your details are used to set up your profile, authenticate your identity, sync invoicing capabilities, prevent fraud, and run our customer support.
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>3. Data Security & Storage</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    Your credentials and personal data are transmitted and stored securely with industry-standard encryption protocols.
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>4. Third-Party Disclosures</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    We share data with Stripe for credit card payments and the Australian Government's ABR database for ABN verification. We do not sell your personal information to third parties.
-                  </AppText>
-                </>
-              )}
-
-              {activeModal === 'disclaimer' && (
-                <>
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>Verification Overview</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    TradieKite operates a verified trades network to build trust with homeowners and clients. We require identity and license validation for account activation.
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>1. ABN Lookup Consent</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    By checking this consent box, you authorize TradieKite to query official public government registries (such as the ABR) using the ABN you provided.
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>2. Government Registers</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    We verify business registration, entity type, active GST status, and public liability details directly from public databases.
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>3. Account Activation Disclaimer</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    While we make every effort to verify credentials, users are solely responsible for keeping their details up-to-date. Verification status may be revoked if details become invalid.
-                  </AppText>
-
-                  <AppText variant="label" weight="600" style={styles.modalSectionTitle}>4. Accuracy of Provided Documents</AppText>
-                  <AppText variant="body" style={styles.modalText}>
-                    You certify that any qualification certificates, licenses, or insurance certificates you submit are genuine and valid.
-                  </AppText>
-                </>
-              )}
-            </ScrollView>
-
-            <View style={styles.modalFooter}>
-              <View style={styles.modalFooterAction}>
-                <Button
-                  label="Decline"
-                  variant="secondary"
-                  size="sm"
-                  fullWidth
-                  onPress={() => {
-                    if (activeModal === 'terms') setTermsAccepted(false)
-                    else if (activeModal === 'privacy') setPrivacyAccepted(false)
-                    else if (activeModal === 'disclaimer') setDisclaimerAccepted(false)
-                    setActiveModal(null)
-                  }}
-                />
-              </View>
-              <View style={styles.modalFooterAction}>
-                <Button
-                  label="I Accept"
-                  variant="primary"
-                  size="sm"
-                  fullWidth
-                  onPress={() => {
-                    if (activeModal === 'terms') setTermsAccepted(true)
-                    else if (activeModal === 'privacy') setPrivacyAccepted(true)
-                    else if (activeModal === 'disclaimer') setDisclaimerAccepted(true)
-                    setActiveModal(null)
-                  }}
-                />
-              </View>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </KeyboardAvoidingView>
   )
 }
@@ -684,60 +479,4 @@ const useStyles = makeStyles((t) => ({
     padding: t.space.sm,
     borderRadius: t.radius.control,
   },
-  consentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.space.sm,
-    minHeight: 48,
-    paddingVertical: t.space.xs,
-  },
-  consentDivider: {
-    borderTopWidth: 1,
-    borderTopColor: t.colors.hairline,
-  },
-  consentText: {
-    flex: 1,
-    lineHeight: 20,
-  },
-  pressed: { opacity: 0.72 },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContainer: {
-    backgroundColor: t.colors.surface,
-    borderTopLeftRadius: t.radius.panel,
-    borderTopRightRadius: t.radius.panel,
-    paddingTop: t.space.l,
-    paddingBottom: t.space.xxl,
-    paddingHorizontal: t.space.l,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingBottom: t.space.m,
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.hairline,
-  },
-  modalTitle: { flex: 1 },
-  modalCloseButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  modalScrollContent: { paddingVertical: t.space.m },
-  modalSectionTitle: {
-    marginTop: t.space.m,
-    marginBottom: t.space.xs,
-  },
-  modalText: {
-    lineHeight: 22,
-    marginBottom: t.space.s,
-  },
-  modalFooter: {
-    flexDirection: 'row',
-    paddingTop: t.space.m,
-    borderTopWidth: 1,
-    borderTopColor: t.colors.hairline,
-    gap: t.space.sm,
-  },
-  modalFooterAction: { flex: 1 },
 }))

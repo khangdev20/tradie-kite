@@ -1,11 +1,22 @@
 import { Alert } from 'react-native'
 import api from '../../src/services/apiService'
+import * as scanning from '../../src/services/imageScanning'
 import { documentHeaders } from '../../src/services/documentConsent'
 
 jest.mock('../../src/services/apiService', () => ({ __esModule: true, default: { get: jest.fn() } }))
 afterEach(() => { jest.restoreAllMocks(); jest.resetAllMocks() })
 
-it('only opts in the selected file and never offers a PDF or oversized file', async () => {
+it('uses manual review even if an old server would allow OCR', async () => {
+  const alert = jest.spyOn(Alert, 'alert')
+  const get = api.get as jest.Mock
+  get.mockResolvedValue({ data: { canScan: true } })
+  expect(await documentHeaders('profile', 'TRADE_LICENCE', 'image/png')).toEqual({ 'X-Expected-Profile-Id': 'profile' })
+  expect(alert).not.toHaveBeenCalled()
+  expect(get).not.toHaveBeenCalled()
+})
+
+it('only opts in the selected file with simulated OCR and never offers a PDF or oversized file', async () => {
+  jest.spyOn(scanning, 'imageScanningAvailable').mockReturnValue(true)
   const get = api.get as jest.Mock
   get.mockResolvedValue({ data: { canScan: true } })
   const alert = jest.spyOn(Alert, 'alert')

@@ -3,6 +3,7 @@ import { Alert, Modal } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { Button, Screen, TextField, ThemeProvider } from '@tradiemate/ui-native'
 import { TradeTypeScreen } from '../../src/screens/auth/TradeTypeScreen'
+import { ApiError } from '../../src/services/apiService'
 import { ABNScreen } from '../../src/screens/auth/ABNScreen'
 import { DocumentUploadScreen } from '../../src/screens/onboarding/DocumentUploadScreen'
 
@@ -176,8 +177,77 @@ describe('ADR-0069 Onboarding & Auth upgrade (Batch 2)', () => {
       expect(surname().props.error).toBeUndefined()
     })
 
+    it('keeps the form and current decision when the shared Privacy Policy is dismissed', async () => {
+      const r = await render(
+        <ThemeProvider scheme="dark">
+          <ABNScreen route={{ params: { tradeType: 'PLUMBER' } }} navigation={{}} />
+        </ThemeProvider>,
+      )
+      const surname = () => r.root.findAllByType(TextField).find(field => field.props.label === 'Last Name')!
+      const privacy = () => r.root.findAll(n => n.props.accessibilityRole === 'link' &&
+        n.props.accessibilityLabel === 'Privacy Policy' && typeof n.props.onPress === 'function')[0]
+      await act(async () => { surname().props.onChangeText('Sample') })
+      await act(async () => { privacy().props.onPress() })
+      expect(hasText(r, 'Draft — pending Australian legal review')).toBe(true)
+      expect(hasText(r, '2026-12-31')).toBe(true)
+      expect(hasText(r, 'We do not send your receipts or documents to OpenAI')).toBe(true)
+      expect(hasText(r, 'Textract')).toBe(false)
+      const openModal = () => r.root.findAllByType(Modal).find(modal => modal.props.visible)!
+      await act(async () => { openModal().props.onRequestClose() })
+      expect(privacy().props.accessibilityValue.text).toBe('Not accepted')
+      expect(surname().props.value).toBe('Sample')
+      await act(async () => { privacy().props.onPress() })
+      await act(async () => { r.root.findAllByType(Button).find(button => button.props.label === 'I Accept')!.props.onPress() })
+      expect(privacy().props.accessibilityValue.text).toBe('Accepted')
+      await act(async () => { privacy().props.onPress() })
+      await act(async () => {
+        openModal().findAll(n => typeof n.props.onAccessibilityEscape === 'function')[0].props.onAccessibilityEscape()
+      })
+      expect(privacy().props.accessibilityValue.text).toBe('Accepted')
+      expect(surname().props.value).toBe('Sample')
+    })
+
+    it('requires a fresh review after a version mismatch without clearing business details', async () => {
+      const mismatch = Object.assign(new ApiError('Out of date'), { code: 'PRIVACY_VERSION_MISMATCH' })
+      mockAuthState.submitOnboardingProfile = jest.fn().mockRejectedValueOnce(mismatch)
+      const navigation = { navigate: jest.fn() }
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+      try {
+        const r = await render(
+          <ThemeProvider scheme="light">
+            <ABNScreen route={{ params: { tradeType: 'PLUMBER' } }} navigation={navigation} />
+          </ThemeProvider>,
+        )
+        const field = (label: string) => r.root.findAllByType(TextField).find(n => n.props.label === label)!
+        const button = (label: string) => r.root.findAllByType(Button).find(n => n.props.label === label)!
+        await act(async () => {
+          field('Last Name').props.onChangeText('Sample')
+          field('Email Address').props.onChangeText('sample@example.invalid')
+          field('Mobile Number').props.onChangeText('0400000000')
+          await field('ABN (Australian Business Number)').props.onChangeText('51824753556')
+          field('Business/Entity Name').props.onChangeText('Sample')
+        })
+        for (const name of ['Terms', 'Privacy']) {
+          expect(button('Activate Profile').props.disabled).toBe(true)
+          const link = r.root.findAll(n => n.props.accessibilityRole === 'link' &&
+            n.props.accessibilityLabel?.startsWith(name) && typeof n.props.onPress === 'function')[0]
+          await act(async () => { link.props.onPress() })
+          await act(async () => { button('I Accept').props.onPress() })
+        }
+        expect(button('Activate Profile').props.disabled).toBe(false)
+        await act(async () => { await button('Activate Profile').props.onPress() })
+        expect(alert).toHaveBeenCalledWith('Agreements have changed', expect.stringContaining('Update TradieKite'))
+        expect(alert).toHaveBeenCalledTimes(1)
+        expect(navigation.navigate).not.toHaveBeenCalled()
+        expect(button('Activate Profile').props.disabled).toBe(true)
+        expect(field('Business/Entity Name').props.value).toBe('Sample')
+      } finally {
+        alert.mockRestore()
+      }
+    })
+
     it.each(['light', 'dark'] as const)(
-      'renders Step 2 of 3, grouped sections, and accepts Terms of Service modal (%s)',
+      'renders Step 2 of 3, grouped sections, and accepts Terms & Conditions modal (%s)',
       async (scheme) => {
         const navigation = { navigate: jest.fn(), goBack: jest.fn() }
         const r = await render(
@@ -192,17 +262,20 @@ describe('ADR-0069 Onboarding & Auth upgrade (Batch 2)', () => {
         expect(hasText(r, 'Legal Agreements')).toBe(true)
         expect(hasText(r, 'Still needed:')).toBe(true)
 
-        // Open Terms of Service consent modal
+        // Open Terms & Conditions consent modal
         const tosRow = r.root
-          .findAll((n) => n.props?.accessibilityRole === 'button')
-          .find((n) => String(n.props.accessibilityLabel || '').includes('Terms of Service'))
+          .findAll((n) => n.props?.accessibilityRole === 'link')
+          .find((n) => String(n.props.accessibilityLabel || '').includes('Terms & Conditions'))
         expect(tosRow).toBeDefined()
-        expect(tosRow?.props.accessibilityState?.checked).toBe(false)
+        expect(tosRow?.props.accessibilityValue.text).toBe('Not accepted')
 
         await act(async () => {
           tosRow?.props.onPress()
         })
 
+        expect(hasText(r, '2026-12-31')).toBe(true)
+        expect(hasText(r, 'OpenAI')).toBe(true)
+        expect(hasText(r, 'Textract')).toBe(false)
         expect(hasText(r, 'I Accept')).toBe(true)
         const acceptBtn = r.root
           .findAll((n) => n.props?.accessibilityRole === 'button')
@@ -212,9 +285,9 @@ describe('ADR-0069 Onboarding & Auth upgrade (Batch 2)', () => {
         })
 
         const checkedTosRow = r.root
-          .findAll((n) => n.props?.accessibilityRole === 'button')
-          .find((n) => String(n.props.accessibilityLabel || '').includes('Terms of Service'))
-        expect(checkedTosRow?.props.accessibilityState?.checked).toBe(true)
+          .findAll((n) => n.props?.accessibilityRole === 'link')
+          .find((n) => String(n.props.accessibilityLabel || '').includes('Terms & Conditions'))
+        expect(checkedTosRow?.props.accessibilityValue.text).toBe('Accepted')
       },
     )
   })
@@ -235,8 +308,8 @@ describe('ADR-0069 Onboarding & Auth upgrade (Batch 2)', () => {
         expect(hasText(r, 'Trade Licence')).toBe(true)
         expect(hasText(r, 'Public Liability Insurance')).toBe(true)
         expect(hasText(r, 'Required')).toBe(true)
-        expect(hasText(r, 'Scan Document')).toBe(true)
-        const scans = r.root.findAllByType(Button).filter(button => button.props.label === 'Scan Document')
+        expect(hasText(r, 'Take photo')).toBe(true)
+        const scans = r.root.findAllByType(Button).filter(button => button.props.label === 'Take photo')
         expect(scans.map(button => button.props.variant)).toEqual(['primary', 'secondary'])
 
         // Must never expose raw enum strings to users
@@ -272,7 +345,7 @@ describe('ADR-0069 Onboarding & Auth upgrade (Batch 2)', () => {
       mockTakePhoto.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
       try {
         const r = await render(<ThemeProvider scheme="light"><DocumentUploadScreen /></ThemeProvider>)
-        await act(async () => { await r.root.findByProps({ accessibilityLabel: 'Scan Trade Licence' }).props.onPress() })
+        await act(async () => { await r.root.findByProps({ accessibilityLabel: 'Take photo of Trade Licence' }).props.onPress() })
         const capture = r.root.findByProps({ accessibilityLabel: 'Capture document' }).props.onPress
         let pending!: Promise<void>
         await act(async () => { pending = capture(); await capture() })

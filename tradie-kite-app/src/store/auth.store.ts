@@ -330,9 +330,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
           ...data,
           legal_consent: {
             // Must match tradie-kite-api/src/domain/legal.ts CURRENT_LEGAL_VERSIONS
-            terms_version: '2026-11-29',
-            privacy_version: '2026-11-29',
-            disclaimer_version: '2026-11-29',
+            terms_version: '2026-12-31',
+            privacy_version: '2026-12-31',
+            disclaimer_version: '2026-12-31',
             accepted_at: new Date().toISOString(),
           }
         }
@@ -379,7 +379,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           throw new Error(`Upload to storage failed (${putRes.status})`)
         }
 
-        // Step 3: confirm this upload for manual review, including the one-time scan choice.
+        // Step 3: submit the uploaded file for manual review.
         await api.post(`/documents/${presign.documentId}/complete`, {}, { headers })
         await get().fetchOnboardingStatus()
         return true

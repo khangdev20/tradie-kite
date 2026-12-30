@@ -39,6 +39,18 @@ describe('auth store (ADR-0020)', () => {
     useAuthStore.setState({ isAuthenticated: false, tradieId: null, activeProvider: null, error: null })
   })
 
+  it('submits the matching Terms, disclaimer and privacy versions without permission to scan', async () => {
+    mockPost.mockResolvedValueOnce({ data: {} })
+    await useAuthStore.getState().submitOnboardingProfile({ phone: '0400000000' })
+    expect(mockPost).toHaveBeenCalledWith('/onboarding/profile', {
+      phone: '+61400000000',
+      legal_consent: {
+        terms_version: '2026-12-31', privacy_version: '2026-12-31', disclaimer_version: '2026-12-31',
+        accepted_at: expect.any(String),
+      },
+    })
+  })
+
   it('registers with name, email, phone and password only', async () => {
     mockPost.mockResolvedValueOnce(session)
     await useAuthStore.getState().registerWithEmail({

@@ -1,9 +1,11 @@
 import { Alert } from 'react-native'
 import api from './apiService'
+import { imageScanningAvailable } from './imageScanning'
 
 // A new choice for each new file. Never forward these headers to the storage URL.
 export async function documentHeaders(profileId: string | undefined, docType: string, mime: string, size?: number | null) {
   const headers: Record<string, string> = profileId ? { 'X-Expected-Profile-Id': profileId } : {}
+  if (!imageScanningAvailable()) return headers
   if (!profileId || docType === 'OTHER' || !['image/jpeg', 'image/png', 'image/webp'].includes(mime) ||
       (size ?? 0) > 5 * 1024 * 1024) return headers
   try {

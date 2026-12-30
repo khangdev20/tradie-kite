@@ -95,7 +95,7 @@ export function DocumentUploadScreen() {
 
   const [activeUploadDoc, setActiveUploadDoc] = useState<string | null>(null)
   const [cameraModalVisible, setCameraModalVisible] = useState(false)
-  const [ocrAnalyzing, setOcrAnalyzing] = useState(false)
+  const [preparingPhoto, setPreparingPhoto] = useState(false)
   const [checking, setChecking] = useState(false)
 
   // Camera permissions
@@ -137,7 +137,7 @@ export function DocumentUploadScreen() {
       if (!granted) {
         Alert.alert(
           'Camera Permission Required',
-          'TradieKite needs camera access to scan your documents. You can also choose a file.',
+          'TradieKite needs camera access to photograph your documents. You can also choose a file.',
           [
             { text: 'Cancel', style: 'cancel' },
             { text: 'Choose file', onPress: () => pickFromDevice(docType) },
@@ -165,7 +165,7 @@ export function DocumentUploadScreen() {
   const handleTakePhoto = async () => {
     if (!cameraRef.current || !activeUploadDoc || capturing.current) return
     capturing.current = true
-    setOcrAnalyzing(true)
+    setPreparingPhoto(true)
     let uploading = false
 
     try {
@@ -191,7 +191,7 @@ export function DocumentUploadScreen() {
       else Alert.alert('Couldn’t take photo', 'Try again or choose a file from this device.')
     } finally {
       capturing.current = false
-      setOcrAnalyzing(false)
+      setPreparingPhoto(false)
       setActiveUploadDoc(null)
     }
   }
@@ -305,7 +305,7 @@ export function DocumentUploadScreen() {
               Document Verification
             </AppText>
             <AppText variant="body" tone="muted">
-              Upload copies of your credentials to enable job dispatch and invoice payments.
+              Upload your credentials for review. Keep unrelated personal details out of the image.
             </AppText>
           </View>
 
@@ -334,9 +334,9 @@ export function DocumentUploadScreen() {
                 {isMissing || rawStatus === 'EXPIRED' || rawStatus === 'REJECTED' ? (
                   <>
                     <Button
-                      label={isMissing ? 'Scan Document' : 'Re-upload'}
+                      label={isMissing ? 'Take photo' : 'Re-upload'}
                       disabled={isStoreLoading}
-                      accessibilityLabel={isMissing ? `Scan ${info.title}` : `Re-upload ${info.title} using camera`}
+                      accessibilityLabel={isMissing ? `Take photo of ${info.title}` : `Re-upload ${info.title} using camera`}
                       onPress={() => handleUploadClick(docType)}
                       variant={docType === nextDocument ? 'primary' : 'secondary'}
                       size="md"
@@ -361,7 +361,7 @@ export function DocumentUploadScreen() {
         </View>
       )}
 
-      {/* Camera Scanning Modal (fade backdrop, safe-area inset aware) */}
+      {/* Camera Modal (fade backdrop, safe-area inset aware) */}
       <Modal
         visible={cameraModalVisible}
         animationType={reducedMotion ? 'none' : 'fade'}
@@ -393,9 +393,9 @@ export function DocumentUploadScreen() {
             <Pressable
               style={({ pressed }) => [styles.cameraTextBtn, pressed && styles.pressed]}
               onPress={() => setCameraModalVisible(false)}
-              disabled={ocrAnalyzing}
+              disabled={preparingPhoto}
               accessibilityRole="button"
-              accessibilityLabel="Cancel scan"
+              accessibilityLabel="Cancel photo"
             >
               <AppText style={styles.cameraBtnText}>Cancel</AppText>
             </Pressable>
@@ -403,8 +403,8 @@ export function DocumentUploadScreen() {
             <Pressable
               style={({ pressed }) => [styles.captureBtn, pressed && styles.pressed]}
               onPress={handleTakePhoto}
-              disabled={ocrAnalyzing}
-              accessibilityState={{ busy: ocrAnalyzing, disabled: ocrAnalyzing }}
+              disabled={preparingPhoto}
+              accessibilityState={{ busy: preparingPhoto, disabled: preparingPhoto }}
               accessibilityRole="button"
               accessibilityLabel="Capture document"
             >
@@ -418,7 +418,7 @@ export function DocumentUploadScreen() {
                 if (activeUploadDoc) pickFromDevice(activeUploadDoc)
               }}
               accessibilityRole="button"
-              disabled={ocrAnalyzing}
+              disabled={preparingPhoto}
               accessibilityLabel="Choose a file instead"
             >
               <AppText style={styles.cameraBtnText}>File</AppText>
@@ -428,9 +428,9 @@ export function DocumentUploadScreen() {
       </Modal>
 
       {/* Capture and upload progress */}
-      {ocrAnalyzing ? (
+      {preparingPhoto ? (
         <View style={styles.shimmerOverlay} accessible accessibilityState={{ busy: true }}>
-          <Card tone="surface" padding="lg" style={styles.ocrCard}>
+          <Card tone="surface" padding="lg" style={styles.progressCard}>
             <AppText variant="bodyStrong" align="center">
               Preparing document…
             </AppText>
@@ -607,7 +607,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: 'rgba(0,0,0,0.65)',
     zIndex: 10,
   },
-  ocrCard: {
+  progressCard: {
     width: '100%',
     gap: t.space.xs,
   },

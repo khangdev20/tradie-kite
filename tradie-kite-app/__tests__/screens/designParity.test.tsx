@@ -172,7 +172,11 @@ describe('Settings shows only what is true', () => {
     const r = await render(<SettingsInfoScreen navigation={navigation as any} route={{ params: { page } } as any} />)
     expect(hasText(r, '英文草案')).toBe(true)
     expect(hasText(r, 'Draft — pending Australian legal review')).toBe(true)
-    expect(hasText(r, '2026-11-29')).toBe(true)
+    expect(hasText(r, page === 'community' ? '2026-11-29' : '2026-12-31')).toBe(true)
+    if (page !== 'community') {
+      expect(hasText(r, 'OpenAI')).toBe(true)
+      expect(hasText(r, 'Textract')).toBe(false)
+    }
     expect(hasText(r, '](./')).toBe(false)
   })
 

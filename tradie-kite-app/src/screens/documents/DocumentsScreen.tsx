@@ -250,7 +250,7 @@ export function DocumentsScreen({ navigation }: any) {
       }
     >
       <AppText variant="bodySm" tone="muted">
-        Keep these current to receive jobs.
+        Upload documents for review. Keep unrelated personal details out of the image.
       </AppText>
 
       {offline ? (

@@ -174,7 +174,7 @@ export function ExpenseDetails({ details, onChange, online }: {
           label={details.receipt ? `Remove · ${details.receipt.name}` : 'Attach receipt'} icon="receipt"
           disabled={!online && !details.receipt} onPress={selectReceipt} />
         <AppText tone="muted" variant="caption">
-          {online ? 'JPEG, PNG or PDF up to 5 MB.' : 'You can attach a receipt after the expense syncs.'}
+          {online ? 'JPEG, PNG or PDF up to 5 MB. Cover card numbers and signatures before attaching a receipt.' : 'You can attach a receipt after the expense syncs.'}
         </AppText>
       </Card>
     </View>

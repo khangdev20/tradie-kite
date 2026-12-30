@@ -11,6 +11,7 @@ import { ExpensesScreen } from '../../src/screens/expenses/ExpensesScreen'
 import { AddExpenseScreen } from '../../src/screens/expenses/AddExpenseScreen'
 import { replayExpense } from '../../src/offline/replayExpense'
 import * as snapshots from '../../src/offline/snapshots'
+import * as scanning from '../../src/services/imageScanning'
 import * as receipts from '../../src/screens/expenses/receipts'
 import { HomeIndicatorSpace } from '../../src/components/shared/HomeIndicatorSpace'
 
@@ -489,7 +490,33 @@ describe('AddExpenseScreen', () => {
     expect(mockApi.post.mock.calls[0][1].jobId).toBe('real-id')
   })
 
-  it('previews an opt-in image and replaces only reviewed fields without choosing GST or saving', async () => {
+  it('ignores stale OCR flags and attaches the receipt only after manual expense entry', async () => {
+    const receipt = { uri: 'file:///fixture.png', name: 'fixture.png', mime: 'image/png' }
+    const choose = jest.spyOn(receipts, 'chooseReceipt').mockResolvedValue(receipt)
+    const attach = jest.spyOn(receipts, 'attachReceipt').mockResolvedValue()
+    mockApi.get.mockImplementation(() => body({ canScan: true }))
+    mockApi.post.mockResolvedValueOnce({ data: { expense: expense() } })
+    try {
+      const r = await render(<AddExpenseScreen navigation={navigation as any} route={{} as any} />)
+      await fill(r, 'Manual entry', '60.00')
+      await press(r, 'Attach receipt')
+      expect(hasText(r, 'OpenAI')).toBe(false)
+      expect(mockApi.get).not.toHaveBeenCalled()
+      expect(mockApi.post).not.toHaveBeenCalled()
+      expect(attach).not.toHaveBeenCalled()
+      await press(r, 'No GST to claim')
+      await press(r, 'Save expense')
+      expect(mockApi.post).toHaveBeenCalledTimes(1)
+      expect(mockApi.post.mock.calls[0][1]).toMatchObject({ supplier: 'Manual entry', amountCents: 6000 })
+      expect(attach).toHaveBeenCalledWith('e1', receipt, { 'X-Expected-Profile-Id': 'p1' })
+    } finally {
+      choose.mockRestore()
+      attach.mockRestore()
+    }
+  })
+
+  it('only fills reviewed fields with simulated OCR and never chooses GST or saves automatically', async () => {
+    const simulated = jest.spyOn(scanning, 'imageScanningAvailable').mockReturnValue(true)
     const receipt = { uri: 'file:///fixture.png', name: 'fixture.png', mime: 'image/png' }
     const choose = jest.spyOn(receipts, 'chooseReceipt').mockResolvedValue(receipt)
     const image = jest.spyOn(receipts, 'receiptBlob').mockResolvedValue({ size: 24 } as Blob)
@@ -523,6 +550,7 @@ describe('AddExpenseScreen', () => {
       expect(attach).toHaveBeenCalledTimes(1)
     } finally {
       choose.mockRestore()
+      simulated.mockRestore()
       image.mockRestore()
       attach.mockRestore()
     }
