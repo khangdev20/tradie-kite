@@ -38,61 +38,107 @@ caption {text-align:left;font-weight:600;margin:.5rem 0}
 </head>
 <body>
 <header>
-<small>TradieKite · TRAD-202 · ADR-0166 · 30–31/12/2026</small>
+<small>TradieKite · TRAD-202 · ADR-0166 · 31/12/2026</small>
 <h1>Built for your trade.</h1>
-<p>Bốn ví dụ cho thấy cách dùng TradieKite tại công trường. Khách muốn tìm thợ có một nhóm liên kết riêng. Ba ảnh đang bấm được sẽ trở thành hình minh họa.</p>
-<small>Đề xuất <code>9de6f04</code> · Chờ duyệt · Chưa thay đổi mã web</small>
+<p>Bốn ảnh minh họa cách thợ dùng TradieKite khi báo giá, lưu ảnh, ghi kích thước và gửi hóa đơn. Khách tìm thợ có năm liên kết ở cùng một chỗ. Cả tám nghề trong bản cũ đều được giữ lại.</p>
+<small>Mẫu A đã duyệt · Bản dựng cục bộ <code>6087825</code> · Chromium 60/60 · WebKit 60/60</small>
 </header>
 <main>
+<figure>
+  <a href="gallery-1312.jpg"><img src="gallery-1312.jpg" alt="Dải ảnh bốn nghề với ba đường cắt xiên. Bên dưới có năm liên kết trên nền xanh nhạt."></a>
+  <figcaption><strong>Trang chủ sau thay đổi · Chromium · 1312 px</strong>Cuộn đến “Built for your trade.” để tìm ví dụ dùng ứng dụng theo nghề. Bốn ảnh đi kèm bốn công việc cụ thể. Cả năm liên kết nằm dưới dải ảnh và có gạch chân.</figcaption>
+</figure>
+<p>Đây là ảnh chụp bản dựng web. Chọn từng ảnh để xem ở kích thước gốc. Các ví dụ minh họa dùng ảnh có sẵn trong dự án. Bộ kiểm thử dùng dữ liệu danh bạ giả lập, không gửi yêu cầu công việc thật.</p>
+<h2>Điện thoại và bàn phím</h2>
+<div class="pair">
+<figure>
+  <a href="wk-390.png"><img src="wk-390.png" alt="Ví dụ và ảnh xếp dọc trên WebKit. Các liên kết tìm thợ xếp thành hai cột."></a>
+  <figcaption><strong>WebKit · 390 px</strong>Đọc bốn ví dụ trên điện thoại rồi tìm lối đến danh bạ. Ảnh và tên nghề chỉ còn để đọc. Cả năm vùng chạm cao 48 px và nằm dưới tiêu đề “Find a local tradie”.</figcaption>
+</figure>
+<figure>
+  <a href="chromium-focus.png"><img src="chromium-focus.png" alt="Khung xanh đậm bao quanh Air conditioning sau khi di chuyển bằng bàn phím."></a>
+  <figcaption><strong>Chromium · 390 px · Bàn phím</strong>Nhấn Tab đến Air conditioning. Liên kết có viền xanh 2 px. Enter mở đúng bộ lọc HVAC. Khi quay lại, liên kết có tiêu điểm và nằm trong màn hình.</figcaption>
+</figure>
+</div>
+<h2>Khả năng đọc khi tăng cỡ chữ</h2>
+<p>Đo 42 độ rộng từ 320 đến 1440 px ở cỡ chữ 100%, 125%, 150%, 175% và 200% trên từng trình duyệt. Phần ngành nghề không tràn ngang trong cả 420 trường hợp. Ở màn hình hẹp, ảnh chuyển lên trên phần chữ để giữ đủ nội dung.</p>
+<table>
+<caption>Số px tràn ngang riêng của <code>#industries</code> ở cỡ chữ 200%</caption>
+<thead><tr><th scope="col">Màn hình</th><th scope="col">Trước sửa</th><th scope="col">Chromium sau sửa</th><th scope="col">WebKit sau sửa</th></tr></thead>
+<tbody>
+<tr><th scope="row">320</th><td>172</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">360</th><td>132</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">390</th><td>102</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">768</th><td>147</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">1024</th><td>39</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">1312</th><td>0</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">1440</th><td>0</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+<p class="note"><strong>Giới hạn ở phần khác của trang</strong>Ở cỡ chữ 200%, toàn trang vẫn có thể cuộn ngang tại một số độ rộng, trong đó có trường hợp thanh đầu trang quá rộng. Ở 390 px trên Chromium, chiều rộng cuộn toàn trang là 524 px kể cả khi ẩn phần ngành nghề. WebKit đo được 390 px ở cùng kích thước. Giao diện thanh đầu trang nằm ngoài phạm vi ADR-0166.</p>
+<details>
+<summary>So sánh trước và sau ở 390 px với chữ 200%</summary>
+<div class="pair">
+<figure>
+  <a href="before-large-390.jpg"><img src="before-large-390.jpg" alt="Chữ lớn bị cắt ở mép phải màn hình 390 px trên trang cũ."></a>
+  <figcaption><strong>Trước thay đổi · Chromium · 390 px · Chữ 200%</strong>Tăng gấp đôi cỡ chữ để kiểm tra khả năng đọc trọn tên nghề. Ảnh và chữ vượt ra ngoài khung 102 px. Đây là lỗi đo được trước khi sửa.</figcaption>
+</figure>
+<figure>
+  <a href="doubled-390.jpg"><img src="doubled-390.jpg" alt="Mỗi ảnh nằm trên chú thích ở 390 px khi tăng chữ. Tên ngành và năm liên kết đều đọc được."></a>
+  <figcaption><strong>Sau thay đổi · Chromium · 390 px · Chữ 200%</strong>Tăng cỡ chữ gốc lên 200%. Các ảnh chuyển lên trên phần chữ, năm liên kết xếp dọc. Chiều rộng nội dung của vùng ngành nghề giảm từ 492 px xuống 390 px.</figcaption>
+</figure>
+</div>
+</details>
+<details>
+<summary>Xem máy tính bảng, màn hình 1024 px và màu hệ thống</summary>
+<figure>
+  <a href="gallery-768.jpg"><img src="gallery-768.jpg" alt="Bốn ảnh chia hai hàng trên máy tính bảng. Các liên kết tìm thợ nằm cùng một hàng."></a>
+  <figcaption><strong>Chromium · 768 px</strong>Thu hẹp vùng hiển thị xuống cỡ máy tính bảng. Ảnh chia hai cặp, thẳng cột với chú thích. Năm liên kết vẫn nằm cùng một hàng và không che chữ.</figcaption>
+</figure>
+<figure>
+  <a href="gallery-1024.jpg"><img src="gallery-1024.jpg" alt="Bốn nghề trên cùng một hàng. Liên kết Painting ở cuối hàng tìm thợ."></a>
+  <figcaption><strong>Chromium · 1024 px</strong>Kiểm tra điểm chuyển sang bốn cột. Cả năm nghề nằm ngang sau tiêu đề tìm thợ, liên kết Painting không còn tách riêng xuống hàng mới.</figcaption>
+</figure>
+<figure>
+  <a href="contrast-1024.jpg"><img src="contrast-1024.jpg" alt="Tiêu đề màu đen và năm liên kết màu xanh theo bảng màu hệ thống."></a>
+  <figcaption><strong>Chromium · Màu hệ thống · 1024 px</strong>Bật chế độ tương phản cao. Năm liên kết giữ gạch chân và mũi tên. Thước cuộn và bản đồ trang trí được ẩn, ảnh nghề và nội dung vẫn hiện đầy đủ.</figcaption>
+</figure>
+</details>
+<h2>Kết quả kiểm tra</h2>
+<ul>
+<li>Đã chạy <code>npm run type-check</code>, <code>npm run lint</code> và <code>npm run build</code> thành công trong dự án web. Next.js vẫn cảnh báo thiếu <code>metadataBase</code> cho đường dẫn ảnh chia sẻ.</li>
+<li><code>check-web-ux.mjs</code> đạt 60/60 bài trên Chromium và 60/60 trên WebKit, gồm hai bài mới kiểm tra bố cục và việc quay lại đúng liên kết. Tiêu đề, ảnh và chú thích xuất hiện một lần theo hàng. Các hàng mới bắt đầu lại độ trễ.</li>
+<li>Đã dùng Tab, Shift+Tab, Enter và chạm mô phỏng. Năm ngành mở đúng bộ lọc PLUMBER, ELECTRICIAN, CARPENTER, HVAC và PAINTER. Cả năm đều nhận lại tiêu điểm khi quay về. Với địa chỉ có phần neo, hàm khôi phục tiêu điểm cho phép trình duyệt cuộn đến liên kết ngành nghề nếu liên kết đang ngoài màn hình.</li>
+<li>Playwright <code>ariaSnapshot()</code> cục bộ xác nhận h2, bốn ảnh có mô tả, bốn h3 nghề, phần điều hướng có tiêu đề và năm liên kết. Phiên này không có Playwright MCP. axe-core 4.14.0 không phát hiện vi phạm theo nhóm WCAG 2.0 và 2.1 A, AA ở 320, 390, 768, 1024 và 1312 px trên hai trình duyệt.</li>
+<li>Chế độ giảm chuyển động không có hoạt ảnh trong phần này. Khi tắt JavaScript và chặn cả bốn ảnh cùng hình thước, vẫn đọc được các ví dụ và mở được Painting. Kiểm tra màu hệ thống bằng Chromium.</li>
+</ul>
+<p>Chưa thử thiết bị hoặc trình đọc màn hình thật, dữ liệu danh bạ thật hay môi trường công khai. Chưa đẩy mã lên máy chủ.</p>
+<details>
+<summary>Đối chiếu trang cũ, mẫu đã duyệt và hồ sơ ban đầu</summary>
+<p>Đề xuất <code>9de6f04</code> và báo cáo trước khi triển khai <code>ed7e957</code>. Trạng thái chờ duyệt trong ảnh tài liệu là của thời điểm đề xuất. Chủ dự án đã duyệt mẫu A và bản ghi đã được cập nhật trong <code>6087825</code>.</p>
+<figure>
+  <a href="before-1312.jpg"><img src="before-1312.jpg" alt="Bốn ảnh trên trang cũ. Ba tên nghề có mũi tên, hai liên kết nằm ở hàng dưới."></a>
+  <figcaption><strong>Trước thay đổi · Chromium · 1312 px</strong>Tìm tất cả lối vào danh bạ. Ba ảnh đầu từng có vùng bấm, ảnh Landscaping chỉ để đọc. Hai liên kết Air conditioning và Painting nằm giữa hai tên nghề dạng chữ thường.</figcaption>
+</figure>
 <figure>
   <a href="../../design/2026-12-30-web-trade-gallery/desktop.png"><img src="../../design/2026-12-30-web-trade-gallery/desktop.png" alt="Bốn ảnh công việc nối bằng nét xiên. Phía dưới là các liên kết tìm thợ có gạch chân."></a>
   <figcaption><strong>Mẫu A trên desktop · 1312 px</strong>Đọc theo từng cột để tìm một tình huống sát với nghề. Bản vẽ dành cho mỗi nghề một ảnh và một ví dụ dùng app. Năm liên kết xuất hiện trên cùng hàng màu xanh nhạt.</figcaption>
 </figure>
-<p>Đây là bản vẽ tĩnh. Đã đối chiếu bốn tệp ảnh gốc và năm nhãn liên kết với trang hiện tại, kiểm tra bố cục chữ trong cả hai mẫu và xác minh 15 đường dẫn cục bộ trong ADR. Hình minh họa dùng ảnh trong dự án. Không truy vấn hồ sơ hay thông tin khách hàng.</p>
-<figure>
-  <a href="before-1312.jpg"><img src="before-1312.jpg" alt="Bốn ảnh trên trang hiện tại. Ba tên nghề có mũi tên, hai liên kết nằm ở hàng dưới."></a>
-  <figcaption><strong>Trang hiện tại · Chromium · 1312 px</strong>Tìm tất cả lối vào danh bạ. Ba ảnh đầu có vùng bấm, ảnh Landscaping chỉ để đọc. Hai liên kết Air conditioning và Painting nằm giữa hai tên nghề dạng chữ thường.</figcaption>
-</figure>
-<h2>Đối chiếu trên điện thoại</h2>
 <div class="pair">
 <figure>
-  <a href="before-390.jpg"><img src="before-390.jpg" alt="Trang đang chạy ở 390 px, các lối tìm thợ nằm rải rác ở bốn hàng và phần chữ cuối."></a>
-  <figcaption><strong>Trang hiện tại · Chromium · 390 px</strong>Xem các nghề khi màn hình hẹp. Ở cỡ chữ mặc định, bốn ảnh xếp dọc và cả năm liên kết đều vừa khung nhưng chia thành hai nhóm.</figcaption>
+  <a href="before-390.jpg"><img src="before-390.jpg" alt="Trang cũ ở 390 px, các lối tìm thợ nằm rải rác ở bốn hàng và phần chữ cuối."></a>
+  <figcaption><strong>Trước thay đổi · Chromium · 390 px</strong>Xem các nghề khi màn hình hẹp. Ở cỡ chữ mặc định, bốn ảnh xếp dọc và cả năm liên kết đều vừa khung nhưng chia thành hai nhóm.</figcaption>
 </figure>
 <figure>
   <a href="../../design/2026-12-30-web-trade-gallery/mobile.png"><img src="../../design/2026-12-30-web-trade-gallery/mobile.png" alt="Bản vẽ điện thoại có bốn ví dụ, cuối phần là nhóm Find a local tradie với năm tên nghề."></a>
   <figcaption><strong>Mẫu A trên mobile · 390 px</strong>Tìm nơi mở danh bạ. Cả năm liên kết trong bản vẽ được gạch chân và đặt dưới cùng một tiêu đề. Người dùng phải cuộn thêm mới đến nhóm này.</figcaption>
 </figure>
 </div>
-<h2>Khoảng tràn ngang trên trang hiện tại</h2>
-<p>Đo phần <code>#industries</code> bằng Playwright sau khi phông chữ và ảnh tải xong. Ở bảy độ rộng đã thử, cỡ chữ mặc định không làm tràn phần này. Khi tăng cỡ chữ gốc lên 200%, ảnh ở bên cạnh giữ quá nhiều chiều rộng.</p>
-<table>
-<caption>Số px tràn ngang riêng của phần ngành nghề ở cỡ chữ 200%</caption>
-<thead><tr><th scope="col">Màn hình</th><th scope="col">Chromium</th><th scope="col">WebKit</th></tr></thead>
-<tbody>
-<tr><th scope="row">320</th><td>172</td><td>172</td></tr>
-<tr><th scope="row">360</th><td>132</td><td>132</td></tr>
-<tr><th scope="row">390</th><td>102</td><td>102</td></tr>
-<tr><th scope="row">768</th><td>147</td><td>147</td></tr>
-<tr><th scope="row">1024</th><td>39</td><td>39</td></tr>
-<tr><th scope="row">1312</th><td>0</td><td>0</td></tr>
-<tr><th scope="row">1440</th><td>0</td><td>0</td></tr>
-</tbody>
-</table>
-<p>Ở 1312 và 1440 px vùng nội dung rộng 1280 px. Số đo chỉ tính phần đang xem xét. Thanh đầu trang có thể gây cuộn ngang độc lập ở một số kích thước.</p>
-<details>
-<summary>Xem lỗi trên màn hình 390 px và quyết định chờ duyệt</summary>
 <figure>
-  <a href="before-large-390.jpg"><img src="before-large-390.jpg" alt="Chữ lớn bị cắt ở mép phải màn hình 390 px trên trang hiện tại."></a>
-  <figcaption><strong>Trang hiện tại · Chromium · 390 px · Chữ 200%</strong>Tăng gấp đôi cỡ chữ để kiểm tra khả năng đọc trọn tên nghề. Ảnh và chữ vượt ra ngoài khung 102 px. Mục tiêu sau duyệt là xếp lại từng hàng để không phải cuộn ngang.</figcaption>
-</figure>
-<figure>
-  <a href="decision.png"><img src="decision.png" alt="ADR-0166 có ba quyết định và hai rủi ro chờ người phụ trách duyệt."></a>
-  <figcaption><strong>ADR-0166 · Bản đề xuất 9de6f04</strong>Mở tài liệu đã kết xuất để kiểm tra phạm vi và trạng thái. Thay đổi vùng bấm cần duyệt trước khi chỉnh trang chủ theo AGENTS.md.</figcaption>
+  <a href="decision.png"><img src="decision.png" alt="ADR-0166 có ba quyết định và hai rủi ro tại thời điểm đề xuất."></a>
+  <figcaption><strong>ADR-0166 · Bản đề xuất 9de6f04</strong>Mở tài liệu đã kết xuất để kiểm tra phạm vi và trạng thái. Đây là ảnh đề xuất trước khi chủ dự án duyệt mẫu A.</figcaption>
 </figure>
 </details>
-<h2>Cần kiểm tra sau khi duyệt</h2>
-<p>Đo lại khi chữ lớn, thử bàn phím và chạm, xác minh năm bộ lọc và điểm quay lại, chuyển động, tải ảnh lỗi và cây trợ năng. Bản vẽ không chứng minh được hành vi tương tác. Chưa chạy type-check, lint, build hay kiểm thử hồi quy cho phương án mới.</p>
 </main>
 </body>
 </html>
