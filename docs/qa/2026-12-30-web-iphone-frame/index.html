@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-190 · Hai mẫu khung iPhone</title>
+<style>
+  body { max-width: 1160px; padding: 2rem 4vw; margin: auto; color: #142f26; background: #fff; font: 16px/1.55 system-ui, sans-serif }
+  h1, h2 { letter-spacing: -.025em; margin: .5em 0; line-height: 1.2 }
+  h1 { font-size: clamp(1.8rem, 4vw, 2.7rem) }
+  h2 { font-size: 1.34rem }
+  header { margin-bottom: 1.8rem }
+  p { max-width: 82ch }
+  section { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4rem; margin-bottom: 2rem }
+  section + figure { border-top: 1px solid #cbd9d0; padding-top: 1rem }
+  figure { margin: 0 }
+  figcaption { padding-block: .65rem }
+  a { display: block; color: #144bcc }
+  a:focus-visible { outline: 3px solid #144bcc; outline-offset: 3px }
+  img { display: block; width: 100%; height: auto }
+  code { color: #0447bf }
+  @media (max-width: 800px) { section { grid-template-columns: 1fr } }
+</style>
+<main>
+  <header>
+    TRAD-190 · ADR-0161 · 30/12/2026 · <code>cd5ea6d</code>
+    <h1>Khung iPhone cho ảnh ứng dụng</h1>
+    <p>Đề xuất cho ảnh đầu trang và cả năm bước của công việc mẫu. Hai bản minh họa tĩnh dùng ảnh iOS thật với dữ liệu thử từ TRAD-189. Chọn từng hình để xem chi tiết.</p>
+  </header>
+  <section aria-label="Hai phương án">
+    <figure>
+      <h2>A · Có Dynamic Island</h2>
+      <a href="../../design/2026-12-30-web-iphone-frame/option-a.png"><img width="1060" height="1026" src="../../design/2026-12-30-web-iphone-frame/option-a.png" alt="Hai khung graphite, mỗi khung có một cụm camera đen giữa giờ và pin. Bên trái là yêu cầu thay vòi, bên phải là hóa đơn A$485."></a>
+      <figcaption>Đối chiếu vùng camera trên Job và Invoice. Đồng hồ, tín hiệu và pin cần đọc được. Cả hai bản minh họa đều có khoảng trống giữa cụm camera và các biểu tượng.</figcaption>
+    </figure>
+    <figure>
+      <h2>B · Chỉ viền ngoài</h2>
+      <a href="../../design/2026-12-30-web-iphone-frame/option-b.png"><img width="1060" height="1026" src="../../design/2026-12-30-web-iphone-frame/option-b.png" alt="Cùng hai màn hình Job và Invoice trong khung graphite có phím cạnh và phần giữa thanh trạng thái để trống."></a>
+      <figcaption>So sánh khi bỏ cụm camera. Thanh trạng thái cần giữ nguyên trên cả hai ảnh. Phần giữa vẫn trắng, phím cạnh và viền ngoài giống mẫu A.</figcaption>
+    </figure>
+  </section>
+  <figure>
+    <h2>Phạm vi chờ duyệt</h2>
+    <a href="decision.png"><img width="1050" height="568" src="decision.png" alt="Phần đầu ADR-0161 với trạng thái chờ duyệt, ba lựa chọn thiết kế và hai rủi ro về trợ năng."></a>
+    <figcaption>Mở tài liệu đã lưu để kiểm tra trạng thái, quyết định và rủi ro. Ảnh chụp từ Chromium hiển thị đủ ba mục cần duyệt và hai biện pháp bảo vệ nội dung, điều hướng.</figcaption>
+  </figure>
+  <p>Đã xác minh 11 liên kết tương đối trong ADR và đối chiếu hai bản minh họa. Chưa thay đổi mã trang chủ. Kiểm tra trình duyệt, phóng to, trợ năng và tải ảnh của khung thật sẽ thực hiện sau khi được duyệt.</p>
+</main>
+</html>
