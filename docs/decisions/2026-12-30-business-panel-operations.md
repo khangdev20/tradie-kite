@@ -1,18 +1,18 @@
 # ADR-0156 · Hoàn thiện nghiệp vụ trên Business Panel trước phần website
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Ưu tiên Panel trong phạm vi Business. Đưa người dùng vào Tổng quan và cho phép làm việc khi chưa có website. Giữ các đường dẫn website hiện hành và hoãn phát triển website.
-- [ ] Duyệt ba đợt trong các màn hình hiện có. Bắt đầu với điều hướng, khách hàng và lịch. Tiếp theo là báo giá, sau đó là hóa đơn và đối chiếu công nợ. Kiểm tra từng đợt trước khi chuyển tiếp.
-- [ ] Mở rộng API nội bộ theo tổ chức để Panel dùng nghiệp vụ Core. Giữ quyền xem và xử lý tài chính theo vai trò. Đây là ngoại lệ có giới hạn cho thứ tự phát triển theo ADR-0015 §5 và ADR-0017. Lịch phát hành Free và Solo giữ nguyên.
+- [x] Ưu tiên Panel trong phạm vi Business. Đưa người dùng vào Tổng quan và cho phép làm việc khi chưa có website. Giữ các đường dẫn website hiện hành và hoãn phát triển website.
+- [x] Duyệt ba đợt trong các màn hình hiện có. Bắt đầu với điều hướng, khách hàng và lịch. Tiếp theo là báo giá, sau đó là hóa đơn và đối chiếu công nợ. Kiểm tra từng đợt trước khi chuyển tiếp.
+- [x] Mở rộng API nội bộ theo tổ chức để Panel dùng nghiệp vụ Core. Giữ quyền xem và xử lý tài chính theo vai trò. Đây là ngoại lệ có giới hạn cho thứ tự phát triển theo ADR-0015 §5 và ADR-0017. Lịch phát hành Free và Solo giữ nguyên.
 
 ## Serious impacts
 
-- [ ] Thợ có thể ghi nhầm khách hoặc tổ chức khi mở liên kết, đổi hồ sơ hay thử lại. Xác minh phiên và đối tượng tại máy chủ. Dừng thao tác khi không tìm thấy đúng khách.
-- [ ] Khách có thể nhận tin nhắc quá sớm hoặc hóa đơn sai. Người điều phối có thể tạo trùng việc khi mất kết nối. Yêu cầu xác nhận trước khi gửi, tính mốc nhắc từ lúc gửi báo giá, kiểm tra dữ liệu và chống ghi lặp ở Core.
-- [ ] Nhân viên có thể thấy công nợ hoặc liên kết riêng ngoài quyền. Lọc dữ liệu từ máy chủ, chặn đường dẫn theo vai trò và giữ liên kết riêng ngoài nhật ký, bộ nhớ bền vững và phản hồi lưu để phát lại.
+- [x] Thợ có thể ghi nhầm khách hoặc tổ chức khi mở liên kết, đổi hồ sơ hay thử lại. Xác minh phiên và đối tượng tại máy chủ. Dừng thao tác khi không tìm thấy đúng khách.
+- [x] Khách có thể nhận tin nhắc quá sớm hoặc hóa đơn sai. Người điều phối có thể tạo trùng việc khi mất kết nối. Yêu cầu xác nhận trước khi gửi, tính mốc nhắc từ lúc gửi báo giá, kiểm tra dữ liệu và chống ghi lặp ở Core.
+- [x] Nhân viên có thể thấy công nợ hoặc liên kết riêng ngoài quyền. Lọc dữ liệu từ máy chủ, chặn đường dẫn theo vai trò và giữ liên kết riêng ngoài nhật ký, bộ nhớ bền vững và phản hồi lưu để phát lại.
 
 ## Metadata
 
@@ -89,7 +89,7 @@ Theo [Design System v2](../web_design_system_v2_spec.md) và [bố cục Panel](
 
 ## 5. Human Sign-off
 
-- **Decision** `PENDING_HUMAN_APPROVAL`
-- **Approver** Chờ chủ dự án
-- **Date approved** Chưa duyệt
-- **Notes** Chỉ đạo ưu tiên Panel xác định thứ tự thực hiện. Ba đợt và ngoại lệ phạm vi ở trên đang chờ duyệt.
+- **Decision** `APPROVED`
+- **Approver** Chủ dự án, xác nhận trong cuộc trò chuyện
+- **Date approved** 2026-12-30
+- **Notes** Duyệt cả ba đợt theo thứ tự trên. Hoãn phần website. Theo dõi triển khai trong TRAD-179.
