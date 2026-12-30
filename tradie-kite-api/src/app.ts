@@ -43,6 +43,7 @@ import { stripeBillingWebhookHandler } from './routes/webhooks/stripe-billing'
 import { internalRoutes } from './routes/internal'
 import { twilioCallWebhookHandler } from './routes/webhooks/twilio-call'
 import { partnerRoutes } from './routes/partner'
+import { registerDevVoiceIngress } from './services/missed-call/dev-ingress'
 
 export async function buildApp() {
   const fastify = Fastify({
@@ -242,6 +243,7 @@ export async function buildApp() {
   }, stripeBillingWebhookHandler)
 
   fastify.post('/webhooks/twilio-call', twilioCallWebhookHandler)
+  registerDevVoiceIngress(fastify)
 
   return fastify
 }

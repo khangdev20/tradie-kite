@@ -8,10 +8,11 @@ export function pilotEvents() {
   const connectionId = 'pilot'
   const destination = '+61491570006'
   const sipDestination = 'sip:proj_pilot@sip.api.openai.com;transport=tls'
-  const webhooks = new PilotWebhooks({
+  const verification = {
     telnyxPublicKey: Buffer.from(publicKey.export({ format: 'jwk' }).x!, 'base64url').toString('base64'),
-    openaiSecret: 'whsec_' + key.toString('base64'), connectionId, destination, sipDestination,
-  })
+    openaiSecret: 'whsec_' + key.toString('base64'), connectionId,
+  }
+  const webhooks = new PilotWebhooks({ ...verification, destination, sipDestination })
   const seconds = () => Math.floor(Date.now() / 1000)
   const request = (input: object, provider: 'telnyx' | 'openai', at = seconds(), delivery: string = randomUUID()) => {
     const raw = Buffer.isBuffer(input) ? input : Buffer.from(JSON.stringify(input))
@@ -52,7 +53,7 @@ export function pilotEvents() {
     data: { call_id: callId, sip_headers: [{ name: 'X-Tradie-Session', value: token }] },
   })
   return {
-    webhooks, request, telnyx, openai, transfer,
+    verification, webhooks, request, telnyx, openai, transfer,
     hangup(sessionId: string, legId: string, controlId = controls.get(legId)) {
       return request({ data: {
         event_type: 'call.hangup', record_type: 'event', id: randomUUID(), occurred_at: new Date().toISOString(),

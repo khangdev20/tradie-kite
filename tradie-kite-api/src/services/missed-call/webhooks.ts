@@ -52,26 +52,68 @@ function body(raw: Buffer): unknown {
   catch { return null }
 }
 
+// Authentication is separate from approval to act on a call. A valid signature
+// alone proves neither forwarding from the tradie nor the caller's consent.
+export function telnyxVoiceVerifier(publicKey?: string, connectionId?: string) {
+  if (!publicKey || !id.safeParse(connectionId).success) return null
+  const bytes = decode(publicKey)
+  if (bytes.length !== 32) return null
+  const key = createPublicKey({
+    key: { kty: 'OKP', crv: 'Ed25519', x: bytes.toString('base64url') }, format: 'jwk',
+  })
+  return (raw: Buffer, headers: Headers) => {
+    const at = headers['telnyx-timestamp']
+    const signature = headers['telnyx-signature-ed25519']
+    if (!validDelivery(raw, at) || typeof signature !== 'string' || signature.length !== 88) return null
+    if (!verify(null, Buffer.concat([Buffer.from(at + '|'), raw]), key, decode(signature))) return null
+    const event = telnyxEvent.safeParse(body(raw))
+    if (!event.success) return null
+    const { data } = event.data
+    if (!fresh(Date.parse(data.occurred_at) / 1000) || data.payload.connection_id !== connectionId ||
+        (data.event_type === 'call.initiated' && !data.payload.direction)) return null
+    return data
+  }
+}
+
+// Standard Webhooks v1. The pinned OpenAI v4 client does not expose webhooks.unwrap.
+export function openaiVoiceVerifier(secret?: string) {
+  if (!secret?.startsWith('whsec_')) return null
+  const key = decode(secret.slice(6))
+  if (key.length < 24) return null
+  return (raw: Buffer, headers: Headers) => {
+    const at = headers['webhook-timestamp']
+    const delivery = headers['webhook-id']
+    const signatures = headers['webhook-signature']
+    if (!validDelivery(raw, at) || typeof delivery !== 'string' || !id.safeParse(delivery).success ||
+        typeof signatures !== 'string' || signatures.length > 1024) return null
+    const digest = createHmac('sha256', key).update(delivery + '.' + at + '.').update(raw).digest()
+    const valid = signatures.split(' ').some(entry => {
+      if (!entry.startsWith('v1,')) return false
+      const bytes = decode(entry.slice(3))
+      return bytes.length === digest.length && timingSafeEqual(bytes, digest)
+    })
+    if (!valid) return null
+    const event = incoming.safeParse(body(raw))
+    if (!event.success || !fresh(event.data.created_at)) return null
+    return { delivery, event: event.data }
+  }
+}
+
 /** One offline pilot run only. No live routes. A real deployment needs shared, durable replay protection. */
 export class PilotWebhooks {
-  readonly #telnyxKey
-  readonly #openaiKey
-  readonly #connection: string
+  readonly #verifyTelnyx
+  readonly #verifyOpenai
   readonly #destination: string
   readonly #sipDestination?: string
   readonly #seen = new Set<string>()
   readonly #roots = new Map<string, RegisteredLeg & { transfer?: RegisteredLeg }>()
 
   constructor(config: { telnyxPublicKey: string; openaiSecret: string; connectionId: string; destination: string; sipDestination?: string }) {
-    const key = decode(config.telnyxPublicKey)
-    this.#openaiKey = decode(config.openaiSecret.slice(6))
-    if (key.length !== 32 || !config.openaiSecret.startsWith('whsec_') || this.#openaiKey.length < 24) {
-      throw new Error('Invalid pilot verification keys')
-    }
-    this.#telnyxKey = createPublicKey({
-      key: { kty: 'OKP', crv: 'Ed25519', x: key.toString('base64url') }, format: 'jwk',
-    })
-    this.#connection = config.connectionId
+    const telnyx = telnyxVoiceVerifier(config.telnyxPublicKey, config.connectionId)
+    const openai = openaiVoiceVerifier(config.openaiSecret)
+    if (!telnyx || !openai) throw new Error('Invalid pilot verification keys')
+    this.#verifyTelnyx = telnyx
+    this.#verifyOpenai = openai
     this.#destination = config.destination
     this.#sipDestination = config.sipDestination
   }
@@ -86,19 +128,14 @@ export class PilotWebhooks {
   // https://developers.telnyx.com/api-reference/callbacks/call-initiated
   receiveTelnyx(raw: Buffer, headers: Headers, forwarding: () => ForwardingEvidence | undefined):
     VerifiedInbound | VerifiedOutgoing | VerifiedGather | VerifiedHangup | null {
-    const at = headers['telnyx-timestamp']
-    const signature = headers['telnyx-signature-ed25519']
-    if (!validDelivery(raw, at) || typeof signature !== 'string' || signature.length !== 88) return null
-    if (!verify(null, Buffer.concat([Buffer.from(at + '|'), raw]), this.#telnyxKey, decode(signature))) return null
-    const event = telnyxEvent.safeParse(body(raw))
-    if (!event.success) return null
-    const { id: eventId, occurred_at, payload: p } = event.data.data
+    const event = this.#verifyTelnyx(raw, headers)
+    if (!event) return null
+    const { id: eventId, occurred_at, payload: p } = event
     const time = Date.parse(occurred_at)
     const { call_session_id: sessionId, call_leg_id: legId, call_control_id: controlId } = p
-    if (!fresh(time / 1000) || p.connection_id !== this.#connection) return null
     const root = this.#roots.get(sessionId)
     if (root && time < root.started) return null
-    if (event.data.data.event_type === 'call.hangup') {
+    if (event.event_type === 'call.hangup') {
       // B may end first on a failed transfer. Neither leg proves the other has ended.
       const leg = root?.legId === legId ? root : root?.transfer
       if (!leg || leg.ended || leg.legId !== legId || leg.controlId !== controlId ||
@@ -107,7 +144,7 @@ export class PilotWebhooks {
       return { kind: 'hangup', eventId, sessionId, legId }
     }
     if (root?.ended) return null
-    if (event.data.data.event_type === 'call.gather.ended') {
+    if (event.event_type === 'call.gather.ended') {
       if (!root || root.legId !== legId || root.controlId !== controlId || p.to !== this.#destination ||
           p.direction === 'outgoing' || root.transfer ||
           !p.status || !['valid', 'invalid', 'timeout'].includes(p.status) || !this.claim('event:' + eventId)) return null
@@ -144,23 +181,10 @@ export class PilotWebhooks {
     return event && 'token' in event ? event : null
   }
 
-  // Standard Webhooks v1. The pinned OpenAI v4 client does not expose webhooks.unwrap.
   openai(raw: Buffer, headers: Headers): VerifiedSip | null {
-    const at = headers['webhook-timestamp']
-    const delivery = headers['webhook-id']
-    const signatures = headers['webhook-signature']
-    if (!validDelivery(raw, at) || !id.safeParse(delivery).success ||
-        typeof signatures !== 'string' || signatures.length > 1024) return null
-    const digest = createHmac('sha256', this.#openaiKey).update(delivery + '.' + at + '.').update(raw).digest()
-    const valid = signatures.split(' ').some(entry => {
-      if (!entry.startsWith('v1,')) return false
-      const bytes = decode(entry.slice(3))
-      return bytes.length === digest.length && timingSafeEqual(bytes, digest)
-    })
-    if (!valid) return null
-    const event = incoming.safeParse(body(raw))
-    if (!event.success || !fresh(event.data.created_at)) return null
-    const { id: eventId, data } = event.data
+    const verified = this.#verifyOpenai(raw, headers)
+    if (!verified) return null
+    const { delivery, event: { id: eventId, data } } = verified
     const links = data.sip_headers.filter(h => h.name.toLowerCase() === 'x-tradie-session')
     if (links.length !== 1 || !sessionToken.test(links[0].value)) return null
     if (!this.claim('delivery:' + delivery, 'incoming:' + eventId, 'call:' + data.call_id)) return null
