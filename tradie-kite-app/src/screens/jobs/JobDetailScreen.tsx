@@ -1,4 +1,5 @@
 import { useJobNotes, useJobNotesExit } from './useJobNotes'
+import { JobNotesConflict } from './JobNotesConflict'
 import { useAppTranslation } from '../../i18n'
 import { RescheduleJob } from '../../components/jobs/RescheduleJob'
 import { RequestSchedule } from '../../components/jobs/RequestSchedule'
@@ -40,6 +41,7 @@ import api from '../../services/apiService'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import { JobPhotos } from './JobPhotos'
 import { localJob, pendingJobs } from '../../offline/jobs'
+import type { LocalJobInput } from '../../offline/repositories/jobRepository'
 import { saveSnapshot, snapshot, snapshotOwner } from '../../offline/snapshots'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { startTracking, stopTracking, getCurrentPosition } from '../../services/location'
@@ -163,12 +165,21 @@ export function JobDetailScreen({ route, navigation }: any) {
   const [loading, setLoading] = useState(false)
   const displayedOwner = useRef<string | undefined>(undefined)
   const latestLoad = useRef(0)
-  const queuedNotes = queue.some(item => item.action === 'UPDATE_NOTES' && item.payload.jobId === jobId)
+  const queuedNotes = queue.find(item => item.action === 'UPDATE_NOTES' && item.payload.jobId === jobId)
+  const [review, setReview] = useState<{ id: string; notes: string }>()
+  const rememberNotes = (text: string) => {
+    const cached = snapshot<LocalJobInput>('job:' + jobId)
+    if (cached?.id === jobId) saveSnapshot(snapshotOwner(), 'job:' + jobId, { ...cached, notes: text })
+  }
   const noteState = useJobNotes(
-    jobId, !!isConnected && !local && !queuedNotes, text => addToQueue('UPDATE_NOTES', { jobId, notes: text }),
+    jobId, !!isConnected && !local && !queuedNotes,
+    (text, baseNotes, conflict) => addToQueue('UPDATE_NOTES', { jobId, notes: text, baseNotes }, undefined, conflict),
+    rememberNotes,
   )
   const { notes, notesSaving, saveFailed, loadNotes, handleNotesChange, saveNotes } = noteState
   useJobNotesExit(navigation, noteState)
+  const conflict = queuedNotes?.noteConflict && !noteState.dirty ? queuedNotes : undefined
+  const conflictId = conflict?.id
 
   // Map Routing parameters
   const [tradieCoords, setTradieCoords] = useState<{ latitude: number; longitude: number } | null>(null)
@@ -199,13 +210,18 @@ export function JobDetailScreen({ route, navigation }: any) {
       const current = pendingJobs(record ? [record] : [], pending.current).find(row => row.id === jobId)
       displayedOwner.current = owner
       setJob(current ?? null)
-      loadNotes(current?.notes ?? '')
+      loadNotes(local ? current?.notes ?? '' : current?.notes)
     }
     try {
       setLoading(true)
+      setReview(undefined)
       if (local || (!isConnected && cached)) return display(cached)
       const res = (await api.get(`/jobs/${jobId}`)) as any
-      if (load === latestLoad.current && res?.success && res.data?.id === jobId) {
+      if (load === latestLoad.current && owner === snapshotOwner() && res?.success && res.data?.id === jobId) {
+        // Compare only with an online read for this conflict, never the local projection.
+        if (conflictId && (res.data.notes === null || typeof res.data.notes === 'string')) {
+          setReview({ id: conflictId, notes: res.data.notes ?? '' })
+        }
         saveSnapshot(owner, 'job:' + jobId, res.data)
         display(res.data)
       }
@@ -214,15 +230,16 @@ export function JobDetailScreen({ route, navigation }: any) {
     } finally {
       if (load === latestLoad.current) setLoading(false)
     }
-  }, [jobId, local, isConnected, loadNotes])
+  }, [jobId, local, isConnected, loadNotes, conflictId])
 
   // Refresh after creating, voiding or paying in either navigation stack.
   useEffect(() => navigation.addListener?.('focus', loadJob), [navigation, loadJob])
 
+  useEffect(() => { loadJob() }, [loadJob])
+  useEffect(() => { trackEvent('job_detail_opened', { jobId }) }, [jobId])
   useEffect(() => {
-    loadJob()
-    trackEvent('job_detail_opened', { jobId })
-  }, [jobId, loadJob])
+    if (conflictId) setNotesFocused(false)
+  }, [conflictId, setNotesFocused])
 
   // Resume GPS when a commute is already running (app restart, screen reopened).
   const jobStatus = job?.status
@@ -452,7 +469,7 @@ export function JobDetailScreen({ route, navigation }: any) {
   const plainHeader = <NavHeader title="Job" onLeadingPress={() => navigation.goBack()} />
 
   // Keep the picker and its pending-photo observer mounted during a refresh.
-  if (loading && (job?.id !== jobId || displayedOwner.current !== noteState.owner)) {
+  if ((loading || job) && (job?.id !== jobId || displayedOwner.current !== noteState.owner)) {
     return (
       <Screen header={plainHeader}>
         <View style={styles.skeletonWrap}>
@@ -579,11 +596,11 @@ export function JobDetailScreen({ route, navigation }: any) {
           {!awaitingSchedule && !hasUnsyncedStatus && job.status === 'UPCOMING' && job.scheduledAt ? (
             <RescheduleJob key={job.id} job={job} form={form} online={!!isConnected} onRefresh={loadJob}
               transitioning={transitioning} onEditing={setRescheduling}
-              onConfirmed={updated => {
+              onUpdated={updated => {
                 if (noteState.owner !== snapshotOwner() || updated.id !== jobId) return
                 saveSnapshot(noteState.owner, 'job:' + jobId, updated)
                 setJob((current: typeof job) => current?.id === jobId
-                  ? { ...current, scheduledAt: updated.scheduledAt, version: updated.version }
+                  ? { ...current, scheduledAt: updated.scheduledAt, estimatedDurationMin: updated.estimatedDurationMin, version: updated.version }
                   : current)
               }} />
           ) : null}
@@ -707,25 +724,35 @@ export function JobDetailScreen({ route, navigation }: any) {
             </AppText>
             {notesSaving ? (
               <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">Saving…</AppText>
-            ) : !notesFocused ? (
+            ) : !notesFocused && !conflict ? (
               <Button label="Edit" variant="text" size="sm" style={styles.action}
                 accessibilityLabel="Edit job notes" onPress={() => notesRef.current?.focus()} />
             ) : null}
           </View>
-          <TextInput
-            ref={notesRef}
-            style={[styles.notesInput, notesFocused && styles.notesFocused]}
-            onFocus={() => setNotesFocused(true)}
-            onBlur={() => setNotesFocused(false)}
-            multiline
-            maxLength={5000}
-            placeholder="Add specific job issues, requirements, or list materials used..."
-            value={notes}
-            onChangeText={handleNotesChange}
-            onEndEditing={saveFailed ? undefined : saveNotes}
-            placeholderTextColor={colors.textMuted}
-            accessibilityLabel="Job notes"
-          />
+          {conflict ? (
+            <JobNotesConflict key={conflict.id} item={conflict} owner={noteState.owner}
+              saved={isConnected && !loading && review?.id === conflict.id ? review.notes : undefined}
+              loading={loading} refresh={loadJob}
+              onConfirmed={text => {
+                rememberNotes(text)
+                loadNotes(text)
+              }} />
+          ) : (
+            <TextInput
+              ref={notesRef}
+              style={[styles.notesInput, notesFocused && styles.notesFocused]}
+              onFocus={() => setNotesFocused(true)}
+              onBlur={() => setNotesFocused(false)}
+              multiline
+              maxLength={5000}
+              placeholder="Add specific job issues, requirements, or list materials used..."
+              value={notes}
+              onChangeText={handleNotesChange}
+              onEndEditing={saveFailed ? undefined : saveNotes}
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel="Job notes"
+            />
+          )}
           {saveFailed && (
             <View>
               {(!isConnected || local || queuedNotes) && (

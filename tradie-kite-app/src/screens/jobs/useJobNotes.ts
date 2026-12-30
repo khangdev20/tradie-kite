@@ -4,13 +4,14 @@ import { usePreventRemove } from '@react-navigation/native'
 import type { FormNavigation } from '../../hooks/useDiscardChanges'
 import { useOfflineQueueStore } from '../../hooks/useOfflineQueue'
 import { useAppTranslation } from '../../i18n'
-import api from '../../services/apiService'
+import api, { ApiError } from '../../services/apiService'
 import { snapshotOwner } from '../../offline/snapshots'
 import { useAuthStore } from '../../store/auth.store'
 
 // Only drafts with an account, organisation and profile can survive a screen pop.
-// Never write failed online changes to storage or replay them on a different profile.
-type Draft = { value: string; online: boolean }
+// A refused or interrupted write stays in memory. Only a confirmed conflict
+// belongs in the paused queue, where it can survive closing the app.
+type Draft = { value: string; online: boolean; baseNotes?: string }
 const drafts = new Map<string, Draft>()
 useAuthStore.subscribe?.((state, previous) => {
   if (!state.isAuthenticated || state.tradieId !== previous.tradieId) drafts.clear()
@@ -37,13 +38,24 @@ export function hasUnsavedNotes(jobId: string) {
 
 type Editor = {
   key: string
+  baseNotes?: string
   draft?: Draft
   timer?: ReturnType<typeof setTimeout>
   saving?: Promise<boolean>
   mounted: boolean
 }
 
-export function useJobNotes(jobId: string, online: boolean, enqueue: (notes: string) => boolean) {
+export async function patchJobNotes(jobId: string, profileId: string, notes: string, baseNotes?: string) {
+  const response = await api.patch('/jobs/' + jobId + '/notes', { notes, baseNotes }, {
+    headers: { 'X-Expected-Profile-Id': profileId },
+  })
+  const saved = response.data
+  return saved?.id === jobId && (saved.notes === null ? '' : saved.notes) === notes
+}
+
+type Enqueue = (notes: string, baseNotes?: string, conflict?: boolean) => boolean
+
+export function useJobNotes(jobId: string, online: boolean, enqueue: Enqueue, onSaved?: (notes: string) => void) {
   const profileId = useAuthStore(state => state.profileContext?.activeProfile?.id)
   const owner = snapshotOwner()
   const editor = useMemo<Editor>(() => {
@@ -55,8 +67,8 @@ export function useJobNotes(jobId: string, online: boolean, enqueue: (notes: str
   const [notesSaving, setSaving] = useState(false)
   const [saveFailed, setFailed] = useState(!!editor.draft)
   const [dirty, setDirty] = useState(!!editor.draft)
-  const connection = useRef({ online, enqueue })
-  connection.current = { online, enqueue }
+  const connection = useRef({ online, enqueue, onSaved })
+  connection.current = { online, enqueue, onSaved }
   useEffect(() => {
     editor.mounted = true
     setNotes(editor.draft?.value ?? '')
@@ -69,8 +81,11 @@ export function useJobNotes(jobId: string, online: boolean, enqueue: (notes: str
     }
   }, [editor])
 
-  const loadNotes = useCallback((text: string) => {
-    if (editor.mounted && !editor.draft) setNotes(text)
+  const loadNotes = useCallback((text?: string | null) => {
+    if (!editor.mounted || editor.draft) return
+    // null is a known empty note. Older list snapshots can omit notes entirely.
+    editor.baseNotes = text === null ? '' : text
+    setNotes(text ?? '')
   }, [editor])
 
   const clearDraft = useCallback(() => {
@@ -87,12 +102,15 @@ export function useJobNotes(jobId: string, online: boolean, enqueue: (notes: str
     clearTimeout(editor.timer)
     if (editor.saving) return editor.saving
     if (!editor.draft) return Promise.resolve(true)
-    if (!editor.mounted || owner !== snapshotOwner()) return Promise.resolve(false)
+    if (!owner || !editor.mounted || owner !== snapshotOwner()) return Promise.resolve(false)
     // Offline edits must be durable before returning. Never convert a failed online
     // request (including permission errors) into an automatic offline replay.
     if (!connection.current.online) {
       try {
-        if (!editor.draft.online && connection.current.enqueue(editor.draft.value)) {
+        if (!editor.draft.online && connection.current.enqueue(editor.draft.value, editor.draft.baseNotes)) {
+          // While an item is queued the store preserves its first base. After
+          // acknowledgement the displayed text is the base for the next edit.
+          editor.baseNotes = editor.draft.value
           clearDraft()
           return Promise.resolve(true)
         }
@@ -106,13 +124,23 @@ export function useJobNotes(jobId: string, online: boolean, enqueue: (notes: str
     const flush = async () => {
       while (editor.draft) {
         const draft = editor.draft
-        if (owner !== snapshotOwner() || !editor.mounted || !connection.current.online) return false
-        const response = await api.patch('/jobs/' + jobId + '/notes', { notes: draft.value }, {
-          headers: profileId ? { 'X-Expected-Profile-Id': profileId } : undefined,
-        })
-        if (owner !== snapshotOwner() || response.data?.notes !== draft.value) return false
+        if (!profileId || owner !== snapshotOwner() || !editor.mounted || !connection.current.online) return false
+        try {
+          if (!await patchJobNotes(jobId, profileId, draft.value, draft.baseNotes)) return false
+        } catch (error) {
+          if (!(error instanceof ApiError && error.status === 409 && error.code === 'NOTES_CONFLICT') ||
+              owner !== snapshotOwner() || !editor.mounted) return false
+          const latest = editor.draft
+          if (!connection.current.enqueue(latest.value, latest.baseNotes, true)) return false
+          clearDraft()
+          return true
+        }
+        if (owner !== snapshotOwner() || !editor.mounted) return false
+        editor.baseNotes = draft.value
+        connection.current.onSaved?.(draft.value)
         // Even an empty note is a new revision. An older response must not clear it.
         if (editor.draft === draft) clearDraft()
+        else editor.draft.baseNotes = draft.value
       }
       return true
     }
@@ -131,7 +159,7 @@ export function useJobNotes(jobId: string, online: boolean, enqueue: (notes: str
     setNotes(text)
     setFailed(false)
     clearTimeout(editor.timer)
-    editor.draft = { value: text, online }
+    editor.draft = { value: text, online, baseNotes: editor.draft ? editor.draft.baseNotes : editor.baseNotes }
     if (owner) drafts.set(key, editor.draft)
     setDirty(true)
     if (online) editor.timer = setTimeout(saveNotes, 1500)

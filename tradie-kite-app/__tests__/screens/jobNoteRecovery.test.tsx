@@ -2,7 +2,7 @@ import React from 'react'
 import { Alert } from 'react-native'
 import { usePreventRemove } from '@react-navigation/native'
 import Renderer, { act } from 'react-test-renderer'
-import api from '../../src/services/apiService'
+import api, { ApiError } from '../../src/services/apiService'
 import { hasUnsavedNotes, useJobNotes, useJobNotesExit } from '../../src/screens/jobs/useJobNotes'
 
 let mockOwner = 'org-one'
@@ -17,7 +17,9 @@ jest.mock('../../src/store/auth.store', () => ({
   }),
 }))
 jest.mock('../../src/offline/snapshots', () => ({ snapshotOwner: () => mockOwner }))
-jest.mock('../../src/services/apiService', () => ({ __esModule: true, default: { patch: jest.fn() } }))
+jest.mock('../../src/services/apiService', () => ({
+  __esModule: true, default: { patch: jest.fn() }, ApiError: class extends Error {},
+}))
 
 const navigation = { dispatch: jest.fn() }
 const enqueue = jest.fn()
@@ -76,8 +78,10 @@ it('flushes an outstanding edit on Back, keeping the latest revision if the save
   mockOwner = 'org-one'
   await open()
   expect(notes.notes).toBe('Latest note')
-  patch.mockResolvedValueOnce({ data: { notes: 'Latest note' } })
+  act(() => { notes.loadNotes('Changed on another device') })
+  patch.mockResolvedValueOnce({ data: { id: 'job', notes: 'Latest note' } })
   await act(async () => { expect(await notes.saveNotes()).toBe(true) })
+  expect(patch.mock.calls.at(-1)[1]).toEqual({ notes: 'Latest note', baseNotes: 'Older' })
   await leave()
   expect(navigation.dispatch).toHaveBeenCalledTimes(2)
   expect(hasUnsavedNotes('job')).toBe(false)
@@ -126,11 +130,56 @@ it('restores a failed local draft under the resolved job ID in that profile only
   await act(async () => { view.update(<Form online jobId="server-job" />) })
   act(() => { notes.loadNotes('Older') })
   expect(notes.notes).toBe('Unqueued material')
-  patch.mockResolvedValueOnce({ data: { notes: 'Unqueued material' } })
+  patch.mockResolvedValueOnce({ data: { id: 'server-job', notes: 'Unqueued material' } })
   await act(async () => { await notes.saveNotes() })
   expect(patch.mock.calls[0][0]).toBe('/jobs/server-job/notes')
+  expect(patch.mock.calls[0][1].baseNotes).toBeUndefined()
   expect(hasUnsavedNotes('local-job-1')).toBe(false)
   expect(hasUnsavedNotes('server-job')).toBe(false)
+})
+
+it.each([[null, ''], ['', ''], [undefined, undefined], ['Original', 'Original']])(
+  'queues the known base for an offline edit of %p', async (original, base) => {
+    await open(false)
+    enqueue.mockReturnValue(true)
+    act(() => { notes.loadNotes(original); notes.handleNotesChange('Local') })
+    expect(enqueue).toHaveBeenCalledWith('Local', base)
+    expect(notes.dirty).toBe(false)
+  },
+)
+
+it('pauses the latest revision if a conflict arrives while typing, even when cleared', async () => {
+  await open()
+  enqueue.mockReturnValue(true)
+  patch.mockRejectedValueOnce(Object.assign(new ApiError('Conflict'), { status: 409, code: 'NOTES_CONFLICT' }))
+  await act(async () => {
+    notes.handleNotesChange('First')
+    const pending = notes.saveNotes()
+    notes.handleNotesChange('')
+    expect(await pending).toBe(true)
+  })
+  expect(patch).toHaveBeenCalledTimes(1)
+  expect(enqueue).toHaveBeenCalledWith('', 'Older', true)
+  expect(hasUnsavedNotes('job')).toBe(false)
+})
+
+it('keeps the draft if the conflict cannot be stored, without replaying it under another profile', async () => {
+  await open()
+  enqueue.mockReturnValue(false)
+  const error = Object.assign(new ApiError('Conflict'), { status: 409, code: 'NOTES_CONFLICT' })
+  patch.mockRejectedValue(error)
+  await act(async () => {
+    notes.handleNotesChange('Mine')
+    expect(await notes.saveNotes()).toBe(false)
+  })
+  expect(hasUnsavedNotes('job')).toBe(true)
+  await act(async () => {
+    const pending = notes.saveNotes()
+    mockOwner = 'org-two'
+    expect(await pending).toBe(false)
+  })
+  expect(enqueue).toHaveBeenCalledTimes(1)
+  expect(hasUnsavedNotes('job')).toBe(false)
 })
 
 it('does not turn a refused online write into an offline replay', async () => {

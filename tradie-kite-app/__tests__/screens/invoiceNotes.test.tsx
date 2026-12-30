@@ -112,7 +112,7 @@ it('serialises saves, flushes the latest edit, and blocks a stale note while sav
   let finish!: (value: unknown) => void
   const patch = api.patch as jest.Mock
   patch.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
-    .mockResolvedValueOnce({ data: { notes: '3 hours' } })
+    .mockResolvedValueOnce({ data: { id: 'job', notes: '3 hours' } })
   await act(async () => { r = TestRenderer.create(<Form />) })
   let saved!: Promise<boolean>
   act(() => {
@@ -122,7 +122,7 @@ it('serialises saves, flushes the latest edit, and blocks a stale note while sav
     expect(editor.saveNotes()).toBe(saved)
   })
   expect(hasUnsavedNotes('job')).toBe(true)
-  await act(async () => { finish({ data: { notes: '2 hours' } }); expect(await saved).toBe(true) })
-  expect(patch.mock.calls[1][1]).toEqual({ notes: '3 hours' })
+  await act(async () => { finish({ data: { id: 'job', notes: '2 hours' } }); expect(await saved).toBe(true) })
+  expect(patch.mock.calls[1][1]).toEqual({ notes: '3 hours', baseNotes: '2 hours' })
   expect(hasUnsavedNotes('job')).toBe(false)
 })
