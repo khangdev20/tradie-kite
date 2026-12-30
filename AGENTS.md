@@ -9,6 +9,14 @@
 - Use a descriptive commit message, verify the commit and report its short hash. If a commit fails, resolve the issue or report the blocker.
 - Committing a pending ADR leaves the Stage 2 approval gate in force. Push only when the user explicitly requests it.
 
+## HTML screenshot report for every completed task
+
+- Before handing off a completed task, create or update an HTML report at `docs/qa/YYYY-MM-DD-<task>/index.html`. For a multi-step task, cover every completed step in one report. Include the task or ticket, changes, verified commit hashes, checks and results, and anything still unverified.
+- Show actual screenshots of the verified result in the HTML. Caption each image with the action, expected outcome and observed result. Include meaningful alt text. For UI changes, capture the affected states and relevant screen sizes. For API, CLI, documentation or agent-rule changes, capture the relevant test result, response or rendered document.
+- Use safe test data. Exclude secrets, personal data, private links and QR codes. Label simulated data and mocked services. If a safe screenshot cannot be captured, explain why in the report and include the available verification evidence. Never fabricate screenshots.
+- Embed images or use relative paths beside the report. Open the saved HTML locally and check readability, links and image loading before handoff. Commit the report and its reviewed assets with the task or in a follow-up documentation commit. The report itself does not require a second report.
+- Link the HTML report directly in the final reply alongside the short commit hashes. Attach the report with its images to the Coship ticket as internal proof. A chat summary or Markdown file alone does not satisfy this requirement.
+
 ---
 
 ## 1. Workspace & Tech Stack Overview
