@@ -103,10 +103,10 @@ function InlineAction({
 
 type DayHeading = { id: string; day: number; unread: number }
 type InboxRow = DayHeading | Notification
+const PAGE_SIZE = 30
 
 function groupByDay(notifications: Notification[]) {
   const days = new Map<number, { heading: DayHeading; items: Notification[] }>()
-  let unreadCount = 0
   for (const item of notifications) {
     const date = new Date(item.createdAt)
     // Keep missing timestamps together after all dated groups.
@@ -117,16 +117,12 @@ function groupByDay(notifications: Notification[]) {
       days.set(day, group)
     }
     group.items.push(item)
-    if (!item.isRead) {
-      group.heading.unread++
-      unreadCount++
-    }
+    if (!item.isRead) group.heading.unread++
   }
   // A busy day can span many screens. Virtualize individual messages, not whole days.
-  const rows = [...days.values()]
+  return [...days.values()]
     .sort((a, b) => b.heading.day - a.heading.day)
     .flatMap<InboxRow>(({ heading, items }) => [heading, ...items])
-  return { rows, unreadCount }
 }
 
 function dayLabel(day: number, now: Date) {
@@ -233,27 +229,19 @@ export function NotificationsScreen({ navigation }: any) {
 function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
   const { width, fontScale } = useWindowDimensions()
   const narrow = width < 360 || fontScale > 1.15
-  const request = useRef(0)
+  const request = useRef<{ readChanged: boolean } | null>(null)
+  const page = useRef({ offset: 0, more: false })
   const { t } = useAppTranslation()
   const { isConnected } = useNetworkState()
   const opening = useRef<symbol | null>(null)
   const [openingId, setOpeningId] = useState<string | null>(null)
-  useEffect(() => {
-    const unsubscribe = navigation.addListener?.('blur', () => {
-      opening.current = null
-      setOpeningId(null)
-    })
-    return () => {
-      opening.current = null
-      unsubscribe?.()
-    }
-  }, [navigation])
   const acceptingRef = useRef(false)
   const patching = useRef(new Set<string>())
   const [readError, setReadError] = useState(false)
   const styles = useStyles()
   const { colors, type } = useTheme()
-  const [notifications, setNotifications] = useState<Notification[]>([])
+  const [{ notifications, unreadCount }, setInbox] = useState({ notifications: [] as Notification[], unreadCount: 0 })
+  const [pageError, setPageError] = useState(false)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -262,28 +250,48 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
   const [markingAll, setMarkingAll] = useState(false)
   const scrollHeader = useScrollHeader()
 
-  const fetchNotifications = useCallback(async () => {
-    const current = ++request.current
+  const fetchNotifications = useCallback(async (append = false) => {
+    if (append && (request.current || !page.current.more)) return
+    // A return from an older message should keep that message in the list.
+    const offset = append ? page.current.offset : 0
+    const limit = append ? PAGE_SIZE : Math.max(PAGE_SIZE, page.current.offset)
+    const current = { readChanged: false }
+    request.current = current
     try {
-      const res = await api.get('/notifications')
-      if (current !== request.current) return
-      if (!Array.isArray(res.data?.notifications)) throw new Error('Could not load notifications.')
+      // A read acknowledgement during this GET can make both the rows and the total stale.
+      let data: { notifications: Notification[]; unreadCount?: number }
+      do {
+        current.readChanged = false
+        const res = await api.get('/notifications', { params: { limit, offset } })
+        if (current !== request.current) return
+        data = res.data
+      } while (current.readChanged)
+      if (!Array.isArray(data?.notifications)) throw new Error('Could not load notifications.')
+      const incoming = data.notifications.map(item => {
+        const payload = item.data
+        if (item.type === 'PAYMENT_RECEIVED' && payload?.orgId && payload.orgId !== orgId) {
+          return { ...item, title: t('fieldDay.unavailable'), body: t('fieldDay.denied'), data: { orgId: payload.orgId } }
+        }
+        if (payload?.kind !== 'PUBLIC_REQUEST' || (orgId && orgId === payload.orgId)) return item
+        return { ...item, body: 'Switch to your personal profile to review this request.', data: null }
+      })
+      page.current = { offset: offset + incoming.length, more: incoming.length === limit }
       setError(null)
-      setNotifications(
-        res.data.notifications.map((item: Notification) => {
-          const data = item.data
-          if (item.type === 'PAYMENT_RECEIVED' && data?.orgId && data.orgId !== orgId) {
-            return { ...item, title: t('fieldDay.unavailable'), body: t('fieldDay.denied'), data: { orgId: data.orgId } }
-          }
-          if (data?.kind !== 'PUBLIC_REQUEST' || (orgId && orgId === data.orgId)) return item
-          return { ...item, body: 'Switch to your personal profile to review this request.', data: null }
-        }),
-      )
+      setPageError(false)
+      setInbox(prev => {
+        // A new alert arriving between offsets can repeat the last row of the previous page.
+        const items = new Map((append ? prev.notifications : []).map(item => [item.id, item]))
+        for (const item of incoming) items.set(item.id, item)
+        const merged = Array.from(items.values())
+        return { notifications: merged, unreadCount: data.unreadCount ?? merged.filter(item => !item.isRead).length }
+      })
     } catch (err: any) {
       if (current !== request.current) return
-      setError(err?.message || err?.response?.data?.error?.message || 'Failed to load notifications.')
+      if (append) setPageError(true)
+      else setError(err?.message || err?.response?.data?.error?.message || 'Failed to load notifications.')
     } finally {
       if (current === request.current) {
+        request.current = null
         setLoading(false)
         setRefreshing(false)
       }
@@ -291,8 +299,25 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
   }, [orgId, t])
 
   useEffect(() => {
-    fetchNotifications()
-    return navigation.addListener?.('focus', fetchNotifications)
+    // iOS can emit focus immediately after the already focused screen mounts.
+    let focused = navigation.isFocused?.() ?? false
+    if (focused || !navigation.isFocused) fetchNotifications()
+    const onFocus = navigation.addListener?.('focus', () => {
+      if (focused) return
+      focused = true
+      return fetchNotifications()
+    })
+    const onBlur = navigation.addListener?.('blur', () => {
+      focused = false
+      opening.current = null
+      setOpeningId(null)
+    })
+    return () => {
+      request.current = null
+      opening.current = null
+      onFocus?.()
+      onBlur?.()
+    }
   }, [fetchNotifications, navigation])
 
   const markRead = useCallback(async (id: string) => {
@@ -301,7 +326,14 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
     setReadError(false)
     try {
       await api.patch(`/notifications/${id}/read`)
-      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)))
+      if (request.current) request.current.readChanged = true
+      setInbox(prev => {
+        if (!prev.notifications.some(n => n.id === id && !n.isRead)) return prev
+        return {
+          notifications: prev.notifications.map(n => n.id === id ? { ...n, isRead: true } : n),
+          unreadCount: Math.max(0, prev.unreadCount - 1),
+        }
+      })
     } catch {
       setReadError(true)
     } finally {
@@ -316,7 +348,11 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
     setMarkingAll(true)
     try {
       await api.patch('/notifications/read-all')
-      setNotifications((prev) => prev.map((n) => n.isRead ? n : { ...n, isRead: true }))
+      if (request.current) request.current.readChanged = true
+      setInbox(prev => ({
+        notifications: prev.notifications.map(n => n.isRead ? n : { ...n, isRead: true }),
+        unreadCount: 0,
+      }))
     } catch {
       setReadError(true)
     } finally {
@@ -492,7 +528,7 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
     fetchNotifications()
   }, [fetchNotifications])
 
-  const { rows, unreadCount } = useMemo(() => groupByDay(notifications), [notifications])
+  const rows = useMemo(() => groupByDay(notifications), [notifications])
   const lineHeight = type.body.lineHeight * fontScale
   const renderRow = useCallback(({ item, index }: { item: InboxRow; index: number }) => {
     if ('day' in item) {
@@ -585,6 +621,16 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
         showsVerticalScrollIndicator={false}
         onScroll={scrollHeader.onScroll}
         scrollEventThrottle={scrollHeader.scrollEventThrottle}
+        onEndReached={pageError || error ? undefined : () => fetchNotifications(true)}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={pageError ? (
+          <Banner
+            tone="danger"
+            title="Couldn’t load older notifications."
+            message="Tap to retry"
+            onPress={() => fetchNotifications(true)}
+          />
+        ) : null}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
         }

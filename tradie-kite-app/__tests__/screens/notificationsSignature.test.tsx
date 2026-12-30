@@ -256,6 +256,82 @@ describe('NotificationsScreen (ADR-0051 Slice 3)', () => {
   const viewInvoice = (r: Renderer) => r.root.findAll(n =>
     n.props.onPress && n.props.accessibilityLabel?.startsWith('View invoice, Payment received'),
   )[0].props.onPress()
+
+  const recent = Array.from({ length: 60 }, (_, i) => ({
+    ...payment, id: 'seen-' + i, title: 'Payment ' + i, isRead: true,
+  }))
+
+  it('F11 opens an unread invoice beyond 60 read messages and keeps its row on return', async () => {
+    let focus!: () => Promise<void>
+    let blur!: () => void
+    const nav = { ...navigation, isFocused: () => true, addListener: (event: string, callback: typeof focus) => {
+      if (event === 'focus') focus = callback
+      if (event === 'blur') blur = callback
+    } }
+    mockApi.get
+      .mockResolvedValueOnce({ data: { notifications: recent.slice(0, 30), unreadCount: 1 } })
+      .mockResolvedValueOnce({ data: { notifications: recent.slice(30), unreadCount: 1 } })
+      .mockResolvedValueOnce({ data: { notifications: [{ ...payment, isRead: false }], unreadCount: 1 } })
+      .mockResolvedValueOnce({ success: true, data: receipt })
+      .mockResolvedValueOnce({ data: { notifications: [...recent, { ...payment, isRead: true }], unreadCount: 0 } })
+    mockApi.patch.mockResolvedValueOnce({ success: true })
+    const r = await render(<NotificationsScreen navigation={nav} />)
+    const list = () => r.root.findByType(FlatList).props
+    await act(async () => { await focus() })
+    expect(mockApi.get).toHaveBeenCalledTimes(1)
+    expect(pressable(r, 'Mark all read')).toBeDefined()
+    await act(async () => { await Promise.all([list().onEndReached(), list().onEndReached()]) })
+    expect(mockApi.get).toHaveBeenCalledTimes(2)
+    await act(async () => { await list().onEndReached() })
+    expect(mockApi.get).toHaveBeenLastCalledWith('/notifications', { params: { limit: 30, offset: 60 } })
+    expect(list().data[0].unread).toBe(1)
+    const row = await render(list().renderItem({ item: list().data[61], index: 61 }))
+    await act(async () => { await viewInvoice(row) })
+    expect(mockApi.patch).toHaveBeenCalledWith('/notifications/pay/read')
+    expect(navigation.navigate).toHaveBeenCalledWith('InvoiceDetail', { invoice: receipt })
+    expect(pressable(r, 'Mark all read')).toBeUndefined()
+    await act(async () => { blur(); await focus() })
+    expect(mockApi.get).toHaveBeenLastCalledWith('/notifications', { params: { limit: 61, offset: 0 } })
+    expect(list().data[61]).toMatchObject({ id: payment.id, isRead: true })
+  })
+
+  it('F11 retries the same offset, removes overlaps and hides other profiles on later pages', async () => {
+    const page = recent.slice(0, 30)
+    mockApi.get.mockResolvedValueOnce({ data: { notifications: page, unreadCount: 1 } })
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({ data: { notifications: [
+        page[29], { ...payment, isRead: false, data: { invoiceId: 'private', orgId: 'other' } },
+      ], unreadCount: 1 } })
+    const r = await render(<NotificationsScreen navigation={navigation} />)
+    const list = () => r.root.findByType(FlatList).props
+    await act(async () => { await list().onEndReached() })
+    expect(list().data).toHaveLength(31)
+    await act(async () => { await list().ListFooterComponent.props.onPress() })
+    expect(mockApi.get).toHaveBeenLastCalledWith('/notifications', { params: { limit: 30, offset: 30 } })
+    expect(list().data).toHaveLength(32)
+    expect(list().data[31].data).toEqual({ orgId: 'other' })
+    await act(async () => { await list().onEndReached() })
+    expect(mockApi.get).toHaveBeenCalledTimes(3)
+  })
+
+  it('F11 keeps Mark all read effective when an older page was already in flight', async () => {
+    let resolvePage!: (value: unknown) => void
+    mockApi.get.mockResolvedValueOnce({ data: { notifications: recent.slice(0, 30), unreadCount: 1 } })
+      .mockImplementationOnce(() => new Promise(resolve => { resolvePage = resolve }))
+      .mockResolvedValueOnce({ data: { notifications: [{ ...payment, isRead: true }], unreadCount: 0 } })
+    mockApi.patch.mockResolvedValueOnce({ success: true })
+    const r = await render(<NotificationsScreen navigation={navigation} />)
+    const list = () => r.root.findByType(FlatList).props
+    await act(async () => {
+      const pending = list().onEndReached()
+      await pressable(r, 'Mark all read').props.onPress()
+      resolvePage({ data: { notifications: [{ ...payment, isRead: false }], unreadCount: 1 } })
+      await pending
+    })
+    expect(list().data[31].isRead).toBe(true)
+    expect(pressable(r, 'Mark all read')).toBeUndefined()
+  })
+
   it.each([true, false])('opens the invoice in the inbox stack independently of read status %s', async isRead => {
     mockApi.get.mockResolvedValueOnce({ success: true, data: { notifications: [{ ...payment, isRead }] } })
       .mockResolvedValueOnce({ success: true, data: receipt })
