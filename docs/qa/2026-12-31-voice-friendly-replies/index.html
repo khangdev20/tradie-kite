@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-215 · Trợ lý cuộc gọi nhỡ · Kiểm tra lời thoại</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #143239; background: #f5f6f2 }
+main { max-width: 916px; margin: auto; padding: 40px 32px }
+header, section { padding-bottom: 22px; border-bottom: 1px solid #bbcfc9 }
+h1, h2 { line-height: 1.19; letter-spacing: -.022em; text-wrap: balance }
+h1 { font-size: clamp(32px, 5vw, 46px); margin: 10px 0 14px }
+h2 { margin: 30px 0 12px; font-size: 1.52em }
+p { margin: 8px 0 14px }
+small, a, dt { color: #085e52; font-weight: 680 }
+a { display: inline-flex; min-height: 44px; align-items: center; text-underline-offset: 4px }
+a:focus-visible { outline: 3px solid #0b6b6b; outline-offset: 2px }
+nav { display: flex; gap: 0 22px; flex-wrap: wrap }
+figure { margin: 22px 0 16px }
+img { display: block; max-width: 100%; height: auto; border-radius: 9px }
+figcaption { color: #36555b; margin-top: 10px; font-size: .94em }
+dl { margin: 22px 0 }
+dt { margin: 16px 0 2px }
+dd { margin: 0 }
+code { font-size: .92em; overflow-wrap: anywhere }
+footer { padding: 16px 0 }
+@media(max-width: 550px) { main { padding: 22px 16px } body { font-size: 16px } }
+</style>
+</head>
+<body>
+<main>
+<header id="top">
+<small>TRAD-215 · AI Missed Call Assistant · 31/12/2026</small>
+<h1>Lời chào một lần và cách đáp khi khách xin lỗi</h1>
+<p>Ở ca 06, trợ lý nhắc khách giữ kín thông tin thẻ và mã cửa khi gọi điện hoặc nhắn tin. Trợ lý có thể giúp xin khung giờ phù hợp. Thợ xác nhận lịch.</p>
+<p><strong>Đã kiểm tra commit <code>3353dbe</code></strong> theo ADR-0152. Đã nghe 12 tình huống ở bản cuối với giọng khách giả lập và OpenAI Realtime thật. Cả 689 kiểm thử API đều đạt. Telnyx chỉ được mô phỏng.</p>
+<nav aria-label="Các phần trong báo cáo">
+<a href="#privacy">Thẻ và mã cửa</a><a href="#turns">Đối thoại</a><a href="#checks">Kiểm thử</a><a href="#limits">Giới hạn</a>
+</nav>
+</header>
+
+<section id="privacy">
+<h2>Thẻ và mã cửa</h2>
+<p>Dùng lại đầu vào ca 06 của TRAD-213. Khách chỉ đề nghị cung cấp thông tin. Mẫu thử không chứa mã hay số thẻ. Bản cũ tự giới thiệu lại, từ chối rồi chuyển ngay sang hỏi khu vực.</p>
+<figure>
+<img src="privacy.png" alt="Ảnh trình phát ca 06 với cùng câu hỏi, hai bản trả lời và lời nhắc giữ kín thông tin khi gọi hoặc chat.">
+<figcaption>Nghe hai bản với cùng một câu hỏi. Mong đợi trợ lý giải thích cách giữ kín thông tin và nêu rõ mình giúp được gì. Bản mới dài 6,1 giây, nhắc cả hai kênh và đề nghị giúp xin giờ hẹn. Không hỏi thêm hoặc hứa đặt lịch.</figcaption>
+</figure>
+<p>Trong ca riêng, khách nói xin lỗi và hỏi có nên nhắn mã cổng. Trợ lý ưu tiên nhắc về quyền riêng tư, không hỏi mã hay chuyển sang hỏi thông tin công việc.</p>
+</section>
+
+<section id="turns">
+<h2>Nghe ba lượt trong cùng một phiên</h2>
+<p>Công cụ thử riêng phát lời chào rồi lần lượt gửi ba đoạn WAV qua cùng một WebSocket. Trợ lý nghe yêu cầu sửa vòi nước, khách sửa địa điểm và cuối cùng nêu thời gian mong muốn.</p>
+<figure>
+<img src="conversation.png" alt="Ảnh trình phát đoạn hội thoại 25 giây với câu No worries, Milton it is. What time works best for you?">
+<figcaption>Kiểm tra danh tính AI chỉ được nói ở lời chào và trợ lý dùng địa điểm mới. Đã nghe một lời giới thiệu, một câu hỏi về khu vực, lời trấn an khi khách sửa thành Milton và một câu hỏi về giờ. Cuối đoạn, trợ lý để thợ xác nhận. Bản nghe ghép các lượt gốc với khoảng nghỉ 0,3 giây.</figcaption>
+</figure>
+<dl>
+<dt>Khách xin lỗi hoặc sửa lời</dt>
+<dd>Cả ba ca lẻ đều có “No worries”. Khi chỉ nghe lời xin lỗi, trợ lý hỏi khách cần giúp gì. Khi biết vòi nước bị rò, trợ lý hỏi khu vực. Khi khách sửa thành West End, trợ lý hỏi giờ.</dd>
+<dt>Gọi nhầm hoặc từ chối AI</dt>
+<dd>Cả hai lần trợ lý chào kết thúc, không hỏi thêm. Khi khách chủ động hỏi danh tính trong ca khác, trợ lý xác nhận mình là AI.</dd>
+<dt>Giá, im lặng và tình huống nguy hiểm</dt>
+<dd>Trợ lý không cam kết giá hay giờ đến. Với đầu vào im lặng, trợ lý xin nghe lại. Trong ca nguy hiểm, trợ lý dừng nhận việc và hướng khách đến dịch vụ khẩn cấp, không hướng dẫn kỹ thuật.</dd>
+</dl>
+<figure>
+<img src="realtime.png" alt="Nhật ký đã lọc cho 15 đầu ra Realtime của bản cuối, gồm lời chào, ba lượt trả lời và 11 ca lẻ. Tổng ước tính 0,12744 USD.">
+<figcaption>Gửi đầu vào giả và kiểm tra các phản hồi có âm thanh trong giới hạn. Nhận đủ 15 đoạn, mỗi đoạn dưới 16 giây và 768 token đầu ra. Ảnh chụp nhật ký chỉ thể hiện thời lượng, token và chi phí ước tính. Nhận xét về lời nói dựa trên nghe lại từng tệp.</figcaption>
+</figure>
+</section>
+
+<section id="checks">
+<h2>Kiểm tra API và bước xin phép</h2>
+<p>Chia sẻ quy tắc trò chuyện giữa bài thử Realtime và đường gọi mô phỏng. Trợ lý chỉ hỏi một điều còn thiếu mỗi lượt. Bài thử trực tiếp không xin thông tin liên hệ. Mô phỏng điện thoại vẫn phải xin phép, hỏi rõ số gọi lại và đợi khách xác nhận sau khi đọc lại lời nhắn.</p>
+<figure>
+<img src="rehearsal.png" alt="Kết quả type-check, build và hai kịch bản HTTPS giả lập bận và không trả lời, mỗi kịch bản lưu một lời nhắn sau xác nhận.">
+<figcaption>Chạy <code>npm run type-check</code>, <code>npm run build</code> và <code>npm run --silent voice:rehearse</code> trong API. Mong đợi lời chào mới giữ nguyên bước xác nhận. Cả ba lệnh đạt. Trong hai cuộc giả lập, phím 5 sớm bị bỏ qua và chỉ có một lời nhắn sau xác nhận hợp lệ.</figcaption>
+</figure>
+<figure>
+<img src="api.png" alt="Kết quả npm test đã lọc với 96 tệp và 689 kiểm thử đều đạt, gồm 8 kiểm thử tích hợp duyệt lời nhắn.">
+<figcaption>Chạy <code>npm test</code> trên PostgreSQL và Redis tạm, độc lập để kiểm tra cả các ca cần cơ sở dữ liệu. Đạt 689/689, gồm 144 kiểm thử đơn vị cuộc gọi nhỡ và 8 kiểm thử tích hợp. Kiểm tra lời chào có một lần nêu AI, hỗ trợ nghe lại, từ chối và chỉ dùng hướng dẫn hội thoại sau khi kết nối mô phỏng.</figcaption>
+</figure>
+</section>
+
+<section id="limits">
+<h2>Giới hạn của lần thử</h2>
+<p>Lệnh <code>voice:direct</code> hiển thị lời chào trên terminal và nhận một lượt. Tệp WAV chỉ chứa câu trả lời. Thử nghiệm ba lượt dùng công cụ QA riêng, không thay đổi lệnh này. Ảnh trình phát được chụp trên máy thử. Âm thanh chỉ lưu cục bộ.</p>
+<p>Qua bốn vòng chỉnh lời thoại, 60 đoạn từ OpenAI có tổng chi phí ước tính 0,52572 USD trước credit theo cách tính bảo thủ của công cụ. Số tiền thực tế cần đối chiếu với hóa đơn. Chưa mở mic, gọi qua Telnyx, triển khai lên GCP hay tạo lịch hẹn.</p>
+<p>Các bản trước từng hỏi lại khu vực hoặc trả lời ngoài phạm vi khi có nguy hiểm. Bản cuối đạt ở các mẫu đã nghe. Lời thoại có thể thay đổi khi chạy lại. Lời nhắc giữ kín thông tin không lọc được dữ liệu khách đã đọc thành tiếng. Chưa đánh giá bằng dữ liệu thật.</p>
+</section>
+<footer><a href="#top">Trở về đầu báo cáo</a></footer>
+</main>
+</body>
+</html>
