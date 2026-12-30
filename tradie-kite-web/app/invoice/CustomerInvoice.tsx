@@ -8,6 +8,7 @@ type Invoice = {
   abn: string | null;
   number: string;
   status: "SENT" | "PAID" | "OVERDUE";
+  timeZone?: string;
   issuedAt: string;
   paidAt: string | null;
   dueAt: string | null;
@@ -21,9 +22,6 @@ type Invoice = {
 
 const dollars = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" });
 const money = (cents: number) => dollars.format(cents / 100);
-const date = (value: string) => new Date(value).toLocaleDateString("en-AU", {
-  day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Brisbane",
-});
 const primary = "flex min-h-12 w-full items-center justify-center rounded-xl bg-tm-cta px-5 py-3 font-semibold text-white hover:bg-tm-cta-hover disabled:opacity-60";
 const secondary = "min-h-12 px-4 py-2 font-medium underline underline-offset-4";
 
@@ -122,6 +120,9 @@ function InvoiceView({ token }: { token: string }) {
   if (!invoice) return error ? <section className="text-center"><h1 className="font-bold">Couldn’t load invoice</h1>{retry}</section>
     : <p role="status" className="text-center">Loading invoice…</p>;
   const amount = paid ? invoice.paidCents : invoice.totalCents - invoice.paidCents;
+  const date = (value: string) => new Date(value).toLocaleDateString("en-AU", {
+    day: "numeric", month: "short", year: "numeric", timeZone: invoice.timeZone ?? "Australia/Brisbane",
+  });
   return (
     <article className="overflow-hidden rounded-2xl border border-tm-hairline bg-white tabular-nums shadow-sm print:border-none print:shadow-none">
       <header className="bg-tm-cta p-6 text-white print:bg-white print:text-black">
@@ -132,6 +133,7 @@ function InvoiceView({ token }: { token: string }) {
         <p className="mt-6 text-sm">{paid ? "Paid in full" : "Amount due"} · AUD</p>
         <p className="mt-1 break-words font-headline text-4xl font-bold tracking-tight">{money(amount)}</p>
         <p aria-live="polite" className="mt-2 text-sm">
+          {invoice.status === "OVERDUE" && "Overdue · "}
           {paid && invoice.paidAt ? "Paid on " + date(invoice.paidAt) : invoice.dueAt ? "Due " + date(invoice.dueAt) : "Issued " + date(invoice.issuedAt)}
         </p>
       </header>

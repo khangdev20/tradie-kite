@@ -1,4 +1,4 @@
-// ADR-0132, ADR-0133, ADR-0135–0139, ADR-0158 and ADR-0161. Run against local next start with external Playwright.
+// ADR-0132, ADR-0133, ADR-0135–0139, ADR-0158, ADR-0161 and ADR-0162. Run against local next start with external Playwright.
 // WEB_TEST_ORIGIN=http://127.0.0.1:3000 BROWSER=chromium node --test scripts/check-web-ux.mjs
 import { strict as assert } from "node:assert";
 import { createRequire } from "node:module";
@@ -49,7 +49,7 @@ async function session(t, width = 390, height = 844) {
   const headers = {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": "content-type,idempotency-key",
+    "access-control-allow-headers": "content-type,idempotency-key,x-customer-link",
   };
   // Only local page reads may reach a server. No account, map or request writes.
   await page.route("**/*", async (route) => {
@@ -57,6 +57,7 @@ async function session(t, width = 390, height = 844) {
     const url = new URL(req.url());
     const respond = (data, status = 200) => route.fulfill({ status, headers, json: { data } });
     if (req.method() === "OPTIONS") return route.fulfill({ headers, status: 204 });
+    if (url.pathname.endsWith("/public/invoice") && state.invoice) return respond(state.invoice);
     if (url.pathname === "/public/tradies") {
       state.searches.push(url.searchParams);
       const offset = Number(url.searchParams.get("offset"));
@@ -95,6 +96,22 @@ async function session(t, width = 390, height = 844) {
     link: (name) => page.getByRole("link", { name, exact: true }),
   };
 }
+
+test("customer invoice dates follow the issuer through daylight saving and payment", async (t) => {
+  const { page, state, button } = await session(t);
+  state.invoice = {
+    number: "INV-7", issuer: "Sample Plumbing", currency: "AUD", timeZone: "Australia/Sydney",
+    issuedAt: "2026-01-01T13:30:00Z", dueAt: "2026-01-08T13:30:00Z", status: "OVERDUE",
+    totalCents: 11000, subtotalCents: 10000, gstCents: 1000, paidCents: 1000, canPay: false, items: [],
+  };
+  await page.goto(origin + "/invoice#" + "a".repeat(43));
+  await page.getByText("Overdue · Due 9 Jan 2026", { exact: true }).waitFor();
+  assert.match(await page.locator("article").innerText(), /Issued 2 Jan 2026/);
+  Object.assign(state.invoice, { status: "PAID", paidAt: "2026-01-09T13:30:00Z", paidCents: 11000 });
+  await button("Check payment status").click();
+  await page.getByText("Paid on 10 Jan 2026", { exact: true }).waitFor();
+  assert.doesNotMatch(await page.locator("article").innerText(), /Overdue/);
+});
 
 async function match({ page, button }) {
   await page.goto(origin + "/match");
