@@ -44,7 +44,8 @@ const goBack = jest.fn()
 
 async function open(cached: unknown, status = 'IN_PROGRESS', invoice?: object, notes?: string | null) {
   mockRead.mockImplementation(key => key === 'invoice-quotes:owner:j1' ? cached : undefined)
-  const job = { id: 'j1', status, title: 'Tap replacement', customerName: 'Sarah', address: 'Bardon', invoice, notes }
+  const job = { id: 'j1', status, title: 'Tap replacement', customerName: 'Sarah', address: 'Bardon', invoice, notes,
+    ...(status === 'UPCOMING' && { scheduledAt: '2030-01-10T09:00:00Z', version: 1 }) }
   ;(api.get as jest.Mock).mockResolvedValue({ success: true, data: job })
   await act(async () => {
     view = Renderer.create(
@@ -74,6 +75,14 @@ function choose(label: string) {
   view.root.findAllByType(Button).find(node => node.props.label === label)!.props.onPress()
   return prompt.mock.calls.at(-1)![2]![1].onPress!
 }
+
+it('keeps a scheduled job movable while its notes need review', async () => {
+  mockQueue.push(paused)
+  const labels = await open(undefined, 'UPCOMING', undefined, 'Saved')
+  expect(labels).toContain('Choose which notes to keep')
+  expect(labels).not.toContain('Waiting to sync')
+  expect(view.root.findAllByType(Button).some(button => button.props.label === 'Reschedule')).toBe(true)
+})
 
 it('reopens a paused note, shows both copies and confirms even an empty saved copy before discarding', async () => {
   mockQueue.push(paused)

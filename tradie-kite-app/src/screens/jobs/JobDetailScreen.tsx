@@ -496,8 +496,9 @@ export function JobDetailScreen({ route, navigation }: any) {
     )
   }
 
-  const hasUnsyncedStatus = local || queue.some(item =>
-    (item.action === 'UPDATE_STATUS' || item.action === 'UPDATE_NOTES') && item.payload.jobId === jobId)
+  // A note waiting for review cannot change the appointment or its version.
+  const hasUnsyncedStatus = local || queue.some(item => item.payload.jobId === jobId &&
+    (item.action === 'UPDATE_STATUS' || (item.action === 'UPDATE_NOTES' && !item.noteConflict)))
   const photos: string[] = job.photos ?? []
   const isClosed = ['COMPLETED', 'INVOICED', 'CANCELLED'].includes(job.status)
   const status = jobStatusDisplay(awaitingSchedule ? 'UNSCHEDULED' : job.status)
