@@ -130,7 +130,9 @@ function ErrorSummary({ message, fields, summaryRef }: { message: string; fields
   );
 }
 
-export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthUrl: string; coreApiUrl: string; panelOrigin: string }) {
+export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin, solo }: {
+  coreAuthUrl: string; coreApiUrl: string; panelOrigin: string; solo: boolean;
+}) {
   const [phase, setPhase] = useState<"checking" | "wizard" | "done">("checking");
   const [alreadySetUp, setAlreadySetUp] = useState(false);
   const [step, setStep] = useState<Step>(0);
@@ -600,11 +602,12 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
           {alreadySetUp
             ? "Your account is ready to use."
             : "Before you can start work, we need to verify your ABN, trade licence and public liability insurance. Check your status to see which documents still need attention."}
+          {solo && !alreadySetUp && " You can review Solo once your account is ready."}
         </p>
         <div className="mt-8 w-full">
           {alreadySetUp ? (
-            <ButtonLink href={panelOrigin} size="lg" fullWidth>
-              Open your dashboard
+            <ButtonLink href={solo ? "/billing" : panelOrigin} size="lg" fullWidth>
+              {solo ? "Review Solo" : "Open your dashboard"}
             </ButtonLink>
           ) : (
             <>
@@ -831,7 +834,8 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          if (!uploading) goTo(3);
+          // Stripe Connect is optional payout setup, separate from a Solo subscription.
+          if (!uploading) goTo(solo ? "done" : 3);
         }}
         aria-busy={uploading}
         className="mt-5"
@@ -910,7 +914,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
 
   return (
     <div>
-      <ProgressSteps steps={STEP_LABELS} current={step} />
+      <ProgressSteps steps={solo ? STEP_LABELS.slice(0, 3) : STEP_LABELS} current={step} />
       <div className="mt-7">
         {heading}
         {body}
@@ -918,7 +922,7 @@ export function JoinWizard({ coreAuthUrl, coreApiUrl, panelOrigin }: { coreAuthU
       {statusRegion}
       <p className="mt-6 text-center text-[13px] text-tm-muted">
         Already set up?{" "}
-        <ButtonLink href="/sign-in" variant="text" className="min-h-11 min-w-11 text-[13px]">
+        <ButtonLink href={solo ? "/sign-in?intent=solo" : "/sign-in"} variant="text" className="min-h-11 min-w-11 text-[13px]">
           Sign in
         </ButtonLink>
       </p>

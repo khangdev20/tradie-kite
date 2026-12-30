@@ -38,16 +38,22 @@ function InvoiceSlip() {
 }
 
 export default async function SignInPage({ searchParams }: {
-  searchParams: Promise<{ return_to?: string | string[]; error?: string | string[] }>;
+  searchParams: Promise<{ return_to?: string | string[]; error?: string | string[]; intent?: string | string[] }>;
 }) {
   const params = await searchParams
+  const solo = params.intent === 'solo'
   const config = signInConfig()
-  const afterSignIn = config ? new URL('/sign-in/complete', config.webOrigin) : null
+  // Solo has one fixed destination, separate from the panel return_to allowlist.
+  const afterSignIn = config ? new URL(solo ? '/billing' : '/sign-in/complete', config.webOrigin) : null
   const errorReturn = config ? new URL('/sign-in', config.webOrigin) : null
   if (config && afterSignIn && errorReturn) {
-    const destination = panelDestination(params.return_to, config.panelOrigin)
-    afterSignIn.searchParams.set('return_to', destination)
-    errorReturn.searchParams.set('return_to', destination)
+    if (solo) {
+      errorReturn.searchParams.set('intent', 'solo')
+    } else {
+      const destination = panelDestination(params.return_to, config.panelOrigin)
+      afterSignIn.searchParams.set('return_to', destination)
+      errorReturn.searchParams.set('return_to', destination)
+    }
     errorReturn.searchParams.set('error', 'provider')
   }
 
@@ -60,7 +66,9 @@ export default async function SignInPage({ searchParams }: {
       <main id="main" className="account-form flex min-w-0 flex-col items-center justify-center px-4 py-6 sm:px-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:py-12" aria-labelledby="sign-in-title">
         <div className="w-full max-w-[420px] rounded-[24px] border border-border bg-surface-elevated p-5 shadow-elevated sm:p-8">
           <h1 id="sign-in-title" className="font-headline text-[32px] font-extrabold leading-[38px] tracking-[-0.02em] text-forest-green">Sign in</h1>
-          <p className="mt-2 text-base leading-[24px] text-muted-green">Use the same account as the TradieKite app.</p>
+          <p className="mt-2 text-base leading-[24px] text-muted-green">
+            {solo ? 'Use your TradieKite account to review Solo before subscribing.' : 'Use the same account as the TradieKite app.'}
+          </p>
           {config && afterSignIn && errorReturn ? (
             <SignInForm
               coreAuthUrl={config.coreAuthUrl}
@@ -75,7 +83,7 @@ export default async function SignInPage({ searchParams }: {
           )}
           <p className="mt-8 border-t border-border pt-5 text-sm leading-5 text-muted-green">
             New to TradieKite?{' '}
-            <Link href="/join" className="inline-flex min-h-11 items-center font-semibold text-forest-green hover:underline">
+            <Link href={solo ? '/join?intent=solo' : '/join'} className="inline-flex min-h-11 items-center font-semibold text-forest-green hover:underline">
               Start free here
             </Link>
             .

@@ -685,7 +685,7 @@ test("the mobile home page shows the free limit, example and both available plan
   assert.match(free, /A\$0.*Up to 30 jobs a month.*No credit card required/);
   assert.match(solo, /A\$29.*A\$19.*first 3 months after launch.*stay subscribed/);
   assert.equal(await link("Check offer terms").getAttribute("href"), "/offer#fine");
-  assert.equal(await link("Start free, then upgrade").getAttribute("href"), "/join");
+  assert.equal(await link("Review Solo").getAttribute("href"), "/billing");
   assert(await pricing.getByText(/Team is in development/).isVisible());
   await pricing.locator("summary").press("Space");
   const comparison = pricing.getByRole("table", { name: "Monthly plan features" });
@@ -693,6 +693,61 @@ test("the mobile home page shows the free limit, example and both available plan
   assert.equal(await comparison.getByRole("rowheader").count(), 8);
   await page.goBack();
   await page.locator('a[href="#pricing"]:focus').waitFor();
+});
+
+// ADR-0155. Run with the server's WEB_APP_URL set to WEB_TEST_ORIGIN and sign-in configured.
+test("Solo has a fixed sign-in destination and survives provider failure and account setup", async (t) => {
+  const { page, button, link } = await session(t);
+  const headers = {
+    "access-control-allow-origin": origin,
+    "access-control-allow-credentials": "true",
+    "access-control-allow-headers": "content-type",
+    "access-control-allow-methods": "GET,POST,OPTIONS",
+  };
+  let ready = false;
+  await page.route("**/api/v1/onboarding/status", (route) => route.fulfill({
+    headers,
+    json: { data: { can_access_app: ready, onboarding_status: "MANUAL_REVIEW", documents: [] } },
+  }));
+  await page.route("**/api/auth/sign-in/social", (route) => route.fulfill({
+    headers, status: route.request().method() === "OPTIONS" ? 204 : 400,
+  }));
+
+  async function providerRequest(query) {
+    await page.goto(origin + "/sign-in?" + query + "&return_to=https://outside.invalid/sites");
+    const request = page.waitForRequest((req) =>
+      req.method() === "POST" && req.url().endsWith("/api/auth/sign-in/social"));
+    await button("Google").click();
+    return (await request).postDataJSON();
+  }
+  const solo = await providerRequest("intent=solo");
+  assert.equal(solo.callbackURL, origin + "/billing");
+  assert.equal(solo.errorCallbackURL, origin + "/sign-in?intent=solo&error=provider");
+  await page.goto(solo.errorCallbackURL);
+  await link("Start free here").press("Enter");
+  await page.waitForURL(origin + "/join?intent=solo");
+  await page.getByRole("heading", { name: "Licences and insurance" }).waitFor();
+  const signInLinks = await page.getByRole("link", { name: "Sign in" }).all();
+  assert(signInLinks.length);
+  for (const item of signInLinks) assert.equal(await item.getAttribute("href"), "/sign-in?intent=solo");
+  await button("Skip for now").click();
+  await button("Check status and documents").waitFor();
+  assert.equal(await link("Review Solo").count(), 0);
+  ready = true;
+  await button("Check status and documents").click();
+  await page.getByRole("heading", { name: "You’re already set up" }).waitFor();
+  assert.equal(await link("Review Solo").getAttribute("href"), "/billing");
+
+  const fallback = await providerRequest("intent=solo&intent=other");
+  const callback = new URL(fallback.callbackURL);
+  assert.equal(callback.pathname, "/sign-in/complete");
+  assert.equal(new URL(callback.searchParams.get("return_to")).pathname, "/sites");
+  assert(!fallback.callbackURL.includes("outside.invalid"));
+  assert.equal(await link("Start free here").getAttribute("href"), "/join");
+  ready = false;
+  await link("Start free here").press("Enter");
+  await button("Skip for now").click();
+  await button("Connect bank with Stripe").waitFor();
 });
 
 test("the home page shares the same title, description and brand image across previews", async (t) => {

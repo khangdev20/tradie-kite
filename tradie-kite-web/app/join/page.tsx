@@ -1,7 +1,6 @@
 // Tradie sign-up route (ADR-0056 Core wiring preserved + ADR-0076 Stitch Brand Pack 01A visual shell).
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
 import { StitchLogo } from "@/components/stitch/StitchLogo";
 import { StitchIcon } from "@/components/stitch/StitchIcon";
 import { signInConfig } from "../sign-in/config";
@@ -13,9 +12,11 @@ export const metadata: Metadata = {
     "Quotes, GST invoices, and direct customer payments built for Australian tradies. Free to start. No lock-in.",
 };
 
-export default async function JoinPage() {
-  // Read Core URLs at request time so one build works in every environment.
-  await connection();
+export default async function JoinPage({ searchParams }: {
+  searchParams: Promise<{ intent?: string | string[] }>;
+}) {
+  const solo = (await searchParams).intent === "solo";
+  const signIn = solo ? "/sign-in?intent=solo" : "/sign-in";
   const config = signInConfig();
   return (
     <main
@@ -27,7 +28,7 @@ export default async function JoinPage() {
         <div className="flex items-center justify-between">
           <StitchLogo variant="dark" />
           <Link
-            href="/sign-in"
+            href={signIn}
             className="inline-flex min-h-[44px] items-center rounded-xl px-3 text-[14px] font-semibold text-kite-gold hover:bg-deep-forest/60 lg:hidden"
           >
             Sign in
@@ -44,6 +45,7 @@ export default async function JoinPage() {
           <p className="text-[15px] leading-relaxed sm:text-[17px] text-warm-ivory/85">
             Have your mobile, ABN, trade licence and public liability insurance details ready. Your account
             opens for work once the checks are complete.
+            {solo && " You can review Solo before subscribing."}
           </p>
         </div>
       </header>
@@ -54,7 +56,7 @@ export default async function JoinPage() {
           <p className="text-[14px] text-muted-green">
             Already have an account?{" "}
             <Link
-              href="/sign-in"
+              href={signIn}
               className="inline-flex min-h-11 min-w-11 items-center font-semibold text-forest-green hover:underline"
             >
               Sign in
@@ -68,6 +70,7 @@ export default async function JoinPage() {
               coreAuthUrl={config.coreAuthUrl}
               coreApiUrl={config.coreApiUrl}
               panelOrigin={config.panelOrigin}
+              solo={solo}
             />
           ) : (
             <p

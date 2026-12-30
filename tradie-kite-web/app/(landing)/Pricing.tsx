@@ -108,8 +108,8 @@ export function Pricing() {
                 {free ? (
                   <StartFreeLink placement="pricing" />
                 ) : (
-                  <Link href="/join" className="text-link" data-home-action="upgrade">
-                    Start free, then upgrade
+                  <Link href="/billing" className="text-link" data-home-action="upgrade">
+                    Review Solo
                     <StitchIcon name="arrow-right" />
                   </Link>
                 )}
