@@ -59,10 +59,10 @@ describe('Domain setup (real flow)', () => {
     expect(screen.getByRole('alert').textContent).toContain('Only the owner can manage domains.')
   })
 
-  it('plan-missing upsell', async () => {
+  it('returns to overview when a website plan is missing', async () => {
     mockFetch(null, { status: 402, code: 'PLAN_MISSING' })
     renderPage()
-    await waitFor(() => expect(screen.getByRole('link', { name: 'View plans' })).toBeTruthy())
+    expect((await screen.findByRole('link', { name: 'Back to overview' })).getAttribute('href')).toBe('/dashboard')
   })
 
   it('empty shows the enter-domain form', async () => {

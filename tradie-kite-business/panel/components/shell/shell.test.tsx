@@ -3,17 +3,18 @@ import { describe, expect, it, vi } from 'vitest'
 import { DashboardShell } from '../../app/dashboard/DashboardShell'
 import { AccountMenu } from './AccountMenu'
 
-const state = vi.hoisted(() => ({ pathname: '/dashboard', signOut: vi.fn() }))
+const state = vi.hoisted(() => ({ pathname: '/dashboard', role: 'manager', signOut: vi.fn() }))
 
 vi.mock('next/navigation', () => ({ usePathname: () => state.pathname }))
 vi.mock('../../app/panel-session', () => ({
-  usePanelSession: () => ({ orgName: 'Panel Demo', role: 'manager' }),
+  usePanelSession: () => ({ orgName: 'Panel Demo', role: state.role }),
   usePanelSessionActions: () => ({ signOut: state.signOut, signingOut: false, notice: 'Try again.' }),
 }))
 
 describe('Business Panel shell', () => {
   it('opens the compact mobile sheet under the current theme and closes the account menu first', async () => {
     state.pathname = '/dashboard'
+    state.role = 'manager'
     render(<DashboardShell>Jobs</DashboardShell>)
     const trigger = screen.getByRole('button', { name: 'Menu' })
     fireEvent.click(trigger)
@@ -36,12 +37,28 @@ describe('Business Panel shell', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('keeps the account in the comfortable header and the builder link active', () => {
-    state.pathname = '/dashboard/templates/store'
+  it.each([
+    ['/dashboard/templates/store', 'Templates'],
+    ['/sites', 'Sites'],
+    ['/edit-site', 'Edit site'],
+    ['/dashboard/domain', 'Domain'],
+    ['/dashboard/traffic', 'Traffic'],
+  ])('keeps navigation and a single account menu in the sidebar for %s', (path, label) => {
+    state.pathname = path
+    state.role = 'owner'
+    render(<DashboardShell>Content</DashboardShell>)
+    const nav = screen.getByRole('navigation', { name: 'Control panel' })
+    expect(nav.closest('.panel-work .tm-os')).toBeTruthy()
+    expect(within(nav).getByRole('link', { name: label }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('button', { name: /Panel Demo/ }).closest('aside')).toBeTruthy()
+    expect(screen.getByRole('main').textContent).toBe('Content')
+  })
+
+  it('keeps the comfortable header on the standalone template preview', () => {
+    state.pathname = '/dashboard/templates/preview'
     render(<DashboardShell>Templates</DashboardShell>)
     const nav = screen.getByRole('navigation', { name: 'Business' })
     expect(nav.closest('.tm-os')).toBeNull()
-    expect(within(nav).getByRole('link', { name: 'Templates' }).getAttribute('aria-current')).toBe('page')
     const account = screen.getByRole('button', { name: /Panel Demo/ })
     expect(account.closest('header')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toBe('Try again.')

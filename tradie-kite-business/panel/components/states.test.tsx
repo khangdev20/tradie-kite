@@ -37,9 +37,13 @@ describe('shared async states', () => {
     expect(screen.getByRole('alert').textContent).toContain('Only the owner can see this.')
   })
 
-  it('PlanMissingState links to Plan', () => {
-    render(<PlanMissingState plan="website" />)
-    expect(screen.getByRole('link', { name: 'View plans' }).getAttribute('href')).toBe('/dashboard/plan')
+  it('PlanMissingState offers a safe return route for each role', () => {
+    const { rerender } = render(<PlanMissingState plan="website" />)
+    expect(screen.getByText(/current plan doesn’t include a website/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Back to overview' }).getAttribute('href')).toBe('/dashboard')
+    rerender(<PlanMissingState plan="website" role="manager" />)
+    expect(screen.getByText(/Ask the business owner/)).toBeTruthy()
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/dashboard')
   })
 
   it('StaleBanner marks data out of date with Retry', () => {

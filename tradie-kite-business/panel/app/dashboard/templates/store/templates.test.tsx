@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expectRetryRecovery } from '../../retry-test-helper'
 import { TemplateCatalog } from './TemplateCatalog'
 
@@ -51,7 +51,20 @@ describe('Templates store', () => {
   it('empty catalogue', async () => {
     mockFetch(() => ok({ templates: [] }))
     renderPage()
-    await waitFor(() => expect(screen.getByText('No templates for this trade yet')).toBeTruthy())
+    expect(await screen.findByText('No templates available')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Show all templates' })).toBeNull()
+  })
+
+  it('distinguishes no matches from an empty catalogue and clears both filters', async () => {
+    const fetch = mockFetch(() => ok(templates))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Carpenter' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Paid' }))
+    expect(screen.getByText('No matching templates')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Show all templates' }))
+    expect(screen.getByText('Harbour')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'All', checked: true })).toBeTruthy()
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('error with retry', async () => {

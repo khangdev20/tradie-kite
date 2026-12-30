@@ -11,7 +11,7 @@ import { EmptyState, ErrorState, LoadingState } from "../../../components/states
 
 const periods = [
   { value: "7d", label: "7 days" },
-  { value: "30d", label: "This month" },
+  { value: "30d", label: "30 days" },
   { value: "12m", label: "12 months" },
 ] as const;
 
@@ -24,6 +24,8 @@ export function TrafficReport() {
   const traffic = useTraffic(range);
   const data = traffic.data;
   const series = trafficSeries(data?.series);
+  // Keep every daily bar and table row, with room between the date labels.
+  const dateInterval = Math.max(1, Math.ceil(series.length / 7));
   const totalVisits = data?.current.visits ?? 0;
   const maxVisits = series.length ? Math.max(...series.map((p) => p.value)) : 0;
   const sources = data ? Object.entries(data.current.bySource).sort((a, b) => b[1] - a[1]) : [];
@@ -45,7 +47,7 @@ export function TrafficReport() {
               </div>
               {series.length ? (
                 <>
-                  <BarChart bars={series.map((p) => ({ value: p.value, label: p.label }))}
+                  <BarChart bars={series.map((p, i) => ({ value: p.value, label: i % dateInterval === 0 ? p.label : "" }))}
                     ariaLabel={`${totalVisits} visits over ${series.length} days. The busiest day had ${maxVisits} visits.`} />
                   {/* Text alternative to the chart (ADR-0042 §3.1). */}
                   <Table className="sr-only">

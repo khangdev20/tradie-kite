@@ -105,7 +105,8 @@ describe('PanelSessionGate', () => {
     expect(client.getQueryData(['probe'])).toBeUndefined()
   })
 
-  it('clears the query cache on sign-out', async () => {
+  it('clears the query cache on sign-out from the standalone preview', async () => {
+    pathname = '/site-preview'
     const client = new QueryClient()
     const clear = vi.spyOn(client, 'clear')
     renderGate(client)

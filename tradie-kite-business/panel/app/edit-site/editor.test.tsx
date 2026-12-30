@@ -116,7 +116,9 @@ describe('Editor MVP (ADR-0043)', () => {
     expect((screen.getByLabelText(/Hero headline/i) as HTMLInputElement).value).toBe('Blocked drains fixed today')
     expect(screen.getByRole('heading', { level: 1, name: 'Edit your site' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2, name: 'Blocked drains fixed today' })).toBeTruthy()
-    expect(screen.getByText(/Same hero component/)).toBeTruthy()
+    const preview = screen.getByRole('region', { name: 'Hero preview' })
+    expect(within(preview).getByText('Draft preview')).toBeTruthy()
+    expect(within(preview).queryByText('Sample data')).toBeNull()
   })
 
   it('shows plan missing without a retry loop', async () => {
@@ -129,6 +131,87 @@ describe('Editor MVP (ADR-0043)', () => {
     renderEditor()
     await waitFor(() => expect(screen.getByText(/website plan/i)).toBeTruthy())
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('explains a missing plan to a manager without offering billing actions', async () => {
+    session = { ...me, role: 'manager', plan: { website: false, flags: { website: false } } }
+    mockApi(url => ({ body: url === '/v1/me' ? session : { sites: [] } }))
+    renderEditor()
+    expect(await screen.findByText(/Ask the business owner/)).toBeTruthy()
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/dashboard')
+    expect(screen.queryByRole('link', { name: 'View plans' })).toBeNull()
+  })
+
+  it.each(['/v1/me', '/v1/sites', `/v1/sites/${SITE_ID}`])('retries only the failed editor request %s', async path => {
+    let failed = false
+    const fn = mockApi(url => {
+      if (!failed && url === path) {
+        failed = true
+        return { status: 503, body: { error: 'Unavailable' } }
+      }
+      if (url === '/v1/me') return { body: me }
+      if (url === '/v1/sites') return { body: { sites: [siteSummary] } }
+      if (url.includes('/versions')) return { body: { items: [], nextCursor: null } }
+      if (url === '/v1/templates') return { body: templates }
+      return { body: siteDetail }
+    })
+    renderEditor()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    await screen.findByLabelText('Hero headline')
+    for (const read of ['/v1/me', '/v1/sites', `/v1/sites/${SITE_ID}`]) {
+      expect(fn.mock.calls.filter(([url]) => url === read)).toHaveLength(read === path ? 2 : 1)
+    }
+  })
+
+  it('retains typed text during history recovery and warns on in-app navigation', async () => {
+    let attempts = 0
+    const fn = mockApi(url => {
+      if (url === '/v1/me') return { body: me }
+      if (url === '/v1/sites') return { body: { sites: [siteSummary] } }
+      if (url === '/v1/templates') return { body: templates }
+      if (url.includes('/versions')) return attempts++ ? { body: { items: [], nextCursor: null } } : { status: 503, body: {} }
+      return { body: siteDetail }
+    })
+    renderEditor()
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.queryByText(/Not published/i)).toBeNull()
+    const input = screen.getByLabelText<HTMLInputElement>('Hero headline')
+    fireEvent.change(input, { target: { value: 'Local unsaved draft' } })
+    fireEvent.click(retry)
+    await screen.findByText('Not published yet')
+    expect(input.value).toBe('Local unsaved draft')
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    fireEvent.click(screen.getByRole('link', { name: 'Back to sites' }))
+    expect(confirm).toHaveBeenCalledTimes(1)
+    confirm.mockRestore()
+    expect(input.value).toBe('Local unsaved draft')
+    expect(fn.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  })
+
+  it('does not silently choose a paid template or write until the address is confirmed', async () => {
+    const fn = mockApi((url, init) => {
+      if (url === '/v1/me') return { body: me }
+      if (url === '/v1/templates') return { body: { templates: [templates.templates[1]] } }
+      if (init?.method === 'POST') return { status: 409, body: { error: 'Address already in use' } }
+      return { body: { sites: [] } }
+    })
+    renderEditor()
+    const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Template' })
+    const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Create website' })
+    expect(select.value).toBe('')
+    expect(submit.disabled).toBe(true)
+    fireEvent.change(select, { target: { value: 'premium' } })
+    fireEvent.click(submit)
+    const slug = screen.getByLabelText<HTMLInputElement>('Website address')
+    expect(document.activeElement).toBe(slug)
+    expect(fn.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+    fireEvent.change(slug, { target: { value: 'chosen-site' } })
+    fireEvent.click(submit)
+    await screen.findByText('Address already in use')
+    expect(slug.value).toBe('chosen-site')
+    const writes = fn.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(writes).toHaveLength(1)
+    expect(JSON.parse(String(writes[0]?.[1]?.body))).toEqual({ slug: 'chosen-site', templateId: 'premium' })
   })
 
   it('shows set-up form when there is no site', async () => {
@@ -173,6 +256,61 @@ describe('Editor MVP (ADR-0043)', () => {
     await screen.findByText('Saved')
     const draftCall = fn.mock.calls.find(([u, init]) => String(u).includes('/draft') && (init as RequestInit)?.method === 'PUT')
     expect(new Headers((draftCall![1] as RequestInit).headers).get('If-Match')).toBe('2')
+  })
+
+  it('cancels the autosave timer after a manual save and never labels later edits as saved', async () => {
+    let finish!: (reply: ApiReply) => void
+    const first = new Promise<ApiReply>(resolve => { finish = resolve })
+    const revisions: string[] = []
+    mockApi((url, init) => {
+      if (url === '/v1/me') return { body: me }
+      if (url === '/v1/sites') return { body: { sites: [siteSummary] } }
+      if (url === '/v1/templates') return { body: templates }
+      if (url.includes('/versions')) return { body: { items: [], nextCursor: null } }
+      if (url.includes('/draft')) {
+        revisions.push(new Headers(init?.headers).get('If-Match')!)
+        return revisions.length === 1 ? first : { body: { ok: true, draftRevision: 4 } }
+      }
+      return { body: siteDetail }
+    })
+    renderEditor()
+    const input = await screen.findByLabelText('Hero headline')
+    fireEvent.change(input, { target: { value: 'First draft' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saving…')
+    fireEvent.change(input, { target: { value: 'Second draft' } })
+    await act(async () => { finish({ body: { ok: true, draftRevision: 3 } }) })
+    expect(screen.getByText('Unsaved changes')).toBeTruthy()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Publish' }).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved')
+    await act(async () => { await vi.advanceTimersByTimeAsync(2100) })
+    expect(revisions).toEqual(['2', '3'])
+  })
+
+  it('uses the layout returned by a template switch without a second write', async () => {
+    let switched = false
+    const fn = mockApi((url, init) => {
+      if (url === '/v1/me') return { body: me }
+      if (url === '/v1/sites') return { body: { sites: [siteSummary] } }
+      if (url === '/v1/templates') return { body: templates }
+      if (url.includes('/versions')) return { body: { items: [], nextCursor: null } }
+      if (init?.method === 'PUT') {
+        switched = true
+        return { body: { ok: true, templateId: 'premium', draftRevision: 3 } }
+      }
+      return { body: switched
+        ? { ...siteDetail, draftRevision: 3, draft: { ...draft, templateId: 'premium', layout: [{ ...draft.layout[0], variant: 'premium' }] } }
+        : siteDetail }
+    })
+    renderEditor()
+    await screen.findByRole('option', { name: /Premium/ })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Template' }), { target: { value: 'premium' } })
+    expect(await screen.findByText(/template needs a purchase/)).toBeTruthy()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Publish' }).disabled).toBe(true)
+    expect(screen.getByRole('region', { name: 'Hero preview' }).querySelector('.tm-hero--premium')).toBeTruthy()
+    await act(async () => { await vi.advanceTimersByTimeAsync(2100) })
+    expect(fn.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([url]) => url)).toEqual([`/v1/sites/${SITE_ID}/template`])
   })
 
   it('keeps typed text on 409 and only offers Load the latest draft', async () => {
@@ -271,6 +409,7 @@ describe('Editor MVP (ADR-0043)', () => {
     renderEditor()
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/could not be built/i))
     expect(screen.queryByText(/stack trace/i)).toBeNull()
+    expect(screen.queryByText(/previous version is still live/i)).toBeNull()
   })
 
   it('allows a manager session to open the editor form', async () => {

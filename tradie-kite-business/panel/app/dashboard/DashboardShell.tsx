@@ -34,7 +34,7 @@ function panelNavigation(owner: boolean): SidebarGroup[] {
     { label: 'Sites', href: '/sites', icon: 'globe' },
     { label: 'Edit site', href: editorHref, icon: 'pen' },
     { label: 'Templates', href: '/dashboard/templates/store', icon: 'window' },
-    { label: 'Domain', href: '/dashboard/domain', icon: 'globe' },
+    ...(owner ? [{ label: 'Domain', href: '/dashboard/domain', icon: 'globe' as const }] : []),
     { label: 'Traffic', href: '/dashboard/traffic', icon: 'chart' },
   ] })
   return groups
@@ -45,9 +45,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const { signOut, signingOut, notice } = usePanelSessionActions()
   const pathname = usePathname()
   const [portalHost, setPortalHost] = useState<HTMLDivElement | null>(null)
-  const density = isOsPanelRoute(pathname) ? 'os' : 'comfortable'
   const groups = panelNavigation(session.role === 'owner')
-  const isWork = groups.some(group => group.label !== 'Website' && group.items.some(item => item.href === pathname))
+  // Every administrative destination in the sidebar shares one shell.
+  // Keep the comfortable density for standalone samples and template previews.
+  const inNavigation = groups.some(group => group.items.some(item => item.href === pathname))
+  const density = inNavigation || isOsPanelRoute(pathname) ? 'os' : 'comfortable'
   const workspace = panelWorkspace(session)
   const accountMenu = (
     <AccountMenu
@@ -60,7 +62,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   return (
     <DashboardLinksProvider editorHref={editorHref} backHref={webHomeHref}>
-      <div className={isWork ? 'panel-work h-full' : 'h-full'}>
+      <div className={inNavigation ? 'panel-work h-full' : 'h-full'} data-editor={pathname === editorHref || undefined}>
         <DashLayout
           density={density}
           header={

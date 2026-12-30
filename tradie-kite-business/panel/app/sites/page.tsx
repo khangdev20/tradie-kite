@@ -1,161 +1,123 @@
 'use client'
 
-import { Badge } from '../../components/ui/badge'
-import { Button } from '../../components/ui/button'
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
-import { useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createSite } from '../../lib/api'
-import type { SiteSummary } from '../../lib/api/sites'
-import { useSites, useSiteVersions, usePublishSite } from '../../lib/queries/sites'
-import { scopedKey } from '../../lib/queries/keys'
-import { usePanelSession } from '../panel-session'
+import { useState } from 'react'
+import { DashboardPage } from '@tradiemate/ui'
 import { ConfirmDialog } from '../../components/confirm'
-import { EmptyState, ErrorState, LoadingState } from '../../components/states'
+import { EmptyState, ErrorState, LoadingState, PlanMissingState } from '../../components/states'
+import { Button, ButtonLink } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
+import { PanelApiError } from '../../lib/api'
+import type { SiteSummary } from '../../lib/api/sites'
 import { formatDateTime } from '../../lib/format'
+import { useSites, usePublishSite } from '../../lib/queries/sites'
+import { editorHref } from '../dashboard/_links'
+import { usePanelSession } from '../panel-session'
+import { BuildStatus, HistoryError, NoHistory, SiteStatus, usePublicationHistory } from './publication'
 
-const STATUS_LABEL: Record<string, { text: string; cls: string }> = {
-  draft: { text: 'Draft', cls: 'panel-badge-draft' },
-  live: { text: 'Live', cls: 'panel-badge-live' },
-  suspended: { text: 'Suspended', cls: 'panel-badge-failed' },
-  archived: { text: 'Archived', cls: 'panel-badge-draft' },
-}
+function SiteDetails({ site, stale }: { site: SiteSummary; stale: boolean }) {
+  const { role, timezone } = usePanelSession()
+  const { history, latest, publishing } = usePublicationHistory(site.id)
+  const publish = usePublishSite()
+  const [intent, setIntent] = useState<{ key: string; revision: number } | null>(null)
+  const changed = intent && intent.revision !== site.draftRevision
+  const planMissing = publish.error instanceof PanelApiError && publish.error.code === 'PLAN_MISSING'
 
-const BUILD_LABEL: Record<string, { text: string; cls: string }> = {
-  queued: { text: 'Queued', cls: 'panel-badge-queued' },
-  building: { text: 'Building', cls: 'panel-badge-building' },
-  succeeded: { text: 'Succeeded', cls: 'panel-badge-live' },
-  failed: { text: 'Failed', cls: 'panel-badge-failed' },
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const s = STATUS_LABEL[status] ?? { text: status, cls: 'panel-badge-draft' }
-  return <Badge className={s.cls}>{s.text}</Badge>
-}
-
-/** Latest build status for one site; polls while a build runs. */
-function SiteBuildCell({ siteId }: { siteId: string }) {
-  const versions = useSiteVersions(siteId)
-  if (versions.isLoading) return <Badge className="panel-badge-queued">Checking…</Badge>
-  const latest = versions.data?.items?.[0]
-  if (!latest) return <span className="text-tm-muted">Not published</span>
-  const b = BUILD_LABEL[latest.status] ?? { text: latest.status, cls: 'panel-badge-draft' }
   return (
-    <Badge className={b.cls} title={latest.buildError ?? undefined}>
-      {b.text}
-    </Badge>
+    <Card as="section" variant="group" aria-labelledby={`site-${site.id}`}>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-tm-os-line p-4 sm:p-5">
+        <div className="min-w-0">
+          <p className="text-[13px] text-tm-muted">Website address</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <h2 id={`site-${site.id}`} className="wrap-anywhere text-lg! leading-6 font-semibold">{site.slug}</h2>
+            <SiteStatus status={site.status} />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <ButtonLink href={editorHref} className="min-h-12!" icon="pen">Edit site</ButtonLink>
+          <Button variant="secondary" aria-label={`Publish site ${site.slug}`}
+            disabled={stale || publishing || publish.isPending || planMissing}
+            onClick={() => {
+              publish.reset()
+              setIntent({ key: crypto.randomUUID(), revision: site.draftRevision })
+            }}>
+            Publish
+          </Button>
+        </div>
+      </div>
+      <dl className="grid gap-4 p-4 text-sm sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
+        <div>
+          <dt className="text-[13px] text-tm-muted">Latest build</dt>
+          <dd className="mt-1" aria-live="polite">
+            {history.isLoading ? 'Checking…'
+              : history.error ? <HistoryError onRetry={() => void history.refetch()} />
+              : latest ? <span className="flex flex-wrap items-center gap-2">
+                <BuildStatus status={latest.status} /> Version {latest.number}
+              </span>
+              : <NoHistory site={site} />}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-[13px] text-tm-muted">Last updated</dt>
+          <dd className="mt-1"><time dateTime={site.updatedAt}>{formatDateTime(site.updatedAt, timezone ?? undefined)}</time></dd>
+        </div>
+        <div>
+          <dt className="text-[13px] text-tm-muted">Draft template</dt>
+          <dd className="mt-1 wrap-anywhere">{site.templateId}</dd>
+        </div>
+      </dl>
+      {!history.error && latest?.status === 'failed' && (
+        <p className="px-4 pb-4 text-sm text-tm-danger-text sm:px-5" role="alert">
+          Version {latest.number} couldn’t be published. Check the draft in the editor before trying again.
+        </p>
+      )}
+      {publish.data && !history.error && (latest?.number ?? 0) < publish.data.number && (
+        <p className="px-4 pb-4 text-sm sm:px-5" role="status">Version {publish.data.number} was queued for publication.</p>
+      )}
+      {planMissing && <PlanMissingState plan="website" role={role} />}
+      <ConfirmDialog
+        open={!!intent}
+        title="Publish this site?"
+        confirmLabel="Publish"
+        pending={publish.isPending}
+        disabled={!!changed || stale || publishing}
+        onCancel={() => setIntent(null)}
+        onConfirm={() => {
+          if (!intent || changed || stale || publishing || publish.isPending) return
+          publish.mutate({
+            id: site.id, idempotencyKey: intent.key, draftRevision: intent.revision,
+          }, {
+            onSuccess: () => setIntent(null),
+            onError: error => {
+              if (error instanceof PanelApiError && error.code === 'PLAN_MISSING') setIntent(null)
+            },
+          })
+        }}
+      >
+        This queues the saved draft for <strong className="wrap-anywhere">{site.slug}</strong>.
+        {site.status === 'live' ? ' It will replace the live version once the build succeeds.' : ' Visitors can see the site once it goes live.'}
+        {changed || stale ? <p role="alert">The site has changed. Close this window and check the draft.</p>
+          : publish.error && <p role="alert" className="mt-2 text-tm-danger-text">{publish.error.message}</p>}
+      </ConfirmDialog>
+    </Card>
   )
 }
 
 export default function SitesPage() {
-  const qc = useQueryClient()
-  const { orgId, profileId } = usePanelSession()
   const sites = useSites()
-  const publish = usePublishSite()
-  const [confirmId, setConfirmId] = useState<string | null>(null)
-  const intentKey = useRef<string>('')
-
-  const create = useMutation({
-    mutationFn: () => createSite({ slug: `site-${Date.now()}`, templateId: 'clean' }, profileId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'sites') }),
-  })
-
-  const confirmSite = sites.data?.sites.find((s: SiteSummary) => s.id === confirmId)
-
-  function openConfirm(id: string) {
-    intentKey.current = crypto.randomUUID()
-    setConfirmId(id)
-  }
 
   return (
-    <main className="panel-main">
-      <h1 className="panel-h1">Your sites</h1>
-      <p className="panel-sub">One site per business. Create it, then publish when it is ready.</p>
-
-      <div className="panel-bar">
-        <div aria-live="polite">
-          {publish.isPending && <span>Publishing…</span>}
-          {publish.isSuccess && <span>Site build queued.</span>}
-          {create.isPending && <span>Creating…</span>}
-        </div>
-        <Button variant="panel"
-          type="button"
-          onClick={() => create.mutate()}
-          disabled={create.isPending || !sites.data || sites.data.sites.length > 0}
-        >
-          {create.isPending ? 'Creating…' : 'Create site'}
-        </Button>
+    <DashboardPage title="Sites">
+      <div className="max-w-5xl space-y-4">
+        {sites.isLoading && <LoadingState label="Loading your sites" rows={3} />}
+        {sites.error && <ErrorState
+          message={sites.data ? 'Site details may be out of date. Refresh them before publishing.' : sites.error.message}
+          onRetry={() => void sites.refetch()} />}
+        {sites.data && !sites.error && !sites.data.sites.length && (
+          <EmptyState title="No sites yet" message="Choose an address and a template. You can edit the draft before publishing."
+            action={<ButtonLink href={editorHref} className="min-h-12!">Create site</ButtonLink>} />
+        )}
+        {sites.data?.sites.map(site => <SiteDetails key={site.id} site={site} stale={sites.isError} />)}
       </div>
-
-      {sites.isLoading && <LoadingState label="Loading your sites" rows={3} />}
-      {(sites.error || create.error) && (
-        <ErrorState message={(sites.error || create.error)?.message ?? 'Couldn’t load sites.'} onRetry={() => sites.refetch()} />
-      )}
-      {publish.error && <ErrorState message={publish.error.message} />}
-
-      {sites.data && sites.data.sites.length === 0 && !sites.isLoading && (
-        <EmptyState title="No sites yet" message="Create one to get started." />
-      )}
-
-      {sites.data && sites.data.sites.length > 0 && (
-        <div className="overflow-x-auto">
-          <Table className="panel-table min-w-[540px]">
-            <TableCaption>Sites for your business and their build status</TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Address</TableHead>
-                <TableHead scope="col">Template</TableHead>
-                <TableHead scope="col">Status</TableHead>
-                <TableHead scope="col">Latest build</TableHead>
-                <TableHead scope="col">Updated</TableHead>
-                <TableHead scope="col">Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sites.data.sites.map((site: SiteSummary) => (
-                <TableRow key={site.id}>
-                  <TableCell>{site.slug}</TableCell>
-                  <TableCell>{site.templateId}</TableCell>
-                  <TableCell><StatusBadge status={site.status} /></TableCell>
-                  <TableCell><SiteBuildCell siteId={site.id} /></TableCell>
-                  <TableCell>{formatDateTime(site.updatedAt)}</TableCell>
-                  <TableCell>
-                    <Button variant="panelSecondary"
-                      type="button"
-                      onClick={() => openConfirm(site.id)}
-                      disabled={publish.isPending}
-                      aria-label={`Publish site ${site.slug}`}
-                    >
-                      Publish
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-
-      <ConfirmDialog
-        open={!!confirmId}
-        title="Publish this site?"
-        confirmLabel="Publish"
-        pending={publish.isPending}
-        onCancel={() => setConfirmId(null)}
-        onConfirm={() => {
-          if (!confirmId) return
-          publish.mutate({
-            id: confirmId,
-            idempotencyKey: intentKey.current,
-            draftRevision: confirmSite?.draftRevision ?? 0,
-          }, {
-            onSuccess: () => setConfirmId(null),
-          })
-        }}
-      >
-        Publishing makes <strong>{confirmSite?.slug}</strong> live at its public address and replaces the
-        current live version. Visitors will see the new draft.
-      </ConfirmDialog>
-    </main>
+    </DashboardPage>
   )
 }

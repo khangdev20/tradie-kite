@@ -62,13 +62,17 @@ export function EmptyState({ title, message, action }: { title: string; message?
   )
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function ErrorState({ message, onRetry, retryLabel = 'Retry' }: {
+  message: string
+  onRetry?: () => void
+  retryLabel?: string
+}) {
   return (
     <Alert variant="destructive" className="rounded-tm-os-card p-4 sm:px-[18px]">
       <p className="m-0 text-[13px] leading-[19px] text-tm-ink">{message}</p>
       {onRetry ? (
         <Button type="button" size="sm" variant="secondary" className="mt-3" onClick={onRetry}>
-          Retry
+          {retryLabel}
         </Button>
       ) : null}
     </Alert>
@@ -83,17 +87,18 @@ export function ForbiddenState({ message = 'Only the owner can see this.' }: { m
   )
 }
 
-export function PlanMissingState({ plan, message }: { plan: 'website' | 'insights'; message?: string }) {
+export function PlanMissingState({ plan, role = 'owner' }: {
+  plan: 'website' | 'insights'
+  role?: 'owner' | 'manager'
+}) {
   return (
-    <StateCard role="status">
-      <p className="text-[15px] font-semibold tracking-[-0.2px] text-tm-ink">This needs the {plan} add-on</p>
-      <p className="mt-1 text-[13px] leading-[19px] text-tm-os-muted">
-        {message ?? `Upgrade to unlock ${plan} for your business.`}
-      </p>
-      <ButtonLink href="/dashboard/plan" size="sm" variant="secondary" className="mt-3">
-        View plans
-      </ButtonLink>
-    </StateCard>
+    <EmptyState
+      title={plan === 'website' ? 'Website plan required' : 'Insights plan required'}
+      message={role === 'manager'
+        ? `Ask the business owner about adding the ${plan} plan.`
+        : `Your current plan doesn’t include ${plan === 'website' ? 'a website' : 'insights'}. Plan changes are unavailable here.`}
+      action={<ButtonLink href="/dashboard" size="sm" variant="secondary">Back to overview</ButtonLink>}
+    />
   )
 }
 

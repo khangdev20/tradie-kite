@@ -8,7 +8,7 @@ import { useMemo, useRef, useState } from "react";
 import { StatusText, cn, focusRing } from "@tradiemate/ui";
 import { useTemplates } from "../../../../lib/queries/website";
 import { toTemplateCard, type TemplateCard } from "../../../../lib/adapters/website";
-import { ErrorState, LoadingState } from "../../../../components/states";
+import { EmptyState, ErrorState, LoadingState } from "../../../../components/states";
 
 const tiers = ["All", "Free", "Paid", "Yours"] as const;
 type Tier = (typeof tiers)[number];
@@ -36,7 +36,10 @@ export function TemplateCatalog() {
     <div className="mt-5">
       {templates.isLoading && <LoadingState label="Loading templates" rows={3} />}
       {templates.error && <ErrorState message={templates.error.message} onRetry={() => templates.refetch()} />}
-      {templates.data && (
+      {templates.data && !templates.error && !cards.length && (
+        <EmptyState title="No templates available" message="Check back later for templates you can use on your site." />
+      )}
+      {templates.data && cards.length > 0 && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by trade">
@@ -49,7 +52,7 @@ export function TemplateCatalog() {
                   data-on={trade === label}
                   onClick={() => setTrade(label)}
                   className={cn(
-                    "tm-chip inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-[13px] font-medium whitespace-nowrap transition-colors",
+                    "tm-chip inline-flex min-h-11 items-center gap-2 rounded-full px-3 max-w-full text-[13px] font-medium wrap-anywhere motion-safe:transition-colors",
                     trade === label ? "bg-tm-ink text-white" : "bg-tm-fill-button text-tm-ink hover:bg-tm-hairline",
                     focusRing,
                   )}
@@ -60,12 +63,12 @@ export function TemplateCatalog() {
             </div>
             <Segmented label="Template ownership" options={tiers.map((label) => ({ label, value: label }))} value={tier} onChange={setTier} />
           </div>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {!visible.length ? (
               <DashCard className="col-span-full py-12 text-center">
                 <div role="status">
-                  <h2 className="text-tm-body font-semibold">No templates for this trade yet</h2>
-                  <p className="mt-1 text-tm-small text-tm-muted">The free templates work for every trade.</p>
+                  <h2 className="text-tm-body font-semibold">No matching templates</h2>
+                  <p className="mt-1 text-tm-small text-tm-muted">Try another trade or show all templates.</p>
                 </div>
                 <Button size="sm" variant="secondary" className="mt-3.5 motion-reduce:transition-none" onClick={resetFilters}>Show all templates</Button>
               </DashCard>
@@ -80,16 +83,13 @@ export function TemplateCatalog() {
 
 function TemplateCardView({ template }: { template: TemplateCard }) {
   return (
-    <DashCard as="article" tone="outline" className={cn("bg-tm-surface! p-3!", template.current && "border-tm-cta!")}>
+    <DashCard as="article" tone="outline" className={cn("min-w-0 wrap-anywhere p-4!", template.current && "border-tm-cta!")}>
       <div className="flex flex-wrap items-center justify-between gap-1">
         <h2 className="text-tm-body font-semibold">{template.name}</h2>
-        {template.current ? <StatusText>In use</StatusText> : template.owned ? <StatusText>Yours</StatusText> : <Pill tone="outline" className="px-2! py-1!">{template.priceLabel}</Pill>}
+        {template.current ? <StatusText>In use</StatusText> : template.owned ? <StatusText>Yours</StatusText> : <Pill tone="outline" className="px-2! py-1!">{template.priceLabel === "Free" ? "Free" : `${template.priceLabel} one-off`}</Pill>}
       </div>
       {template.description ? <p className="mt-1 text-[13px] text-tm-muted">{template.description}</p> : null}
-      {/* Paid price shown with no "inc GST" label: GST inclusivity is not confirmed (ADR-0042 decision 7). */}
-      {!template.owned && !template.current && template.priceLabel !== "Free" ? (
-        <p className="mt-2 text-[13px] font-medium">{template.priceLabel} one-off</p>
-      ) : null}
+      {template.trades.length > 0 && <p className="mt-3 text-[13px] text-tm-muted">{template.trades.join(", ")}</p>}
     </DashCard>
   );
 }

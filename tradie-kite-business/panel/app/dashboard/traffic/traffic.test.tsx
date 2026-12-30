@@ -39,6 +39,7 @@ describe('Traffic', () => {
     mockFetch(() => ok(traffic))
     renderPage()
     await waitFor(() => expect(screen.getAllByText('109').length).toBeGreaterThan(0))
+    expect(screen.getByRole('radio', { name: '30 days' }).getAttribute('aria-checked')).toBe('true')
     // Text alternative to the chart (ADR-0042 §3.1).
     const table = screen.getByRole('table')
     expect(table.querySelector('caption')?.textContent).toBe('Visits per day')
@@ -46,6 +47,18 @@ describe('Traffic', () => {
     expect(screen.getByText('Google search')).toBeTruthy()
     // "Paid online" stays removed (ADR-0042 §6).
     expect(screen.queryByText(/Paid online/i)).toBeNull()
+  })
+
+  it('spaces chart dates without dropping daily visits from the chart or accessible table', async () => {
+    const series = Array.from({ length: 30 }, (_, i) => ({
+      date: new Date(Date.UTC(2026, 11, i + 1)).toISOString().slice(0, 10), visits: i,
+    }))
+    mockFetch(() => ok({ ...traffic, series }))
+    renderPage()
+    const chart = await screen.findByRole('img', { name: /visits over 30 days/ })
+    expect(chart.querySelectorAll('rect')).toHaveLength(30)
+    expect(chart.querySelectorAll('text[text-anchor="middle"]').length).toBeLessThanOrEqual(7)
+    expect(screen.getByRole('table').querySelectorAll('tbody tr')).toHaveLength(30)
   })
 
   it('empty period', async () => {

@@ -8,8 +8,8 @@ export const metadata = { title: "Template store" };
 export default function TemplateStorePage() {
   return (
     <DashboardPage currentHref="/dashboard/templates/store" title="Templates"
-      lead="Try any template with your own words, photos and prices. You only pay to publish a paid one, once, and it is yours to keep."
-      actions={<ButtonLink variant="outline" size="sm" href={editorHref}>Back to editor</ButtonLink>}>
+      lead="Browse templates by trade or price. Choose a template in the site editor."
+      actions={<ButtonLink size="sm" className="min-h-12!" href={editorHref}>Open editor</ButtonLink>}>
       <TemplateCatalog />
     </DashboardPage>
   );

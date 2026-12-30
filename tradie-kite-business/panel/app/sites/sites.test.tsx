@@ -45,10 +45,13 @@ describe('Sites page', () => {
     await waitFor(() => expect(screen.getByText('Building')).toBeTruthy())
   })
 
-  it('shows empty state', async () => {
-    mockFetch((url) => (url.endsWith('/v1/sites') ? { sites: [] } : { items: [], nextCursor: null }))
+  it('takes an empty business to the setup form without creating a site', async () => {
+    const fn = mockFetch((url) => (url.endsWith('/v1/sites') ? { sites: [] } : { items: [], nextCursor: null }))
     renderPage()
     await waitFor(() => expect(screen.getByText(/No sites yet/)).toBeTruthy())
+    expect(screen.getByRole('link', { name: 'Create site' }).getAttribute('href')).toBe('/edit-site')
+    expect(screen.queryByRole('button', { name: 'Create site' })).toBeNull()
+    expect(fn.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true)
   })
 
   it('shows error with retry', async () => {
@@ -56,6 +59,46 @@ describe('Sites page', () => {
     renderPage()
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Boom'))
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
+  })
+
+  it('keeps the live status through an unavailable build history and retries only that history', async () => {
+    const live = { ...site, status: 'live', publishedVersionId: '22222222-2222-4222-8222-222222222222' }
+    let attempts = 0
+    const fn = vi.fn(async (url: string) => {
+      if (url.endsWith('/v1/sites')) return Response.json({ sites: [live] })
+      if (!attempts++) return Response.json({ error: 'Unavailable' }, { status: 503 })
+      return Response.json({
+        items: [{ id: live.publishedVersionId, number: 2, status: 'failed', createdAt: site.updatedAt, buildError: 'raw error to hide' }],
+        nextCursor: null,
+      })
+    })
+    vi.stubGlobal('fetch', fn)
+    renderPage()
+    expect(await screen.findByText('Couldn’t load publication history')).toBeTruthy()
+    expect(screen.getByText('Live')).toBeTruthy()
+    expect(screen.queryByText(/Not published/i)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Edit site' }).getAttribute('href')).toBe('/edit-site')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Failed')).toBeTruthy()
+    expect(screen.getByText('Live')).toBeTruthy()
+    expect(screen.queryByTitle('raw error to hide')).toBeNull()
+    expect(fn.mock.calls.map(([url]) => url)).toEqual(['/v1/sites', `/v1/sites/${site.id}/versions`, `/v1/sites/${site.id}/versions`])
+  })
+
+  it('does not infer publication state from an empty history on a live site', async () => {
+    mockFetch(url => url.endsWith('/v1/sites') ? { sites: [{ ...site, status: 'live' }] } : { items: [], nextCursor: null })
+    renderPage()
+    expect(await screen.findByText('No publication history available')).toBeTruthy()
+    expect(screen.queryByText(/Not published/i)).toBeNull()
+  })
+
+  it('does not publish from a cancelled confirmation', async () => {
+    const fn = mockFetch(url => url.endsWith('/v1/sites') ? { sites: [site] } : { items: [], nextCursor: null })
+    renderPage()
+    await screen.findByText('Not published yet')
+    fireEvent.click(screen.getByRole('button', { name: 'Publish site daves-plumbing' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(fn.mock.calls.some(([url]) => url.includes('/publish'))).toBe(false)
   })
 
   it('publish requires confirm and sends an Idempotency-Key', async () => {

@@ -58,7 +58,7 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
   const requestId = useRef(0)
   const container = useRef<HTMLDivElement>(null)
   const stateHeading = useRef<HTMLHeadingElement>(null)
-  const onDashboard = path === '/dashboard' || path.startsWith('/dashboard/')
+  const standalonePreview = path === '/site-preview'
 
   const refresh = useCallback(async (blocking = false, conflict = false) => {
     const id = ++requestId.current
@@ -195,7 +195,7 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
     <SessionContext.Provider value={session} key={identityKey}>
       <SessionActionsContext.Provider value={actions}>
         <div className="flex h-dvh flex-col overflow-hidden">
-          {!onDashboard && (
+          {standalonePreview && (
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-b border-[var(--border)] bg-[var(--base)] px-4 py-2">
               {notice ? <p role="alert" className="mr-auto text-[13px] text-[var(--warning-text)]">{notice}</p> : null}
               <AccountMenu
