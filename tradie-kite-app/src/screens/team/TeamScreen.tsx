@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Modal, Platform, RefreshControl, View } from 'react-native'
+import { Alert, KeyboardAvoidingView, Modal, Platform, RefreshControl, ScrollView, View } from 'react-native'
 import {
   AppText,
   Avatar,
@@ -8,7 +8,6 @@ import {
   ListGroup,
   NavHeader,
   Screen,
-  SectionLabel,
   SkeletonList,
   TextField,
   makeStyles,
@@ -172,8 +171,8 @@ export function TeamScreen({ navigation }: any) {
         </View>
       ) : (
         <View style={styles.section}>
-          <SectionLabel label={`Team members · ${members.length}`} />
-          <ListGroup topDivider={false}>
+          <AppText variant="headline" weight="600" accessibilityRole="header">{`Team members · ${members.length}`}</AppText>
+          <ListGroup>
             {members.map((item, idx) => {
               const fullName =
                 [item.firstName, item.lastName].filter(Boolean).join(' ') || 'Team Member'
@@ -223,7 +222,13 @@ export function TeamScreen({ navigation }: any) {
           style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.modalSheet} accessibilityViewIsModal>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            accessibilityViewIsModal
+            onAccessibilityEscape={closeInviteModal}
+            style={styles.modalSheet}
+            contentContainerStyle={styles.modalContent}
+          >
             <AppText variant="subtitle" accessibilityRole="header">
               Invite Team Member
             </AppText>
@@ -248,14 +253,14 @@ export function TeamScreen({ navigation }: any) {
               </View>
               <View style={styles.modalBtn}>
                 <Button
-                  label="Send Invite"
+                  label="Send Invite" wrapLabel
                   onPress={sendInvite}
                   disabled={!phone.trim() || inviting}
                   loading={inviting}
                 />
               </View>
             </View>
-          </View>
+          </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
     </Screen>
@@ -276,7 +281,7 @@ const useStyles = makeStyles((t) => ({
   section: {
     gap: t.space.s,
   },
-  member: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.m },
+  member: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.sm, minHeight: 56 },
   details: { flex: 1, gap: t.space.xs },
   nameRow: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline',
@@ -288,14 +293,19 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'center',
-    paddingHorizontal: t.size.screenPadding,
+    paddingHorizontal: t.space.m,
+    paddingVertical: t.space.l,
   },
   modalSheet: {
+    flexGrow: 0,
+    maxHeight: '90%',
     backgroundColor: t.colors.bg,
     borderRadius: t.radius.panel,
     borderWidth: 1,
     borderColor: t.colors.hairline,
-    padding: t.space.l,
+  },
+  modalContent: {
+    padding: t.space.m,
     gap: t.space.m,
   },
   modalSubtitle: {
@@ -303,10 +313,12 @@ const useStyles = makeStyles((t) => ({
   },
   modalActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: t.space.sm,
     marginTop: t.space.xs,
   },
   modalBtn: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 134,
   },
 }))

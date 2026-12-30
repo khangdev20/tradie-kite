@@ -11,7 +11,6 @@ import {
   NavHeader,
   Screen,
   ScreenFooter,
-  SectionLabel,
   SegmentedControl,
   StatusText,
   THEME_PRESETS,
@@ -97,7 +96,7 @@ export function AppearanceScreen({ navigation }: Props) {
       }
     >
       <View style={styles.section}>
-        <SectionLabel label={t('appearance.mode')} />
+        <AppText variant="headline" accessibilityRole="header">{t('appearance.mode')}</AppText>
         <SegmentedControl
           style={narrow ? styles.vertical : undefined}
           accessibilityLabel={t('appearance.colourMode')}
@@ -109,7 +108,7 @@ export function AppearanceScreen({ navigation }: Props) {
 
       <View style={styles.section}>
         <View style={styles.previewHeader}>
-          <SectionLabel label={t('appearance.live')} />
+          <AppText variant="headline" accessibilityRole="header">{t('appearance.live')}</AppText>
           <AppText variant="caption" tone="muted">
             {`${activeSchema.shortName} · ${modeName(resolvedScheme)}`}
           </AppText>
@@ -134,13 +133,12 @@ export function AppearanceScreen({ navigation }: Props) {
       </View>
 
       <View style={styles.section}>
-        <SectionLabel label={t('appearance.theme')} />
+        <AppText variant="headline" accessibilityRole="header">{t('appearance.theme')}</AppText>
         <View
           accessibilityRole="radiogroup"
           accessibilityLabel={t('appearance.theme')}
-          style={styles.themeList}
         >
-          {THEME_PRESETS.map((preset, index) => {
+          {THEME_PRESETS.map((preset) => {
             const selected = preset.id === themeId
             const swatchColors = preset.swatches[resolvedScheme]
             return (
@@ -152,7 +150,6 @@ export function AppearanceScreen({ navigation }: Props) {
                 onPress={() => handleSelectTheme(preset.id)}
                 style={({ pressed }) => [
                   styles.themeRow,
-                  index > 0 && styles.divider,
                   pressed && styles.pressed,
                 ]}
               >
@@ -171,7 +168,9 @@ export function AppearanceScreen({ navigation }: Props) {
                     {preset.name}
                   </AppText>
                 </View>
-                {selected ? <Icon name="check" size={22} color={colors.accentText} /> : null}
+                <View style={[styles.radio, selected && styles.selected]}>
+                  {selected && <Icon name="check" size={14} color={colors.onAccent} />}
+                </View>
               </Pressable>
             )
           })}
@@ -195,17 +194,23 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'space-between', gap: t.space.s,
   },
   invoice: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
-  themeList: { paddingHorizontal: t.space.m, borderRadius: t.radius.card, backgroundColor: t.colors.surface },
-  themeRow: { minHeight: 54, paddingVertical: t.space.sm, flexDirection: 'row', alignItems: 'center', gap: t.space.s },
+  themeRow: {
+    minHeight: 56, paddingVertical: t.space.sm, flexDirection: 'row', alignItems: 'center',
+    gap: t.space.s, borderTopWidth: 1, borderTopColor: t.colors.hairline,
+  },
   option: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
   vertical: { flexDirection: 'column' },
   stacked: { flexDirection: 'column', alignItems: 'flex-start', gap: t.space.xs },
   name: { flexShrink: 1 },
-  divider: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
+  radio: {
+    width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: t.colors.textMuted,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  selected: { backgroundColor: t.colors.accent, borderColor: t.colors.accent },
   pressed: { opacity: 0.7 },
   swatches: { flexDirection: 'row', paddingLeft: 5 },
   swatch: {
-    width: 20, height: 20, borderRadius: 10, borderWidth: 1,
-    marginLeft: -5, borderColor: t.colors.hairlineStrong,
+    width: 24, height: 24, borderRadius: 12, borderWidth: 1,
+    marginLeft: -5, borderColor: t.colors.hairline,
   },
 }))

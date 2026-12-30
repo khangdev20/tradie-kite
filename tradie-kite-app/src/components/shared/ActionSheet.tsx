@@ -1,6 +1,6 @@
 import { useAppTranslation } from '../../i18n'
-import React from 'react'
-import { Animated, Modal, useWindowDimensions, Pressable, ScrollView, View } from 'react-native'
+import React, { useEffect, useRef } from 'react'
+import { Animated, Modal, Platform, useWindowDimensions, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppText, Button, Icon, makeStyles, useTheme, type IconName } from '@tradiemate/ui-native'
 import { useSheetMotion } from './useSheetMotion'
@@ -23,6 +23,8 @@ interface ActionSheetProps {
   subtitle?: string
   options: ActionSheetOption[]
   onClose: () => void
+  /** Open a second native surface only after this sheet has closed. */
+  onDismiss?: () => void
 }
 
 /**
@@ -31,15 +33,28 @@ interface ActionSheetProps {
  * avoiding React Native's sliding-backdrop artefact. Closes on Cancel, backdrop tap,
  * swipe down and Android back.
  */
-export function ActionSheet({ scrollOptions = false, visible, title, subtitle, options, onClose }: ActionSheetProps) {
+export function ActionSheet({ scrollOptions = false, visible, title, subtitle, options, onClose, onDismiss }: ActionSheetProps) {
   const { t } = useAppTranslation()
   const styles = useStyles()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const { translateY, panHandlers, animationType } = useSheetMotion(visible, onClose)
-  const { fontScale, height } = useWindowDimensions()
-  const scrollable = scrollOptions || fontScale > 1.2 || height < 550
+  const { fontScale, height, width } = useWindowDimensions()
+  const compact = fontScale > 1.2 || height < 550
+  const scrollable = scrollOptions || compact
+  // RN fires Modal.onDismiss only on iOS. Android removes the dialog on commit.
+  const wasVisible = useRef(visible)
+  useEffect(() => {
+    const dismissed = wasVisible.current && !visible
+    wasVisible.current = visible
+    if (dismissed && Platform.OS === 'android') onDismiss?.()
+  }, [visible, onDismiss])
 
+  const detail = subtitle ? (
+    <AppText variant="caption" tone="muted" align="center" accessibilityLiveRegion="polite">
+      {subtitle}
+    </AppText>
+  ) : null
   const hasDescriptions = options.some((o) => !!o.description)
 
   const choices = hasDescriptions
@@ -83,13 +98,14 @@ export function ActionSheet({ scrollOptions = false, visible, title, subtitle, o
           label={option.label}
           size="lg"
           wrapLabel
+          style={[styles.choice, compact && styles.compactChoice]}
           variant={i === 0 ? 'primary' : 'secondary'}
           onPress={option.onPress}
         />
       ))
   return (
-    <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType={animationType} onRequestClose={onClose}>
-      <View style={[styles.root, scrollable && { paddingTop: insets.top }]}>
+    <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType={animationType} onRequestClose={onClose} onDismiss={onDismiss}>
+      <View key={fontScale} style={[styles.root, scrollable && { paddingTop: insets.top }]}>
         {/* Cancel is the spoken way out, so the backdrop stays out of the reading order. */}
         <Pressable
           accessible={false}
@@ -104,6 +120,7 @@ export function ActionSheet({ scrollOptions = false, visible, title, subtitle, o
           accessibilityViewIsModal
           style={[
             styles.sheet,
+            width < 360 && styles.narrow,
             scrollable && styles.scrollSheet,
             { paddingBottom: Math.max(insets.bottom, 16) + 8, transform: [{ translateY }] },
           ]}
@@ -113,15 +130,12 @@ export function ActionSheet({ scrollOptions = false, visible, title, subtitle, o
             <AppText variant="navTitle" accessibilityRole="header" align="center">
               {title}
             </AppText>
-            {subtitle ? (
-              <AppText variant="caption" tone="muted" align="center">
-                {subtitle}
-              </AppText>
-            ) : null}
+            {!compact && detail}
           </View>
 
           {scrollable ? (
             <ScrollView style={styles.options} contentContainerStyle={styles.optionList}>
+              {compact && detail}
               {choices}
             </ScrollView>
           ) : (
@@ -152,16 +166,18 @@ const useStyles = makeStyles((t) => ({
   },
   scrollSheet: { flexShrink: 1 },
   options: { flexShrink: 1, flexGrow: 0 },
-  optionList: { gap: t.space.sm },
+  narrow: { paddingHorizontal: t.space.m },
+  optionList: { gap: t.space.xs },
+  choice: { paddingVertical: t.space.s },
+  compactChoice: { paddingHorizontal: t.space.s },
   optionCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.space.sm,
     minHeight: 68,
-    paddingHorizontal: t.space.m,
+    paddingHorizontal: t.space.sm,
     paddingVertical: t.space.sm,
-    borderRadius: t.radius.card,
-    backgroundColor: t.colors.fill,
+    borderRadius: t.radius.control,
   },
   optionCardPrimary: {
     backgroundColor: t.colors.ctaTint,
@@ -170,7 +186,7 @@ const useStyles = makeStyles((t) => ({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: t.colors.bg,
+    backgroundColor: t.colors.fillSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },

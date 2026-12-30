@@ -1,9 +1,11 @@
-// ADR-0049 — the sign-in header from the board, on the same single screen.
+// ADR-0145 keeps the brand and form together, with no decorative invoice.
 import React from 'react'
-import { Keyboard, StatusBar, useWindowDimensions } from 'react-native'
+import { Keyboard, StatusBar, StyleSheet, useWindowDimensions } from 'react-native'
+import { I18nextProvider } from 'react-i18next'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { ThemeProvider } from '@tradiemate/ui-native'
 import { LoginScreen } from '../../../src/screens/auth/LoginScreen'
+import { createI18nInstance } from '../../../src/i18n'
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ default: jest.fn() }))
 jest.mock('../../../src/services/apiService', () => ({ ApiError: class ApiError extends Error {} }))
@@ -14,6 +16,7 @@ jest.mock('../../../src/store/auth.store', () => ({
   useAuthStore: () => ({ clearError: mockClearError, isLoading: false, needsReauth: false, error: null }),
 }))
 const mockClearError = () => {}
+const i18n = createI18nInstance()
 
 const keyboard: Record<string, () => void> = {}
 const listeners: Record<string, () => void> = {}
@@ -29,6 +32,7 @@ let r: ReactTestRenderer.ReactTestRenderer
 let barStyle: jest.SpyInstance
 
 beforeEach(async () => {
+  await i18n.changeLanguage('en-AU')
   jest.mocked(useWindowDimensions).mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 })
   jest.spyOn(Keyboard, 'addListener').mockImplementation((event: any, callback: any) => {
     keyboard[event.replace('Will', 'Did')] = callback
@@ -37,7 +41,9 @@ beforeEach(async () => {
   barStyle = jest.spyOn(StatusBar, 'setBarStyle').mockImplementation(() => {})
   await act(async () => {
     r = ReactTestRenderer.create(
-      <ThemeProvider scheme="light"><LoginScreen navigation={navigation} route={{}} /></ThemeProvider>,
+      <I18nextProvider i18n={i18n}>
+        <ThemeProvider scheme="light"><LoginScreen navigation={navigation} route={{}} /></ThemeProvider>
+      </I18nextProvider>,
     )
   })
 })
@@ -48,15 +54,23 @@ afterEach(async () => {
 })
 
 const headline = () =>
-  r.root.findAll((n) => String(n.type) === 'Text' && n.props.accessibilityRole === 'header' && n.props.children === 'auth.tagline')
+  r.root.findAll((n) => String(n.type) === 'Text' && n.props.accessibilityRole === 'header' && n.props.children === i18n.t('auth.tagline'))
 const receipt = () => r.root.findAll((n) => String(n.type) === 'View' && n.props.testID === 'sign-in-receipt')
 
 describe('sign-in header', () => {
-  it('shows the headline as the screen heading, with the receipt as decoration', () => {
+  it('keeps the heading, brand and mobile action together without sample billing data', () => {
     expect(headline()).toHaveLength(1)
-    expect(receipt()).toHaveLength(1)
-    expect(receipt()[0].props.accessibilityElementsHidden).toBe(true)
-    expect(receipt()[0].props.importantForAccessibility).toBe('no-hide-descendants')
+    expect(receipt()).toHaveLength(0)
+    expect(r.root.findByProps({ accessibilityLabel: 'TradieKite' })).toBeTruthy()
+    expect(r.root.findByProps({ label: 'Text me a code' })).toBeTruthy()
+  })
+
+  it('stacks both sign-in methods on a narrow screen with large text', async () => {
+    jest.mocked(useWindowDimensions).mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 2 })
+    await act(async () => { await i18n.changeLanguage('zh-Hans') })
+    const modes = r.root.findByProps({ accessibilityRole: 'radiogroup', accessibilityLabel: '登录方式' })
+    expect(StyleSheet.flatten(modes.props.style).flexDirection).toBe('column')
+    expect(r.root.findByProps({ label: '发送验证码' })).toBeTruthy()
   })
 
   it('makes room for the headline when text is enlarged', async () => {
@@ -84,7 +98,7 @@ describe('sign-in header', () => {
   })
 
   it('gives the main button the board’s arrow', () => {
-    const [button] = r.root.findAll((n) => n.props.label === 'auth.textMeCode')
+    const [button] = r.root.findAll((n) => n.props.label === 'Text me a code')
     expect(button.props.trailingIcon).toBe('arrowRight')
   })
 })

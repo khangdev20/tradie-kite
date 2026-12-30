@@ -17,7 +17,8 @@ const Stack = createNativeStackNavigator()
 
 export function AuthNavigator() {
   const screenOptions = useStackOptions()
-  const { isAuthenticated, resumeStep } = useAuthStore()
+  const isAuthenticated = useAuthStore(state => state.isAuthenticated)
+  const resumeStep = useAuthStore(state => state.resumeStep)
 
   let initialRoute = 'Login'
   if (isAuthenticated) {
@@ -33,14 +34,14 @@ export function AuthNavigator() {
       initialRouteName={initialRoute}
     >
       <Stack.Screen name="Login" component={LoginScreen} />
-      <Stack.Screen name="OTP" component={OTPScreen} />
-      <Stack.Screen name="TradeType" component={TradeTypeScreen} />
-      <Stack.Screen name="ABN" component={ABNScreen} />
-      <Stack.Screen name="DocumentUpload" component={DocumentUploadScreen} />
-      <Stack.Screen name="Register" component={RegisterScreen} />
-      <Stack.Screen name="VerifyMobile" component={VerifyMobileScreen} />
-      <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-      <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+      <Stack.Screen name="OTP" getComponent={() => OTPScreen} />
+      <Stack.Screen name="TradeType" getComponent={() => TradeTypeScreen} />
+      <Stack.Screen name="ABN" getComponent={() => ABNScreen} />
+      <Stack.Screen name="DocumentUpload" getComponent={() => DocumentUploadScreen} />
+      <Stack.Screen name="Register" getComponent={() => RegisterScreen} />
+      <Stack.Screen name="VerifyMobile" getComponent={() => VerifyMobileScreen} />
+      <Stack.Screen name="ForgotPassword" getComponent={() => ForgotPasswordScreen} />
+      <Stack.Screen name="ResetPassword" getComponent={() => ResetPasswordScreen} />
     </Stack.Navigator>
   )
 }

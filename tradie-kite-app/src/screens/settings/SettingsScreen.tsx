@@ -64,30 +64,6 @@ export function SettingsScreen({ navigation }: Props) {
         />
       }
     >
-      <ProfileGroup title={t('settings.payments')}>
-        <ListRow
-          leading={<Icon name="card" size={20} color={colors.accentText} />}
-          title={t('settings.payout')}
-          chevron
-          accessibilityHint={t('settings.payoutHint')}
-          onPress={() => navigation.navigate('PayoutSetup')}
-        />
-        <ListRow
-          leading={<Icon name="link" size={20} color={colors.accentText} />}
-          title="Xero"
-          subtitle={stacked ? xeroLabel : undefined}
-          trailing={!stacked && xeroConnected ? (
-            <StatusText label={t('settings.connected')} tone="positive" emphasis="quiet" />
-          ) : undefined}
-          value={!stacked && !xeroConnected ? xeroLabel : undefined}
-          valueTone="muted"
-          accessibilityLabel={xeroLabel ? `Xero, ${xeroLabel}` : 'Xero'}
-          chevron
-          divider={false}
-          onPress={() => navigation.navigate('Integrations')}
-        />
-      </ProfileGroup>
-
       <ProfileGroup title={t('settings.app')}>
         <ListRow
           leading={<Icon name="moon" size={20} color={colors.accentText} />}
@@ -116,6 +92,30 @@ export function SettingsScreen({ navigation }: Props) {
           chevron
           divider={false}
           onPress={() => navigation.navigate('SyncHealth')}
+        />
+      </ProfileGroup>
+
+      <ProfileGroup title={t('settings.payments')}>
+        <ListRow
+          leading={<Icon name="card" size={20} color={colors.accentText} />}
+          title={t('settings.payout')}
+          chevron
+          accessibilityHint={t('settings.payoutHint')}
+          onPress={() => navigation.navigate('PayoutSetup')}
+        />
+        <ListRow
+          leading={<Icon name="link" size={20} color={colors.accentText} />}
+          title="Xero"
+          subtitle={stacked ? xeroLabel : undefined}
+          trailing={!stacked && xeroConnected ? (
+            <StatusText label={t('settings.connected')} tone="positive" emphasis="quiet" />
+          ) : undefined}
+          value={!stacked && !xeroConnected ? xeroLabel : undefined}
+          valueTone="muted"
+          accessibilityLabel={xeroLabel ? `Xero, ${xeroLabel}` : 'Xero'}
+          chevron
+          divider={false}
+          onPress={() => navigation.navigate('Integrations')}
         />
       </ProfileGroup>
       <View style={styles.legal}>

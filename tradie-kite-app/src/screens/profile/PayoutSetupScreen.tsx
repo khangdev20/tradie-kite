@@ -586,9 +586,9 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.space.sm,
-    backgroundColor: t.colors.surface,
-    borderRadius: t.radius.card,
-    padding: t.space.m,
+    paddingBottom: t.space.m,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
   },
   badge: {
     width: 44,
@@ -612,8 +612,7 @@ const useStyles = makeStyles((t) => ({
   inline: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   pressed: { opacity: 0.7 },
   note: { marginTop: t.space.m },
-  // Board: section heading 22 px below the list above, 2 px above its own list.
-  sectionLabel: { marginTop: t.space.ml + t.space.xxs, marginBottom: t.space.xxs },
+  sectionLabel: { marginTop: t.space.l, marginBottom: t.space.xs },
   modalWrap: { flex: 1, backgroundColor: t.colors.bg },
   embeddedPayouts: { flex: 1 },
 }))

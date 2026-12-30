@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Text } from 'react-native'
 import { useAuthStore } from '../store/auth.store'
 
-type Navigation = { addListener?: (event: 'focus', callback: () => void) => () => void }
+type Navigation = {
+  isFocused?: () => boolean
+  addListener?: (event: 'focus' | 'blur', callback: () => void) => () => void
+}
 type Trigger = 'auto' | 'retry' | 'pull'
 type Snapshot<T> = { owner: string; data?: T; loading: Trigger | null; failed: boolean }
 
@@ -11,6 +14,7 @@ export function useScreenRead<T>(
   navigation: Navigation,
   read: () => Promise<T>,
   fallback?: () => Promise<T | undefined>,
+  refreshKey?: string,
 ) {
   const { tradieId, profileContext } = useAuthStore()
   const owner = JSON.stringify([tradieId, profileContext?.activeProfile?.orgId, profileContext?.activeProfile?.id])
@@ -29,9 +33,10 @@ export function useScreenRead<T>(
       }
       const request = Symbol()
       generation.current = request
-      setSnapshot((previous) =>
-        previous.owner === owner ? { ...previous, loading: trigger } : { owner, loading: trigger, failed: false },
-      )
+      setSnapshot(previous => {
+        if (previous.owner !== owner) return { owner, loading: trigger, failed: false }
+        return previous.loading === trigger ? previous : { ...previous, loading: trigger }
+      })
       try {
         const data = await read()
         if (request === generation.current) setSnapshot({ owner, data, loading: null, failed: false })
@@ -49,16 +54,26 @@ export function useScreenRead<T>(
   )
 
   useEffect(() => {
-    load('auto')
-    const unsubscribe = navigation.addListener?.('focus', () => load('auto'))
+    // A nested navigator can emit focus as the already focused screen mounts.
+    // A real return after blur must still supersede an unfinished read.
+    let focused = navigation.isFocused?.() ?? false
+    if (focused || !navigation.isFocused) load('auto')
+    const unsubscribe = navigation.addListener?.('focus', () => {
+      if (focused) return
+      focused = true
+      return load('auto')
+    })
+    const unsubscribeBlur = navigation.addListener?.('blur', () => { focused = false })
     return () => {
       generation.current = null
       unsubscribe?.()
+      unsubscribeBlur?.()
     }
-  }, [load, navigation])
+  }, [load, navigation, refreshKey])
 
   const current = snapshot.owner === owner ? snapshot : undefined
   return {
+    owner,
     headingRef,
     data: current?.data,
     pending: current?.loading !== null,

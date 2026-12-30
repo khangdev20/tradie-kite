@@ -11,6 +11,7 @@ import {
   Modal,
   Platform,
   RefreshControl,
+  ScrollView,
   View,
 } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
@@ -240,9 +241,9 @@ export function ReviewsScreen({ navigation }: any) {
             )}
             {!!reviews.length && (
               <>
-                <View style={[styles.summaryCard, compact && styles.stack]}>
+                <View style={[styles.summary, compact && styles.stack]}>
                   <View style={styles.summaryLeft}>
-                    <AppText variant="hero" tabular>
+                    <AppText variant="title" tabular>
                       {avgRating.toFixed(1)}
                     </AppText>
                     <StarRating rating={Math.round(avgRating)} size={18} />
@@ -389,7 +390,13 @@ export function ReviewsScreen({ navigation }: any) {
             style={styles.modalOverlay}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
-            <View style={styles.modalSheet} accessibilityViewIsModal>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              accessibilityViewIsModal
+              onAccessibilityEscape={() => setReplyModal(null)}
+              style={styles.modalSheet}
+              contentContainerStyle={styles.modalContent}
+            >
               <AppText variant="subtitle" accessibilityRole="header">
                 Reply to Review
               </AppText>
@@ -408,14 +415,14 @@ export function ReviewsScreen({ navigation }: any) {
                 </View>
                 <View style={styles.modalBtn}>
                   <Button
-                    label="Send Reply"
+                    label="Send Reply" wrapLabel
                     onPress={submitReply}
                     disabled={!replyText.trim() || replying}
                     loading={replying}
                   />
                 </View>
               </View>
-            </View>
+            </ScrollView>
           </KeyboardAvoidingView>
         </Modal>
       ) : null}
@@ -436,7 +443,7 @@ const useStyles = makeStyles(t => ({
   score: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
   stack: { flexDirection: 'column' },
   full: { flex: 0, width: '100%' },
-  result: { paddingVertical: 10 },
+  result: { paddingVertical: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
   ratingLine: {
     flexShrink: 1,
     flexDirection: 'row',
@@ -444,14 +451,14 @@ const useStyles = makeStyles(t => ({
     gap: 8,
     flexWrap: 'wrap',
   },
-  summaryCard: {
+  summary: {
     flexDirection: 'row',
-    gap: t.space.l,
-    marginTop: t.space.m,
+    gap: t.space.m,
+    marginTop: t.space.s,
     paddingVertical: t.space.s,
   },
   summaryLeft: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'center',
     gap: t.space.xs,
     minWidth: 92,
@@ -521,21 +528,28 @@ const useStyles = makeStyles(t => ({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'center',
-    paddingHorizontal: t.size.screenPadding,
+    paddingHorizontal: t.space.m,
+    paddingVertical: t.space.l,
   },
   modalSheet: {
+    flexGrow: 0,
+    maxHeight: '90%',
     backgroundColor: t.colors.bg,
     borderRadius: t.radius.panel,
     borderWidth: 1,
     borderColor: t.colors.hairline,
-    padding: t.space.l,
+  },
+  modalContent: {
+    padding: t.space.m,
     gap: t.space.m,
   },
   modalActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: t.space.sm,
   },
   modalBtn: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 134,
   },
 }))

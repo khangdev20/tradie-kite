@@ -1,5 +1,5 @@
 import React from 'react'
-import { useWindowDimensions, View } from 'react-native'
+import { View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import type { ProfileStackParamList } from '../../app/navigation/types'
 import {
@@ -7,13 +7,11 @@ import {
   Icon,
   NavHeader,
   Screen,
-  SectionLabel,
   StatusText,
   makeStyles,
   useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
-import { RoofFrame } from '../../components/shared/RoofFrame'
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'Website'>
 
@@ -27,7 +25,6 @@ const BENEFITS = [
 export function WebsiteScreen({ navigation }: Props) {
   const styles = useStyles()
   const { colors } = useTheme()
-  const { width, fontScale } = useWindowDimensions()
   const scrollHeader = useScrollHeader()
 
   return (
@@ -48,14 +45,14 @@ export function WebsiteScreen({ navigation }: Props) {
     >
       <View style={styles.intro}>
         <StatusText label="Coming soon" tone="warning" />
-        <AppText variant="title" accessibilityRole="header">Website add-on</AppText>
+        <AppText variant="heading" accessibilityRole="header">Website add-on</AppText>
         <AppText variant="bodySm" tone="muted">
           Give customers a single place to see your work, book a job and pay you.
         </AppText>
       </View>
 
       <View style={styles.section}>
-        <SectionLabel label="Example website" />
+        <AppText variant="headline" weight="600" accessibilityRole="header">Example website</AppText>
         <View
           style={styles.browser}
           accessible
@@ -68,16 +65,15 @@ export function WebsiteScreen({ navigation }: Props) {
           </View>
           <View style={styles.site}>
             <View style={styles.copy}>
-              <AppText variant="caption" weight="600" tone="onAccent">Dave’s Plumbing</AppText>
-              <AppText variant="subtitle" tone="onAccent">Hot water, drains and bathrooms in Brisbane</AppText>
+              <AppText variant="caption" weight="600" tone="ctaTint">Dave’s Plumbing</AppText>
+              <AppText variant="subtitle" tone="ctaTint">Hot water, drains and bathrooms in Brisbane</AppText>
             </View>
-            {width / fontScale >= 380 ? <RoofFrame ink={colors.onAccent} /> : null}
           </View>
         </View>
       </View>
 
       <View style={styles.section}>
-        <AppText variant="subtitle" accessibilityRole="header">What’s included</AppText>
+        <AppText variant="headline" weight="600" accessibilityRole="header">What’s included</AppText>
         {BENEFITS.map((benefit) => (
           <View key={benefit} style={styles.benefit}>
             <Icon name="check" size={18} color={colors.accentText} />
@@ -104,7 +100,7 @@ const useStyles = makeStyles((t) => ({
   address: { padding: t.space.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.space.s },
   domain: { flexShrink: 1 },
   site: {
-    padding: t.space.ml, backgroundColor: t.colors.accent,
+    padding: t.space.m, backgroundColor: t.colors.ctaTint,
     flexDirection: 'row', alignItems: 'center', gap: t.space.s,
   },
   copy: { flex: 1, gap: t.space.s },

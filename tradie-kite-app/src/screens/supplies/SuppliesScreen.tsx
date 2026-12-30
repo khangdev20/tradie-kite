@@ -223,11 +223,11 @@ export function SuppliesScreen({ navigation }: any) {
                 const body = (
                   <>
                     <View style={compact ? styles.stack : styles.line}>
-                      <AppText variant="navTitle" style={!compact && styles.flex}>
+                      <AppText variant="bodyStrong" style={!compact && styles.flex}>
                         {item.name}
                       </AppText>
                       {distance && (
-                        <AppText variant="bodyStrong" tone="accent">
+                        <AppText variant="label" weight="600" tone="accent">
                           {distance}
                         </AppText>
                       )}
@@ -303,7 +303,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.space.s,
   },
-  store: { minHeight: 48, paddingVertical: t.space.m, gap: t.space.xs },
+  store: { minHeight: 56, paddingVertical: t.space.sm, gap: t.space.xs },
   divider: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
   pressed: { opacity: 0.75 },
 }))

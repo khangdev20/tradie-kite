@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Pressable, View, useWindowDimensions } from 'react-native'
+import { Pressable, View } from 'react-native'
 import {
   AppText,
   Button,
@@ -31,8 +31,6 @@ const TRADES: TradeOption[] = [
 
 export const TradeTypeScreen = ({ navigation }: any) => {
   const styles = useStyles()
-  const { width, fontScale } = useWindowDimensions()
-  const singleColumn = width / fontScale < 390
   const scrollHeader = useScrollHeader()
   const [selectedTrade, setSelectedTrade] = useState<string | null>(null)
   const { logout, isLoading } = useAuthStore()
@@ -95,7 +93,7 @@ export const TradeTypeScreen = ({ navigation }: any) => {
         </AppText>
       </View>
 
-      <View accessibilityRole="radiogroup" accessibilityLabel="Trade type" style={styles.grid}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Trade type" style={styles.list}>
         {TRADES.map((item) => {
           const selected = selectedTrade === item.id
           return (
@@ -105,28 +103,15 @@ export const TradeTypeScreen = ({ navigation }: any) => {
               accessibilityLabel={`${item.label}, ${item.subtitle}`}
               accessibilityState={{ selected, checked: selected }}
               onPress={() => setSelectedTrade(item.id)}
-              style={({ pressed }) => [
-                styles.tradeCard,
-                singleColumn && styles.fullWidth,
-                selected && styles.tradeCardSelected,
-                pressed && styles.pressed,
-              ]}
+              style={({ pressed }) => [styles.trade, pressed && styles.pressed]}
             >
-              <View style={styles.cardTop}>
-                <AppText
-                  variant="bodyStrong"
-                  style={[styles.tradeLabel, selected && styles.labelSelected]}
-                >
+              <View style={styles.description}>
+                <AppText variant="bodyStrong" tone={selected ? 'accent' : 'default'}>
                   {item.label}
                 </AppText>
-                <CheckCircle checked={selected} />
+                <AppText variant="label" tone="muted">{item.subtitle}</AppText>
               </View>
-              <AppText
-                variant="caption"
-                tone={selected ? 'ctaTint' : 'muted'}
-              >
-                {item.subtitle}
-              </AppText>
+              <CheckCircle checked={selected} />
             </Pressable>
           )
         })}
@@ -162,39 +147,17 @@ const useStyles = makeStyles((t) => ({
   heading: {
     gap: t.space.xs,
   },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: t.space.s,
-  },
-  tradeCard: {
-    width: '48%',
-    flexGrow: 1,
-    minHeight: 84,
-    padding: t.space.sm,
-    borderRadius: t.radius.card,
-    backgroundColor: t.colors.surface,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-    justifyContent: 'space-between',
-    gap: t.space.s,
-  },
-  tradeCardSelected: {
-    backgroundColor: t.colors.ctaTint,
-    borderWidth: 1,
-    borderColor: t.colors.accentText,
-  },
-  fullWidth: { width: '100%' },
-  tradeLabel: { flexShrink: 1 },
-  cardTop: {
+  list: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
+  trade: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: t.space.xs,
+    gap: t.space.sm,
+    minHeight: 56,
+    paddingVertical: t.space.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
   },
-  labelSelected: {
-    color: t.colors.ctaTintText,
-  },
+  description: { flex: 1, gap: t.space.xxs },
   pressed: {
     opacity: 0.78,
   },

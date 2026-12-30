@@ -17,18 +17,33 @@ export function matchesPeriod(period: Period, date?: string | null, now = new Da
   return value >= from && value < end
 }
 
-// Preserve caller order and keep individual rows virtualized even in a large group.
-export function grouped<T>(rows: T[], label: (row: T) => string): (T | Heading)[] {
+function groupByKey<T>(rows: T[], keyFor: (row: T) => string) {
   const groups = new Map<string, T[]>()
   for (const row of rows) {
-    const key = label(row)
+    const key = keyFor(row)
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key)!.push(row)
   }
-  return Array.from(groups, ([heading, items]) => [
-    { heading, count: items.length, id: 'group-' + heading },
-    ...items,
+  return groups
+}
+
+// Preserve caller order and keep individual rows virtualized even in a large group.
+export function grouped<T>(rows: T[], label: (row: T) => string): (T | Heading)[] {
+  return Array.from(groupByKey(rows, label), ([heading, items]) => [
+    { heading, count: items.length, id: 'group-' + heading }, ...items,
   ]).flat()
+}
+
+// Keep the original item (including its key) when filtering or paging adds/removes a heading.
+export function compactGroups<T extends { id: string }>(items: T[], keyFor: (item: T) => string) {
+  const rows: (T | Heading)[] = []
+  const singletonIds = new Set<string>()
+  for (const [heading, group] of groupByKey(items, keyFor)) {
+    if (group.length === 1) singletonIds.add(group[0].id)
+    else rows.push({ heading, count: group.length, id: 'group-' + heading })
+    for (const item of group) rows.push(item)
+  }
+  return { rows, singletonIds }
 }
 
 export async function allPages<T extends { id: string }>(

@@ -7,7 +7,6 @@ import {
   Button,
   NavHeader,
   Screen,
-  SectionLabel,
   SkeletonCard,
   StatusText,
   makeStyles,
@@ -175,10 +174,10 @@ export function IntegrationsScreen({ navigation }: any) {
       }
     >
       <View style={styles.section}>
-        <SectionLabel label={t('xero.accounting')} />
+        <AppText variant="headline" weight="600" accessibilityRole="header">{t('xero.accounting')}</AppText>
         <View style={styles.panel}>
           <View style={styles.identity}>
-            <AppText variant="headline" accessibilityRole="header">{t('xero.name')}</AppText>
+            <AppText variant="bodyStrong" accessibilityRole="header">{t('xero.name')}</AppText>
             {!loadError ? (
               <StatusText
                 label={isConnected ? t('settings.connected') : t('settings.disconnected')}
@@ -256,12 +255,12 @@ const useStyles = makeStyles((t) => ({
   content: { paddingTop: t.space.m, paddingBottom: t.space.xxl, gap: t.space.l },
   section: { gap: t.space.s },
   panel: {
-    padding: t.space.ml,
-    borderRadius: t.radius.card,
-    backgroundColor: t.colors.surface,
+    paddingTop: t.space.m,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.hairline,
     gap: t.space.m,
   },
-  identity: { alignItems: 'flex-start', gap: t.space.xs },
+  identity: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: t.space.s },
   detail: {
     borderTopWidth: 1,
     borderTopColor: t.colors.hairline,

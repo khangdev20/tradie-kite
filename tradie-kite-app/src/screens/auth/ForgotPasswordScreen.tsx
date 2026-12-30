@@ -12,6 +12,7 @@ import { useAuthStore } from '../../store/auth.store'
 import { makeStyles, useTheme } from '@tradiemate/ui-native'
 import { AuthMessage } from './AuthMessage'
 import { isOffline, isValidEmail, waitMinutes } from './authForm'
+import { useAuthGutter } from './useAuthGutter'
 
 const resendCooldown = 30
 
@@ -20,6 +21,7 @@ const clock = (seconds: number) => `0:${String(seconds).padStart(2, '0')}`
 export const ForgotPasswordScreen = ({ navigation }: any) => {
   const { t } = useTranslation('common')
   const styles = useStyles()
+  const gutter = useAuthGutter()
   const { colors } = useTheme()
   const { forgotPassword, isLoading } = useAuthStore()
   const [email, setEmail] = useState('')
@@ -100,17 +102,17 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
         }}
       />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, gutter]} keyboardShouldPersistTaps="handled">
           {sent ? (
             <>
               <View style={styles.mail} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Icon name="mail" size={32} color={colors.accentText} />
               </View>
-              <View style={styles.centered}>
+              <View style={styles.header}>
                 <View ref={heading} accessible accessibilityRole="header">
-                  <AppText variant="title" align="center">{t('auth.inboxHeading')}</AppText>
+                  <AppText variant="heading">{t('auth.inboxHeading')}</AppText>
                 </View>
-                <AppText tone="muted" align="center">{t('auth.inboxDescription', { email: email.trim() })}</AppText>
+                <AppText tone="muted">{t('auth.inboxDescription', { email: email.trim() })}</AppText>
               </View>
               {message ? <AuthMessage message={message} /> : null}
               {status ? <AuthMessage message={status} tone="muted" /> : null}
@@ -130,7 +132,7 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
           ) : (
             <>
               <View style={styles.header}>
-                <AppText variant="title" accessibilityRole="header">{t('auth.forgotHeading')}</AppText>
+                <AppText variant="heading" accessibilityRole="header">{t('auth.forgotHeading')}</AppText>
                 <AppText tone="muted">{t('auth.forgotDescription')}</AppText>
               </View>
               <TextField
@@ -174,19 +176,9 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg },
-  content: { flexGrow: 1, padding: t.space.l, paddingTop: t.space.s, gap: t.space.m },
+  content: { flexGrow: 1, paddingBottom: t.space.l, paddingTop: t.space.s, gap: t.space.m },
   header: { gap: t.space.s, marginVertical: t.space.s },
-  mail: {
-    alignSelf: 'center',
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    marginTop: t.space.l,
-    backgroundColor: t.colors.ctaTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centered: { gap: t.space.s, alignItems: 'center' },
+  mail: { alignSelf: 'flex-start', marginTop: t.space.sm },
   actions: { marginTop: 'auto', gap: t.space.sm, paddingTop: t.space.m },
   again: { alignSelf: 'center', minWidth: t.size.touch },
   lost: { alignItems: 'center', gap: t.space.xxs },

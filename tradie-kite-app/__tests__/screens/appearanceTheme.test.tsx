@@ -77,10 +77,13 @@ describe('ADR-0074: Theme store & AppearanceScreen', () => {
       clearTheme: () => { map.clear() },
     }
 
+    expect(createThemeStore(persistence).getState().themeId).toBe('blue')
+    map.set('id', 'forest')
+    expect(createThemeStore(persistence).getState().themeId).toBe('forest')
     map.set('id', 'invalid-theme')
     map.set('scheme', 'weird')
     const store = createThemeStore(persistence)
-    expect(store.getState().themeId).toBe('forest')
+    expect(store.getState().themeId).toBe('blue')
     expect(store.getState().scheme).toBe('system')
 
     store.getState().setThemeId('dracula')
@@ -94,7 +97,7 @@ describe('ADR-0074: Theme store & AppearanceScreen', () => {
     expect(reloaded.getState().scheme).toBe('dark')
 
     reloaded.getState().resetTheme()
-    expect(reloaded.getState().themeId).toBe('forest')
+    expect(reloaded.getState().themeId).toBe('blue')
     expect(reloaded.getState().scheme).toBe('system')
     expect(map.size).toBe(0)
   })
@@ -122,7 +125,32 @@ describe('ADR-0074: Theme store & AppearanceScreen', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('Appearance')
   })
 
-  it('AppearanceScreen renders all 6 themes, switches theme & mode live, announces, and resets', async () => {
+  it.each(['light', 'dark'] as const)('keeps a single selected theme and labelled rows in %s mode', async scheme => {
+    useThemeStore.getState().setScheme(scheme)
+    const r = await render(
+      <LiveAppShell>
+        <AppearanceScreen navigation={navigation as any} route={{} as any} />
+      </LiveAppShell>,
+    )
+    const rows = () => r.root.findAll(
+      row => row.props.accessibilityRole === 'radio' && typeof row.props.onPress === 'function',
+      { deep: false },
+    )
+    expect(rows()).toHaveLength(THEME_PRESETS.length)
+    for (const preset of THEME_PRESETS) {
+      const target = rows().find(row => row.props.accessibilityLabel.startsWith(preset.name))
+      expect(target).toBeDefined()
+      await act(async () => { target!.props.onPress() })
+      const checked = rows().filter(row => row.props.accessibilityState.checked)
+      expect(checked).toHaveLength(1)
+      expect(checked[0].props.accessibilityState.selected).toBe(true)
+      expect(checked[0].props.accessibilityLabel).toContain(preset.name)
+      expect(useThemeStore.getState().themeId).toBe(preset.id)
+      expect(useThemeStore.getState().scheme).toBe(scheme)
+    }
+  })
+
+  it('AppearanceScreen renders all 7 themes, switches theme & mode live, announces, and resets', async () => {
     const announce = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')
       .mockImplementation(() => {})
@@ -167,7 +195,7 @@ describe('ADR-0074: Theme store & AppearanceScreen', () => {
     await act(async () => {
       resetBtn?.props.onPress()
     })
-    expect(useThemeStore.getState().themeId).toBe('forest')
+    expect(useThemeStore.getState().themeId).toBe('blue')
     expect(useThemeStore.getState().scheme).toBe('system')
 
     announce.mockRestore()

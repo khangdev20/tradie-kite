@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { StyleSheet, TextInput, View } from 'react-native'
+import { TextInput, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
-import { AppText, Button, Card, NavHeader, Screen, SwitchRow, TextField } from '@tradiemate/ui-native'
+import { AppText, Button, makeStyles, NavHeader, Screen, SwitchRow, TextField } from '@tradiemate/ui-native'
 import type { ProfileStackParamList } from '../../app/navigation/types'
 import api, { ApiError } from '../../services/apiService'
 import { formatTradeLabel } from '../../utils/readiness'
@@ -96,6 +96,7 @@ function cents(input: string, label: string) {
 }
 
 export function PublicProfileScreen({ navigation }: Props) {
+  const styles = useStyles()
   const [profile, setProfile] = useState<Settings | null>(null)
   const [form, setForm] = useState<ReturnType<typeof toForm> | null>(null)
   const slugInput = useRef<TextInput>(null)
@@ -200,7 +201,7 @@ export function PublicProfileScreen({ navigation }: Props) {
         )
       ) : (
         <View style={styles.fields} pointerEvents={busy ? 'none' : 'auto'}>
-          <AppText variant="title" accessibilityRole="header">
+          <AppText variant="heading" accessibilityRole="header">
             {profile.publicProfileEnabled ? 'Listed on Find a Tradie' : 'Private profile'}
           </AppText>
           <TextField
@@ -260,7 +261,7 @@ export function PublicProfileScreen({ navigation }: Props) {
             onValueChange={v => update('emergencyCallouts', v)}
           />
           {!!profile.specialtyOptions?.length && (
-            <Card>
+            <View style={styles.section}>
               <AppText variant="navTitle" accessibilityRole="header">
                 Public specialties
               </AppText>
@@ -278,10 +279,10 @@ export function PublicProfileScreen({ navigation }: Props) {
                   }
                 />
               ))}
-            </Card>
+            </View>
           )}
           {(!!profile.matchTimezone || !!profile.matchHours) && (
-            <Card>
+            <View style={styles.section}>
               <AppText variant="navTitle" accessibilityRole="header">
                 Smart Match
               </AppText>
@@ -322,9 +323,9 @@ export function PublicProfileScreen({ navigation }: Props) {
               ) : (
                 <AppText>Saving with this off removes your Smart Match hours.</AppText>
               )}
-            </Card>
+            </View>
           )}
-          <Card>
+          <View style={styles.preview}>
             <AppText variant="navTitle" accessibilityRole="header">
               Public preview
             </AppText>
@@ -344,7 +345,7 @@ export function PublicProfileScreen({ navigation }: Props) {
                 Public map pin: {form.latitude}, {form.longitude}
               </AppText>
             ) : null}
-          </Card>
+          </View>
           <Button
             label={profile.publicProfileEnabled ? 'Save public profile' : 'Publish profile'}
             disabled={busy}
@@ -365,4 +366,10 @@ export function PublicProfileScreen({ navigation }: Props) {
     </Screen>
   )
 }
-const styles = StyleSheet.create({ content: { padding: 16 }, fields: { gap: 16 } })
+
+const useStyles = makeStyles(t => ({
+  content: { paddingTop: t.space.m, paddingBottom: t.space.xxl, gap: t.space.sm },
+  fields: { gap: t.space.m },
+  section: { gap: t.space.sm, borderTopWidth: 1, borderTopColor: t.colors.hairline, paddingTop: t.space.m },
+  preview: { gap: t.space.s, backgroundColor: t.colors.fill, borderRadius: t.radius.control, padding: t.space.m },
+}))

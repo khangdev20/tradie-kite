@@ -1,5 +1,5 @@
 import React from 'react'
-import { Alert } from 'react-native'
+import { Alert, useWindowDimensions } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { I18nextProvider } from 'react-i18next'
 import { ThemeProvider } from '@tradiemate/ui-native'
@@ -9,6 +9,8 @@ import { AccountScreen } from '../../src/screens/profile/AccountScreen'
 import { ReadinessScreen } from '../../src/screens/profile/ReadinessScreen'
 
 type Renderer = ReactTestRenderer.ReactTestRenderer
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ default: jest.fn() }))
 
 const mockLogout = jest.fn(() => Promise.resolve())
 const mockRefreshProfileContext = jest.fn(() => Promise.resolve())
@@ -81,6 +83,7 @@ const pressable = (r: Renderer, name: string) =>
 
 beforeEach(() => {
   jest.clearAllMocks()
+  jest.mocked(useWindowDimensions).mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 })
   mockQueue = []
   mockAuthState = {
     tradieId: 't1',
@@ -109,7 +112,8 @@ beforeEach(() => {
             business_name: 'Mia Plumbing',
           },
           documents: [
-            { doc_type: 'TRADE_LICENCE', status: 'VERIFIED', expires_at: '2028-08-14T00:00:00.000Z' },
+            // The onboarding summary lags behind the verified upload in /documents.
+            { doc_type: 'TRADE_LICENCE', status: 'MISSING' },
             { doc_type: 'PUBLIC_LIABILITY_INSURANCE', status: 'MISSING' },
           ],
           required_documents: ['TRADE_LICENCE', 'PUBLIC_LIABILITY_INSURANCE'],
@@ -234,11 +238,26 @@ describe('AccountScreen (ADR-0051 Slice 5)', () => {
       const screen = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'ProfileMain' } as any} />)
       const deleting = label === 'Delete account'
       const call = deleting ? mockApi.delete : mockApi.post
-      call.mockResolvedValueOnce({ data: { status: deleting ? 'cleanup_pending' : 'signed_out' } })
+      let respond!: (response: { data: { status: string } }) => void
+      call.mockReturnValueOnce(new Promise(resolve => { respond = resolve }))
       pressable(screen, label).props.onPress()
       expect(alert.mock.calls[0][2]?.[0].style).toBe('cancel')
       expect(mockAuthState.finishAccountControl).not.toHaveBeenCalled()
+      await act(async () => { alert.mock.calls[0][2]?.[1].onPress?.() })
+      expect(call).toHaveBeenCalledTimes(1)
+      expect(mockAuthState.finishAccountControl).not.toHaveBeenCalled()
+
+      // A response for the other action is not confirmation of this one.
+      await act(async () => { respond({ data: { status: deleting ? 'signed_out' : 'cleanup_pending' } }) })
+      expect(mockAuthState.finishAccountControl).not.toHaveBeenCalled()
+      expect(alert).toHaveBeenLastCalledWith('Couldn’t confirm the change', expect.any(String))
+
+      alert.mockClear()
+      call.mockResolvedValueOnce({ data: { status: deleting ? 'cleanup_pending' : 'signed_out' } })
+      pressable(screen, label).props.onPress()
       await act(async () => { await alert.mock.calls[0][2]?.[1].onPress?.() })
+      expect(call).toHaveBeenCalledTimes(2)
+      expect(mockAuthState.finishAccountControl).toHaveBeenCalledTimes(1)
       expect(mockAuthState.finishAccountControl).toHaveBeenCalledWith('t1')
       if (deleting) {
         expect(call).toHaveBeenCalledWith('/account', { data: { accountId: 't1', confirm: 'DELETE' } })
@@ -306,7 +325,7 @@ describe('AccountScreen (ADR-0051 Slice 5)', () => {
     }
   })
 
-  it('renders Readiness Progress Card, plan pill shortcut, and opens ActionSheet for multi-org switching', async () => {
+  it('keeps the readiness and plan rows actionable when switching organisations', async () => {
     mockAuthState = {
       ...mockAuthState,
       profileContext: {
@@ -453,7 +472,11 @@ describe('AccountScreen (ADR-0051 Slice 5)', () => {
     expect(hasText(r, 'Ready for jobs')).toBe(false)
   })
 
-  it('shows a completed checklist and preserves all four shortcut destinations', async () => {
+  it.each([
+    [390, 1, '2/2'],
+    [320, 2, '2 of 2 ready for jobs'],
+  ] as const)('keeps the original checklist and shortcuts at width %i, scale %i', async (width, fontScale, progress) => {
+    jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 844, scale: 3, fontScale })
     mockApi.get.mockResolvedValueOnce({
       data: {
         tradie: { abn_verified: true },
@@ -462,6 +485,13 @@ describe('AccountScreen (ADR-0051 Slice 5)', () => {
     })
     const r = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'Account' } as any} />)
     expect(hasText(r, 'Ready for jobs')).toBe(true)
+    const order = texts(r).filter(text =>
+      ['Ready for jobs', 'Business & clients', 'Customers', 'Earnings', 'Expenses', 'Documents'].includes(text),
+    )
+    expect(order).toEqual(['Ready for jobs', 'Business & clients', 'Customers', 'Earnings', 'Expenses', 'Documents'])
+    const summary = r.root.findByProps({ testID: 'readiness-card' })
+    expect(summary.props.accessibilityLabel).toContain('2 of 2 ready for jobs')
+    expect(texts(r)).toEqual(expect.arrayContaining(['Job readiness', progress, 'View checklist']))
     for (const route of ['Documents', 'Earnings', 'Expenses', 'Settings']) {
       await act(async () => {
         pressable(r, route).props.onPress()
@@ -477,6 +507,8 @@ describe('ReadinessScreen (ADR-0051 Slice 5)', () => {
       <ReadinessScreen navigation={navigation} route={{ key: 'r', name: 'Readiness' } as any} />,
       'light',
     )
+    expect(mockApi.get).toHaveBeenCalledWith('/onboarding/status')
+    expect(mockApi.get).toHaveBeenCalledWith('/documents')
     expect(hasText(r, '51 824 753 556')).toBe(false)
     expect(hasText(r, 'ABN')).toBe(true)
     expect(hasText(r, 'Trade licence')).toBe(true)
@@ -498,6 +530,20 @@ describe('ReadinessScreen (ADR-0051 Slice 5)', () => {
       'dark',
     )
     expect(hasText(dark, '2 of 3 ready')).toBe(true)
+  })
+
+  it('shows a rejected licence even if the onboarding summary still says verified', async () => {
+    mockApi.get.mockImplementation(async (url: string) => {
+      if (url === '/onboarding/status') return { data: {
+        tradie: { abn_verified: true }, required_documents: ['TRADE_LICENCE'],
+        documents: [{ doc_type: 'TRADE_LICENCE', status: 'VERIFIED' }],
+      } }
+      if (url === '/documents') return { data: { documents: [{ docType: 'TRADE_LICENCE', status: 'REJECTED' }] } }
+      throw new Error('Unexpected readiness request')
+    })
+    const r = await render(<ReadinessScreen navigation={navigation} route={{ key: 'r', name: 'Readiness' } as any} />)
+    expect(hasText(r, '1 of 2 ready')).toBe(true)
+    expect(hasText(r, 'Rejected')).toBe(true)
   })
 
   it('shows error banner when readiness data fails to load', async () => {

@@ -10,11 +10,13 @@ import { useAuthStore } from '../../store/auth.store'
 import { makeStyles } from '@tradiemate/ui-native'
 import { AuthMessage } from './AuthMessage'
 import { isOffline, isValidMobile, normaliseMobileInput, toE164 } from './authForm'
+import { useAuthGutter } from './useAuthGutter'
 
 /** Resumes email sign-up when onboarding is still PHONE_PENDING (ADR-0020 §2.2). */
 export const VerifyMobileScreen = ({ navigation }: any) => {
   const { t } = useTranslation('common')
   const styles = useStyles()
+  const gutter = useAuthGutter()
   const { sendOtp, isLoading, logout } = useAuthStore()
   const [phone, setPhone] = useState('')
   const [error, setError] = useState('')
@@ -49,9 +51,9 @@ export const VerifyMobileScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, gutter]} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
-            <AppText variant="title" accessibilityRole="header">{t('auth.verifyMobileHeading')}</AppText>
+            <AppText variant="heading" accessibilityRole="header">{t('auth.verifyMobileHeading')}</AppText>
             <AppText tone="muted">{t('auth.verifyMobileDescription')}</AppText>
           </View>
           <PhoneField
@@ -92,6 +94,6 @@ export const VerifyMobileScreen = ({ navigation }: any) => {
 
 const useStyles = makeStyles((theme) => ({
   container: { flex: 1, backgroundColor: theme.colors.bg },
-  content: { flexGrow: 1, padding: theme.space.l, gap: theme.space.m },
-  header: { gap: theme.space.s, marginBottom: theme.space.m },
+  content: { flexGrow: 1, paddingVertical: theme.space.ml, gap: theme.space.m },
+  header: { gap: theme.space.s },
 }))

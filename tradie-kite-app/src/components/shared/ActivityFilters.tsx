@@ -9,21 +9,45 @@ import { AppText, Button, Icon, makeStyles, useTheme } from '@tradiemate/ui-nati
 import { useSheetMotion } from './useSheetMotion'
 import type { Heading, Selection } from './activity'
 
-export function GroupHeading({ item }: { item: Heading }) {
+export function GroupHeading({ item, compact, countLabel, confirmedLabel }: {
+  item: Heading
+  compact?: boolean
+  countLabel?: string
+  confirmedLabel?: string
+}) {
   const s = useStyles()
+  const { colors } = useTheme()
+  const count = compact && item.count === 1 ? undefined : countLabel ?? String(item.count)
+  const title = (
+    <AppText variant="label" tone="muted" weight="600">
+      {item.heading}
+      {!compact && (
+        <AppText variant="label" tone="muted" weight="400">
+          {` ·\u00a0${item.count}`}
+        </AppText>
+      )}
+    </AppText>
+  )
   return (
     <View
       accessible
       accessibilityRole="header"
-      accessibilityLabel={item.heading + ', ' + item.count}
-      style={s.heading}
+      accessibilityLabel={[item.heading, count, confirmedLabel].filter(Boolean).join(', ')}
+      style={[s.heading, compact && s.splitHeading]}
     >
-      <AppText variant="label" tone="muted" weight="600">
-        {item.heading}
-        <AppText variant="label" tone="muted" weight="400">
-          {` ·\u00a0${item.count}`}
-        </AppText>
-      </AppText>
+      {confirmedLabel && count ? (
+        <View style={s.daySummary}>
+          {title}
+          <AppText variant="label" tone="muted">·</AppText>
+          <AppText variant="label" tone="muted">{count}</AppText>
+        </View>
+      ) : title}
+      {confirmedLabel ? (
+        <View style={s.confirmed}>
+          <Icon name="checkCircle" size={16} strokeWidth={2} color={colors.positiveDot} />
+          <AppText variant="label" weight="600" style={s.confirmedText}>{confirmedLabel}</AppText>
+        </View>
+      ) : compact && count && <AppText variant="label" tone="muted">{count}</AppText>}
     </View>
   )
 }
@@ -63,6 +87,8 @@ type Field = { dateByValue?: Record<string, string>; label: string; options: { l
 type Props = {
   fields: Field[]
   selection: Selection
+  compact?: boolean
+  trailing?: React.ReactNode
   dateLabel?: string
   searching?: boolean
   onApply: (selection: Selection) => void
@@ -72,6 +98,8 @@ type Props = {
 export function ActivityFilters({
   fields,
   selection,
+  compact,
+  trailing,
   dateLabel: defaultDateLabel,
   searching,
   onApply,
@@ -140,8 +168,13 @@ export function ActivityFilters({
       style={({ pressed }) => [s.target, pressed && s.pressed]}
       onPress={() => open(index)}
     >
-      <View style={[s.pill, selected && s.active]}>
-        {index === dateIndex && (
+      <View style={[
+        s.pill,
+        compact && s.compactPill,
+        compact && index === dateIndex && !selected && s.plainDate,
+        selected && s.active,
+      ]}>
+        {index === dateIndex && !compact && (
           <Icon name="calendar" size={17} color={selected ? colors.onInverse : colors.text} />
         )}
         <AppText variant="label" weight="600" style={selected ? s.ink : undefined}>
@@ -207,6 +240,7 @@ export function ActivityFilters({
           </Pressable>
         )}
       </ScrollView>
+      {trailing}
       {panel !== null && (
         <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType={animationType} onRequestClose={close}>
           <View style={[s.overlay, { paddingTop: insets.top + 12 }]}>
@@ -372,6 +406,10 @@ const useStyles = makeStyles(t => ({
   },
   // The first row already provides the space below each heading.
   heading: { paddingTop: t.space.m },
+  splitHeading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: t.space.s },
+  daySummary: { flexDirection: 'row', flexWrap: 'wrap', columnGap: t.space.xs },
+  confirmed: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
+  confirmedText: { color: t.colors.positiveDot, flexShrink: 1 },
   bar: {
     backgroundColor: t.colors.bg,
     flexDirection: 'row',
@@ -398,6 +436,8 @@ const useStyles = makeStyles(t => ({
     gap: 6,
   },
   active: { backgroundColor: t.colors.inverse },
+  compactPill: { paddingHorizontal: t.space.sm, gap: t.space.xs },
+  plainDate: { paddingHorizontal: t.space.xs, backgroundColor: t.colors.bg },
   ink: { color: t.colors.onInverse },
   overlay: {
     flex: 1,

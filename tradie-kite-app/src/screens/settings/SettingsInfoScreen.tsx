@@ -76,7 +76,7 @@ export function SettingsInfoScreen({ navigation, route }: Props) {
                 key={index}
                 accessibilityLanguage="en-AU"
                 accessibilityRole={heading ? 'header' : undefined}
-                variant={heading ? 'bodyStrong' : 'body'}
+                variant={heading ? 'navTitle' : 'body'}
                 style={heading && styles.heading}
                 selectable
               >
@@ -101,9 +101,9 @@ export function SettingsInfoScreen({ navigation, route }: Props) {
 }
 
 const useStyles = makeStyles(theme => ({
-  content: { paddingVertical: theme.space.l, gap: theme.space.sm },
+  content: { paddingTop: theme.space.m, paddingBottom: theme.space.xl, gap: theme.space.sm },
   heading: { marginTop: theme.space.m },
   pressed: { opacity: 0.65 },
-  topic: { gap: theme.space.xs, paddingBottom: theme.space.l },
+  topic: { gap: theme.space.xs, paddingBottom: theme.space.m, borderBottomWidth: 1, borderBottomColor: theme.colors.hairline },
   link: { minHeight: 48, justifyContent: 'center', gap: theme.space.xs },
 }))

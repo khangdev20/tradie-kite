@@ -17,6 +17,7 @@ import {
   useTheme,
 } from '@tradiemate/ui-native'
 import { useAccountControls, useSignOut } from './useAccountControls'
+import { ProfileGroup } from './ProfileGroup'
 import { ProfileIcon, type ProfileIconName } from './ProfileIcon'
 import { ProfileReadinessCard } from './ProfileReadinessCard'
 import { useSheetFocus } from '../../components/shared/useSheetFocus'
@@ -46,14 +47,15 @@ interface ProfileRowProps {
   divider?: boolean
   onPress?: () => void
   accessibilityHint?: string
+  accessibilityLabel?: string
 }
 
-function ProfileRow({ icon, title, subtitle, trailing, divider = true, onPress, accessibilityHint }: ProfileRowProps) {
+function ProfileRow({ icon, title, subtitle, trailing, divider = true, onPress, accessibilityHint, accessibilityLabel }: ProfileRowProps) {
   const styles = useStyles()
   const { colors } = useTheme()
   const { width, fontScale } = useWindowDimensions()
   const stacked = width / fontScale < (subtitle?.includes('\n') ? 400 : 360)
-  const spoken = [title, subtitle].filter(Boolean).join(', ')
+  const spoken = accessibilityLabel ?? [title, subtitle].filter(Boolean).join(', ')
   const body = (
     <>
       <ProfileIcon name={icon} size={21} color={colors.accentText} />
@@ -94,13 +96,6 @@ function ProfileRow({ icon, title, subtitle, trailing, divider = true, onPress, 
   )
 }
 
-const TILES = [
-  { route: 'Documents', icon: 'doc', bg: '#FFEBBD', ink: '#745009' },
-  { route: 'Earnings', icon: 'earn', bg: '#DCF0E5', ink: '#104B38' },
-  { route: 'Expenses', icon: 'receipt', bg: '#EAE5FB', ink: '#54447E' },
-  { route: 'Settings', icon: 'settings', bg: '#DEEAF9', ink: '#324D69' },
-] as const
-
 export function AccountScreen(props: Props) {
   const id = useAuthStore((s) => s.profileContext?.activeProfile.id)
   const sheet = useSheetFocus()
@@ -111,16 +106,13 @@ export function AccountScreen(props: Props) {
 function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnType<typeof useSheetFocus> }) {
   const { t } = useAppTranslation()
   const styles = useStyles()
-  const { colors, scheme } = useTheme()
-  const dark = scheme === 'dark'
+  const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const scrollRef = useRef<ScrollView>(null)
   const scrollHeader = useScrollHeader({ compactThreshold: 64 })
   const { paddingBottom } = useDockLayout()
   useTabScrollToTop(navigation, scrollRef, scrollHeader.scrollToTop)
   const { width, fontScale } = useWindowDimensions()
-  const compact = width / fontScale < 370
-  const columns = width / fontScale < 230 ? 1 : compact ? 2 : 4
 
   const tradieId = useAuthStore((s) => s.tradieId)
   const firstName = useAuthStore((s) => s.firstName)
@@ -265,6 +257,7 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
 
   return (
     <Screen
+      key={fontScale}
       scroll
       scrollRef={scrollRef}
       onScroll={scrollHeader.onScroll}
@@ -306,29 +299,21 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
           </AppText>
         </View>
         <View style={styles.person}>
-          <AppText variant="title" style={showBack && styles.name} accessibilityRole="header">
+          <AppText variant="heading" accessibilityRole="header">
             {displayName}
           </AppText>
           <AppText variant="bodySm" tone="muted">
-            {tradeLabel}
+            {!hasMultipleProfiles && !unconfirmed ? [tradeLabel, businessSubtitle].join(' · ') : tradeLabel}
           </AppText>
         </View>
-        {planLabel && !unconfirmed && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('profile.plan', { name: planLabel })}
-            accessibilityHint={t('profile.billingHint')}
-            onPress={() => navigation.navigate('BillingPlan')}
-            style={({ pressed }) => [styles.plan, pressed && styles.pressed]}
-          >
-            <View style={styles.planPill}>
-              <AppText variant="caption" weight="600" tone="ctaTint" style={styles.shrink}>
-                {t('profile.plan', { name: planLabel })}
-              </AppText>
-              <Icon name="chevronRight" size={16} color={colors.ctaTintText} />
-            </View>
-          </Pressable>
-        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('profile.Settings')}
+          onPress={() => navigation.navigate('Settings')}
+          style={({ pressed }) => [styles.settings, pressed && styles.pressed]}
+        >
+          <ProfileIcon name="settings" color={colors.text} />
+        </Pressable>
       </View>
       {unconfirmed ? (
         <Pressable
@@ -358,11 +343,7 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
         >
           {business}
         </Pressable>
-      ) : (
-        <View accessible accessibilityLabel={businessSubtitle} style={businessStyle}>
-          {business}
-        </View>
-      )}
+      ) : null}
 
       <ProfileReadinessCard
         loading={loadingSummary}
@@ -372,149 +353,107 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
         onPress={() => navigation.navigate('Readiness')}
       />
 
-      <View style={styles.tiles}>
-        {TILES.map((tile) => {
-          const attention = tile.route === 'Documents' && docsNeedsAttention && !unconfirmed
-          return (
-            <Pressable
-              key={tile.route}
-              accessibilityRole="button"
-              accessibilityLabel={attention ? t('profile.attention') : t(`profile.${tile.route}`)}
-              onPress={() => navigation.navigate(tile.route)}
-              style={({ pressed }) => [
-                styles.tile,
-                columns === 2 && styles.half,
-                columns === 1 && styles.full,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View
-                style={[styles.tileIcon, { backgroundColor: dark ? tile.ink : tile.bg }]}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                <ProfileIcon name={tile.icon} size={24} color={dark ? tile.bg : tile.ink} />
-                {attention && (
-                  <View style={styles.tileBadge}>
-                    <StatusDot tone={hasDanger ? 'danger' : 'warning'} />
-                  </View>
-                )}
-              </View>
-              <AppText variant="caption" align="center" weight="600" style={styles.shrink}>
-                {t(`profile.${tile.route}`)}
-              </AppText>
-            </Pressable>
-          )
-        })}
-      </View>
+      <ProfileGroup title={t('profile.clients')}>
+        <ProfileRow
+          icon="customers"
+          title={t('profile.customers')}
+          subtitle={unconfirmed ? undefined : customersSubtitle}
+          onPress={() => navigation.navigate('Customers')}
+        />
+        <ProfileRow icon="earn" title={t('profile.Earnings')} onPress={() => navigation.navigate('Earnings')} />
+        <ProfileRow icon="receipt" title={t('profile.Expenses')} onPress={() => navigation.navigate('Expenses')} />
+        <ProfileRow
+          icon="doc"
+          title={t('profile.Documents')}
+          accessibilityLabel={docsNeedsAttention && !unconfirmed ? t('profile.attention') : undefined}
+          subtitle={docsNeedsAttention && !unconfirmed ? t(hasDanger ? 'ready.expired' : 'ready.step') : undefined}
+          trailing={docsNeedsAttention && !unconfirmed ? <StatusDot tone={hasDanger ? 'danger' : 'warning'} /> : undefined}
+          onPress={() => navigation.navigate('Documents')}
+        />
+        {contactSubtitle ? <ProfileRow icon="phone" title={t('profile.contact')} subtitle={contactSubtitle} /> : null}
+        <ProfileRow
+          icon="star"
+          title={t('profile.reviews')}
+          accessibilityHint={t('profile.reviewsHint')}
+          onPress={() => navigation.navigate('Reviews')}
+        />
+        <ProfileRow
+          icon="public"
+          title={t('profile.public')}
+          subtitle={t('profile.find')}
+          onPress={() => navigation.navigate('PublicProfile')}
+        />
+        <ProfileRow
+          icon="website"
+          title={t('profile.site')}
+          accessibilityHint={t('profile.siteHint')}
+          divider={false}
+          onPress={() => navigation.navigate('Website')}
+        />
+      </ProfileGroup>
 
-      {/* Grouped Sections */}
-      <View style={styles.section}>
-        <AppText variant="subtitle" weight="600" accessibilityRole="header">
-          {t('profile.clients')}
-        </AppText>
-        <View style={styles.groupCard}>
-          <ProfileRow
-            icon="customers"
-            title={t('profile.customers')}
-            subtitle={unconfirmed ? undefined : customersSubtitle}
-            onPress={() => navigation.navigate('Customers')}
-          />
-          {contactSubtitle ? <ProfileRow icon="phone" title={t('profile.contact')} subtitle={contactSubtitle} /> : null}
-          <ProfileRow
-            icon="star"
-            title={t('profile.reviews')}
-            accessibilityHint={t('profile.reviewsHint')}
-            onPress={() => navigation.navigate('Reviews')}
-          />
-          <ProfileRow
-            icon="public"
-            title={t('profile.public')}
-            subtitle={t('profile.find')}
-            onPress={() => navigation.navigate('PublicProfile')}
-          />
-          <ProfileRow
-            icon="website"
-            title={t('profile.site')}
-            accessibilityHint={t('profile.siteHint')}
-            divider={false}
-            onPress={() => navigation.navigate('Website')}
-          />
-        </View>
-      </View>
+      <ProfileGroup title={t('profile.money')}>
+        <ProfileRow
+          icon="bank"
+          title={t('profile.getPaid')}
+          accessibilityHint={t('profile.bank')}
+          onPress={() => navigation.navigate('PayoutSetup')}
+        />
+        <ProfileRow
+          icon="card"
+          title={t('profile.billing')}
+          accessibilityLabel={planLabel && !unconfirmed ? t('profile.plan', { name: planLabel }) : undefined}
+          accessibilityHint={t('profile.billingHint')}
+          subtitle={unconfirmed ? undefined : planLabel ?? undefined}
+          onPress={() => navigation.navigate('BillingPlan')}
+        />
+        <ProfileRow
+          icon="sync"
+          title={t('profile.integrations')}
+          subtitle="Xero"
+          divider={false}
+          onPress={() => navigation.navigate('Integrations')}
+        />
+      </ProfileGroup>
 
-      <View style={styles.section}>
-        <AppText variant="subtitle" weight="600" accessibilityRole="header">
-          {t('profile.money')}
-        </AppText>
-        <View style={styles.groupCard}>
-          <ProfileRow
-            icon="bank"
-            title={t('profile.getPaid')}
-            accessibilityHint={t('profile.bank')}
-            onPress={() => navigation.navigate('PayoutSetup')}
-          />
-          <ProfileRow
-            icon="card"
-            title={t('profile.billing')}
-            subtitle={unconfirmed ? undefined : planLabel ?? undefined}
-            onPress={() => navigation.navigate('BillingPlan')}
-          />
-          <ProfileRow
-            icon="sync"
-            title={t('profile.integrations')}
-            subtitle="Xero"
-            divider={false}
-            onPress={() => navigation.navigate('Integrations')}
-          />
-        </View>
-      </View>
+      <ProfileGroup title={t('profile.tools')}>
+        <ProfileRow icon="settings" title={t('profile.Settings')} onPress={() => navigation.navigate('Settings')} />
+        <ProfileRow
+          icon="mapPin"
+          title={t('profile.nearby')}
+          accessibilityHint={t('profile.suppliers')}
+          onPress={() => navigation.navigate('Supplies')}
+        />
+        <ProfileRow
+          icon="user"
+          title={t('profile.team')}
+          accessibilityHint={t('profile.members')}
+          onPress={() => navigation.navigate('Team')}
+        />
+        <ProfileRow
+          icon="info"
+          title={t('profile.language')}
+          accessibilityHint={t('profile.langHint')}
+          onPress={() => navigation.navigate('Language')}
+        />
+        <ProfileRow
+          icon="sync"
+          title={t('profile.sync')}
+          subtitle={syncSubtitle}
+          trailing={queue.length > 0 ? <StatusDot tone="warning" /> : undefined}
+          divider={false}
+          onPress={() => navigation.navigate('SyncHealth')}
+        />
+      </ProfileGroup>
 
-      <View style={styles.section}>
-        <AppText variant="subtitle" weight="600" accessibilityRole="header">
-          {t('profile.tools')}
-        </AppText>
-        <View style={styles.groupCard}>
-          <ProfileRow
-            icon="mapPin"
-            title={t('profile.nearby')}
-            accessibilityHint={t('profile.suppliers')}
-            onPress={() => navigation.navigate('Supplies')}
-          />
-          <ProfileRow
-            icon="user"
-            title={t('profile.team')}
-            accessibilityHint={t('profile.members')}
-            onPress={() => navigation.navigate('Team')}
-          />
-          <ProfileRow
-            icon="info"
-            title={t('profile.language')}
-            accessibilityHint={t('profile.langHint')}
-            onPress={() => navigation.navigate('Language')}
-          />
-          <ProfileRow
-            icon="sync"
-            title={t('profile.sync')}
-            subtitle={syncSubtitle}
-            trailing={queue.length > 0 ? <StatusDot tone="warning" /> : undefined}
-            divider={false}
-            onPress={() => navigation.navigate('SyncHealth')}
-          />
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <AppText variant="subtitle" weight="600" accessibilityRole="header">{t('profile.security')}</AppText>
-        <View style={styles.groupCard}>
-          <ProfileRow icon="logOut" title={t('profile.everywhere')}
-            onPress={() => controls.confirm('logout-all', displayName)} />
-          <ProfileRow icon="settings" title={t('profile.delete')} divider={false}
-            accessibilityHint={t('profile.deleteHint')}
-            onPress={() => controls.confirm('delete', displayName)} />
-        </View>
+      <ProfileGroup title={t('profile.security')}>
+        <ProfileRow icon="logOut" title={t('profile.everywhere')}
+          onPress={() => controls.confirm('logout-all', displayName)} />
+        <ProfileRow icon="settings" title={t('profile.delete')} divider={false}
+          accessibilityHint={t('profile.deleteHint')}
+          onPress={() => controls.confirm('delete', displayName)} />
         {controls.busy && <AppText accessibilityLiveRegion="polite">{t('profile.updating')}</AppText>}
-      </View>
+      </ProfileGroup>
 
       {/* Sign out */}
       <Pressable
@@ -552,26 +491,25 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
 }
 
 const useStyles = makeStyles((t) => {
-  const backgroundColor = t.themeId === 'forest' && t.scheme === 'light' ? '#F5F8F5' : t.colors.bg
+  const backgroundColor = t.colors.bg
   return {
     content: {
       flexGrow: 1,
-      gap: t.space.sm,
-      paddingTop: t.space.ml,
+      gap: t.space.ml,
+      paddingTop: t.space.m,
       paddingBottom: t.space.xxl,
       backgroundColor,
     },
     narrow: { paddingHorizontal: t.space.m },
     flex: { flex: 1 },
     shrink: { flexShrink: 1 },
-    person: { flexGrow: 1, flexBasis: 128 },
+    person: { flex: 1, minWidth: 116, gap: t.space.xs },
     inset: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor },
     identity: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'center',
       gap: t.space.sm,
-      marginBottom: t.space.xs,
     },
     avatar: {
       width: 58,
@@ -579,65 +517,33 @@ const useStyles = makeStyles((t) => {
       borderRadius: 29,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: t.colors.accent,
-    },
-    initials: { color: t.colors.onAccent },
-    name: { fontSize: 26, lineHeight: 32 },
-    plan: { minHeight: 48, justifyContent: 'center', maxWidth: '100%' },
-    planPill: {
       backgroundColor: t.colors.ctaTint,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 2,
-      borderRadius: t.radius.pill,
-      paddingHorizontal: t.space.sm,
-      paddingVertical: 7,
     },
+    initials: { color: t.colors.ctaTintText },
+    settings: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
     business: {
       flexDirection: 'row',
       alignItems: 'center',
       minHeight: 54,
-      backgroundColor: t.colors.surface,
-      borderRadius: 14,
-      paddingHorizontal: t.space.m,
+      borderTopColor: t.colors.hairline,
+      borderTopWidth: 1,
       paddingVertical: t.space.sm,
       gap: t.space.sm,
     },
     businessStacked: { flexDirection: 'column', alignItems: 'flex-start' },
     switchLabel: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
-    tiles: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      rowGap: t.space.m,
-      marginTop: t.space.s,
-    },
-    tile: { width: '25%', alignItems: 'center', gap: t.space.s, minHeight: 48 },
-    half: { width: '50%' },
-    full: { width: '100%', flexDirection: 'row', gap: t.space.m },
-    tileIcon: { width: 48, height: 48, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
-    tileBadge: {
-      position: 'absolute',
-      top: -3,
-      right: -2,
-      padding: 2,
-      borderRadius: 9,
-      backgroundColor,
-    },
-    section: { gap: t.space.m, marginTop: t.space.s },
-    groupCard: { borderRadius: t.radius.card, backgroundColor: t.colors.surface },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: t.space.m,
-      minHeight: 54,
-      paddingHorizontal: t.space.m,
+      minHeight: 56,
       paddingVertical: t.space.sm,
     },
     divider: {
       position: 'absolute',
       bottom: 0,
-      left: 53,
-      right: t.space.m,
+      left: 0,
+      right: 0,
       height: 1,
       backgroundColor: t.colors.hairline,
     },

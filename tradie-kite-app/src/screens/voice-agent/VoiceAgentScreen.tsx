@@ -4,12 +4,10 @@ import {
   AppText,
   Banner,
   Button,
-  Card,
   EmptyState,
   NavHeader,
   Screen,
   ScreenFooter,
-  SectionLabel,
   SkeletonCard,
   SwitchRow,
   TextField,
@@ -144,21 +142,19 @@ export function VoiceAgentScreen({ navigation }: any) {
             ) : null}
 
             <View style={styles.section}>
-              <SectionLabel label="Call handling" />
-              <Card tone="surface" padding="md">
-                <SwitchRow
-                  title="Enable voice agent"
-                  subtitle="Pick up unanswered calls with your script"
-                  value={isEnabled}
-                  onValueChange={setIsEnabled}
-                  divider={false}
-                />
-              </Card>
+              <AppText variant="headline" weight="600" accessibilityRole="header">Call handling</AppText>
+              <SwitchRow
+                title="Enable voice agent"
+                subtitle="Pick up unanswered calls with your script"
+                value={isEnabled}
+                onValueChange={setIsEnabled}
+                divider={false}
+              />
             </View>
 
             <View style={styles.section}>
-              <SectionLabel label="Script & compliance" />
-              <Card tone="surface" padding="md" style={styles.fieldsCard}>
+              <AppText variant="headline" weight="600" accessibilityRole="header">Script & compliance</AppText>
+              <View style={styles.fields}>
                 <TextField
                   label="Call script"
                   placeholder="Greeting and intake questions..."
@@ -180,7 +176,7 @@ export function VoiceAgentScreen({ navigation }: any) {
                   onChangeText={setDisclosureText}
                   accessibilityLabel="Recording disclosure (ACMA)"
                 />
-              </Card>
+              </View>
             </View>
           </>
         )}
@@ -206,9 +202,12 @@ const useStyles = makeStyles((t) => ({
     paddingTop: t.space.xl,
   },
   section: {
-    gap: t.space.s,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.hairline,
+    paddingTop: t.space.m,
+    gap: t.space.sm,
   },
-  fieldsCard: {
+  fields: {
     gap: t.space.m,
   },
 }))

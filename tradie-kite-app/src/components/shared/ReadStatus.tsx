@@ -29,6 +29,8 @@ interface ReadStatusProps {
   skeleton?: React.ReactNode
   /** Add standard horizontal screen padding when not already inside a padded container. */
   padded?: boolean
+  /** A parent banner already explains the failure and recovery. */
+  retryOnly?: boolean
   style?: StyleProp<ViewStyle>
 }
 
@@ -38,6 +40,7 @@ export function ReadStatus({
   saved = false,
   skeleton,
   padded = false,
+  retryOnly = false,
   style,
 }: ReadStatusProps) {
   const { t } = useAppTranslation()
@@ -69,6 +72,13 @@ export function ReadStatus({
   const handleRetry = () => {
     retried.current = true
     read.retry()
+  }
+
+  if (read.failed && retryOnly) {
+    return (
+      <Button label={t('read.retry')} accessibilityLabel={t('read.retryLabel', { label })}
+        variant="secondary" wrapLabel size="md" loading={read.pending} onPress={handleRetry} />
+    )
   }
 
   if (read.failed && saved) {

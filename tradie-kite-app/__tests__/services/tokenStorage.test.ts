@@ -15,7 +15,7 @@ beforeEach(async () => {
 
 function seedLegacyCredential() {
   legacy.set('access_token', credential.token)
-  legacy.set('refresh_token', credential.token)
+  legacy.set('refresh_token', 'test-refresh-only')
   legacy.set('tradie_id', credential.tradieId)
 }
 
@@ -29,6 +29,15 @@ it('moves only the access token into secure storage and removes both legacy copi
     password: credential.token,
   })
   expect(legacy.getString('access_token')).toBeUndefined()
+  expect(legacy.getString('refresh_token')).toBeUndefined()
+})
+
+it('does not promote a lone refresh token to a session', async () => {
+  legacy.set('refresh_token', 'test-refresh-only')
+  legacy.set('tradie_id', credential.tradieId)
+
+  await expect(TokenStorage.loadSession()).resolves.toBeNull()
+  expect(Keychain.setGenericPassword).not.toHaveBeenCalled()
   expect(legacy.getString('refresh_token')).toBeUndefined()
 })
 

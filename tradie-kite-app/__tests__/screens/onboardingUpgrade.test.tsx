@@ -1,7 +1,7 @@
 import React from 'react'
 import { Alert, Modal } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
-import { Screen, TextField, ThemeProvider } from '@tradiemate/ui-native'
+import { Button, Screen, TextField, ThemeProvider } from '@tradiemate/ui-native'
 import { TradeTypeScreen } from '../../src/screens/auth/TradeTypeScreen'
 import { ABNScreen } from '../../src/screens/auth/ABNScreen'
 import { DocumentUploadScreen } from '../../src/screens/onboarding/DocumentUploadScreen'
@@ -236,6 +236,8 @@ describe('ADR-0069 Onboarding & Auth upgrade (Batch 2)', () => {
         expect(hasText(r, 'Public Liability Insurance')).toBe(true)
         expect(hasText(r, 'Required')).toBe(true)
         expect(hasText(r, 'Scan Document')).toBe(true)
+        const scans = r.root.findAllByType(Button).filter(button => button.props.label === 'Scan Document')
+        expect(scans.map(button => button.props.variant)).toEqual(['primary', 'secondary'])
 
         // Must never expose raw enum strings to users
         expect(hasExactText(r, 'TRADE_LICENCE')).toBe(false)
@@ -260,6 +262,8 @@ describe('ADR-0069 Onboarding & Auth upgrade (Batch 2)', () => {
       expect(hasText(r, 'Choose file')).toBe(true)
       expect(hasText(r, 'Check Status')).toBe(false)
       expect(hasText(r, '1 of 2 uploaded')).toBe(true)
+      const next = r.root.findAllByType(Button).filter(button => button.props.variant === 'primary')
+      expect(next.map(button => button.props.label)).toEqual(['Re-upload'])
     })
 
     it('keeps the camera active until capture finishes and uploads only once on rapid taps', async () => {

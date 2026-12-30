@@ -16,14 +16,12 @@ import {
 import {
   AppText,
   Button,
-  Card,
   CheckCircle,
   Icon,
   NavHeader,
   ProgressSegments,
   Screen,
   ScreenFooter,
-  SectionLabel,
   makeStyles,
   useReducedMotion,
   useScrollHeader,
@@ -294,8 +292,8 @@ export function ABNScreen({ route, navigation }: any) {
 
           {/* Section 1: Personal details */}
           <View style={styles.section}>
-            <SectionLabel label="Personal details" />
-            <Card tone="surface" padding="md" style={styles.card}>
+            <AppText variant="headline" weight="600" accessibilityRole="header">Personal details</AppText>
+            <View style={styles.fields}>
               <View style={stackNames ? styles.stack : styles.row}>
                 <View style={stackNames ? undefined : styles.flex}>
                   <FormField
@@ -361,13 +359,13 @@ export function ABNScreen({ route, navigation }: any) {
                 returnKeyType="next"
                 onSubmitEditing={() => abnRef.current?.focus()}
               />
-            </Card>
+            </View>
           </View>
 
           {/* Section 2: Business & ABN */}
           <View style={styles.section}>
-            <SectionLabel label="Business & ABN" />
-            <Card tone="surface" padding="md" style={styles.card}>
+            <AppText variant="headline" weight="600" accessibilityRole="header">Business & ABN</AppText>
+            <View style={styles.fields}>
               <FormField
                 form={form}
                 ref={abnRef}
@@ -426,13 +424,13 @@ export function ABNScreen({ route, navigation }: any) {
                   We verify details directly with the Australian Business Register (ABR) to activate client invoicing and payments.
                 </AppText>
               </View>
-            </Card>
+            </View>
           </View>
 
           {/* Section 3: Legal Consents */}
           <View style={styles.section}>
-            <SectionLabel label="Legal Agreements" />
-            <Card tone="surface" padding="md" style={styles.card}>
+            <AppText variant="headline" weight="600" accessibilityRole="header">Legal Agreements</AppText>
+            <View style={styles.fields}>
               <AppText variant="caption" tone="muted">
                 Open each document and tap I Accept.
               </AppText>
@@ -478,7 +476,7 @@ export function ABNScreen({ route, navigation }: any) {
                 </AppText>
                 <Icon name="chevronRight" size={16} color={colors.textSubtle} />
               </Pressable>
-            </Card>
+            </View>
           </View>
           {missingRequirements.length > 0 ? (
             <AppText variant="caption" tone="muted">
@@ -495,7 +493,7 @@ export function ABNScreen({ route, navigation }: any) {
         onRequestClose={() => setActiveModal(null)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContainer, { maxHeight: modalMaxHeight }]} accessibilityViewIsModal>
+          <View style={[styles.modalContainer, { maxHeight: modalMaxHeight }]} accessibilityViewIsModal onAccessibilityEscape={() => setActiveModal(null)}>
             <View style={styles.modalHeader}>
               <AppText variant="title" style={styles.modalTitle} accessibilityRole="header">
                 {activeModal === 'terms' && 'Terms of Service'}
@@ -670,7 +668,7 @@ const useStyles = makeStyles((t) => ({
   },
   section: { gap: t.space.s },
   narrow: { paddingHorizontal: t.space.m },
-  card: { gap: t.space.m, padding: t.space.m },
+  fields: { gap: t.space.m, paddingTop: t.space.m, borderTopWidth: 1, borderTopColor: t.colors.hairline },
   row: { flexDirection: 'row', gap: t.space.sm },
   stack: { gap: t.space.m },
   switchContainer: {
@@ -724,7 +722,7 @@ const useStyles = makeStyles((t) => ({
     borderBottomColor: t.colors.hairline,
   },
   modalTitle: { flex: 1 },
-  modalCloseButton: { padding: t.space.xs },
+  modalCloseButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   modalScrollContent: { paddingVertical: t.space.m },
   modalSectionTitle: {
     marginTop: t.space.m,

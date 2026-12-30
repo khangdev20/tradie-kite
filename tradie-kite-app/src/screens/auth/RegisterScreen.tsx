@@ -10,6 +10,7 @@ import { useAuthStore } from '../../store/auth.store'
 import { AuthMessage } from './AuthMessage'
 import { isOffline, isValidEmail, isValidMobile, normaliseMobileInput, toE164, waitMinutes } from './authForm'
 import { PasswordLevel, isPasswordLevel } from './PasswordLevel'
+import { useAuthGutter } from './useAuthGutter'
 
 type Step = 1 | 2 | 3
 const STEPS = 3
@@ -17,6 +18,7 @@ const STEPS = 3
 export const RegisterScreen = ({ navigation }: any) => {
   const { t } = useTranslation('common')
   const styles = useStyles()
+  const gutter = useAuthGutter()
   const form = useFormScroll()
   const { bottom } = useSafeAreaInsets()
   const { registerWithEmail, sendOtp, isLoading } = useAuthStore()
@@ -146,7 +148,7 @@ export const RegisterScreen = ({ navigation }: any) => {
       <SafeAreaView style={styles.container} edges={['left', 'right']}>
         <NavHeader title={heading} leadingLabel={t('auth.back')} onLeadingPress={back} divider={false} />
         <ScrollView ref={form.scroll} contentContainerStyle={styles.grow} keyboardShouldPersistTaps="handled">
-          <View ref={form.content} collapsable={false} style={[styles.content, { paddingBottom: Math.max(16, bottom) }]}>
+          <View ref={form.content} collapsable={false} style={[styles.content, gutter, { paddingBottom: Math.max(16, bottom) }]}>
             <View style={styles.step}>
               <AppText variant="caption" weight="600" tone="muted" accessibilityElementsHidden importantForAccessibility="no">
                 {t('auth.stepOf', { current: step, total: STEPS })}
@@ -280,7 +282,7 @@ export const RegisterScreen = ({ navigation }: any) => {
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg },
-  content: { flexGrow: 1, padding: t.space.l, paddingTop: t.space.s, gap: t.space.sm },
+  content: { flexGrow: 1, paddingTop: t.space.sm, gap: t.space.m },
   grow: { flexGrow: 1 },
   step: { gap: t.space.xs },
   form: { gap: t.space.m },

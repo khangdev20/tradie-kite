@@ -37,7 +37,7 @@ export function LanguageScreen({ navigation }: any) {
         />
       }
     >
-      <View style={styles.list} accessibilityRole="radiogroup">
+      <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={t('language.title')}>
         {LANGUAGE_OPTIONS.map((option) => (
           <SelectableRow
             key={option.value}
@@ -64,6 +64,8 @@ export function LanguageScreen({ navigation }: any) {
 
 const useStyles = makeStyles((t) => ({
   list: {
-    marginTop: t.space.sm,
+    marginTop: t.space.m,
+    borderTopColor: t.colors.hairline,
+    borderTopWidth: 1,
   },
 }))

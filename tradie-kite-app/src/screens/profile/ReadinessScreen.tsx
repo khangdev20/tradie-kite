@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { RefreshControl, View } from 'react-native'
+import { RefreshControl, useWindowDimensions, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import type { ProfileStackParamList } from '../../app/navigation/types'
 import {
   AppText,
   Banner,
   Button,
-  Card,
   ListGroup,
   ListRow,
   NavHeader,
@@ -31,6 +30,8 @@ type Props = NativeStackScreenProps<ProfileStackParamList, 'Readiness'>
 
 export function ReadinessScreen({ navigation }: Props) {
   const styles = useStyles()
+  const { width, fontScale } = useWindowDimensions()
+  const stacked = width / fontScale < 400
   const { colors } = useTheme()
   const [items, setItems] = useState<ReadinessItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -118,11 +119,11 @@ export function ReadinessScreen({ navigation }: Props) {
 
       {items.length > 0 ? (
         <>
-          <Card tone="soft" style={styles.checklist}>
+          <View style={styles.checklist}>
             <AppText variant="label" tone="muted">
               Your checklist
             </AppText>
-            <AppText variant="hero" importantForAccessibility="no" accessibilityElementsHidden>
+            <AppText variant="heading" importantForAccessibility="no" accessibilityElementsHidden>
               {readyText}
             </AppText>
             <ProgressSegments items={progress} accessibilityLabel={readyText} />
@@ -137,15 +138,16 @@ export function ReadinessScreen({ navigation }: Props) {
                 All required trade checks are up to date.
               </AppText>
             )}
-          </Card>
+          </View>
 
-          <ListGroup topDivider={false}>
+          <ListGroup>
             {items.map((item, index) => (
               <ListRow
                 key={item.key}
                 title={item.name}
-                subtitle={item.detail}
-                trailing={
+                subtitle={stacked ? [item.status, item.detail].filter(Boolean).join(' · ') : item.detail}
+                accessibilityLabel={[item.name, item.status, item.detail].filter(Boolean).join(', ')}
+                trailing={stacked ? undefined :
                   <StatusText
                     label={item.status}
                     tone={item.state === 'todo' ? 'neutral' : item.state}

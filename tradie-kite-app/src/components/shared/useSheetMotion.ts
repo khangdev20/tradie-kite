@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { Animated, Easing, PanResponder } from 'react-native'
+import { Animated, Easing, PanResponder, Platform } from 'react-native'
 import { useReducedMotion } from '@tradiemate/ui-native'
+
+// On Android, the first native animation can finish before the Dialog attaches
+// its view, leaving the sheet at its starting offset. Keep both animations on
+// the same driver so a drag can interrupt the entrance safely.
+const useNativeDriver = Platform.OS !== 'android'
 
 /** Attach panHandlers to the handle and title when the body can scroll. */
 export function useSheetMotion(visible: boolean, onClose: () => void) {
@@ -15,7 +20,7 @@ export function useSheetMotion(visible: boolean, onClose: () => void) {
       toValue: 0,
       duration: 220,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver,
     })
     enter.start()
     return () => enter.stop()
@@ -34,7 +39,7 @@ export function useSheetMotion(visible: boolean, onClose: () => void) {
         toValue: 0,
         duration: 150,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver,
       }).start()
     }
     return PanResponder.create({

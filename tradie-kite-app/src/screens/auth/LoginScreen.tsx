@@ -22,10 +22,12 @@ import {
   toE164,
   waitMinutes,
 } from './authForm'
+import { useAuthGutter } from './useAuthGutter'
 
 export const LoginScreen = ({ navigation, route }: any) => {
   const { t } = useTranslation('common')
   const styles = useStyles()
+  const gutter = useAuthGutter()
   const { width, fontScale } = useWindowDimensions()
   const stacked = width / fontScale < 290
   const { colors } = useTheme()
@@ -165,11 +167,11 @@ export const LoginScreen = ({ navigation, route }: any) => {
         {/* Re-measure native text when iOS changes Dynamic Type while the form is open. */}
         <ScrollView key={fontScale} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" bounces={false}>
           <SignInHero navigation={navigation} />
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, gutter]}>
 
             {needsReauth ? <AuthMessage message={t('auth.sessionEnded')} /> : null}
 
-            <View accessibilityRole="radiogroup" accessibilityLabel={t('auth.signInWith')} style={styles.toggle}>
+            <View accessibilityRole="radiogroup" accessibilityLabel={t('auth.signInWith')} style={[styles.toggle, stacked && styles.stack]}>
               {(['mobile', 'email'] as const).map((option) => {
                 const checked = tab === option
                 return (
@@ -180,7 +182,7 @@ export const LoginScreen = ({ navigation, route }: any) => {
                     accessibilityState={{ checked }}
                     disabled={busy}
                     onPress={() => !checked && selectTab(option)}
-                    style={[styles.option, checked && styles.optionChecked]}
+                    style={[styles.option, stacked && styles.stacked, checked && styles.optionChecked]}
                   >
                     <AppText variant="label" weight={checked ? '600' : '500'} tone={checked ? 'default' : 'muted'}>
                       {t(option === 'mobile' ? 'auth.tabMobile' : 'auth.tabEmail')}
@@ -215,7 +217,7 @@ export const LoginScreen = ({ navigation, route }: any) => {
                   wrapLabel
                   label={pending === 'mobile' ? t('auth.sendingCode') : t('auth.textMeCode')}
                   loading={pending === 'mobile'}
-                trailingIcon="arrowRight"
+                  trailingIcon="arrowRight"
                   disabled={busy && pending !== 'mobile'}
                   onPress={submitMobile}
                 />
@@ -286,7 +288,7 @@ export const LoginScreen = ({ navigation, route }: any) => {
                   wrapLabel
                   label={pending === 'email' ? t('auth.signingIn') : t('auth.signIn')}
                   loading={pending === 'email'}
-                trailingIcon="arrowRight"
+                  trailingIcon="arrowRight"
                   disabled={locked || (busy && pending !== 'email')}
                   onPress={submitEmail}
                 />
@@ -305,7 +307,7 @@ export const LoginScreen = ({ navigation, route }: any) => {
                   accessibilityLabel={t('auth.continueApple')}
                   disabled={busy}
                   onPress={() => social(loginWithApple)}
-                  style={[styles.social, stacked && styles.stackedSocial, styles.apple, busy && styles.dim]}
+                  style={[styles.social, stacked && styles.stacked, styles.apple, busy && styles.dim]}
                 >
                   <AppleIcon size={20} color={colors.onInverse} />
                   <AppText variant="button" style={styles.shrink} tone="onInverse">{t('auth.continueApple')}</AppText>
@@ -316,7 +318,7 @@ export const LoginScreen = ({ navigation, route }: any) => {
                 accessibilityLabel={Platform.OS === 'ios' ? t('auth.continueGoogle') : t('auth.continueGoogleFull')}
                 disabled={busy}
                 onPress={() => social(loginWithGoogle)}
-                style={[styles.social, stacked && styles.stackedSocial, styles.google, busy && styles.dim]}
+                style={[styles.social, stacked && styles.stacked, styles.google, busy && styles.dim]}
               >
                 <GoogleIcon size={20} />
                 <AppText variant="button" style={styles.shrink}>
@@ -354,16 +356,7 @@ export const LoginScreen = ({ navigation, route }: any) => {
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg },
   scroll: { flexGrow: 1 },
-  // The form sits on a sheet that overlaps the green header.
-  sheet: {
-    flexGrow: 1,
-    marginTop: -t.space.l,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    backgroundColor: t.colors.bg,
-    padding: t.space.l,
-    gap: t.space.m,
-  },
+  sheet: { flexGrow: 1, paddingVertical: t.space.ml, gap: t.space.m },
   toggle: {
     flexDirection: 'row',
     gap: t.space.xs,
@@ -389,7 +382,7 @@ const useStyles = makeStyles((t) => ({
   divider: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm, marginTop: t.space.s },
   rule: { flex: 1, height: 1, backgroundColor: t.colors.hairline },
   stack: { flexDirection: 'column' },
-  stackedSocial: { flex: 0 },
+  stacked: { flex: 0 },
   shrink: { flexShrink: 1 },
   socials: { flexDirection: 'row', gap: t.space.sm },
   social: {

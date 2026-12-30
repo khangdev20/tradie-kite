@@ -208,6 +208,10 @@ export function DocumentUploadScreen() {
     return doc ? doc.status : 'MISSING'
   }
 
+  const nextDocument = onboardingStatusFailed ? undefined : requiredDocuments.find(type =>
+    ['MISSING', 'EXPIRED', 'REJECTED'].includes(getDocStatus(type)),
+  )
+
   return (
     <Screen
       key={fontScale}
@@ -276,7 +280,7 @@ export function DocumentUploadScreen() {
               : 'We’re checking your application. Tap Check Status to see if your account is ready.'}
           </AppText>
 
-          <Card tone="surface" padding="md" style={styles.checklistCard}>
+          <View style={styles.checklist}>
             <AppText variant="bodyStrong" style={styles.checklistTitle}>
               Submitted Documents
             </AppText>
@@ -292,7 +296,7 @@ export function DocumentUploadScreen() {
                 />
               )
             })}
-          </Card>
+          </View>
         </View>
       ) : (
         <View style={styles.uploadContainer}>
@@ -313,12 +317,9 @@ export function DocumentUploadScreen() {
             const info = docInfo(docType)
 
             return (
-              <Card key={docType} tone="surface" padding="md" style={styles.docCard}>
+              <View key={docType} style={styles.docRow}>
                 <View style={[styles.docHeader, stacked && styles.stacked]}>
                   <View style={[styles.docTitleRow, stacked && styles.fullTitle]}>
-                    <View style={styles.docIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                      <Icon name="document" size={18} color={colors.text} />
-                    </View>
                     <AppText variant="bodyStrong" style={styles.docTitleText}>
                       {info.title}
                     </AppText>
@@ -337,7 +338,7 @@ export function DocumentUploadScreen() {
                       disabled={isStoreLoading}
                       accessibilityLabel={isMissing ? `Scan ${info.title}` : `Re-upload ${info.title} using camera`}
                       onPress={() => handleUploadClick(docType)}
-                      variant={isMissing ? 'primary' : 'secondary'}
+                      variant={docType === nextDocument ? 'primary' : 'secondary'}
                       size="md"
                       icon="camera"
                       wrapLabel
@@ -354,7 +355,7 @@ export function DocumentUploadScreen() {
                     />
                   </>
                 ) : null}
-              </Card>
+              </View>
             )
           })}
         </View>
@@ -473,8 +474,10 @@ const useStyles = makeStyles((t) => ({
     gap: t.space.xs,
     marginBottom: t.space.xs,
   },
-  docCard: {
-    padding: t.space.m,
+  docRow: {
+    paddingTop: t.space.m,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.hairline,
     gap: t.space.sm,
   },
   stacked: { flexDirection: 'column', alignItems: 'flex-start' },
@@ -491,14 +494,6 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.space.s,
     minWidth: 0,
-  },
-  docIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: t.colors.fill,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   docTitleText: {
     flex: 1,
@@ -525,7 +520,10 @@ const useStyles = makeStyles((t) => ({
   reviewSubtitle: {
     lineHeight: 22,
   },
-  checklistCard: {
+  checklist: {
+    paddingTop: t.space.m,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.hairline,
     width: '100%',
   },
   checklistTitle: {

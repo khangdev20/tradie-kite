@@ -9,7 +9,6 @@ import {
   ListRow,
   NavHeader,
   Screen,
-  SectionLabel,
   SkeletonList,
   StatusText,
   type StatusTone,
@@ -326,20 +325,20 @@ export function ProfileScreen({ navigation }: any) {
       />
 
       <View style={styles.section}>
-        <SectionLabel label={subscription ? 'Available plans' : 'Upgrade plan'} />
+        <AppText variant="headline" weight="600" accessibilityRole="header">{subscription ? 'Available plans' : 'Upgrade plan'}</AppText>
         {plansLoading ? (
           <SkeletonList rows={2} trailing={false} accessibilityLabel="Loading plans" />
         ) : plans.length === 0 ? (
           <Button label="Retry loading plans" variant="text" onPress={loadPlans} />
         ) : (
-          <View style={styles.summary}>
+          <View style={styles.divider}>
             {plans.map((plan, index) => {
               const isCurrent = subscription?.planCode === plan.code
               return (
                 <View key={plan.code} style={[styles.plan, index > 0 && styles.divider]}>
                   <View style={styles.spread}>
-                    <AppText variant="subtitle" accessibilityRole="header">{plan.displayName}</AppText>
-                    <AppText variant="bodyStrong" tabular>{formatAUD(plan.priceCents)} / mo</AppText>
+                    <AppText variant="navTitle" accessibilityRole="header">{plan.displayName}</AppText>
+                    <AppText variant="headline" weight="600" tabular>{formatAUD(plan.priceCents)} / mo</AppText>
                   </View>
                   {plan.features.map((feature, i) => (
                     <View key={i} style={styles.feature}>
@@ -401,8 +400,8 @@ const useStyles = makeStyles((t) => ({
   flex: { flex: 1 },
   scrollContent: { paddingTop: t.space.m, paddingBottom: t.space.xxl, gap: t.space.l },
   section: { gap: t.space.sm },
-  summary: { backgroundColor: t.colors.surface, borderRadius: t.radius.card, paddingHorizontal: t.space.ml },
-  summaryBody: { paddingVertical: t.space.ml, gap: t.space.xs },
+  summary: { borderBottomColor: t.colors.hairline, borderBottomWidth: 1 },
+  summaryBody: { paddingBottom: t.space.m, gap: t.space.xs },
   planTop: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
   planLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: t.space.sm },
   spread: {
@@ -418,8 +417,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.space.sm, borderTopWidth: 1, borderTopColor: t.colors.hairline,
   },
   syncRow: {
-    backgroundColor: t.colors.surface, borderRadius: t.radius.card, paddingHorizontal: t.space.m,
-    marginTop: -t.space.sm, gap: t.space.s,
+    marginTop: -t.space.m, gap: t.space.s,
   },
   plan: { gap: t.space.s, paddingVertical: t.space.m },
   divider: { borderTopColor: t.colors.hairline, borderTopWidth: 1 },

@@ -13,6 +13,7 @@ import { useAuthStore } from '../../store/auth.store'
 import { ApiError } from '../../services/apiService'
 import { continueOnboarding } from './authForm'
 import { AuthMessage } from './AuthMessage'
+import { useAuthGutter } from './useAuthGutter'
 
 const resendCooldown = 30
 
@@ -21,6 +22,7 @@ export const OTPScreen = ({ route, navigation }: any) => {
   const attach = mode === 'attachPhone'
   const { t } = useTranslation('common')
   const styles = useStyles()
+  const gutter = useAuthGutter()
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -112,7 +114,7 @@ export const OTPScreen = ({ route, navigation }: any) => {
       }
     >
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, gutter]} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
             <AppText tone="muted">
               {t(attach ? 'auth.otpAttachDescription' : 'auth.otpDescription', { phone: displayPhone })}
@@ -155,13 +157,13 @@ export const OTPScreen = ({ route, navigation }: any) => {
           />
 
           {remaining > 0 ? (
-            <AppText tone="muted">{t('auth.resendCountdown', { count: remaining })}</AppText>
+            <AppText tone="muted" variant="label">{t('auth.resendCountdown', { count: remaining })}</AppText>
           ) : (
             <AuthMessage message={t('auth.resendAvailable')} tone="muted" />
           )}
           <Button
             label={resendLabel}
-            variant="secondary"
+            variant="text"
             disabled={remaining > 0 || isLoading}
             onPress={resend}
           />
@@ -173,7 +175,7 @@ export const OTPScreen = ({ route, navigation }: any) => {
 
 const useStyles = makeStyles((t) => ({
   flex: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: t.size.screenPadding, paddingTop: t.space.s, paddingBottom: t.space.l, gap: t.space.m },
+  content: { flexGrow: 1, paddingTop: t.space.m, paddingBottom: t.space.l, gap: t.space.m },
   header: { gap: t.space.s, marginBottom: t.space.s },
   otpContainer: { position: 'relative' },
   hiddenInput: {

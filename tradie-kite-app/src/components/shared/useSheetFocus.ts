@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Platform, type View } from 'react-native'
+import { AccessibilityInfo, AppState, Platform, type Text, type View } from 'react-native'
+
+/** Wait for the native dialog to release window focus before restoring TalkBack / VoiceOver. */
+export function restoreFocusAfterDismiss(resolve: () => Text | View | null, announcement?: string) {
+  const timer = setTimeout(() => {
+    const target = resolve()
+    if (!target) return
+    target.focus()
+    AccessibilityInfo.sendAccessibilityEvent(target, 'focus')
+    if (announcement) AccessibilityInfo.announceForAccessibility(announcement)
+  }, Platform.OS === 'android' ? 650 : 300)
+  return () => clearTimeout(timer)
+}
 
 /** Return to the opening control after cancellation, but never steal focus after navigation. */
 export function useSheetFocus() {
@@ -20,17 +32,7 @@ export function useSheetFocus() {
     }
     if (!restore.current) return
     restore.current = false
-    // Let TalkBack finish restoring window focus before focusing the trigger.
-    const timer = setTimeout(
-      () => {
-        if (trigger.current) {
-          trigger.current.focus()
-          AccessibilityInfo.sendAccessibilityEvent(trigger.current, 'focus')
-        }
-      },
-      Platform.OS === 'android' ? 650 : 300,
-    )
-    return () => clearTimeout(timer)
+    return restoreFocusAfterDismiss(() => trigger.current)
   }, [visible, dismiss])
 
   return { visible, trigger, dismiss, setVisible }

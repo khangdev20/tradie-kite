@@ -10,17 +10,27 @@ import {
   makeStyles,
   NavHeader,
   Screen,
-  SectionLabel,
   StatusDot,
   useScrollHeader,
   useTheme,
 } from '@tradiemate/ui-native'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import { useNetworkState } from '../../hooks/useNetworkState'
+import { queueContext } from '../../offline/queueContext'
+import { MAX_RETRIES } from '../../offline/retryLimit'
+import { useAuthStore } from '../../store/auth.store'
 import { formatQueueAction } from '../../utils/queueLabels'
 
 export function SyncHealthScreen({ navigation }: any) {
-  const { queue, syncQueue, clearQueue, syncing } = useOfflineQueue()
+  const { queue, syncQueue, clearQueue, syncing, resolveId } = useOfflineQueue()
+  const { tradieId, profileContext } = useAuthStore()
+  const profile = profileContext?.activeProfile
+  const rows = React.useMemo(() => queue.length ? queueContext(queue, resolveId) : [], [queue, resolveId])
+  const inScope = () => {
+    const state = useAuthStore.getState()
+    const current = state.profileContext?.activeProfile
+    return state.tradieId === tradieId && current?.id === profile?.id && current?.orgId === profile?.orgId
+  }
   const { isConnected, status: networkStatus } = useNetworkState()
   const { colors } = useTheme()
   const { t, language } = useAppTranslation()
@@ -41,6 +51,7 @@ export function SyncHealthScreen({ navigation }: any) {
     setSending(true)
     try {
       const result = await syncQueue(true)
+      if (!inScope()) return
       if (!result.success) {
         Alert.alert(t('sync.failed'), t('sync.failure'))
       } else if (result.syncedCount) {
@@ -49,6 +60,8 @@ export function SyncHealthScreen({ navigation }: any) {
       } else {
         Alert.alert(t('sync.none'), t('sync.noChanges'))
       }
+    } catch {
+      if (inScope()) Alert.alert(t('sync.failed'), t('sync.failure'))
     } finally {
       setSending(false)
     }
@@ -60,7 +73,7 @@ export function SyncHealthScreen({ navigation }: any) {
       t('sync.discardMessage', { count: queue.length }),
       [
         { text: t('auth.cancel'), style: 'cancel' },
-        { text: t('sync.discard'), style: 'destructive', onPress: clearQueue },
+        { text: t('sync.discard'), style: 'destructive', onPress: () => { if (inScope()) clearQueue() } },
       ],
     )
   }
@@ -70,7 +83,6 @@ export function SyncHealthScreen({ navigation }: any) {
   return (
     <Screen
       scroll
-      padded={false}
       onScroll={scrollHeader.onScroll}
       scrollEventThrottle={scrollHeader.scrollEventThrottle}
       contentStyle={styles.content}
@@ -93,7 +105,7 @@ export function SyncHealthScreen({ navigation }: any) {
           />
         </View>
         <View style={styles.summary}>
-          <AppText variant="subtitle">{pending}</AppText>
+          <AppText variant="headline" weight="600">{pending}</AppText>
           <AppText variant="bodySm" tone="muted">
             {isSyncing ? `${connection} · ${t('sync.uploading')}` : connection}
           </AppText>
@@ -102,18 +114,30 @@ export function SyncHealthScreen({ navigation }: any) {
 
       {queue.length > 0 ? (
         <View style={styles.queueSection}>
-          <SectionLabel label={t('queue.saved')} />
+          <AppText variant="headline" weight="600" accessibilityRole="header">{t('queue.saved')}</AppText>
           <ListGroup>
-            {queue.map((item, index) => {
+            {rows.map(({ item, label, invoice, jobId }, index) => {
               const info = formatQueueAction(item.action, t)
+              const paused = (item.retryCount ?? 0) >= MAX_RETRIES
+              const state = t(paused ? 'fieldDay.paused' : 'fieldDay.pending')
+              const time = new Date(item.timestamp).toLocaleString(language, {
+                day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+              })
+              const open = profile && (invoice || jobId) ? () => {
+                if (!inScope()) return
+                if (invoice) navigation.navigate('Invoices', { screen: 'InvoiceDetail', initial: false, params: { invoice } })
+                else navigation.navigate('JobDetail', { jobId })
+              } : undefined
               return (
                 <ListRow
                   key={item.id}
                   leading={<StatusDot tone="warning" />}
-                  title={info.title}
-                  subtitle={item.retryCount ? t('queue.retry') : new Date(item.timestamp).toLocaleString(language, {
-                    day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
-                  })}
+                  title={[info.title, label].join(' · ')}
+                  subtitle={[time, state].join(' · ')}
+                  subtitleTone={paused ? 'danger' : 'muted'}
+                  onPress={open}
+                  chevron={!!open}
+                  accessibilityHint={open ? t(invoice ? 'fieldDay.viewInvoice' : 'fieldDay.viewJob') : undefined}
                   divider={index < queue.length - 1}
                 />
               )
@@ -121,6 +145,8 @@ export function SyncHealthScreen({ navigation }: any) {
           </ListGroup>
           <View style={styles.actions}>
             <Button label={isSyncing ? t('today.syncing') : t('auth.syncFirst')} onPress={handleSyncNow} disabled={isSyncing} />
+          </View>
+          <View style={styles.discard}>
             <Button label={t('sync.discardAll')} variant="text" onPress={handleClear} wrapLabel disabled={isSyncing} />
           </View>
         </View>
@@ -131,7 +157,8 @@ export function SyncHealthScreen({ navigation }: any) {
 
 const useStyles = makeStyles((t) => ({
   content: {
-    padding: t.space.l,
+    paddingTop: t.space.m,
+    paddingBottom: t.space.xl,
     gap: t.space.m,
   },
   status: {
@@ -144,7 +171,13 @@ const useStyles = makeStyles((t) => ({
   },
   summary: { flex: 1, gap: t.space.xs },
   queueSection: {
-    gap: t.space.xs,
+    gap: t.space.sm,
+  },
+  discard: {
+    marginTop: t.space.l,
+    paddingTop: t.space.sm,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.hairline,
   },
   actions: {
     marginTop: t.space.sm,
