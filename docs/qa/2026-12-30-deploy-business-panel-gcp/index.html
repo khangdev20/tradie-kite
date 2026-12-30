@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ADR-0160 · Triển khai tạm Business Panel lên GCP Cloud Run (dev)</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #142d46; background: #f6f8fa; font: 1rem/1.6 system-ui, -apple-system, sans-serif }
+    main { width: min(92%, 64rem); margin: clamp(1.2rem, 5vw, 3.5rem) auto }
+    h1, h2 { line-height: 1.25; margin: .45em 0 }
+    h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); letter-spacing: -.02em }
+    h2 { font-size: 1.3rem }
+    p { max-width: 78ch }
+    .meta, a { color: #145687; font-weight: 600 }
+    a { text-underline-offset: .2em }
+    .badge { display: inline-block; background: #fff4d6; color: #7a4f01; border: 1px solid #e6c26e; padding: .15rem .65rem; border-radius: 999px; font-size: .85rem; font-weight: 700 }
+    section { border-top: 1px solid #bfcdd9; padding-top: 1rem; margin-top: 1.6rem }
+    table { width: 100%; border-collapse: collapse; margin: .8rem 0; background: #fff; border: 1px solid #c9d4df }
+    th, td { text-align: left; padding: .6rem .75rem; border-bottom: 1px solid #dce5ee; vertical-align: top }
+    th { background: #eef3f8; font-weight: 650 }
+    code { background: #e7eff6; padding: .1rem .35rem; border-radius: .25rem; font-size: .9em; overflow-wrap: anywhere }
+    figure { margin: 1rem 0 }
+    img { display: block; width: 100%; height: auto; border: 1px solid #c9d4df; border-radius: .55rem; background: #fff }
+    figcaption { color: #3c5368; margin-top: .7rem; font-size: .95rem }
+    ul { padding-left: 1.25rem }
+    li { margin: .35rem 0 }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="meta">TradieKite · 30/12/2026 · Stage 2 Pre-Decision Gate · ADR-0160</div>
+    <h1>Triển khai tạm Business Panel lên Google Cloud Run (dev)</h1>
+    <p><span class="badge">STATUS: PENDING_HUMAN_APPROVAL</span> Đã hoàn tất Stage 1 (đối chiếu hạ tầng GCP/Cloudflare/1Password/code) và tạo đề xuất <a href="../../decisions/2026-12-30-deploy-business-panel-gcp.md">ADR-0160</a> tại commit <code>04230f1</code>. Chưa chỉnh sửa mã nguồn hay tạo tài nguyên GCP/Cloudflare trước khi được duyệt.</p>
+  </header>
+
+  <section>
+    <h2>Thay đổi trong đợt này</h2>
+    <ul>
+      <li>Tạo đề xuất <a href="../../decisions/2026-12-30-deploy-business-panel-gcp.md"><code>docs/decisions/2026-12-30-deploy-business-panel-gcp.md</code></a> (commit <code>04230f1</code>) cho phương án A: Cloud Run <code>tm-business-temp</code> (container <code>panel</code> + sidecar <code>redis:7-alpine</code>), Cloudflare Worker <code>tradiekite-dev-sites</code> cho <code>https://dev-sites.tradiekite.com.au</code>, cập nhật <code>tm-core-temp-env</code> (<code>BUSINESS_PANEL_URL</code>, <code>BUSINESS_WEBHOOK_URL</code>, <code>AUTH_COOKIE_DOMAIN=tradiekite.com.au</code>), cờ <code>BUSINESS_ALLOW_LOOPBACK_REDIS=1</code> cho Node sidecar và runbook <code>docs/deploy-business-gcp.md</code>.</li>
+      <li>Tạo báo cáo kiểm chứng Stage 2 tại trang này. Không có bí mật, mật khẩu hay dữ liệu cá nhân trong tài liệu hoặc ảnh chụp.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Kiểm tra hiện trạng đã thực hiện (chỉ đọc)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Hạng mục</th>
+          <th>Kết quả quan sát</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>GCP Cloud Run &amp; Artifact Registry (<code>project-0054b952-b787-4bd8-bf5</code>, <code>australia-southeast1</code>)</td>
+          <td>Đạt — Đang chạy <code>tm-core-temp</code> (<code>api</code> + sidecar <code>redis:7-alpine</code>) và <code>tm-web-temp</code> (đã đặt sẵn <code>BUSINESS_PANEL_URL=https://dev-sites.tradiekite.com.au</code>). Chưa có <code>tm-business-temp</code>.</td>
+        </tr>
+        <tr>
+          <td>Core secret <code>tm-core-temp-env</code> (chỉ kiểm tên khóa URL &amp; mã băm SHA-256)</td>
+          <td>Phát hiện cần cập nhật — <code>INTERNAL_SERVICE_TOKEN</code> và <code>OUTBOX_WEBHOOK_SECRET</code> đã khớp với vault Business; <code>BUSINESS_PANEL_URL</code> và <code>BUSINESS_WEBHOOK_URL</code> vẫn trỏ <code>http://localhost:4200</code>; <code>AUTH_COOKIE_DOMAIN</code> chưa được đặt.</td>
+        </tr>
+        <tr>
+          <td>Cloudflare &amp; DNS</td>
+          <td>Đạt — <code>wrangler</code> đã đăng nhập; <code>dev-api.tradiekite.com.au</code> và <code>dev.tradiekite.com.au</code> trả <code>200</code>; <code>dev-sites.tradiekite.com.au</code> chưa phân giải DNS.</td>
+        </tr>
+        <tr>
+          <td>Cấu hình ứng dụng <code>tradie-kite-business/panel</code></td>
+          <td>Xác nhận 2 điểm cần xử lý — <code>request-handler.ts</code> cần <code>BUSINESS_TRUSTED_PROXIES=loopback,linklocal,uniquelocal</code> (đã kiểm chứng với <code>@fastify/proxy-addr</code>); <code>server/config/schema.ts</code> cần cờ opt-in cho sidecar loopback Redis khi chạy <code>NODE_ENV=production</code>.</td>
+        </tr>
+        <tr>
+          <td>Liên kết tương đối trong ADR-0160</td>
+          <td>Đạt — 13/13 liên kết nội bộ tồn tại trong kho mã.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Ảnh chụp tài liệu đề xuất đã render</h2>
+    <figure>
+      <img src="./adr-0160-proposal.png" alt="Bản hiển thị tài liệu ADR-0160 gồm trạng thái PENDING_HUMAN_APPROVAL, danh sách Decisions for review và Serious impacts">
+      <figcaption><strong>Thao tác:</strong> Render trực tiếp <code>docs/decisions/2026-12-30-deploy-business-panel-gcp.md</code> (commit <code>04230f1</code>) qua Google Chrome headless. <strong>Kỳ vọng:</strong> Hiển thị đầy đủ trạng thái Stage 2, mục Decisions for review, Serious impacts, Metadata và bối cảnh hiện trạng không lỗi bố cục hay lộ dữ liệu nhạy cảm. <strong>Quan sát:</strong> Tài liệu hiển thị rõ ràng, đủ 5 quyết định cần duyệt và 4 rủi ro nghiêm trọng, không chứa bí mật hay thông tin cá nhân.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Hạng mục chưa kiểm chứng (chờ duyệt Stage 2)</h2>
+    <ul>
+      <li>Chưa sửa <code>tradie-kite-business/panel/server/config/schema.ts</code>, chưa chạy build/test cho thay đổi mã nguồn.</li>
+      <li>Chưa tạo Artifact Registry, Service Account, Secret Manager, Cloud Run <code>tm-business-temp</code> hay Cloudflare Worker <code>tradiekite-dev-sites</code>.</li>
+      <li>Chưa cập nhật <code>tm-core-temp-env</code>, chưa chạy smoke test trực tiếp trên <code>https://dev-sites.tradiekite.com.au</code> và chưa chụp ảnh giao diện Panel đã triển khai.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
