@@ -1,6 +1,6 @@
 # Thứ tự hoàn thiện ADR cho Free và Solo
 
-30/12/2026 · [Điều kiện phát hành](../first-launch.md) · [Hồ sơ đã hoàn tất](complete/README.md) · [Quy trình duyệt](README.md#review-format)
+31/12/2026 · [Điều kiện phát hành](../first-launch.md) · [Hồ sơ đã hoàn tất](complete/README.md) · [Quy trình duyệt](README.md#review-format)
 
 - **Việc tiếp theo trên API và app** — F01–F13 đã sửa local. Ưu tiên nghiệm thu các luồng P0 trên thiết bị và staging trước phát hành.
 - **Cần chuẩn bị ngay trên iOS** — Profile trong hai bản iPhone Debug và Release của `build-device` hết hạn lúc **01:29 ngày 01/01/2027 theo giờ Brisbane**. Cấp lại profile và kiểm tra quyền theo ADR-0126 và ADR-0131.
@@ -22,6 +22,8 @@
 **Đã sửa local** — TRAD-168 đã xử lý F01–F03 trong Core `76b94fa` và app `e745935`. Giữ lại các khoản chưa xác nhận để đối soát. Cập nhật Core trước hoặc cùng app. [ADR-0127](complete/2026-12-29-offline-subscription-and-review.md) đã hoàn tất phạm vi riêng, dùng lại [ca thử mất phản hồi](../qa/2026-12-29-offline-subscription-review.md) khi nghiệm thu.
 
 ## P1 · Việc làm được khi chưa có nhà cung cấp
+
+**AI Missed Call Assistant · TRAD-166** — Đưa [ADR-0152](2026-12-30-openai-in-job-voice.md) lên xét sớm. Sau duyệt, mô phỏng thợ bận hoặc không trả lời, khách đồng ý nói với AI và xác nhận gửi đúng một lời nhắn. Kiểm tra điều kiện đường dây song song. Không đợi AI-02 hoặc OCR, không thêm điều kiện phát hành Free/Solo.
 
 **Đã sửa local** — TRAD-199 · F08 và F11 theo [ADR-0148](2026-12-30-mobile-compact-lists.md) và [ADR-0103](2026-12-27-notifications-by-day.md). Giữ độ chính xác của thời điểm tạo khi phân trang. Đã lấy đủ 101 hóa đơn, 26 khách và 26 chi phí. Từ Today có thể cuộn đến tin cũ, mở hóa đơn rồi quay lại đúng tin đã đọc. [Kiểm thử và ảnh](../qa/2026-12-30-paging-and-notifications/index.html).
 
@@ -55,9 +57,9 @@ Cả sáu ADR dưới đây còn `PENDING_HUMAN_APPROVAL`. Thứ tự này ưu t
 | Thứ tự | Đề xuất | Quyết định cần chốt |
 | --- | --- | --- |
 | 1 | [ADR-0134 · Web khách hàng](2026-12-29-web-ux-reaudit-fixes.md) | Xem trước mục 04 khi chưa rõ kết quả thu tiền, 08 dừng theo dõi khi link trả 404/410, 01 và 05 khi bản đồ hoặc định vị mất tín hiệu. |
-| 2 | [ADR-0153 · Tích hợp cũ](2026-12-30-retire-legacy-third-party-remnants.md) · TRAD-172 | Trước khi thử OCR với ảnh thật, sửa thông tin Textract/OpenAI và khớp phiên bản điều khoản của Core, web, app. Đổi tên module và dọn lockfile có thể làm sau. |
-| 3 | [ADR-0005 · Mời khách](2026-11-28-mobile-invite-screen.md) · TRAD-15 | Xét cùng luồng Customers thuộc B8. Chốt cách ghi nhận đồng ý trước khi gửi SMS. |
-| 4 | [ADR-0152 · AI nhận cuộc gọi](2026-12-30-openai-in-job-voice.md) · TRAD-166 | Hoãn AI-05. Chỉ thử khi có ngoại lệ phạm vi, cách xin đồng ý, ngân sách và đường dây thử. |
+| 2 | [ADR-0152 · AI nhận cuộc gọi](2026-12-30-openai-in-job-voice.md) · TRAD-166 | Xét ngoại lệ AI-05 cho thử nghiệm nội bộ. Duyệt mô phỏng trước. Chốt SIM, khôi phục chuyển hướng và ngân sách trước khi thử đường dây. |
+| 3 | [ADR-0153 · Tích hợp cũ](2026-12-30-retire-legacy-third-party-remnants.md) · TRAD-172 | Trước khi thử OCR với ảnh thật, sửa thông tin Textract/OpenAI và khớp phiên bản điều khoản của Core, web, app. Đổi tên module và dọn lockfile có thể làm sau. |
+| 4 | [ADR-0005 · Mời khách](2026-11-28-mobile-invite-screen.md) · TRAD-15 | Xét cùng luồng Customers thuộc B8. Chốt cách ghi nhận đồng ý trước khi gửi SMS. |
 | 5 | [ADR-0018 · Mẫu website](2026-12-01-site-template-presets-import.md) | Để sau khi ra mắt Free và Solo. Xét lại nhu cầu nhập mẫu cho Business. |
 | 6 | [ADR-0078 · AI soạn website](2026-12-22-ai-assisted-website-drafts.md) | Để cùng nhóm Business. Xác nhận nhu cầu và phạm vi trước khi mở thử nghiệm. |
 

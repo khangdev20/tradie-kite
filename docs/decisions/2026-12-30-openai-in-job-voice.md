@@ -19,7 +19,7 @@
 ## Metadata
 
 - **Date created:** 2026-12-30
-- **Ưu tiên xét duyệt trong nhóm ADR-0152–0154:** **3/3 · Thấp**. [AI-05](../specs/2026-12-28-ai-features-first-launch.md) nằm ngoài phạm vi phát hành Free/Solo. Thử nghiệm cần phê duyệt ngoại lệ phạm vi. Trước khi gọi thử cần xác nhận ngân sách, SIM và đường dây Telnyx.
+- **Ưu tiên ngày 31/12/2026 · P1** — Chủ dự án muốn hoàn thiện [AI-05](../specs/2026-12-28-ai-features-first-launch.md) sớm hơn. Ưu tiên xét thử nội bộ trước AI-02 và OCR, song song với kiểm chứng hóa đơn. Giữ nguyên [P0 của Free/Solo](PRIORITIES.md) và yêu cầu duyệt ngoại lệ phạm vi. Chưa cấp quyền chuyển hướng SIM hoặc chi tiêu.
 - **Scope of impact:** TRAD-166 · `tradie-kite-api`, `tradie-kite-app`, cấu hình điện thoại thử nghiệm. Không thay đổi web, Business Panel hay giá Free/Solo.
 - **Related spec:** [AI-05, mục 4–5](../specs/2026-12-28-ai-features-first-launch.md), [hồ sơ](../specs/2026-11-30-auth-flow.md), [sản phẩm, nhóm B/G](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md), [mobile](../specs/2026-12-25-mobile-construction-style.md).
 - **Related decisions:** [ADR-0041](2026-12-04-phase-2-organisation-tenancy-and-storefront-sync.md), [ADR-0070](complete/2026-12-21-profile-tools-and-subscreens-upgrade.md), [ADR-0118](2026-12-28-free-activation-and-job-start.md), [ADR-0123](2026-12-28-calendar-offline-xero-and-release.md), [ADR-0145](2026-12-30-mobile-option-b-app-wide.md), [ADR-0149](2026-12-30-mobile-field-ux.md).
@@ -37,6 +37,10 @@ Chủ dự án muốn tận dụng credit OpenAI hiện có khi thợ đang làm
 ### Phương án A đề xuất · Giữ số cũ và thử đường gọi trước
 
 **Thứ tự triển khai sau khi được duyệt**
+
+**Mốc đầu tiên · Mô phỏng không phát sinh cước.** Dùng dữ liệu giả cho một thợ đang làm việc. Kiểm tra một cuộc bận và một cuộc không trả lời, từ lúc Core kiểm tra quyền đến khi khách xác nhận gửi lời nhắn. Bấm 1 chỉ cho phép nói với AI. Bấm 5 trước khi nghe xong, từ chối, gác máy, đổi hồ sơ hoặc phát lại sự kiện đều không được tạo thêm lời nhắn. Sau xác nhận hợp lệ có đúng một lời nhắn chờ, chưa có lịch hẹn hay lượt tạo việc. Dùng phản hồi mô phỏng cho hai nhà cung cấp, giữ tắt đường gọi thật.
+
+Trong lúc kiểm tra mô phỏng, chuẩn bị thông tin SIM, đường dây và chi phí ở bước 1. Không cần chờ đợt thử AI-01, AI-02 hoặc OCR. Các bước sau vẫn phụ thuộc vào kết quả thử đường dây.
 
 1. **Kiểm tra điều kiện.** Xác nhận SIM cho phép chuyển tới số Úc thông thường và ghi lại hai đích cũ. Ví dụ [Vodafone AU](https://www.vodafone.com.au/support/device/call-forwarding) chỉ cho prepaid chuyển tới voicemail hoặc Call Catcher. Kiểm tra số Telnyx đã kích hoạt, [hồ sơ đăng ký](https://support-v2.telnyx.com/en/articles/3505912-australia-did-requirements), giá, webhook HTTPS và quyền Realtime trong tổ chức API có credit. Thiếu điều kiện thì chỉ chạy mô phỏng, không đổi SIM hay tự mua dịch vụ.
 2. **Thử đường gọi.** Dùng cấu hình thử cố định và dữ liệu giả. Kiểm tra cả hai kiểu chuyển, khả năng giữ mã liên kết qua SIP, âm thanh hai chiều, phím bấm, ngắt cuộc gọi và chi phí. Dừng nếu sai hồ sơ, không đối chiếu được phiên, không ngắt được cuộc gọi hay không khôi phục được cấu hình cũ.
@@ -100,10 +104,26 @@ Theo [Design System v2](../web_design_system_v2_spec.md), tương phản WCAG AA
 
 ## 4. Verification Plan
 
+### Phiếu nghiệm thu đường dây thử · Tối đa 5 cuộc chuyển tiếp
+
+Trước khi gọi, chốt giới hạn tổng thời gian chặng A, trần cước viễn thông gồm chuyển hướng và cả hai chặng, quyền dùng SIM thử và cách khôi phục từng đích cũ. Mục tiêu chi OpenAI ở trên chỉ áp dụng cho AI. Kiểm tra thợ tự bắt máy trước, khi đó số cuộc chuyển tiếp phải bằng 0. Dừng nếu điều kiện này sai và tính mọi cuộc đã chuyển vào hạn mức.
+
+| Lượt chuyển tiếp | Dữ liệu giả trên SIM thử | Bằng chứng cần có |
+| --- | --- | --- |
+| 1 | Thợ không có việc đang làm | Không chuyển âm thanh sang OpenAI, không lưu lời nhắn. |
+| 2 | Đang làm việc, khách chọn 2 rồi 0 | Nghe lại được, từ chối được, không mở phiên AI. |
+| 3 | Máy bận, khách đồng ý và xác nhận | Mã phiên đúng qua SIP, âm thanh hai chiều, phím 5 sau lời đọc lại cho đúng một kết quả. |
+| 4 | Không trả lời, khách sửa số gọi lại | Phím 5 sớm không có hiệu lực. Chỉ xác nhận bản cuối sau khi phát hết. |
+| 5 | Không ghép được mã phiên SIP | Từ chối phiên, không giữ nội dung, kiểm tra kết thúc hai chặng và tổng phí. |
+
+Khi thử đường dây, đối chiếu sự kiện xác nhận bằng dữ liệu giả. Kiểm tra lưu lời nhắn và tạo việc trong mô phỏng, rồi nghiệm thu lại trên sản phẩm sau bước 3. Không dùng thời điểm mô hình sinh xong câu trả lời để kết luận khách đã nghe hết. Nếu chưa chứng minh được thời điểm phát xong hoặc chưa nhận được phím 5 sau chuyển SIP, dừng trước khi nối app. Khi kết thúc hoặc dừng sớm, khôi phục và kiểm tra riêng chuyển hướng lúc bận, lúc không trả lời và hộp thư thoại. Không ghi số điện thoại hay nội dung cuộc gọi vào báo cáo.
+
+### Kiểm tra tích hợp
+
 - [ ] Core chạy `npm run type-check`, `npm test`. Mobile chạy `npm run type-check`, `npm run lint`, `npm test -- --runInBand`. Kiểm tra migration và hồi quy Twilio/Vapi. Không đổi web.
 - [ ] Mô phỏng hai tổ chức, nhiều hồ sơ, nhận trực tiếp vào số ẩn, trạng thái đến sai thứ tự, đổi hồ sơ, gửi lại lệnh bắt đầu ngoại tuyến, kết thúc khi chưa đồng bộ, hết hạn và rút quyền. Xác minh luồng Vapi cũ không bật được thử nghiệm.
 - [ ] Kiểm tra từ chối, giấu số, sai chữ ký, thiếu mã SIP, mất WebSocket, hết credit, nói chen, sửa số, bấm gửi sớm hoặc hai lần. Trước xác nhận không có lời nhắn lưu trong hệ thống. Sau xác nhận chỉ có một lời nhắn, chưa có việc. Hai lần duyệt đồng thời chỉ sinh một việc và một lượt. Thử xóa dữ liệu, push lỗi, bàn phím, VoiceOver, TalkBack và chữ 200%.
-- [ ] **Sau duyệt, theo thứ tự.** Mô phỏng trước. Trên SIM thử được phép, xác nhận thợ tự bắt máy thì không vào Telnyx. Dùng tối đa 5 cuộc chuyển tiếp với dữ liệu giả gồm ngoài job, từ chối AI, máy bận và đồng ý, không trả lời và đồng ý, lỗi đường SIP. Xác minh mã SIP, phím 5, âm thanh, thời điểm ngắt và cước thực. Không gắn số của khách thật. Khôi phục từng đích cũ, kiểm tra lại cuộc gọi và voicemail. Không đạt thì dừng, ghi rõ kết quả và phần chưa kiểm chứng.
+- [ ] **Đường dây thử.** Sau khi mô phỏng đạt và có quyền thử thật, dùng phiếu trên với SIM thử và dữ liệu giả. Không gắn số khách thật. Đối soát cước, giờ ngắt từng chặng và việc khôi phục cả hai đích cũ. Ghi rõ ca chưa kiểm chứng nếu phải dừng.
 
 ## 5. Human Sign-off
 

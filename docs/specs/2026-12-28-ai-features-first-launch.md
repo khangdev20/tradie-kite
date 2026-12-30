@@ -2,6 +2,8 @@
 
 **Đề xuất sản phẩm · 28/12/2026 · TRAD-90 · Free và Solo tại Úc**
 
+**Cập nhật 31/12/2026 · TRAD-166.** Ưu tiên thử nội bộ **AI-05 · AI Missed Call Assistant** ở mức P1, song song với AI-01 và trước AI-02, AI-04. [ADR-0152](../decisions/2026-12-30-openai-in-job-voice.md) cần được duyệt trước khi bắt đầu mô phỏng. Thứ tự mở cho người dùng Free và Solo bên dưới vẫn giữ nguyên.
+
 **Cập nhật 29/12/2026 · TRAD-94.** Giữ OpenAI cho đợt AI đầu tiên. Giới hạn ngân sách thử nghiệm và chỉ mở rộng khi doanh thu Solo thực thu đủ bù phí sử dụng ở giá đầy đủ, kể cả khi hết credit. Không xây cơ chế chuyển nhà cung cấp.
 
 **Nếu chỉ làm một tính năng AI, hãy để thợ biến ghi chú cuối việc thành nháp hoá đơn.** Thợ vừa làm xong, còn nhớ rõ vật tư và số giờ làm. Họ có thể kiểm tra từng dòng ngay tại công trình. Ta đo được số phút tiết kiệm trước khi họ thu tiền.
@@ -38,7 +40,7 @@
 | 15 | AI-14 | AI Profit Insights | Giải thích chênh lệch thu chi theo việc khi đã gắn đủ chi phí. Báo rõ khoản thiếu, lấy số từ sổ Core. |
 | 16 | AI-18 | AI Business Coach | Gợi ý việc cần xem lại dựa trên nhiều kỳ có thể so sánh. Dẫn về báo cáo gốc, không tư vấn thuế. |
 | 17 | AI-16 | AI Website Builder | Thuộc gói website riêng. Chỉ dùng hồ sơ công khai và nội dung chủ chọn, chủ duyệt trước khi đăng. [ADR-0078](../decisions/2026-12-22-ai-assisted-website-drafts.md) đang chờ duyệt. |
-| 18 | AI-05 | AI Missed Call Assistant | Trợ lý nhận cuộc gọi thay thợ. Hoãn mở `voice-agent` vì chi phí theo phút, quyền ghi âm và rủi ro hứa lịch với khách. Cần quyết định riêng. |
+| 18 | AI-05 | AI Missed Call Assistant | [Ưu tiên P1 cho thử nội bộ](../decisions/2026-12-30-openai-in-job-voice.md). Khi thợ đang làm việc và không nghe máy, khách có thể đồng ý để lại lời nhắn. Thợ duyệt trước khi tạo việc. Chưa mở công khai. |
 
 ## 2. Tính năng thử đầu tiên · AI-01
 
