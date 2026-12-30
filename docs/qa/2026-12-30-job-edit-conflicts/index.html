@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>F09 và F10 · Hai máy cùng sửa công việc · TradieKite</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #142d46; background: #f6f8fa; font: 1rem/1.6 system-ui, sans-serif }
+    main { width: min(92%, 62rem); margin: clamp(1.2rem, 5vw, 4rem) auto }
+    h1, h2 { line-height: 1.2; text-wrap: balance; margin: .45em 0 }
+    h1 { font-size: clamp(1.9rem, 4.5vw, 3.2rem); letter-spacing: -.025em }
+    h2 { font-size: 1.4rem }
+    p { max-width: 76ch }
+    .meta, a { color: #145687; font-weight: 650 }
+    a { text-underline-offset: .2em }
+    section { border-top: 1px solid #bfcdd9; padding-top: 1rem; margin-top: 1.8rem }
+    article { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem }
+    figure { margin: 1rem 0 }
+    img { display: block; width: 100%; height: auto; border: 1px solid #c9d4df; border-radius: .55rem }
+    figcaption { color: #3c5368; margin-top: .75rem }
+    code { overflow-wrap: anywhere }
+    @media (max-width: 44rem) { article { display: block } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="meta">TradieKite · 30/12/2026 · TRAD-184</div>
+    <h1>Hai máy cùng sửa một công việc</h1>
+    <p><strong>Đang chờ duyệt phương án A.</strong> Đã đối chiếu <a href="../2026-12-30-provider-independent/checks.md">hai ca tái hiện</a> với Core và app. Chưa thay đổi mã sản phẩm.</p>
+  </header>
+  <article aria-label="Phương án đề xuất">
+    <section>
+      <h2>F09 · Dời lịch</h2>
+      <p>Hai máy cùng xem ca 9 giờ. Nếu một máy đã dời sang 11 giờ, máy còn lại phải thấy lịch mới trước khi xác nhận lựa chọn 13 giờ. Ca đã bắt đầu thì dừng tại đây.</p>
+    </section>
+    <section>
+      <h2>F10 · Lưu ghi chú</h2>
+      <p>Khi máy có mạng trở lại, giữ bản ghi chú đã sửa trên máy và bản mới trên Core. Thợ xem và chọn trong Job Detail. Hai bản giống nhau thì tự hoàn tất.</p>
+    </section>
+  </article>
+  <section>
+    <h2>Kiểm tra đề xuất</h2>
+    <p>Đã kiểm tra commit <code>89e34f9</code> của <a href="../../decisions/2026-12-30-job-reschedule-and-notes-conflicts.md">ADR-0159</a>, các liên kết tương đối và định dạng Git. Phương án dùng lại phiên bản công việc và hàng đợi hiện có. Core cần cập nhật trước app.</p>
+    <figure>
+      <a href="decision.png"><img src="decision.png" width="1500" height="827" alt="ADR-0159 lúc trình duyệt, gồm hai quyết định về lịch và ghi chú cùng ba rủi ro cần xem xét."></a>
+      <figcaption>Mở bản ADR từ commit <code>89e34f9</code> để kiểm tra thứ tự duyệt. Ảnh chụp cho thấy trạng thái chờ duyệt nằm trên hai quyết định và ba tác động, đúng mẫu của repo.</figcaption>
+    </figure>
+  </section>
+  <section>
+    <h2>Chưa xác minh</h2>
+    <p>Sau khi duyệt, cần kiểm thử hai yêu cầu đồng thời, ghi chú mất mạng, đổi hồ sơ và mở lại ứng dụng. Chưa chạy kiểm thử thay đổi sản phẩm hoặc kiểm tra trợ năng trên thiết bị thật.</p>
+  </section>
+</main>
+</body>
+</html>
