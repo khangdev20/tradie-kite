@@ -26,10 +26,32 @@
   <header>
     <div class="meta">TradieKite · TRAD-183 · 30/12/2026 · Chờ duyệt ADR-0158</div>
     <h1>Năm ứng dụng AI trên trang chủ</h1>
-    <p>Trang chủ giới thiệu công việc của thợ nhưng chưa nêu AI có thể giúp ở bước nào. Phương án A thêm một liên kết ở đầu trang và một mục riêng sau ba lợi ích chính. Mã web và quyền sử dụng AI vẫn giữ nguyên.</p>
-    <a href="#copy">Xem nội dung đề xuất</a>
+    <p>Phương án A cho thợ chọn việc, xem AI lấy dữ kiện từ đâu và tự kiểm tra kết quả. Liên kết ở đầu trang dẫn tới năm ví dụ sau phần lợi ích. Mã web và quyền sử dụng AI vẫn giữ nguyên.</p>
+    <a href="#copy">Xem nội dung đề xuất</a> · <a href="#before">Đối chiếu trang hiện tại</a>
   </header>
+  <section>
+    <h2>Từ ghi chú tới dòng công</h2>
+    <p>Hai hình dưới đây là ảnh chụp tài liệu ADR-0158 chứa bản thiết kế do AI tạo. Dữ liệu minh họa. Giao diện chưa được lập trình.</p>
+    <figure>
+      <img src="concept-desktop.jpg" alt="Ý tưởng máy tính với vòi đồng và nét vàng nối hai giờ trong ghi chú với hai giờ công trong nháp hóa đơn.">
+      <figcaption>Mở bản vẽ máy tính và đối chiếu ghi chú với kết quả. Nháp cần giữ hai giờ công, để trống giá và loại vòi khách cung cấp. Bản vẽ đáp ứng cả ba. Bản chữ trong ADR bổ sung “kitchen” vào ghi chú để nguồn và nháp cùng ghi rõ địa điểm lắp.</figcaption>
+    </figure>
+  </section>
   <section class="pair">
+    <div>
+      <h2>Từ biên lai tới khoản chi</h2>
+      <p>Trên điện thoại, ví dụ nằm ngay dưới tên tính năng được chọn. Trên máy tính, vùng bên phải thay đổi theo lựa chọn ở cột trái. Nhãn thử nội bộ hoặc đang cân nhắc luôn hiện cạnh tên.</p>
+      <p>Theo mẫu EXP-1, tiền vật tư A$100 cộng GST A$10 thành A$110. Người xem có thể đối chiếu với bản gốc mà không cần mở thêm màn hình.</p>
+      <h2>Điều chỉnh trước khi dựng web</h2>
+      <p>Đo từ mã màu trong ADR, chữ ngà trên nền xanh sâu đạt 14,09:1 và nét vàng trên nền xanh sâu đạt 9,75:1. Nét vàng trên giấy ngà chỉ đạt 1,45:1. Bản web cần thêm viền tối hoặc dùng nét xanh rừng trên giấy ngà, đạt 9,63:1.</p>
+      <p>Giữ cả hai giá trị dưới dạng văn bản, cho phép phóng lớn và tắt chuyển động. Dùng phím Tab để đến từng lựa chọn và Enter hoặc Space để mở ví dụ. Các thao tác này còn chờ kiểm thử sau duyệt.</p>
+    </div>
+    <figure>
+      <img src="concept-mobile.jpg" alt="Ý tưởng điện thoại mở Receipt scanning với biên lai mẫu và khoản chi A$110 bên dưới.">
+      <figcaption>Kiểm tra bản vẽ điện thoại theo EXP-1. Kỳ vọng chỉ lấy tổng một lần. Quan sát thấy tên, ngày 14/12/2026 và tổng A$110 khớp giữa biên lai và nháp. Chưa kiểm thử dịch vụ OCR thật.</figcaption>
+    </figure>
+  </section>
+  <section id="before" class="pair">
     <div>
       <h2>Khách thấy gì ở đầu trang?</h2>
       <p>Kiểm tra bản Next.js có sẵn trên máy tại đường dẫn <code>/</code> bằng Chromium, bật giảm chuyển động. Đối chiếu với mã tại <code>65a97c0</code> và cây trợ năng do Playwright cục bộ xuất.</p>
@@ -61,7 +83,7 @@
   </section>
   <section>
     <h2>Phạm vi xác minh</h2>
-    <p>Đã kiểm tra commit <code>7961320</code> chứa <code>2026-12-30-web-ai-preview.md</code>, đúng mẫu ADR, hai dòng trạng thái chờ duyệt, đủ ba mục trợ năng và 17 liên kết nội bộ hợp lệ. Đã kiểm tra thay đổi bằng <code>git diff --check</code> và <code>git show --check</code>.</p>
+    <p>Đã đối chiếu đề xuất gốc <code>7961320</code>, báo cáo hiện trạng <code>76aa324</code> và bản thiết kế mới <code>2d4d847</code>. Tệp <code>2026-12-30-web-ai-preview.md</code> đúng mẫu ADR, hai dòng trạng thái chờ duyệt, đủ ba mục trợ năng và 20 liên kết nội bộ hợp lệ gồm hai hình. Đã kiểm tra thay đổi bằng <code>git diff --check</code> và <code>git show --check</code>.</p>
     <p>Chưa chạy lại bản dựng, kiểm tra kiểu hay lint của web. Chờ duyệt để kiểm tra bố cục mới, điều hướng bàn phím, VoiceOver, phóng chữ, tương phản và chuyển động. Không gọi dịch vụ AI hoặc dùng dữ liệu khách hàng. Kiểm thử OCR trước đây dùng phản hồi mô phỏng.</p>
     <p class="meta">Đối chiếu TRAD-90, TRAD-103, TRAD-104 và TRAD-166 · ADR-0125, ADR-0129 và ADR-0152</p>
   </section>
