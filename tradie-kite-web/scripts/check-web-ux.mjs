@@ -1297,6 +1297,28 @@ for (const width of [320, 390, 768, 1440]) {
   });
 }
 
+test("AI choices show a pointer across each clickable row", async (t) => {
+  const { page } = await session(t, 1440, 900);
+  await page.goto(origin + "/#ai-preview");
+  const rows = page.locator("button.ai-choice");
+  await rows.first().waitFor();
+  async function checkCursors(disabledIndex) {
+    for (const [index, row] of (await rows.all()).entries()) {
+      await row.hover();
+      const cursors = await row.evaluate((button) =>
+        [button, ...button.querySelectorAll("svg, span")].map((el) => getComputedStyle(el).cursor),
+      );
+      assert.deepEqual([...new Set(cursors)], [index === disabledIndex ? "default" : "pointer"]);
+    }
+  }
+  await checkCursors(0);
+  await rows.nth(1).click();
+  await checkCursors(1);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.locator('button[aria-controls="ai-receipt"][aria-disabled="false"]').waitFor();
+  await checkCursors(-1);
+});
+
 test("AI examples remain readable without scripts or artwork", async (t) => {
   const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
   t.after(() => page.close());

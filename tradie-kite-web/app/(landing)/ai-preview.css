@@ -71,7 +71,7 @@
 }
 
 .ai-choice[aria-expanded="true"] { color: var(--gold) }
-.ai-choice[aria-disabled="true"] { cursor: default }
+button.ai-choice:not([aria-disabled="true"]) { cursor: pointer }
 .ai-choice::before {
   content: "";
   position: absolute;
@@ -84,7 +84,7 @@
 .ai-choice[aria-expanded="true"]::before { transform: scaleY(1) }
 
 @media (hover: hover) {
-  .ai-choice:hover { color: var(--gold) }
+  button.ai-choice:hover { color: var(--gold) }
 }
 
 .ai-example {
