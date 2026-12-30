@@ -2,6 +2,8 @@
 
 This directory stores records of architecture decisions, technical design, and user accessibility audits (**ADR + Human Accessibility Audit**).
 
+Start with [Free and Solo priorities](./PRIORITIES.md) for the next local checks, release blockers and proposals awaiting approval. See the [launch checklist](../first-launch.md) for verification steps.
+
 ## Purpose
 - Apply the **Pre-Decision Gate**: Prevent an agent or developer from writing code hastily before there is agreement on the architecture, trade-offs, and accessibility (A11y) experience.
 - Preserve the decision history so that later work sessions stay consistent with the system context.

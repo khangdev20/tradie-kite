@@ -2,6 +2,8 @@
 
 30/12/2026 · Australia/Brisbane · TRAD-165 · Free và Solo · [Báo cáo tương tác](index.html) · [Dữ liệu thử](evidence.json) · [Đối chiếu tuyến API](routes.csv)
 
+> **Sau đợt rà soát** — TRAD-168 đã sửa F01–F03 và kiểm thử với dữ liệu tách biệt. Báo cáo và dữ liệu bên dưới ghi nhận thời điểm trước khi sửa. Xem [thứ tự xử lý tiếp và các ca cần thử trên thiết bị](../../decisions/PRIORITIES.md).
+
 ## Kết luận
 
 Có thể tiếp tục hoàn thiện Free và Solo ngay với tài khoản thử đã kích hoạt, PostgreSQL và Redis cục bộ. Việc đầu tiên là giữ đúng khách, đúng công việc và đúng khoản thu. Ba lỗi P0 dưới đây đều tái hiện được khi không gọi dịch vụ ngoài.

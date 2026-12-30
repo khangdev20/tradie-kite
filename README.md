@@ -2,7 +2,7 @@
 
 TradieKite includes a React Native app, a Next.js website and a Fastify Core API.
 
-Start with the [first launch checklist](docs/first-launch.md) for current blockers, test evidence and release criteria.
+Use the [Free and Solo priorities](docs/decisions/PRIORITIES.md) to choose the next task or decision. The [first launch checklist](docs/first-launch.md) tracks test evidence and release criteria.
 
 See the [Core API deployment guide](docs/deploy-api-gcp.md) for manual Cloud Run releases and rollback on dev.
 
