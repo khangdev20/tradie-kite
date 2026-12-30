@@ -26,7 +26,7 @@ Chủ dự án muốn đặt khung iPhone quanh hai ảnh đã chỉ ra. [Bản 
 
 [Xem bản minh họa tĩnh cho Job và Invoice](../design/2026-12-30-web-iphone-frame/option-a.png)
 
-Đặt viền graphite mảnh bao quanh kính đen, bo góc theo chiều rộng màn hình, có phím cạnh và bóng đổ nhẹ. Dynamic Island là một hình thuôn nhỏ màu đen ở chính giữa khoảng trống của thanh trạng thái. Không thêm đồng hồ, pin hay thanh vuốt. Hình người thợ và bố cục trang giữ nguyên.
+Đặt viền graphite mảnh bao quanh kính đen, bo góc theo chiều rộng màn hình, có phím cạnh và bóng đổ nhẹ. Dynamic Island là một hình thuôn nhỏ màu đen ở chính giữa khoảng trống của thanh trạng thái. Theo yêu cầu bổ sung, thêm thanh vuốt Home màu đen nằm giữa vùng trống dưới cùng, bên dưới mọi nút của app. Giữ nguyên đồng hồ và pin. Hình người thợ và bố cục trang giữ nguyên.
 
 Dùng lớp trang trí CSS dùng chung, không thêm thư viện, JavaScript hay yêu cầu tải ảnh khung. Khung đi cùng hóa đơn trong chuyển động đầu trang và đứng yên khi đổi bước. Giữ vùng hiển thị ảnh, tỷ lệ và cách tải hiện tại. Trên màn hình hẹp, ưu tiên giữ khoảng cách với liên kết và giảm độ dày của viền. Nếu ảnh lỗi, giữ thông báo và ẩn chi tiết camera.
 
@@ -62,4 +62,4 @@ Giữ tương phản WCAG AA tối thiểu 4,5:1 cho chữ thường và 3:1 cho
 - **Decision** `APPROVED`
 - **Approver** Chủ dự án xác nhận trong cuộc trò chuyện
 - **Date approved** 30/12/2026
-- **Notes / Attached conditions** “Duyệt A · Viền graphite và Dynamic Island”. Áp dụng ở đầu trang và cả năm bước.
+- **Notes / Attached conditions** “Duyệt A · Viền graphite và Dynamic Island”. Áp dụng ở đầu trang và cả năm bước. Chủ dự án yêu cầu thêm thanh vuốt ở đáy màn hình trong ảnh phản hồi tiếp theo.
