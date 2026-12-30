@@ -16,6 +16,7 @@ import { SignatureScreen } from '../../src/screens/invoices/SignatureScreen'
 import { InvoiceScreen } from '../../src/screens/invoices/InvoiceScreen'
 import { InvoiceListScreen } from '../../src/screens/invoices/InvoiceListScreen'
 import { getLocalJobs } from '../../src/offline/repositories/jobRepository'
+import * as snapshots from '../../src/offline/snapshots'
 import { DashboardScreen } from '../../src/screens/dashboard/DashboardScreen'
 import { JobListScreen, isDashboardJob, jobDayLabel, jobSubtitle, jobSuburb } from '../../src/screens/jobs/JobListScreen'
 import { JobDetailScreen } from '../../src/screens/jobs/JobDetailScreen'
@@ -43,12 +44,15 @@ jest.mock('../../src/hooks/useNetworkState', () => ({
 jest.mock('../../src/hooks/useEntitlements', () => ({ useEntitlements: () => ({ isLimitReached: () => false, hasEntitlement: () => false }) }))
 let mockOwner = 'first'
 let mockTripProfile = false
-jest.mock('../../src/store/auth.store', () => ({ useAuthStore: (select?: (s: any) => unknown) => {
+jest.mock('../../src/store/auth.store', () => ({ useAuthStore: Object.assign((select?: (s: any) => unknown) => {
   const state = { firstName: 'Dave', tradieId: mockOwner, ...(mockTripProfile && {
     profileContextCurrent: true, profileContext: { activeProfile: { id: 'trip-profile' } },
   }) }
   return select ? select(state) : state
-} }))
+}, { getState: () => ({
+  tradieId: mockOwner, profileContextCurrent: true,
+  profileContext: { account: { id: mockOwner }, activeProfile: { id: 'p', orgId: 'org' } },
+}) }) }))
 jest.mock('../../src/services/location', () => ({
   startTracking: jest.fn(() => Promise.resolve()),
   stopTracking: jest.fn(() => Promise.resolve()),
@@ -489,7 +493,8 @@ describe('ADR-0143 form removal', () => {
 
 describe('New job follows NewJob.dc.html', () => {
   it('keeps one Save job action in the footer', async () => {
-    mockApi.post.mockImplementation((url: string) => body(url === '/maps/geocode' ? { confidence: 100 } : {}))
+    const owner = jest.spyOn(snapshots, 'snapshotOwner').mockReturnValue('snapshot:first:org:p:')
+    mockApi.post.mockImplementation((url: string) => body(url === '/maps/geocode' ? { confidence: 100 } : { id: 'job' }))
     const r = await render(<NewJobScreen navigation={navigation} />)
     expect(texts(r)).toContain('New job')
     for (const label of ['Customer', 'Phone', 'Job', 'Address', 'When', 'Est. duration']) {
@@ -505,6 +510,7 @@ describe('New job follows NewJob.dc.html', () => {
     }
     expect(pressable(r, 'Save')).toBeUndefined()
     await press(r, 'Save job')
+    owner.mockRestore()
     expect(mockApi.post).toHaveBeenCalledWith('/jobs', expect.objectContaining({ title: 'Leak', customerName: 'Sam' }),
       expect.objectContaining({ headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) }))
   })
@@ -536,10 +542,12 @@ describe('Quick job submission', () => {
 
   it('ignores a second tap in the same render', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
-    mockApi.post.mockResolvedValueOnce({ success: true, data: {} })
+    const owner = jest.spyOn(snapshots, 'snapshotOwner').mockReturnValue('snapshot:first:org:p:')
+    mockApi.post.mockResolvedValueOnce({ success: true, data: { id: 'job' } })
     const r = await fillQuickJob()
     const submit = pressable(r, 'Add Quick Job')!.props.onPress
     await act(async () => { await Promise.all([submit(), submit()]) })
+    owner.mockRestore()
     expect(mockApi.post).toHaveBeenCalledTimes(1)
     alert.mockRestore()
   })

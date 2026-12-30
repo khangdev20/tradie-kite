@@ -51,7 +51,12 @@ jest.mock('../../src/services/location', () => ({
 }))
 jest.mock('../../src/components/maps/TradieMapView', () => ({ TradieMapView: () => null }))
 jest.mock('../../src/offline/repositories/invoiceRepository', () => ({ saveOfflineSignature: jest.fn() }))
-jest.mock('../../src/store/auth.store', () => ({ useAuthStore: () => ({ firstName: 'Dave' }) }))
+jest.mock('../../src/store/auth.store', () => ({
+  useAuthStore: Object.assign(() => ({ firstName: 'Dave' }), { getState: () => ({
+    tradieId: 'dave', profileContextCurrent: true,
+    profileContext: { account: { id: 'dave' }, activeProfile: { id: 'p', orgId: 'org' } },
+  }) }),
+}))
 jest.mock('../../src/services/analytics', () => ({ trackEvent: jest.fn() }))
 
 const mockApi = api as unknown as { get: jest.Mock; post: jest.Mock }
@@ -263,7 +268,7 @@ describe('invoice detail', () => {
   it.each(['DRAFT', 'SENT', 'OVERDUE'])('takes payment for a %s invoice', async (status) => {
     const r = await open({ status })
     await press(r, 'Collect payment')
-    expect(navigation.navigate).toHaveBeenCalledWith('Payment', { status, invoiceNumber: 'INV-0002', invoiceId: 'i1', amountCents: 33990, gstCents: 3090 })
+    expect(navigation.navigate).toHaveBeenCalledWith('Payment', { status, profileId: 'p', invoiceNumber: 'INV-0002', invoiceId: 'i1', amountCents: 33990, gstCents: 3090 })
   })
 
   it.each(['PAID', 'VOID'])('does not take payment for a %s invoice', async (status) => {
@@ -430,7 +435,8 @@ describe('job time is picked, not typed', () => {
     ['New job', NewJobScreen, 'Save job', { Job: 'Leak', Customer: 'Sam', Phone: '0412345678', Address: '1 Pipe St' }],
     ['Quick job', QuickJobScreen, 'Add Quick Job', {}],
   ])('%s sends the picked time as ISO 8601', async (_name, Screen: React.ComponentType<any>, save, extra) => {
-    mockApi.post.mockImplementation((url: string) => body(url === '/maps/geocode' ? { confidence: 100 } : {}))
+    const owner = jest.spyOn(snapshots, 'snapshotOwner').mockReturnValue('snapshot:dave:org:p:')
+    mockApi.post.mockImplementation((url: string) => body(url === '/maps/geocode' ? { confidence: 100 } : { id: 'job' }))
     const r = await render(<Screen navigation={navigation} />)
     expect(hasText(r, 'Scheduled Date / Time')).toBe(false)
     await fill(r, { ...extra, 'Customer Name': 'Sam', 'Customer Phone': '0412345678', 'Street Address': '1 Pipe St' })
@@ -448,6 +454,7 @@ describe('job time is picked, not typed', () => {
     expect(hasText(r, '9:00 AM')).toBe(true)
 
     await press(r, save)
+    owner.mockRestore()
     expect(mockApi.post).toHaveBeenCalledWith('/jobs', expect.objectContaining({ scheduledAt: picked.toISOString() }),
       expect.objectContaining({ headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) }))
   })

@@ -25,6 +25,13 @@ export function useCreateRetry<T extends Record<string, unknown>>(form: 'job' | 
   const current = () => mounted.current && owner === snapshotOwner() &&
     profileId === useAuthStore.getState?.()?.profileContext?.activeProfile?.id
 
+  function matchesProfile() {
+    const { tradieId, profileContext } = useAuthStore.getState()
+    const profile = profileContext?.activeProfile
+    return !!tradieId && tradieId === profileContext?.account?.id && !!profileId &&
+      profile?.id === profileId && !!profile.orgId && owner === `snapshot:${tradieId}:${profile.orgId}:${profileId}:`
+  }
+
   function clear(attempt: PendingCreate<T>) {
     // A late response belongs to the original profile and cannot clear a newer save.
     if (owner && offlineStorage.getString(owner + storageKey) === JSON.stringify(attempt)) {
@@ -34,18 +41,21 @@ export function useCreateRetry<T extends Record<string, unknown>>(form: 'job' | 
   }
 
   async function post<R extends { id: string }>(payload: T, retryKey?: string) {
-    if (!current()) throw new Error(t('createRetry.profile'))
+    if (!current() || !owner || !profileId || !matchesProfile() || !useAuthStore.getState().profileContextCurrent) {
+      throw new Error(t('createRetry.profile'))
+    }
     const key = retryKey ?? `${form}-${Date.now()}-${Math.random().toString(36).slice(2)}`
     const attempt = { payload, key }
-    if (owner) {
-      const previous = snapshot<PendingCreate<T>>(storageKey)
-      if (previous?.key !== retryKey) throw new Error(t('createRetry.profile'))
-      // Write before sending so killing the app during the request cannot lose the key.
-      offlineStorage.set(owner + storageKey, JSON.stringify(attempt))
+    const previous = snapshot<PendingCreate<T>>(storageKey)
+    if (previous?.key !== retryKey) {
+      setPending(previous)
+      throw new Error(t('createRetry.check'))
     }
+    // Write before sending so killing the app during the request cannot lose the key.
+    offlineStorage.set(owner + storageKey, JSON.stringify(attempt))
     try {
       const response = await api.post<unknown, { data: R }>(form === 'customer' ? '/customers' : '/jobs', payload, {
-        headers: { 'Idempotency-Key': key, ...(profileId && { 'X-Expected-Profile-Id': profileId }) },
+        headers: { 'Idempotency-Key': key, 'X-Expected-Profile-Id': profileId },
       })
       if (!response?.data?.id) throw new Error(t('createRetry.unknown'))
       clear(attempt)
@@ -66,7 +76,10 @@ export function useCreateRetry<T extends Record<string, unknown>>(form: 'job' | 
     // A previous screen's POST may finish before review or while the alert is open.
     const unchanged = () => {
       if (!current()) return false
-      if (!owner) return true
+      if (!matchesProfile()) {
+        Alert.alert(t('createRetry.profile'))
+        return false
+      }
       const latest = snapshot<PendingCreate<T>>(storageKey)
       if (latest?.key === key) return true
       setPending(latest)

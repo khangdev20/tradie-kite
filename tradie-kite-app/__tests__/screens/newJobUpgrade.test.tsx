@@ -67,7 +67,16 @@ const press = async (r: Renderer, label: string) => {
   })
 }
 
+function selectProfile(id: string) {
+  const activeProfile = { id, orgId: 'org', orgName: 'Fixture', role: 'owner' as const }
+  const profileContext = { account: { id: 'a', firstName: 'A', lastName: 'B' }, activeProfile, profiles: [activeProfile] }
+  TokenStorage.setProfileContext(profileContext)
+  useAuthStore.setState({ tradieId: 'a', profileContext, profileContextCurrent: true })
+}
+
 beforeEach(() => {
+  TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
+  selectProfile('p')
   jest.clearAllMocks()
   mockApi.post.mockReset()
   mockApi.get.mockReset()
@@ -79,6 +88,8 @@ afterEach(async () => {
     live.forEach((r) => r.unmount())
   })
   live.length = 0
+  await TokenStorage.clearSession()
+  useAuthStore.setState({ tradieId: null, profileContext: null, profileContextCurrent: false })
 })
 
 describe('ADR-0066: NewJobScreen & SchedulePickerSheet', () => {
@@ -164,12 +175,6 @@ describe('ADR-0066: NewJobScreen & SchedulePickerSheet', () => {
 })
 
 describe('ADR-0157 · Retry a job after an uncertain save', () => {
-  const selectProfile = (id: string) => {
-    const activeProfile = { id, orgId: 'org', orgName: 'Fixture', role: 'owner' as const }
-    const profileContext = { account: { id: 'a', firstName: 'A', lastName: 'B' }, activeProfile, profiles: [activeProfile] }
-    TokenStorage.setProfileContext(profileContext)
-    useAuthStore.setState({ tradieId: 'a', profileContext, profileContextCurrent: true })
-  }
   const job = () => render(<NewJobScreen navigation={navigation} />)
   const quick = () => render(<QuickJobScreen navigation={navigation} />)
   const fill = async (r: Renderer, fields: Record<string, string>) => {
@@ -190,16 +195,31 @@ describe('ADR-0157 · Retry a job after an uncertain save', () => {
     })
   }
   beforeEach(() => {
-    TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
-    selectProfile('p')
     jest.spyOn(Alert, 'alert').mockImplementation(() => {})
   })
-  afterEach(async () => {
+  afterEach(() => {
     mockAtLimit = false
-    await TokenStorage.clearSession()
-    useAuthStore.setState({ tradieId: null, profileContext: null, profileContextCurrent: false })
     jest.restoreAllMocks()
   })
+
+  it.each(['unverified', 'account mismatch', 'org mismatch', 'missing profile', 'missing owner'])(
+    'does not submit under %s', async scenario => {
+      if (scenario === 'unverified') useAuthStore.setState({ profileContextCurrent: false })
+      if (scenario === 'account mismatch') useAuthStore.setState({ tradieId: 'other' })
+      if (scenario === 'missing profile') useAuthStore.setState({ profileContext: null })
+      if (scenario === 'missing owner') await TokenStorage.clearSession()
+      if (scenario === 'org mismatch') {
+        const profileContext = useAuthStore.getState().profileContext!
+        useAuthStore.setState({ profileContext: {
+          ...profileContext, activeProfile: { ...profileContext.activeProfile, orgId: 'other' },
+        } })
+      }
+      const r = await quick()
+      await fill(r, { 'Customer Name': 'Sam', 'Customer Phone': '0412345678', 'Street Address': '12 Site St' })
+      await press(r, 'Add Quick Job')
+      expect(mockApi.post).not.toHaveBeenCalled()
+      expect(Alert.alert).toHaveBeenCalledWith('Creation Failed', 'Reopen this form with the original profile.')
+    })
 
   it('retries the 30th Free job with its original key and time after reopening, before checking contacts or quota', async () => {
     const r = await job()

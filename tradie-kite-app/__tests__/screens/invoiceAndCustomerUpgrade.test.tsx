@@ -36,7 +36,12 @@ const mockAuthState = {
   profileContext: { activeProfile: { id: 'p1', orgId: 'o1', orgName: 'Dave Plumbing', role: 'owner' } },
 }
 jest.mock('../../src/store/auth.store', () => ({
-  useAuthStore: (select?: (s: typeof mockAuthState) => unknown) => (select ? select(mockAuthState) : mockAuthState),
+  useAuthStore: Object.assign(
+    (select?: (s: typeof mockAuthState) => unknown) => (select ? select(mockAuthState) : mockAuthState),
+    { getState: () => ({ ...mockAuthState, profileContextCurrent: true, profileContext: {
+      ...mockAuthState.profileContext, account: { id: mockAuthState.tradieId },
+    } }) },
+  ),
 }))
 
 const mockApi = api as unknown as { get: jest.Mock; post: jest.Mock; patch: jest.Mock; delete: jest.Mock }
@@ -238,6 +243,7 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       })
       expect(navigation.navigate).toHaveBeenCalledTimes(1)
       expect(navigation.navigate).toHaveBeenCalledWith('Payment', {
+        profileId: 'p1',
         customerName: 'Tom Reilly', invoiceNumber: 'INV-0010', jobId: 'j1', jobTitle: 'Hot water service', status: 'OVERDUE',
         invoiceId: 'inv-1',
         amountCents: 33000,
