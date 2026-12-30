@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webhook OpenAI Voice trên Dev · TRAD-212</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172d36;background:#f6f7f3;font:17px/1.55 -apple-system,BlinkMacSystemFont,Arial,sans-serif}main{max-width:920px;margin:auto;padding:32px 30px 64px}header{border-top:5px solid #165e56;padding:18px 0 0}small{font-weight:600;color:#115951}h1,h2{line-height:1.16;letter-spacing:-.025em;text-wrap:balance}h1{font-size:clamp(30px,5vw,47px);margin:16px 0}h2{font-size:25px;border-top:1px solid #b0c8c2;padding-top:24px;margin-top:34px}header p{font-size:20px}strong{color:#075d53}code{overflow-wrap:anywhere;font-size:.92em}img{width:100%;display:block}figure{margin:20px 0}figcaption,footer{font-size:15px;color:#324c51;margin-top:12px}footer{border-top:1px solid #b0c8c2;padding-top:16px}a:focus-visible{outline:3px solid #ad490d;outline-offset:4px}@media(max-width:540px){main{padding:22px 16px}header p{font-size:18px}}
+</style>
+</head>
+<body><main>
+<header>
+<small>TRAD-212 · AI-05 · ADR-0152 · 31/12/2026</small>
+<h1>OpenAI gửi sự kiện thử đến Core Dev</h1>
+<p><strong>Đã nhận HTTP 204.</strong> OpenAI gửi mẫu <code>realtime.call.incoming</code> tới webhook của project Voice. Core xác minh chữ ký và bỏ nội dung. Không có cuộc gọi, kết nối SIP hoặc âm thanh thật.</p>
+</header>
+<h2>Đăng ký và lưu hai trường</h2>
+<p>Đã kiểm tra danh sách webhook của project trước khi tạo. Chỉ có một endpoint khớp URL Dev và chỉ một loại sự kiện được đăng ký. Đã lưu URL và khóa ký do OpenAI cấp vào hai trường ẩn trong 1Password. Mã project và khóa API được giữ nguyên.</p>
+<figure><a href="registration.png"><img src="registration.png" alt="Kiểm tra không trùng URL trước khi tạo, đọc lại hai trường khớp và xác minh chỉ có một loại sự kiện."></a><figcaption>Đối chiếu trước và sau khi tạo để tránh trùng hoặc thay thông tin đang dùng. Kết quả dòng lệnh xác nhận hai trường khớp. Chỉ khóa ký được thêm vào cấu hình máy chủ, không đưa khóa API Voice lên Dev.</figcaption></figure>
+<h2>Kiểm tra chữ ký qua HTTPS</h2>
+<p>Thử trước trên revision chưa có lưu lượng, giữ nguyên hai image API và Redis. Đổi cấu hình từ phiên bản 6 sang 7, kiểm tra lại tên miền Dev và đọc <code>status_code</code> trong phản hồi API thử của OpenAI.</p>
+<figure><a href="https.png"><img src="https.png" alt="Kiểm tra bản thử và Dev. Mẫu do OpenAI gửi được 204, thiếu chữ ký hoặc sửa nội dung nhận 401, health nhận 200."></a><figcaption>Mẫu ký cục bộ hợp lệ và mẫu OpenAI đều được xác nhận. Khi thiếu chữ ký hoặc đổi nội dung, Core trả 401 và thân rỗng. Jobs vẫn cần đăng nhập. Đã gỡ tag thử sau khi chuyển toàn bộ lưu lượng Dev.</figcaption></figure>
+<footer>Hướng dẫn đã cập nhật trong commit <code>ffdc55e</code>. Bộ xác minh từ <code>3084fde</code> vẫn giữ nguyên. Ảnh chụp đầu ra lệnh đã lọc. Việc gắn số, điều khiển và chuyển cuộc gọi Telnyx còn chờ phê duyệt cùng các điều kiện thử đường dây của ADR-0152.</footer>
+</main></body></html>
