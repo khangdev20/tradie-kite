@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-218 · Điều khiển cuộc gọi ngoại tuyến</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #f5f6f2; color: #18343a; font: 17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif }
+main { max-width: 932px; margin: auto; padding: 38px 28px }
+header, section { border-bottom: 1px solid #b7ceca; padding-bottom: 20px }
+h1,h2,h3 { line-height: 1.22; text-wrap: balance; letter-spacing: -.02em }
+h1 { font-size: clamp(32px,5.2vw,44px); margin: 12px 0 16px }
+h2 { font-size: 1.5em; margin: 28px 0 12px }
+h3 { font-size: 1.13em; margin: 18px 0 8px }
+p { margin: 8px 0 12px }
+a, small, dt { color: #075c4f; font-weight: 680 }
+a { display: inline-flex; min-height: 44px; align-items: center; text-underline-offset: 4px }
+:focus-visible { outline: 3px solid #137e77; outline-offset: 3px }
+nav { display: flex; gap: 0 20px; flex-wrap: wrap }
+dl { margin: 14px 0 } dt { margin-top: 14px } dd { margin: 3px 0 }
+code { font-size: .92em; overflow-wrap: anywhere }
+figure { margin: 18px 0 8px }
+img { max-width: 100%; height: auto; display: block; border-radius: 8px }
+figcaption, footer { color: #39545b; font-size: .95em; margin-top: 10px }
+details { border-top: 1px solid #cfddd9; margin: 16px 0 0 }
+summary { cursor: pointer; font-weight: 670; padding: 12px 0 }
+li { margin-bottom: 8px }
+ol { padding-left: 24px }
+@media (max-width: 540px) { main { padding: 24px 16px } body { font-size: 16px } }
+</style>
+</head>
+<body>
+<main>
+<header id="top">
+<small>TRAD-218 · AI Missed Call Assistant · 31/12/2026</small>
+<h1>Điều khiển cuộc gọi ở chế độ tắt</h1>
+<p><strong>Commit <code>9993b50</code> đã được kiểm tra cục bộ theo ADR-0152.</strong> Không cấu hình thì không có bộ điều khiển. Chỉ chế độ mô phỏng với hai bộ xử lý giả mới tạo được phiên thử. Mã này không gọi dịch vụ Telnyx hoặc OpenAI và không có công tắc bật cuộc gọi thật.</p>
+<p>Đã giữ nguyên GCP Dev, SIM và ứng dụng Telnyx. Trên Dev, hai webhook vẫn chỉ xác minh rồi bỏ sự kiện. Số đã hoạt động nhưng chưa có AI trả lời máy.</p>
+<nav aria-label="Nội dung kiểm tra">
+<a href="#https">Diễn tập</a><a href="#failure">Khi có lỗi</a><a href="#tests">Kiểm thử API</a><a href="#scope">Giới hạn</a>
+</nav>
+</header>
+<section id="https">
+<h2>Máy bận và không trả lời</h2>
+<p>Diễn tập trên HTTPS tại máy bằng khóa ký tạm và dữ liệu giả. Mỗi ca kiểm tra đúng 10 lệnh theo thứ tự và đúng đích, kể cả khi tín hiệu của hai nhà cung cấp đến theo thứ tự khác nhau.</p>
+<ol>
+<li><strong>Chặng A</strong> trả lời và phát lời chào xin phép. Chỉ chuyển sang chặng B sau khi nhận phím 1 hợp lệ trên chặng gốc.</li>
+<li><strong>Chặng B</strong> chỉ nhận phiên khi đã ghép đúng hai sự kiện. Sau khi kênh điều khiển sẵn sàng, AI hỏi rồi đọc lại lời nhắn. Khách phải bấm 5 sau khi có bằng chứng phát xong độc lập.</li>
+<li><strong>Kết thúc</strong> dừng phát, yêu cầu đóng phiên AI và ngắt từng chặng B, A. Giữ khóa tới khi tất cả các bên liên quan xác nhận kết thúc.</li>
+</ol>
+<figure>
+<img src="smoke.png" alt="Kết quả kiểm tra kiểu, build và diễn tập HTTPS. Mỗi ca xác minh 10 lệnh, bỏ qua phím 5 sớm và lưu một lời nhắn giả.">
+<figcaption>Chạy <code>npm run type-check</code>, <code>npm run build</code> và <code>npm run --silent voice:rehearse</code>. Kỳ vọng mỗi ca tạo một lời nhắn sau xác nhận. Cả hai đạt. Yêu cầu thiếu chữ ký hoặc thiếu bằng chứng chuyển hướng bị từ chối. Sự kiện lặp không tạo lệnh trùng.</figcaption>
+</figure>
+</section>
+<section id="failure">
+<h2>Khi mất kết nối hoặc tín hiệu tới muộn</h2>
+<dl>
+<dt>Mất WebSocket</dt>
+<dd>Chặn lệnh nói chưa phát, yêu cầu ngắt các chặng còn lại. Nếu chưa có số liệu chi phí của lượt đang dở, chặn AI cho phần còn lại của đợt thử.</dd>
+<dt>Chặng B báo về sau khi A đã gác</dt>
+<dd>Chỉ xét sự kiện đã ký của giao dịch chuyển chặng đang chờ, dùng để đóng B. Không khôi phục quyền nói hay chấp nhận phím bấm muộn.</dd>
+<dt>Ngắt một bên thất bại</dt>
+<dd>Vẫn gửi lệnh ngắt các bên khác. Ở lần kiểm tra tiếp theo, chỉ lặp lệnh ngắt thất bại một lần với cùng mã lệnh và chỉ khi đích còn mở. Không có xác nhận thì giữ khóa.</dd>
+</dl>
+<figure>
+<img src="scenarios.png" alt="Mười sáu kiểm thử bộ điều khiển về tắt mặc định, từ chối, hết hạn, ngắt không đủ, lệnh muộn và mất WebSocket đều đạt.">
+<figcaption>Chạy riêng bộ kiểm thử <code>missed-call-controller.test.ts</code> với lỗi mô phỏng. Kỳ vọng không mở phiên mới khi phiên trước còn chưa rõ trạng thái. Đạt 16/16, gồm trường hợp một lệnh ngắt lỗi và trường hợp bị mất socket ngay khi nhận tín hiệu sẵn sàng.</figcaption>
+</figure>
+</section>
+<section id="tests">
+<h2>Kiểm thử API trên dữ liệu tách biệt</h2>
+<figure>
+<img src="api.png" alt="Kết quả 97 tệp đạt 705 kiểm thử API, gồm 16 kiểm thử mới cho bộ điều khiển và 8 kiểm thử tích hợp duyệt lời nhắn.">
+<figcaption>Chạy <code>npm test</code> để kiểm tra hồi quy trên cùng mã nguồn. Môi trường mặc định đạt 522 ca, bỏ qua 183 ca. Khi dùng PostgreSQL và Redis riêng, đạt 705/705, gồm 160 ca đơn vị và 8 ca tích hợp về cuộc gọi nhỡ. Đã tắt các dịch vụ thử tạm.</figcaption>
+</figure>
+</section>
+<section id="scope">
+<h2>Điều kiện còn thiếu trước cuộc gọi thật</h2>
+<p>Kết quả <code>voice:preflight</code> vẫn là <code>CONFIG INCOMPLETE</code>. Cần liên kết một tổ chức, hồ sơ và thợ thử, xác nhận quyền sử dụng SIM, hai đích chuyển hướng cũ, khung giờ, tổng thời lượng và trần cước. Cần đối chiếu riêng quyền dịch vụ và ngân sách cho phiên thoại thật.</p>
+<p>Thiết bị mô phỏng xử lý lệnh đồng bộ. Trạng thái và mã chống lặp chỉ tồn tại trong tiến trình thử. Khi chưa biết chặng B có được tạo không, bộ điều khiển giữ khóa thay vì kết luận cuộc gọi đã ngắt. Chưa có lớp đối soát qua lần khởi động lại hoặc bộ kết nối điều khiển thật. Chưa xác minh âm thanh, phím bấm, kết thúc hoặc cước trên đường dây thật.</p>
+<p>Giữ nguyên màn Voice Agent hiện tại. Không triển khai thay đổi này lên Dev, không bật SIM chuyển hướng và không lưu thông tin của người gọi. Xem hướng dẫn nội bộ tại <code>docs/ai-missed-call-pilot.md</code>.</p>
+</section>
+<footer><a href="#top">Về đầu báo cáo</a></footer>
+</main>
+</body>
+</html>
