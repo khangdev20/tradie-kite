@@ -34,7 +34,7 @@ Tải ảnh chứng từ để lưu, xin đọc ảnh và chấp thuận điều
 1. Dùng chung một quyết định tại Core và worker. Ở mọi tiến trình ứng dụng, báo không có khả năng quét, giữ mã lỗi hiện có khi gọi trực tiếp, chặn trước khi giữ lượt, đọc ảnh từ R2 cho OCR hoặc gửi tới SDK. Không cho biến môi trường, tiêu đề đồng ý hay hàng đợi cũ vượt qua. Mô phỏng nhà cung cấp chỉ trong bộ kiểm thử. Không chạm luồng AI hóa đơn.
 2. [Biên lai](../../tradie-kite-api/src/services/receipt-scan.service.ts) vẫn nhập tay và đính kèm riêng. [Giấy tờ](../../tradie-kite-api/src/services/document-ocr.service.ts) đủ điều kiện chuyển sang xét duyệt thủ công. Giữ nguyên quyết định đã có. Không ghi thêm gợi ý, không xóa chứng từ, không ghi ảnh, URL, nội dung hay số giấy tờ vào log.
 3. Dùng tiếng Anh Úc, giữ nhãn dự thảo chờ luật sư Úc xem xét. Cập nhật Privacy, Terms và Feature Guide. Dùng chung văn bản khi đăng ký trên mobile và web, qua liên kết đọc tài liệu ở bước đồng ý. Giữ dữ liệu đang nhập khi quay lại. Không tự chọn ô đồng ý.
-4. Cùng một mốc dự kiến `2026-12-31` cho Terms, Privacy và disclaimer gộp vào Terms trong [Core](../../tradie-kite-api/src/domain/legal.ts), [web](../../tradie-kite-web/legal/constants.ts) và [app](../../tradie-kite-app/src/store/auth.store.ts). Giữ Community Standards chỉ đọc và không đổi phiên bản. Không ghi đè sự chấp thuận cũ hoặc suy ra quyền quét từ việc đăng ký. Đồng bộ bản phát hành, không triển khai lên máy chủ trong bước này.
+4. Cùng một mốc `2026-12-31` cho Terms, Privacy và disclaimer gộp vào Terms trong [Core](../../tradie-kite-api/src/domain/legal.ts), [web](../../tradie-kite-web/legal/constants.ts) và [app](../../tradie-kite-app/src/store/auth.store.ts). Giữ Community Standards chỉ đọc và không đổi phiên bản. Không ghi đè sự chấp thuận cũ hoặc suy ra quyền quét từ việc đăng ký. Đồng bộ bản phát hành, không triển khai lên máy chủ trong bước này.
 
 **Nội dung cốt lõi đề xuất cho người dùng**
 
@@ -66,10 +66,11 @@ WCAG AA 4,5:1 cho chữ thường và 3:1 cho chữ lớn, điều khiển và f
 
 ## 4. Verification Plan
 
-- [ ] Ảnh giả có chữ ký và số thẻ giả, bật đủ cờ, quyền, hạn mức và đồng ý. Thử cả biên lai, giấy tờ, gọi trực tiếp và tác vụ cũ. Xác nhận 0 lần gửi OCR, 0 lượt bị trừ, 0 gợi ý mới. Không dùng ảnh thật, không gọi dịch vụ thật.
-- [ ] Kiểm tra độc lập không cần DB, rồi kiểm tra tích hợp với DB và Redis thử tách biệt. Chứng minh vẫn đính kèm được, xét duyệt thủ công, không ghi đè quyết định, không làm hỏng luồng hóa đơn.
-- [ ] So khớp phiên bản, tiêu đề, thông báo và liên kết web, mobile. Thử đăng ký bản mới, lỗi bản cũ, giữ lịch sử đã chấp thuận. Kiểm tra bàn phím, trình đọc màn hình và chữ 200%.
-- [ ] Core chạy type-check và test. Mobile chạy type-check, lint và Jest tuần tự. Web chạy type-check, lint, build và kiểm tra cây trợ năng bằng Playwright nếu có. Không khôi phục đường gửi ảnh khi quay lui.
+- [x] Ảnh giả có chữ ký và số thẻ giả, bật đủ cờ, quyền, hạn mức và đồng ý. Thử cả biên lai, giấy tờ, gọi trực tiếp và tác vụ cũ. Xác nhận 0 lần gửi OCR, 0 lượt bị trừ, 0 gợi ý mới. Không dùng ảnh thật, không gọi dịch vụ thật.
+- [x] Kiểm tra độc lập không cần DB, rồi kiểm tra tích hợp với DB và Redis thử tách biệt. Chứng minh vẫn đính kèm được, xét duyệt thủ công, không ghi đè quyết định, không làm hỏng luồng hóa đơn.
+- [x] So khớp phiên bản, tiêu đề, thông báo và liên kết web, mobile. Thử đăng ký bản mới, lỗi bản cũ, giữ lịch sử đã chấp thuận. Kiểm tra bàn phím, cây trợ năng, tiêu điểm TalkBack trên máy ảo Android và chữ 200%.
+- [x] Core chạy type-check và test. Mobile chạy type-check, lint và Jest tuần tự. Web chạy type-check, lint, build và kiểm tra cây trợ năng bằng Playwright nếu có. [Kết quả và ảnh kiểm thử](../qa/2026-12-31-ocr-image-privacy/index.html).
+- [ ] Trước phát hành, rà soát pháp lý tại Úc và kiểm tra trên thiết bị thật với VoiceOver và TalkBack. Phối hợp cập nhật Core, worker, web và app. Nếu quay lui, giữ khóa gửi ảnh đi quét.
 
 ## 5. Human Sign-off
 

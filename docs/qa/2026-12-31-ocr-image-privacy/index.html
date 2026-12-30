@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-204 · Kiểm tra quyền riêng tư của ảnh OCR</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fcfcf8;color:#142d24;font:1rem/1.6 system-ui,-apple-system,sans-serif}
+main{max-width:68rem;margin:auto;padding:clamp(1rem,4vw,3rem)}
+header{border-top:5px solid #126447}
+header small{display:block;font-size:.85rem;font-weight:650;color:#176249;letter-spacing:.045em;margin:1.4rem 0}
+h1,h2{letter-spacing:-.03em;line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(2rem,4.5vw,3.5rem);max-width:23ch;margin:0}
+h2{font-size:clamp(1.5rem,3vw,2rem);margin:0 0 1rem}
+p{max-width:80ch}
+header p{font-size:1.13rem;line-height:1.55}
+nav{display:flex;flex-wrap:wrap;gap:0 1.35rem}
+nav a{display:flex;align-items:center;min-height:44px}
+a{color:#005f45;font-weight:650;text-underline-offset:.2em}
+a:focus-visible{outline:3px solid #c76d07;outline-offset:3px}
+section,footer{border-top:1px solid #bdcbc3;margin-top:2rem;padding-top:1.6rem}
+ul{padding-left:1.2rem;max-width:91ch}li{margin-bottom:.6rem}
+strong,dt{font-weight:700}
+code{font:600 .92em/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+dl{margin:1.25rem 0}
+dl>div{display:grid;grid-template-columns:10.5rem 1fr;gap:1rem;border-top:1px solid #d7e2dc;padding:.8rem 0}
+dd{margin:0}
+figure{margin:1.4rem 0;min-width:0;break-inside:avoid}
+figure a{display:block;width:fit-content;max-width:100%;margin:auto}
+img{display:block;max-width:100%;height:auto;border:1px solid #c1cec7;border-radius:8px}
+figcaption{font-size:.94rem;line-height:1.52;margin:.75rem auto 0;max-width:86ch;color:#334b42}
+.shots{display:grid;gap:1.5rem;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;margin:1.5rem 0}
+.shots figure{margin:0}
+.shots a{max-width:20rem;width:100%}
+.shots img{width:100%}
+.note{padding:1rem 1.15rem;background:#f5edda;border-left:4px solid #ad6409;max-width:88ch}
+@media(max-width:780px){.shots{grid-template-columns:repeat(2,minmax(0,1fr))}dl>div{grid-template-columns:1fr;gap:.25rem}}
+@media(max-width:530px){.shots{grid-template-columns:1fr}nav{gap:0 1rem}}
+@media print{nav{display:none}body{font-size:10pt}.shots{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<small>TRAD-204 · ADR-0167 · 31/12/2026 · KIỂM THỬ CỤC BỘ</small>
+<h1>Đã khóa gửi ảnh biên lai và giấy tờ tới OpenAI</h1>
+<p>Core và worker từ chối quét ngay cả khi bật cả hai cờ thử nghiệm, có quyền, còn lượt và nhận được xác nhận. Trong ca kiểm tra này, <strong>0 ảnh được gửi đi quét, 0 lượt bị trừ và 0 gợi ý mới được lưu.</strong></p>
+<p class="note">Người dùng vẫn có thể nhập tay, đính kèm và tải giấy tờ để người phụ trách xem xét. Tệp tải lên được lưu ở Cloudflare R2. Số thẻ và chữ ký trên ảnh chưa được tự động che.</p>
+<nav aria-label="Nội dung báo cáo"><a href="#core">Core và worker</a><a href="#mobile">Ứng dụng</a><a href="#web">Web</a><a href="#release">Trước phát hành</a></nav>
+</header>
+<section id="core">
+<h2>Kiểm tra khi có đủ quyền quét</h2>
+<p>Ảnh thử có số thẻ và chữ ký giả. PostgreSQL và Redis chạy riêng trên máy. Ca tích hợp dùng Fastify, gọi trực tiếp hàm xử lý của worker và mô phỏng R2, hàng đợi cùng dịch vụ OpenAI. Các ca mô phỏng câu trả lời OCR được tách khỏi ca kiểm tra khóa gửi ảnh.</p>
+<dl>
+<div><dt>Biên lai</dt><dd>Cả hai đường dẫn quét đều trả <code>403 OCR_DISABLED</code>. Hai truy vấn khả năng quét trả <code>canScan: false</code>. Vẫn tạo được chi phí và đính kèm biên lai riêng.</dd></div>
+<div><dt>Giấy tờ</dt><dd>Tải trực tiếp hoặc xác nhận sau khi tải bằng URL ký sẵn đều về <code>UNDER_REVIEW</code>. Tác vụ cũ không tải ảnh từ R2 để quét. Hồ sơ đã duyệt hoặc đã từ chối giữ nguyên kết quả.</dd></div>
+<div><dt>Đồng ý điều khoản</dt><dd>Core, web và app cùng dùng bản <strong>2026-12-31</strong> cho Terms, Privacy và phần miễn trừ trong Terms. Bản cũ bị từ chối khi đăng ký mới. Gửi lại hồ sơ đã hoàn tất giữ nguyên lịch sử. Community Standards vẫn là bản 2026-11-29, chỉ đọc.</dd></div>
+</dl>
+<figure>
+<a href="results.png"><img src="results.png" alt="Kết quả Vitest 537 ca, Jest 961 ca, hai bản đóng gói mobile và các kiểm tra phím trên ba độ rộng web."></a>
+<figcaption>Chạy lại bộ kiểm thử để phát hiện lỗi hồi quy. Core đạt 537/537 trong 85 tệp, mobile đạt 961/961 trong 78 bộ. Ảnh chụp các dòng kết quả đã lọc từ nhật ký, bỏ thông tin môi trường.</figcaption>
+</figure>
+</section>
+<section id="mobile">
+<h2>Đính kèm và đọc điều khoản trên Android</h2>
+<p>Ảnh chụp màn hình ứng dụng trên máy ảo Android, dùng giao diện thật với API và điều hướng mô phỏng. Dữ liệu minh họa và gợi ý nhập liệu đều là mẫu. Chọn ảnh để xem lớn.</p>
+<div class="shots">
+<figure><a href="android-attach.jpg"><img src="android-attach.jpg" alt="Màn Add expense có nút đính kèm, lời nhắc che thông tin thẻ và chữ ký, cùng nút lưu."></a><figcaption><strong>Thêm chi phí.</strong> Kiểm tra nhập tay khi tắt OCR. Vẫn có Attach receipt và Save expense, kèm nhắc che số thẻ và chữ ký.</figcaption></figure>
+<figure><a href="android-documents.jpg"><img src="android-documents.jpg" alt="Màn xác minh giấy phép và bảo hiểm với các lựa chọn chụp ảnh và chọn tệp."></a><figcaption><strong>Tải giấy tờ.</strong> Mở bước xác minh để kiểm tra đường tải thủ công. Có Take photo, Choose file và lời nhắc loại thông tin cá nhân không cần thiết.</figcaption></figure>
+<figure><a href="android-settings.jpg"><img src="android-settings.jpg" alt="Privacy mục 4 ở chế độ tối ghi về R2, thông tin trên ảnh và việc chỉ mô phỏng OpenAI."></a><figcaption><strong>Mở Privacy trong Settings.</strong> Kiểm tra nội dung dùng chung ở chế độ tối. Mục 4 nêu rõ nơi lưu tệp và cách mô phỏng OCR.</figcaption></figure>
+<figure><a href="android-ocr.jpg"><img src="android-ocr.jpg" alt="Mục 4 trong hộp đọc Privacy khi đăng ký có các nút đóng, từ chối và chấp nhận."></a><figcaption><strong>Đọc trước khi đồng ý.</strong> Mở Privacy khi đăng ký. Cùng mục 4 giải thích việc chấp thuận điều khoản không cấp quyền gửi ảnh cho AI.</figcaption></figure>
+<figure><a href="android-large-dialog.jpg"><img src="android-large-dialog.jpg" alt="Bản Privacy ngày 31/12/2026 ở cỡ chữ 200%, hai nút quyết định xếp dọc."></a><figcaption><strong>Đặt cỡ chữ 200%.</strong> Kiểm tra khả năng đọc ngày và lựa chọn. Nội dung xuống dòng, hai nút Decline và I Accept hiện đầy đủ.</figcaption></figure>
+<figure><a href="android-talkback-back.jpg"><img src="android-talkback-back.jpg" alt="Khung tiêu điểm TalkBack màu xanh trên Privacy Policy, hai mục đồng ý đều trống."></a><figcaption><strong>Bấm Back khi bật TalkBack.</strong> Kiểm tra tiêu điểm và trạng thái đồng ý. Viền xanh trở về Privacy Policy, cả hai lựa chọn vẫn trống.</figcaption></figure>
+</div>
+</section>
+<section id="web">
+<h2>Đọc trên web và quay lại biểu mẫu</h2>
+<p>Chromium và WebKit đạt 8/8 ca với Core mô phỏng. Thử chế độ sáng, tối và chữ 200% ở trang riêng rộng 320 px và hộp đọc rộng theo màn hình 390 px. Kiểm tra thêm ở 1280, 390 và 320 px trên Chromium với giảm chuyển động.</p>
+<figure><a href="read-terms-1280.jpg"><img src="read-terms-1280.jpg" alt="Hộp đọc điều khoản trên màn hình 1280 px với nút quay về và mục 9 giải thích phản hồi OpenAI mô phỏng."></a><figcaption><strong>Mở Terms bằng Enter.</strong> Cần đọc được mục 9 trên nền sáng. Bản đã sửa có chữ tối, nêu rõ OpenAI chỉ được mô phỏng khi thử quét. Nút Back to sign up nhận tiêu điểm.</figcaption></figure>
+<div class="shots">
+<figure><a href="join-390.jpg"><img src="join-390.jpg" alt="Biểu mẫu Join trên màn hình 390 px, hai liên kết điều khoản và ô đồng ý chưa chọn."></a><figcaption><strong>Điền tên doanh nghiệp mẫu.</strong> Kiểm tra hai liên kết nằm ngoài ô đồng ý. Cả Terms và Privacy mở riêng, ô vẫn trống.</figcaption></figure>
+<figure><a href="dark-read-privacy-390.jpg"><img src="dark-read-privacy-390.jpg" alt="Thông báo không gửi ảnh cho OpenAI trong hộp đọc Privacy trên nền tối."></a><figcaption><strong>Đọc Privacy ở chế độ tối.</strong> Kiểm tra thông báo OCR và khả năng quay về. Nội dung vừa chiều ngang, Escape hoặc Back giữ tên mẫu và trạng thái ô đồng ý.</figcaption></figure>
+<figure><a href="policy-390.jpg"><img src="policy-390.jpg" alt="Trang Privacy Policy độc lập ngày 31/12/2026, còn nhãn chờ luật sư Úc xem xét."></a><figcaption><strong>Truy cập trực tiếp Privacy.</strong> Đối chiếu phiên bản với ứng dụng. Trang hiển thị ngày 31/12/2026 và nhãn dự thảo. Cả ba trang tài liệu đọc được khi tắt JavaScript.</figcaption></figure>
+</div>
+<p>Playwright đọc cây trợ năng qua <code>ariaSnapshot()</code> vì phiên này không có Playwright MCP. Đã kiểm tra vai trò hộp thoại, tiêu đề, thứ tự trả tiêu điểm, phiên bản khi gửi và việc bỏ chọn khi Core báo điều khoản cũ.</p>
+</section>
+<section id="release">
+<h2>Phạm vi đã xác minh</h2>
+<ul>
+<li><strong>Core và worker</strong> đạt <code>npm run type-check</code> và <code>npm test</code>. Các ca chặn ảnh nằm trong <code>tests/unit/ocr-privacy.test.ts</code> và <code>tests/integration/ocr.test.ts</code>.</li>
+<li><strong>Mobile</strong> đạt type-check, lint với 0 lỗi và 11 cảnh báo, cùng <code>npm test -- --runInBand</code>. Metro đóng gói được cả iOS và Android với hai tài liệu đã sửa.</li>
+<li><strong>Web</strong> đạt type-check, lint, build và <code>node --test scripts/check-join-legal.mjs</code>. Bản build cục bộ dùng dữ liệu phông chữ lưu sẵn và mô phỏng dịch vụ tải phông. Còn cảnh báo <code>metadataBase</code>.</li>
+</ul>
+<h2>Trước khi phát hành</h2>
+<p>Chưa triển khai lên môi trường dùng chung, chưa chạy đăng ký thật, chưa thử trên thiết bị vật lý hoặc nghe đọc bằng VoiceOver và TalkBack. Cần luật sư Úc rà soát dự thảo, xác nhận nơi lưu dữ liệu và thông tin liên hệ. Phối hợp phát hành Core, worker, web và mobile để tránh lỗi phiên bản. Khi quay lui vẫn phải khóa OCR.</p>
+<p>Thử ảnh thật với AI nằm ngoài ADR-0167. Cần kiểm chứng cách loại hoặc từ chối nội dung nhạy cảm trước khi gửi và cơ chế xin xác nhận riêng cho từng ảnh. Phần dọn tích hợp của ADR-0153 vẫn chờ duyệt.</p>
+</section>
+<footer><strong>Các commit đã kiểm tra</strong>
+<p><code>8a51b13</code> duyệt ADR-0167 · <code>7589dc2</code> khóa Core và worker · <code>54ed065</code> thông báo và phiên bản · <code>8021c9c</code> mobile · <code>57d5438</code> web</p>
+</footer>
+</main>
+</body>
+</html>

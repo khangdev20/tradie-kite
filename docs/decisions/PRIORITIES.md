@@ -58,9 +58,11 @@ Cả sáu ADR dưới đây còn `PENDING_HUMAN_APPROVAL`. Thứ tự này ưu t
 | --- | --- | --- |
 | 1 | [ADR-0134 · Web khách hàng](2026-12-29-web-ux-reaudit-fixes.md) | Xem trước mục 04 khi chưa rõ kết quả thu tiền, 08 dừng theo dõi khi link trả 404/410, 01 và 05 khi bản đồ hoặc định vị mất tín hiệu. |
 | 2 | [ADR-0152 · AI nhận cuộc gọi](2026-12-30-openai-in-job-voice.md) · TRAD-166 | Xét ngoại lệ AI-05 cho thử nghiệm nội bộ. Duyệt mô phỏng trước. Chốt SIM, khôi phục chuyển hướng và ngân sách trước khi thử đường dây. |
-| 3 | [ADR-0153 · Tích hợp cũ](2026-12-30-retire-legacy-third-party-remnants.md) · TRAD-172 | Trước khi thử OCR với ảnh thật, sửa thông tin Textract/OpenAI và khớp phiên bản điều khoản của Core, web, app. Đổi tên module và dọn lockfile có thể làm sau. |
+| 3 | [ADR-0153 · Tích hợp cũ](2026-12-30-retire-legacy-third-party-remnants.md) · TRAD-172 | Xét phần dọn tích hợp, lockfile và kiểm tra CI còn lại. Quyền riêng tư OCR đã tách sang [ADR-0167](2026-12-31-ocr-image-privacy.md). |
 | 4 | [ADR-0005 · Mời khách](2026-11-28-mobile-invite-screen.md) · TRAD-15 | Xét cùng luồng Customers thuộc B8. Chốt cách ghi nhận đồng ý trước khi gửi SMS. |
 | 5 | [ADR-0018 · Mẫu website](2026-12-01-site-template-presets-import.md) | Để sau khi ra mắt Free và Solo. Xét lại nhu cầu nhập mẫu cho Business. |
 | 6 | [ADR-0078 · AI soạn website](2026-12-22-ai-assisted-website-drafts.md) | Để cùng nhóm Business. Xác nhận nhu cầu và phạm vi trước khi mở thử nghiệm. |
+
+**Đã sửa local · TRAD-204** — [ADR-0167](2026-12-31-ocr-image-privacy.md) khóa gửi biên lai và giấy tờ đi quét từ Core và worker. Chỉ mô phỏng trong test. Khi phát hành, cập nhật đồng bộ Core, worker, web và app để dùng bản điều khoản `2026-12-31`. [Kiểm thử và ảnh](../qa/2026-12-31-ocr-image-privacy/index.html).
 
 **AI hóa đơn và OCR** — [ADR-0125](2026-12-29-openai-invoice-line-suggestions.md), [ADR-0129](2026-12-29-openai-ocr.md) và [ADR-0130](2026-12-29-mobile-ai-invoice-entry.md) đã duyệt phạm vi thử. [Đợt đo AI-01](../qa/2026-12-29-ai-openai-verification.md) đạt 16/20 và 8/10, sau đó chỉ chạy lại sáu ca. Giữ tắt cho khách thật. Cần đạt ít nhất 18/20 ca rõ và 10/10 ca cần thận trọng trong cùng lần chạy, đánh giá ngoài công trình và kiểm chứng OCR riêng.
