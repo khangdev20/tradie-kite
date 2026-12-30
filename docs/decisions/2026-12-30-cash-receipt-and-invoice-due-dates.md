@@ -52,9 +52,10 @@ Cách này vẫn ghi sai kỳ nhận tiền và có thể bỏ sót hóa đơn n
 
 ## 4. Verification Plan
 
-- [ ] Thu A$110 qua nửa đêm 30/06, cuối quý và ngày đổi giờ mùa hè. Đối chiếu báo cáo, biên nhận, bút toán và thời điểm ghi sổ. Thử hóa đơn tạo ngoại tuyến, thiếu giờ, sai giờ, quá 30 ngày, hủy, mất phản hồi và thử lại. Không thu trùng hoặc nhắc nợ.
-- [ ] Phát hành nháp cũ, phát hành lại, đúng ngày hạn và sau hạn ở các múi giờ khác nhau. So sánh danh sách, lọc trước phân trang, chi tiết, số dư, PDF và trang khách. Thử đã trả một phần, nháp, đã hủy và đã trả đủ.
-- [ ] Type-check các phần thay đổi, test Core và app, lint app và web, build web. Kiểm tra giao diện, chữ lớn, bàn phím và trình đọc màn hình. Chỉ dùng dữ liệu thử, không gửi tin hay thu tiền thật.
+- [x] A$110 qua nửa đêm 30/06 và cuối quý. Đối chiếu báo cáo, giờ khóa sổ, gửi lại, giờ sai hoặc quá 30 ngày và ngày đổi giờ mùa hè. Kiểm tra tiền mặt chờ đồng bộ, đổi mã tạm, hủy và mất phản hồi.
+- [x] Nháp cũ, phát hành lại, đúng ngày hạn và sau hạn ở các múi giờ khác nhau. So sánh danh sách, lọc trước phân trang, chi tiết, số dư, PDF và trang khách. Thử đã trả một phần, nháp, đã hủy và đã trả đủ.
+- [x] TRAD-194 · [Kết quả kiểm thử và ảnh](../qa/2026-12-30-cash-and-invoice-dates/index.html). Type-check, 519 kiểm thử Core, 947 kiểm thử app, lint app và web, build web. Máy ảo iOS, chữ lớn, bàn phím và cây trợ năng của trang khách. Dữ liệu mô phỏng, không gửi tin hay thu tiền thật.
+- [ ] Thử trên thiết bị thật, VoiceOver và TalkBack trước phát hành.
 
 ## 5. Human Sign-off
 

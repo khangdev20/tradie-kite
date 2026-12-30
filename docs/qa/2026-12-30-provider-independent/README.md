@@ -2,7 +2,7 @@
 
 30/12/2026 · Australia/Brisbane · TRAD-165 · Free và Solo · [Báo cáo tương tác](index.html) · [Dữ liệu thử](evidence.json) · [Đối chiếu tuyến API](routes.csv)
 
-> **Sau đợt rà soát** — TRAD-168 đã sửa F01–F03. TRAD-181 đã sửa F04–F05 theo [ADR-0157](../../decisions/2026-12-30-mobile-invoice-balance-and-create-retries.md). TRAD-185 đã sửa [F09–F10](../2026-12-30-job-edit-conflicts/index.html) theo [ADR-0159](../../decisions/2026-12-30-job-reschedule-and-notes-conflicts.md). Cả ba đợt đã qua kiểm thử với dữ liệu tách biệt. Báo cáo và dữ liệu bên dưới ghi nhận thời điểm trước khi sửa. Xem [thứ tự xử lý tiếp và các ca cần thử trên thiết bị](../../decisions/PRIORITIES.md).
+> **Sau đợt rà soát** — TRAD-168 đã sửa F01–F03. TRAD-181 đã sửa F04–F05 theo [ADR-0157](../../decisions/2026-12-30-mobile-invoice-balance-and-create-retries.md). TRAD-194 đã sửa [F06–F07](../2026-12-30-cash-and-invoice-dates/index.html) theo [ADR-0162](../../decisions/2026-12-30-cash-receipt-and-invoice-due-dates.md). TRAD-185 đã sửa [F09–F10](../2026-12-30-job-edit-conflicts/index.html) theo [ADR-0159](../../decisions/2026-12-30-job-reschedule-and-notes-conflicts.md). Cả bốn đợt đã qua kiểm thử với dữ liệu tách biệt. Báo cáo và dữ liệu bên dưới ghi nhận thời điểm trước khi sửa. Xem [thứ tự xử lý tiếp và các ca cần thử trên thiết bị](../../decisions/PRIORITIES.md).
 
 ## Kết luận
 

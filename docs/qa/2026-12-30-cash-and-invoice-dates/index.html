@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ngày thu tiền và hạn trả · F06 và F07 · TradieKite</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; font: 1rem/1.58 system-ui, sans-serif; color: #10223b; background: #f6f8fb }
+    main { width: min(92%, 65rem); margin: clamp(1.3rem, 5vw, 3.6rem) auto }
+    h1, h2 { line-height: 1.2; text-wrap: balance; margin: .6rem 0 }
+    h1 { font-size: clamp(1.9rem, 4.2vw, 3rem); letter-spacing: -.025em }
+    h2 { font-size: clamp(1.35rem, 3vw, 1.75rem) }
+    p { max-width: 78ch; margin: .55rem 0 }
+    small, summary, .label { color: #15529b; font-weight: 650 }
+    small { font-size: .9rem }
+    section { border-top: 1px solid #bfccdc; padding-top: 1.2rem; margin-top: 2.1rem }
+    .row, .pair { display: grid; gap: clamp(1rem, 2.8vw, 2rem); align-items: start; margin: 1.4rem 0 }
+    .row { grid-template-columns: repeat(3,minmax(0,1fr)) }
+    .pair { grid-template-columns: repeat(2,minmax(0,1fr)) }
+    .wide { grid-template-columns: 2fr 1fr }
+    figure { margin: 0 }
+    a { display: block }
+    .narrow figure { max-width: 22rem; margin: 0 auto }
+    img { width: 100%; height: auto; display: block; border-radius: .7rem; border: 1px solid #cfdae7 }
+    figcaption { margin-top: .8rem; color: #384e67 }
+    figcaption strong { color: #10223b; display: block; margin-bottom: .25rem }
+    details { margin-top: .6rem }
+    details figure { margin: .7rem 0 }
+    summary { cursor: pointer; padding: .6rem 0 }
+    :focus-visible { outline: 3px solid #174bbb; outline-offset: .2rem }
+    ul { padding-left: 1.35rem }
+    li + li { margin-top: .4rem }
+    code { overflow-wrap: anywhere; font-size: .95em }
+    @media(max-width: 53rem){ .row, .pair { grid-template-columns: repeat(2, minmax(0,1fr)) } .wide { grid-template-columns: 1fr } }
+    @media(max-width: 39rem){ .row, .pair { grid-template-columns: 1fr; gap: 1.8rem } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <small>TradieKite · Free và Solo · 30/12/2026 · TRAD-193 / TRAD-194</small>
+    <h1>Ngày nhận tiền và hạn trả hóa đơn</h1>
+    <p><strong>Đã kiểm tra trên máy phát triển.</strong> Tiền mặt nhận trước nửa đêm thuộc kỳ nhận tiền, dù máy kết nối lại vào hôm sau. Hạn trả bắt đầu từ lần phát hành hóa đơn đầu tiên.</p>
+    <p>Ảnh chụp app React Native trên máy ảo iPhone 13 Pro Max, iOS 27.2 và trang khách chạy cục bộ trong Chromium. Các màn hình dùng dữ liệu mẫu và API mô phỏng. Core được kiểm tra riêng với PostgreSQL và Redis tách biệt. Chọn ảnh để mở bản gốc.</p>
+  </header>
+  <section>
+    <div class="label">F06 · Thu tiền ngoại tuyến</div>
+    <h2>Nhận A$110 ngày 30/06, ghi sổ ngày 01/07</h2>
+    <p>Trong bài thử Core theo giờ Sydney, thợ nhận tiền lúc <strong>23:59</strong> và đồng bộ lúc <strong>00:01</strong>. Kỳ kết thúc ngày 30/06 ghi nhận A$110, gồm A$10 GST. Kỳ sau không tính lại. Gửi lại vẫn chỉ có một bút toán và một sự kiện.</p>
+    <p>App tự đồng bộ mốc hợp lệ. Để kiểm tra bước hỏi lại, ca thử trên iOS dùng một khoản cũ hơn 30 ngày. Mốc ở tương lai hoặc sai định dạng cần được sửa.</p>
+    <div class="row narrow">
+      <figure>
+        <a href="cash.png"><img src="cash.png" alt="Hóa đơn INV-006 yêu cầu kiểm tra giờ nhận A$110 và không thu lại."></a>
+        <figcaption><strong>Mở khoản cần kiểm tra</strong> Cần thấy giờ đã ghi và khóa thu tiền. App hiện 23:59 ngày 30/06 và chỉ cho xác nhận giờ, không mời thu lại.</figcaption>
+      </figure>
+      <figure>
+        <a href="confirm.png"><img src="confirm.png" alt="Hộp thoại liệt kê Demo Workshop, mã hóa đơn, A$110 và 23:59 ngày 30/06/2026 AEST."></a>
+        <figcaption><strong>Đối chiếu trước khi gửi</strong> Cần kiểm tra đúng người, tiền và giờ. Hộp thoại hiển thị đủ các thông tin. Chọn Cancel giữ khoản đang chờ.</figcaption>
+      </figure>
+      <figure>
+        <a href="received.png"><img src="received.png" alt="Hóa đơn Paid, Paid on 30 Jun 2026, Method Cash."></a>
+        <figcaption><strong>Xác nhận lại giờ cũ</strong> Sau khi đồng bộ, app phải đọc lại hóa đơn. Màn hình hiện Paid, Cash và ngày 30/06, nút thu tiền không còn.</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Xem khi mất mạng ngay sau khi ghi tiền</summary>
+      <p>Khi thử lần đầu, app có thể hiện lại Collect payment vì nhận kết quả đọc cũ. Đã sửa và thử lại cả hai tình huống trong <code>0308542</code>.</p>
+      <div class="pair narrow">
+      <figure>
+        <a href="offline-check.png"><img src="offline-check.png" alt="Thông báo Check payment status và nút kiểm tra thay cho thao tác thu."></a>
+        <figcaption><strong>Ngắt mạng ở lần đọc tiếp theo</strong> Chưa xác minh được thì phải giữ khóa. App chỉ cho kiểm tra trạng thái và xem PDF.</figcaption>
+      </figure>
+      <figure>
+        <a href="retry.png"><img src="retry.png" alt="Hóa đơn hiển thị Paid ngày 30/06 sau khi kiểm tra lại."></a>
+        <figcaption><strong>Bấm Check payment status</strong> App cần đọc lại mà không gửi tiền lần nữa. Nhật ký mô phỏng cho thấy chỉ thêm một lần đọc và trạng thái chuyển sang Paid.</figcaption>
+      </figure>
+      </div>
+    </details>
+    <details class="narrow">
+      <summary>Xem ca kiểm tra chữ lớn trên iOS</summary>
+      <figure>
+        <a href="cash-large.png"><img src="cash-large.png" alt="Giờ nhận tiền và nút xác nhận ở cỡ chữ trợ năng."></a>
+        <figcaption><strong>Tăng Dynamic Type khi đang xem</strong> Cần đọc được số tiền, ngày giờ và thao tác. App xuống dòng, giữ giờ 23:59 và cho cuộn.</figcaption>
+      </figure>
+    </details>
+  </section>
+  <section>
+    <div class="label">F07 · Phát hành và công nợ</div>
+    <h2>Hạn 7 ngày từ lần phát hành đầu</h2>
+    <p>Nháp 10 ngày tuổi không bị trễ ngay khi phát hành. Hóa đơn còn nợ chuyển sang quá hạn khi hết ngày hạn ở múi giờ tổ chức. Core lọc theo trạng thái này trước khi chia trang. Phát hành lại giữ hạn cũ.</p>
+    <div class="row narrow">
+      <figure>
+        <a href="list.png"><img src="list.png" alt="Danh sách có Sample Cafe quá hạn 13 ngày và Local Studio đến hạn ngày 30/12."></a>
+        <figcaption><strong>So sánh hai hóa đơn</strong> Chỉ một hóa đơn đã trễ. App đánh dấu đúng khoản A$100 và giữ khoản A$110 đến hạn hôm nay trong tổng A$210.</figcaption>
+      </figure>
+      <figure>
+        <a href="late.png"><img src="late.png" alt="INV-007 có ba ngày tạo 30/11, phát hành 10/12 và đến hạn 17/12."></a>
+        <figcaption><strong>Mở chi tiết INV-007</strong> Hạn phải theo ngày phát hành. App hiện 10/12 và 17/12. Đã trả A$10 trên tổng A$110, còn A$100 và trễ 13 ngày.</figcaption>
+      </figure>
+      <figure>
+        <a href="overdue390.png"><img src="overdue390.png" alt="Trang khách trên màn hình 390 px hiện số dư A$100, hạn 17/12 và trạng thái Overdue."></a>
+        <figcaption><strong>Mở trên trình duyệt ở Perth</strong> Hạn phải theo tổ chức tại Sydney. Trang khách hiện đúng ngày phát hành 10/12, hạn 17/12 và khoản còn nợ.</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Xem biên nhận và trang khách trên máy tính</summary>
+      <div class="pair">
+      <figure>
+        <a href="overdue1280.png"><img src="overdue1280.png" alt="Trang khách rộng 1280 px hiển thị ngày hạn và số còn thiếu của INV-007."></a>
+        <figcaption><strong>Mở trên màn hình 1.280 px</strong> Ngày và số dư cần khớp bản di động. Trang hiện A$100 quá hạn ngày 17/12.</figcaption>
+      </figure>
+      <figure>
+        <a href="paid1280.png"><img src="paid1280.png" alt="Trang khách ở trạng thái đã thanh toán đầy đủ A$110."></a>
+        <figcaption><strong>Bấm Enter trên Check payment status</strong> Khi API trả đã thanh toán, nhãn quá hạn phải biến mất. Trang hiện biên nhận A$110 và ngày 30/12 tại Sydney.</figcaption>
+      </figure>
+      </div>
+    </details>
+  </section>
+  <section>
+    <h2>Kiểm thử và phạm vi còn lại</h2>
+    <div class="pair wide">
+      <figure>
+        <a href="checks.png"><img src="checks.png" alt="Vitest 519 trên 519, Jest 947 trên 947, lint 0 lỗi và kiểm thử trang khách đạt."></a>
+        <figcaption><strong>Chạy các bộ kiểm thử</strong> Yêu cầu các bài thử đạt và lint không có lỗi. Ảnh trích nhật ký lệnh thực tế, đã lược dòng không liên quan.</figcaption>
+      </figure>
+      <div>
+        <p><strong>Core và hợp đồng</strong> · Type-check đạt. 519/519 ca trong 83 bộ. OpenAPI tạo lại trùng khớp, 50 tham chiếu hợp lệ. Thử PDFKit với kho tệp mô phỏng.</p>
+        <p><strong>App</strong> · Type-check đạt. 947/947 ca trong 78 bộ. Lint có 0 lỗi, 11 cảnh báo cũ.</p>
+        <p><strong>Web</strong> · Type-check, lint, build và kiểm thử trang khách đạt. Kiểm tra bàn phím, cây trợ năng và chiều rộng 390, 1.280 px.</p>
+      </div>
+    </div>
+    <ul>
+      <li>Cập nhật Core trước app và web. Máy cũ thiếu thời điểm nhận vẫn dùng giờ máy chủ. Mốc sai nhưng hợp lệ trong vòng 30 ngày có thể không được phát hiện.</li>
+      <li>Giữ kỳ thuế theo tổ chức và kỳ doanh thu theo Sydney. Hóa đơn đã phát hành không đổi hạn. Khi mất mạng app dùng trạng thái đã lưu gần nhất.</li>
+      <li>Chưa thử thiết bị thật, Android, VoiceOver, TalkBack, kho tệp thật hoặc môi trường đang phục vụ. Không gửi tin hay thu tiền thật.</li>
+      <li>Khi chạy riêng theo múi giờ Los Angeles, một ca cũ trong Documents hiển thị ngày giấy phép sớm một ngày. Ca này nằm ngoài F06–F07. Các ca ngày hóa đơn mới qua ở Los Angeles, Perth và UTC.</li>
+    </ul>
+    <h2>Các commit đã kiểm tra trên dev</h2>
+    <ul>
+      <li>Đề xuất ADR-0162 và duyệt phương án A · <code>c552cd7</code> · <code>e07e56a</code></li>
+      <li>Core F06, F07 và hợp đồng · <code>1c1e720</code> · <code>61dde42</code> · <code>17b58de</code></li>
+      <li>App kiểm tra tiền mặt, ngày hóa đơn và giữ khóa khi đọc lại · <code>cc62c11</code> · <code>03e086f</code> · <code>0308542</code></li>
+      <li>Trang hóa đơn khách · <code>a53b3d8</code></li>
+    </ul>
+    <details>
+      <summary>Xem bản trình duyệt ADR-0162</summary>
+      <figure>
+        <a href="decision.png"><img src="decision.png" alt="Bản trình ADR-0162 gồm quyết định F06, F07 và hai rủi ro."></a>
+        <figcaption><strong>Đối chiếu đề xuất tại c552cd7</strong> Cần có đủ hai quyết định và ảnh hưởng trước khi sửa mã. Ảnh ghi lại bản chờ duyệt. Chủ dự án đã duyệt A ở e07e56a.</figcaption>
+      </figure>
+    </details>
+  </section>
+</main>
+</body>
+</html>
