@@ -1,4 +1,5 @@
 import type Stripe from 'stripe'
+import { z } from 'zod'
 import { expectedAmountSchema } from '@tradiemate/contracts'
 import { and, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { db, type DbTransaction } from '../config/db'
@@ -27,6 +28,20 @@ type Settlement = { invoice: Invoice; alreadyPaid: boolean }
 type StripeEvidence = { intent: Stripe.PaymentIntent; stripeAccount: string | null | undefined }
 type TapState = 'canceled' | 'paid' | 'pending' | 'resumable'
 type TapResult = { state: TapState; status: Invoice['status'] }
+
+const receiptTime = z.string().datetime({ offset: true })
+const CASH_REVIEW_MS = 30 * 86_400_000
+
+function offlineCashTime(value: unknown, confirmed = false) {
+  if (value === undefined) return undefined // Older clients sent no timestamp.
+  const parsed = receiptTime.safeParse(value)
+  const received = parsed.success ? Date.parse(parsed.data) : NaN
+  const age = Date.now() - received
+  if (!Number.isFinite(age) || age < 0 || (!confirmed && age > CASH_REVIEW_MS)) {
+    throw new AppError('Check when you received the cash.', 422, 'CASH_TIME_REVIEW')
+  }
+  return new Date(received)
+}
 
 export function parseExpectedAmount(value: unknown) {
   const result = expectedAmountSchema.safeParse(value)
@@ -255,6 +270,8 @@ export class PaymentService {
     method: ManualMethod
     source: 'client' | 'offline_sync'
     expectedAmountCents?: number
+    timestamp?: unknown
+    timestampConfirmed?: boolean
   }): Promise<Settlement> {
     const method = requireManualMethod(params.method)
     return db.transaction(async (tx) => {
@@ -279,6 +296,8 @@ export class PaymentService {
       }
       return this.settle(tx, invoice, {
         ...params, method,
+        receivedAt: method === 'CASH' && params.source === 'offline_sync'
+          ? offlineCashTime(params.timestamp, params.timestampConfirmed) : undefined,
         externalId: `invoice:${invoice.id}`,
       })
     })
@@ -371,6 +390,7 @@ export class PaymentService {
 
   private static async settle(tx: DbTransaction, invoice: Invoice, params: SettlementActor & {
     method: ManualMethod | CardMethod
+    receivedAt?: Date
     attempt?: Attempt
     externalId: string
     source: PaymentEventSource
@@ -406,7 +426,7 @@ export class PaymentService {
     const intentId = params.attempt ? params.externalId : null
     const [updated] = await tx.update(invoices).set({
       status: 'PAID',
-      paidAt: now,
+      paidAt: params.receivedAt ?? now,
       paidCents: invoice.totalCents,
       paymentMethod: params.method,
       stripePaymentIntentId: intentId,

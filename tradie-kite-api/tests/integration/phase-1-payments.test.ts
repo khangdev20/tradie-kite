@@ -164,6 +164,52 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
     ].map(item => ({ ...item, idempotencyKey: randomUUID() }))
   }
 
+  it('counts offline cash in the Sydney financial year and quarter of receipt, even after a retry', async () => {
+    const f = await invoiceFixture(10000)
+    const { buildAppTaxReport } = await import('../../src/services/tax-report.service')
+    const org = { orgId: f.orgId, ownerId: f.id, timezone: 'Australia/Sydney', name: 'Fixture', isActive: true }
+    const timestamp = '2026-06-30T13:59:00.000Z'
+    const received = new Date(timestamp)
+    const recorded = new Date('2026-06-30T14:01:00.000Z')
+    const payment = { action: 'RECORD_CASH_PAYMENT', payload: { invoiceId: f.invoiceId, timestamp, expectedAmountCents: 11000 } }
+    vi.useFakeTimers({ toFake: ['Date'], now: recorded })
+    try {
+      expect(await sync(f, [payment])).toMatchObject([{ status: 'SUCCESS' }])
+      // Even an unrecognisable time on replay must not reopen the settled invoice.
+      expect(await sync(f, [{ ...payment, payload: { ...payment.payload, timestamp: 'invalid' } }]))
+        .toMatchObject([{ status: 'SUCCESS' }])
+      const [invoice] = await sql`select paid_at, locked_at from invoices where id = ${f.invoiceId}`
+      expect(invoice).toMatchObject({ paid_at: received, locked_at: recorded })
+      expect(await postingState(f.invoiceId)).toMatchObject({ ledger: 1, audit: 1, paid_cents: 11000 })
+      expect(await buildAppTaxReport(org, 'year', received)).toMatchObject({
+        totals: { incomeCents: 11000, gstCollectedCents: 1000 }, bas: { salesInclGstCents: 11000 },
+      })
+      expect(await buildAppTaxReport(org, 'year', recorded)).toMatchObject({
+        totals: { incomeCents: 0, gstCollectedCents: 0 }, bas: { salesInclGstCents: 0 },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('holds suspect cash times per item and accepts an explicitly reviewed older receipt across DST', async () => {
+    const f = await invoiceFixture()
+    const timestamp = '2025-10-05T01:59:00+10:00'
+    const item = {
+      action: 'PAY_INVOICE', idempotencyKey: randomUUID(),
+      payload: { invoiceId: f.invoiceId, paymentMethod: 'CASH', timestamp },
+    }
+    const confirmed = (time: unknown) => ({ ...item, payload: { ...item.payload, timestamp: time, timestampConfirmed: true } })
+    const rows = await sync(f, [item, confirmed(null), confirmed('invalid'), confirmed('2026-02-30T12:00:00Z'),
+      confirmed(new Date(Date.now() + 86_400_000).toISOString())])
+    expect(rows).toEqual(Array(5).fill(expect.objectContaining({ status: 'FAILED', error: 'CASH_TIME_REVIEW' })))
+    expect(await postingState(f.invoiceId)).toMatchObject({ ledger: 0, audit: 0 })
+    expect(await sync(f, [confirmed(timestamp), item])).toMatchObject([{ status: 'SUCCESS' }, { status: 'SKIPPED' }])
+    const [invoice] = await sql`select paid_at from invoices where id = ${f.invoiceId}`
+    expect(invoice.paid_at).toEqual(new Date('2025-10-04T15:59:00Z'))
+    expect(await postingState(f.invoiceId)).toMatchObject({ ledger: 1, audit: 1 })
+  })
+
   it('keeps a cancelled job out of invoicing and cash sync without blocking other jobs', async () => {
     const account = await actor()
     const cancelled = await work(account)

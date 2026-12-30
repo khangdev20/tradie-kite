@@ -194,6 +194,7 @@ export async function syncRoutes(fastify: FastifyInstance) {
           if (signatureData !== undefined) await saveInvoiceSignature(orgId, invoiceId, signatureData)
           await PaymentService.markInvoicePaid({
             orgId, profileId, invoiceId, method, expectedAmountCents, source: 'offline_sync', requestId: request.id,
+            timestamp: item.payload.timestamp, timestampConfirmed: item.payload.timestampConfirmed === true,
           })
           await markSyncProcessed(queueScope, item.idempotencyKey)
           results.push({ action: item.action, status: 'SUCCESS' })
