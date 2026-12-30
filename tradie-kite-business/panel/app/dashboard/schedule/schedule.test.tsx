@@ -109,11 +109,35 @@ describe('Schedule', () => {
       ? ok({ from: '2026-12-03', to: '2026-12-09', days: [{ day: '2026-12-03', people: [] }], unassigned: [], people: [] })
       : ok({})))
     renderPage()
-    await screen.findByRole('grid', { name: 'Week schedule' })
-    expect(screen.getByText('Every job has someone on it.')).toBeTruthy()
+    await screen.findByText('No jobs scheduled this week')
+    expect(screen.queryByRole('grid')).toBeNull()
+    expect(screen.queryByText('Every job has someone on it.')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Unassigned jobs' })).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'Day' }))
-    const day = screen.getByRole('region', { name: /Schedule for / })
-    expect(within(day).getByText('No jobs on this day yet.')).toBeTruthy()
+    expect(screen.getByText('No jobs scheduled for this day')).toBeTruthy()
+  })
+
+  it('keeps unassigned work visible independently of an empty schedule', async () => {
+    mockFetch(() => ok({ ...schedule, days: [{ day: schedule.from, people: [] }] }))
+    renderPage()
+    await screen.findByText('No jobs scheduled this week')
+    const waiting = screen.getByRole('region', { name: 'Unassigned jobs' })
+    fireEvent.click(within(waiting).getByRole('button', { name: /Outdoor tap/ }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Day'))
+    expect(screen.getByRole('button', { name: 'Dave' })).toBeTruthy()
+  })
+
+  it('keeps the weekly agenda assignable on narrow screens without duplicating job targets', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    mockFetch(() => ok(schedule))
+    renderPage()
+    const job = await screen.findByRole('button', { name: /18:30.*Dave.*Hot water/ })
+    expect(screen.queryByRole('grid')).toBeNull()
+    expect(document.getElementById('job-' + uuid('7'))).toBe(job)
+    fireEvent.click(job)
+    expect(document.activeElement).toBe(screen.getByLabelText('Day'))
+    fireEvent.click(screen.getByRole('button', { name: 'Dave' }))
+    expect(screen.getByRole('dialog', { name: 'Assign this job?' })).toBeTruthy()
   })
 
   it('error with retry', async () => {
@@ -143,7 +167,7 @@ describe('ADR-0156 · Schedule operations', () => {
       return ok({ from, to: params.get('to'), days: [{ day: from, people: [] }], unassigned: [], people: [] })
     })
     renderPage()
-    await screen.findByRole('grid')
+    await screen.findByText('No jobs scheduled this week')
     const last = () => requests.mock.calls.at(-1)?.[0]
     expect(last()).toContain('from=2027-04-04&to=2027-04-10')
     fireEvent.click(button('Next week'))

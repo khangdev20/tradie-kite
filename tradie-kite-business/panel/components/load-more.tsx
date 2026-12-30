@@ -40,6 +40,9 @@ export function LoadMore({
     }
   }, [loading, hasMore])
 
+  // The page already describes the empty state and its next action.
+  if (!loaded && !hasMore && !loading) return null
+
   const unit = loaded === 1 ? singular : noun
   const totalUnit = total === 1 ? singular : noun
   let countText: string

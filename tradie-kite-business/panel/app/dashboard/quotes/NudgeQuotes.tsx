@@ -9,7 +9,7 @@ import { useNudgeQuotes } from '../../../lib/queries/facade'
 
 type Batch = { revision: string; recipients: NonNullable<QuotesSummary['nudgeRecipients']> }
 
-export function NudgeQuotes({ summary }: { summary?: QuotesSummary }) {
+export function NudgeQuotes({ summary, hasOpenQuotes }: { summary?: QuotesSummary; hasOpenQuotes: boolean }) {
   const nudge = useNudgeQuotes()
   const [review, setReview] = useState<Batch | null>(null)
   const intent = useIntentKey()
@@ -22,12 +22,18 @@ export function NudgeQuotes({ summary }: { summary?: QuotesSummary }) {
   const changed = review && !nudge.isPending && (conflict || review.revision !== batch?.revision)
   const sent = nudge.data?.nudged
 
+  if (!hasOpenQuotes && !batch && !review && sent == null) return null
+
   return (
-    <div>
+    <div className="flex max-w-full flex-col items-start sm:items-end">
       <Button variant="secondary" size="sm" className="min-h-11!" disabled={!batch || nudge.isPending}
+        aria-describedby={summary?.nudgeEligibleCount === 0 ? 'nudge-availability' : undefined}
         onClick={() => { nudge.reset(); setReview(batch) }}>
         Nudge open quotes
       </Button>
+      {summary?.nudgeEligibleCount === 0 && sent == null && (
+        <p id="nudge-availability" className="mt-1 text-[13px] text-tm-os-muted">No quotes are due for a reminder.</p>
+      )}
       <p role="status" className="mt-2 text-[13px] text-tm-cta empty:hidden">
         {sent != null && `${sent} reminder${sent === 1 ? '' : 's'} submitted.`}
       </p>

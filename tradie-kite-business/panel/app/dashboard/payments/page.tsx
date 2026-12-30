@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '../../../components/ui/button'
-import { DashCard } from '../../../components/ui/card'
+import { SummaryMetrics } from '../../../components/summary-metrics'
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { z } from 'zod'
@@ -29,7 +29,7 @@ function OwnerPayments({ linkedId }: { linkedId?: string }) {
   const [open, setOpen] = useState<InvoiceSelection | 'new' | null>(linkedId ? { id: linkedId } : null)
   const summary = usePaymentsSummary()
   const { timezone } = usePanelSession()
-  const metrics = summary.data ? toPaymentMetrics(summary.data, timezone ?? undefined) : []
+  const metrics = summary.data && !summary.error ? toPaymentMetrics(summary.data, timezone ?? undefined) : []
   return (
     <DashboardPage currentHref="/dashboard/payments" title="Payments"
       actions={<Button icon="plus" className="min-h-12!" onClick={() => setOpen('new')}>New invoice</Button>}>
@@ -38,17 +38,14 @@ function OwnerPayments({ linkedId }: { linkedId?: string }) {
       ) : open ? <InvoiceDetails {...open} onClose={() => setOpen(null)} /> : null}
       {summary.isLoading && <LoadingState label="Loading payments" rows={2} />}
       {summary.error && <ErrorState message={summary.error.message} onRetry={() => summary.refetch()} />}
-      {metrics.length ? (
-        <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {metrics.map(({ label, value, note, warn }) => (
-            <DashCard key={label}>
-              <dt className="text-[13px] text-tm-muted">{label}</dt>
-              <dd className={`mt-1 text-[20px] font-semibold tracking-[-0.2px] tabular-nums ${warn ? 'text-tm-warn-text' : ''}`}>{value}</dd>
-              <dd className="mt-0.5 text-[13px] text-tm-muted">{note}</dd>
-            </DashCard>
-          ))}
-        </dl>
-      ) : null}
+      {metrics.length > 0 && (
+        <div className="mb-5">
+          <SummaryMetrics label="Payment summary in AUD" items={metrics} />
+          <p className="mt-2 text-[13px] text-tm-os-muted">
+            Invoice amounts are in AUD and include GST where applicable. Overdue balances are included in the amount owed.
+          </p>
+        </div>
+      )}
       <PaymentTables onOpen={id => setOpen({ id })} />
     </DashboardPage>
   )

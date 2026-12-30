@@ -43,15 +43,34 @@ export function toInvoiceRow(i: InvoiceListItem, timezone?: string): InvoiceRow 
 
 export type PaymentMetric = { label: string; value: string; note: string; warn?: boolean }
 
+function invoiceCount(count: number) {
+  return `${count} invoice${count === 1 ? '' : 's'}`
+}
+
 export function toPaymentMetrics(s: PaymentsSummary, timezone?: string): PaymentMetric[] {
-  return [
-    { label: 'Owed to you', value: formatAUD(s.owedCents), note: 'Outstanding invoices' },
-    { label: 'Overdue', value: formatAUD(s.overdueCents), note: 'Past due', warn: true },
-    { label: 'Paid this month', value: formatAUD(s.paidThisMonthCents), note: `GST ${formatAUD(s.gstCents)} included` },
-    {
+  const metrics: PaymentMetric[] = []
+  if (s.invoiceCount || s.owedCents || s.overdueCents || s.paidThisMonthCents) {
+    metrics.push(
+      {
+        label: 'Owed to you', value: formatAUD(s.owedCents),
+        note: s.owedCount == null ? 'Outstanding invoices' : invoiceCount(s.owedCount),
+      },
+      {
+        label: 'Overdue', value: formatAUD(s.overdueCents), warn: s.overdueCents > 0,
+        note: s.overdueCount == null ? 'Part of the amount owed' : `${invoiceCount(s.overdueCount)} past due`,
+      },
+      {
+        label: 'Paid this month', value: formatAUD(s.paidThisMonthCents),
+        note: `Includes ${formatAUD(s.gstCents)} GST`,
+      },
+    )
+  }
+  if (s.nextPayoutCents != null || s.nextPayoutAt) {
+    metrics.push({
       label: 'Next payout',
-      value: s.nextPayoutCents == null ? '–' : formatAUD(s.nextPayoutCents),
-      note: s.nextPayoutAt ? formatDate(s.nextPayoutAt, timezone) : 'No payout scheduled',
-    },
-  ]
+      value: s.nextPayoutCents == null ? 'Amount pending' : formatAUD(s.nextPayoutCents),
+      note: s.nextPayoutAt ? `Expected ${formatDate(s.nextPayoutAt, timezone)}` : 'Date pending',
+    })
+  }
+  return metrics
 }

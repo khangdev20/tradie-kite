@@ -45,7 +45,7 @@ afterEach(() => {
 })
 
 describe('Payments', () => {
-  it('summary tiles + invoices with tradie column and total count', async () => {
+  it('shows outstanding counts, invoice balances, a tradie column and a total count', async () => {
     mockFetch((url) => {
       if (url.endsWith('/payments/summary')) return summary
       if (url.includes('/payments/invoices')) return { items: [invoice], nextCursor: '22222222-2222-4222-8222-222222222222' }
@@ -53,6 +53,9 @@ describe('Payments', () => {
     })
     renderPage()
     await waitFor(() => expect(screen.getByText('$3,420.00')).toBeTruthy())
+    expect(screen.getByText('7 invoices')).toBeTruthy()
+    expect(screen.getByText('2 invoices past due')).toBeTruthy()
+    expect(screen.getByText('$860.00').classList.contains('text-tm-warn-text')).toBe(true)
     await waitFor(() => expect(screen.getByText('INV 1051')).toBeTruthy())
     expect(screen.getByText('Hamilton Cafe')).toBeTruthy()
     expect(screen.getByText('$515.00')).toBeTruthy()
@@ -64,10 +67,42 @@ describe('Payments', () => {
   })
 
   it('empty invoices', async () => {
-    mockFetch((url) => (url.endsWith('/payments/summary') ? { ...summary, invoiceCount: 0 } : { items: [], nextCursor: null }))
+    mockFetch((url) => (url.endsWith('/payments/summary') ? {
+      owedCents: 0, overdueCents: 0, paidThisMonthCents: 0, gstCents: 0, nextPayoutCents: null, nextPayoutAt: null, invoiceCount: 0,
+    } : { items: [], nextCursor: null }))
     renderPage()
     // ADR-0045: empty list uses the shared EmptyState card, not a "Showing 0 of 0" footer.
     await waitFor(() => expect(screen.getByText('No invoices yet')).toBeTruthy())
+    expect(screen.queryByText('Next payout')).toBeNull()
+    expect(screen.queryByText('Owed to you')).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('keeps zero overdue neutral and does not imply a payout has a date', async () => {
+    mockFetch(url => url.endsWith('/payments/summary')
+      ? { ...summary, overdueCents: 0, overdueCount: 0, nextPayoutAt: null }
+      : { items: [{ ...invoice, status: 'SENT' }], nextCursor: null })
+    renderPage()
+    await screen.findByText('0 invoices past due')
+    expect(screen.getByText('$0.00').classList.contains('text-tm-warn-text')).toBe(false)
+    expect(screen.getByText('Date pending')).toBeTruthy()
+    expect(screen.queryByText('No payout scheduled')).toBeNull()
+  })
+
+  it('opens one compact invoice row and never labels its total as a missing balance', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    mockFetch(url => {
+      if (url.endsWith('/payments/summary')) return summary
+      if (url === detailUrl) return detail
+      return { items: [{ ...invoice, outstandingCents: undefined }], nextCursor: null }
+    })
+    renderPage()
+    const list = await screen.findByRole('list', { name: 'Invoices' })
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(within(list).getByText('Total $640.00')).toBeTruthy()
+    expect(within(list).queryByText(/outstanding/)).toBeNull()
+    fireEvent.click(within(list).getByRole('button', { name: 'Open invoice INV 1051' }))
+    await screen.findByRole('button', { name: 'Send reminder' })
   })
 
   it('error with retry', async () => {

@@ -81,7 +81,51 @@ describe('Customers directory', () => {
   it('empty state', async () => {
     mockFetch(() => ({ items: [], nextCursor: null }))
     renderPage()
-    await waitFor(() => expect(screen.getByText(/No customers match/)).toBeTruthy())
+    await screen.findByText('No customers yet')
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add customer' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: 'From website' }))
+    expect(screen.getByText('No customers match')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    await screen.findByText('No customers yet')
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'))
+  })
+
+  it('keeps the compact list separate from details and restores focus to the selected customer', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    const requests = mockFetch(url => {
+      if (url.endsWith('/jobs')) return { items: [], nextCursor: null }
+      if (url.endsWith(customer.id)) return detail
+      return { items: [customer], nextCursor: null }
+    })
+    renderPage()
+    const row = await screen.findByRole('button', { name: /Sarah Kowalski/ })
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(requests).toHaveBeenCalledTimes(1)
+    row.focus()
+    fireEvent.click(row)
+    await screen.findByRole('heading', { name: customer.name })
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to customers' }))
+    await waitFor(() => expect(document.activeElement).toBe(row))
+    expect(screen.queryByRole('heading', { name: customer.name })).toBeNull()
+  })
+
+  it('offers the next page when a local filter has no matches yet', async () => {
+    const cursor = historyJob.jobId
+    mockFetch(url => {
+      if (url.endsWith('/jobs')) return { items: [], nextCursor: null }
+      if (url.endsWith(customer.id)) return detail
+      if (url.includes('cursor=')) return { items: [], nextCursor: null }
+      return { items: [{ ...customer, jobsCount: 1 }], nextCursor: cursor }
+    })
+    renderPage()
+    await screen.findByRole('table')
+    fireEvent.click(screen.getByRole('radio', { name: 'Repeat' }))
+    expect(screen.getByText(/No matches in the customers loaded/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Load more customers' }))
+    await screen.findByText('No customers match')
   })
 
   it('error with retry', async () => {

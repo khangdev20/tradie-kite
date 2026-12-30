@@ -128,28 +128,33 @@ export function reportMetrics(r: ReportsSummary): ReportMetric[] {
   const prev = r.previous ?? null
   const repeatPct = r.repeatRate == null ? null : Math.round(r.repeatRate * 100)
   const prevRepeatPct = prev?.repeatRate == null ? null : Math.round(prev.repeatRate * 100)
-  return [
+  const metrics: ReportMetric[] = [
     {
       label: 'Revenue', value: formatAUD(r.revenueCents),
       note: changeNote(r.revenueCents, prev?.revenueCents, 'last period'),
       noteTone: changeTone(r.revenueCents, prev?.revenueCents),
     },
     {
-      label: 'Jobs done', value: String(r.jobsCount),
+      label: 'Jobs completed', value: String(r.jobsCount),
       note: changeNote(r.jobsCount, prev?.jobsCount, 'last period'),
       noteTone: changeTone(r.jobsCount, prev?.jobsCount),
     },
-    {
-      label: 'Average job', value: formatAUD(r.averageJobCents),
+  ]
+  if (r.jobsCount > 0) {
+    metrics.push({
+      label: 'Revenue per completed job', value: formatAUD(r.averageJobCents),
       note: changeNote(r.averageJobCents, prev?.averageJobCents, 'last period'),
       noteTone: changeTone(r.averageJobCents, prev?.averageJobCents),
-    },
-    {
-      label: 'Repeat customers', value: repeatPct == null ? '–' : `${repeatPct}%`,
-      note: repeatPct == null ? null : changeNote(repeatPct, prevRepeatPct, 'last period'),
-      noteTone: changeTone(repeatPct ?? 0, prevRepeatPct),
-    },
-  ]
+    })
+  }
+  if (repeatPct != null) {
+    metrics.push({
+      label: 'Repeat customers', value: `${repeatPct}%`,
+      note: changeNote(repeatPct, prevRepeatPct, 'last period'),
+      noteTone: changeTone(repeatPct, prevRepeatPct),
+    })
+  }
+  return metrics
 }
 
 /** Revenue by person for the "By person" region (ADR-0042 B5). Owner only; empty until a quote/invoice writer exists. */
@@ -168,16 +173,27 @@ export function quoteMetrics(s: QuotesSummary): QuoteMetric[] {
   const prev = s.previous ?? null
   const winPct = s.winRate == null ? null : Math.round(s.winRate * 100)
   const prevWinPct = prev?.winRate == null ? null : Math.round(prev.winRate * 100)
-  const metrics: QuoteMetric[] = [
-    {
-      label: 'Win rate', value: winPct == null ? '–' : `${winPct}%`,
-      note: winPct == null ? null : changeNote(winPct, prevWinPct, 'last month'),
-      noteTone: changeTone(winPct ?? 0, prevWinPct),
-    },
-    { label: 'Waiting on a yes', value: formatAUD(s.waitingCents) },
-    // Time customers take to accept or decline, not the tradie's reply time (ADR-0042 D6b).
-    { label: 'Customers answer in', value: s.averageReplyHours == null ? '–' : `${s.averageReplyHours}h` },
-  ]
+  const metrics: QuoteMetric[] = []
+  if (s.waitingCount || s.waitingCents) {
+    metrics.push({
+      label: 'Open quote value', value: formatAUD(s.waitingCents),
+      note: s.waitingCount == null ? 'All open quotes' : `${s.waitingCount} open quote${s.waitingCount === 1 ? '' : 's'}`,
+    })
+  }
+  if (winPct != null) {
+    metrics.push({
+      label: 'Win rate', value: `${winPct}%`,
+      note: changeNote(winPct, prevWinPct, 'last month') ?? 'Of decided quotes',
+      noteTone: changeTone(winPct, prevWinPct),
+    })
+  }
+  // Time customers take to accept or decline, not the tradie's reply time (ADR-0042 D6b).
+  if (s.averageReplyHours != null) {
+    metrics.push({
+      label: 'Customers answer in', value: `${s.averageReplyHours}h`,
+      note: 'Average response time',
+    })
+  }
   // Average won quote (ADR-0042 B4). Only when the period had a won quote.
   if (s.averageWonCents != null) {
     metrics.push({
@@ -224,8 +240,8 @@ export function toQuoteCard(q: QuoteListItem): QuoteCard {
     jobTitle: q.jobTitle ?? null,
     suburb: q.suburb ?? null,
     amount: formatAUD(q.totalCents),
-    age: q.sentAt ? (days === 0 ? 'Less than a day' : `${days}d`) : '',
-    ageTone: days > 5 ? 'warning' : 'neutral',
+    age: q.sentAt ? (days === 0 ? 'Issued less than a day ago' : `Issued ${days} day${days === 1 ? '' : 's'} ago`) : '',
+    ageTone: days > 5 && (q.state === 'opened' || q.state === 'notOpened') ? 'warning' : 'neutral',
     status: s.status,
     statusTone: s.tone,
     state: q.state,

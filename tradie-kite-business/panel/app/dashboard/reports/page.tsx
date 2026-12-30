@@ -1,134 +1,170 @@
 'use client'
 
-import { DashCard } from "../../../components/ui/card";
-import { Segmented } from "../../../components/ui/radio-group";
-import { useState } from "react";
-import { BarChart, DashboardPage, Eyebrow, LeaderRow } from "@tradiemate/ui";
-import { useReports } from "../../../lib/queries/facade";
-import { reportMetrics } from "../../../lib/adapters/wave23";
-import { formatAUD, formatDate } from "../../../lib/format";
-import { ErrorState, LoadingState } from "../../../components/states";
-import { usePanelSession } from "../../panel-session";
+import { useState } from 'react'
+import { BarChart, DashboardPage, LeaderRow, cn, focusRing } from '@tradiemate/ui'
+import { CardHeading, Group } from '../../../components/ui/card'
+import { Segmented } from '../../../components/ui/radio-group'
+import { SummaryMetrics } from '../../../components/summary-metrics'
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../../../components/states'
+import { useReports } from '../../../lib/queries/facade'
+import type { ReportsSummary } from '../../../lib/api/facade'
+import { reportMetrics } from '../../../lib/adapters/wave23'
+import { formatAUD, formatDate } from '../../../lib/format'
+import { usePanelSession } from '../../panel-session'
 
 const periods = [
-  { value: "month", label: "This month" },
-  { value: "quarter", label: "This quarter" },
-  { value: "year", label: "Financial year" },
-];
-
-/** Revenue-style deltas: decrease is bad → danger. Words stay in the note. */
-const NOTE_TONE = { positive: "text-tm-cta", warning: "text-tm-danger-text" } as const;
+  { value: 'month', label: 'This month' },
+  { value: 'quarter', label: 'This quarter' },
+  { value: 'year', label: 'Financial year' },
+]
 
 export default function ReportsPage() {
-  if (usePanelSession().role !== "owner") {
-    return <p role="alert">Only the business owner can open reports.</p>;
+  if (usePanelSession().role !== 'owner') {
+    return <ForbiddenState message="Only the business owner can open reports." />
   }
-  return <OwnerReports />;
+  return <OwnerReports />
 }
 
 function OwnerReports() {
-  const [period, setPeriod] = useState("quarter");
-  const reports = useReports(period);
-  const data = reports.data;
-  const weekly = data?.weeklyRevenueCents ?? [];
-  const weekLabels = weekly.map((_, i) => (i % 3 === 0 ? `W${i + 1}` : ""));
-  const metrics = data ? reportMetrics(data) : [];
-  const byProfile = data?.byProfile ?? [];
-  const maxPerson = byProfile.reduce((m, p) => Math.max(m, p.revenueCents), 0);
-  const bas = data?.bas ?? null;
+  const [period, setPeriod] = useState('quarter')
+  const reports = useReports(period)
+  const data = reports.error ? undefined : reports.data
+  const empty = data && !data.revenueCents && !data.jobsCount && !data.repeatRate
+
   return (
-    <DashboardPage currentHref="/dashboard/reports" title="Reports" lead="How the business is doing, and what your accountant will ask for."
-      actions={<Segmented className="max-w-full flex-wrap!" label="Report period" options={periods} value={period} onChange={setPeriod} />}>
-      {reports.isLoading && <LoadingState label="Loading reports" rows={2} />}
-      {reports.error && <ErrorState message={reports.error.message} onRetry={() => reports.refetch()} />}
-      {data && (
-        <>
-          {data.from && data.to && (
-            <p role="status" className="mt-3 text-[13px] text-tm-os-muted">
-              {formatDate(data.from, "UTC")} – {formatDate(data.to, "UTC")}
+    <DashboardPage currentHref="/dashboard/reports" title="Reports">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <Segmented className="mb-0! max-w-full flex-wrap! [&_button]:min-h-11! max-sm:w-full max-sm:[&_button]:flex-auto! max-sm:[&_button]:px-2!"
+            label="Report period" options={periods} value={period} onChange={setPeriod} />
+          {data?.from && data.to && (
+            <p role="status" className="text-sm font-medium">
+              {formatDate(data.from, 'UTC')} – {formatDate(data.to, 'UTC')}
             </p>
           )}
-          <dl className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {metrics.map(({ label, value, note, noteTone }) => (
-              <DashCard key={label}>
-                <dt className="text-[13px] text-tm-muted">{label}</dt>
-                <dd className="mt-1 wrap-anywhere text-[20px] font-semibold tracking-[-0.2px] tabular-nums">{value}</dd>
-                {note ? (
-                  <dd className={`mt-0.5 text-[13px] ${noteTone ? NOTE_TONE[noteTone] : "text-tm-muted"}`}>{note}</dd>
-                ) : null}
-              </DashCard>
-            ))}
-          </dl>
-          <div className="mt-5 grid min-w-0 items-start [&>*]:min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-            <DashCard as="section">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-semibold">Revenue each week</h2>
-                {/* Core weekly revenue is ex GST (paid invoice subtotals), ADR-0042 D5. */}
-                <p className="text-[13px] text-tm-muted">Ex GST</p>
-              </div>
-              <div className="mt-3">
-                <BarChart bars={weekly.map((value, index) => ({ value: value / 100, label: weekLabels[index] ?? "" }))} unit="dollars" highlightLast
-                  ariaLabel={`Weekly revenue across ${weekly.length} weeks.`} />
-              </div>
-            </DashCard>
-            <div className="flex flex-col gap-5">
-              <section aria-labelledby="by-person">
-                <h2 id="by-person" className="font-semibold">By person</h2>
-                {byProfile.length ? (
-                  <div className="mt-2">
-                    {byProfile.map((p, i) => {
-                      const name = p.name ?? "No one assigned";
-                      const width = maxPerson ? Math.round((p.revenueCents / maxPerson) * 100) : 0;
-                      return (
-                        <div className="border-b border-tm-hairline py-2" key={p.profileId ?? `none-${i}`}>
-                          <div className="flex justify-between gap-2 text-[13px]">
-                            <span>{name}</span>
-                            <span className="font-medium tabular-nums">{formatAUD(p.revenueCents)}</span>
-                          </div>
-                          <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-[3px] bg-tm-os-photo">
-                            <span className="block h-full rounded-[3px] bg-tm-cta" style={{ width: `${width}%` }} />
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="mt-2 text-[13px] text-tm-muted">No revenue to split yet.</p>
-                )}
-              </section>
-              <div className="rounded-tm-os-card border border-tm-os-line bg-tm-surface px-[22px] pt-[18px] pb-4">
-                <Eyebrow className="border-b border-dashed border-tm-hairline-strong pb-2.5">FOR YOUR BAS</Eyebrow>
-                {bas ? (
-                  <>
-                    {/* Always the current BAS quarter, whatever period is selected (ADR-0042 B2, decision 3). */}
-                    <p className="mt-1.5 text-[12px] text-tm-muted">
-                      BAS quarter · {formatDate(bas.from, "UTC")} – {formatDate(bas.to, "UTC")}
+        </div>
+        {reports.isLoading && <LoadingState label="Loading reports" rows={2} />}
+        {reports.error && <ErrorState message={reports.error.message} onRetry={() => reports.refetch()} />}
+        {data && (
+          <>
+            {empty
+              ? <EmptyState title="No revenue or completed jobs this period" message="Choose another period or check back after an invoice is paid or a job is completed." />
+              : (
+                <>
+                  <div>
+                    <SummaryMetrics label="Period totals in AUD" items={reportMetrics(data)} />
+                    <p className="mt-2 text-[13px] text-tm-os-muted">
+                      Revenue counts paid invoices in AUD, excluding GST. {data.previous &&
+                        `Compared with ${formatDate(data.previous.from, 'UTC')} – ${formatDate(data.previous.to, 'UTC')}.`}
                     </p>
-                    <div className="mt-1.5">
-                      <LeaderRow className="py-[5px]!" label="Sales, inc GST" value={formatAUD(bas.salesInclGstCents)} />
-                      <LeaderRow className="py-[5px]!" label="GST collected" value={formatAUD(bas.gstCollectedCents)} />
-                      <LeaderRow className="py-[5px]!" label="GST on expenses" value={formatAUD(bas.gstOnExpensesCents)} />
-                      {/* basGstToPayCents is signed; negative is a refund (ADR-0042 B2). */}
-                      <LeaderRow
-                        className="py-[5px]!"
-                        label={bas.basGstToPayCents < 0 ? "GST refund so far" : "GST to pay so far"}
-                        value={formatAUD(Math.abs(bas.basGstToPayCents))}
-                        strong
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <p className="mt-2 text-[13px] text-tm-muted">Not registered for GST, so there is no BAS figure to show.</p>
-                )}
-                {data.exclusions.length ? (
-                  <p className="mt-2 text-[12px] text-tm-muted">Excludes: {data.exclusions.join(", ")}.</p>
-                ) : null}
-                <p className="mt-2 text-[12px] text-tm-muted">A guide only, not tax advice. Quarterly BAS; monthly lodgers are not covered.</p>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
+                  </div>
+                  <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                    <WeeklyRevenue weekly={data.weeklyRevenueCents} />
+                    <RevenueByPerson people={data.byProfile} />
+                  </div>
+                </>
+              )}
+            <BasEstimate bas={data.bas} />
+            {data.exclusions.length > 0 && (
+              <details className="text-[13px]">
+                <summary className={cn('min-h-11 w-fit cursor-pointer rounded-sm py-3 font-medium text-tm-cta', focusRing)}>
+                  How these figures are calculated
+                </summary>
+                <ul className="list-disc space-y-1 ps-5 text-tm-os-muted">
+                  {data.exclusions.map(line => <li key={line}>{line}</li>)}
+                </ul>
+              </details>
+            )}
+          </>
+        )}
+      </div>
     </DashboardPage>
-  );
+  )
+}
+
+function WeeklyRevenue({ weekly }: { weekly: number[] }) {
+  // Label up to eight ticks so a full financial year fits the same chart as a month.
+  const interval = Math.ceil(weekly.length / 8)
+  return (
+    <Group className="min-w-0 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardHeading>Revenue each week</CardHeading>
+        <p className="text-[13px] text-tm-os-muted">Ex GST</p>
+      </div>
+      {weekly.some(value => value !== 0) ? (
+        <>
+          <BarChart className="mt-4" unit="dollars" highlightLast
+            bars={weekly.map((value, i) => ({ value: value / 100, label: i % interval === 0 ? `W${i + 1}` : '' }))}
+            ariaLabel={`Weekly revenue in AUD, excluding GST, across ${weekly.length} weeks. See weekly amounts below.`} />
+          <details className="text-[13px]">
+            <summary className={cn('min-h-11 w-fit cursor-pointer rounded-sm py-3 font-medium text-tm-cta', focusRing)}>Weekly amounts</summary>
+            <ol className="divide-y divide-tm-os-row-line">
+              {weekly.map((value, i) => (
+                <li key={i} className="flex flex-wrap justify-between gap-x-4 py-2">
+                  <span>Week {i + 1}</span><span className="font-medium tabular-nums">{formatAUD(value)}</span>
+                </li>
+              ))}
+            </ol>
+          </details>
+        </>
+      ) : <p className="mt-2 text-[13px] text-tm-os-muted">{weekly.length ? 'No revenue recorded this period.' : 'Weekly figures are unavailable.'}</p>}
+    </Group>
+  )
+}
+
+function RevenueByPerson({ people }: { people: ReportsSummary['byProfile'] }) {
+  const max = people?.reduce((m, person) => Math.max(m, person.revenueCents), 0) ?? 0
+  return (
+    <Group className="min-w-0 px-4 py-3">
+      <CardHeading lead="Revenue by the person assigned to each job.">By person</CardHeading>
+      {people?.length ? (
+        <ul className="mt-2 divide-y divide-tm-os-row-line">
+          {people.map((person, i) => (
+            <li className="py-2.5" key={person.profileId ?? `none-${i}`}>
+              <div className="flex flex-wrap justify-between gap-x-2 text-sm">
+                <span className="min-w-0 wrap-anywhere">{person.name ?? 'No one assigned'}</span>
+                <span className="font-medium tabular-nums">{formatAUD(person.revenueCents)}</span>
+              </div>
+              {max > 0 && (
+                <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-[3px] bg-tm-os-photo">
+                  <span className="block h-full rounded-[3px] bg-tm-cta" style={{ width: `${(person.revenueCents / max) * 100}%` }} />
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-2 text-[13px] text-tm-os-muted">{people ? 'No revenue to split yet.' : 'The breakdown by person is unavailable.'}</p>}
+    </Group>
+  )
+}
+
+function BasEstimate({ bas }: { bas: ReportsSummary['bas'] }) {
+  if (!bas) {
+    return (
+      <p className="text-[13px] text-tm-os-muted">
+        {bas === null ? 'Not registered for GST, so there is no BAS estimate.' : 'The BAS estimate is unavailable.'}
+      </p>
+    )
+  }
+
+  // The current BAS quarter stays independent of the report period (ADR-0042 B2).
+  return (
+    <Group className="grid gap-3 px-4 py-4 sm:grid-cols-2 sm:gap-6">
+      <div>
+        <CardHeading>BAS estimate</CardHeading>
+        <p className="mt-1 text-sm font-medium">BAS quarter · {formatDate(bas.from, 'UTC')} – {formatDate(bas.to, 'UTC')}</p>
+        <p className="mt-2 max-w-prose text-[13px] text-tm-os-muted">
+          Based on paid invoices in AUD for the current quarter. This is a guide only, not tax advice. Monthly lodgers are not covered.
+        </p>
+      </div>
+      <div className="min-w-0 wrap-anywhere">
+        <LeaderRow label="Sales, inc GST" value={formatAUD(bas.salesInclGstCents)} />
+        <LeaderRow label="GST collected" value={formatAUD(bas.gstCollectedCents)} />
+        <LeaderRow label="GST on expenses" value={formatAUD(bas.gstOnExpensesCents)} />
+        <LeaderRow strong className="mt-1 border-t border-tm-os-line"
+          label={bas.basGstToPayCents < 0 ? 'GST refund so far' : 'GST to pay so far'}
+          value={formatAUD(Math.abs(bas.basGstToPayCents))} />
+      </div>
+    </Group>
+  )
 }

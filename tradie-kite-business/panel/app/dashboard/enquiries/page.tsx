@@ -5,8 +5,7 @@ export const metadata = { title: "Enquiries" };
 
 export default function EnquiriesPage() {
   return (
-    <DashboardPage currentHref="/dashboard/enquiries" title="Enquiries"
-      lead="Booking and quote requests from your site. When you accept one, the person joins your Customers in the app.">
+    <DashboardPage currentHref="/dashboard/enquiries" title="Enquiries">
       <EnquiryInbox />
     </DashboardPage>
   );

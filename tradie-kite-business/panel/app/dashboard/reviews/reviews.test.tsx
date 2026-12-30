@@ -107,7 +107,26 @@ describe('Reviews', () => {
   it('empty', async () => {
     mockFetch((url) => (url.includes('/reviews/summary') ? ok({ averageRating: null, count: 0, needsReplyCount: 0 }) : ok({ items: [], nextCursor: null })))
     renderPage()
-    await waitFor(() => expect(screen.getByText('No reviews here yet.')).toBeTruthy())
+    await screen.findByText('No reviews yet')
+    expect(screen.queryByRole('list')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
+  })
+
+  it('checks loaded pages for replies and resets the filter without implying a business-wide count', async () => {
+    mockFetch(url => {
+      if (url.includes('/summary')) return ok(summary)
+      if (url.includes('cursor=')) return ok({ items: [], nextCursor: null })
+      return ok({ items: [{ ...review, reply: 'Thanks!' }], nextCursor: uuid('9') })
+    })
+    renderPage()
+    await screen.findByText('Great work.')
+    fireEvent.click(screen.getByRole('button', { name: 'Needs a reply' }))
+    expect(screen.getByText(/No matches in the reviews loaded/)).toBeTruthy()
+    expect(screen.queryByText('No reviews yet')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Load more reviews' }))
+    await screen.findByText('No reviews match these filters')
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getByText('Great work.')).toBeTruthy()
   })
 
   it('error with retry', async () => {

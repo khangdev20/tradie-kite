@@ -63,6 +63,31 @@ describe('Reports', () => {
     renderPage()
     await waitFor(() => expect(screen.getByText('Revenue each week')).toBeTruthy())
     expect(screen.getByText('No revenue to split yet.')).toBeTruthy()
+    expect(screen.getByText('Weekly figures are unavailable.')).toBeTruthy()
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it('keeps the BAS estimate and signed refund separate from an empty report period', async () => {
+    mockFetch(() => ({ body: {
+      ...reports, revenueCents: 0, jobsCount: 0, repeatRate: null, averageJobCents: 0, weeklyRevenueCents: [0, 0],
+      byProfile: [], bas: { ...reports.bas, basGstToPayCents: -12700 },
+    } }))
+    renderPage()
+    await screen.findByText('No revenue or completed jobs this period')
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.queryByText('Revenue per completed job')).toBeNull()
+    expect(screen.getByText('BAS estimate')).toBeTruthy()
+    expect(screen.getByText('GST refund so far')).toBeTruthy()
+    expect(screen.getByText('$127.00')).toBeTruthy()
+  })
+
+  it('does not infer GST registration or assignment when an older response omits those fields', async () => {
+    mockFetch(() => ({ body: { ...reports, bas: undefined, byProfile: undefined } }))
+    renderPage()
+    await screen.findByText('The BAS estimate is unavailable.')
+    expect(screen.queryByText(/Not registered for GST/)).toBeNull()
+    expect(screen.getByText('The breakdown by person is unavailable.')).toBeTruthy()
+    expect(screen.queryByText('No one assigned')).toBeNull()
   })
 
   it('not GST registered: no BAS figure, shows why', async () => {

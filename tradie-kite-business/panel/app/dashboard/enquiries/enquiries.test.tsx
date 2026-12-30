@@ -103,7 +103,38 @@ describe('Enquiries', () => {
   it('empty', async () => {
     mockFetch(() => ok({ items: [], nextCursor: null }))
     renderPage()
-    await waitFor(() => expect(screen.getByText(/New requests from your site show up/)).toBeTruthy())
+    await screen.findByText('No enquiries yet')
+    expect(screen.queryByRole('list')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Booked' }))
+    await screen.findByText('No booked enquiries')
+    expect(screen.queryByText('No enquiries yet')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show all enquiries' }))
+    await screen.findByText('No enquiries yet')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'All' }))
+  })
+
+  it('does not offer a booking from an unavailable or redacted enquiry', async () => {
+    mockFetch(url => url.endsWith(enquiry.id)
+      ? ok({ ...detail, name: null, phone: null })
+      : ok({ items: [{ ...enquiry, name: null, phone: null, messagePreview: null }], nextCursor: null }))
+    renderPage()
+    await screen.findByText(/Contact details have been removed/)
+    expect(screen.queryByText(/Water pooling under it/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add to my jobs' })).toBeNull()
+  })
+
+  it('opens a single enquiry on mobile and returns to its row', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    mockFetch(url => url.endsWith(enquiry.id) ? ok(detail) : ok({ items: [enquiry], nextCursor: null }))
+    renderPage()
+    const row = await screen.findByRole('button', { name: /Sarah K/ })
+    expect(screen.queryByRole('button', { name: 'Add to my jobs' })).toBeNull()
+    fireEvent.click(row)
+    await screen.findByText(/Water pooling under it/)
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Sarah K.' }))
+    expect(screen.queryByRole('list')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to enquiries' }))
+    await waitFor(() => expect(document.activeElement).toBe(row))
   })
 
   it('error with retry', async () => {

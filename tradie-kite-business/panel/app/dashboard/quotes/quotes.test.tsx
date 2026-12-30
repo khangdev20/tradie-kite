@@ -95,9 +95,41 @@ describe('Quotes', () => {
   it('empty lists, no Fast replies / Why you lost (stay removed)', async () => {
     mockFetch((url) => (url.includes('/quotes/summary') ? ok({ winRate: null, waitingCents: 0, averageReplyHours: null, exclusions: [] }) : ok({ items: [], nextCursor: null })))
     renderPage()
-    await waitFor(() => expect(screen.getByText('No quotes awaiting a response.')).toBeTruthy())
+    await screen.findByText('No issued quotes yet')
+    expect(screen.queryByRole('button', { name: 'Nudge open quotes' })).toBeNull()
+    expect(screen.queryByText('Win rate')).toBeNull()
+    expect(screen.queryByText('Decisions and expiries')).toBeNull()
     expect(screen.queryByText(/Fast replies/i)).toBeNull()
     expect(screen.queryByText(/Why you lost/i)).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Drafts' }))
+    await screen.findByText('No drafts yet')
+    expect(screen.queryByText('No issued quotes yet')).toBeNull()
+  })
+
+  it('limits issued figures to the issued view and keeps the open count independent of pagination', async () => {
+    mockFetch(url => url.includes('/quotes/summary') ? ok(summary)
+      : ok({ items: url.includes('state=draft') ? [] : [quote], nextCursor: null }))
+    renderPage()
+    await screen.findByText('4 open quotes')
+    expect(screen.getByText(/decisions from 1 Dec 2026 to 5 Dec 2026/)).toBeTruthy()
+    expect(screen.queryByText('Decisions and expiries')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Drafts' }))
+    await screen.findByText('No drafts yet')
+    expect(screen.queryByText('Won this month')).toBeNull()
+    expect(screen.queryByText('Win rate')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Nudge open quotes' })).toBeNull()
+  })
+
+  it('does not show zero averages when there are no issued quotes or decisions', async () => {
+    mockFetch(url => url.includes('/quotes/summary') ? ok({
+      waitingCount: 0, waitingCents: 0, winRate: 0, averageReplyHours: 0, averageWonCents: 0, exclusions: [],
+      won: { count: 0, items: [], totalCents: 0 },
+    }) : ok({ items: [], nextCursor: null }))
+    renderPage()
+    await screen.findByText('No issued quotes yet')
+    expect(screen.queryByLabelText('Issued quotes in AUD')).toBeNull()
+    expect(screen.queryByText('0h')).toBeNull()
+    expect(screen.queryByText('$0.00')).toBeNull()
   })
 
   it('error with retry', async () => {
