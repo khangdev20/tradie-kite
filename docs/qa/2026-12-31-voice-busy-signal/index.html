@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-220 · Báo bận khi gọi thử trên Dev</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f8f4;color:#153437;font:17px/1.55 -apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:970px;margin:auto;padding:38px 25px}
+section,header{border-bottom:1px solid #b6cdca;padding:12px 0 18px}
+h1,h2{line-height:1.2;letter-spacing:-.02em;margin:12px 0}h1{font-size:clamp(32px,4.7vw,45px)}
+a,small{color:#065c52;font-weight:670}a{display:inline-flex;min-height:48px;align-items:center;margin-right:18px;text-underline-offset:4px}
+a:focus-visible{outline:3px solid #157a72;outline-offset:2px}
+p,figure{margin:12px 0}figcaption{margin:10px 0;color:#335359}
+img{width:100%;height:auto;display:block;border-radius:7px}
+@media(max-width:500px){main{padding:18px 16px}body{font-size:16px}}
+</style>
+</head>
+<body><main>
+<header id="top">
+<small>TRAD-220 · GCP DEV · 31/12/2026 · BRISBANE</small>
+<h1>Telnyx từ chối số gọi đến</h1>
+<p><strong>SIP 486 D61 · USER_BUSY.</strong> Telnyx yêu cầu số gọi đến được xác minh hoặc được cho phép. Danh sách Verified Numbers đang trống. Các cuộc bị từ chối trước khi tới ứng dụng. Chưa có lượt PIN nào được dùng ở thời điểm kiểm tra.</p>
+<nav aria-label="Nội dung"><a href="#sip">Nhà mạng</a><a href="#dev">Kiểm tra Dev</a><a href="#next">Thử lại</a></nav>
+</header>
+<section id="sip"><h2>Tín hiệu bận xuất phát từ Telnyx</h2>
+<figure><img src="sip.png" alt="Các bản ghi SIP có mã D61, mã 486, không trả lời và 0 giây tính cước.">
+<figcaption>Đối chiếu bản ghi thật với số nhận đã gán. Mong đợi cuộc gọi chuyển tới Call Control. Các bản ghi tại 02:52 và 02:55 đều dừng trước bước này. Dấu giờ trong ảnh là UTC. Không suy ra số lần người dùng bấm gọi từ số bản ghi.</figcaption></figure>
+<p>Telnyx ghi 0 giây tính phí với các bản ghi bị từ chối. Chưa đối chiếu hóa đơn của nhà mạng di động.</p>
+</section>
+<section id="dev"><h2>Lượt thử còn chờ khi kiểm tra</h2>
+<figure><img src="verification.png" alt="Kết quả truy vấn đã ẩn số điện thoại. Danh sách xác minh trống và chỉ có yêu cầu giám sát trên Cloud Run.">
+<figcaption>Kiểm tra số được gán, danh sách xác minh và log Dev trong khoảng xảy ra lỗi. Mong đợi thấy webhook cuộc gọi. Chỉ thấy các yêu cầu mở và giám sát lượt. Không có sự kiện thoại tương ứng hoặc yêu cầu nối AI.</figcaption></figure>
+<p>Ảnh chụp kết quả lệnh đã lọc dữ liệu riêng tư. Kiểm tra chỉ đọc trên bản API <code>9e461d9</code>, tiến trình giám sát <code>7663efb</code>, bằng chứng triển khai <code>5530856</code>. Giữ nguyên cấu hình, SIM và giới hạn một lượt.</p>
+</section>
+<section id="next"><h2>Điều kiện để thử lại</h2>
+<p>Chủ tài khoản xác minh số di động gọi đi trong Telnyx rồi dùng chính SIM ấy để gọi số Dev. Mã xác minh của nhà mạng chỉ nhập trên cổng Telnyx. PIN của phiên thử chỉ bấm sau lời chào. Không cấp lượt mới trong lần chẩn đoán này.</p>
+<p>Chưa kiểm tra được kết quả sau khi xác minh, bàn phím hay âm thanh qua đường điện thoại thật.</p>
+</section>
+<a href="#top">Về đầu trang</a>
+</main></body></html>
