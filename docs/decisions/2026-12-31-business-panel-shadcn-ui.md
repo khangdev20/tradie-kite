@@ -1,17 +1,17 @@
 # ADR-0168 · Chuyển Business Panel sang shadcn/ui và giữ tông màu TradieKite
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Dùng các component shadcn/ui dựa trên Radix trong toàn bộ giao diện do Business Panel quản lý. Đặt mã trong Panel để web và ứng dụng di động giữ giao diện hiện tại.
-- [ ] Giữ màu, kiểu chữ, bố cục, hai mức mật độ và hành vi hiện hành. Với ba kiểu nhãn trạng thái ở Sites có chữ thiếu tương phản, dùng màu chữ cùng tông đậm hơn có sẵn, giữ nguyên nền.
-- [ ] Chuyển theo nhóm component, kiểm tra từng nhóm trên các màn hình đang sử dụng. Giữ nguyên chức năng chuyên biệt, quyền và dữ liệu mẫu.
+- [x] Dùng các component shadcn/ui dựa trên Radix trong toàn bộ giao diện do Business Panel quản lý. Đặt mã trong Panel để web và ứng dụng di động giữ giao diện hiện tại.
+- [x] Giữ màu, kiểu chữ, bố cục, hai mức mật độ và hành vi hiện hành. Với ba kiểu nhãn trạng thái ở Sites có chữ thiếu tương phản, dùng màu chữ cùng tông đậm hơn có sẵn, giữ nguyên nền.
+- [x] Chuyển theo nhóm component, kiểm tra từng nhóm trên các màn hình đang sử dụng. Giữ nguyên chức năng chuyên biệt, quyền và dữ liệu mẫu.
 
 ## Serious impacts
 
-- [ ] Người dùng có thể mất nội dung, gửi nhắc hoặc phát hành hóa đơn hai lần nếu hộp thoại đóng sai lúc. Giữ cảnh báo bỏ thay đổi, khóa thao tác khi đang lưu và kiểm thử gửi lặp.
-- [ ] Người dùng bàn phím hoặc thị lực kém có thể mất dấu tiêu điểm hoặc đọc nhầm trạng thái khi menu nổi dùng màu mặc định. Kiểm tra màu thực tế, nhãn và đường đi của tiêu điểm trong cả hai kiểu giao diện.
+- [x] Người dùng có thể mất nội dung, gửi nhắc hoặc phát hành hóa đơn hai lần nếu hộp thoại đóng sai lúc. Giữ cảnh báo bỏ thay đổi, khóa thao tác khi đang lưu và kiểm thử gửi lặp.
+- [x] Người dùng bàn phím hoặc thị lực kém có thể mất dấu tiêu điểm hoặc đọc nhầm trạng thái khi menu nổi dùng màu mặc định. Kiểm tra màu thực tế, nhãn và đường đi của tiêu điểm trong cả hai kiểu giao diện.
 
 ## Metadata
 
@@ -81,7 +81,7 @@ Tính từ biến CSS của [nhãn Sites](../../tradie-kite-business/panel/app/s
 
 ## 5. Human Sign-off
 
-- **Decision** `PENDING_HUMAN_APPROVAL`
-- **Approver** Chờ chủ dự án
-- **Date approved** Chưa duyệt
-- **Notes** Chưa triển khai. Chờ duyệt phạm vi chuyển đổi và cách xử lý ba kiểu nhãn ở Sites.
+- **Decision** `APPROVED`
+- **Approver** Chủ dự án, xác nhận trong cuộc trò chuyện
+- **Date approved** 2026-12-31
+- **Notes** Chủ dự án duyệt ADR-0168 và cho phép chỉnh tương phản ba kiểu nhãn ở Sites theo kết quả đo.
