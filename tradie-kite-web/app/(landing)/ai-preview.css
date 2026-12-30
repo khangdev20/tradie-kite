@@ -1,0 +1,378 @@
+/* The five samples share a single 3 × 2 transparent sheet of workshop objects. */
+#ai-preview {
+  --paper: var(--tk-warm-ivory);
+  --muted: var(--tm-on-forest-muted);
+  --gold: var(--tk-kite-gold);
+  --sheet: url("/images/ai/workshop.webp");
+  --rule: color-mix(in srgb, var(--muted) 32%, transparent);
+  padding-block: 3rem;
+  overflow-wrap: anywhere;
+}
+
+.tk-home .ai-layout {
+  max-width: 40rem;
+}
+
+.ai-intro {
+  padding-bottom: 1.5rem;
+}
+
+.ai-intro p {
+  margin-top: 1rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.ai-example + h3 {
+  border-top: 1px solid var(--rule);
+}
+
+.ai-layout h3 { container-type: inline-size }
+
+.ai-choice {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 1rem;
+  padding: 1rem .25rem 1rem .75rem;
+  width: 100%;
+  text-align: left;
+  scroll-margin-block: 1rem;
+  font: 700 1.25rem/1.4 var(--font-title);
+  letter-spacing: -.025em;
+}
+
+.ai-choice svg {
+  grid-row: 1 / 3;
+}
+
+.ai-status {
+  grid-column: 2;
+  font: 400 .875rem/1.45 var(--font);
+  color: var(--muted);
+  letter-spacing: normal;
+}
+
+.ai-toggle {
+  grid-area: 1 / 3 / 3;
+  font: 400 1.875rem/1 var(--font);
+}
+
+.ai-choice:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+#ai-preview:focus-visible { outline: none }
+#ai-preview:focus-visible h2 {
+  outline: 2px solid var(--gold);
+  outline-offset: .5rem;
+}
+
+.ai-choice[aria-expanded="true"] { color: var(--gold) }
+.ai-choice[aria-disabled="true"] { cursor: default }
+.ai-choice::before {
+  content: "";
+  position: absolute;
+  left: -.25rem;
+  top: 20%;
+  height: 60%;
+  border-left: 4px solid currentColor;
+  transform: scaleY(0);
+}
+.ai-choice[aria-expanded="true"]::before { transform: scaleY(1) }
+
+@media (hover: hover) {
+  .ai-choice:hover { color: var(--gold) }
+}
+
+.ai-example {
+  container-type: inline-size;
+  isolation: isolate;
+  position: relative;
+  margin-block: .5rem 2rem;
+}
+
+@media (scripting: enabled) {
+  .ai-example[data-open="false"] { display: none }
+}
+
+@media (scripting: none) {
+  .ai-toggle { display: none }
+}
+
+/* Keep the source next to its control in reading order at both sizes. */
+@media (min-width: 64rem) and (scripting: enabled) {
+  #ai-preview { padding-block: 4rem }
+  .tk-home .ai-layout {
+    max-width: 1280px;
+    display: grid;
+    grid-template-columns: 43fr 52fr;
+    column-gap: 5%;
+    align-content: center;
+    grid-template-rows: auto repeat(5,auto);
+  }
+  .ai-intro, .ai-layout h3 { grid-column: 1 }
+  .ai-layout h3 { display: flex }
+  .ai-layout .heading-2 { max-width: 18ch }
+  .ai-intro { align-self: end; padding-bottom: 2rem }
+  .ai-intro p { font-size: 1.125rem }
+  .ai-toggle { display: none }
+  .ai-example {
+    grid-area: 1 / 2 / 7;
+    align-self: center;
+    margin: 0;
+  }
+  .ai-choice {
+    gap: .75rem;
+    min-height: 4.5rem;
+    padding-left: 1rem;
+  }
+  .ai-choice svg, .ai-status { grid-area: auto }
+  .ai-status { text-align: right }
+  @media (min-width: 75rem) {
+    .ai-choice { font-size: 1.5rem; gap: 1rem; min-height: 5rem }
+    .ai-status { font-size: 1rem }
+  }
+}
+
+@container (width < 23rem) {
+  .ai-choice { gap: 0 .75rem; padding-inline: .5rem 0 }
+  .ai-choice svg { grid-row: 1 / 3 }
+  .ai-status { grid-column: 2; text-align: left }
+}
+
+@container (width < 15rem) {
+  .ai-choice { gap: 0; font-size: 1rem }
+  .ai-choice svg { display: none }
+  .ai-choice span:first-of-type { grid-column: 2 }
+  .ai-toggle { font-size: 1.25rem }
+}
+
+.ai-scene {
+  position: relative;
+  display: flex;
+  align-items: end;
+  min-height: 64cqw;
+  padding: 5cqw 0 7cqw 2cqw;
+}
+
+/* Faint construction lines behind the object, with registration ticks. */
+.ai-scene::before, .ai-scene::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  top: 2%;
+  right: 5%;
+  width: 50%;
+  height: 85%;
+  border-inline: 1px solid var(--rule);
+}
+.ai-scene::after {
+  top: 6%;
+  right: 1%;
+  width: 58%;
+  height: 77%;
+  border-inline: 0;
+  border-block: 1px solid var(--rule);
+}
+
+.ai-object {
+  position: absolute;
+  z-index: -1;
+  aspect-ratio: 1;
+  width: 58%;
+  right: 2%;
+  top: 45%;
+  transform: translateY(-50%);
+  background: var(--sheet) 0 0 / 300% 200% no-repeat;
+  filter: drop-shadow(0 1rem .875rem #00180e66);
+}
+.ai-receipt .ai-object { background-position: 50% 0; width: 52%; right: 0 }
+.ai-licence .ai-object { background-position: 100% 0 }
+.ai-voice .ai-object { background-position: 0 100% }
+.ai-calls .ai-object { background-position: 50% 100% }
+
+.ai-source {
+  position: relative;
+  width: 53%;
+  padding: 4cqw;
+  rotate: -6deg;
+  font-size: clamp(.9375rem, 3.4cqw, 1.25rem);
+  line-height: 1.4;
+  background-color: #fff4d8;
+  color: var(--tk-ink);
+  box-shadow: 0 .5rem 1rem #00180e40;
+  overflow-wrap: anywhere;
+}
+
+.ai-source b { display: block; margin-bottom: .25rem }
+.ai-source mark {
+  display: inline-block;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: #955602;
+  text-underline-offset: .15em;
+}
+
+.ai-invoice .ai-source {
+  width: 55%;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 .5rem .5rem #00180e55);
+  padding: 3cqw 1cqw 3cqw 5.5cqw;
+  font-size: max(1.125rem, 4.9cqw);
+  line-height: 1.12;
+}
+.ai-invoice .ai-source::after {
+  /* Keep the handwriting readable even if the paper texture fails. */
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 4%;
+  background-color: #f4deb1;
+}
+.ai-invoice .ai-source::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -35% -9% -34% -7%;
+  background: var(--sheet) 100% 100% / 300% 200% no-repeat;
+}
+
+.ai-receipt .ai-source {
+  width: 49%;
+  padding: 4cqw 3cqw;
+  background-color: #fffaf0;
+  font-variant-numeric: tabular-nums;
+  clip-path: polygon(0 1%, 95% 0, 100% 2%, 99% 100%, 2% 99%, 0 98%);
+}
+.ai-receipt dl { margin-top: 2cqw }
+.ai-receipt dl div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ai-receipt dl div:last-child {
+  margin-top: 1cqw;
+  padding-top: 1cqw;
+  border-top: 1px solid currentColor;
+  font-weight: 600;
+}
+.ai-receipt mark { position: relative; text-decoration: none }
+.ai-receipt mark::before {
+  content: "";
+  position: absolute;
+  inset: -.125rem -.375rem;
+  border: 2px solid #a66806;
+  border-radius: 50%;
+}
+.ai-licence .ai-source {
+  background: var(--tk-soft-sage);
+  border-radius: .75rem;
+}
+.ai-licence .ai-source b {
+  background: var(--tk-forest-green);
+  color: var(--paper);
+  padding: 2cqw 4cqw;
+  margin: -4cqw -4cqw 2cqw;
+  border-radius: .75rem .75rem 0 0;
+}
+.ai-licence .ai-source p:last-child { margin-top: 3cqw }
+.ai-voice .ai-source {
+  background: var(--tk-soft-sage);
+  border-radius: 1rem 1rem 1rem 0;
+}
+.ai-calls .ai-source b {
+  padding-bottom: .375rem;
+  margin-bottom: .375rem;
+  border-bottom: 1px solid;
+}
+
+.ai-draft {
+  background: var(--paper);
+  color: var(--tk-ink);
+  border-radius: 1rem;
+  padding: 4cqw;
+  font-size: max(.9375rem, 3.125cqw);
+  overflow-wrap: anywhere;
+}
+.ai-draft > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+}
+.ai-draft > div:first-child {
+  border-bottom: 1px solid var(--tk-ink);
+  padding-bottom: 2cqw;
+  margin-bottom: 2cqw;
+}
+.ai-draft h4, .ai-draft strong {
+  font: 700 max(1.125rem, 4.4cqw)/1.2 var(--font-title);
+  letter-spacing: -.03em;
+}
+.ai-draft small {
+  font-size: max(.875rem, 3cqw);
+  text-align: right;
+}
+.ai-draft strong { flex: none; max-width: 54%; text-align: right }
+.ai-draft > div p { font-weight: 600; max-width: 60%; text-wrap: balance }
+.ai-draft > p { margin-top: .25rem; color: var(--tk-forest-green) }
+
+.ai-pen {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .ai-choice { transition: color 200ms var(--home-ease) }
+  .ai-choice::before { transition: transform 300ms var(--home-ease) }
+  .ai-choice:active { transform: translateY(1px) }
+  .ai-layout[data-reveal="visible"] {
+    & .ai-object { animation: ai-settle 500ms var(--home-ease) }
+    & .ai-source { animation: ai-ink 200ms var(--home-ease) }
+    & .ai-pen path {
+      stroke-dasharray: 1;
+      animation: ai-trace 420ms var(--home-ease) 80ms backwards;
+    }
+    & .ai-draft strong { animation: ai-ink 300ms var(--home-ease) 200ms backwards }
+  }
+}
+
+@keyframes ai-settle { from { opacity: 0; transform: translateY(-46%) rotate(3deg) } }
+@keyframes ai-trace { from { stroke-dashoffset: 1 } }
+@keyframes ai-ink { from { opacity: .75 } }
+
+@container (width < 21rem) {
+  .ai-source { width: 60%; rotate: -3deg }
+  .ai-receipt .ai-source { width: 55% }
+  .ai-invoice .ai-source { width: 63% }
+  .ai-pen { display: none }
+}
+
+/* At large text sizes let each document use the full column. */
+@container (width < 18rem) {
+  .ai-scene { display: block; padding: 0 0 1rem }
+  .ai-scene::before, .ai-scene::after, .ai-object, .ai-receipt mark::before { display: none }
+  .ai-example .ai-source { width: 100%; rotate: none; padding: 1rem }
+  .ai-invoice .ai-source { background: #f4deb1; filter: none }
+  .ai-invoice .ai-source::before, .ai-invoice .ai-source::after { display: none }
+  .ai-draft > div { display: block }
+  .ai-draft > div p, .ai-draft strong { max-width: none; text-align: left }
+  .ai-draft { padding: .75rem }
+}
+
+@media (forced-colors: active) {
+  .ai-pen, .ai-object, .ai-scene::before, .ai-scene::after, .ai-invoice .ai-source::before { display: none }
+  .ai-draft, .ai-source { border: 1px solid CanvasText }
+  .ai-choice[aria-expanded="true"]::before { border-color: Highlight }
+  .ai-choice:focus-visible { outline-color: Highlight }
+}

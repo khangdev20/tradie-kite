@@ -1,4 +1,4 @@
-// ADR-0132, ADR-0133 and ADR-0135–0139. Run against local next start with external Playwright.
+// ADR-0132, ADR-0133, ADR-0135–0139 and ADR-0158. Run against local next start with external Playwright.
 // WEB_TEST_ORIGIN=http://127.0.0.1:3000 BROWSER=chromium node --test scripts/check-web-ux.mjs
 import { strict as assert } from "node:assert";
 import { createRequire } from "node:module";
@@ -654,7 +654,7 @@ test("the mobile home page shows the free limit, example and both available plan
   const hero = page.locator("main > section:first-child");
   assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
   assert.deepEqual(await page.locator("main > section[id]").evaluateAll((els) => els.map((e) => e.id)), [
-    "benefits", "walkthrough", "payments", "pricing", "business-panel", "industries", "faq",
+    "benefits", "ai-preview", "walkthrough", "payments", "pricing", "business-panel", "industries", "faq",
   ]);
   const unresolved = await page.locator('a[href*="#"]').evaluateAll((links) =>
     links.filter((a) => a.pathname === "/" && !document.getElementById(a.hash.slice(1))).map((a) => a.href),
@@ -1239,4 +1239,124 @@ test("Solo treats a missing price and an expired session as unavailable for chec
   await button("Continue to Stripe").click();
   await link("Sign in to continue").waitFor();
   assert.equal(mock.posts.length, 1);
+});
+
+const aiCases = [
+  ["Invoice drafts", "2 hours", "2 hours", "Add your hourly rate"],
+  ["Receipt scanning", "$110.00", "A$110.00", "14 Dec 2026"],
+  ["Licence details", "14 Dec 2027", "14 Dec 2027", "A reviewer checks the original."],
+  ["Voice to job", "Paddington", "Paddington", "Confirm the address and time."],
+  ["Missed calls", "call me back", "Call back", "No booking made."],
+];
+
+for (const width of [320, 390, 768, 1440]) {
+  test(`AI examples pair the right sample with its draft at ${width}px`, async (t) => {
+    const { page, link } = await session(t, width, 844);
+    await page.goto(origin);
+    await link("See 5 ways AI could help").press("Enter");
+    const area = page.locator("#ai-preview");
+    await page.locator("#ai-preview:focus").waitFor();
+    assert((await area.boundingBox()).y >= 72);
+    assert.match(await area.innerText(), /aren’t available yet/);
+    const buttons = area.getByRole("button");
+    assert.equal(await buttons.count(), 5);
+    assert.equal(await buttons.filter({ hasText: "Internal testing" }).count(), 3);
+    assert.equal(await buttons.filter({ hasText: "Under consideration" }).count(), 2);
+    // WebKit on macOS uses Option+Tab to include native buttons in keyboard navigation.
+    const tab = process.platform === "darwin" && browser.browserType().name() === "webkit"
+      ? "Alt+Tab" : "Tab";
+    for (const [i, [name, input, output, hint]] of aiCases.entries()) {
+      await page.keyboard.press(tab);
+      const button = buttons.nth(i);
+      assert(await button.evaluate((el) => document.activeElement === el));
+      assert((await button.innerText()).includes(name));
+      assert((await button.boundingBox()).height >= 48);
+      if (i !== 0) await page.keyboard.press(i % 2 ? "Enter" : "Space");
+      await area.locator('button[aria-expanded="true"]:focus').waitFor();
+      const region = area.getByRole("region");
+      assert.equal(await region.count(), 1);
+      assert.equal(await button.getAttribute("aria-controls"), await region.getAttribute("id"));
+      assert.equal(await region.locator("mark").innerText(), input);
+      assert.equal(await region.locator("strong").innerText(), output);
+      assert((await region.innerText()).includes(hint));
+      assert(await region.getByText("Example only").isVisible());
+      assert.equal(await region.evaluate((el) => el.getAnimations({ subtree: true }).length), 0);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    await page.keyboard.press("Space");
+    if (width < 1024) {
+      await area.locator('[aria-expanded="true"]').waitFor({ state: "detached" });
+      await buttons.nth(1).tap();
+      await page.setViewportSize({ width: 1200, height: 844 });
+      await area.locator('button[aria-controls="ai-receipt"][aria-disabled="true"]').waitFor();
+      assert(await area.getByText("A$110.00").isVisible());
+    } else {
+      assert.equal(await buttons.last().getAttribute("aria-disabled"), "true");
+      assert(await area.getByText("Call back", { exact: true }).isVisible());
+    }
+  });
+}
+
+test("AI examples remain readable without scripts or artwork", async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  t.after(() => page.close());
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    return url.origin === origin && !url.pathname.includes("/images/ai/") ? route.continue() : route.abort();
+  });
+  await page.goto(origin + "/#ai-preview");
+  const area = page.locator("#ai-preview");
+  assert.equal(await area.getByRole("button").count(), 0);
+  assert.equal(await area.getByRole("region").count(), 5);
+  for (const [, input, output] of aiCases) {
+    assert(await area.locator("mark").filter({ hasText: input }).isVisible());
+    assert(await area.locator("strong").filter({ hasText: output }).isVisible());
+  }
+});
+
+test("AI pen follows a selection once and stops for reduced motion", async (t) => {
+  const { page } = await session(t, 1440, 900);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(origin + "/#ai-preview");
+  const area = page.locator("#ai-preview");
+  await area.locator('[data-reveal="visible"]').waitFor();
+  await area.evaluate((el) => {
+    window.traces = [];
+    el.addEventListener("animationstart", (event) => {
+      if (event.animationName === "ai-trace" && event.target.closest("#ai-receipt")) {
+        window.traces.push(event.target.getAttribute("d"));
+      }
+    });
+  });
+  await area.getByRole("button", { name: /Receipt scanning/ }).click();
+  await page.waitForFunction(() => window.traces.length === 2);
+  const traces = await page.evaluate(() => window.traces);
+  assert(traces[0]?.startsWith("M") && traces[0] === traces[1]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await area.getByRole("button", { name: /Invoice drafts/ }).click();
+  assert.equal(await area.evaluate((el) => el.getAnimations({ subtree: true }).length), 0);
+});
+
+test("rapid AI selections keep the last choice and reflow at double text size", async (t) => {
+  const { page } = await session(t, 320, 844);
+  await page.goto(origin + "/#ai-preview");
+  const area = page.locator("#ai-preview");
+  await area.locator("button[aria-expanded=true]").waitFor();
+  const requests = [];
+  page.on("request", (request) => {
+    if (!["xhr", "fetch"].includes(request.resourceType())) return;
+    // Resizing can expose a Link and trigger Next's own route prefetch.
+    const url = new URL(request.url());
+    if (url.origin === origin && request.method() === "GET" &&
+        request.headers()["next-router-prefetch"] === "1") return;
+    requests.push([request.method(), url.pathname]);
+  });
+  await area.getByRole("button").evaluateAll((buttons) => {
+    document.documentElement.style.fontSize = "200%";
+    for (const index of [1, 0, 4, 3, 2, 1]) buttons[index].click();
+  });
+  await area.getByText("A$110.00", { exact: true }).waitFor();
+  assert.equal(await area.getByRole("region").count(), 1);
+  assert(await area.evaluate((node) => node.scrollWidth <= node.clientWidth));
+  assert.deepEqual(requests, []);
 });

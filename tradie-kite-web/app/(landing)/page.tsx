@@ -11,6 +11,7 @@ import { WalkthroughSection } from "@/components/stitch/HomepageInteractive";
 import { PaymentMethodLogos } from "@/components/stitch/PartnerLogos";
 import { DRAFT_INVOICE } from "@/components/stitch/sampleJob";
 import { HomeMotion } from "./HomeMotion";
+import { AiPreview } from "./AiPreview";
 import { Pricing } from "./Pricing";
 import "./home.css";
 
@@ -66,7 +67,7 @@ function Hero() {
               <HomeActions />
             </div>
           </div>
-          <div className="mt-5 flex flex-wrap items-center gap-x-8 gap-y-4 text-sm font-medium text-muted-green max-sm:contents">
+          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium text-muted-green max-sm:contents">
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 min-[23rem]:gap-x-6 min-[26rem]:justify-start sm:contents">
               <p className="max-[26rem]:contents sm:w-full">
                 <span>Up to 30 jobs a month on Free.</span>{" "}
@@ -78,10 +79,18 @@ function Hero() {
                 See plans
               </a>
             </div>
+            <a
+              href="#ai-preview"
+              data-home-action="ai-preview"
+              className="text-link justify-self-center max-sm:mt-1"
+            >
+              See 5 ways AI could help
+              <StitchIcon name="arrow-right" size={18} className="rotate-90" />
+            </a>
             <Link
               href="/find"
               data-home-action="find"
-              className="group inline-flex min-h-11 w-fit items-center gap-1 max-sm:z-10 max-sm:max-w-1/2 max-sm:flex-col max-sm:items-start max-sm:gap-2 max-sm:self-end max-sm:[grid-area:3/1]"
+              className="group inline-flex min-h-11 w-fit items-center gap-1 max-sm:z-10 max-sm:max-w-1/2 max-sm:flex-col max-sm:items-start max-sm:gap-2 max-sm:self-end max-sm:[grid-area:4/1]"
             >
               <span>Need a local tradie?</span>
               <span className="inline-flex items-center gap-2 font-semibold text-forest-green underline decoration-forest-green/50 underline-offset-4 group-hover:decoration-current">
@@ -91,7 +100,7 @@ function Hero() {
           </div>
         </div>
 
-        <figure className="job-art mt-8 max-sm:[grid-area:3/1] lg:mt-0">
+        <figure className="job-art mt-4 max-sm:[grid-area:4/1] sm:mt-8 lg:mt-0">
           <figcaption className="job-caption flex flex-wrap items-center gap-x-4 text-sm text-muted-green">
             <strong className="font-semibold text-forest-green">Sample invoice</strong>
             Kitchen tap replacement
@@ -559,6 +568,7 @@ export default function HomePage() {
       <HomeMotion>
         <Hero />
         <Benefits />
+        <AiPreview />
         <WalkthroughSection />
         <Payments />
         <Pricing />

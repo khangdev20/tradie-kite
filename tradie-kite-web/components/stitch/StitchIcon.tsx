@@ -14,6 +14,9 @@ export type StitchIconName =
   | "clock"
   | "car"
   | "receipt"
+  | "invoice"
+  | "licence"
+  | "microphone"
   | "contactless"
   | "card"
   | "link"
@@ -92,6 +95,12 @@ export function StitchIcon({
       return <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>;
     case "car":
       return <svg {...base}><path d="M4 14.5 6 8.5A2 2 0 0 1 7.9 7h8.2a2 2 0 0 1 1.9 1.5l2 6" /><rect x="3" y="13.5" width="18" height="5" rx="1.5" /><circle cx="7.5" cy="18.5" r="1.5" /><circle cx="16.5" cy="18.5" r="1.5" /></svg>;
+    case "invoice":
+      return <svg {...base}><path d="M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8l-6-6ZM14 2v6h6M8 12h8M8 16h6" /></svg>;
+    case "licence":
+      return <svg {...base}><rect x="2" y="4" width="20" height="16" rx="2" /><circle cx="8" cy="10" r="2" /><path d="M5 16c0-3 6-3 6 0m3-6h5m-5 4h3" /></svg>;
+    case "microphone":
+      return <svg {...base}><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8" /></svg>;
     case "receipt":
       return <svg {...base}><path d="M6 3h12v18l-2.5-1.6L13 21l-2.5-1.6L8 21l-2-1.6V3Z" /><path d="M9 8h6M9 12h6M9 16h3.5" /></svg>;
     case "contactless":
