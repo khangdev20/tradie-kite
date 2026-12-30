@@ -762,6 +762,17 @@
     "removeMessage": "{{name}} will lose access on every device. Your personal details and documents will be removed. Financial records are kept for 7 years. Cancel any paid subscription separately before deleting. Other teams keep their job history. This can’t be undone.",
     "signOutMessage": "Sign {{name}} out on all devices, including this one. Personal customer links will stop working. Sign in again to continue."
   },
+  "cashTime": {
+    "title": "Check the cash payment time",
+    "review": "Review the cash payment time on the invoice",
+    "help": "Check when you received {{amount}} in cash. Don’t collect it again.",
+    "label": "Cash received",
+    "invalid": "Choose the correct date and time. It can’t be in the future.",
+    "retry": "Reconnect to check this invoice and confirm the payment time.",
+    "save": "Confirm cash time",
+    "question": "Record cash at this time?",
+    "confirm": "Confirm"
+  },
   "noteConflict": {
     "title": "Choose which notes to keep",
     "review": "Review both versions in Job Detail",

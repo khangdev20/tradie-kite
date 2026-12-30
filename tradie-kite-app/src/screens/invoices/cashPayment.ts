@@ -53,7 +53,7 @@ export async function readCollection(id: string, profileId: string) {
 export function pendingCashIds(queue: QueueItem[], resolveId?: (id: string) => string) {
   const ids = new Set<string>()
   for (const item of queue) {
-    if (item.action !== 'RECORD_CASH_PAYMENT') continue
+    if (item.action !== 'RECORD_CASH_PAYMENT' && !(item.action === 'PAY_INVOICE' && item.payload.paymentMethod === 'CASH')) continue
     const id = item.payload.invoiceId
     ids.add(resolveId?.(id) ?? id)
   }
@@ -77,6 +77,7 @@ export function useCashConfirmation(request: CashRequest) {
   const { queue = [], addToQueue, resolveId } = useOfflineQueue()
   const id = invoice.invoiceId
   const resolved = resolveId?.(id) ?? id
+  const timeReview = queue.find(item => item.cashTimeReview && item.payload.invoiceId === resolved)
   const queued = pendingCashIds(queue, resolveId).has(resolved)
   const signatureQueued = queue.some(item => item.action === 'SAVE_SIGNATURE' &&
     (resolveId?.(item.payload.invoiceId) ?? item.payload.invoiceId) === resolved)
@@ -184,7 +185,7 @@ export function useCashConfirmation(request: CashRequest) {
     ], { cancelable: true, onDismiss: cancel })
   }
   return {
-    confirm, locked, busy, queued, signatureQueued,
+    confirm, locked, busy, queued, signatureQueued, timeReview,
     needsReview: offlineStorage.getBoolean(key) === true,
     reviewed: () => clearCashReview(profile, id),
   }

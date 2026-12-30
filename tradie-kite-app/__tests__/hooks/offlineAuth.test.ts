@@ -233,6 +233,32 @@ describe('offline queue session ownership', () => {
     expect(await restartQueue()).toMatchObject([{ action: 'RECORD_CASH_PAYMENT', payload: cash, retryCount: 1 }])
   })
 
+  it('keeps a remapped cash time for review through restart and sends only unrelated work on retry', async () => {
+    TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
+    useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })
+    const { addToQueue, syncQueue } = useOfflineQueueStore.getState()
+    const invoiceId = 'local-invoice-1'
+    addToQueue('CREATE_INVOICE', { invoiceId, jobId: 'job' })
+    addToQueue('RECORD_CASH_PAYMENT', { invoiceId, expectedAmountCents: 11000 })
+    const { timestamp, idempotencyKey } = useOfflineQueueStore.getState().queue[1]
+    const post = jest.spyOn(api, 'post').mockResolvedValueOnce({ success: true, data: { results: [
+      { status: 'SUCCESS', serverId: 'remote' }, { status: 'FAILED', error: 'CASH_TIME_REVIEW' },
+    ] } })
+    await expect(syncQueue()).resolves.toEqual({ success: false, syncedCount: 1 })
+    expect(post.mock.calls[0][1]).toMatchObject({ queue: [{}, { payload: { timestamp }, idempotencyKey }] })
+    expect(await restartQueue()).toMatchObject([{
+      cashTimeReview: true, timestamp, idempotencyKey, payload: { invoiceId: 'remote', expectedAmountCents: 11000 },
+    }])
+    expect(addToQueue('RECORD_CASH_PAYMENT', { invoiceId })).toBe(false)
+    addToQueue('UPDATE_NOTES', { jobId: 'job', notes: 'Other' })
+    post.mockResolvedValueOnce({ success: true, data: { results: [{ status: 'SUCCESS' }] } })
+    await expect(syncQueue(true)).resolves.toEqual({ success: false, syncedCount: 1 })
+    expect(post.mock.calls[1][1]).toMatchObject({ queue: [{ action: 'UPDATE_NOTES' }] })
+    await syncQueue()
+    expect(post).toHaveBeenCalledTimes(2)
+    expect(await restartQueue()).toMatchObject([{ cashTimeReview: true, timestamp, idempotencyKey }])
+  })
+
   it('keeps the original note and latest edit through a conflict, restart and manual sync', async () => {
     TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
     useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })

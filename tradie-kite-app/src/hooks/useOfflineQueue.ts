@@ -56,6 +56,7 @@ export interface QueueItem {
   timestamp: string
   retryCount?: number
   noteConflict?: boolean
+  cashTimeReview?: boolean
 }
 
 interface OfflineQueueState {
@@ -207,7 +208,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
           if (action === 'CREATE_INVOICE' || action === 'SAVE_SIGNATURE') blockedInvoices.add(payload.invoiceId)
         }
         const queue = get().queue.filter(item => {
-          if (!belongs(item) || item.noteConflict) return false
+          if (!belongs(item) || item.noteConflict || item.cashTimeReview) return false
           if (retryPaused || (item.retryCount ?? 0) < MAX_RETRIES) return true
           holdDependents(item)
           return false
@@ -219,6 +220,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
           const headers = { Authorization: `Bearer ${token}`, 'X-Expected-Profile-Id': profileId }
           const succeeded = new Set<string>()
           const failed = new Set<string>()
+          const reviewCash = new Set<string>()
           // A later edit has a new ID. Advance its baseline only if Core accepted this exact text.
           const noteResults = new Map<string, string | null>()
           const ids: Record<string, string> = {}
@@ -261,6 +263,11 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
             batch.forEach((item, index) => {
               const row = response.data?.results?.[index]
               if (row?.action && row.action !== item.action) return
+              if (row?.error === 'CASH_TIME_REVIEW' && (item.action === 'RECORD_CASH_PAYMENT' ||
+                  (item.action === 'PAY_INVOICE' && item.payload.paymentMethod === 'CASH'))) {
+                reviewCash.add(item.id)
+                return
+              }
               if (item.action === 'UPDATE_NOTES' && row?.error === 'NOTES_CONFLICT') {
                 noteResults.set(item.payload.jobId, null)
                 return
@@ -308,6 +315,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
               return [{
                 ...item, payload,
                 ...(saved === null && { noteConflict: true }),
+                ...(reviewCash.has(item.id) && { cashTimeReview: true }),
                 ...(failed.has(item.id) && { retryCount: Math.min(MAX_RETRIES, (item.retryCount ?? 0) + 1) }),
               }]
             }),

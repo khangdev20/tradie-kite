@@ -301,6 +301,17 @@ describe('Offline & sync queue', () => {
     expect(hasText(view, 'Sync now')).toBe(false)
   })
 
+  it('directs a held cash payment to invoice review instead of retrying an invalid time', async () => {
+    mockStableQueue.splice(0, 1, {
+      id: 'cash', action: 'RECORD_CASH_PAYMENT', cashTimeReview: true, timestamp: 'invalid',
+      payload: { invoiceId: 'invoice-1234' },
+    })
+    const view = await screen()
+    expect(hasText(view, 'Review the cash payment time on the invoice')).toBe(true)
+    expect(hasText(view, 'Invalid Date')).toBe(false)
+    expect(hasText(view, 'Sync now')).toBe(false)
+  })
+
   it('distinguishes queued work from paused retries without displaying private notes', async () => {
     const changes = [1, 5].map(retryCount => ({
       id: 'change-' + retryCount, action: 'UPDATE_NOTES', timestamp: new Date(2026, 11, 27, 9, 30).toISOString(),

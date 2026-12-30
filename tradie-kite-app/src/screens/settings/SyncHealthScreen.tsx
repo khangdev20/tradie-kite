@@ -20,6 +20,8 @@ import { queueContext } from '../../offline/queueContext'
 import { MAX_RETRIES } from '../../offline/retryLimit'
 import { useAuthStore } from '../../store/auth.store'
 import { formatQueueAction } from '../../utils/queueLabels'
+import api from '../../services/apiService'
+import type { InvoiceSummary } from '../invoices/InvoiceDetailScreen'
 
 export function SyncHealthScreen({ navigation }: any) {
   const { queue, syncQueue, clearQueue, syncing, resolveId } = useOfflineQueue()
@@ -38,10 +40,27 @@ export function SyncHealthScreen({ navigation }: any) {
   const styles = useStyles()
   const [sending, setSending] = React.useState(false)
   const isSyncing = sending || syncing || networkStatus === 'syncing'
-  const canSync = queue.some(item => !item.noteConflict)
+  const canSync = queue.some(item => !item.noteConflict && !item.cashTimeReview)
   const connection = isConnected == null ? t('sync.check') : isConnected ? t('settings.connected') : t('read.offline')
   const pending = queue.length === 0 ? t('sync.empty')
-    : canSync ? t('sync.pending', { count: queue.length }) : t('noteConflict.title')
+    : queue.every(item => item.noteConflict) ? t('noteConflict.title')
+    : queue.every(item => item.cashTimeReview) ? t('cashTime.title') : t('sync.pending', { count: queue.length })
+
+  // A newly synced local draft may not yet be in either invoice cache.
+  const openCashInvoice = async (invoiceId: string) => {
+    if (!profile || !inScope()) return
+    try {
+      const result = await api.get<unknown, { success: boolean; data: InvoiceSummary }>('/invoices/' + invoiceId, {
+        headers: { 'X-Expected-Profile-Id': profile.id },
+      })
+      if (!result?.success || result.data?.id !== invoiceId) throw new Error('Invoice unavailable')
+      if (inScope() && navigation.isFocused()) {
+        navigation.navigate('Invoices', { screen: 'InvoiceDetail', initial: false, params: { invoice: result.data } })
+      }
+    } catch {
+      if (inScope()) Alert.alert(t('cashTime.title'), t('cashTime.retry'))
+    }
+  }
 
   const handleSyncNow = async () => {
     if (isSyncing || !queue.length) return
@@ -121,13 +140,15 @@ export function SyncHealthScreen({ navigation }: any) {
             {rows.map(({ item, label, invoice, jobId }, index) => {
               const info = formatQueueAction(item.action, t)
               const paused = (item.retryCount ?? 0) >= MAX_RETRIES
-              const state = t(item.noteConflict ? 'noteConflict.review' : paused ? 'fieldDay.paused' : 'fieldDay.pending')
-              const time = new Date(item.timestamp).toLocaleString(language, {
+              const state = t(item.cashTimeReview ? 'cashTime.review' : item.noteConflict ? 'noteConflict.review' :
+                paused ? 'fieldDay.paused' : 'fieldDay.pending')
+              const time = item.cashTimeReview ? undefined : new Date(item.timestamp).toLocaleString(language, {
                 day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
               })
-              const open = profile && (invoice || jobId) ? () => {
+              const open = profile && (invoice || item.cashTimeReview || jobId) ? () => {
                 if (!inScope()) return
                 if (invoice) navigation.navigate('Invoices', { screen: 'InvoiceDetail', initial: false, params: { invoice } })
+                else if (item.cashTimeReview) openCashInvoice(item.payload.invoiceId)
                 else navigation.navigate('JobDetail', { jobId })
               } : undefined
               return (
@@ -135,11 +156,11 @@ export function SyncHealthScreen({ navigation }: any) {
                   key={item.id}
                   leading={<StatusDot tone="warning" />}
                   title={[info.title, label].join(' · ')}
-                  subtitle={[time, state].join(' · ')}
-                  subtitleTone={paused || item.noteConflict ? 'danger' : 'muted'}
+                  subtitle={[time, state].filter(Boolean).join(' · ')}
+                  subtitleTone={paused || item.noteConflict || item.cashTimeReview ? 'danger' : 'muted'}
                   onPress={open}
                   chevron={!!open}
-                  accessibilityHint={open ? t(invoice ? 'fieldDay.viewInvoice' : 'fieldDay.viewJob') : undefined}
+                  accessibilityHint={open ? t(invoice || item.cashTimeReview ? 'fieldDay.viewInvoice' : 'fieldDay.viewJob') : undefined}
                   divider={index < queue.length - 1}
                 />
               )
