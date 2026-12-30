@@ -25,16 +25,92 @@ th,td {padding:.6rem;text-align:right;border-bottom:1px solid #ccdcd0}
 th:first-child {text-align:left}
 li {margin-top:.55rem}
 @media(max-width:650px){body{padding-top:1.5rem}.pair{display:block}th,td{padding:.4rem .15rem;font-size:.88rem}}
+summary {padding:.7rem 0;cursor:pointer;font-weight:700;color:#104b38}
+summary:focus-visible {outline:3px solid #104b38;outline-offset:3px}
+details {margin-top:1rem;border-top:1px solid #8caf9d}
+figure a {max-width:100%}
+header + main {padding-top:1.5rem}
+caption {text-align:left;font-weight:600;margin:.5rem 0}
+.pair figure {min-width:0}
+.note {border-left:4px solid #eab933;padding-left:1rem}
+@media print{figure{break-inside:avoid}}
 </style>
 </head>
 <body>
 <header>
 <small>TradieKite · TRAD-196 · ADR-0164 · 30/12/2026</small>
 <h1>Đọc lịch trước, xem báo cáo sau</h1>
-<p>Trên điện thoại rộng 390 px, lịch công việc bắt đầu cách đầu phần giới thiệu 1.435 px. Hai báo cáo trước đó lặp lại cả số tiền đã thu lẫn số còn nợ. Mẫu A đưa lịch lên đầu và chỉ giữ một báo cáo.</p>
-<small>Đề xuất <code>9a3491e</code> · Chờ duyệt · Chưa sửa mã trang chủ</small>
+<p>Trên điện thoại rộng 390 px, tiêu đề lịch xuất hiện ở vị trí 201 px thay cho 1.435 px tính từ đầu phần này. Người xem thấy ngay việc lúc 3:30 pm và đường dẫn xem chuyến đi trước khi đọc báo cáo.</p>
+<small>Mẫu A đã duyệt · Bản dựng cục bộ <code>3c66361</code> · Chromium 58/58 · WebKit 58/58</small>
 </header>
 <main>
+<figure>
+  <a href="actual-1312.png"><img src="actual-1312.png" alt="Lịch xanh bên trái đánh dấu 3:30 pm, bên phải là báo cáo tháng 12 và ba khoản đã thu."></a>
+  <figcaption><strong>Chromium · 1312 px</strong>Đọc tiếp câu chuyện của Sarah để tìm công việc tiếp theo. Mốc vàng và chữ “Up next” làm nổi bật “Bathroom rough-in”. Hai tổng tiền chỉ xuất hiện một lần, cạnh lịch.</figcaption>
+</figure>
+<p>Ảnh chụp phần “Your day, at a glance.” trên trang chủ sau bảng giá. Tất cả công việc, tên, hóa đơn, khoản thu và tuyến đường đều là ví dụ. Mở từng ảnh để xem ở kích thước gốc.</p>
+<h2>Điện thoại</h2>
+<div class="pair">
+<figure>
+  <a href="wk-390.png"><img src="wk-390.png" alt="Các mốc 8:30 am, 1:30 pm và 3:30 pm trên WebKit, sau đó là các số tiền và hai mục giới thiệu Solo."></a>
+  <figcaption><strong>WebKit · 390 px</strong>Tìm giờ hẹn và đường dẫn xem trước mà không phải đi qua báo cáo. Cả mốc 3:30 pm và liên kết đều nằm trong 600 px đầu của phần này.</figcaption>
+</figure>
+<figure>
+  <a href="actual-320.png"><img src="actual-320.png" alt="Ba việc và liên kết còn nguyên ở màn hình hẹp. Hai tổng tiền nằm ở hai hàng riêng."></a>
+  <figcaption><strong>Chromium · 320 px</strong>Thu hẹp màn hình để kiểm tra phần thập phân. Hình tuyến đường được ẩn để dành chỗ cho chữ. Các giá trị $14,820.00 và $1,240.00 không chạm nhau.</figcaption>
+</figure>
+</div>
+<h2>Lịch bắt đầu ở đâu?</h2>
+<p>Đo từ đầu <code>#business-panel</code> tới mép trên tiêu đề lịch sau khi tải phông chữ, ở cỡ chữ 100% và bật giảm chuyển động. Số đo trên Chromium và WebKit trùng nhau sau khi làm tròn.</p>
+<table>
+<caption>Vị trí tiêu đề lịch và tổng chiều cao phần minh họa, tính bằng px CSS</caption>
+<thead><tr><th scope="col">Độ rộng</th><th scope="col">Lịch cũ</th><th scope="col">Lịch mới</th><th scope="col">Chiều cao mới</th></tr></thead>
+<tbody>
+<tr><th scope="row">320</th><td>1578</td><td>225</td><td>1569</td></tr>
+<tr><th scope="row">360</th><td>1471</td><td>201</td><td>1520</td></tr>
+<tr><th scope="row">390</th><td>1435</td><td>201</td><td>1442</td></tr>
+<tr><th scope="row">768</th><td>1134</td><td>185</td><td>1238</td></tr>
+<tr><th scope="row">1024</th><td>899</td><td>221</td><td>872</td></tr>
+<tr><th scope="row">1440</th><td>873</td><td>221</td><td>841</td></tr>
+</tbody>
+</table>
+<h2>Kiểm tra bản dựng</h2>
+<ul>
+<li>Đã chạy <code>npm run type-check</code>, <code>npm run lint</code> và <code>npm run build</code> trong dự án web. Cả ba thành công. Next.js vẫn cảnh báo thiếu <code>metadataBase</code> khi tạo đường dẫn ảnh chia sẻ.</li>
+<li><code>check-web-ux.mjs</code> đạt 58/58 trên mỗi trình duyệt, gồm hai bài mới về liên kết chuyến đi và báo cáo tháng. Bộ kiểm thử dùng dịch vụ giả lập khi cần. Không giao dịch hoặc chia sẻ vị trí thật.</li>
+<li>Đo 31 độ rộng từ 320 tới 1440 px ở cỡ chữ 100%, 125%, 150%, 175% và 200% trên mỗi trình duyệt. Không thấy chữ tràn khỏi phần mới hoặc hình tuyến đường che nội dung. Tại 320, 360 và 390 px ở cỡ chữ mặc định, hai tổng tiền nằm trên hai hàng cách nhau 13–14 px.</li>
+<li>Kiểm tra cây trợ năng bằng <code>ariaSnapshot()</code> của Playwright cục bộ. Phiên này không có Playwright MCP. Vùng có tên, một h2, bốn h3, một h4 thuộc báo cáo và một liên kết. Danh sách công việc đứng trước các cặp nhãn và giá trị của báo cáo.</li>
+<li>Tab và Shift+Tab di chuyển giữa điều khoản ưu đãi và liên kết xem chuyến đi. Enter và chạm mô phỏng mở đúng trang mẫu “Dave is on the way”. Back trả tiêu điểm về liên kết trên cả hai trình duyệt.</li>
+<li>Tắt JavaScript và chặn hình tuyến đường vẫn đọc được cả sáu dòng công việc và khoản thu, chạm vẫn mở chuyến đi. Khi bật chuyển động, hiệu ứng xuất hiện một lần. Khi giảm chuyển động, nội dung hiện ngay.</li>
+<li>axe-core 4.14.0 theo các nhóm WCAG 2.0 và 2.1 A, AA không phát hiện vi phạm trong phần này ở 390 và 1312 px. Công cụ để lại năm phần tử cần kiểm tra tương phản do có hình nền. Đã đo chữ vàng trên nền xanh ở mức 6,66:1 và chữ trắng ngà ở mức 9,63:1.</li>
+</ul>
+<p class="note"><strong>Giới hạn đã xác nhận</strong>Khi tăng cỡ chữ lên 200%, danh sách ngành nghề và ở một số kích thước cả thanh đầu trang vẫn gây cuộn ngang. Tại 390 px, chiều rộng cuộn là 524 px trên Chromium và 492 px trên WebKit, kể cả khi ẩn phần vừa sửa. Riêng phần mới rộng 390 px. Hai khu vực kia nằm ngoài phạm vi ADR-0164.</p>
+<p>Chưa thử trên thiết bị thật, với trình đọc màn hình thật hoặc trong nghiên cứu người dùng. Chưa triển khai lên môi trường công khai.</p>
+<details>
+<summary>Xem ảnh máy tính bảng, bàn phím, chữ lớn và màu hệ thống</summary>
+<figure>
+  <a href="actual-768.png"><img src="actual-768.png" alt="Báo cáo ở dưới lịch và ba số tổng quan nằm cạnh nhau. Phần chi phí và nhắc gia hạn chia hai cột."></a>
+  <figcaption><strong>Chromium · 768 px</strong>Đổi sang chiều rộng máy tính bảng. Báo cáo nằm sau lịch, các nhãn và số tiền vẫn đủ chỗ trên ba cột. Hình tuyến đường tách khỏi mô tả.</figcaption>
+</figure>
+<div class="pair">
+<figure>
+  <a href="chromium-focused.png"><img src="chromium-focused.png" alt="Viền vàng bao quanh liên kết Preview trip tracking khi điều hướng bằng bàn phím."></a>
+  <figcaption><strong>Tiêu điểm bàn phím · Chromium · 390 px</strong>Nhấn Tab sau phần điều khoản ưu đãi. Viền vàng 2 px hiện quanh liên kết cao 44 px. Enter mở chuyến đi mẫu. Khi quay lại, tiêu điểm trở về liên kết này.</figcaption>
+</figure>
+<figure>
+  <a href="report-large.png"><img src="report-large.png" alt="Phần báo cáo khi tăng gấp đôi cỡ chữ. Tên, mã hóa đơn và toàn bộ số tiền nằm trên các dòng riêng."></a>
+  <figcaption><strong>Chữ 200% · Chromium · 320 px</strong>Tăng gấp đôi cỡ chữ và kiểm tra riêng vùng báo cáo. Khi không đủ chỗ, nhãn và số xuống dòng. Cả năm khoản tiền đều hiển thị trọn vẹn.</figcaption>
+</figure>
+</div>
+<figure>
+  <a href="contrast-1312.png"><img src="contrast-1312.png" alt="Lịch và báo cáo ở chế độ màu hệ thống. Dấu tích màu đen và liên kết kèm mũi tên xanh trên nền trắng."></a>
+  <figcaption><strong>Màu hệ thống · Chromium · 1312 px</strong>Bật chế độ tương phản cao. Dấu tích và mũi tên dùng màu hệ thống. Các trạng thái Completed, Paid và Up next vẫn phân biệt được bằng chữ. Hình minh họa được ẩn.</figcaption>
+</figure>
+</details>
+<details>
+<summary>Đối chiếu với trang cũ và bản vẽ đã duyệt</summary>
+<p>Hồ sơ trước khi triển khai gồm đề xuất <code>9a3491e</code> và báo cáo <code>667e09e</code>. Trạng thái chờ duyệt trong ảnh tài liệu bên dưới là của bản đề xuất. ADR-0164 đã được duyệt và cập nhật trong <code>3c66361</code>.</p>
+
 <h2>Mẫu A trên máy tính</h2>
 <figure>
   <a href="../../design/2026-12-30-web-business-reading/desktop.png"><img src="../../design/2026-12-30-web-business-reading/desktop.png" alt="Lịch xanh đậm có mốc 3:30 pm cạnh báo cáo tháng 12 trên nền trắng"></a>
@@ -44,14 +120,14 @@ li {margin-top:.55rem}
 <div class="pair">
 <figure>
   <a href="before-390.png"><img src="before-390.png" alt="Lịch ở cuối phần giới thiệu, sau ba đoạn tính năng và hai bản báo cáo."></a>
-  <figcaption><strong>Ảnh trang hiện tại · 390 px</strong>Cuộn đến phần Your business, organised. Câu mở đầu nhắc tới lịch buổi chiều nhưng phải qua cả hai nhóm số liệu mới đến ba công việc.</figcaption>
+  <figcaption><strong>Trước thay đổi · 390 px</strong>Cuộn đến phần Your business, organised. Câu mở đầu nhắc tới lịch buổi chiều nhưng phải qua cả hai nhóm số liệu mới đến ba công việc.</figcaption>
 </figure>
 <figure>
   <a href="../../design/2026-12-30-web-business-reading/mobile.png"><img src="../../design/2026-12-30-web-business-reading/mobile.png" alt="Mốc tiếp theo và liên kết theo dõi ở đầu trang, tổng tiền xếp dọc phía dưới."></a>
-  <figcaption><strong>Bản vẽ đề xuất · 390 px</strong>Tìm mốc 3:30 pm và đường dẫn xem chuyến đi. Cả hai nằm trong 600 px đầu của mẫu. Tiền và số yêu cầu đặt việc có ba hàng riêng. Đây là bản vẽ tĩnh, chưa đo trên trang sau sửa.</figcaption>
+  <figcaption><strong>Bản vẽ đề xuất · 390 px</strong>Tìm mốc 3:30 pm và đường dẫn xem chuyến đi. Cả hai nằm trong 600 px đầu của mẫu. Tiền và số yêu cầu đặt việc có ba hàng riêng. Đây là bản vẽ tĩnh. Kết quả đo trên trang ở phần đầu báo cáo.</figcaption>
 </figure>
 </div>
-<h2>Đo bản đang chạy</h2>
+<h2>Số đo trước thay đổi</h2>
 <p>Playwright trên Chromium và WebKit cho cùng số đo sau làm tròn. Đơn vị là px CSS. Vị trí lịch và báo cáo tính từ đầu phần <code>#business-panel</code> sau khi phông chữ tải xong, giảm chuyển động bật.</p>
 <table>
 <thead><tr><th scope="col">Độ rộng</th><th scope="col">Đầu báo cáo</th><th scope="col">Đầu lịch</th><th scope="col">Chiều cao phần</th></tr></thead>
@@ -64,17 +140,17 @@ li {margin-top:.55rem}
 <tr><th scope="row">1440</th><td>308</td><td>873</td><td>1155</td></tr>
 </tbody>
 </table>
-<p>Ở 320 px, hai vùng chữ số tiền trong báo cáo đầu cách nhau khoảng 7 px. Mục tiêu sau duyệt là 8 px trở lên hoặc xếp từng cặp nhãn và số thành hàng riêng.</p>
+<p>Ở 320 px, hai vùng chữ số tiền trong báo cáo đầu cách nhau khoảng 7 px. Mục tiêu khi đó là 8 px trở lên hoặc xếp từng cặp nhãn và số thành hàng riêng.</p>
 <figure>
   <a href="before-1440.png"><img src="before-1440.png" alt="Hai lần xuất hiện của cặp số $14,820.00 và $1,240.00 trên trang chủ."></a>
-  <figcaption><strong>Ảnh trang hiện tại · 1440 px</strong>Kiểm tra thứ tự trên màn hình rộng. Số tiền ở Business insights trùng với phần tóm tắt của Business Panel. Lịch xuất hiện dưới cả hai.</figcaption>
+  <figcaption><strong>Trước thay đổi · 1440 px</strong>Kiểm tra thứ tự trên màn hình rộng. Số tiền ở Business insights trùng với phần tóm tắt của Business Panel. Lịch xuất hiện dưới cả hai.</figcaption>
 </figure>
-<h2>Hồ sơ quyết định</h2>
+<h2>Hồ sơ trước khi duyệt</h2>
 <figure>
-  <a href="decision.png"><img src="decision.png" alt="ADR-0164 đang chờ duyệt, ghi ba quyết định và các rủi ro cần tránh."></a>
+  <a href="decision.png"><img src="decision.png" alt="ADR-0164 lúc còn chờ duyệt, ghi ba quyết định và các rủi ro cần tránh."></a>
   <figcaption><strong>Ảnh tài liệu đã kết xuất · 9a3491e</strong>Mở bản ghi đã lưu để kiểm tra trạng thái và phạm vi. Giới hạn thay đổi ở phần minh họa trang chủ, bao gồm mục 06 của ADR-0134. Các mục khác vẫn chờ duyệt riêng.</figcaption>
 </figure>
-<p>Đã kiểm tra 15 liên kết cục bộ trong bản ghi và nội dung của hai bản vẽ. Mọi tên, hóa đơn và khoản thu trong ảnh đều là ví dụ. Chưa thử nghiệm với người dùng. Sau khi được duyệt cần kiểm tra bản dựng web, bàn phím, cây trợ năng, chạm, Back, cỡ chữ 200%, màu hệ thống và giảm chuyển động trên giao diện thật.</p>
+</details>
 </main>
 </body>
 </html>
