@@ -23,7 +23,7 @@ export const instructions = [
   'Only propose a message. Never claim it was sent. The caller must confirm after the read-back.',
 ].join(' ')
 
-type Action =
+export type Action =
   | { kind: 'ignore' | 'decline' | 'reject-sip' }
   | { kind: 'greet'; text: string; seconds: number }
   | { kind: 'transfer'; token: string; seconds: number }
@@ -134,7 +134,7 @@ export class MissedCallPilot {
       call.repeated = true
       return this.greet(call)
     }
-    if (call.endAt - now < seconds) return this.end(call, false)
+    if (call.endAt - now < 5 * seconds) return this.end(call, false)
     call.stage = 'transfer'
     call.token = randomBytes(24).toString('base64url')
     call.tokenUntil = now + 20 * seconds
@@ -151,7 +151,11 @@ export class MissedCallPilot {
         outgoing.legId === call.inbound.legId || outgoing.controlId === call.inbound.controlId ||
         !call.token || outgoing.token !== call.token) return { kind: 'reject-sip' }
     call.legB = outgoing.legId
-    if (incoming.token !== call.token) return { kind: 'reject-sip' }
+    if (incoming.token !== call.token) {
+      call.token = undefined
+      call.tokenUntil = undefined
+      return { kind: 'reject-sip' }
+    }
     const now = this.options.now()
     call.token = undefined
     if (!call.tokenUntil || now >= call.tokenUntil || !this.authorised(call, now, true)) return this.end(call, true)
@@ -193,10 +197,11 @@ export class MissedCallPilot {
 
   async control(event: ControlEvent): Promise<Action> {
     const call = this.current
-    if (!call?.callId || call.callId !== event.callId || call.stage === 'closing' || call.stage === 'saving' ||
+    if (!call?.callId || call.callId !== event.callId || call.stage === 'closing' ||
         !event.eventId || call.events.has(event.eventId)) return ignore
     const now = this.options.now()
     if (!this.authorised(call, now, false) || call.events.size >= 256) return this.end(call, false)
+    if (call.stage === 'saving' && event.kind !== 'socket.lost') return ignore
     call.events.add(event.eventId)
     switch (event.kind) {
       case 'cancel':
@@ -214,9 +219,10 @@ export class MissedCallPilot {
           const messageId = await this.options.save({
             scope: { ...call.scope }, providerCallId: call.inbound.sessionId, confirmedAt: now, message: call.candidate,
           })
-          return this.end(call, false, messageId)
+          if (this.current !== call || call.stage !== 'saving') return ignore
+          return this.end(call, false, this.authorised(call, this.options.now(), false) ? messageId : undefined)
         } catch {
-          return this.end(call, false)
+          return this.current === call && call.stage === 'saving' ? this.end(call, false) : ignore
         }
       default:
         if (!call.turn || event.turn !== call.turn) return ignore
@@ -241,7 +247,7 @@ export class MissedCallPilot {
   // Driven by the independent Core clock in the rehearsal, even when no events arrive.
   tick(): Action {
     const call = this.current
-    if (!call || call.stage === 'closing' || call.stage === 'saving') return ignore
+    if (!call || call.stage === 'closing') return ignore
     const now = this.options.now()
     if (!this.authorised(call, now, !call.callId) || (call.stage === 'transfer' && now >= (call.tokenUntil ?? 0))) {
       return this.end(call, !call.callId)
@@ -251,7 +257,7 @@ export class MissedCallPilot {
 
   disconnect(root: string, reason: 'hangup' | 'transfer-failed'): Action {
     const call = this.current
-    if (!call || call.inbound.sessionId !== root || call.stage === 'closing' || call.stage === 'saving') return ignore
+    if (!call || call.inbound.sessionId !== root || call.stage === 'closing') return ignore
     return this.end(call, reason === 'transfer-failed' && call.stage === 'transfer')
   }
 
