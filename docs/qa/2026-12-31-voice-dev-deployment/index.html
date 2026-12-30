@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-216 · Triển khai Core API trên GCP Dev</title>
+<style>
+* { box-sizing: border-box }
+body { background: #f5f6f3; color: #1a353d; margin: 0; font: 17px/1.57 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif }
+main { max-width: 940px; margin: auto; padding: 40px 32px }
+header, section { border-bottom: 1px solid #b8cec7; padding: 0 0 18px }
+h1, h2 { letter-spacing: -.024em; line-height: 1.18; text-wrap: balance }
+h1 { font-size: clamp(30px, 5vw, 43px); margin: 12px 0 16px }
+h2 { font-size: 1.48em; margin: 28px 0 12px }
+p { margin: 8px 0 14px }
+small, a { color: #08594c; font-weight: 680 }
+code { font-size: .91em; overflow-wrap: anywhere }
+figure { margin: 20px 0 8px }
+img { display: block; height: auto; max-width: 100%; border-radius: 8px }
+figcaption { margin: 12px 0; font-size: .95em; color: #38555d }
+nav { display: flex; flex-wrap: wrap; gap: 2px 22px }
+a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 3px }
+a:focus-visible { outline: 3px solid #076660; outline-offset: 3px }
+@media (max-width: 540px) { main { padding: 24px 16px } body { font-size: 16px } }
+</style>
+</head>
+<body>
+<main>
+<header id="start">
+<small>TRAD-216 · AI Missed Call Assistant · 31/12/2026</small>
+<h1>Triển khai Core API trên GCP Dev</h1>
+<p><strong>Cloud Run đang chuyển 100% lưu lượng Dev đến <code>tm-core-temp-00025-qem</code>.</strong> Bản này chạy API ở commit <code>3353dbe</code>. Kiểm tra sức khỏe trả về HTTP 200. Hai webhook thoại chỉ xác minh rồi bỏ sự kiện.</p>
+<p>Chưa kích hoạt cuộc gọi nhỡ bằng AI. Nhóm phát triển chờ số Telnyx được duyệt để tiếp tục theo ADR-0152. Chưa thay đổi SIM, gán số, gọi thử hay triển khai cấu hình tính cách riêng cho từng thợ.</p>
+<nav aria-label="Nội dung kiểm tra">
+<a href="#release">Bản triển khai</a>
+<a href="#requests">Kiểm tra HTTP</a>
+<a href="#source">Mã và kiểm thử</a>
+<a href="#return">Quay lại bản cũ</a>
+</nav>
+</header>
+<section id="release">
+<h2>Chuyển lưu lượng sau khi kiểm tra</h2>
+<p>Bản thử đầu <code>tm-core-temp-00024-moc</code> dừng lúc khởi động vì tài khoản chạy API thiếu quyền đọc <code>package.json</code> trong image. Bản cũ vẫn nhận 100% lưu lượng và trả 200 khi kiểm tra sức khỏe. Lần build thứ hai cấp quyền đọc cho tệp đóng gói, quyền truy cập các thư mục và kiểm tra tài khoản <code>node</code> đọc được tệp, nạp được Fastify trước khi phát hành.</p>
+<figure>
+<img src="release.png" alt="Cloud Build thành công. Bản 00025-qem từ 0% lên 100% lưu lượng, khớp mã định danh image, giữ cấu hình v7 và đã bỏ tag thử.">
+<figcaption>Đối chiếu mã định danh của image trên Cloud Build, Artifact Registry và Cloud Run trước và sau khi chuyển lưu lượng. Cả ba khớp nhau. Giữ nguyên phiên bản cấu hình 7, danh tính dịch vụ, biến môi trường và Redis. Đã bỏ tag thử, dọn tài khoản, quyền tạm và tệp nguồn tải lên của cả hai lần build.</figcaption>
+</figure>
+</section>
+<section id="requests">
+<h2>Kiểm tra hai webhook trên Dev</h2>
+<p>So sánh ba đích qua HTTPS gồm bản cũ trên tên miền Dev, bản thử ở 0% và bản mới trên tên miền Dev. Dùng yêu cầu giả lập. Mẫu OpenAI được ký cục bộ. Không gửi cuộc gọi hoặc âm thanh đến nhà cung cấp.</p>
+<figure>
+<img src="http.png" alt="Ba lần kiểm tra đều trả 200 cho health, 401 cho Jobs chưa đăng nhập, 204 cho mẫu OpenAI có chữ ký hợp lệ và 401 khi sửa nội dung.">
+<figcaption>Kiểm tra bản mới giữ nguyên hành vi từ chối yêu cầu không hợp lệ. Cả hai webhook trả 401 khi thiếu chữ ký, 415 với văn bản thuần, 413 khi quá 64 KiB. Cả ba đích trả 204 cho mẫu OpenAI ký đúng và 401 nếu sửa thân yêu cầu. OpenAPI có 292 đường dẫn và Jobs vẫn yêu cầu đăng nhập.</figcaption>
+</figure>
+<p>Chưa kiểm tra sự kiện có chữ ký từ Telnyx thật, chuyển hướng, SIP hoặc hội thoại trên điện thoại. Trả 204 chỉ xác nhận webhook đã nhận mẫu hợp lệ. Luồng Dev không lưu nội dung, trả lời cuộc gọi hoặc khởi tạo phiên thoại.</p>
+</section>
+<section id="source">
+<h2>Mã nguồn và kết quả kiểm thử</h2>
+<p>Bản đang chạy trước đó dùng Core <code>3084fde</code>. Cây API của bản chụp <code>c3b7ede</code> trùng với <code>3353dbe</code>, gồm lời thoại mới. Dùng lockfile từ <code>c96642c</code> như bản Dev trước để tách thay đổi thư viện của Panel. Đã đối chiếu hai gói dùng chung. Cả 29 tệp migration đều giống bản trước. Không chạy migration trên Dev.</p>
+<figure>
+<img src="checks.png" alt="Kiểm tra kiểu và build đạt. Chạy độc lập với PostgreSQL và Redis tạm có 96 tệp và 689 kiểm thử đạt, gồm 8 ca tích hợp lời nhắn.">
+<figcaption>Kiểm tra gói build và chạy lại các ca cần cơ sở dữ liệu trong môi trường riêng. Sau khi bổ sung các tài liệu mẫu còn thiếu vào thư mục kiểm thử, lượt mặc định đạt 506 và bỏ qua 183. Lượt dùng PostgreSQL và Redis cô lập đạt 689/689, gồm 152 ca cuộc gọi nhỡ. Tệp tải lên chỉ gồm mã biên dịch và các tệp phục vụ build và khởi động.</figcaption>
+</figure>
+</section>
+<section id="return">
+<h2>Phương án quay lại</h2>
+<p>Nếu cần khôi phục, chuyển 100% lưu lượng Dev về revision <code>tm-core-temp-00021-xaj</code> rồi kiểm tra lại sức khỏe và webhook. Bản này vẫn được giữ với cấu hình 7. Chưa thực hiện khôi phục. Production không thay đổi.</p>
+</section>
+<footer><a href="#start">Về đầu báo cáo</a></footer>
+</main>
+</body>
+</html>
