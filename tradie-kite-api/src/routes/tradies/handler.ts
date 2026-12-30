@@ -31,7 +31,7 @@ export async function getDashboardStats(orgId: string, now: Date = new Date()) {
 
   const invoiceStats = db.select({
     pendingCount: sql<number>`count(*) filter (where status in ('DRAFT', 'SENT', 'OVERDUE'))`.as('pending_count'),
-    outstanding: sql<number>`coalesce(sum(total_cents) filter (where status in ('SENT', 'OVERDUE')), 0)`.as('outstanding'),
+    outstanding: sql<number>`coalesce(sum(greatest(total_cents - paid_cents, 0)) filter (where status in ('SENT', 'OVERDUE')), 0)`.as('outstanding'),
     todayRevenue: sql<number>`coalesce(sum(total_cents) filter (where status = 'PAID' and paid_at >= ${todayStart.toISOString()} and paid_at < ${todayEnd.toISOString()}), 0)`.as('today_revenue'),
   }).from(invoices).where(eq(invoices.orgId, orgId)).as('invoice_stats')
 

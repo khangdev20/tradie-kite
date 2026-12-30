@@ -36,8 +36,26 @@ describe('manual settlement', () => {
   })
 
   it('replays a completed manual settlement without writes', async () => {
-    mocks.select.mockReturnValueOnce(queryChain([{ ...unpaid, status: 'PAID', paymentMethod: 'CASH' }]))
-    await expect(PaymentService.markInvoicePaid({ ...input, method: 'CASH' })).resolves.toMatchObject({ alreadyPaid: true })
+    mocks.select.mockReturnValueOnce(queryChain([{ ...unpaid, status: 'PAID', paidCents: 22000, paymentMethod: 'CASH' }]))
+    await expect(PaymentService.markInvoicePaid({ ...input, method: 'CASH', expectedAmountCents: 8000 }))
+      .resolves.toMatchObject({ alreadyPaid: true })
+    expect(mocks.insert).not.toHaveBeenCalled()
+  })
+
+  it.each([undefined, 22000, 7999])('refuses a stale bank transfer amount (%s) under lock', async expectedAmountCents => {
+    const lookup = queryChain([{ ...unpaid, paidCents: 14000 }])
+    mocks.select.mockReturnValueOnce(lookup)
+    await expect(PaymentService.markInvoicePaid({ ...input, method: 'BANK_TRANSFER', expectedAmountCents }))
+      .rejects.toMatchObject({ statusCode: 409, code: 'INVOICE_BALANCE_CHANGED' })
+    expect(lookup.for).toHaveBeenCalledWith('update')
+    expect(mocks.insert).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  it.each([{ status: 'VOID' }, { paidCents: 22000 }, { paidCents: 23000 }])('blocks uncollectable balances %o', async row => {
+    mocks.select.mockReturnValueOnce(queryChain([{ ...unpaid, ...row }]))
+    await expect(PaymentService.markInvoicePaid({ ...input, method: 'CASH' }))
+      .rejects.toMatchObject({ statusCode: 409, code: 'INVOICE_NOT_PAYABLE' })
     expect(mocks.insert).not.toHaveBeenCalled()
   })
 
@@ -60,6 +78,17 @@ describe('manual settlement', () => {
 })
 
 describe('Stripe confirmation', () => {
+  it('never resumes a Tap to Pay attempt for the old total', async () => {
+    mocks.select
+      .mockReturnValueOnce(queryChain([{ status: 'active', capabilities: ['card_payments'] }]))
+      .mockReturnValueOnce(queryChain([{ ...unpaid, paidCents: 14000 }]))
+      .mockReturnValueOnce(queryChain([{ amountCents: 22000 }]))
+    await expect(PaymentService.startStripePayment({ ...input, method: 'card_present', expectedAmountCents: 8000 }))
+      .rejects.toMatchObject({ statusCode: 409, code: 'INVOICE_BALANCE_CHANGED' })
+    expect(mocks.retrieve).not.toHaveBeenCalled()
+    expect(mocks.insert).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['requires_payment_method', { invoice_id: 'inv-1' }, 'PAYMENT_NOT_COMPLETE'],
     ['succeeded', {}, 'PAYMENT_MISMATCH'],

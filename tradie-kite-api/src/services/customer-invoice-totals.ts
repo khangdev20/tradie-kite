@@ -11,7 +11,7 @@ export const customerPaid = sql<number>`(
 )`.mapWith(Number)
 
 export const customerOwed = sql<number>`(
-  select coalesce(sum(i.total_cents - i.paid_cents), 0)
+  select coalesce(sum(greatest(i.total_cents - i.paid_cents, 0)), 0)
   from invoices i
   where i.org_id = "customers"."org_id" and i.customer_id = "customers"."id"
     and i.status in ('SENT', 'OVERDUE')

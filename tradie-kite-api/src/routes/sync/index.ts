@@ -7,7 +7,7 @@ import { jobs } from '../../db/schema/jobs'
 import { eq, and } from 'drizzle-orm'
 import { JobService, JobStatus } from '../../services/job.service'
 import { EntitlementService } from '../../services/entitlement.service'
-import { PaymentService, requireManualMethod } from '../../services/payment.service'
+import { PaymentService, parseExpectedAmount, requireManualMethod } from '../../services/payment.service'
 import { createInvoice, requireInvoiceKey, saveInvoiceSignature } from '../../services/invoice-write.service'
 import { requireTenant } from '../../utils/tenant'
 import { AppError } from '../../utils/errors'
@@ -192,9 +192,10 @@ export async function syncRoutes(fastify: FastifyInstance) {
             throw new AppError('Waiting for invoice sync.', 409, 'INVOICE_NOT_FOUND')
           }
           const method = item.action === 'RECORD_CASH_PAYMENT' ? 'CASH' : requireManualMethod(item.payload.paymentMethod)
+          const expectedAmountCents = parseExpectedAmount(item.payload.expectedAmountCents)
           if (signatureData !== undefined) await saveInvoiceSignature(orgId, invoiceId, signatureData)
           await PaymentService.markInvoicePaid({
-            orgId, profileId, invoiceId, method, source: 'offline_sync', requestId: request.id,
+            orgId, profileId, invoiceId, method, expectedAmountCents, source: 'offline_sync', requestId: request.id,
           })
           await markSyncProcessed(queueScope, item.idempotencyKey)
           results.push({ action: item.action, status: 'SUCCESS' })

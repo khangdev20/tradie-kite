@@ -84,10 +84,10 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
     })
   }
 
-  async function invoiceFixture() {
+  async function invoiceFixture(price?: number) {
     const account = await actor()
     const job = await work(account)
-    const response = await postInvoice(account.auth, job, randomUUID())
+    const response = await postInvoice(account.auth, job, randomUUID(), price)
     expect(response.statusCode).toBe(201)
     return { ...account, ...job, invoiceId: response.json().data.id as string }
   }
@@ -370,6 +370,61 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
     expect(edited.json().data).toMatchObject(totals)
   })
 
+  it('shows the same partial balance across mobile reads and records only the confirmed remainder once', async () => {
+    const f = await invoiceFixture(10000)
+    const { invoiceId, auth: headers } = f
+    const remoteAddress = '127.0.0.5'
+    await sql`update jobs set status = 'INVOICED' where id = ${f.jobId}`
+    await sql`update invoices set status = 'SENT', paid_cents = 3000 where id = ${invoiceId}`
+    const read = async (url: string) => {
+      const result = await api.inject({ method: 'GET', url, headers, remoteAddress })
+      expect(result.statusCode).toBe(200)
+      return result.json().data
+    }
+    const original = { id: invoiceId, totalCents: 11000, gstCents: 1000, paidCents: 3000 }
+    expect((await read('/invoices')).invoices).toMatchObject([original])
+    expect(await read('/invoices/' + invoiceId)).toMatchObject(original)
+    expect((await read('/jobs/' + f.jobId)).invoice).toMatchObject(original)
+    expect(await read('/customers/' + f.customerId)).toMatchObject({ invoices: [original], outstandingCents: 8000 })
+    expect((await read('/tradies/dashboard')).outstanding_cents).toBe(8000)
+    expect((await read('/earnings/stats')).pendingPayout).toBe(8000)
+
+    const cash = (expectedAmountCents?: number) => api.inject({
+      method: 'POST', url: '/payments/record-cash', headers, remoteAddress, payload: { invoiceId, expectedAmountCents },
+    })
+    expect((await cash()).statusCode).toBe(409)
+    expect((await cash(8000.5)).statusCode).toBe(422)
+    expect((await cash(11000)).json().error.code).toBe('INVOICE_BALANCE_CHANGED')
+    expect(await postingState(invoiceId)).toMatchObject({ status: 'SENT', ledger: 0, paid_cents: 3000 })
+    expect((await cash(8000)).statusCode).toBe(200)
+    expect((await cash(8000)).statusCode).toBe(200)
+    expect(await sql`select amount_cents from payment_ledger where invoice_id = ${invoiceId}`).toEqual([{ amount_cents: 8000 }])
+    expect(await read('/invoices/' + invoiceId)).toMatchObject({ ...original, paidCents: 11000, status: 'PAID' })
+    expect((await read('/tradies/dashboard')).outstanding_cents).toBe(0)
+  })
+
+  it('keeps a changed balance out of bank transfer and cash sync until it is reviewed', async () => {
+    const f = await invoiceFixture(10000)
+    const { invoiceId } = f
+    await sql`update invoices set status = 'OVERDUE', paid_cents = 3000 where id = ${invoiceId}`
+    const stale = { invoiceId, expectedAmountCents: 11000 }
+    const bank = await api.inject({
+      method: 'PATCH', url: '/invoices/' + invoiceId + '/paid', headers: f.auth, remoteAddress: '127.0.0.5',
+      payload: { paymentMethod: 'BANK_TRANSFER', expectedAmountCents: stale.expectedAmountCents },
+    })
+    expect(bank.statusCode).toBe(409)
+    expect(bank.json().error.code).toBe('INVOICE_BALANCE_CHANGED')
+    const queue = [{ action: 'RECORD_CASH_PAYMENT', idempotencyKey: randomUUID(), payload: stale }]
+    for (let retry = 0; retry < 2; retry++) {
+      expect(await sync(f, queue)).toMatchObject([{ status: 'FAILED', error: 'INVOICE_BALANCE_CHANGED' }])
+    }
+    expect(await postingState(invoiceId)).toMatchObject({ status: 'OVERDUE', ledger: 0, paid_cents: 3000 })
+    const reviewed = [{ action: 'RECORD_CASH_PAYMENT', idempotencyKey: randomUUID(), payload: { invoiceId, expectedAmountCents: 8000 } }]
+    expect(await sync(f, reviewed)).toMatchObject([{ status: 'SUCCESS' }])
+    await sync(f, reviewed)
+    expect(await sql`select amount_cents from payment_ledger where invoice_id = ${invoiceId}`).toEqual([{ amount_cents: 8000 }])
+  })
+
   it('rejects card and missing methods on the manual routes and posts cash exactly once', async () => {
     const fixture = await invoiceFixture()
     for (const method of [undefined, 'CARD', 'STRIPE', 'STRIPE_TAP_TO_PAY', 'STRIPE_CARD']) {
@@ -463,8 +518,11 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
     })
     mocks.intentCreate.mockRejectedValueOnce(new Error('Lost Stripe response'))
       .mockImplementationOnce((params: { metadata: Record<string, string> }) => pendingIntent(params.metadata))
-    const start = () => api.inject({ method: 'POST', url: '/payments/tap-to-pay', headers: org.auth,
-      payload: { invoiceId: org.invoiceId } })
+    const start = (expectedAmountCents?: number) => api.inject({ method: 'POST', url: '/payments/tap-to-pay', headers: org.auth,
+      payload: { invoiceId: org.invoiceId, expectedAmountCents } })
+    expect((await start(1000)).json().error.code).toBe('INVOICE_BALANCE_CHANGED')
+    expect(mocks.intentCreate).not.toHaveBeenCalled()
+    expect(await sql`select id from payment_attempts where invoice_id = ${org.invoiceId}`).toHaveLength(0)
     expect((await start()).statusCode).toBe(500)
     const check = await api.inject({ method: 'POST', url: '/payments/reconcile', headers: org.auth,
       payload: { invoiceIds: [org.invoiceId] } })

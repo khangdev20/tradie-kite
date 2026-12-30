@@ -18,7 +18,7 @@ import { invoiceInOrg, lockInvoice, openAttempt, setJobBilled } from '../../serv
 import { requireTenant } from '../../utils/tenant'
 import { AppError } from '../../utils/errors'
 import { createInvoice, readInvoiceIssuer, requireInvoiceKey, saveInvoiceSignature } from '../../services/invoice-write.service'
-import { PaymentService, requireManualMethod } from '../../services/payment.service'
+import { PaymentService, parseExpectedAmount, requireManualMethod } from '../../services/payment.service'
 import { generateInvoicePdf } from '../../services/pdf.service'
 import { getObjectBuffer, getSignedS3Url } from '../../services/s3.service'
 import { decodeCreatedCursor, nextCreatedCursor } from '../../utils/cursor'
@@ -146,6 +146,7 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
         gstCents: invoices.gstCents,
         gstRegisteredAtIssue: invoices.gstRegisteredAtIssue,
         totalCents: invoices.totalCents,
+        paidCents: invoices.paidCents,
         jobId: invoices.jobId,
         customerId: invoices.customerId,
         customerName: customers.name,
@@ -220,6 +221,7 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
         issuerNameAtIssue: invoices.issuerNameAtIssue,
         issuedAt: invoices.issuedAt,
         totalCents: invoices.totalCents,
+        paidCents: invoices.paidCents,
         jobId: invoices.jobId,
         customerId: invoices.customerId,
         customerName: customers.name,
@@ -428,9 +430,10 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
     return { success: true, data }
   })
 
-  fastify.patch<{ Params: { id: string }; Body: { paymentMethod?: unknown; signatureData?: unknown } }>('/:id/paid', async (request) => {
+  fastify.patch<{ Params: { id: string }; Body: { paymentMethod?: unknown; signatureData?: unknown; expectedAmountCents?: unknown } }>('/:id/paid', async (request) => {
     const { orgId, profileId } = requireTenant(request)
     const method = requireManualMethod(request.body?.paymentMethod)
+    const expectedAmountCents = parseExpectedAmount(request.body.expectedAmountCents)
     if (request.body.signatureData !== undefined) {
       await saveInvoiceSignature(orgId, request.params.id, request.body.signatureData)
     }
@@ -439,6 +442,7 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
       profileId,
       invoiceId: request.params.id,
       method,
+      expectedAmountCents,
       requestId: request.id,
       source: 'client',
     })

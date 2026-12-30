@@ -172,7 +172,7 @@ export async function earningsRoutes(fastify: FastifyInstance) {
 
     // Pending payout — sum of all unpaid issued invoices (SENT + OVERDUE) to match Invoices "To collect".
     const [unpaidResult] = await db
-      .select({ total: sql<number>`COALESCE(SUM(${invoices.totalCents}), 0)` })
+      .select({ total: sql<number>`COALESCE(SUM(GREATEST(${invoices.totalCents} - ${invoices.paidCents}, 0)), 0)` })
       .from(invoices)
       .where(and(eq(invoices.orgId, orgId), inArray(invoices.status, ['SENT', 'OVERDUE'])))
 

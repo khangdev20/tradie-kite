@@ -67,7 +67,7 @@ describe('ADR-0065: GET /api/v1/earnings/stats accuracy & GST breakdown', () => 
     expect(paidSql).toContain('"invoices"."org_id" = $1 and "invoices"."status" = $2')
     expect(paidSql).toContain('"invoices"."paid_at" >= $3 and "invoices"."paid_at" < $4')
     expect(paidParams).toEqual(['org-1', 'PAID', '2026-11-30T13:00:00.000Z', '2026-12-31T13:00:00.000Z'])
-    expect(pendingSql).toContain('SUM("total_cents")')
+    expect(pendingSql).toContain('SUM(GREATEST("total_cents" - "paid_cents", 0))')
     expect(pendingSql).toContain('"invoices"."org_id" = $1 and "invoices"."status" in ($2, $3)')
     expect(pendingParams).toEqual(['org-1', 'SENT', 'OVERDUE'])
   })

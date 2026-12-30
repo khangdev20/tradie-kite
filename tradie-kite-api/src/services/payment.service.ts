@@ -1,4 +1,5 @@
 import type Stripe from 'stripe'
+import { z } from 'zod'
 import { and, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { db, type DbTransaction } from '../config/db'
 import { stripe } from '../config/stripe'
@@ -26,6 +27,26 @@ type Settlement = { invoice: Invoice; alreadyPaid: boolean }
 type StripeEvidence = { intent: Stripe.PaymentIntent; stripeAccount: string | null | undefined }
 type TapState = 'canceled' | 'paid' | 'pending' | 'resumable'
 type TapResult = { state: TapState; status: Invoice['status'] }
+
+export const expectedAmountSchema = z.number().int().positive().optional()
+
+export function parseExpectedAmount(value: unknown) {
+  const result = expectedAmountSchema.safeParse(value)
+  if (!result.success) throw new AppError('Invalid expected payment amount.', 422, 'VALIDATION_ERROR')
+  return result.data
+}
+
+// Always charge the locked balance. The amount shown by the app is only a precondition.
+function checkedBalance(invoice: Invoice, expectedAmountCents?: number) {
+  const balance = invoice.totalCents - invoice.paidCents
+  if (invoice.status === 'PAID' || invoice.status === 'VOID' || balance <= 0) {
+    throw new AppError('This invoice is no longer payable.', 409, 'INVOICE_NOT_PAYABLE')
+  }
+  if (expectedAmountCents !== undefined && expectedAmountCents !== balance) {
+    throw new AppError('The balance has changed. Check the invoice before collecting payment.', 409, 'INVOICE_BALANCE_CHANGED')
+  }
+  return balance
+}
 
 export function requireManualMethod(value: unknown): ManualMethod {
   if (value !== 'CASH' && value !== 'BANK_TRANSFER') {
@@ -82,22 +103,26 @@ export class PaymentService {
   static async startStripePayment(params: PaymentScope & {
     requestId: string
     method: 'card' | 'card_present'
+    expectedAmountCents?: number
   }) {
     const account = await requireStripeAccount(params.orgId, 'card_payments')
     const attempt = await db.transaction(async (tx) => {
       const invoice = await lockInvoice(tx, params)
-      if (invoice.status === 'PAID' || invoice.status === 'VOID' || invoice.totalCents <= invoice.paidCents) {
-        throw new AppError('This invoice is no longer payable.', 409, 'INVOICE_NOT_PAYABLE')
-      }
+      // Older mobile clients displayed only the original total. Panel card payments have their own flow.
+      const expected = params.method === 'card_present' ? params.expectedAmountCents ?? invoice.totalCents : undefined
+      const amountCents = checkedBalance(invoice, expected)
       const [existing] = await tx.select().from(paymentAttempts).where(openAttempt(params)).limit(1)
-      if (existing) return existing
+      if (existing) {
+        checkedBalance(invoice, existing.amountCents)
+        return existing
+      }
       const [created] = await tx.insert(paymentAttempts).values({
         orgId: params.orgId,
         invoiceId: invoice.id,
         providerAccountId: account.id,
         provider: 'stripe',
         method: params.method,
-        amountCents: invoice.totalCents - invoice.paidCents,
+        amountCents,
         currency: invoice.currency,
         requestId: params.requestId,
       }).returning()
@@ -231,6 +256,7 @@ export class PaymentService {
   static async markInvoicePaid(params: PaymentScope & SettlementActor & {
     method: ManualMethod
     source: 'client' | 'offline_sync'
+    expectedAmountCents?: number
   }): Promise<Settlement> {
     const method = requireManualMethod(params.method)
     return db.transaction(async (tx) => {
@@ -241,6 +267,7 @@ export class PaymentService {
         }
         return { invoice, alreadyPaid: true }
       }
+      checkedBalance(invoice, params.expectedAmountCents ?? invoice.totalCents)
       const [pendingCard] = await tx.select({ id: paymentAttempts.id }).from(paymentAttempts)
         .where(openAttempt(params)).limit(1)
       if (pendingCard) throw new AppError('Resolve the card payment before recording a manual payment.', 409, 'PAYMENT_IN_PROGRESS')

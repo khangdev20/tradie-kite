@@ -408,7 +408,7 @@ describe('ADR-0063: Invoice & Customer management API upgrades', () => {
       // the stubbed DB result. The limited history is not the source of the total.
       const [projection] = dbMock.select.mock.calls[0]
       const aggregate = new PgDialect().sqlToQuery(projection.outstandingCents).sql.replace(/\s+/g, ' ')
-      expect(aggregate).toContain('sum(i.total_cents - i.paid_cents)')
+      expect(aggregate).toContain('sum(greatest(i.total_cents - i.paid_cents, 0))')
       expect(aggregate).toContain('i.org_id = "customers"."org_id"')
       expect(aggregate).toContain('i.customer_id = "customers"."id"')
       expect(aggregate).toContain("i.status in ('SENT', 'OVERDUE')")

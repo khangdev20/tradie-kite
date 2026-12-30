@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
 import { StripeService } from '../../services/stripe.service'
 import { EntitlementService } from '../../services/entitlement.service'
-import { PaymentService, requireStripeAccount } from '../../services/payment.service'
+import { PaymentService, expectedAmountSchema, requireStripeAccount } from '../../services/payment.service'
 import { AppError } from '../../utils/errors'
 import { requireTenant } from '../../utils/tenant'
 import { InternalOrgService } from '../../services/internal-org.service'
@@ -14,6 +14,7 @@ import { issueDocumentLink } from '../../services/customer-link.service'
 import { closeInvoiceCheckout, publicInvoiceOrigin } from '../../services/invoice-checkout.service'
 
 const invoiceBody = z.object({ invoiceId: z.string().uuid() })
+const collectionBody = invoiceBody.extend({ expectedAmountCents: expectedAmountSchema })
 const confirmBody = invoiceBody.extend({ paymentIntentId: z.string().startsWith('pi_').max(255) })
 const reconcileBody = z.object({ invoiceIds: z.array(z.string().uuid()).max(50).optional() })
 
@@ -64,10 +65,10 @@ export async function paymentRoutes(fastify: FastifyInstance) {
   })
 
   fastify.post('/tap-to-pay', async (request) => {
-    const { invoiceId } = parseBody(invoiceBody, request.body)
+    const body = parseBody(collectionBody, request.body)
     const { orgId } = requireTenant(request)
     await requireTapToPay(orgId)
-    const data = await PaymentService.startStripePayment({ invoiceId, orgId, method: 'card_present', requestId: request.id })
+    const data = await PaymentService.startStripePayment({ ...body, orgId, method: 'card_present', requestId: request.id })
     return { success: true, data }
   })
 
@@ -88,10 +89,10 @@ export async function paymentRoutes(fastify: FastifyInstance) {
   })
 
   fastify.post('/record-cash', async (request) => {
-    const { invoiceId } = parseBody(invoiceBody, request.body)
+    const body = parseBody(collectionBody, request.body)
     const { orgId, profileId } = requireTenant(request)
     const { invoice } = await PaymentService.markInvoicePaid({
-      invoiceId, orgId, profileId, method: 'CASH', source: 'client', requestId: request.id,
+      ...body, orgId, profileId, method: 'CASH', source: 'client', requestId: request.id,
     })
     return { success: true, data: { invoiceId: invoice.id, status: invoice.status } }
   })

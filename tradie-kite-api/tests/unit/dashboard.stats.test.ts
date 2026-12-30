@@ -34,7 +34,7 @@ describe('ADR-0067: getDashboardStats completeness (ARRIVED/INVOICED/completed_t
     const [sql, params] = query.mock.calls[0]
     expect(sql).toContain('cross join')
     expect(sql).toContain("count(*) filter (where status in ('COMPLETED', 'INVOICED'))")
-    expect(sql).toContain("coalesce(sum(total_cents) filter (where status in ('SENT', 'OVERDUE')), 0)")
+    expect(sql).toContain("coalesce(sum(greatest(total_cents - paid_cents, 0)) filter (where status in ('SENT', 'OVERDUE')), 0)")
     expect(sql).toContain('from "invoices" where "invoices"."org_id" = ')
     expect(params.filter((x: string) => x === 'org-1')).toHaveLength(5)
     expect(params).toEqual(expect.arrayContaining([
