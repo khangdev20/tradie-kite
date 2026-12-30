@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-202 · Built for your trade.</title>
+<style>
+* {box-sizing:border-box}
+body {color:#142d24;background:#fafaf7;font:16px/1.55 system-ui,sans-serif;margin:auto;padding:3rem 4vw;max-width:1140px}
+header {padding-bottom:1.25rem;border-bottom:2px solid #104b38}
+h1,h2,strong {color:#104b38;line-height:1.2}
+h1 {text-wrap:balance;font-size:clamp(1.9rem,4.2vw,3.1rem);letter-spacing:-.04em;margin:.35em 0}
+h2 {margin:1.6em 0 .75em;font-size:1.5rem}
+small {color:#52675e;font-weight:600}
+p,ul {max-width:80ch}
+figure {margin:0 0 1.6rem}
+a {display:block;width:fit-content;margin:auto;color:#104b38}
+a:focus-visible {outline:3px solid #104b38;outline-offset:3px}
+img {max-width:100%;display:block;height:auto;border-radius:8px;border:1px solid #ccdcd0}
+figcaption {margin:.7em auto;max-width:80ch}
+strong {display:block;margin-bottom:.2em}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:2rem}
+table {border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td {padding:.6rem;text-align:right;border-bottom:1px solid #ccdcd0}
+th:first-child {text-align:left}
+li {margin-top:.55rem}
+@media(max-width:650px){body{padding-top:1.5rem}.pair{display:block}th,td{padding:.4rem .15rem;font-size:.88rem}}
+summary {padding:.7rem 0;cursor:pointer;font-weight:700;color:#104b38}
+summary:focus-visible {outline:3px solid #104b38;outline-offset:3px}
+details {margin-top:1rem;border-top:1px solid #8caf9d}
+figure a {max-width:100%}
+header + main {padding-top:1.5rem}
+caption {text-align:left;font-weight:600;margin:.5rem 0}
+.pair figure {min-width:0}
+.note {border-left:4px solid #eab933;padding-left:1rem}
+@media print{figure{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+<small>TradieKite · TRAD-202 · ADR-0166 · 30–31/12/2026</small>
+<h1>Built for your trade.</h1>
+<p>Bốn ví dụ cho thấy cách dùng TradieKite tại công trường. Khách muốn tìm thợ có một nhóm liên kết riêng. Ba ảnh đang bấm được sẽ trở thành hình minh họa.</p>
+<small>Đề xuất <code>9de6f04</code> · Chờ duyệt · Chưa thay đổi mã web</small>
+</header>
+<main>
+<figure>
+  <a href="../../design/2026-12-30-web-trade-gallery/desktop.png"><img src="../../design/2026-12-30-web-trade-gallery/desktop.png" alt="Bốn ảnh công việc nối bằng nét xiên. Phía dưới là các liên kết tìm thợ có gạch chân."></a>
+  <figcaption><strong>Mẫu A trên desktop · 1312 px</strong>Đọc theo từng cột để tìm một tình huống sát với nghề. Bản vẽ dành cho mỗi nghề một ảnh và một ví dụ dùng app. Năm liên kết xuất hiện trên cùng hàng màu xanh nhạt.</figcaption>
+</figure>
+<p>Đây là bản vẽ tĩnh. Đã đối chiếu bốn tệp ảnh gốc và năm nhãn liên kết với trang hiện tại, kiểm tra bố cục chữ trong cả hai mẫu và xác minh 15 đường dẫn cục bộ trong ADR. Hình minh họa dùng ảnh trong dự án. Không truy vấn hồ sơ hay thông tin khách hàng.</p>
+<figure>
+  <a href="before-1312.jpg"><img src="before-1312.jpg" alt="Bốn ảnh trên trang hiện tại. Ba tên nghề có mũi tên, hai liên kết nằm ở hàng dưới."></a>
+  <figcaption><strong>Trang hiện tại · Chromium · 1312 px</strong>Tìm tất cả lối vào danh bạ. Ba ảnh đầu có vùng bấm, ảnh Landscaping chỉ để đọc. Hai liên kết Air conditioning và Painting nằm giữa hai tên nghề dạng chữ thường.</figcaption>
+</figure>
+<h2>Đối chiếu trên điện thoại</h2>
+<div class="pair">
+<figure>
+  <a href="before-390.jpg"><img src="before-390.jpg" alt="Trang đang chạy ở 390 px, các lối tìm thợ nằm rải rác ở bốn hàng và phần chữ cuối."></a>
+  <figcaption><strong>Trang hiện tại · Chromium · 390 px</strong>Xem các nghề khi màn hình hẹp. Ở cỡ chữ mặc định, bốn ảnh xếp dọc và cả năm liên kết đều vừa khung nhưng chia thành hai nhóm.</figcaption>
+</figure>
+<figure>
+  <a href="../../design/2026-12-30-web-trade-gallery/mobile.png"><img src="../../design/2026-12-30-web-trade-gallery/mobile.png" alt="Bản vẽ điện thoại có bốn ví dụ, cuối phần là nhóm Find a local tradie với năm tên nghề."></a>
+  <figcaption><strong>Mẫu A trên mobile · 390 px</strong>Tìm nơi mở danh bạ. Cả năm liên kết trong bản vẽ được gạch chân và đặt dưới cùng một tiêu đề. Người dùng phải cuộn thêm mới đến nhóm này.</figcaption>
+</figure>
+</div>
+<h2>Khoảng tràn ngang trên trang hiện tại</h2>
+<p>Đo phần <code>#industries</code> bằng Playwright sau khi phông chữ và ảnh tải xong. Ở bảy độ rộng đã thử, cỡ chữ mặc định không làm tràn phần này. Khi tăng cỡ chữ gốc lên 200%, ảnh ở bên cạnh giữ quá nhiều chiều rộng.</p>
+<table>
+<caption>Số px tràn ngang riêng của phần ngành nghề ở cỡ chữ 200%</caption>
+<thead><tr><th scope="col">Màn hình</th><th scope="col">Chromium</th><th scope="col">WebKit</th></tr></thead>
+<tbody>
+<tr><th scope="row">320</th><td>172</td><td>172</td></tr>
+<tr><th scope="row">360</th><td>132</td><td>132</td></tr>
+<tr><th scope="row">390</th><td>102</td><td>102</td></tr>
+<tr><th scope="row">768</th><td>147</td><td>147</td></tr>
+<tr><th scope="row">1024</th><td>39</td><td>39</td></tr>
+<tr><th scope="row">1312</th><td>0</td><td>0</td></tr>
+<tr><th scope="row">1440</th><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+<p>Ở 1312 và 1440 px vùng nội dung rộng 1280 px. Số đo chỉ tính phần đang xem xét. Thanh đầu trang có thể gây cuộn ngang độc lập ở một số kích thước.</p>
+<details>
+<summary>Xem lỗi trên màn hình 390 px và quyết định chờ duyệt</summary>
+<figure>
+  <a href="before-large-390.jpg"><img src="before-large-390.jpg" alt="Chữ lớn bị cắt ở mép phải màn hình 390 px trên trang hiện tại."></a>
+  <figcaption><strong>Trang hiện tại · Chromium · 390 px · Chữ 200%</strong>Tăng gấp đôi cỡ chữ để kiểm tra khả năng đọc trọn tên nghề. Ảnh và chữ vượt ra ngoài khung 102 px. Mục tiêu sau duyệt là xếp lại từng hàng để không phải cuộn ngang.</figcaption>
+</figure>
+<figure>
+  <a href="decision.png"><img src="decision.png" alt="ADR-0166 có ba quyết định và hai rủi ro chờ người phụ trách duyệt."></a>
+  <figcaption><strong>ADR-0166 · Bản đề xuất 9de6f04</strong>Mở tài liệu đã kết xuất để kiểm tra phạm vi và trạng thái. Thay đổi vùng bấm cần duyệt trước khi chỉnh trang chủ theo AGENTS.md.</figcaption>
+</figure>
+</details>
+<h2>Cần kiểm tra sau khi duyệt</h2>
+<p>Đo lại khi chữ lớn, thử bàn phím và chạm, xác minh năm bộ lọc và điểm quay lại, chuyển động, tải ảnh lỗi và cây trợ năng. Bản vẽ không chứng minh được hành vi tương tác. Chưa chạy type-check, lint, build hay kiểm thử hồi quy cho phương án mới.</p>
+</main>
+</body>
+</html>
