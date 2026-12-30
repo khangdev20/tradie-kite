@@ -1,46 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { drizzle } from 'drizzle-orm/pg-proxy'
 import Fastify from 'fastify'
 
 describe('ADR-0065: GET /api/v1/earnings/stats accuracy & GST breakdown', () => {
+  const query = vi.fn()
+
   beforeEach(() => {
     vi.resetModules()
-    vi.clearAllMocks()
+    query.mockReset()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T03:00:00Z'))
   })
+  afterEach(() => vi.useRealTimers())
 
-  it('returns netEarned, gstCollected, totalEarned, chartData, and pendingPayout (SENT + OVERDUE)', async () => {
-    const paidInvoices = [
-      {
-        subtotalCents: 100000,
-        gstCents: 10000,
-        totalCents: 110000,
-        paidAt: new Date('2026-12-10T02:00:00.000Z'), // 10 Dec Sydney
-      },
-      {
-        subtotalCents: 50000,
-        gstCents: 5000,
-        totalCents: 55000,
-        paidAt: new Date('2026-12-10T05:00:00.000Z'), // 10 Dec Sydney
-      },
-    ]
-
-    let selectCall = 0
-    const whereArgs: unknown[] = []
-    const dbMock = {
-      select: vi.fn(() => {
-        const idx = selectCall++
-        const chain: any = {
-          from: vi.fn(() => chain),
-          where: vi.fn((arg: unknown) => {
-            whereArgs.push(arg)
-            if (idx === 0) return Promise.resolve(paidInvoices)
-            // Sum of SENT + OVERDUE unpaid invoices
-            return Promise.resolve([{ total: 77500 }])
-          }),
-        }
-        return chain
-      }),
-    }
-
+  async function getStats(period: string) {
     vi.doMock('../../src/middleware/auth.middleware', () => ({
       requireAuth: async (req: any) => {
         req.tradie = { id: 'tradie-1', email: 'dave@example.com' }
@@ -49,7 +22,7 @@ describe('ADR-0065: GET /api/v1/earnings/stats accuracy & GST breakdown', () => 
     vi.doMock('../../src/utils/tenant', () => ({
       requireTenant: () => ({ orgId: 'org-1', profileId: 'prof-1', accountId: 'tradie-1', role: 'owner' }),
     }))
-    vi.doMock('../../src/config/db', () => ({ db: dbMock }))
+    vi.doMock('../../src/config/db', () => ({ db: drizzle(query) }))
     vi.doMock('../../src/config/env', () => ({ env: { NODE_ENV: 'test', WEB_APP_URL: 'https://tradiemate.com.au' } }))
     vi.doMock('../../src/config/stripe', () => ({ stripe: {} }))
     vi.doMock('../../src/services/payment.service', () => ({ requireStripeAccount: vi.fn() }))
@@ -62,11 +35,21 @@ describe('ADR-0065: GET /api/v1/earnings/stats accuracy & GST breakdown', () => 
     const { earningsRoutes } = await import('../../src/routes/earnings/index')
     const app = Fastify()
     app.register(earningsRoutes, { prefix: '/api/v1/earnings' })
-    await app.ready()
+    try {
+      const res = await app.inject({ method: 'GET', url: `/api/v1/earnings/stats?period=${period}` })
+      expect(res.statusCode).toBe(200)
+      return res.json()
+    } finally {
+      await app.close()
+    }
+  }
 
-    const res = await app.inject({ method: 'GET', url: '/api/v1/earnings/stats?period=month' })
-    expect(res.statusCode).toBe(200)
-    const body = res.json()
+  it('returns netEarned, gstCollected, totalEarned, chartData, and pendingPayout (SENT + OVERDUE)', async () => {
+    query.mockResolvedValueOnce({ rows: [
+      [100000, 10000, 110000, '2026-12-09T13:30:00Z'], // 10 Dec Sydney, 9 Dec UTC
+      [50000, 5000, 55000, '2026-12-10T05:00:00Z'],
+    ] }).mockResolvedValueOnce({ rows: [['77500']] })
+    const body = await getStats('month')
     expect(body.success).toBe(true)
     expect(body.data).toMatchObject({
       period: 'month',
@@ -79,8 +62,33 @@ describe('ADR-0065: GET /api/v1/earnings/stats accuracy & GST breakdown', () => 
     })
     const day10 = body.data.chartData.find((d: any) => d.label === '10')
     expect(day10).toEqual({ label: '10', amount: 165000 })
-    expect(whereArgs).toHaveLength(2)
-
-    await app.close()
+    expect(query).toHaveBeenCalledTimes(2)
+    const [[paidSql, paidParams], [pendingSql, pendingParams]] = query.mock.calls
+    expect(paidSql).toContain('"invoices"."org_id" = $1 and "invoices"."status" = $2')
+    expect(paidSql).toContain('"invoices"."paid_at" >= $3 and "invoices"."paid_at" < $4')
+    expect(paidParams).toEqual(['org-1', 'PAID', '2026-11-30T13:00:00.000Z', '2026-12-31T13:00:00.000Z'])
+    expect(pendingSql).toContain('SUM("total_cents")')
+    expect(pendingSql).toContain('"invoices"."org_id" = $1 and "invoices"."status" in ($2, $3)')
+    expect(pendingParams).toEqual(['org-1', 'SENT', 'OVERDUE'])
   })
+
+  // Fixed UTC instants for Sydney midnights, independent of the route's date helpers.
+  it.each([
+    // DST starts on Sunday 4 October. This week lasts 167 hours.
+    ['week', '2026-10-04T12:59:59Z', '2026-09-27T14:00:00.000Z', '2026-10-04T13:00:00.000Z', 'Sun'],
+    // DST ends in April. The final midnight has a different offset from the first.
+    ['month', '2026-04-15T03:00:00Z', '2026-03-31T13:00:00.000Z', '2026-04-30T14:00:00.000Z', '30'],
+    ['month', '2028-02-29T03:00:00Z', '2028-01-31T13:00:00.000Z', '2028-02-29T13:00:00.000Z', '29'],
+    ['year', '2026-12-31T12:59:59Z', '2025-12-31T13:00:00.000Z', '2026-12-31T13:00:00.000Z', 'Dec'],
+  ])('includes the last millisecond and excludes next Sydney midnight for %s at %s',
+    async (period, now, start, nextStart, lastLabel) => {
+      vi.setSystemTime(new Date(now))
+      query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [['0']] })
+      const { data } = await getStats(period)
+
+      const [sql, params] = query.mock.calls[0]
+      expect(sql).toContain('"invoices"."paid_at" >= $3 and "invoices"."paid_at" < $4')
+      expect(params.slice(2)).toEqual([start, nextStart])
+      expect(data.chartData.at(-1).label).toBe(lastLabel)
+    })
 })

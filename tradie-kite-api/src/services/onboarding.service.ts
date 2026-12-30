@@ -283,17 +283,8 @@ export class OnboardingService {
     }
   }
 
-  /**
-   * Get current onboarding status for a user.
-   * Derives status from tradie row + documents.
-   */
-  static async getStatus(authUserId: string): Promise<OnboardingStatusResult> {
-    const [tradie] = await db
-      .select()
-      .from(tradies)
-      .where(eq(tradies.authUserId, authUserId))
-      .limit(1)
-
+  // requireAuthUser already looked up this account for the current request.
+  static async getStatus(tradie: typeof tradies.$inferSelect | undefined): Promise<OnboardingStatusResult> {
     if (!tradie) {
       return {
         onboarding_status: 'PHONE_VERIFIED',

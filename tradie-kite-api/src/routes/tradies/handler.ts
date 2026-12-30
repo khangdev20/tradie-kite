@@ -19,66 +19,53 @@ export async function getDashboardStats(orgId: string, now: Date = new Date()) {
   const todayStart = fromZonedTime(startOfDay(aestNow), AEST)
   const todayEnd = fromZonedTime(endOfDay(aestNow), AEST)
 
-  const [jobStats, invoiceStats, nextJobRow] = await Promise.all([
-    db
-      .select({
-        total: count(),
-        upcoming: sql<number>`count(*) filter (where status = 'UPCOMING')`,
-        inProgress: sql<number>`count(*) filter (where status = 'IN_PROGRESS')`,
-        commuting: sql<number>`count(*) filter (where status = 'COMMUTING')`,
-        completed: sql<number>`count(*) filter (where status in ('COMPLETED', 'INVOICED'))`,
-      })
-      .from(jobs)
-      .where(
-        and(
-          eq(jobs.orgId, orgId),
-          inArray(jobs.status, ['UPCOMING', 'COMMUTING', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED']),
-          gte(jobs.scheduledAt, todayStart),
-          lt(jobs.scheduledAt, todayEnd)
-        )
-      ),
+  const jobStats = db.select({
+    total: count().as('jobs_today'),
+    completed: sql<number>`count(*) filter (where status in ('COMPLETED', 'INVOICED'))`.as('completed_today'),
+  }).from(jobs).where(and(
+    eq(jobs.orgId, orgId),
+    inArray(jobs.status, ['UPCOMING', 'COMMUTING', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED']),
+    gte(jobs.scheduledAt, todayStart),
+    lt(jobs.scheduledAt, todayEnd),
+  )).as('job_stats')
 
-    db
-      .select({
-        pendingCount: sql<number>`count(*) filter (where status in ('DRAFT', 'SENT', 'OVERDUE'))`,
-        outstanding: sql<number>`coalesce(sum(total_cents) filter (where status in ('SENT', 'OVERDUE')), 0)`,
-        todayRevenue: sql<number>`coalesce(sum(total_cents) filter (where status = 'PAID' and paid_at >= ${todayStart.toISOString()} and paid_at < ${todayEnd.toISOString()}), 0)`,
-      })
-      .from(invoices)
-      .where(eq(invoices.orgId, orgId)),
+  const invoiceStats = db.select({
+    pendingCount: sql<number>`count(*) filter (where status in ('DRAFT', 'SENT', 'OVERDUE'))`.as('pending_count'),
+    outstanding: sql<number>`coalesce(sum(total_cents) filter (where status in ('SENT', 'OVERDUE')), 0)`.as('outstanding'),
+    todayRevenue: sql<number>`coalesce(sum(total_cents) filter (where status = 'PAID' and paid_at >= ${todayStart.toISOString()} and paid_at < ${todayEnd.toISOString()}), 0)`.as('today_revenue'),
+  }).from(invoices).where(eq(invoices.orgId, orgId)).as('invoice_stats')
 
-    db
-      .select({ job: jobs, customer: customers })
-      .from(jobs)
-      .leftJoin(customers, eq(jobs.customerId, customers.id))
-      .where(
-        and(
-          eq(jobs.orgId, orgId),
-          inArray(jobs.status, ['IN_PROGRESS', 'ARRIVED', 'COMMUTING', 'UPCOMING']),
-          or(
-            inArray(jobs.status, ['IN_PROGRESS', 'ARRIVED', 'COMMUTING']),
-            gte(jobs.scheduledAt, todayStart),
-          ),
-        )
-      )
-      .orderBy(
-        sql`case when ${jobs.status} = 'IN_PROGRESS' then 0 when ${jobs.status} = 'ARRIVED' then 1 when ${jobs.status} = 'COMMUTING' then 2 else 3 end`,
-        jobs.scheduledAt,
-      )
-      .limit(1),
-  ])
+  const nextJobId = db.select({ id: jobs.id }).from(jobs).where(and(
+    eq(jobs.orgId, orgId),
+    inArray(jobs.status, ['IN_PROGRESS', 'ARRIVED', 'COMMUTING', 'UPCOMING']),
+    or(inArray(jobs.status, ['IN_PROGRESS', 'ARRIVED', 'COMMUTING']), gte(jobs.scheduledAt, todayStart)),
+  )).orderBy(
+    sql`case when ${jobs.status} = 'IN_PROGRESS' then 0 when ${jobs.status} = 'ARRIVED' then 1 when ${jobs.status} = 'COMMUTING' then 2 else 3 end`,
+    jobs.scheduledAt,
+  ).limit(1)
 
-  const nextJob = nextJobRow[0]
-    ? JobService.formatJobResponse(nextJobRow[0].job, nextJobRow[0].customer)
-    : null
+  // Each aggregate produces exactly one row, even on an empty day. Joining those
+  // rows keeps counts independent and uses one tenant-scoped transaction.
+  const [stats] = await db.select({
+    total: jobStats.total,
+    completed: jobStats.completed,
+    pendingCount: invoiceStats.pendingCount,
+    outstanding: invoiceStats.outstanding,
+    todayRevenue: invoiceStats.todayRevenue,
+    job: jobs,
+    customer: { name: customers.name, phone: customers.phone },
+  }).from(jobStats)
+    .crossJoin(invoiceStats)
+    .leftJoin(jobs, and(eq(jobs.orgId, orgId), eq(jobs.id, nextJobId)))
+    .leftJoin(customers, and(eq(customers.orgId, orgId), eq(customers.id, jobs.customerId)))
 
   return {
-    jobs_today: Number(jobStats[0]?.total ?? 0),
-    completed_today: Number(jobStats[0]?.completed ?? 0),
-    pending_invoices: Number(invoiceStats[0]?.pendingCount ?? 0),
-    outstanding_cents: Number(invoiceStats[0]?.outstanding ?? 0),
-    estimated_revenue_today_cents: Number(invoiceStats[0]?.todayRevenue ?? 0),
-    next_job: nextJob,
+    jobs_today: Number(stats?.total ?? 0),
+    completed_today: Number(stats?.completed ?? 0),
+    pending_invoices: Number(stats?.pendingCount ?? 0),
+    outstanding_cents: Number(stats?.outstanding ?? 0),
+    estimated_revenue_today_cents: Number(stats?.todayRevenue ?? 0),
+    next_job: stats?.job ? JobService.formatJobResponse(stats.job, stats.customer) : null,
   }
 }
 

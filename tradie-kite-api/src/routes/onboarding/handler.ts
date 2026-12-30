@@ -65,9 +65,7 @@ export const getOnboardingStatusHandler = async (
   request: FastifyRequest,
   reply: FastifyReply,
 ) => {
-  const authUserId = (request.user as any).id
-
-  const result = await OnboardingService.getStatus(authUserId)
+  const result = await OnboardingService.getStatus(request.tradie)
   return reply.send({ success: true, data: result })
 }
 

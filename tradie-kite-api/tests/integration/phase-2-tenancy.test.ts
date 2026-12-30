@@ -76,6 +76,35 @@ describe.skipIf(!fixture || !runtimeFixture)('ADR-0041 Core tenancy using a rest
     return { customerId: customer.id as string, jobId: job.id as string }
   }
 
+  it('keeps Today totals, next job and unread count scoped, including an empty schedule', async () => {
+    const a = await account()
+    const b = await account()
+    const summary = async () => {
+      const response = await app.inject({ url: '/tradies/dashboard', headers: a.auth })
+      expect(response.statusCode, response.body).toBe(200)
+      return response.json().data
+    }
+    for (const actor of [b, a]) {
+      const { jobId, customerId } = await work(actor.orgId, actor.id, actor === a ? 'Local' : 'Other')
+      await owner`update jobs set scheduled_at = now(), status = 'IN_PROGRESS' where id = ${jobId}`
+      await owner`insert into invoices (org_id, tradie_id, customer_id, invoice_number, sequence_number,
+        status, subtotal_cents, gst_cents, total_cents)
+        values (${actor.orgId}, ${actor.id}, ${customerId}, 'INV-1', 1, 'SENT', 1000, 100, 1100)`
+      await owner`insert into notifications (tradie_id, type, title, body) values
+        (${actor.id}, 'JOB_REMINDER', 'Job', 'Reminder')`
+      if (actor === b) {
+        expect(await summary()).toMatchObject({ jobs_today: 0, next_job: null, outstanding_cents: 0 })
+      } else {
+        expect(await summary()).toMatchObject({
+          jobs_today: 1, next_job: { id: jobId, customerName: 'Local' },
+          pending_invoices: 1, outstanding_cents: 1100,
+        })
+      }
+    }
+    const badge = await app.inject({ url: '/notifications?limit=0', headers: a.auth })
+    expect(badge.json().data).toEqual({ notifications: [], unreadCount: 1 })
+  })
+
   it('reads every job exactly once across page boundaries, even with equal sub-millisecond timestamps', async () => {
     const a = await account()
     await owner`insert into jobs (org_id, tradie_id, title, created_at)
@@ -84,10 +113,12 @@ describe.skipIf(!fixture || !runtimeFixture)('ADR-0041 Core tenancy using a rest
     const first = await app.inject({ url: '/jobs', headers: a.auth })
     expect(first.statusCode, first.body).toBe(200)
     const { jobs: firstPage, meta } = first.json().data
+    expect(meta.total).toBe(28)
     expect(firstPage).toHaveLength(25)
     const second = await app.inject({ url: '/jobs?cursor=' + encodeURIComponent(meta.nextCursor), headers: a.auth })
     expect(second.statusCode, second.body).toBe(200)
     expect(second.json().data.jobs).toHaveLength(3)
+    expect(second.json().data.meta.total).toBe(28)
     expect(second.json().data.meta.nextCursor).toBeNull()
     const all = [...firstPage, ...second.json().data.jobs]
     expect(new Set(all.map(job => job.id)).size).toBe(28)

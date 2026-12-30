@@ -166,6 +166,44 @@ describe.skipIf(!fixtureUrl)('ADR-0047 earnings expenses + tax-report', () => {
     }
   })
 
+  it('counts the final millisecond and microsecond of the Sydney month without counting adjacent payments', async () => {
+    const actor = await owner()
+    // Freeze the request clock too, in case the real month changes during setup.
+    const now = new Date()
+    vi.useFakeTimers({ toFake: ['Date'], now })
+    try {
+      // Compute the fixture bounds independently in PostgreSQL. JS Date would
+      // truncate the sub-millisecond timestamps before they reached the table.
+      await sql`
+        with local_month as (
+          select date_trunc('month', ${now.toISOString()}::timestamptz at time zone 'Australia/Sydney') as start_at
+        ), bounds as (
+          select start_at at time zone 'Australia/Sydney' as first_at,
+                 (start_at + interval '1 month') at time zone 'Australia/Sydney' as next_at
+          from local_month
+        )
+        insert into invoices (org_id, tradie_id, invoice_number, sequence_number,
+          subtotal_cents, gst_cents, total_cents, status, paid_at)
+        select ${actor.orgId}, ${actor.id}, 'EDGE-' || n, n, cents, 0, cents, 'PAID', paid_at
+        from bounds cross join lateral (values
+          (1, 100, first_at - interval '1 microsecond'),
+          (2, 200, first_at),
+          (3, 400, next_at - interval '1 millisecond'),
+          (4, 800, next_at - interval '1 microsecond'),
+          (5, 1600, next_at)
+        ) payments(n, cents, paid_at)`
+
+      const res = await api.inject({ method: 'GET', url: '/earnings/stats?period=month', headers: actor.auth })
+      expect(res.statusCode, res.body).toBe(200)
+      const { data } = res.json()
+      expect(data).toMatchObject({ jobsCount: 3, totalEarned: 1400, netEarned: 1400, gstCollected: 0 })
+      expect(data.chartData[0].amount).toBe(200)
+      expect(data.chartData.at(-1).amount).toBe(1200)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('separates the Australian financial year from the current BAS quarter and counts zero-GST expenses', async () => {
     const actor = await owner()
     const { buildAppTaxReport } = await import('../../src/services/tax-report.service')

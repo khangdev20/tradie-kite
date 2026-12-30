@@ -26,7 +26,7 @@ import { requireInvoiceKey } from '../../services/invoice-write.service'
 import { eq, and, gte, inArray, lt, sql } from 'drizzle-orm'
 import { AppError } from '../../utils/errors'
 import { stripe } from '../../config/stripe'
-import { startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, format } from 'date-fns'
+import { addMonths, addWeeks, addYears, endOfMonth, format, getDaysInMonth, startOfMonth, startOfWeek, startOfYear } from 'date-fns'
 import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 
 function requireBookkeeper(role: string) {
@@ -91,37 +91,37 @@ export async function earningsRoutes(fastify: FastifyInstance) {
     const { period = 'month' } = request.query
     const { orgId } = requireTenant(request)
 
-    // Compute period start/end in Sydney local time, then convert to UTC instants for SQL (ADR-0065).
+    // Use [start, next start) in Sydney so DST changes and sub-millisecond payments are covered.
     const nowUtc = new Date()
     const nowSydney = toZonedTime(nowUtc, SYDNEY_TZ)
 
     let localStart: Date
-    let localEnd: Date
+    let nextLocalStart: Date
     let chartLabels: string[] = []
 
     switch (period) {
       case 'week':
         localStart = startOfWeek(nowSydney, { weekStartsOn: 1 }) // Monday start
-        localEnd = endOfWeek(nowSydney, { weekStartsOn: 1 })
+        nextLocalStart = addWeeks(localStart, 1)
         chartLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
         break
       case 'year':
         localStart = startOfYear(nowSydney)
-        localEnd = endOfYear(nowSydney)
+        nextLocalStart = addYears(localStart, 1)
         chartLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
         break
       case 'month':
       default:
         localStart = startOfMonth(nowSydney)
-        localEnd = endOfMonth(nowSydney)
+        nextLocalStart = addMonths(localStart, 1)
         // Build day-by-day labels for current month
-        const daysInMonth = localEnd.getDate()
+        const daysInMonth = getDaysInMonth(localStart)
         chartLabels = Array.from({ length: daysInMonth }, (_, i) => String(i + 1))
         break
     }
 
     const periodStart = fromZonedTime(localStart, SYDNEY_TZ)
-    const periodEnd = fromZonedTime(localEnd, SYDNEY_TZ)
+    const periodEnd = fromZonedTime(nextLocalStart, SYDNEY_TZ)
 
     // Fetch all PAID invoices for the period (including subtotal & GST for honest breakdown).
     const paidInvoices = await db

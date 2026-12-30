@@ -1,67 +1,45 @@
-import { PgDialect } from 'drizzle-orm/pg-core'
+import { getTableColumns } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { jobs } from '../../src/db/schema/jobs'
+import { getDashboardStats } from '../../src/routes/tradies/handler'
+
+const query = vi.hoisted(() => vi.fn())
+vi.mock('../../src/config/db', async () => ({
+  db: (await import('drizzle-orm/pg-proxy')).drizzle(query),
+}))
+vi.mock('../../src/services/abn.service', () => ({ ABNService: {} }))
+vi.mock('../../src/domain/legal', () => ({ validateLegalConsent: vi.fn() }))
+
+const now = new Date('2026-12-21T00:50:00.000Z')
+const jobKeys = Object.keys(getTableColumns(jobs))
 
 describe('ADR-0067: getDashboardStats completeness (ARRIVED/INVOICED/completed_today/OVERDUE)', () => {
-  beforeEach(() => {
-    vi.resetModules()
-    vi.clearAllMocks()
-  })
+  beforeEach(() => { query.mockReset() })
 
-  it('returns completed_today, jobs_today, pending_invoices, revenue, and formatted next_job', async () => {
-    let selectCall = 0
-    const dbMock = {
-      select: vi.fn((fields) => {
-        const idx = selectCall++
-        const chain: any = {
-          from: vi.fn(() => chain),
-          leftJoin: vi.fn(() => chain),
-          where: vi.fn((condition) => {
-            if (idx === 0) return Promise.resolve([{ total: 3, upcoming: 1, inProgress: 0, commuting: 1, completed: 1 }])
-            if (idx === 1) {
-              const dialect = new PgDialect()
-              expect(dialect.sqlToQuery(condition)).toMatchObject({ sql: '"invoices"."org_id" = $1', params: ['org-1'] })
-              expect(dialect.sqlToQuery(fields.outstanding).sql).toBe(
-                "coalesce(sum(total_cents) filter (where status in ('SENT', 'OVERDUE')), 0)",
-              )
-              expect(dialect.sqlToQuery(fields.todayRevenue).params).toEqual([
-                '2026-12-20T13:00:00.000Z', '2026-12-21T12:59:59.999Z',
-              ])
-              return Promise.resolve([{ pendingCount: 2, outstanding: '53598', todayRevenue: 28050 }])
-            }
-            return chain
-          }),
-          orderBy: vi.fn(() => chain),
-          limit: vi.fn(() =>
-            Promise.resolve([
-              {
-                job: {
-                  id: 'job-arrived',
-                  title: 'Install shower head',
-                  status: 'ARRIVED',
-                  address: '12 Queen St, Brisbane City QLD 4000',
-                  scheduledAt: new Date('2026-12-21T01:00:00.000Z'),
-                  estimatedDurationMin: 45,
-                },
-                customer: {
-                  id: 'cust-1',
-                  name: 'Sarah Jenkins',
-                  phone: '0412000111',
-                },
-              },
-            ]),
-          ),
-        }
-        return chain
-      }),
+  it('reads separate aggregates and the formatted next_job in one tenant-scoped query', async () => {
+    const job: Record<string, string | number> = {
+      id: 'job-arrived',
+      title: 'Install shower head',
+      status: 'ARRIVED',
+      address: '12 Queen St, Brisbane City QLD 4000',
+      scheduledAt: '2026-12-21T01:00:00.000Z',
+      estimatedDurationMin: 45,
     }
+    query.mockResolvedValueOnce({
+      rows: [['3', '1', '2', '53598', '28050', ...jobKeys.map(key => job[key] ?? null), 'Sarah Jenkins', '0412000111']],
+    })
+    const stats = await getDashboardStats('org-1', now)
 
-    vi.doMock('../../src/config/db', () => ({ db: dbMock }))
-    vi.doMock('../../src/services/abn.service', () => ({ ABNService: {} }))
-    vi.doMock('../../src/domain/legal', () => ({ validateLegalConsent: vi.fn() }))
-
-    const { getDashboardStats } = await import('../../src/routes/tradies/handler')
-    const stats = await getDashboardStats('org-1', new Date('2026-12-21T00:50:00.000Z'))
-
+    expect(query).toHaveBeenCalledTimes(1)
+    const [sql, params] = query.mock.calls[0]
+    expect(sql).toContain('cross join')
+    expect(sql).toContain("count(*) filter (where status in ('COMPLETED', 'INVOICED'))")
+    expect(sql).toContain("coalesce(sum(total_cents) filter (where status in ('SENT', 'OVERDUE')), 0)")
+    expect(sql).toContain('from "invoices" where "invoices"."org_id" = ')
+    expect(params.filter((x: string) => x === 'org-1')).toHaveLength(5)
+    expect(params).toEqual(expect.arrayContaining([
+      '2026-12-20T13:00:00.000Z', '2026-12-21T12:59:59.999Z', 'ARRIVED', 'INVOICED',
+    ]))
     expect(stats).toMatchObject({
       jobs_today: 3,
       completed_today: 1,
@@ -75,5 +53,18 @@ describe('ADR-0067: getDashboardStats completeness (ARRIVED/INVOICED/completed_t
       customerName: 'Sarah Jenkins',
       customerPhone: '0412000111',
     })
+  })
+
+  it('keeps the invoice totals with no jobs or customer records', async () => {
+    query.mockResolvedValueOnce({ rows: [['0', '0', '2', '12500', '0', ...jobKeys.map(() => null), null, null]] })
+    expect(await getDashboardStats('org-1', now)).toEqual({
+      jobs_today: 0,
+      completed_today: 0,
+      pending_invoices: 2,
+      outstanding_cents: 12500,
+      estimated_revenue_today_cents: 0,
+      next_job: null,
+    })
+    expect(query).toHaveBeenCalledTimes(1)
   })
 })

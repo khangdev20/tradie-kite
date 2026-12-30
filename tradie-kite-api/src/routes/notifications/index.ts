@@ -15,7 +15,7 @@ export async function notificationRoutes(fastify: FastifyInstance) {
   fastify.get<{
     Querystring: { limit?: number; offset?: number; unreadOnly?: boolean }
   }>('/', async (request) => {
-    const { limit = 30, offset = 0, unreadOnly = false } = request.query
+    const { limit, offset = 0, unreadOnly = false } = request.query
     const tradieId = request.tradie.id
 
     const conditions = [eq(notifications.tradieId, tradieId)]
@@ -23,12 +23,17 @@ export async function notificationRoutes(fastify: FastifyInstance) {
       conditions.push(eq(notifications.isRead, false))
     }
 
-    const notifList = await db
+    // Fastify passes query strings through. Drizzle omits LIMIT for a string.
+    const size = Number(limit)
+    const pageSize = /^\d+$/.test(String(limit)) && Number.isSafeInteger(size) ? size : 30
+    // Today needs only the badge count.
+    const countOnly = pageSize === 0 && String(offset) === '0'
+    const notifList = countOnly ? [] : await db
       .select()
       .from(notifications)
       .where(and(...conditions))
       .orderBy(sql`${notifications.createdAt} DESC`)
-      .limit(limit)
+      .limit(pageSize)
       .offset(offset)
 
     const [unreadResult] = await db

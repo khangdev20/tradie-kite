@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectEqualities } from '../helpers/query-filters'
 
 describe('P0 onboarding high-priority regressions', () => {
   beforeEach(() => {
@@ -116,18 +117,6 @@ describe('P0 onboarding high-priority regressions', () => {
   })
 
   it('checks existing documents by tradie + doc_type key', async () => {
-    const andMock = vi.fn(() => ({ op: 'and' }))
-    const eqMock = vi.fn(() => ({ op: 'eq' }))
-
-    vi.doMock('drizzle-orm', async (importOriginal) => {
-      const actual = await importOriginal<typeof import('drizzle-orm')>()
-      return {
-        ...actual,
-        and: andMock,
-        eq: eqMock,
-      }
-    })
-
     vi.doMock('../../src/config/env', () => ({
       env: {
         AWS_REGION: 'ap-southeast-2',
@@ -152,11 +141,10 @@ describe('P0 onboarding high-priority regressions', () => {
       },
     }))
 
+    const lookup = vi.fn().mockResolvedValue([])
     const dbMock = {
       select: vi.fn(() => ({
-        from: vi.fn(() => ({
-          where: vi.fn().mockResolvedValue([]),
-        })),
+        from: vi.fn(() => ({ where: lookup })),
       })),
       insert: vi.fn(() => ({
         values: vi.fn(() => ({
@@ -196,9 +184,9 @@ describe('P0 onboarding high-priority regressions', () => {
 
     await uploadDocumentHandler(request, reply)
 
-    expect(andMock).toHaveBeenCalledTimes(1)
-    expect(andMock.mock.calls[0]).toHaveLength(2)
-    expect(eqMock.mock.calls.length).toBeGreaterThanOrEqual(2)
+    expectEqualities(lookup.mock.calls[0][0], 'trade_documents', {
+      tradie_id: 'tradie-1', doc_type: 'TRADE_LICENCE',
+    })
     expect(reply.status).toHaveBeenCalledWith(202)
   })
 })
