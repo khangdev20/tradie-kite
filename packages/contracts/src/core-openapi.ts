@@ -20,6 +20,8 @@ import {
   receiptSuggestionSchema,
   legacySuccessEnvelopeSchema,
   jobCreateBodySchema,
+  jobNotesBodySchema,
+  jobRescheduleBodySchema,
   jobPhotoNameSchema,
   removeJobPhotoResponseSchema,
   jobCompletionProofBodySchema,
@@ -69,6 +71,11 @@ const schemas: Record<string, JsonSchema> = {
   },
   InvoiceSuggestionResponse: toSchema(legacySuccessEnvelopeSchema(invoiceSuggestionResultSchema)),
   JobCreateBody: toSchema(jobCreateBodySchema),
+  JobRescheduleBody: toSchema(jobRescheduleBodySchema, 'jsonSchema7'),
+  JobNotesBody: {
+    ...toSchema(jobNotesBodySchema),
+    description: 'Send the original text in baseNotes, including an empty string for known blank notes. Without it only an exact replay is accepted.',
+  },
   JobTransitionBody: toSchema(jobTransitionBodySchema),
   RemoveJobPhotoResponse: toSchema(removeJobPhotoResponseSchema),
   JobCompletionProofBody: {
@@ -160,7 +167,16 @@ const collect = (operationId: string) => ({
   requestBody: jsonBody(ref('CollectionBody')),
   responses: collectionResponses,
 })
-const invoiceId = { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }
+const pathId = { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }
+const updateJobNotes = (operationId: string) => ({
+  operationId, tags: ['Jobs'], security: [{ bearerAuth: [] }], parameters: [pathId],
+  requestBody: jsonBody(ref('JobNotesBody')),
+  responses: {
+    '200': { description: 'Notes saved or already identical' },
+    '409': { description: 'NOTES_CONFLICT. Keep local notes and read the saved notes before choosing a version.' },
+    '422': { description: 'Invalid job notes' },
+  },
+})
 
 export const coreOpenApiDocument = {
   openapi: '3.1.0',
@@ -273,13 +289,13 @@ export const coreOpenApiDocument = {
     },
     '/invoices/{id}': {
       get: {
-        operationId: 'getInvoice', tags: ['Invoices'], security: [{ bearerAuth: [] }], parameters: [invoiceId],
+        operationId: 'getInvoice', tags: ['Invoices'], security: [{ bearerAuth: [] }], parameters: [pathId],
         responses: invoiceResponse('Invoice detail', ref('InvoiceAmounts')),
       },
     },
     '/invoices/{id}/paid': {
       patch: {
-        operationId: 'markInvoicePaid', tags: ['Invoices'], security: [{ bearerAuth: [] }], parameters: [invoiceId],
+        operationId: 'markInvoicePaid', tags: ['Invoices'], security: [{ bearerAuth: [] }], parameters: [pathId],
         requestBody: jsonBody({
           type: 'object', required: ['paymentMethod'], properties: {
             paymentMethod: { type: 'string', enum: ['CASH', 'BANK_TRANSFER'] },
@@ -295,17 +311,19 @@ export const coreOpenApiDocument = {
     '/sync': {
       post: {
         operationId: 'syncChanges', tags: ['Sync'], security: [{ bearerAuth: [] }],
-        description: 'For CREATE_JOB use the original Idempotency-Key as idempotencyKey. For RECORD_CASH_PAYMENT and PAY_INVOICE include payload.expectedAmountCents exactly as confirmed, even across retries.',
+        description: 'For CREATE_JOB use the original Idempotency-Key as idempotencyKey. For RECORD_CASH_PAYMENT and PAY_INVOICE include payload.expectedAmountCents exactly as confirmed, even across retries. For UPDATE_NOTES send jobId, notes and the original baseNotes in payload.',
         requestBody: jsonBody({
           type: 'object', required: ['orgId', 'profileId', 'queue'], properties: {
             orgId: { type: 'string' }, profileId: { type: 'string' },
             queue: { type: 'array', items: { type: 'object', required: ['action', 'payload'], properties: {
               action: { type: 'string' }, idempotencyKey: { type: 'string' },
-              payload: { type: 'object', properties: { expectedAmountCents } },
+              payload: { type: 'object', properties: {
+                expectedAmountCents, baseNotes: toSchema(jobNotesBodySchema.shape.baseNotes.unwrap()),
+              } },
             } } },
           },
         }),
-        responses: { '200': { description: 'One result per action. Keep failed payments for review, including INVOICE_BALANCE_CHANGED.' } },
+        responses: { '200': { description: 'One result per action. Keep failed payments (INVOICE_BALANCE_CHANGED) and conflicting notes (NOTES_CONFLICT) for review.' } },
       },
     },
     '/jobs': {
@@ -330,6 +348,19 @@ export const coreOpenApiDocument = {
           content: { 'application/json': { schema: ref('JobCreateBody') } },
         },
         responses: createResponses,
+      },
+    },
+    '/jobs/{id}': { patch: updateJobNotes('patchJobNotes') },
+    '/jobs/{id}/notes': { patch: updateJobNotes('updateJobNotes') },
+    '/jobs/{id}/reschedule': {
+      patch: {
+        operationId: 'rescheduleJob', tags: ['Jobs'], security: [{ bearerAuth: [] }], parameters: [pathId],
+        requestBody: jsonBody(ref('JobRescheduleBody')),
+        responses: {
+          '200': { description: 'Appointment moved. Returns the new time, duration and incremented version.' },
+          '409': { description: 'Appointment changed or no longer eligible. Read the current job before confirming again.' },
+          '422': { description: 'Invalid or missing job, time, duration or version' },
+        },
       },
     },
     '/jobs/{id}/status': {

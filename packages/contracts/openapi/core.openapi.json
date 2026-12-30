@@ -504,6 +504,47 @@
         ],
         "additionalProperties": false
       },
+      "JobRescheduleBody": {
+        "type": "object",
+        "properties": {
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "estimatedDurationMin": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1440
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "scheduledAt",
+          "expectedVersion"
+        ],
+        "additionalProperties": false
+      },
+      "JobNotesBody": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "baseNotes": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "additionalProperties": false,
+        "description": "Send the original text in baseNotes, including an empty string for known blank notes. Without it only an exact replay is accepted."
+      },
       "JobTransitionBody": {
         "type": "object",
         "properties": {
@@ -1609,7 +1650,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "For CREATE_JOB use the original Idempotency-Key as idempotencyKey. For RECORD_CASH_PAYMENT and PAY_INVOICE include payload.expectedAmountCents exactly as confirmed, even across retries.",
+        "description": "For CREATE_JOB use the original Idempotency-Key as idempotencyKey. For RECORD_CASH_PAYMENT and PAY_INVOICE include payload.expectedAmountCents exactly as confirmed, even across retries. For UPDATE_NOTES send jobId, notes and the original baseNotes in payload.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1650,6 +1691,10 @@
                               "type": "integer",
                               "minimum": 1,
                               "description": "Balance shown at confirmation, required for partial balances."
+                            },
+                            "baseNotes": {
+                              "type": "string",
+                              "maxLength": 5000
                             }
                           }
                         }
@@ -1663,7 +1708,7 @@
         },
         "responses": {
           "200": {
-            "description": "One result per action. Keep failed payments for review, including INVOICE_BALANCE_CHANGED."
+            "description": "One result per action. Keep failed payments (INVOICE_BALANCE_CHANGED) and conflicting notes (NOTES_CONFLICT) for review."
           }
         }
       }
@@ -1753,6 +1798,141 @@
           },
           "422": {
             "description": "Invalid save key or input"
+          }
+        }
+      }
+    },
+    "/jobs/{id}": {
+      "patch": {
+        "operationId": "patchJobNotes",
+        "tags": [
+          "Jobs"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobNotesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Notes saved or already identical"
+          },
+          "409": {
+            "description": "NOTES_CONFLICT. Keep local notes and read the saved notes before choosing a version."
+          },
+          "422": {
+            "description": "Invalid job notes"
+          }
+        }
+      }
+    },
+    "/jobs/{id}/notes": {
+      "patch": {
+        "operationId": "updateJobNotes",
+        "tags": [
+          "Jobs"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobNotesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Notes saved or already identical"
+          },
+          "409": {
+            "description": "NOTES_CONFLICT. Keep local notes and read the saved notes before choosing a version."
+          },
+          "422": {
+            "description": "Invalid job notes"
+          }
+        }
+      }
+    },
+    "/jobs/{id}/reschedule": {
+      "patch": {
+        "operationId": "rescheduleJob",
+        "tags": [
+          "Jobs"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRescheduleBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Appointment moved. Returns the new time, duration and incremented version."
+          },
+          "409": {
+            "description": "Appointment changed or no longer eligible. Read the current job before confirming again."
+          },
+          "422": {
+            "description": "Invalid or missing job, time, duration or version"
           }
         }
       }

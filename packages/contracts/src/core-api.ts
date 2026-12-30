@@ -114,6 +114,18 @@ export const jobCreateBodySchema = z.object({
   notes: z.string().max(5000).optional(),
 })
 
+export const jobRescheduleBodySchema = z.object({
+  scheduledAt: z.string().datetime({ offset: true }),
+  estimatedDurationMin: jobCreateBodySchema.shape.estimatedDurationMin,
+  expectedVersion: z.number().int().min(1),
+})
+
+export const jobNotesBodySchema = z.object({
+  notes: z.string().max(5000),
+  // An omitted base is unknown. An empty string means the user saw an empty note.
+  baseNotes: z.string().max(5000).optional(),
+})
+
 export const jobTransitionBodySchema = z.object({
   status: jobStatusSchema,
   expectedVersion: z.number().int().positive().optional(),
