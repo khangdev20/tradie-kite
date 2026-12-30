@@ -1,0 +1,29 @@
+- region "One job. From start to paid.":
+  - heading "One job. From start to paid." [level=2]
+  - paragraph: Follow a sample plumbing job from the first call to a paid invoice.
+  - tablist "Job workflow steps":
+    - tab "01 Check the request Sarah has a leaking tap in Paddington. She wants a brass mixer. Check the details and agree on a time to visit.":
+      - text: 01 Check the request
+      - paragraph: Sarah has a leaking tap in Paddington. She wants a brass mixer. Check the details and agree on a time to visit.
+    - tab "02 Share a quote Send Sarah a private link to review the quote. It covers the tap ($220), labour ($220.91) and GST ($44.09).":
+      - text: 02 Share a quote
+      - paragraph: Send Sarah a private link to review the quote. It covers the tap ($220), labour ($220.91) and GST ($44.09).
+    - tab "03 Complete the work Once Sarah accepts, fit the new tap and check for leaks. Save your site notes and mark the job as done.":
+      - text: 03 Complete the work
+      - paragraph: Once Sarah accepts, fit the new tap and check for leaks. Save your site notes and mark the job as done.
+    - tab "04 Create an invoice Check the items and GST on draft invoice INV-0148. Once the figures match the quote, send Sarah the invoice link." [selected]:
+      - text: 04 Create an invoice
+      - paragraph: Check the items and GST on draft invoice INV-0148. Once the figures match the quote, send Sarah the invoice link.
+    - tab "05 Get paid Sarah pays by card online. Once the payment is confirmed, she can save a receipt from the same link.":
+      - text: 05 Get paid
+      - paragraph: Sarah pays by card online. Once the payment is confirmed, she can save a receipt from the same link.
+  - tabpanel "04 Create an invoice Check the items and GST on draft invoice INV-0148. Once the figures match the quote, send Sarah the invoice link.":
+    - paragraph: Sample job · Step 4 of 5
+    - paragraph: Kitchen tap replacement
+    - paragraph: Invoice total
+    - paragraph: $485.00
+    - paragraph: GST included (AUD)
+    - link "View full size for step 4 (opens in a new tab)":
+      - /url: /images/walkthrough/04-invoice-draft.png
+    - button "See paid invoice"
+    - img "Draft invoice INV-0148 lists the mixer tap, labour and GST."

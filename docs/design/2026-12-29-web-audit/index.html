@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradieKite | Đánh giá UI/UX web ngày 29/12/2026</title>
+<style>
+:root{--forest:#104b38;--deep:#082e23;--ink:#142d24;--muted:#465f54;--line:#d2dfd5;--paper:#fffdf2;--sage:#e8f1e9;--gold:#ffcb4b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);font:16px/1.6 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.wrap{width:min(1180px,91%);margin-inline:auto}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--forest);outline-offset:4px}
+.skip{position:absolute;left:8px;top:-200px;background:#fff;padding:12px 20px;z-index:10}
+.skip:focus{top:8px}
+.bar,.bar strong,.bar nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.bar{min-height:88px;justify-content:space-between;padding-block:10px}
+header{border-bottom:1px solid var(--line)}
+.bar strong{font-size:23px;letter-spacing:-.8px;gap:9px}
+.bar a{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;text-decoration:none;font-size:15px;font-weight:600}
+.bar a:hover,.contents a:hover span{text-decoration:underline}
+h1,h2,h3,h4{margin:0;font-family:"Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.16;text-wrap:balance;color:var(--forest)}
+h1{font-size:clamp(39px,4.15vw,62px);letter-spacing:-.044em;line-height:1.1}
+h2{font-size:clamp(32px,3vw,44px);letter-spacing:-.035em}
+h3{font-size:clamp(25px,2.15vw,33px);letter-spacing:-.026em}
+h4{margin:24px 0 6px;font-size:18px}
+p{margin:14px 0 0}
+h4+p{margin:0}
+.hero,.overview,article,.identity{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:clamp(28px,5vw,80px);align-items:center}
+.hero{padding-block:clamp(52px,6vw,88px)}
+.date,.priority{font-weight:650;font-size:15px;color:var(--forest);margin:0 0 15px}
+.lead{font-size:18px;line-height:1.6;margin-top:22px;color:var(--muted)}
+.go{display:inline-flex;min-height:50px;padding:11px 24px;align-items:center;justify-content:center;border-radius:12px;color:var(--paper);background:var(--forest);font-weight:650;text-decoration:none;margin-top:30px}
+.go:hover{background:var(--deep)}
+.shots{display:grid;gap:20px;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr))}
+figure{margin:0;min-width:0}
+figure a,figure img{display:block;border-radius:10px}
+figure a{cursor:zoom-in}
+figure img{width:100%;height:auto;box-shadow:0 0 0 1px #104b3829}
+figure a:hover img{box-shadow:0 0 0 2px var(--forest)}
+figcaption,.note{font-size:14px;color:var(--muted);margin:12px 0 0;line-height:1.5}
+.cover{position:relative;display:block;padding:0 9% 32px 0}
+.cover figure:first-child img{box-shadow:0 15px 34px #082e231c,0 0 0 1px #104b3821}
+.cover figure:last-child{position:absolute;width:25%;bottom:0;right:0;box-shadow:0 11px 27px #082e2333;border:4px solid var(--deep);border-radius:14px;background:var(--deep)}
+.cover figure:last-child figcaption{display:none}
+.cover figure:first-child figcaption{max-width:78%}
+.band,.end,.findings{padding-block:clamp(48px,5.5vw,80px)}
+.band,footer{background:var(--deep);color:var(--paper)}
+.band h2{color:inherit}
+.overview{align-items:start;grid-template-columns:minmax(0,3fr) minmax(0,5fr)}
+.overview p{color:#d4e7db;max-width:37ch}
+.contents a{display:flex;align-items:baseline;gap:20px;min-height:46px;padding:11px 4px;border-bottom:1px solid #ffffff36;text-decoration:none}
+.contents a:first-child{padding-top:4px}
+.contents b{color:var(--gold)}
+.contents a:nth-child(n+4) b{color:#b9d9c6}
+.contents a:focus-visible,footer a:focus-visible{outline-color:var(--gold)}
+.note{max-width:80ch;font-size:16px}
+.findings article{padding-block:60px;border-top:1px solid var(--line);align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr);scroll-margin-top:4px}
+.findings article:first-of-type{margin-top:36px}
+.findings article:last-child{padding-bottom:0}
+.priority{display:inline-block;border-left:5px solid #569072;padding-left:12px;line-height:1.35}
+.p1{border-color:#ad4b21;color:#8a3512}
+details{margin-top:24px;border-top:1px solid var(--line)}
+summary{cursor:pointer;min-height:48px;padding:12px 0;color:var(--forest);font-weight:650}
+details[open]>p{margin:0}
+details ul{padding-left:1.15em}
+code{font: .9em/1.5 ui-monospace,"SFMono-Regular",Consolas,monospace;color:var(--forest)}
+.src{color:var(--muted);font-size:15px}
+.wide{grid-template-columns:1fr;gap:30px}
+.ivory{color:var(--ink);background:var(--sage)}
+.identity{grid-template-columns:minmax(0,3fr) minmax(0,2fr);margin:14px 0 48px;align-items:start}
+.palette{list-style:none;padding:0;margin:0}
+.palette li{display:flex;align-items:center;gap:14px;min-height:45px;border-bottom:1px solid #104b3826}
+.palette code{margin-left:auto}
+i{display:block;width:26px;height:26px;border-radius:50%;border:1px solid #104b3833}
+.read{max-width:78ch}
+.gallery{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:30px}
+.twins{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:40px}
+@media(max-width:950px){
+.hero,.overview,article,.findings article,.identity{grid-template-columns:minmax(0,1fr)}
+.hero,.overview,.findings,.ivory>.wrap,.end{max-width:680px}
+.hero{gap:52px}
+.gallery{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pair{max-width:550px}
+.overview p{max-width:65ch}
+}
+@media(max-width:630px){
+.bar{gap:2px;align-items:flex-start;flex-direction:column;padding-block:14px 7px}
+.bar nav{gap:12px}
+.bar a{font-size:14px;padding-inline:2px}
+.bar svg{width:34px;height:34px}
+.hero{padding-block:40px;gap:42px}
+.lead{font-size:17px}
+.findings article{padding-block:40px}
+.shots{gap:18px 12px}
+.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+.twins{grid-template-columns:1fr}
+.contents a{gap:12px}
+h1{font-size:clamp(34px,9vw,42px)}
+figcaption{font-size:13px}
+}
+@media print{
+@page{margin:12mm}
+body{font-size:10pt;background:white}
+header nav,.go,.skip,footer{display:none}
+.band{background:white;color:var(--ink)}
+.overview p,.contents b,.contents a:nth-child(n+4) b{color:var(--forest)}
+article,figure,.hero,.overview{break-inside:avoid}
+.findings article{grid-template-columns:1fr 1fr}
+.shots img{max-height:260pt;object-fit:contain}
+}
+
+</style></head>
+<body id="top">
+<a class="skip" href="#report">Đến báo cáo</a>
+<header><div class="wrap bar"><strong><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="42" height="42"><rect x="0" y="0" width="100" height="100" rx="22" fill="#104B38"/><path d="M42 69 C39 79 24 68 19 81" fill="none" stroke="#FFFDF2" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round"/><path fill="#FFFDF2" d="M14 37 L84 13 L44 51 L35 42 L29 48 L45.5 64.5 L40 70 Z"/><path fill="#FFCB4B" d="M40 70 L77 32 L68 74 Z"/></svg>TradieKite</strong><nav aria-label="Nội dung báo cáo"><a href="#uutien">Ưu tiên</a><a href="#diem-manh">Điểm mạnh</a><a href="#phuong-phap">Phạm vi</a></nav></div></header>
+<main id="report">
+<div class="wrap hero"><div><p class="date">Đánh giá UI/UX web · 29/12/2026</p>
+<h1>Khách vướng ở đâu khi tìm thợ?</h1><p class="lead">Menu di động không hiện danh sách. Ba nghề dẫn tới cùng một bộ lọc. Xem hồ sơ xong, khách có thể mất kết quả vừa tìm. Đây là ba điểm nên sửa trước trong mười phát hiện về trải nghiệm của khách và thợ.</p><a class="go" href="#menu">Xem lỗi menu</a></div>
+<div class="shots cover"><figure><a href="images/home-1440.jpg"><img src="images/home-1440.jpg" alt="Trang chủ trên desktop, 1.440 × 900" loading="lazy"></a><figcaption>Trang chủ trên desktop, 1.440 × 900</figcaption></figure>
+<figure><a href="images/home-390.jpg"><img src="images/home-390.jpg" alt="Trang chủ trên điện thoại, 390 × 844" loading="lazy"></a><figcaption>Trang chủ trên điện thoại, 390 × 844</figcaption></figure></div></div>
+<div class="band" id="uutien"><div class="wrap overview"><div><h2>Thứ tự đề xuất</h2>
+<p>P1 gồm các lỗi làm mất lựa chọn hoặc gián đoạn hành trình. P2 gồm các vấn đề về bố cục, khả năng tiếp cận và điều hướng phụ.</p><p>Chọn một mục để xem cách tái hiện. Bấm vào ảnh để mở bản gốc.</p></div>
+<nav class="contents" aria-label="Mười phát hiện"><a href="#menu"><b>P1</b><span>Mở menu nhưng tám liên kết biến mất</span></a><a href="#nganh"><b>P1</b><span>Khách chọn nghề cụ thể nhưng nhận bộ lọc chung</span></a><a href="#quay-lai"><b>P1</b><span>Xem hồ sơ xong, khách phải tìm lại</span></a><a href="#tai-khoan"><b>P2</b><span>Người đã bấm “Start free” vẫn phải cuộn qua phần giới thiệu</span></a><a href="#bo-loc"><b>P2</b><span>Thanh tìm kiếm cắt mất thao tác ở màn hình hẹp</span></a><a href="#hanh-dong"><b>P2</b><span>Phải cuộn ngược để so sánh, cuộn tiếp để gửi yêu cầu</span></a><a href="#trang-chu"><b>P2</b><span>Chọn bước mới nhưng chưa thấy ví dụ tương ứng</span></a><a href="#gia"><b>P2</b><span>Hai cột giá đọc thành một chuỗi chữ</span></a><a href="#tro-nang"><b>P2</b><span>Lối tắt bàn phím và trạng thái chuyến đi cần sửa</span></a><a href="#chan-trang"><b>P2</b><span>Chân trang dẫn tới một trang nội bộ trả về 404</span></a></nav></div></div>
+<section class="wrap findings" aria-label="Phân tích chi tiết"><h2>Những điểm cần sửa</h2>
+<p class="note">Ảnh chụp giao diện web hiện tại với dữ liệu thử. “Map unavailable” là trạng thái dự phòng được kiểm tra có chủ đích.</p>
+<article id="menu">
+  <div class="words">
+    <div class="priority p1">P1 · Cần sửa trước</div>
+    <h3>Mở menu nhưng tám liên kết biến mất</h3>
+    <p>Ở 390 × 844, cả Chromium và WebKit đều cho thấy nút đóng ở đầu trang, còn “Sign in” và “Start free” đè lên phần giới thiệu. Hộp thoại chỉ cao <b>80 px</b>. Danh sách có nội dung cao 412 px nhưng vùng hiển thị cao <b>0 px</b>. Tám liên kết vẫn xuất hiện trong cây trợ năng. Khi nhấn Tab, tiêu điểm có thể di chuyển ra trang phía sau dù menu vẫn mở.</p>
+    <h4>Hướng xử lý</h4><p>Khi tạm tắt hiệu ứng làm mờ nền của thanh đầu trang trong trình duyệt, hộp thoại cao đủ 844 px và danh sách cao 578 px. Tách hộp thoại khỏi vùng tạo hiệu ứng hoặc bỏ hiệu ứng này. Giữ tiêu điểm trong menu, cho phép cuộn danh sách và giữ hành vi Escape trả về nút mở.</p>
+    <details><summary>Cách kiểm tra lại và vị trí trong tradie-kite-web</summary><p>Thử ở 320, 390 và 768 px. Đọc và chọn được cả tám liên kết. Tab và Shift + Tab chỉ đi trong menu. Nút mở giữ vùng chạm 44 × 44 px kể cả ở 320 px, nơi hiện chỉ rộng 31 px.</p><ul class="src"><li><code>components/stitch/StitchHeader.tsx · 31–60</code></li><li><code>components/stitch/StitchHeader.tsx · 73</code></li><li><code>components/stitch/StitchHeader.tsx · 292–350</code></li></ul></details>
+  </div>
+  <div class="shots pair"><figure><a href="images/menu-chromium-390.jpg"><img src="images/menu-chromium-390.jpg" alt="Chromium, menu đang mở" loading="lazy"></a><figcaption>Chromium, menu đang mở</figcaption></figure>
+<figure><a href="images/menu-webkit-390.jpg"><img src="images/menu-webkit-390.jpg" alt="WebKit, cùng lỗi ở 390 px" loading="lazy"></a><figcaption>WebKit, cùng lỗi ở 390 px</figcaption></figure></div>
+</article>
+<article id="nganh">
+  <div class="words">
+    <div class="priority p1">P1 · Cần sửa trước</div>
+    <h3>Khách chọn nghề cụ thể nhưng nhận bộ lọc chung</h3>
+    <p>Từ Industries hoặc các thẻ ngành nghề trên trang chủ, <b>3 trong 8</b> lựa chọn dẫn tới cùng bộ lọc. “Landscaping”, “Building” và “General maintenance” đều hiện “General trade” và gửi <code>trade=OTHER</code>. Chẳng hạn, URL vẫn ghi Landscaping trong khi tiêu đề kết quả thành “General trade pros”.</p>
+    <h4>Hướng xử lý</h4><p>Dùng cùng danh sách nghề với danh bạ. Nếu chưa có lọc riêng, giới thiệu đúng phạm vi bằng nhãn “General trade” ngay tại chỗ chọn nghề hoặc để tên nghề ở dạng nội dung giới thiệu. Giữ các đường dẫn có đối chiếu chính xác như Plumbing và Electrical.</p>
+    <details><summary>Cách kiểm tra lại và vị trí trong tradie-kite-web</summary><p>Với từng liên kết ở menu, nội dung và chân trang, đối chiếu nhãn người dùng chọn, mục đang chọn trong bộ lọc và mã nghề của truy vấn. Không tự chuyển một nghề chưa hỗ trợ sang một phạm vi khác.</p><ul class="src"><li><code>components/stitch/StitchHeader.tsx · 9–18</code></li><li><code>components/stitch/HomepageInteractive.tsx · 315–349</code></li><li><code>components/stitch/StitchFooter.tsx · 46–52</code></li><li><code>app/find/FindClient.tsx · 24–30</code></li><li><code>lib/public-tradies.ts · 1–10</code></li></ul></details>
+  </div>
+  <div class="shots wide"><figure><a href="images/nav-industries.jpg"><img src="images/nav-industries.jpg" alt="Điểm vào với tám lựa chọn" loading="lazy"></a><figcaption>Điểm vào với tám lựa chọn</figcaption></figure>
+<figure><a href="images/landscaping-stable.jpg"><img src="images/landscaping-stable.jpg" alt="Sau khi chọn Landscaping. Số kết quả là dữ liệu thử." loading="lazy"></a><figcaption>Sau khi chọn Landscaping. Số kết quả là dữ liệu thử.</figcaption></figure></div>
+</article>
+<article id="quay-lai">
+  <div class="words">
+    <div class="priority p1">P1 · Cần sửa trước</div>
+    <h3>Xem hồ sơ xong, khách phải tìm lại</h3>
+    <p><b>Từ Find.</b> Chọn Plumbing, Paddington và Highest rated. Mở hồ sơ rồi chọn “Back to Find a Tradie”. Trang trở về All trades, xóa khu vực và đặt lại thứ tự. Nút Back của trình duyệt giữ đúng cả ba lựa chọn trong phép thử này.<br><b>Từ Smart Match.</b> Sau bốn bước, mở một hồ sơ rồi dùng Back của trình duyệt. Trang trở lại phần giới thiệu với ô mô tả trống. Liên kết trên hồ sơ cũng chỉ dẫn về danh bạ.</p>
+    <h4>Hướng xử lý</h4><p>Ghi nhớ trang xuất phát trong phiên điều hướng. Dùng “Back to matches” khi đến từ Smart Match và khôi phục danh sách, lựa chọn cùng vị trí cuộn. Giữ bản nháp trong bộ nhớ của tab và xóa khi hủy, đổi người nhận hoặc gửi thành công. Giữ kiểm tra đúng người nhận trước khi gửi theo ADR-0082.</p>
+    <details><summary>Cách kiểm tra lại và vị trí trong tradie-kite-web</summary><p>Kiểm tra cả nút quay lại trong trang và của trình duyệt cho hai đường vào. Xem ba hồ sơ liên tiếp mà không nhập lại. Link mở trực tiếp vẫn có đường về danh bạ. Không thêm mô tả việc, tọa độ hay liên hệ vào URL.</p><ul class="src"><li><code>screens/PublicProfilePage.tsx · 83–93</code></li><li><code>app/find/FindClient.tsx · 386–396</code></li><li><code>app/match/MatchClient.tsx · 37–58</code></li><li><code>app/match/MatchResults.tsx · 91–113</code></li><li><code>lib/match-draft.tsx · 1</code></li></ul></details>
+  </div>
+  <div class="shots wide"><figure><a href="images/search-before.jpg"><img src="images/search-before.jpg" alt="Trước khi mở hồ sơ, ba bộ lọc đã đặt" loading="lazy"></a><figcaption>Trước khi mở hồ sơ, ba bộ lọc đã đặt</figcaption></figure>
+<figure><a href="images/search-after.jpg"><img src="images/search-after.jpg" alt="Sau khi dùng liên kết quay lại trong hồ sơ" loading="lazy"></a><figcaption>Sau khi dùng liên kết quay lại trong hồ sơ</figcaption></figure></div>
+</article>
+<article id="tai-khoan">
+  <div class="words">
+    <div class="priority p2">P2 · Cải thiện tiếp theo</div>
+    <h3>Người đã bấm “Start free” vẫn phải cuộn qua phần giới thiệu</h3>
+    <p>Ở 390 × 844, trường First name bắt đầu tại <b>y = 1.030 px</b> và nút Send code tại 1.532 px. Trên trang đăng nhập, ô điện thoại bắt đầu tại <b>y = 870 px</b>. Cả hai ô đều nằm dưới khung đầu tiên. Trên desktop, phần giới thiệu nằm riêng bên trái. Khi xếp dọc, nó chiếm chỗ của tác vụ chính.</p>
+    <h4>Hướng xử lý</h4><p>Giữ khối xanh và hình biên lai trên desktop. Trên điện thoại, rút khối đầu thành logo, tiêu đề và một dòng về giấy tờ cần chuẩn bị. Đặt tiến độ và ô nhập ngay bên dưới. Chuyển danh sách lợi ích xuống sau form. Giữ thông tin về điều kiện xác minh trước khi người dùng bắt đầu.</p>
+    <details><summary>Cách kiểm tra lại và vị trí trong tradie-kite-web</summary><p>Ở 390 × 844, thấy trọn nhãn và trường nhập đầu tiên trên cả hai trang. Trang đăng nhập cũng nên hiện nút gửi mã. Giữ thông báo lỗi ngay bên trường và tự chuyển tiêu điểm đến lỗi đầu tiên. Đây là đề xuất tinh gọn bố cục xếp dọc của ADR-0019.</p><ul class="src"><li><code>app/join/page.tsx · 21–81</code></li><li><code>app/join/JoinWizard.tsx · 645–746</code></li><li><code>app/sign-in/page.tsx · 55–79</code></li></ul></details>
+  </div>
+  <div class="shots pair"><figure><a href="images/join-390.jpg"><img src="images/join-390.jpg" alt="Đăng ký, phần đầu trang ở 390 px" loading="lazy"></a><figcaption>Đăng ký, phần đầu trang ở 390 px</figcaption></figure>
+<figure><a href="images/signin-390.jpg"><img src="images/signin-390.jpg" alt="Đăng nhập, ô số điện thoại còn ở bên dưới" loading="lazy"></a><figcaption>Đăng nhập, ô số điện thoại còn ở bên dưới</figcaption></figure></div>
+</article>
+<article id="bo-loc">
+  <div class="words">
+    <div class="priority p2">P2 · Cải thiện tiếp theo</div>
+    <h3>Thanh tìm kiếm cắt mất thao tác ở màn hình hẹp</h3>
+    <p>Khi đã lọc Plumbing và Paddington ở 1.024 × 768, cạnh phải nút Smart Match nằm tại x = 1.107 px. <b>83 px của nút bị cắt</b>. Ở 1.080 px còn thiếu 28 px. Toàn trang không tràn ngang vì khung cha ẩn phần thừa. Ở 720 × 450, giữa bộ lọc và danh sách chỉ còn khoảng 9 px.</p>
+    <h4>Hướng xử lý</h4><p>Cho phép thanh tìm kiếm chuyển sang hai hàng trước khi thiếu chỗ. Ở chiều cao thấp, gom tùy chọn phụ vào “Filters” và ưu tiên danh sách. Khi bản đồ không tải được, bỏ các nút điều khiển ghim và lời nhắc “Tap a pin”. Cho danh sách dùng phần trống.</p>
+    <details><summary>Cách kiểm tra lại và vị trí trong tradie-kite-web</summary><p>Kiểm tra khi có và không có nút Clear ở 1.024, 1.080, 1.120 và 1.280 px. Nút Smart Match hiện đủ chữ và viền tiêu điểm. Không phụ thuộc vào bản đồ để mở hồ sơ hoặc đặt lại bộ lọc.</p><ul class="src"><li><code>app/find/page.tsx · 13–17</code></li><li><code>app/find/FindClient.tsx · 154–172</code></li><li><code>app/find/FindClient.tsx · 245–308</code></li><li><code>app/find/FindClient.tsx · 529–566</code></li><li><code>components/stitch/TradieMapbox.tsx · 257–274</code></li></ul></details>
+  </div>
+  <div class="shots wide"><figure><a href="images/find-filtered-1024.jpg"><img src="images/find-filtered-1024.jpg" alt="1.024 × 768, có nút Clear" loading="lazy"></a><figcaption>1.024 × 768, có nút Clear</figcaption></figure>
+<figure><a href="images/find-short.jpg"><img src="images/find-short.jpg" alt="720 × 450, trạng thái không có bản đồ" loading="lazy"></a><figcaption>720 × 450, trạng thái không có bản đồ</figcaption></figure></div>
+</article>
+<article id="hanh-dong">
+  <div class="words">
+    <div class="priority p2">P2 · Cải thiện tiếp theo</div>
+    <h3>Phải cuộn ngược để so sánh, cuộn tiếp để gửi yêu cầu</h3>
+    <p>Trong phép thử Smart Match, khách chọn ba hồ sơ từ trên xuống. Ở 390 px, nút Compare lúc ấy nằm <b>917 px phía trên</b> khung nhìn, còn cuối danh sách chỉ thấy nút xem hồ sơ hoặc gửi yêu cầu. Trong hồ sơ thử có vùng phục vụ, nút “Request a job” ở y = 1.619 px, sau phần đánh giá trống và bản đồ. Ở đầu trang, nút nổi bật lại là “Start free” dành cho thợ.</p>
+    <h4>Hướng xử lý</h4><p>Hiện “Compare 3 tradies” gần lựa chọn cuối khi đã chọn đủ hai hoặc ba người. Đặt nút yêu cầu gần giá, nghề và vùng phục vụ khi hồ sơ nhận việc. Trên trang cho khách, giảm độ nổi của nút đăng ký dành cho thợ. Với hồ sơ không có ảnh thật, dùng chữ cái tên hoặc biểu tượng nghề để phân biệt, tránh lặp cùng ảnh một người trên nhiều thẻ.</p>
+    <details><summary>Cách kiểm tra lại và vị trí trong tradie-kite-web</summary><p>Trên điện thoại, chọn hai hoặc ba thợ và so sánh ngay mà không cuộn ngược. Mở hồ sơ để kiểm tra giá và bắt đầu gửi yêu cầu trước phần bản đồ. Vẫn phải chọn đúng một người và xác nhận chia sẻ thông tin.</p><ul class="src"><li><code>app/match/MatchResults.tsx · 233–258</code></li><li><code>app/match/MatchResults.tsx · 302–317</code></li><li><code>screens/PublicProfilePage.tsx · 373–391</code></li><li><code>lib/public-tradies.ts · 50–74</code></li></ul></details>
+  </div>
+  <div class="shots pair"><figure><a href="images/results-390.jpg"><img src="images/results-390.jpg" alt="Compare nằm ở đầu kết quả" loading="lazy"></a><figcaption>Compare nằm ở đầu kết quả</figcaption></figure>
+<figure><a href="images/selected-390.jpg"><img src="images/selected-390.jpg" alt="Vị trí sau khi chọn người thứ ba" loading="lazy"></a><figcaption>Vị trí sau khi chọn người thứ ba</figcaption></figure>
+<figure><a href="images/profile-390.jpg"><img src="images/profile-390.jpg" alt="Đầu hồ sơ có giá và điều kiện" loading="lazy"></a><figcaption>Đầu hồ sơ có giá và điều kiện</figcaption></figure>
+<figure><a href="images/profile-action-390.jpg"><img src="images/profile-action-390.jpg" alt="Nút gửi yêu cầu nằm sau bản đồ" loading="lazy"></a><figcaption>Nút gửi yêu cầu nằm sau bản đồ</figcaption></figure></div>
+</article>
+<article id="trang-chu">
+  <div class="words">
+    <div class="priority p2">P2 · Cải thiện tiếp theo</div>
+    <h3>Chọn bước mới nhưng chưa thấy ví dụ tương ứng</h3>
+    <p>Trên điện thoại 390 × 844, chọn “See how it works” rồi chọn bước “Share a quote”. Mục được tô sáng nhưng bản xem trước bắt đầu ở <b>y = 1.042 px so với khung nhìn</b>. Nút chuyển ảnh nghề cũng chỉ đổi viền. Sau hai lần bấm, ảnh thứ ba ở y = 1.056 px.</p>
+    <h4>Hướng xử lý</h4><p>Giữ năm bước vì đây là trình tự thật. Trên điện thoại, mở ví dụ báo giá ngay dưới bước được chọn, hoặc dùng một bản xem trước duy nhất kèm điều khiển từng bước. Với lưới ảnh, chỉ giữ nút chuyển khi người dùng nhìn thấy ảnh mới. Giữ phím mũi tên, Home, End và chế độ giảm chuyển động.</p>
+    <details><summary>Cách kiểm tra lại và vị trí trong tradie-kite-web</summary><p>Ở 320, 390 và 430 px, khi chọn bước khác người dùng thấy ngay phần đầu của nội dung mới. Tên bước và trạng thái được chọn khớp với bản xem trước.</p><ul class="src"><li><code>components/stitch/HomepageInteractive.tsx · 109–172</code></li><li><code>components/stitch/HomepageInteractive.tsx · 205–268</code></li><li><code>components/stitch/HomepageInteractive.tsx · 274–332</code></li></ul></details>
+  </div>
+  <div class="shots pair"><figure><a href="images/after-click-390.jpg"><img src="images/after-click-390.jpg" alt="Đã chọn Share a quote, bản báo giá nằm ngoài khung" loading="lazy"></a><figcaption>Đã chọn Share a quote, bản báo giá nằm ngoài khung</figcaption></figure>
+<figure><a href="images/highlight-390.jpg"><img src="images/highlight-390.jpg" alt="Đã chọn ảnh nghề số ba, ảnh đó chưa hiện" loading="lazy"></a><figcaption>Đã chọn ảnh nghề số ba, ảnh đó chưa hiện</figcaption></figure></div>
+</article>
+<article id="gia">
+  <div class="words">
+    <div class="priority p2">P2 · Cải thiện tiếp theo</div>
+    <h3>Hai cột giá đọc thành một chuỗi chữ</h3>
+    <p>Trong “Compare all plan features” ở 390 px, hai giá trị Unlimited của Solo và Team cách nhau <b>0 px</b>. Dòng Invoices &amp; quotes cũng có hai chữ Included liền nhau. Ở 320 px, vùng cuộn bên trong chỉ rộng 278 px cho nội dung 302 px. Thẻ Team ghi “Coming soon” nhưng tiêu đề cột Team trong bảng không nhắc lại trạng thái này.</p>
+    <h4>Hướng xử lý</h4><p>Trên điện thoại ưu tiên so sánh Free và Solo. Giữ Team ở dòng “Coming soon” riêng. Nếu giữ ba cột, thêm khoảng đệm ngang và chỉ dấu còn nội dung để cuộn. Đặt liên kết đến điều kiện ưu đãi ngay cạnh giá Solo $19, kèm giá chuẩn $29.</p>
+    <details><summary>Cách kiểm tra lại và vị trí trong tradie-kite-web</summary><p>Kiểm tra 320–430 px. Mỗi giá trị gắn rõ với một gói, có khoảng trống giữa các cột. Không ngụ ý Team đang mở bán. Từ bảng giá đến điều kiện áp dụng ưu đãi chỉ cần một thao tác.</p><ul class="src"><li><code>app/(landing)/page.tsx · 676–784</code></li><li><code>app/(landing)/page.tsx · 799–850</code></li><li><code>app/offer/page.tsx · 30–53</code></li></ul></details>
+  </div>
+  <div class="shots pair"><figure><a href="images/plans-390.jpg"><img src="images/plans-390.jpg" alt="Bảng đã mở ở 390 px" loading="lazy"></a><figcaption>Bảng đã mở ở 390 px</figcaption></figure>
+<figure><a href="images/table-320.jpg"><img src="images/table-320.jpg" alt="Cùng bảng ở 320 px" loading="lazy"></a><figcaption>Cùng bảng ở 320 px</figcaption></figure></div>
+</article>
+<article id="tro-nang">
+  <div class="words">
+    <div class="priority p2">P2 · Cải thiện tiếp theo</div>
+    <h3>Lối tắt bàn phím và trạng thái chuyến đi cần sửa</h3>
+    <p>“Skip to main content” trỏ tới <code>#main</code> nhưng hai trang khôi phục mật khẩu thiếu đích này và dùng biểu tượng tiền cũ thay vì cánh diều. Ở trang theo dõi mẫu, ba nhãn Arrived, Working, Complete cỡ 12 px chỉ đạt <b>4,17 trên 1</b> theo axe, thấp hơn mục tiêu 4,5 trên 1. Liên kết hồ sơ nằm sai cấu trúc trong danh sách mô tả.</p>
+    <h4>Hướng xử lý</h4><p>Dùng một vùng <code>main</code> có đúng ID và logo chung trên cả hai trang. Tăng độ sáng của chữ trạng thái trên nền xanh, giữ khác biệt bằng biểu tượng hoặc thanh tiến độ. Đưa nhóm thao tác chuyến đi ra khỏi <code>dl</code>. Bổ sung tiêu đề h1 cho trạng thái “Profile not found”.</p>
+    <details><summary>Cách kiểm tra lại và vị trí trong tradie-kite-web</summary><p>Tab rồi Enter ở lối tắt đưa người dùng vào nội dung chính. Kiểm tra lại tương phản bằng màu đã kết xuất. Chạy lại axe và kiểm tra cây trợ năng với hồ sơ không tồn tại, link hết hạn và cả trạng thái đang di chuyển.</p><ul class="src"><li><code>app/layout.tsx · 69–74</code></li><li><code>app/forgot-password/page.tsx · 11–22</code></li><li><code>app/reset-password/page.tsx · 17–28</code></li><li><code>screens/TrackPage.tsx · 422–495</code></li><li><code>screens/PublicProfilePage.tsx · 45–59</code></li></ul></details>
+  </div>
+  <div class="shots pair"><figure><a href="images/forgot-390.jpg"><img src="images/forgot-390.jpg" alt="Quên mật khẩu với biểu tượng cũ" loading="lazy"></a><figcaption>Quên mật khẩu với biểu tượng cũ</figcaption></figure>
+<figure><a href="images/track-390.jpg"><img src="images/track-390.jpg" alt="Ba nhãn trạng thái chưa đạt độ tương phản" loading="lazy"></a><figcaption>Ba nhãn trạng thái chưa đạt độ tương phản</figcaption></figure></div>
+</article>
+<article id="chan-trang">
+  <div class="words">
+    <div class="priority p2">P2 · Cải thiện tiếp theo</div>
+    <h3>Chân trang dẫn tới một trang nội bộ trả về 404</h3>
+    <p>Bấm “Design tokens” trong Resources trên bản build production cục bộ luôn đưa đến <b>404</b>. Trong 15 đường dẫn phân biệt ở chân trang sau khi bỏ phần neo, đây là đường duy nhất trả mã này. Vùng bấm của 20 liên kết văn bản ở 390 px chỉ cao khoảng 17 px.</p>
+    <h4>Hướng xử lý</h4><p>Ẩn liên kết danh mục thiết kế khỏi website công khai và giữ nguyên giới hạn chỉ mở trong môi trường phát triển. Tăng vùng chạm bằng khoảng đệm hoặc gộp nhóm bớt liên kết, nhất là trên điện thoại.</p>
+    <details><summary>Cách kiểm tra lại và vị trí trong tradie-kite-web</summary><p>Kiểm tra từng đường dẫn trên bản production. Các trang dành cho phát triển vẫn bị chặn. Vùng bấm trên màn hình cảm ứng đạt chuẩn 44 px của dự án. Đây là mục tiêu nội bộ, không phải kết luận vi phạm WCAG cho mọi liên kết.</p><ul class="src"><li><code>components/stitch/StitchFooter.tsx · 15–60</code></li><li><code>app/design/page.tsx · 69–71</code></li></ul></details>
+  </div>
+  <div class="shots pair"><figure><a href="images/footer-390.jpg"><img src="images/footer-390.jpg" alt="Liên kết Design tokens trong Resources" loading="lazy"></a><figcaption>Liên kết Design tokens trong Resources</figcaption></figure>
+<figure><a href="images/tokens-390.jpg"><img src="images/tokens-390.jpg" alt="Kết quả sau khi chọn liên kết" loading="lazy"></a><figcaption>Kết quả sau khi chọn liên kết</figcaption></figure></div>
+</article></section>
+<section id="diem-manh" class="band ivory"><div class="wrap">
+<h2>Giữ nét riêng của TradieKite</h2>
+<div class="identity"><div><p>Hình người thợ bên xe bán tải, biên nhận $485 cho việc thay vòi nước và cách nói “Knock off on time” tạo cảm giác đây là sản phẩm dành cho người làm nghề ở Úc. Manrope 74 px trên desktop và 44 px trên điện thoại giúp tiêu đề có trọng lượng. Inter giúp đọc nhanh tên việc, tiền và thời gian.</p>
+<p>Trên điện thoại, tiêu đề chiếm bốn dòng. Cùng khoản $485 xuất hiện ở cả thông báo và thẻ hóa đơn. Nên thử một thông báo duy nhất, ví dụ <span lang="en">“Kitchen tap replacement · $485 paid”</span>, gắn với ảnh và giữ phần giải thích chi tiết cho ví dụ bên dưới.</p>
+<p>Trang chủ dài 16.413 px ở 390 × 844. Tiêu đề bảng giá nằm tại 11.187 px, cách đầu trang hơn 13 lần chiều cao màn hình. Ngay cạnh lời hứa 30 việc miễn phí, thêm đường tắt <span lang="en">“See plans”</span>. Đưa ví dụ công việc lên trước lưới tính năng, lược bớt phần thanh toán lặp lại và giữ “Find a tradie” dễ thấy cho khách.</p></div><div>
+<ul class="palette"><li><i style="background:#104B38"></i>Forest Green <code>#104B38</code></li><li><i style="background:#082E23"></i>Deep Forest <code>#082E23</code></li><li><i style="background:#FFFDF2"></i>Warm Ivory <code>#FFFDF2</code></li><li><i style="background:#E8F1E9"></i>Soft Sage <code>#E8F1E9</code></li><li><i style="background:#FFCB4B"></i>Kite Gold <code>#FFCB4B</code></li></ul>
+<p>Giữ màu vàng cho nút quan trọng trên nền xanh đậm. Dùng màu nền để phân nhóm. Dành bóng đổ cho ảnh sản phẩm và thông báo cần nổi bật.</p></div></div>
+<h3>Những tương tác nên giữ</h3>
+<p class="read">Smart Match chuyển mô tả, khu vực và giờ mong muốn đến đúng hồ sơ. Bước xem lại cho phép sửa và yêu cầu đồng ý chia sẻ. Biên nhận nói rõ khách còn phải đợi phản hồi. Báo giá tách thao tác phê duyệt khỏi thanh toán. Hóa đơn đưa số tiền và hạn trả lên trước chi tiết.</p>
+<div class="shots gallery"><figure><a href="images/join-errors.jpg"><img src="images/join-errors.jpg" alt="Đăng ký báo lỗi ngay tại từng trường" loading="lazy"></a><figcaption>Đăng ký báo lỗi ngay tại từng trường</figcaption></figure>
+<figure><a href="images/draft-390.jpg"><img src="images/draft-390.jpg" alt="Smart Match chuyển ba trường sang yêu cầu" loading="lazy"></a><figcaption>Smart Match chuyển ba trường sang yêu cầu</figcaption></figure>
+<figure><a href="images/sent-390.jpg"><img src="images/sent-390.jpg" alt="Biên nhận thử ghi rõ đang chờ thợ trả lời" loading="lazy"></a><figcaption>Biên nhận thử ghi rõ đang chờ thợ trả lời</figcaption></figure>
+<figure><a href="images/confirmation-390.jpg"><img src="images/confirmation-390.jpg" alt="Duyệt báo giá có bước xác nhận riêng" loading="lazy"></a><figcaption>Duyệt báo giá có bước xác nhận riêng</figcaption></figure>
+<figure><a href="images/invoice-390.jpg"><img src="images/invoice-390.jpg" alt="Hóa đơn nêu số tiền, hạn và hành động" loading="lazy"></a><figcaption>Hóa đơn nêu số tiền, hạn và hành động</figcaption></figure></div></div></section>
+<section id="phuong-phap" class="wrap end"><h2>Phạm vi và giới hạn</h2><div class="read"><p>Đánh giá giao diện tại <code>4002086</code> ngày 29/12/2026 bằng skill <code>anthropics/skills/frontend-design</code>. Dùng bản production cục bộ của Next.js. Kiểm tra bằng Playwright, cây trợ năng, bàn phím, ảnh chụp và axe-core 4.13.0. Các phép đo kích thước dùng pixel CSS, làm tròn đến số nguyên.</p>
+<p>Chromium chạy 24 trạng thái ở mỗi kích thước 390 × 844 và 1.440 × 900, thêm 12 trạng thái chính ở mỗi kích thước 320 × 640, 768 × 1.024 và 1.024 × 768. Kiểm tra bổ sung ở một số kích thước trung gian. WebKit dùng để kiểm tra chéo menu và một số tương tác biểu mẫu. 69 lượt quét axe gồm cả trạng thái chuyển bước. Đây là đánh giá chuyên môn, chưa có dữ liệu hành vi người dùng hoặc kiểm thử bằng trình đọc màn hình trên thiết bị thật.</p>
+<p>Dữ liệu thợ, gửi yêu cầu, hóa đơn và báo giá được mô phỏng trong trình duyệt. Bản đồ được kiểm tra ở trạng thái không có khóa Mapbox. Không kết luận về bản đồ trực tiếp, GPS, thứ tự xếp hạng trên máy chủ, xác thực OTP hoặc giao dịch thật. Không thay đổi mã ứng dụng.</p></div>
+<details><summary>Xem thêm 9 ảnh đối chiếu</summary><div class="shots gallery"><figure><a href="images/tradies-390.jpg"><img src="images/tradies-390.jpg" alt="Trang dành cho thợ" loading="lazy"></a><figcaption>Trang dành cho thợ</figcaption></figure>
+<figure><a href="images/offer-390.jpg"><img src="images/offer-390.jpg" alt="Điều kiện ưu đãi Solo" loading="lazy"></a><figcaption>Điều kiện ưu đãi Solo</figcaption></figure>
+<figure><a href="images/empty-390.jpg"><img src="images/empty-390.jpg" alt="Tìm kiếm không có kết quả" loading="lazy"></a><figcaption>Tìm kiếm không có kết quả</figcaption></figure>
+<figure><a href="images/backtomatch-390.jpg"><img src="images/backtomatch-390.jpg" alt="Quay lại Smart Match sau khi xem hồ sơ" loading="lazy"></a><figcaption>Quay lại Smart Match sau khi xem hồ sơ</figcaption></figure>
+<figure><a href="images/missingprofile-390.jpg"><img src="images/missingprofile-390.jpg" alt="Hồ sơ không tồn tại" loading="lazy"></a><figcaption>Hồ sơ không tồn tại</figcaption></figure></div><div class="shots wide twins"><figure><a href="images/join-1440.jpg"><img src="images/join-1440.jpg" alt="Đăng ký trên desktop" loading="lazy"></a><figcaption>Đăng ký trên desktop</figcaption></figure>
+<figure><a href="images/signin-1440.jpg"><img src="images/signin-1440.jpg" alt="Đăng nhập trên desktop" loading="lazy"></a><figcaption>Đăng nhập trên desktop</figcaption></figure>
+<figure><a href="images/pricing-1440.jpg"><img src="images/pricing-1440.jpg" alt="Các gói trên desktop" loading="lazy"></a><figcaption>Các gói trên desktop</figcaption></figure>
+<figure><a href="images/walkthrough-1440.jpg"><img src="images/walkthrough-1440.jpg" alt="Ví dụ công việc trên desktop" loading="lazy"></a><figcaption>Ví dụ công việc trên desktop</figcaption></figure></div></details>
+</section>
+</main>
+<footer><div class="wrap bar"><span>TradieKite · 38 ảnh đối chiếu</span><a href="#top">Về đầu báo cáo</a></div></footer>
+</body></html>

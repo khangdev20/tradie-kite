@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rà soát trải nghiệm web · TradieKite · 29.12.2026</title>
+<style>
+*{box-sizing:border-box}
+:root{--green:#104b38;--dark:#082e23;--muted:#52675e;--ink:#142d24;--line:#c8d6ce;--gold:#ffcb4b;--paper:#fffdf2;--sage:#e8f1e9}
+body{margin:0;background:#fffefa;color:var(--ink);font:17px/1.58 "Inter","Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{width:min(1240px,92%);margin:auto}
+a{color:var(--green);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible{outline:3px solid #b34c14;outline-offset:3px}
+header a:focus-visible{outline-color:var(--gold)}
+.skip{position:absolute;left:-9999px;background:white;padding:12px}
+.skip:focus{left:1rem;top:1rem}
+header{background:var(--dark);color:var(--paper);border-bottom:6px solid var(--gold)}
+header a{color:inherit}
+.mast,.bottom,.line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 16px}
+.mast{padding:14px 0;border-bottom:1px solid #567368;font-size:14px;color:#ddeade}
+.brand{font:bold 21px/1.3 "Avenir Next",Arial,sans-serif;letter-spacing:-.045em;color:#fffdf2}
+.mast a,.bottom a,.line a,.more{display:inline-flex;align-items:center;min-height:44px}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;padding:52px 0 58px}
+h1,h2,h3,p,figure,ul,ol{margin:0}h1,h2,h3{font-family:"Manrope","Avenir Next","Helvetica Neue",Arial,sans-serif;line-height:1.16;text-wrap:balance}
+h1{font-size:clamp(34px,4.5vw,62px);font-weight:700;letter-spacing:-.028em}
+.hero p{max-width:50ch;margin-top:22px;color:#d9e8de}
+.eyebrow,.line{font:700 13px/1.55 "Inter",Arial,sans-serif;text-transform:uppercase;letter-spacing:.075em}
+.hero h2{color:var(--gold)}
+.top{padding:0;margin-top:12px;list-style:none}
+.top a,.toc a{display:grid;grid-template-columns:2.5rem 1fr;gap:8px;align-items:baseline;text-decoration:none;min-height:46px;padding:14px 0;font-weight:600}
+.top a{border-top:1px solid #507467;font-size:18px;line-height:1.45}
+.top span,.top a:hover{color:var(--gold)}
+.toc span,.line{color:var(--muted)}
+.top a:hover,.toc a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:255px minmax(0,1fr);gap:6%;padding-top:40px;align-items:start}
+nav{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding:6px 8px}
+nav h2{color:var(--muted);margin-bottom:16px}
+.toc{list-style:none;padding:0 0 18px}
+.toc a{font-size:15px;line-height:1.39;grid-template-columns:1.5rem 1fr;border-top:1px solid var(--line);padding:11px 0}
+nav .more{font-size:14px}
+section{padding-bottom:46px;margin-bottom:36px;border-bottom:1px solid var(--line);scroll-margin-top:18px}
+.line{margin-bottom:9px;gap:4px 16px;justify-content:flex-start}
+.line strong{color:var(--green);font-size:16px}.line span{letter-spacing:0;text-transform:none}
+.p1 .line strong{color:#92341c}
+section h2{color:var(--dark);font-size:clamp(28px,2.7vw,42px);letter-spacing:-.023em;max-width:36ch}
+section p{margin-top:15px;max-width:77ch}
+.photos{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:22px 16px;margin:26px 0 18px;align-items:start}
+.photos.single{max-width:280px}
+.photos.wide{grid-template-columns:1fr 1fr}
+.wide figure:first-child{grid-column:1/-1}
+figure a{display:block}
+img{display:block;width:100%;height:auto;border:1px solid var(--line);background:var(--paper)}
+figure a:hover img{border-color:var(--green)}
+figcaption{font-size:14px;line-height:1.42;margin-top:10px;font-weight:600}
+figcaption small{display:block;color:var(--muted);font-size:13px;font-weight:400;margin-top:4px}
+.pass{background:var(--sage);border-left:4px solid var(--green);padding:17px 20px;margin-top:22px;font-size:16px}
+.pass h3{font-size:17px;color:var(--green)}
+.pass p{margin-top:6px}
+details{padding-top:8px}
+summary{cursor:pointer;color:var(--green);font-weight:600;font-size:16px;min-height:46px;padding:10px 0}
+details p{margin:5px 0 12px;font-size:16px}
+code{font-size:13px;overflow-wrap:anywhere;color:#31584a;display:block}
+footer{background:var(--dark);color:var(--paper);margin-top:20px}
+.bottom{padding:20px 0;font-size:15px}.bottom a{color:inherit}
+#pham-vi{border:0;margin-bottom:0}#pham-vi h3{margin-top:25px;font-size:20px}
+@media(max-width:1080px){.layout{grid-template-columns:208px minmax(0,1fr);gap:4%}.photos.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:930px){.layout{display:block;padding-top:20px}nav{position:static;max-height:none;margin-bottom:25px;padding:12px 6px;border-bottom:1px solid var(--line)}nav h2{margin-bottom:10px}.toc{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;padding-bottom:0}.hero{gap:4%}.photos{gap:19px}.top a{grid-template-columns:1.7rem 1fr;font-size:16px}}
+@media(max-width:690px){body{font-size:16px}.wrap{width:90%}.hero{grid-template-columns:1fr;gap:28px;padding:32px 0 18px}.hero p{margin-top:14px}.mast{padding:10px 0;font-size:13px}.brand{font-size:19px}.toc{display:block}.photos,.photos.four,.photos.wide{grid-template-columns:1fr 1fr;gap:18px 12px}.photos.wide figure{grid-column:1/-1}.line{font-size:12px}.line strong{font-size:14px}.pass{padding:14px 16px}section{padding-bottom:29px;margin-bottom:27px}.photos.single{grid-template-columns:1fr;max-width:245px}}
+@media(max-width:480px){.photos,.photos.four{grid-template-columns:1fr}.photos:not(.wide) figure{width:min(80%,270px);margin:auto}.photos.wide figure{width:100%}.photos.single{max-width:none}.photos{gap:26px}.mast{gap:0 12px}}
+@media print{nav,.skip,footer,.mast a{display:none}.layout,.hero{display:block}header,body,.hero p,.hero h2,.top a,.top span,.brand,.mast{background:white;color:black}h1{font-size:40px}.hero{padding:18px 0}.hero p{margin-bottom:24px}section{break-before:page}figure,.pass{break-inside:avoid}.photos{grid-template-columns:repeat(3,1fr)}.photos img{max-height:350px;object-fit:contain}summary{display:none}details>*{display:block}body{font-size:12pt}}
+</style>
+</head>
+<body id="dau">
+<a class="skip" href="#kiem-tra">Đến các phát hiện</a>
+<header><div class="wrap">
+<div class="mast"><span class="brand">TradieKite</span><span>UI/UX &nbsp;·&nbsp; 29.12.2026</span><a href="#pham-vi">Phạm vi kiểm tra</a></div>
+<div class="hero">
+<div><h1>Rà soát<br>trải nghiệm web</h1>
+<p>Cả 32 lượt kiểm thử sau ADR‑0132 và ADR‑0133 đều đạt. Đợt kiểm tra mở rộng ghi nhận 10 vấn đề, trong đó có 3 lỗi ảnh hưởng trực tiếp đến tác vụ của khách.</p></div>
+<div><h2 class="eyebrow">Ba việc nên làm trước</h2><ol class="top"><li><a href="#ban-do"><span>01</span>Giữ giờ đến và thông tin xe khi bản đồ gặp lỗi.</a></li>
+<li><a href="#dang-bai"><span>02</span>Khóa nội dung đánh giá trong lúc gửi.</a></li>
+<li><a href="#ban-phim"><span>03</span>Đóng menu khi tiêu điểm chuyển sang biểu mẫu.</a></li>
+</ol></div></div></div></header>
+<main class="wrap layout" id="kiem-tra"><nav aria-label="Mục lục"><h2 class="eyebrow">Các phát hiện</h2><ol class="toc"><li><a href="#ban-do"><span>01</span>Bản đồ theo dõi</a></li>
+<li><a href="#dang-bai"><span>02</span>Đăng đánh giá</a></li>
+<li><a href="#ban-phim"><span>03</span>Menu và bàn phím</a></li>
+<li><a href="#hoa-don"><span>04</span>Kiểm tra hóa đơn</a></li>
+<li><a href="#tin-hieu"><span>05</span>Mất tín hiệu</a></li>
+<li><a href="#so-tien"><span>06</span>Số tiền trên trang chủ</a></li>
+<li><a href="#so-sao"><span>07</span>Điểm từng bài</a></li>
+<li><a href="#het-han"><span>08</span>Liên kết hết hạn</a></li>
+<li><a href="#chon-sao"><span>09</span>Ô chọn số sao</a></li>
+<li><a href="#uu-dai"><span>10</span>Điều kiện ưu đãi</a></li>
+</ol><a class="more" href="evidence.md">Số đo và cây trợ năng</a></nav><div>
+<section class="p1" id="ban-do" aria-labelledby="title01">
+<div class="line"><strong>01 &nbsp;·&nbsp; P1</strong><span>/track/live</span></div>
+<h2 id="title01">Bản đồ lỗi làm mất cả trang theo dõi</h2>
+<p>API trả 200 với chuyến đi đang hoạt động. Khi WebGL không khởi tạo được, khách chỉ còn “This page couldn’t load”, Reload và Back. Trong phép thử khác, WebGL hoạt động nhưng dữ liệu nền bản đồ bị chặn. Hai ghim nổi trên nền trống, chú thích vẫn mô tả vị trí như thường lệ.</p>
+<div class="photos " style="--n:3">
+<figure><a href="images/track-fresh-chromium-390.jpg"><img loading="lazy" src="images/track-fresh-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Thông tin chuyến đi với dữ liệu mới trên Chromium 390 px"></a><figcaption>Thông tin chuyến đi với dữ liệu mới<small>Chromium 390 px</small></figcaption></figure>
+<figure><a href="images/no-webgl-chromium-390.jpg"><img loading="lazy" src="images/no-webgl-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Cùng trạng thái khi tắt WebGL trên Chromium 390 px"></a><figcaption>Cùng trạng thái khi tắt WebGL<small>Chromium 390 px</small></figcaption></figure>
+<figure><a href="images/track-active-map-chromium-390.jpg"><img loading="lazy" src="images/track-active-map-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Hai ghim khi mất nền bản đồ trên Chromium 390 px"></a><figcaption>Hai ghim khi mất nền bản đồ<small>Chromium 390 px</small></figcaption></figure>
+</div><div class="pass"><h3>Tiêu chí kiểm tra lại</h3><p>Cô lập lỗi trong vùng bản đồ. Trong cả hai trường hợp, giữ tên, trạng thái, thông tin xe, giờ đến và nút Refresh status. Thay bản đồ lỗi bằng lời giải thích ngắn. Khi đã có bản đồ, thao tác cập nhật vẫn giữ nguyên tiêu điểm.</p></div>
+<details><summary>Cách tái hiện và vị trí trong mã nguồn</summary><p>Mở liên kết thử khi thợ đang di chuyển, có tọa độ và giờ đến. Chặn WebGL, sau đó thử riêng trường hợp chỉ chặn tài nguyên bản đồ. Đối chiếu với /find trên cùng trình duyệt.</p><code>screens/TrackPage.tsx#L166-L176</code><code>screens/TrackPage.tsx#L507-L525</code><code>components/stitch/TradieMapbox.tsx#L108-L129</code></details></section>
+
+<section class="p1" id="dang-bai" aria-labelledby="title02">
+<div class="line"><strong>02 &nbsp;·&nbsp; P1</strong><span>/review</span></div>
+<h2 id="title02">Khách vẫn sửa được đánh giá đang gửi</h2>
+<p>Khi nút hiện “Publishing…”, nội dung và số sao vẫn sửa được. Yêu cầu đã gửi chứa 5 sao và lời khen, trong khi biểu mẫu chuyển sang 2 sao và lời phàn nàn. Sau HTTP 201, thông báo chung thay cả biểu mẫu. Khách không biết bản nào vừa được đăng công khai.</p>
+<div class="photos " style="--n:3">
+<figure><a href="images/review-send-chromium-390.jpg"><img loading="lazy" src="images/review-send-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Lúc gửi, 5 sao trên Chromium 390 px"></a><figcaption>Lúc gửi, 5 sao<small>Chromium 390 px</small></figcaption></figure>
+<figure><a href="images/review-edited-chromium-390.jpg"><img loading="lazy" src="images/review-edited-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Trong lúc chờ, màn hình đã là 2 sao trên Chromium 390 px"></a><figcaption>Trong lúc chờ, màn hình đã là 2 sao<small>Chromium 390 px</small></figcaption></figure>
+<figure><a href="images/review-done-chromium-390.jpg"><img loading="lazy" src="images/review-done-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Sau phản hồi 201 trên Chromium 390 px"></a><figcaption>Sau phản hồi 201<small>Chromium 390 px</small></figcaption></figure>
+</div><div class="pass"><h3>Tiêu chí kiểm tra lại</h3><p>Khóa cả hai trường và nút gửi trong lúc chờ, thông báo đang đăng qua vùng trạng thái. Nếu có thể thử lại sau lỗi, mở đúng bản đã gửi để khách chỉnh sửa. Khi thành công, xác nhận đúng số sao. Kiểm tra cả thao tác chạm và bàn phím.</p></div>
+<details><summary>Cách tái hiện và vị trí trong mã nguồn</summary><p>Chọn 5 sao và nhập “The tap was installed on time.” Nhấn Publish review, giữ phản hồi POST. Đổi sang 2 sao và nhập “The tap is still leaking.” Sau đó trả về 201. Đối chiếu dữ liệu gửi với màn hình.</p><code>app/review/ReviewForm.tsx#L18-L41</code><code>app/review/ReviewForm.tsx#L44-L60</code></details></section>
+
+<section class="p1" id="ban-phim" aria-labelledby="title03">
+<div class="line"><strong>03 &nbsp;·&nbsp; P1</strong><span>/find · /match</span></div>
+<h2 id="title03">Menu Product che ô đang nhận bàn phím</h2>
+<p>Ở 1152 px, bảng Product che toàn bộ ô nhập khu vực trên Find. Trên Smart Match ở 1440 px, bảng che 73% diện tích ô mô tả và 40% nút bắt đầu. Chữ gõ vẫn được nhận. Escape đóng menu nhưng đưa tiêu điểm ngược về Product.</p>
+<div class="photos wide" style="--n:3">
+<figure><a href="images/menu-find-webkit-1152.jpg"><img loading="lazy" src="images/menu-find-webkit-1152.jpg" width="1152" height="720" alt="Xem ảnh gốc. Find đang nhận nhập liệu ở ô khu vực trên WebKit 1152 px"></a><figcaption>Find đang nhận nhập liệu ở ô khu vực<small>WebKit 1152 px</small></figcaption></figure>
+<figure><a href="images/menu-focus-chromium-1440.jpg"><img loading="lazy" src="images/menu-focus-chromium-1440.jpg" width="1440" height="900" alt="Xem ảnh gốc. Smart Match đã nhận chữ khi menu còn mở trên Chromium 1440 px"></a><figcaption>Smart Match đã nhận chữ khi menu còn mở<small>Chromium 1440 px</small></figcaption></figure>
+<figure><a href="images/menu-closed-chromium-1440.jpg"><img loading="lazy" src="images/menu-closed-chromium-1440.jpg" width="1440" height="900" alt="Xem ảnh gốc. Cùng nội dung sau khi nhấn Escape trên Chromium 1440 px"></a><figcaption>Cùng nội dung sau khi nhấn Escape<small>Chromium 1440 px</small></figcaption></figure>
+</div><div class="pass"><h3>Tiêu chí kiểm tra lại</h3><p>Đóng bảng khi tiêu điểm rời cả nút mở lẫn nội dung bảng. Giữ tiêu điểm tại đích khi Tab hoặc Shift+Tab. Riêng Escape trong bảng vẫn quay về nút mở. Thử cả hai menu và kiểm tra lại hộp thoại di động.</p></div>
+<details><summary>Cách tái hiện và vị trí trong mã nguồn</summary><p>Trên màn hình máy tính, đưa tiêu điểm tới Product, nhấn Enter rồi Tab qua các liên kết vào biểu mẫu. Gõ “Kitchen tap is leaking” trên Smart Match. Không dùng chuột. Thử cả 1152 và 1440 px.</p><code>components/stitch/StitchHeader.tsx#L23-L43</code><code>components/stitch/StitchHeader.tsx#L73-L99</code></details></section>
+
+<section class="p2" id="hoa-don" aria-labelledby="title04">
+<div class="line"><strong>04 &nbsp;·&nbsp; P2</strong><span>/invoice</span></div>
+<h2 id="title04">Hóa đơn khuyên kiểm tra nhưng vẫn nhấn mạnh nút trả tiền</h2>
+<p>Sau HTTP 409, lần đọc lại vẫn trả về SENT và canPay=true. Lời nhắc yêu cầu kiểm tra trước khi thử lại, nhưng “Pay $264.00 online” vẫn là nút chính. Nút kiểm tra không báo đang tải, cho phép bấm lặp và nút Pay vẫn bật sau 503. Đây là nguy cơ nhầm thao tác. Không có bằng chứng thu tiền hai lần.</p>
+<div class="photos four" style="--n:4">
+<figure><a href="images/invoice-409-chromium-390.jpg"><img loading="lazy" src="images/invoice-409-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Cảnh báo sau 409 và nút Pay trên Chromium 390 px"></a><figcaption>Cảnh báo sau 409 và nút Pay<small>Chromium 390 px</small></figcaption></figure>
+<figure><a href="images/invoice-503-chromium-390.jpg"><img loading="lazy" src="images/invoice-503-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Kiểm tra thất bại, Pay vẫn bật trên Chromium 390 px"></a><figcaption>Kiểm tra thất bại, Pay vẫn bật<small>Chromium 390 px</small></figcaption></figure>
+<figure><a href="images/quote-503-chromium-390.jpg"><img loading="lazy" src="images/quote-503-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Đối chiếu báo giá khi chưa rõ kết quả trên Chromium 390 px"></a><figcaption>Đối chiếu báo giá khi chưa rõ kết quả<small>Chromium 390 px</small></figcaption></figure>
+<figure><a href="images/invoice-paid-chromium-390.jpg"><img loading="lazy" src="images/invoice-paid-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Biên nhận sau khi đã xác nhận trên Chromium 390 px"></a><figcaption>Biên nhận sau khi đã xác nhận<small>Chromium 390 px</small></figcaption></figure>
+</div><div class="pass"><h3>Tiêu chí kiểm tra lại</h3><p>Khi giao dịch chưa rõ kết quả, dành nút chính cho Check payment status như luồng báo giá. Hiện “Checking…” và chặn lần kiểm tra lặp. Phân biệt lý do 409 để có thể mở lại thanh toán nếu an toàn. Khi PAID chỉ còn xác nhận và biên nhận.</p></div>
+<details><summary>Cách tái hiện và vị trí trong mã nguồn</summary><p>Mô phỏng phiên thanh toán trả 409. Để lần tải lại trả SENT, sau đó giữ phản hồi khi nhấn Check payment status. Bấm kiểm tra lần hai, trả 503 rồi thử lại với PAID.</p><code>app/invoice/CustomerInvoice.tsx#L52-L71</code><code>app/invoice/CustomerInvoice.tsx#L102-L105</code><code>app/invoice/CustomerInvoice.tsx#L154-L165</code></details></section>
+
+<section class="p2" id="tin-hieu" aria-labelledby="title05">
+<div class="line"><strong>05 &nbsp;·&nbsp; P2</strong><span>/track/live</span></div>
+<h2 id="title05">Giờ đến cũ vẫn được thông báo như dữ liệu mới</h2>
+<p>Lần cập nhật vị trí gần nhất cách đây 10 phút. Nhãn “Signal lost” và lời cảnh báo có mặt, nhưng con số nổi bật vẫn là “~12 min” và 2,4 km. Vùng thông báo cho công nghệ hỗ trợ chỉ có câu “Alex is about 12 minutes away.” Chú thích bản đồ mới cho thấy vị trí đã cũ 600 giây.</p>
+<div class="photos " style="--n:3">
+<figure><a href="images/track-stale-chromium-390.jpg"><img loading="lazy" src="images/track-stale-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Mất tín hiệu nhưng vẫn hiện 12 phút trên Chromium 390 px"></a><figcaption>Mất tín hiệu nhưng vẫn hiện 12 phút<small>Chromium 390 px</small></figcaption></figure>
+<figure><a href="images/track-no-tiles-chromium-390.jpg"><img loading="lazy" src="images/track-no-tiles-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Thời gian cập nhật nằm dưới bản đồ trên Chromium 390 px"></a><figcaption>Thời gian cập nhật nằm dưới bản đồ<small>Chromium 390 px</small></figcaption></figure>
+<figure><a href="images/track-fresh-chromium-390.jpg"><img loading="lazy" src="images/track-fresh-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Sau khi có lại tín hiệu trên Chromium 390 px"></a><figcaption>Sau khi có lại tín hiệu<small>Chromium 390 px</small></figcaption></figure>
+</div><div class="pass"><h3>Tiêu chí kiểm tra lại</h3><p>Đặt tình trạng mất tín hiệu và tuổi dữ liệu ngay cạnh ước tính. Ghi rõ đây là ước tính lần cuối hoặc ẩn số phút nếu đã hết giá trị. Vùng status phải nói rõ sự thay đổi khi mất và có lại tín hiệu, tránh đọc lại mỗi giây.</p></div>
+<details><summary>Cách tái hiện và vị trí trong mã nguồn</summary><p>Trả về một chuyến COMMUTING có isStale=true, etaSeconds=720, updatedAt cách hiện tại 600 giây. Đọc vùng status, rồi cập nhật lại với vị trí mới.</p><code>screens/TrackPage.tsx#L345-L374</code><code>screens/TrackPage.tsx#L403-L412</code><code>screens/TrackPage.tsx#L493-L498</code></details></section>
+
+<section class="p2" id="so-tien" aria-labelledby="title06">
+<div class="line"><strong>06 &nbsp;·&nbsp; P2</strong><span>/ · Business insights</span></div>
+<h2 id="title06">Hai số tiền chồng lên nhau trên màn hẹp</h2>
+<p>Trong ví dụ kinh doanh, “Paid this month” và “Outstanding” vẫn chia đôi hàng ở 320 px. Hai vùng chữ $14,820.00 và $1,240.00 chồng 29 px ở 320 px, 9 px ở 360 px. Tại 390 px chỉ còn 6 px trống. Ở minh họa Business Panel trên màn 768 px, đường chia cột cắt qua chữ số cuối.</p>
+<div class="photos four" style="--n:4">
+<figure><a href="images/insights-chromium-320.jpg"><img loading="lazy" src="images/insights-chromium-320.jpg" width="320" height="640" alt="Xem ảnh gốc. Chồng 29 px trên màn 320 px trên Chromium 320 px"></a><figcaption>Chồng 29 px trên màn 320 px<small>Chromium 320 px</small></figcaption></figure>
+<figure><a href="images/money-webkit-360.jpg"><img loading="lazy" src="images/money-webkit-360.jpg" width="360" height="844" alt="Xem ảnh gốc. Chồng 9 px trên màn 360 px trên WebKit 360 px"></a><figcaption>Chồng 9 px trên màn 360 px<small>WebKit 360 px</small></figcaption></figure>
+<figure><a href="images/insights-chromium-390.jpg"><img loading="lazy" src="images/insights-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Cách nhau 6 px trên màn 390 px trên Chromium 390 px"></a><figcaption>Cách nhau 6 px trên màn 390 px<small>Chromium 390 px</small></figcaption></figure>
+<figure><a href="images/dashboard-chromium-768.jpg"><img loading="lazy" src="images/dashboard-chromium-768.jpg" width="768" height="1024" alt="Xem ảnh gốc. Đường chia cột cắt số 0 trên Chromium 768 px"></a><figcaption>Đường chia cột cắt số 0<small>Chromium 768 px</small></figcaption></figure>
+</div><div class="pass"><h3>Tiêu chí kiểm tra lại</h3><p>Cho mỗi cặp nhãn và số xuống hàng khi thiếu chỗ trong khối. Giữ chữ số có độ rộng đều và độ đậm hiện tại. Tại 320–430 px và 768 px, cả hai số phải nằm trọn trong cột, có khoảng cách và không chạm đường phân cách.</p></div>
+<details><summary>Cách tái hiện và vị trí trong mã nguồn</summary><p>Mở trang chủ, cuộn tới Business insights và Business Panel. Sau khi phông chữ tải xong, đo vùng chữ từng giá trị ở các chiều rộng trong phụ lục. Cuộn ngang toàn trang không phát hiện được chồng lấn trong cột.</p><code>app/(landing)/page.tsx#L368-L392</code><code>app/(landing)/page.tsx#L539-L553</code></details></section>
+
+<section class="p2" id="so-sao" aria-labelledby="title07">
+<div class="line"><strong>07 &nbsp;·&nbsp; P2</strong><span>/p/[slug]</span></div>
+<h2 id="title07">Điểm từng bài bị thiếu trong cây trợ năng</h2>
+<p>Màn hình có hai bài 5 sao và 2 sao. Cây trợ năng có điểm trung bình 3,5, ngày và lời nhận xét nhưng không có số sao từng bài. Cả hồ sơ mẫu lẫn hồ sơ có dữ liệu thử đều đặt aria-label trên span không có vai trò phù hợp. axe đánh dấu aria-prohibited-attr.</p>
+<div class="photos " style="--n:2">
+<figure><a href="images/profile-stars-webkit-390.jpg"><img loading="lazy" src="images/profile-stars-webkit-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Hồ sơ thử với hai điểm khác nhau trên WebKit 390 px"></a><figcaption>Hồ sơ thử với hai điểm khác nhau<small>WebKit 390 px</small></figcaption></figure>
+<figure><a href="images/sample-stars-chromium-390.jpg"><img loading="lazy" src="images/sample-stars-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Ba bài trên hồ sơ mẫu có sẵn trên Chromium 390 px"></a><figcaption>Ba bài trên hồ sơ mẫu có sẵn<small>Chromium 390 px</small></figcaption></figure>
+</div><div class="pass"><h3>Tiêu chí kiểm tra lại</h3><p>Thêm nội dung văn bản có thể đọc như “5 out of 5 stars” cho từng bài và ẩn các biểu tượng trang trí khỏi cây trợ năng. Kiểm tra điểm từng bài xuất hiện đúng một lần, điểm trung bình vẫn riêng và không còn lỗi axe tương ứng.</p></div>
+<details><summary>Cách tái hiện và vị trí trong mã nguồn</summary><p>Mở mục Verified customer reviews của hồ sơ có bài đánh giá và hồ sơ mẫu Dave. So sánh các biểu tượng với từng article trong cây trợ năng. Chạy lại với hồ sơ trống để xác nhận sự khác biệt.</p><code>screens/PublicProfilePage.tsx#L309-L311</code><code>screens/PublicProfilePage.tsx#L337-L340</code></details></section>
+
+<section class="p3" id="het-han" aria-labelledby="title08">
+<div class="line"><strong>08 &nbsp;·&nbsp; P3</strong><span>/track/live</span></div>
+<h2 id="title08">Trang vẫn hỏi lại sau khi liên kết hết hạn</h2>
+<p>Khách đã được hướng dẫn xin liên kết mới nhưng trình duyệt tiếp tục gửi yêu cầu sau 10 và 20 giây. Cả 404 lẫn 410 đều lặp lại. Cấu hình retry loại lỗi này, còn refetchInterval vẫn trả 10 giây nếu chưa có dữ liệu.</p>
+<div class="photos single" style="--n:1">
+<figure><a href="images/track-gone-chromium-390.jpg"><img loading="lazy" src="images/track-gone-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Màn hình hết hạn đã hướng dẫn đúng trên Chromium 390 px"></a><figcaption>Màn hình hết hạn đã hướng dẫn đúng<small>Chromium 390 px</small></figcaption></figure>
+</div><div class="pass"><h3>Tiêu chí kiểm tra lại</h3><p>Tắt cập nhật định kỳ khi kết quả là 404 hoặc 410 theo ADR-0055. Trong 21 giây giữ nguyên trang, mỗi liên kết chỉ được đọc một lần. Lỗi tạm thời vẫn có đường thử lại và chuyến đi đang hoạt động vẫn tự cập nhật.</p></div>
+<details><summary>Cách tái hiện và vị trí trong mã nguồn</summary><p>Dùng liên kết thử đúng định dạng, lần lượt mô phỏng 404 rồi 410 trong hai lần mở độc lập. Giữ tab ở phía trước 21 giây, chỉ đếm GET tới /public/track/live.</p><code>screens/TrackPage.tsx#L80-L86</code><code>screens/TrackPage.tsx#L286-L296</code><code>screens/TrackPage.tsx#L313-L334</code></details></section>
+
+<section class="p3" id="chon-sao" aria-labelledby="title09">
+<div class="line"><strong>09 &nbsp;·&nbsp; P3</strong><span>/review</span></div>
+<h2 id="title09">Ô chọn số sao thấp hơn dự kiến trên WebKit</h2>
+<p>Phần chọn số sao cao 25 px trong WebKit và 48 px trong Chromium. Nhãn bao ngoài lớn hơn, nên riêng số đo này chưa đủ kết luận về toàn bộ vùng chạm. Ô nhìn thấy thấp hơn mức 44 px của dự án và dễ bị bỏ qua khi đặt cạnh ô nhận xét.</p>
+<div class="photos " style="--n:2">
+<figure><a href="images/rating-webkit-390.jpg"><img loading="lazy" src="images/rating-webkit-390.jpg" width="390" height="844" alt="Xem ảnh gốc. WebKit, ô chọn cao 25 px trên WebKit 390 px"></a><figcaption>WebKit, ô chọn cao 25 px<small>WebKit 390 px</small></figcaption></figure>
+<figure><a href="images/rating-chromium-390.jpg"><img loading="lazy" src="images/rating-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Chromium, ô chọn cao 48 px trên Chromium 390 px"></a><figcaption>Chromium, ô chọn cao 48 px<small>Chromium 390 px</small></figcaption></figure>
+</div><div class="pass"><h3>Tiêu chí kiểm tra lại</h3><p>Giữ điều khiển chọn gốc và nhãn liên kết. Bảo đảm phần chọn nhìn thấy cao ít nhất 44 px, hướng tới 48 px như thiết kế. Kiểm tra lại trên iPhone thật, với bàn phím và khi phóng to chữ.</p></div>
+<details><summary>Cách tái hiện và vị trí trong mã nguồn</summary><p>Mở biểu mẫu trống ở 320, 390, 768 và 1440 px. Đo riêng select bằng getBoundingClientRect và đối chiếu nhãn bao quanh trên cả hai trình duyệt.</p><code>app/review/ReviewForm.tsx#L46-L52</code></details></section>
+
+<section class="p3" id="uu-dai" aria-labelledby="title10">
+<div class="line"><strong>10 &nbsp;·&nbsp; P3</strong><span>/offer · /offer#fine</span></div>
+<h2 id="title10">Trang ưu đãi có hai lối bỏ qua và tiêu đề chưa khớp</h2>
+<p>Hai lần Tab đầu lần lượt tới “Skip to main content” và “Skip to content”, cùng đích #main. Từ bảng giá, “Check offer terms” đưa đến “Everything in Solo”. Điều kiện giá nằm dưới năm tính năng. Đầu trang cũng đổi từ menu ba gạch sang dấu ba chấm và tiêu đề từ Manrope sang Inter.</p>
+<div class="photos " style="--n:3">
+<figure><a href="images/offer-skip-0-chromium-390.jpg"><img loading="lazy" src="images/offer-skip-0-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Lần Tab đầu trên Chromium 390 px"></a><figcaption>Lần Tab đầu<small>Chromium 390 px</small></figcaption></figure>
+<figure><a href="images/offer-skip-1-chromium-390.jpg"><img loading="lazy" src="images/offer-skip-1-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Lần Tab thứ hai, cùng điểm đến trên Chromium 390 px"></a><figcaption>Lần Tab thứ hai, cùng điểm đến<small>Chromium 390 px</small></figcaption></figure>
+<figure><a href="images/offer-arrival-chromium-390.jpg"><img loading="lazy" src="images/offer-arrival-chromium-390.jpg" width="390" height="844" alt="Xem ảnh gốc. Vị trí mở từ bảng giá trên Chromium 390 px"></a><figcaption>Vị trí mở từ bảng giá<small>Chromium 390 px</small></figcaption></figure>
+</div><div class="pass"><h3>Tiêu chí kiểm tra lại</h3><p>Dùng một liên kết bỏ qua ở cấp bố cục. Giữ tên và cách mở menu quen thuộc. Đặt tiêu đề riêng cho điều kiện giá và cho #fine trỏ tới tiêu đề đó. Khi mở từ bảng giá, khách phải thấy ngay giá ưu đãi, thời hạn và giá chuẩn.</p></div>
+<details><summary>Cách tái hiện và vị trí trong mã nguồn</summary><p>Mở /offer rồi Tab hai lần. Sau đó đi từ bảng giá trang chủ qua Check offer terms ở 390 px và đối chiếu nội dung đầu tiên tại #fine. Liên kết hoạt động và giá vẫn đúng.</p><code>app/layout.tsx#L71-L74</code><code>components/ds/SiteHeader.tsx#L49-L56</code><code>app/offer/page.tsx#L24-L40</code><code>app/offer/page.tsx#L92-L118</code></details></section>
+<section id="pham-vi" aria-labelledby="pham-vi-title">
+<h2 id="pham-vi-title">Phạm vi kiểm tra</h2>
+<p>Rà soát giao diện cục bộ của trang giới thiệu, đăng ký, tìm thợ, đặt dịch vụ và các liên kết gửi cho khách. Kiểm tra bằng Chromium và WebKit với Playwright. Các ảnh có thể mở ở kích thước gốc.</p>
+<h3>Điểm nên giữ</h3>
+<p>Find giữ kết quả khi tải thêm bị lỗi. Smart Match có một cách bắt đầu rõ ràng. Ví dụ công việc A$485 đổi nhãn đúng qua năm bước. Khi báo giá chưa rõ kết quả, khách được hướng dẫn kiểm tra trước khi đưa ra quyết định tiếp theo.</p>
+<h3>Cách đọc mức ưu tiên</h3>
+<p>P1 cản trở tác vụ chính hoặc có thể khiến khách hiểu sai nội dung công khai. P2 ảnh hưởng đến quyết định, khả năng đọc hoặc tiếp cận. P3 là bất tiện cục bộ. Các mức phản ánh tác động quan sát được, chưa đo tần suất người dùng gặp lỗi.</p>
+<h3>Giới hạn</h3>
+<p>Dùng dữ liệu minh họa và phản hồi API giả lập. Chưa kiểm tra trên điện thoại vật lý, bằng trình đọc màn hình thật hoặc bên trong Business Panel sau đăng nhập. Không thực hiện giao dịch thật hay đăng đánh giá. Các đề xuất chưa được triển khai.</p>
+<a class="more" href="evidence.md">Đọc số đo và trích đoạn cây trợ năng</a>
+</section></div></main>
+<footer><div class="wrap bottom"><span>TRAD-115 &nbsp;·&nbsp; TradieKite Web</span><a href="README.md">Báo cáo Markdown</a><a href="#dau">Về đầu trang ↑</a></div></footer>
+</body></html>

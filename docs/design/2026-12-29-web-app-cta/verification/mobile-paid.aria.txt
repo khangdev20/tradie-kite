@@ -1,0 +1,23 @@
+- region "One job. From start to paid.":
+  - heading "One job. From start to paid." [level=2]
+  - paragraph: Follow a sample plumbing job from the first call to a paid invoice.
+  - heading "Check the request" [level=3]:
+    - button "Check the request"
+  - heading "Share a quote" [level=3]:
+    - button "Share a quote"
+  - heading "Complete the work" [level=3]:
+    - button "Complete the work"
+  - heading "Create an invoice" [level=3]:
+    - button "Create an invoice"
+  - heading "Get paid" [level=3]:
+    - button "Get paid" [expanded]
+  - paragraph: Sarah pays by card online. Once the payment is confirmed, she can save a receipt from the same link.
+  - paragraph: Sample job · Step 5 of 5
+  - paragraph: Card payment confirmed
+  - paragraph: Amount paid
+  - paragraph: $485.00
+  - paragraph: GST included (AUD)
+  - link "View full size for step 5 (opens in a new tab)":
+    - /url: /images/walkthrough/05-paid.png
+  - button "Restart walkthrough"
+  - img "Invoice INV-0148 is marked Paid in the app."
