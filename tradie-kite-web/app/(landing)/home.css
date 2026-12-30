@@ -397,8 +397,9 @@
     transition: opacity 300ms var(--home-ease), transform 300ms var(--home-ease);
   }
 
-  .tk-home [data-reveal="visible"].plan-features li:nth-child(2) svg { transition-delay: 70ms; }
-  .tk-home [data-reveal="visible"].plan-features li:nth-child(3) svg { transition-delay: 140ms; }
+  /* Keep the three reveal beats even on longer lists. */
+  .tk-home [data-reveal="visible"].plan-features li:nth-child(n+3) svg { transition-delay: 70ms; }
+  .tk-home [data-reveal="visible"].plan-features li:nth-child(n+5) svg { transition-delay: 140ms; }
 
   .tk-home [data-reveal="ready"] .home-mark svg {
     transform: scaleX(0);

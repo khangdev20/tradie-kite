@@ -5,38 +5,44 @@ import { StitchIcon } from "@/components/stitch/StitchIcon";
 
 const soloLink = "text-link text-warm-ivory decoration-warm-ivory/60 focus-visible:outline-kite-gold";
 
+const sharedFeatures = [
+  { label: "Scheduling and customer contacts", text: "Schedule jobs and save contacts" },
+  { label: "Offline notes and photos", text: "Save site notes and photos offline" },
+  { label: "Online quote approval", text: "Send quotes for online approval" },
+  { label: "Unlimited invoices", text: "Unlimited invoices (GST if registered)" },
+  { label: "Card payment links", text: "Share Stripe payment links" },
+  { label: "Cash and bank transfer records", text: "Record cash and bank transfers" },
+  { label: "Payment receipts", text: "Share receipts for paid invoices" },
+];
+
+const soloExtras = [
+  { label: "Live trip tracking", text: "Share a live trip link with customers" },
+  { label: "Tap to Pay on eligible phones", text: "Tap to Pay on eligible phones" },
+  { label: "Expenses and receipts", text: "Log expenses and attach receipts" },
+  { label: "GST and quarterly BAS estimates", text: "Check GST and BAS estimates" },
+  { label: "Xero sync", text: "Sync invoices, payments and expenses with Xero" },
+  { label: "Licence and insurance renewal reminders", text: "Licence and insurance reminders" },
+];
+
 const plans = [
   {
     name: "Free",
     price: "A$0",
     drawing: "/images/pricing/toolbox.svg",
-    features: [
-      "Manage jobs and save site notes",
-      "Send GST invoices",
-      "Share a Stripe payment link",
-    ],
+    features: sharedFeatures.map(({ text }) => text),
   },
   {
     name: "Solo",
     price: "A$29",
     drawing: "/images/pricing/van.svg",
-    features: [
-      "Unlimited jobs and invoices",
-      "Track expenses and sync with Xero",
-      "Tap to Pay on eligible phones",
-    ],
+    features: ["Unlimited jobs each month", ...soloExtras.map(({ text }) => text)],
   },
 ];
 
 const comparison = [
   ["Monthly jobs", "Up to 30", "Unlimited"],
-  ["Invoices and quotes", "Included", "Included"],
-  ["Card payment links", "Included", "Included"],
-  ["Tap to Pay on eligible phones", "No", "Included"],
-  ["Xero integration", "No", "Included"],
-  ["Expense receipts", "No", "Included"],
-  ["Live trip tracking", "No", "Included"],
-  ["Licence and insurance reminders", "No", "Included"],
+  ...sharedFeatures.map(({ label }) => [label, "Included", "Included"]),
+  ...soloExtras.map(({ label }) => [label, "No", "Included"]),
 ];
 
 export function Pricing() {
@@ -113,24 +119,26 @@ export function Pricing() {
                   </Link>
                 </div>
               )}
-              <ul
+              <div
                 data-lift=""
-                data-reveal="idle"
-                className={`plan-features mb-6 grid content-between gap-3 border-t pt-6 ${
+                className={`mb-6 grid grid-rows-[auto_1fr] gap-3 border-t pt-5 ${
                   free ? "border-forest-green/25" : "border-warm-ivory/30"
                 }`}
               >
-                {features.map((text) => (
-                  <li key={text} className="flex items-start gap-3 text-pretty">
-                    <StitchIcon
-                      name="check"
-                      size={20}
-                      className={`mt-0.5 ${free ? "text-forest-green" : "text-kite-gold"}`}
-                    />
-                    {text}
-                  </li>
-                ))}
-              </ul>
+                <p className="font-semibold">{free ? "Included in Free" : "Everything in Free, plus"}</p>
+                <ul data-reveal="idle" className="plan-features grid content-between gap-2">
+                  {features.map((text) => (
+                    <li key={text} className="flex items-start gap-2 text-pretty lg:gap-3">
+                      <StitchIcon
+                        name="check"
+                        size={20}
+                        className={`mt-0.5 ${free ? "text-forest-green" : "text-kite-gold"}`}
+                      />
+                      {text}
+                    </li>
+                  ))}
+                </ul>
+              </div>
               <div className="flex min-h-14 items-center">
                 {free ? (
                   <StartFreeLink placement="pricing" />

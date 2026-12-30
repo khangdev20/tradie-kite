@@ -710,13 +710,31 @@ test("the mobile home page shows the free limit, example and both available plan
   const [free, solo] = await pricing.getByRole("article").allTextContents();
   assert.match(free, /A\$0.*Up to 30 jobs a month.*No credit card required/);
   assert.match(solo, /A\$29.*A\$19.*first 3 months after launch.*stay subscribed/);
+  assert.match(solo, /Everything in Free, plus/);
+  for (const benefit of ["Schedule jobs", "photos offline", "quotes", "Unlimited invoices", "Stripe", "bank transfers", "receipts"]) {
+    assert(free.includes(benefit), `Missing Free benefit: ${benefit}`);
+  }
+  for (const benefit of ["Unlimited jobs", "live trip", "Tap to Pay", "attach receipts", "BAS", "Xero", "insurance reminders"]) {
+    assert(solo.includes(benefit), `Missing Solo benefit: ${benefit}`);
+  }
+  for (const card of await pricing.getByRole("article").all()) {
+    assert.equal(await card.getByRole("listitem").count(), 7);
+  }
   assert.equal(await link("Check offer terms").getAttribute("href"), "/offer#fine");
   assert.equal(await link("Review Solo").getAttribute("href"), "/billing");
   assert(await pricing.getByText(/Team is in development/).isVisible());
   await pricing.locator("summary").press("Space");
   const comparison = pricing.getByRole("table", { name: "Monthly plan features" });
   assert.deepEqual(await comparison.getByRole("columnheader").allTextContents(), ["Feature", "Free", "Solo"]);
-  assert.equal(await comparison.getByRole("rowheader").count(), 8);
+  assert.equal(await comparison.getByRole("rowheader").count(), 14);
+  const values = (name) => comparison.getByRole("row", { name }).getByRole("cell").allTextContents();
+  assert.deepEqual(await values("Monthly jobs"), ["Up to 30", "Unlimited"]);
+  for (const name of ["Offline notes", "Online quote approval", "Unlimited invoices", "Payment receipts"]) {
+    assert.deepEqual(await values(name), ["Included", "Included"], name);
+  }
+  for (const name of ["Live trip tracking", "Tap to Pay", "Expenses", "BAS estimates", "Xero", "renewal reminders"]) {
+    assert.deepEqual(await values(name), ["No", "Included"], name);
+  }
   await page.goBack();
   await page.locator('a[href="#pricing"]:focus').waitFor();
 });
@@ -867,8 +885,8 @@ test("the home intro keeps actions still and stops when reduced motion is enable
   await page.reload();
   assert.deepEqual(await page.evaluate(() => window.intro), []);
   assert(await img.evaluate((el) => getComputedStyle(el).opacity === "1"));
-  assert(await page.locator("#pricing li svg").evaluateAll((els) =>
-    els.length === 6 && els.every((el) => getComputedStyle(el).opacity === "1"),
+  assert(await page.locator("#pricing li").evaluateAll((items) =>
+    items.length > 0 && items.every((item) => getComputedStyle(item.querySelector("svg")).opacity === "1"),
   ));
 });
 
@@ -902,17 +920,18 @@ test("entering a fragment skips the intro and each plan reveals its own checks o
   });
   await page.goto(origin + "/#payments");
   const plans = page.locator("#pricing article ul");
+  const [freeCount, soloCount] = await plans.evaluateAll((lists) => lists.map((list) => list.childElementCount));
   const reveal = (index) => plans.nth(index).evaluate((el) => el.scrollIntoView({ block: "center" }));
   await reveal(0);
-  await page.waitForFunction(() => window.checks >= 3);
-  assert.equal(await page.evaluate(() => window.checks), 3);
+  await page.waitForFunction((count) => window.checks >= count, freeCount);
+  assert.equal(await page.evaluate(() => window.checks), freeCount);
   await reveal(1);
-  await page.waitForFunction(() => window.checks >= 6);
+  await page.waitForFunction((count) => window.checks >= count, freeCount + soloCount);
   await reveal(0);
   await plans.first().evaluate((el) =>
     Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished)),
   );
-  assert.equal(await page.evaluate(() => window.checks), 6);
+  assert.equal(await page.evaluate(() => window.checks), freeCount + soloCount);
   assert.equal(await page.evaluate(() => window.intros), 0);
 });
 
