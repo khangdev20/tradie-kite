@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240" height="120" fill="none" stroke="#082E23" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <g id="wheel">
+      <circle r="15.5" fill="#082E23" stroke="#B3CFC0" stroke-width="1.3"/>
+      <circle r="10" fill="#B3CFC0"/>
+      <circle r="7" stroke-width="2.5" stroke-dasharray="2 3.5"/>
+      <circle r="4" fill="#FAFAF7" stroke-width="1.5"/>
+    </g>
+    <pattern id="rungs" patternUnits="userSpaceOnUse" width="14" height="10">
+      <path d="M7 0V10" stroke="#FFCB4B" stroke-width="3"/>
+    </pattern>
+  </defs>
+  <!-- Elevation and axle references. -->
+  <g stroke="#B3CFC0" stroke-width=".85" opacity=".54">
+    <path d="M7 102H232M62 74V116M181 74V116M24 43V110M213 10V110M38 28H229M14 59H222"/>
+    <path d="M6 86H234M14 73L89 5M135 5V109" stroke-dasharray="11 4 2 4"/>
+    <path d="M55 111H188M58 115L66 107M177 115L185 107M220 24V32M14 54V64"/>
+  </g>
+  <!-- Ladder and roof bars. -->
+  <path d="M89 20V29M169 20V29" stroke="#B3CFC0" stroke-width="5"/>
+  <path d="M58 12H201V20H58Z" fill="url(#rungs)"/>
+  <path d="M58 12H201M58 20H201" stroke="#FFCB4B" stroke-width="3.5"/>
+  <path d="M84 10V23H94M164 10V23H174" stroke="#FAFAF7" stroke-width="2"/>
+  <!-- Cab, sliding door and rear quarter. -->
+  <g stroke-width="1.8">
+    <path d="M25 85V69Q25 64 33 61L47 56L70 32Q75 27 87 27H200Q208 27 209 35L213 80V88H201A20 20 0 0 0 161 88H82A20 20 0 0 0 42 88Z" fill="#FAFAF7"/>
+    <path d="M25 75H45Q42 80 42 88H25ZM79 75H164Q161 81 161 88H82Q82 80 79 75ZM198 75H213V88H201Q201 81 198 75Z" fill="#B3CFC0"/>
+    <path d="M20 79H42V85L39 89H23Q20 89 20 85ZM202 79H216V89H202Z" fill="#104B38" stroke="#B3CFC0"/>
+    <path d="M47 56L70 32L78 31L55 56ZM65 55L81 35H105V56H65Z" fill="#104B38"/>
+    <path d="M207 54H212L213 70H207Z" fill="#FFCB4B"/>
+    <path d="M25 68L39 63L35 71H25Z" fill="#FFCB4B"/>
+    <rect x="55" y="51" width="10" height="8" rx="2" fill="#082E23"/>
+  </g>
+  <path d="M76 52L89 38M82 52L95 38" stroke="#B3CFC0" opacity=".75"/>
+  <path d="M63 59H204M110 30V82H85Q80 65 63 65ZM116 82V32H170V65Q157 71 157 82ZM177 36H202L203 54H177Z" opacity=".6"/>
+  <path d="M97 61H104M121 61H128M171 61H200M86 83H156" stroke-width="2.5"/>
+  <!-- TradieKite 01A mark on the van door. -->
+  <g transform="translate(127 30) scale(.32)" stroke="none">
+    <path d="M42 69C39 79 24 68 19 81" stroke="#104B38" stroke-width="6.8"/>
+    <path fill="#104B38" d="M14 37L84 13L44 51L35 42L29 48L45.5 64.5L40 70Z"/>
+    <path fill="#EFAE22" d="M40 70L77 32L68 74Z"/>
+  </g>
+  <use href="#wheel" x="62" y="86"/>
+  <use href="#wheel" x="181" y="86"/>
+</svg>

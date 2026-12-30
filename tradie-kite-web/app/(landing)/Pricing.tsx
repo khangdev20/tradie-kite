@@ -1,11 +1,15 @@
+import Image from "next/image";
 import Link from "next/link";
 import { StartFreeLink } from "@/components/stitch/HomeActions";
 import { StitchIcon } from "@/components/stitch/StitchIcon";
+
+const soloLink = "text-link text-warm-ivory decoration-warm-ivory/60 focus-visible:outline-kite-gold";
 
 const plans = [
   {
     name: "Free",
     price: "A$0",
+    drawing: "/images/pricing/toolbox.svg",
     features: [
       "Manage jobs and save site notes",
       "Send GST invoices",
@@ -15,6 +19,7 @@ const plans = [
   {
     name: "Solo",
     price: "A$29",
+    drawing: "/images/pricing/van.svg",
     features: [
       "Unlimited jobs and invoices",
       "Track expenses and sync with Xero",
@@ -40,7 +45,7 @@ export function Pricing() {
       id="pricing"
       tabIndex={-1}
       aria-labelledby="pricing-heading"
-      className="home-width py-12 sm:py-16"
+      className="home-width py-12 sm:py-16 forced-colors:[&_svg]:text-current"
     >
       <div data-rise="">
         <h2 id="pricing-heading" className="heading-2 text-forest-green">
@@ -50,44 +55,60 @@ export function Pricing() {
           All prices are in Australian dollars and include GST.
         </p>
       </div>
-      <div data-stagger="" className="mt-8 grid gap-6 md:grid-cols-2 lg:mt-12 lg:gap-8">
-        {plans.map(({ name, price, features }) => {
+      <div data-stagger="" className="mt-8 grid gap-6 md:grid-cols-2 md:gap-y-0 lg:mt-12 lg:gap-x-8">
+        {plans.map(({ name, price, drawing, features }) => {
           const free = name === "Free";
           return (
             <article
               key={name}
               data-rise="parts"
-              className={`relative isolate flex flex-col rounded-3xl p-6 lg:p-8 ${free ? "" : "border border-transparent"}`}
+              className={`grid grid-cols-1 rounded-3xl p-6 max-[23rem]:px-4 md:row-span-4 md:grid-rows-subgrid lg:p-8 forced-colors:border ${
+                free ? "bg-soft-sage" : "bg-deep-forest text-warm-ivory"
+              }`}
             >
-              <div
-                aria-hidden="true"
-                data-lift=""
-                className={`pointer-events-none absolute -z-10 rounded-[inherit] ${
-                  free ? "inset-0 bg-soft-sage" : "-inset-px border border-border bg-surface-elevated"
-                }`}
-              />
-              <h3 data-lift="" className="heading-5">{name}</h3>
-              <p data-lift="" className="my-4 flex items-baseline gap-4 text-muted-green">
-                <span className="font-display text-5xl font-bold tracking-tight text-forest-green">
-                  {price}
-                </span>
-                a month
-              </p>
+              <div className="@container mb-4 flex items-center justify-between gap-3">
+                <div className="shrink-0">
+                  <h3 data-lift="" className={`heading-5 ${free ? "" : "text-warm-ivory"}`}>
+                    {name}
+                  </h3>
+                  <p
+                    data-lift=""
+                    className="mt-2 flex flex-col gap-x-3 @min-[18rem]:flex-row @min-[18rem]:items-baseline"
+                  >
+                    <span
+                      className={`font-display text-5xl font-bold tracking-tight @max-[12rem]:text-4xl @sm:text-6xl ${
+                        free ? "text-forest-green" : ""
+                      }`}
+                    >
+                      {price}
+                    </span>
+                    <span className={free ? "text-muted-green" : "text-soft-sage"}>a month</span>
+                  </p>
+                </div>
+                <Image
+                  data-lift=""
+                  src={drawing}
+                  alt=""
+                  width={240}
+                  height={120}
+                  className="h-auto w-[44%] max-w-60 min-w-0 @max-[13rem]:hidden forced-colors:hidden"
+                />
+              </div>
               {free ? (
-                <div data-lift="" className="font-medium">
+                <div data-lift="" className="mb-4 font-medium">
                   <p>Up to 30 jobs a month.</p>
                   <p className="mt-1 font-normal text-muted-green">No credit card required.</p>
                 </div>
               ) : (
-                <div>
+                <div className="mb-2">
                   <p className="overflow-clip text-pretty">
                     <span data-lift="" className="block">
-                      <strong className="font-semibold">Founding rate of A$19 a month</strong> if you
-                      start Solo in the first 3 months after launch. Keep this rate while you stay
-                      subscribed.
+                      <strong className="font-semibold text-kite-gold">Founding rate of A$19 a month</strong>{" "}
+                      if you start Solo in the first 3 months after launch. Keep this rate while
+                      you stay subscribed.
                     </span>
                   </p>
-                  <Link href="/offer#fine" className="text-link" data-home-action="offer">
+                  <Link href="/offer#fine" className={soloLink} data-home-action="offer">
                     Check offer terms
                   </Link>
                 </div>
@@ -95,11 +116,17 @@ export function Pricing() {
               <ul
                 data-lift=""
                 data-reveal="idle"
-                className="plan-features mt-4 mb-6 flex flex-col gap-2 md:mt-auto md:pt-4"
+                className={`plan-features mb-6 grid content-between gap-3 border-t pt-6 ${
+                  free ? "border-forest-green/25" : "border-warm-ivory/30"
+                }`}
               >
                 {features.map((text) => (
-                  <li key={text} className="flex items-start gap-3">
-                    <StitchIcon name="check" size={20} className="mt-0.5 text-forest-green" />
+                  <li key={text} className="flex items-start gap-3 text-pretty">
+                    <StitchIcon
+                      name="check"
+                      size={20}
+                      className={`mt-0.5 ${free ? "text-forest-green" : "text-kite-gold"}`}
+                    />
                     {text}
                   </li>
                 ))}
@@ -108,9 +135,9 @@ export function Pricing() {
                 {free ? (
                   <StartFreeLink placement="pricing" />
                 ) : (
-                  <Link href="/billing" className="text-link" data-home-action="upgrade">
+                  <Link href="/billing" className={`${soloLink} gap-3`} data-home-action="upgrade">
                     Review Solo
-                    <StitchIcon name="arrow-right" />
+                    <StitchIcon name="arrow-right" size={20} className="text-kite-gold" />
                   </Link>
                 )}
               </div>
@@ -129,7 +156,7 @@ export function Pricing() {
             className="motion-safe:transition-transform group-open:rotate-180"
           />
         </summary>
-        <table className="mb-4 w-full table-fixed text-left text-sm sm:text-[1rem]/6 [&_th]:py-3 [&_td]:py-3 [&_td]:pl-1">
+        <table className="mb-4 w-full table-fixed text-left text-sm wrap-anywhere sm:text-[1rem]/6 [&_th]:py-3 [&_td]:py-3 [&_td]:pl-1">
           <caption className="sr-only">Monthly plan features</caption>
           <thead>
             <tr className="border-b border-border text-forest-green">

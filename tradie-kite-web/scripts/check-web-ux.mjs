@@ -721,6 +721,39 @@ test("the mobile home page shows the free limit, example and both available plan
   await page.locator('a[href="#pricing"]:focus').waitFor();
 });
 
+test("plan drawings leave prices clear and the comparison fits at double text size", async (t) => {
+  const { page } = await session(t, 1440, 900);
+  await page.goto(origin + "/#pricing");
+  const pricing = page.locator("#pricing");
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(await pricing.getByRole("img").count(), 0);
+  const drawings = pricing.locator("article img");
+  assert.equal(await drawings.count(), 2);
+  await drawings.evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
+
+  for (const width of [1440, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const plan of await pricing.getByRole("article").all()) {
+      const price = await plan.locator("p").first().boundingBox();
+      const drawing = await plan.locator("img").boundingBox();
+      assert(drawing && drawing.x > price.x + price.width, `Price obscured at ${width}px`);
+      const action = await plan.getByRole("link").last().boundingBox();
+      const box = await plan.boundingBox();
+      assert(action.y + action.height < box.y + box.height, `Action touches the edge at ${width}px`);
+    }
+  }
+  await pricing.locator("summary").press("Enter");
+  await pricing.getByRole("table").waitFor();
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const fits = await pricing.locator("article, details, th, td").evaluateAll((items) =>
+      items.every((el) => el.scrollWidth <= el.clientWidth),
+    );
+    assert(fits, `Pricing overflows at ${width}px with double text size`);
+  }
+});
+
 // ADR-0155. Run with the server's WEB_APP_URL set to WEB_TEST_ORIGIN and sign-in configured.
 test("Solo has a fixed sign-in destination and survives provider failure and account setup", async (t) => {
   const { page, button, link } = await session(t);

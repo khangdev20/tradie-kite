@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240" height="120" fill="none" stroke="#104B38" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 4L4 0" stroke-width=".8"/>
+    </pattern>
+    <g id="catch" stroke-width="1.4">
+      <path d="M-7 0H7V9L5 16H-5L-7 9Z" fill="#FAFAF7"/>
+      <path d="M-5 3H5V11H-5ZM-5 14H5" fill="#B3CFC0"/>
+      <path d="M-6 3H6V8H-6Z" fill="#FAFAF7"/>
+    </g>
+  </defs>
+  <!-- Construction lines, handle centre and base dimension. -->
+  <g stroke-width=".85" opacity=".42">
+    <path d="M9 101H222M40 23V116M165 32V116M199 12V90M26 39H189M65 27H222"/>
+    <path d="M14 64H228M120 3V105M23 83L218 14" stroke-dasharray="11 4 2 4"/>
+    <path d="M33 111H172M36 115L44 107M161 115L169 107M14 34V44M209 23V31"/>
+  </g>
+  <path d="M31 101L76 85H219L174 101Z" fill="url(#hatch)" stroke="none" opacity=".6"/>
+  <g stroke-width="1.8">
+    <!-- Powder-coated case, folded ends and pressed ribs. -->
+    <path d="M41 57H164L198 45V86L164 99H41Z" fill="#104B38"/>
+    <path d="M164 58L198 45V86L164 99Z" fill="#082E23"/>
+    <path d="M40 57L46 39L80 27H193L199 45L165 58Z" fill="#FFCB4B"/>
+    <path d="M46 39H159L193 27M159 39L165 58"/>
+    <path d="M159 39L193 27L199 45L165 58Z" fill="#EFAE22"/>
+    <path d="M39 56H165L200 44V50L165 63H39Z" fill="#E8F1E9"/>
+    <path d="M165 56V63M39 95H165L199 82V87L165 100H39Z" fill="#B3CFC0"/>
+    <path d="M165 95V100"/>
+    <path d="M90 34L97 31H107L100 34ZM132 34L139 31H149L142 34Z" fill="#104B38"/>
+    <path d="M94 32V20Q94 12 102 12H138Q146 12 146 20V31L141 33V21Q141 17 137 17H103Q99 17 99 21V33Z" fill="#E8F1E9"/>
+    <rect x="103" y="10" width="34" height="9" rx="2" fill="#104B38"/>
+  </g>
+  <path d="M108 12H132M46 67V91M158 67V91M51 90H153M78 72H126M78 77H126M78 82H126M171 68L191 61M171 74L191 67M171 80L191 73" stroke="#E8F1E9" opacity=".65"/>
+  <path d="M52 44H153M52 48H153" opacity=".6"/>
+  <use href="#catch" x="63" y="52"/>
+  <use href="#catch" x="141" y="52"/>
+  <g transform="translate(173 109) rotate(-21)" stroke-width="1.4">
+    <path d="M0 0L10-3H55V3H10Z" fill="#FFCB4B"/>
+    <path d="M0 0L10-3V3Z" fill="#FAFAF7"/>
+    <path d="M0 0H4M10 1H54M50-3V3"/>
+  </g>
+</svg>
