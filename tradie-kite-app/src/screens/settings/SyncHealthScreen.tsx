@@ -1,6 +1,6 @@
 import { useAppTranslation } from '../../i18n'
 import React from 'react'
-import { View, Alert } from 'react-native'
+import { View, Alert, useWindowDimensions } from 'react-native'
 import {
   AppText,
   Button,
@@ -33,6 +33,7 @@ export function SyncHealthScreen({ navigation }: any) {
   }
   const { isConnected, status: networkStatus } = useNetworkState()
   const { colors } = useTheme()
+  const { fontScale } = useWindowDimensions()
   const { t, language } = useAppTranslation()
   const styles = useStyles()
   const [sending, setSending] = React.useState(false)
@@ -82,6 +83,7 @@ export function SyncHealthScreen({ navigation }: any) {
 
   return (
     <Screen
+      key={fontScale}
       scroll
       onScroll={scrollHeader.onScroll}
       scrollEventThrottle={scrollHeader.scrollEventThrottle}

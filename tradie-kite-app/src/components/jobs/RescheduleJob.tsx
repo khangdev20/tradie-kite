@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { Alert, View } from 'react-native'
+import { Alert, View, useWindowDimensions } from 'react-native'
 import { AppText, Button, makeStyles } from '@tradiemate/ui-native'
 import { useAppTranslation } from '../../i18n'
 import { snapshotOwner } from '../../offline/snapshots'
@@ -41,6 +41,7 @@ function unchanged(original: Appointment, current: Appointment) {
 
 export function RescheduleJob({ job, form, online, onRefresh, onUpdated, transitioning, onEditing }: Props) {
   const { t, language } = useAppTranslation()
+  const { fontScale } = useWindowDimensions()
   const styles = useStyles()
   const profile = useAuthStore(state => state.profileContextCurrent ? state.profileContext?.activeProfile : undefined)
   const [draft, setDraft] = useState<{ original: Appointment; next: Date }>()
@@ -144,9 +145,10 @@ export function RescheduleJob({ job, form, online, onRefresh, onUpdated, transit
     }
   }
 
-  if (!online) return <AppText variant="label" tone="muted">{t('fieldJob.moveOffline')}</AppText>
+  // Remeasure the controls after a Dynamic Type change without losing the selected time.
+  if (!online) return <AppText key={fontScale} variant="label" tone="muted">{t('fieldJob.moveOffline')}</AppText>
   if (failure && failure !== 'moveChanged') return (
-    <View style={styles.group}>
+    <View key={fontScale} style={styles.group}>
       <AppText accessibilityRole="alert" tone="warning">{t('fieldJob.' + failure)}</AppText>
       <Button label={t('fieldJob.reload')} variant="secondary" size="sm" wrapLabel onPress={async () => {
         await onRefresh()
@@ -155,11 +157,11 @@ export function RescheduleJob({ job, form, online, onRefresh, onUpdated, transit
     </View>
   )
   if (!draft || !next) return (
-    <Button label={t('fieldJob.move')} variant="text" size="sm" style={styles.open} wrapLabel
+    <Button key={fontScale} label={t('fieldJob.move')} variant="text" size="sm" style={styles.open} wrapLabel
       onPress={() => { setFailure(undefined); setDraft({ original: job, next: previous }) }} />
   )
   return (
-    <View style={styles.group}>
+    <View key={fontScale} style={styles.group}>
       {failure === 'moveChanged' || !unchanged(draft.original, job) ? (
         <AppText accessibilityRole="alert" accessibilityLiveRegion="polite" tone="warning">{t('fieldJob.moveChanged')}</AppText>
       ) : null}

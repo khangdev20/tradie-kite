@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert } from 'react-native'
+import { Alert, useWindowDimensions } from 'react-native'
 import { AppText, Button } from '@tradiemate/ui-native'
 import { type QueueItem, useOfflineQueueStore } from '../../hooks/useOfflineQueue'
 import { useAppTranslation } from '../../i18n'
@@ -19,6 +19,7 @@ type Props = {
 
 export function JobNotesConflict({ item, owner, saved, loading, refresh, onConfirmed }: Props) {
   const { t } = useAppTranslation()
+  const { fontScale } = useWindowDimensions()
   const { jobId, notes: mine } = item.payload
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
@@ -82,7 +83,7 @@ export function JobNotesConflict({ item, owner, saved, loading, refresh, onConfi
   }
 
   return (
-    <>
+    <React.Fragment key={fontScale}>
       <AppText variant="bodyStrong" tone="warning" accessibilityRole="alert">{t('noteConflict.title')}</AppText>
       <AppText variant="label" accessibilityRole="header">{t('noteConflict.mine')}</AppText>
       <AppText selectable>{mine || t('noteConflict.empty')}</AppText>
@@ -100,6 +101,6 @@ export function JobNotesConflict({ item, owner, saved, loading, refresh, onConfi
           {button(false)}
         </>
       )}
-    </>
+    </React.Fragment>
   )
 }

@@ -629,6 +629,7 @@ export function JobDetailScreen({ route, navigation }: any) {
 
         {!awaitingSchedule && job.status !== 'DRAFT' && !isClosed ? (
           <TradieMapView
+            key={destinationCoords ? 'map' : fontScale}
             tradieCoords={tradieCoords}
             destinationCoords={destinationCoords}
             polyline={routePolyline}
@@ -719,7 +720,7 @@ export function JobDetailScreen({ route, navigation }: any) {
         ) : null}
 
         <View ref={notesRow} collapsable={false} style={styles.section}>
-          <View style={styles.notesHeader}>
+          <View key={fontScale} style={styles.notesHeader}>
             <AppText variant="navTitle" accessibilityRole="header">
               Notes
             </AppText>
@@ -837,7 +838,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radius.control,
     backgroundColor: t.colors.ctaTint,
   },
-  wideButton: { flexBasis: 92, flexGrow: 1, padding: t.space.xs },
+  wideButton: { width: 'auto', minWidth: 92, flexGrow: 1, padding: t.space.xs },
   contactLabel: { color: t.colors.ctaTintText, textAlign: 'center' },
   dim: { opacity: 0.55 },
   section: {

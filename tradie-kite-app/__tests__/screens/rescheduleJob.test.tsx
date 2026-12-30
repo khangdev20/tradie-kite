@@ -1,5 +1,5 @@
 import React from 'react'
-import { Alert } from 'react-native'
+import { Alert, useWindowDimensions } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import { ThemeProvider } from '@tradiemate/ui-native'
 import { RescheduleJob } from '../../src/components/jobs/RescheduleJob'
@@ -11,6 +11,7 @@ const mockSession = {
   profileContext: { activeProfile: { id: 'p', role: 'tradie' } },
 }
 let mockToken = 'session-token'
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ default: jest.fn() }))
 jest.mock('../../src/services/tokenStorage', () => ({
   TokenStorage: { getAccessToken: () => mockToken },
 }))
@@ -64,6 +65,7 @@ const choose = async () => {
   await act(async () => renderer.root.findByType(JobSchedule).props.onChange(moved))
 }
 beforeEach(() => {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width: 428, height: 926, scale: 3, fontScale: 1 })
   mockSession.profileContextCurrent = true
   mockToken = 'session-token'
   jest.clearAllMocks()
@@ -75,6 +77,15 @@ afterEach(async () => {
 })
 
 describe('ADR-0159 · Reschedule a confirmed job', () => {
+  it('keeps the chosen time while controls reflow at 200% text on a narrow screen', async () => {
+    await choose()
+    jest.mocked(useWindowDimensions).mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 2 })
+    await act(async () => renderer.update(<TestJob online status="UPCOMING" />))
+    expect(renderer.root.findByType(JobSchedule).props.value).toEqual(moved)
+    expect(button('Confirm new time').props.disabled).toBe(false)
+    expect(mockApi.patch).not.toHaveBeenCalled()
+  })
+
   it('does not change the time while another job status change is in flight', async () => {
     await choose()
     transitioning.current = true
