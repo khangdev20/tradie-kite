@@ -61,6 +61,76 @@ describe.skipIf(!fixtureUrl)('phase 3 pricing, CAS, partner foundation', () => {
     }
   }
 
+  it('shares a single last Free job between concurrent saves, an HTTP retry and offline sync', async () => {
+    const a = await actor()
+    const key = randomUUID()
+    const job = { title: 'Repair', address: '2 Site St', customerName: 'Sam Lee', customerPhone: '0400111222' }
+    const save = (id: string, payload = job) => api.inject({
+      method: 'POST', url: '/jobs', headers: { ...a.auth, 'idempotency-key': id }, payload,
+    })
+    expect((await save(randomUUID())).statusCode).toBe(201)
+    await sql`update usage_counters set count = 29 where tradie_id = ${a.id} and key = 'jobsCreated'`
+
+    const [first, concurrent] = await Promise.all([save(key), save(key, { ...job, title: ' Repair ' })])
+    expect([first.statusCode, concurrent.statusCode]).toEqual([201, 201])
+    const { id } = first.json().data
+    for (const result of [first, concurrent, await save(key)]) {
+      expect(result.statusCode).toBe(201)
+      expect(result.json().data).toMatchObject({ id, ...job })
+    }
+    const replay = await api.inject({
+      method: 'POST', url: '/sync', headers: a.auth,
+      payload: { orgId: a.orgId, profileId: a.profileId, queue: [
+        { action: 'CREATE_JOB', idempotencyKey: key, payload: { ...job, id: 'local-job-' + randomUUID() } },
+      ] },
+    })
+    expect(replay.json().data.results).toMatchObject([{ status: 'SUCCESS', serverId: id }])
+    const conflict = await save(key, { ...job, title: 'Other' })
+    expect(conflict.statusCode).toBe(409)
+    expect(conflict.json().error.code).toBe('IDEMPOTENCY_CONFLICT')
+    expect((await save(randomUUID())).statusCode).toBe(403)
+    expect(await sql`select id from jobs where org_id = ${a.orgId}`).toHaveLength(2)
+    expect(await sql`select total_jobs from customers where org_id = ${a.orgId}`).toEqual([{ total_jobs: 2 }])
+    expect(await sql`select count from usage_counters where tradie_id = ${a.id} and key = 'jobsCreated'`)
+      .toEqual([{ count: 30 }])
+  })
+
+  it('deduplicates only the same customer save and isolates keys across accounts and operations', async () => {
+    const a = await actor()
+    const b = await actor()
+    const key = randomUUID()
+    const save = (id: string, name = 'Sam Lee', auth = a.auth) => api.inject({
+      method: 'POST', url: '/customers', headers: { ...auth, 'idempotency-key': id },
+      payload: { name, phone: '0400111222' },
+    })
+    const [first, next] = await Promise.all([save(key), save(key, ' Sam Lee ')])
+    expect([first.statusCode, next.statusCode]).toEqual([201, 201])
+    const { id } = first.json().data
+    expect(next.json().data.id).toBe(id)
+    const conflict = await save(key, 'Other person')
+    expect(conflict.statusCode).toBe(409)
+    expect(conflict.json().error.code).toBe('IDEMPOTENCY_CONFLICT')
+    expect((await save(randomUUID())).json().data.id).not.toBe(id)
+    const other = await save(key, 'Sam Lee', b.auth)
+    expect(other.statusCode).toBe(201)
+    expect(other.json().data.orgId).toBe(b.orgId)
+    expect(other.json().data.id).not.toBe(id)
+    expect(await sql`select id from customers where org_id = ${a.orgId}`).toHaveLength(2)
+    const job = await api.inject({ method: 'POST', url: '/jobs', headers: { ...a.auth, 'idempotency-key': key },
+      payload: { title: 'Repair', address: '1 Site St', customerId: id } })
+    expect(job.statusCode).toBe(201)
+  })
+
+  it('rejects invalid save keys instead of silently creating without replay protection', async () => {
+    const a = await actor()
+    for (const key of [' ', 'x'.repeat(129)]) {
+      const headers = { ...a.auth, 'idempotency-key': key }
+      const job = await api.inject({ method: 'POST', url: '/jobs', headers, payload: { title: 'Repair', address: '1 Site St' } })
+      const customer = await api.inject({ method: 'POST', url: '/customers', headers, payload: { name: 'Test', phone: '0400111222' } })
+      expect([job.statusCode, customer.statusCode]).toEqual([422, 422])
+    }
+  })
+
   it('keeps Quick Job customers with a shared number separate and leaves their addresses alone', async () => {
     const a = await actor()
     const [original] = await sql`insert into customers (org_id, tradie_id, name, phone)

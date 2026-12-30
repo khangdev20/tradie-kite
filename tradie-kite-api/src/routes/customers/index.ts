@@ -1,6 +1,8 @@
+import { createHash, randomUUID } from 'node:crypto'
 import { FastifyInstance } from 'fastify'
 import { requireAuth } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
+import { idempotencyKeys } from '../../db/schema/audit'
 import { customers } from '../../db/schema/customers'
 import { invoices } from '../../db/schema/invoices'
 import { jobs } from '../../db/schema/jobs'
@@ -10,6 +12,7 @@ import { z } from 'zod'
 import { listCursorQuerySchema, customerCreateBodySchema } from '@tradiemate/contracts'
 import { AppError } from '../../utils/errors'
 import { requireTenant } from '../../utils/tenant'
+import { optionalCreateKey } from '../../utils/create-key'
 import { decodeCreatedCursor, nextCreatedCursor } from '../../utils/cursor'
 
 const listQuery = z.object({
@@ -24,6 +27,42 @@ const customerWithTotals = {
   ...getTableColumns(customers),
   totalSpentCents: customerPaid,
   outstandingCents: customerOwed,
+}
+
+async function createCustomer(values: typeof customers.$inferInsert, profileId: string, key?: string) {
+  if (!key) {
+    const [customer] = await db.insert(customers).values(values).returning()
+    return customer
+  }
+
+  const { orgId, tradieId } = values
+  const scope = `customer.create:${orgId}:${profileId}`
+  const requestHash = createHash('sha256').update(JSON.stringify(values)).digest('hex')
+  return db.transaction(async tx => {
+    // Preallocate the ID so the receipt and customer commit together without storing personal details twice.
+    const id = randomUUID()
+    const [claim] = await tx.insert(idempotencyKeys).values({
+      orgId, scope, key, requestHash, status: 'completed', response: id,
+      expiresAt: new Date(Date.now() + 30 * 86_400_000),
+    }).onConflictDoNothing({ target: [idempotencyKeys.scope, idempotencyKeys.key] })
+      .returning({ id: idempotencyKeys.id })
+    if (claim) {
+      const [customer] = await tx.insert(customers).values({ ...values, id }).returning()
+      return customer
+    }
+
+    const [saved] = await tx.select().from(idempotencyKeys).where(and(
+      eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, key),
+    ))
+    if (saved?.requestHash !== requestHash || saved.status !== 'completed' || typeof saved.response !== 'string') {
+      throw new AppError('This save key belongs to another customer request.', 409, 'IDEMPOTENCY_CONFLICT')
+    }
+    const [customer] = await tx.select().from(customers).where(and(
+      eq(customers.orgId, orgId), eq(customers.tradieId, tradieId), eq(customers.id, saved.response),
+    ))
+    if (!customer) throw new AppError('Customer unavailable.', 409, 'CUSTOMER_NOT_FOUND')
+    return customer
+  })
 }
 
 export async function customerRoutes(fastify: FastifyInstance) {
@@ -120,6 +159,7 @@ export async function customerRoutes(fastify: FastifyInstance) {
           subtotalCents: invoices.subtotalCents,
           gstCents: invoices.gstCents,
           totalCents: invoices.totalCents,
+          paidCents: invoices.paidCents,
           jobId: invoices.jobId,
           dueAt: invoices.dueAt,
           paidAt: invoices.paidAt,
@@ -172,10 +212,9 @@ export async function customerRoutes(fastify: FastifyInstance) {
       throw new AppError(body.error.issues[0].message, 400, 'VALIDATION_ERROR')
     }
 
-    const [customer] = await db
-      .insert(customers)
-      .values({ ...body.data, tradieId: request.tradie.id, orgId: requireTenant(request).orgId })
-      .returning()
+    const { orgId, profileId } = requireTenant(request)
+    const key = optionalCreateKey(request.headers['idempotency-key'])
+    const customer = await createCustomer({ ...body.data, tradieId: request.tradie.id, orgId }, profileId, key)
 
     return reply.status(201).send({ success: true, data: customer })
   })

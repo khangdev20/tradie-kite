@@ -110,9 +110,9 @@ export class JobService {
     return created
   }
 
-  static async createJob(tradieId: string, input: CreateJobInput, orgId: string, sync?: { profileId: string; key: string }) {
+  static async createJob(tradieId: string, input: CreateJobInput, orgId: string, save?: { profileId: string; key: string }) {
     const customerId = input.customerId ?? null
-    let customerRecord: typeof customers.$inferSelect | null = null
+    let customerRecord: Pick<typeof customers.$inferSelect, 'name' | 'phone'> | null = null
 
     if (customerId) {
       const [customer] = await db
@@ -133,27 +133,30 @@ export class JobService {
     const point = await this.coordinates(input.address)
 
     const { newJob, replay } = await db.transaction(async tx => {
-      // Offline retries may arrive together or after a lost HTTP response. The claim,
+      // Direct and queued retries share the original job.sync scope. The claim,
       // job, quota use and returned ID must commit in the same transaction.
       let claimId: string | undefined
-      if (sync) {
-        const scope = `job.sync:${orgId}:${sync.profileId}`
+      if (save) {
+        const scope = `job.sync:${orgId}:${save.profileId}`
         const requestHash = createHash('sha256').update(JSON.stringify(input)).digest('hex')
         const [claim] = await tx.insert(idempotencyKeys).values({
-          orgId, scope, key: sync.key, requestHash, expiresAt: new Date(Date.now() + 30 * 86_400_000),
+          orgId, scope, key: save.key, requestHash, expiresAt: new Date(Date.now() + 30 * 86_400_000),
         }).onConflictDoNothing().returning({ id: idempotencyKeys.id })
         if (!claim) {
           const [previous] = await tx.select().from(idempotencyKeys).where(and(
-            eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, sync.key),
+            eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, save.key),
           ))
           if (previous?.requestHash !== requestHash || typeof previous.response !== 'string') {
             throw new AppError('This operation was used for another job.', 409, 'IDEMPOTENCY_CONFLICT')
           }
-          const [existing] = await tx.select().from(jobs).where(and(
-            eq(jobs.id, previous.response), eq(jobs.orgId, orgId), eq(jobs.tradieId, tradieId),
-          ))
+          const [existing] = await tx.select({
+            job: jobs, customer: { name: customers.name, phone: customers.phone },
+          }).from(jobs)
+            .leftJoin(customers, and(eq(customers.id, jobs.customerId), eq(customers.orgId, orgId)))
+            .where(and(eq(jobs.id, previous.response), eq(jobs.orgId, orgId), eq(jobs.tradieId, tradieId)))
           if (!existing) throw new AppError('Job unavailable.', 409, 'JOB_NOT_FOUND')
-          return { newJob: existing, replay: true }
+          customerRecord = existing.customer
+          return { newJob: existing.job, replay: true }
         }
         claimId = claim.id
       }

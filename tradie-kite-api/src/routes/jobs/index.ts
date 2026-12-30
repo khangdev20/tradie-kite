@@ -12,6 +12,7 @@ import { JobService, JobStatus, CreateJobInput } from '../../services/job.servic
 import { EntitlementService } from '../../services/entitlement.service'
 import { AppError } from '../../utils/errors'
 import { requireTenant } from '../../utils/tenant'
+import { optionalCreateKey } from '../../utils/create-key'
 import { firestore } from '../../config/firebase'
 import { env } from '../../config/env'
 import twilio from 'twilio'
@@ -105,6 +106,7 @@ export async function jobRoutes(fastify: FastifyInstance) {
       ? await db.select({
         id: invoices.id, invoiceNumber: invoices.invoiceNumber, status: invoices.status,
         subtotalCents: invoices.subtotalCents, gstCents: invoices.gstCents, totalCents: invoices.totalCents,
+        paidCents: invoices.paidCents,
         gstRegisteredAtIssue: invoices.gstRegisteredAtIssue, jobId: invoices.jobId, customerId: invoices.customerId,
         createdAt: invoices.createdAt, dueAt: invoices.dueAt, paidAt: invoices.paidAt,
         sentAt: invoices.sentAt, signedAt: invoices.signedAt,
@@ -128,13 +130,10 @@ export async function jobRoutes(fastify: FastifyInstance) {
     if (!parsed.success) {
       throw new AppError('Job title and address are required.', 422, 'VALIDATION_ERROR', parsed.error.issues)
     }
-    const body = parsed.data
-
-    const newJob = await JobService.createJob(tradieId, {
-      ...body,
-      title: body.title.trim(),
-      address: body.address.trim(),
-    }, requireTenant(request).orgId)
+    const { orgId, profileId } = requireTenant(request)
+    const key = optionalCreateKey(request.headers['idempotency-key'])
+    // Share the normalised body and receipt with CREATE_JOB after a lost response.
+    const newJob = await JobService.createJob(tradieId, parsed.data, orgId, key ? { profileId, key } : undefined)
 
     return reply.status(201).send({
       success: true,
