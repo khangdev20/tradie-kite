@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-195 · Bảng giá Free và Solo trên TradieKite</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0 auto;max-width:1100px;padding:3rem 4vw 5rem;background:#fafaf7;color:#142d24;font:16px/1.6 system-ui,sans-serif}
+header {border-bottom:2px solid #104b38;margin-bottom:2em}
+h1,h2,strong {color:#104b38;line-height:1.16}
+h1 {font-size:clamp(2rem,4vw,3.25rem);letter-spacing:-.04em;margin:.35em 0}
+h2 {font-size:1.55rem;margin:1.6em 0 .8em}
+small {font-weight:650;color:#52675e}
+figure {margin:0 0 1.5rem}
+img {display:block;max-width:100%;height:auto;margin:auto;border:1px solid #cbdad1;border-radius:6px}
+a {display:block;width:fit-content;margin:auto}
+a:focus-visible,summary:focus-visible {outline:3px solid #104b38;outline-offset:4px}
+figcaption {margin:.8em auto 0;font-size:.95rem;max-width:80ch}
+strong {display:block;margin-bottom:.35rem}
+p,ul {max-width:82ch}
+li {margin-bottom:.5em}
+summary {cursor:pointer;padding:.85em 0;color:#104b38;font-weight:650}
+details {border-block:1px solid #cbdad1;margin-bottom:2rem}
+details + details {border-top:0;margin-top:-2rem}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:2rem}
+@media(max-width:640px){body{padding-top:1.5rem}.pair{display:block}}
+</style>
+</head>
+<body>
+<header>
+<small>TradieKite · TRAD-195 · 30/12/2026 · Mã đã kiểm tra <code>9fe2355</code></small>
+<h1>Hai gói Free và Solo trên trang chủ</h1>
+<p>Thêm hai bản vẽ kỹ thuật riêng cho từng gói và dùng nền xanh rừng đậm cho Solo. Giữ nguyên giá, giới hạn, điều kiện ưu đãi và các bước đăng ký. Chọn ảnh để xem ở kích thước gốc.</p>
+</header>
+<main>
+<figure><a href="new-plans.png"><img src="new-plans.png" alt="Free với hộp đồ nghề vàng và xanh, Solo với xe chở thang mang logo TradieKite"></a><figcaption><strong>Giao diện mới · Chromium 1440 px</strong> Mở mục giá để đối chiếu hai gói. A$0 và A$29 là hai mức giá lớn nhất. Mức A$19 được nhấn ngay trong câu giải thích điều kiện. Start free vẫn là nút chính.</figcaption></figure>
+<details><summary>Trước khi sửa · Toàn bộ phần giá</summary><figure><a href="before-1440.png"><img src="before-1440.png" alt="Hai thẻ cũ màu xanh nhạt và trắng, không có minh họa"></a><figcaption><strong>Trước khi sửa · Chromium 1440 px</strong> Kiểm tra bản cũ theo ảnh phản hồi. Hai gói có bố cục và cỡ chữ gần giống nhau. Phần trên bên phải của cả hai thẻ còn trống.</figcaption></figure></details>
+<details><summary>Sau khi sửa · Toàn bộ phần giá</summary><figure><a href="after-1440.png"><img src="after-1440.png" alt="Hai thẻ mới giữa tiêu đề của phần giá và dòng phí thanh toán"></a><figcaption><strong>Sau khi sửa · Chromium 1440 px</strong> Mở lại trên cùng kích thước để kiểm tra bối cảnh. Hình minh họa nằm cạnh giá, có đường phân cách trước danh sách. Thông tin GST, phí Stripe và trạng thái Team vẫn hiện đầy đủ.</figcaption></figure></details>
+<h2>Kết quả kiểm tra</h2>
+<ul>
+<li><code>npm run type-check</code>, <code>npm run lint</code>, <code>npm run build</code> và <code>git diff --check</code> đều đạt. Next.js còn cảnh báo <code>metadataBase</code> cho ảnh chia sẻ.</li>
+<li>Bộ kiểm thử <code>scripts/check-web-ux.mjs</code> đạt 56/56 trên Chromium và 56/56 trên WebKit, bao gồm kiểm tra mới về khoảng trống quanh hình và nút. Các luồng dịch vụ dùng dữ liệu mô phỏng. Không phát sinh giao dịch.</li>
+<li>Đo phần giá trên cả hai trình duyệt ở 20 độ rộng từ 320 đến 1920 px, với cỡ chữ gốc 100% và 200%. Các thẻ, liên kết và bảng so sánh đều vừa chiều ngang. Bảng vẫn mở được khi tắt JavaScript. Chế độ giảm chuyển động giữ giá và dấu kiểm hiển thị.</li>
+<li>Cây trợ năng gồm một tiêu đề cấp hai, hai tiêu đề cấp ba và đủ giá theo tháng. Hai hình trang trí được bỏ qua. Các đích bấm cao ít nhất 44 px. Thứ tự bàn phím giữ nguyên qua /join, /offer#fine, /billing rồi tới bảng so sánh.</li>
+<li>axe-core 4.14.0 không ghi nhận vi phạm WCAG A/AA trong phần giá ở 1440 px trên cả hai trình duyệt và ở 390 px khi bảng mở trên Chromium.</li>
+</ul>
+<h2>Máy tính bảng và điện thoại</h2>
+<figure><a href="webkit-768.png"><img src="webkit-768.png" alt="Hai gói xếp cạnh nhau dù mô tả Xero cần hai dòng"></a><figcaption><strong>WebKit · 768 px</strong> Thu hẹp cửa sổ đến ngưỡng hai cột để kiểm tra căn hàng. Khi nội dung Solo xuống dòng, tiêu đề, đường phân cách và vị trí hành động của hai thẻ vẫn thẳng nhau.</figcaption></figure>
+<div class="pair"><figure><a href="after-390.png"><img src="after-390.png" alt="Gói Free nằm trước gói Solo trên màn hình dọc"></a><figcaption><strong>Chromium · 390 px</strong> Mở trên điện thoại mô phỏng để kiểm tra thứ tự. Giá, điều kiện và các liên kết nằm trong thẻ tương ứng, không tràn ngang.</figcaption></figure><figure><a href="after-320.png"><img src="after-320.png" alt="Ở màn hình nhỏ, a month chuyển xuống dưới mỗi giá, hình vẫn nằm bên phải"></a><figcaption><strong>Chromium · 320 px</strong> Giảm độ rộng để thử chỗ trống cạnh giá. Chữ chỉ chu kỳ tự xuống dòng, mỗi số tiền vẫn liền mạch và tách khỏi hình.</figcaption></figure></div>
+<h2>Bàn phím và chế độ hiển thị</h2>
+<div class="pair"><figure><a href="solo-focus.png"><img src="solo-focus.png" alt="Khung vàng bao quanh chữ Review Solo và mũi tên"></a><figcaption><strong>Bàn phím · 1440 px</strong> Đi bằng Tab qua Start free và Check offer terms. Viền chọn 2 px hiện rõ quanh Review Solo trên nền xanh đậm, liên kết vẫn dẫn đến /billing.</figcaption></figure><figure><a href="comparison.png"><img src="comparison.png" alt="Bảng ba cột Feature, Free, Solo và tám hàng quyền lợi"></a><figcaption><strong>So sánh · 390 px</strong> Nhấn Enter ở Compare all plan features để kiểm tra khi mở. Ba cột cùng tám dòng quyền lợi nằm trọn trong chiều ngang.</figcaption></figure></div>
+<figure><a href="contrast.png"><img src="contrast.png" alt="Nền trắng, chữ và dấu kiểm đen, liên kết xanh lam"></a><figcaption><strong>Màu hệ thống · 1440 px</strong> Bật mô phỏng forced colors. Hình trang trí tự ẩn, dấu kiểm và mũi tên dùng màu của văn bản, cả hai thẻ có viền.</figcaption></figure>
+<details><summary>Xem ảnh hai gói ở cỡ chữ 200%</summary><figure><a href="large-320.png"><img src="large-320.png" alt="Hai gói ẩn hình khi cỡ chữ lớn, giá và điều kiện vẫn đọc được"></a><figcaption><strong>Cỡ chữ gốc 200% · 320 px</strong> Tăng cỡ chữ gốc lên 200% để thử giới hạn chỗ trống. Cả hai mức giá vẫn vừa một dòng, Start free xếp thành hai dòng và nằm gọn trong nút.</figcaption></figure></details>
+<h2>Giới hạn</h2>
+<p>Ảnh chụp từ bản dựng cục bộ. Ở 320 px và cỡ chữ 200%, một số từ dài trong bảng so sánh phải ngắt giữa từ. Ở cỡ chữ này, thanh đầu trang và một số phần ngoài bảng giá vẫn có thể tràn ngang. Phạm vi sửa chỉ gồm phần giá. Chưa thử trên thiết bị thật hoặc với trình đọc màn hình. Chưa triển khai lên máy chủ.</p>
+</main>
+</body>
+</html>
