@@ -1,15 +1,11 @@
 "use client";
 
+import { DashCard } from "../../../../components/ui/card";
+import { Segmented } from "../../../../components/ui/radio-group";
+import { Button } from "../../../../components/ui/button";
+import { Pill } from "../../../../components/ui/badge";
 import { useMemo, useRef, useState } from "react";
-import {
-  DashCard,
-  Segmented,
-  Button,
-  Pill,
-  StatusText,
-  cn,
-  focusRing,
-} from "@tradiemate/ui";
+import { StatusText, cn, focusRing } from "@tradiemate/ui";
 import { useTemplates } from "../../../../lib/queries/website";
 import { toTemplateCard, type TemplateCard } from "../../../../lib/adapters/website";
 import { ErrorState, LoadingState } from "../../../../components/states";
@@ -45,7 +41,7 @@ export function TemplateCatalog() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by trade">
               {trades.map((label) => (
-                <button
+                <Button unstyled
                   key={label}
                   ref={label === "All trades" ? allTradesButton : undefined}
                   type="button"
@@ -59,7 +55,7 @@ export function TemplateCatalog() {
                   )}
                 >
                   {label}
-                </button>
+                </Button>
               ))}
             </div>
             <Segmented label="Template ownership" options={tiers.map((label) => ({ label, value: label }))} value={tier} onChange={setTier} />

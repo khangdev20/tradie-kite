@@ -1,7 +1,8 @@
 'use client'
 
+import { Button, ButtonLink } from './ui/button'
+import { Segmented } from './ui/radio-group'
 import { useState } from 'react'
-import { Button, ButtonLink, Segmented } from '@tradiemate/ui'
 import { panelJobCreateBodySchema, type PanelJobCreateBody } from '@tradiemate/contracts/panel'
 import { usePanelSession } from '../app/panel-session'
 import { useCreateJob } from '../lib/queries/facade'

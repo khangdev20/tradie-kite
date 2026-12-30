@@ -1,18 +1,12 @@
 "use client";
 
+import { Separator } from "../../../components/ui/separator";
+import { CardHeading, DashCard } from "../../../components/ui/card";
+import { DashboardTable } from "../../../components/data-table";
+import { DashInput } from "../../../components/ui/input";
+import { Button, ButtonLink } from "../../../components/ui/button";
 import { useRef, useState } from "react";
-import {
-  CardHeading,
-  DashCard,
-  DashboardTable,
-  DashInput,
-  StatusDot,
-  Button,
-  ButtonLink,
-  StatusText,
-  cn,
-  type StatusTone,
-} from "@tradiemate/ui";
+import { StatusDot, StatusText, cn, type StatusTone } from "@tradiemate/ui";
 import { useSites } from "../../../lib/queries/sites";
 import { useDomains, useCreateDomain, useVerifyDomain, useSetPrimaryDomain, useRemoveDomain } from "../../../lib/queries/domains";
 import { usePanelSession } from "../../panel-session";
@@ -171,7 +165,8 @@ export function DomainSetup() {
                   <Button variant="secondary" disabled={busy} onClick={() => open({ kind: "remove", domainId: selected.id })}>Remove</Button>
                 </div>
                 {selected.status === "active" && (
-                  <div className="mt-4 border-t border-tm-os-line pt-3">
+                  <div className="mt-4">
+                    <Separator className="mb-3 bg-tm-os-line" />
                     <StatusText>DOMAIN LIVE</StatusText>
                     <p className="mt-1 text-[13px] text-tm-muted">The old TradieKite address now sends people to your domain.</p>
                   </div>

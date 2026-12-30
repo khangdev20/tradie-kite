@@ -1,4 +1,5 @@
-import { DashboardPage, ButtonLink } from "@tradiemate/ui";
+import { ButtonLink } from "../../../../components/ui/button";
+import { DashboardPage } from "@tradiemate/ui";
 import { TemplateCatalog } from "./TemplateCatalog";
 import { editorHref } from "../../_links";
 

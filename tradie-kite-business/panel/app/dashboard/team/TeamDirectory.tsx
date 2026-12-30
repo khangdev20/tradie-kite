@@ -1,21 +1,15 @@
 "use client";
 
+import { DashCard } from "../../../components/ui/card";
+import { DashboardNote } from "../../../components/ui/alert";
+import { DashboardTable } from "../../../components/data-table";
+import { DashInput } from "../../../components/ui/input";
+import { SampleAction } from "../../../components/ui/button";
+import { Segmented } from "../../../components/ui/radio-group";
+import { Avatar } from "../../../components/ui/avatar";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../../components/ui/table";
 import { useId, useState } from "react";
-import {
-  DashCard,
-  DashboardNote,
-  DashboardTable,
-  DashInput,
-  Eyebrow,
-  Icon,
-  SampleAction,
-  Segmented,
-  StatusDot,
-  type Column,
-  Avatar,
-  cn,
-  type StatusTone,
-} from "@tradiemate/ui";
+import { Eyebrow, Icon, StatusDot, type Column, cn, type StatusTone } from "@tradiemate/ui";
 import { team } from "../_data/team";
 import { permissions } from "../_data/permissions";
 import { usePanelSession } from "../../panel-session";
@@ -64,22 +58,22 @@ export function TeamDirectory() {
           </>
         ) : (
           <div className={role === "owner" ? "grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_300px]" : undefined}>
-            <table className="tm-table tm-rows-44 w-full border-collapse text-[13px]">
-              <caption className="sr-only">Permissions by role</caption>
-              <thead>
-                <tr className="border-b border-tm-os-row-line bg-tm-os-th-bg text-[12px] text-tm-os-muted">
-                  <th scope="col" className="px-3.5 text-left font-normal">What they can do</th>
+            <Table className="tm-table tm-rows-44 w-full border-collapse text-[13px]">
+              <TableCaption className="sr-only">Permissions by role</TableCaption>
+              <TableHeader>
+                <TableRow className="border-b border-tm-os-row-line bg-tm-os-th-bg text-[12px] text-tm-os-muted">
+                  <TableHead scope="col" className="px-3.5 text-left font-normal">What they can do</TableHead>
                   {matrixRoles.map((matrixRole) => (
-                    <th key={matrixRole} scope="col" className={cn("w-[100px] px-2 text-center font-normal", matrixRole === inviteRole && "font-semibold text-tm-ink")}>{matrixRole}</th>
+                    <TableHead key={matrixRole} scope="col" className={cn("w-[100px] px-2 text-center font-normal", matrixRole === inviteRole && "font-semibold text-tm-ink")}>{matrixRole}</TableHead>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {permissions.map(([permission, roles]) => (
-                  <tr key={permission} className="tm-tr border-b border-tm-os-row-line">
-                    <td className="px-3.5">{permission}</td>
+                  <TableRow key={permission} className="tm-tr border-b border-tm-os-row-line">
+                    <TableCell className="px-3.5">{permission}</TableCell>
                     {roles.map((allowed, index) => (
-                      <td key={matrixRoles[index]} className={cn("w-[100px] px-2 text-center", matrixRoles[index] === inviteRole && "bg-tm-fill")}>
+                      <TableCell key={matrixRoles[index]} className={cn("w-[100px] px-2 text-center", matrixRoles[index] === inviteRole && "bg-tm-fill")}>
                         {allowed ? (
                           <Icon name="check" size={20} className="mx-auto text-tm-cta" label={`${matrixRoles[index]}: allowed`} />
                         ) : (
@@ -87,12 +81,12 @@ export function TeamDirectory() {
                             <span aria-hidden className="block h-0.5 w-2.5 bg-tm-hairline-strong" />
                           </span>
                         )}
-                      </td>
+                      </TableCell>
                     ))}
-                  </tr>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {role === "owner" && <DashCard as="section">
               <Eyebrow>INVITE SOMEONE</Eyebrow>
               <div className="mt-3.5">

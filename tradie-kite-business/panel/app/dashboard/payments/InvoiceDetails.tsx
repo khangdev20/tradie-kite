@@ -1,7 +1,7 @@
 'use client'
 
+import { Button } from '../../../components/ui/button'
 import { useState } from 'react'
-import { Button } from '@tradiemate/ui'
 import type { PanelInvoiceDetail } from '@tradiemate/contracts/panel'
 import { usePanelSession } from '../../panel-session'
 import { useInvoice, useIssueInvoice, useRemindInvoice, useShareInvoice } from '../../../lib/queries/facade'

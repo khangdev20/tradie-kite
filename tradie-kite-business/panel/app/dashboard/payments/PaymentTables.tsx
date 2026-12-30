@@ -1,6 +1,8 @@
 'use client'
 
-import { DashboardTable, StatusDot, cn, focusRing, type Column } from '@tradiemate/ui'
+import { DashboardTable } from '../../../components/data-table'
+import { Button } from '../../../components/ui/button'
+import { StatusDot, cn, focusRing, type Column } from '@tradiemate/ui'
 import { usePanelSession } from '../../panel-session'
 import { useInvoices, usePaymentsSummary } from '../../../lib/queries/facade'
 import { toInvoiceRow } from '../../../lib/adapters/payments'
@@ -34,10 +36,10 @@ export function PaymentTables({ onOpen }: { onOpen: (id: string) => void }) {
         <>
           <DashboardTable label="Invoices" columns={invoiceColumns}
             rows={rows.map(r => [
-              <button key={r.id} type="button" onClick={() => onOpen(r.id)} aria-label={`Open invoice ${r.number}`}
+              <Button unstyled key={r.id} type="button" onClick={() => onOpen(r.id)} aria-label={`Open invoice ${r.number}`}
                 className={cn('min-h-11 min-w-11 whitespace-nowrap rounded-sm font-medium text-tm-cta underline underline-offset-4', focusRing)}>
                 {r.number}
-              </button>,
+              </Button>,
               <span key="customer" className="break-words">{r.customer}</span>,
               <strong key="balance" className="font-semibold">{r.outstanding}</strong>,
               r.total,

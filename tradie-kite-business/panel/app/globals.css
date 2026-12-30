@@ -4,6 +4,57 @@
 
 @source "../../../packages/ui/src";
 
+/* shadcn/ui inherits the active Panel palette, including portalled controls. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-secondary: var(--tm-fill-soft);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-muted: var(--tm-fill);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--panel-line);
+  --color-input: var(--input);
+  --color-ring: var(--tm-cta);
+  --color-destructive: var(--tm-danger-text);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+}
+
+:root {
+  --background: var(--tm-canvas);
+  --foreground: var(--tm-ink);
+  --primary: var(--tm-cta);
+  --primary-foreground: var(--tm-surface);
+  --card: var(--tm-surface);
+  --accent: var(--tm-fill-button);
+  --muted-foreground: var(--tm-muted);
+  --panel-line: var(--tm-hairline);
+  --input: var(--tm-hairline-strong);
+  --sidebar: var(--tm-fill);
+  --sidebar-foreground: var(--tm-ink);
+  --sidebar-accent: var(--tm-sidebar-hover);
+}
+
+.tm-os {
+  --background: var(--tm-os-canvas);
+  --accent: var(--tm-os-row-hover);
+  --muted-foreground: var(--tm-os-muted);
+  --panel-line: var(--tm-os-line);
+  --input: var(--tm-os-control-line);
+  --sidebar: var(--tm-os-sidebar);
+  --sidebar-foreground: var(--tm-os-nav-text);
+  --sidebar-accent: var(--tm-os-nav-on);
+}
+
 /* Panel shell styles — token-driven (DS v2 + ADR-0033 OS layer).
    All colours resolve to --tm-* tokens from packages/ui. */
 :root {
@@ -71,9 +122,10 @@ body {
 }
 
 /* Keep the existing compact type scale while making controls usable with gloves. */
-.panel-work .tm-os :is(button, .tm-btn, .tm-input, .tm-os-nv, .tm-tabs a) {
-  min-height: 44px;
-  min-width: 44px;
+.tm-os :is(.tm-btn[data-variant], .tm-icon-btn, input.tm-input, .tm-seg-btn, .tm-chip, .tm-tabs a, .tm-textlink),
+.panel-work .tm-os :is(button, .tm-input) {
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
 }
 .panel-work .tm-os .tm-toolbar .tm-btn[data-variant="primary"] { min-height: 48px; }
 .panel-work .tm-os .tm-toolbar .tm-page-actions { max-width: 100%; }
@@ -128,10 +180,10 @@ body {
 /* Status badges always include a text label alongside the colour */
 .panel-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 500; }
 .panel-badge-draft { background: var(--stone-pale); color: var(--stone); }
-.panel-badge-queued { background: var(--info-pale); color: var(--info); }
+.panel-badge-queued { background: var(--info-pale); color: var(--tm-workspace); }
 .panel-badge-building { background: var(--warning-pale); color: var(--warning-text); }
-.panel-badge-live { background: var(--cta-pale); color: var(--success); }
-.panel-badge-failed { background: var(--danger-pale); color: var(--danger); }
+.panel-badge-live { background: var(--cta-pale); color: var(--tm-forest); }
+.panel-badge-failed { background: var(--danger-pale); color: var(--tm-danger-text); }
 
 .panel-msg { padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--elevated); }
 .panel-msg-error { border-color: var(--danger); background: var(--danger-pale); color: var(--text-primary); }

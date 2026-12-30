@@ -1,7 +1,9 @@
 'use client'
 
+import { Button } from '../../../components/ui/button'
+import { FieldLabel } from '../../../components/ui/field'
+import { NativeSelect } from '../../../components/ui/native-select'
 import { useState } from 'react'
-import { Button, cn, focusRing } from '@tradiemate/ui'
 import { panelQuoteDraftSchema, type PanelQuoteDetail } from '@tradiemate/contracts/panel'
 import { CustomerPicker, type PickedCustomer } from '../../../components/customer-picker'
 import { FormDialog, useIntentKey, type FormIssues } from '../../../components/form-dialog'
@@ -24,10 +26,10 @@ function QuoteJob({ customerId, value, onChange, initial }: {
   const upcoming = jobs.items.filter(job => job.status === 'UPCOMING')
   return (
     <div>
-      <label className="block text-[13px] font-medium text-tm-os-muted">
+      <FieldLabel unstyled className="block text-[13px] font-medium text-tm-os-muted">
         Job (optional)
-        <select value={value} onChange={event => onChange(event.target.value)}
-          className={cn('mt-1.5 block min-h-11 w-full min-w-0 rounded-tm-os-control border border-tm-os-control-line bg-tm-surface px-2 text-base text-tm-ink sm:text-sm', focusRing)}>
+        <NativeSelect value={value} onChange={event => onChange(event.target.value)}
+          className="mt-1.5 block w-full">
           <option value="">No linked job</option>
           {value && !upcoming.some(job => job.jobId === value) && (
             <option value={value}>{initial?.jobTitle || 'Current job'}</option>
@@ -35,8 +37,8 @@ function QuoteJob({ customerId, value, onChange, initial }: {
           {upcoming.map(job => <option key={job.jobId} value={job.jobId}>
             {job.title}{job.scheduledAt && ` · ${formatDateTime(job.scheduledAt, timezone ?? undefined)}`}
           </option>)}
-        </select>
-      </label>
+        </NativeSelect>
+      </FieldLabel>
       {jobs.isLoading && <LoadingState label="Loading jobs" rows={1} />}
       {jobs.error && <ErrorState message={jobs.error.message} onRetry={() => jobs.refetch()} />}
       {jobs.hasNextPage && <LoadMore loaded={jobs.items.length} noun="jobs" hasMore

@@ -1,7 +1,9 @@
 "use client";
 
+import { Button } from "../../../components/ui/button";
+import { DashCard } from "../../../components/ui/card";
 import { useState } from "react";
-import { Button, DashCard, Eyebrow, Icon, LeaderRow } from "@tradiemate/ui";
+import { Eyebrow, Icon, LeaderRow } from "@tradiemate/ui";
 import { addOnBenefits, removeEffects } from "../_data/plan";
 
 export function PlanBoard() {

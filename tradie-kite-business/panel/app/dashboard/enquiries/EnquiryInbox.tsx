@@ -1,17 +1,10 @@
 "use client";
 
+import { Avatar } from "../../../components/ui/avatar";
+import { Button } from "../../../components/ui/button";
+import { DashCard } from "../../../components/ui/card";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Avatar,
-  Button,
-  DashCard,
-  Eyebrow,
-  Icon,
-  StatusDot,
-  cn,
-  focusRing,
-  type StatusTone,
-} from "@tradiemate/ui";
+import { Eyebrow, Icon, StatusDot, cn, focusRing, type StatusTone } from "@tradiemate/ui";
 import { useAcceptEnquiry, useEnquiries, useEnquiry } from "../../../lib/queries/website";
 import { toEnquiryRow, type EnquiryRow } from "../../../lib/adapters/website";
 import { EmptyState, ErrorState, LoadingState } from "../../../components/states";
@@ -35,7 +28,7 @@ const TONE: Record<EnquiryRow["statusTone"], StatusTone> = {
 /** Chip without a count — enquiry status totals are not returned by the API (ADR-0045). */
 function FilterChip({ children, selected, onSelect }: { children: string; selected: boolean; onSelect: () => void }) {
   return (
-    <button
+    <Button unstyled
       type="button"
       aria-pressed={selected}
       onClick={onSelect}
@@ -47,7 +40,7 @@ function FilterChip({ children, selected, onSelect }: { children: string; select
       )}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -100,7 +93,7 @@ export function EnquiryInbox() {
             <ul aria-label="Enquiries">
               {rows.map((item) => (
                 <li key={item.id} className="border-b border-tm-hairline">
-                  <button type="button" aria-pressed={item.id === selected?.id} onClick={() => setSelection(item.id)}
+                  <Button unstyled type="button" aria-pressed={item.id === selected?.id} onClick={() => setSelection(item.id)}
                     className={cn("flex w-full gap-3 rounded-tm-control px-4 py-3 text-left hover:bg-tm-fill", item.id === selected?.id && "bg-tm-fill", focusRing)}>
                     <Avatar name={item.name} tone="soft" size={28} />
                     <span className="grid min-w-0 flex-1 gap-1">
@@ -115,7 +108,7 @@ export function EnquiryInbox() {
                         {item.statusLabel} · {item.kindLabel}
                       </span>
                     </span>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

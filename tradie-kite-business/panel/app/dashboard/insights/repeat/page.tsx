@@ -1,4 +1,7 @@
-import { DashboardNote, MetricCards, SampleAction, Tag } from "@tradiemate/ui";
+import { DashboardNote } from "../../../../components/ui/alert";
+import { MetricCards } from "../../../../components/ui/card";
+import { SampleAction } from "../../../../components/ui/button";
+import { Tag } from "../../../../components/ui/badge";
 import { InsightsPage } from "../InsightsPage";
 import { repeatDue, repeatQuiet } from "../../_data/insights";
 

@@ -1,23 +1,17 @@
 "use client";
 
+import { Avatar } from "../../../components/ui/avatar";
+import { Button } from "../../../components/ui/button";
+import { DataRow, DataTable } from "../../../components/data-table";
+import { Group } from "../../../components/ui/card";
+import { SearchInput } from "../../../components/ui/input";
+import { Segmented } from "../../../components/ui/radio-group";
+import { FieldLabel } from "../../../components/ui/field";
+import { Textarea } from "../../../components/ui/textarea";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useSearchParams } from "next/navigation";
-import {
-  Avatar,
-  Button,
-  DataRow,
-  DataTable,
-  DashboardPage,
-  DetailPanel,
-  Group,
-  SearchInput,
-  Segmented,
-  TableScroll,
-  cn,
-  focusRing,
-  type Column,
-} from "@tradiemate/ui";
+import { DashboardPage, DetailPanel, TableScroll, cn, focusRing, type Column } from "@tradiemate/ui";
 import { useCustomers, useCustomer, useCustomerJobs, useSaveCustomerNotes } from "../../../lib/queries/facade";
 import { toCustomerRow, toCustomerHistoryRow, type CustomerRow } from "../../../lib/adapters/customers";
 import { FormDialog, useIntentKey } from "../../../components/form-dialog";
@@ -126,7 +120,7 @@ function Directory({ linkedCustomer }: { linkedCustomer: string | null }) {
           onChange={(value) => { clearSelection(); setFilter(value); }}
         />
         {showMoney ? (
-          <button
+          <Button unstyled
             type="button"
             aria-pressed={owingOnly}
             data-on={owingOnly}
@@ -138,7 +132,7 @@ function Directory({ linkedCustomer }: { linkedCustomer: string | null }) {
             )}
           >
             Owing
-          </button>
+          </Button>
         ) : null}
         {filter !== "All" && customers.hasNextPage && <span className="text-[12px] text-tm-os-muted">{filter} applies to the loaded matches. Load more to include the next page.</span>}
       </div>
@@ -301,11 +295,11 @@ function NoteForm({ customer, onCancel, onSaved }: { customer: CustomerRow; onCa
         const notes = String(data.get("notes") ?? "");
         save.mutate({ id: customer.id, notes, idempotencyKey: intentKey(notes) }, { onSuccess: onSaved });
       }}>
-      <label className="block">
+      <FieldLabel unstyled className="block">
         <span className="sr-only">Note for {customer.name}</span>
-        <textarea name="notes" className="w-full rounded-tm-os-control border border-tm-os-control-line p-3"
+        <Textarea unstyled name="notes" className="w-full rounded-tm-os-control border border-tm-os-control-line p-3"
           rows={4} maxLength={5000} defaultValue={customer.note} />
-      </label>
+      </FieldLabel>
       <p className="text-[13px] text-tm-os-muted">Internal only. The customer does not see this note.</p>
     </FormDialog>
   );

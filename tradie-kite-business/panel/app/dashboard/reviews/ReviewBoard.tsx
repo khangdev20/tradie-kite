@@ -1,13 +1,11 @@
 "use client";
 
+import { Button, FilterChipCount } from "../../../components/ui/button";
+import { DashCard } from "../../../components/ui/card";
+import { FieldLabel } from "../../../components/ui/field";
+import { Textarea } from "../../../components/ui/textarea";
 import { useRef, useState } from "react";
-import {
-  Button,
-  DashCard,
-  FilterChipCount,
-  cn,
-  focusRing,
-} from "@tradiemate/ui";
+import { cn, focusRing } from "@tradiemate/ui";
 import { useReviews, useReviewsSummary, useReplyToReview } from "../../../lib/queries/facade";
 import { toReviewCard, reviewDistribution, type ReviewCard } from "../../../lib/adapters/wave23";
 import { ConfirmDialog } from "../../../components/confirm";
@@ -20,7 +18,7 @@ type Filter = (typeof filters)[number];
 /** Chip without a count — used when the API does not return filter totals (ADR-0045). */
 function FilterChip({ children, selected, onSelect }: { children: string; selected: boolean; onSelect: () => void }) {
   return (
-    <button
+    <Button unstyled
       type="button"
       aria-pressed={selected}
       onClick={onSelect}
@@ -32,7 +30,7 @@ function FilterChip({ children, selected, onSelect }: { children: string; select
       )}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -159,9 +157,9 @@ function ReviewItem({ review }: { review: ReviewCard }) {
         onCancel={() => { if (!draft.trim() || window.confirm("Discard this reply?")) setWriting(false); }}
         onConfirm={() => reply.mutate({ id: review.id, reply: draft.trim(), idempotencyKey: intentKey.current }, { onSuccess: () => setWriting(false) })}
       >
-        <label className="block">
+        <FieldLabel unstyled className="block">
           <span className="sr-only">Reply to {review.name}</span>
-          <textarea
+          <Textarea unstyled
             aria-label={`Reply to ${review.name}`}
             placeholder="Write a short, friendly reply"
             rows={3}
@@ -177,7 +175,7 @@ function ReviewItem({ review }: { review: ReviewCard }) {
             }}
             className={cn("tm-input tm-textarea min-h-[72px] w-full", focusRing)}
           />
-        </label>
+        </FieldLabel>
         Your reply will appear publicly next to {review.name}&apos;s review.
         {reply.error && <p role="alert" className="mt-2 text-tm-danger-text">{reply.error.message}</p>}
       </ConfirmDialog>

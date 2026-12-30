@@ -1,15 +1,10 @@
 'use client'
 
+import { CardHeading, MetricCards } from "../../../components/ui/card";
+import { Segmented } from "../../../components/ui/radio-group";
+import { Button, TextLink } from "../../../components/ui/button";
 import { useState } from "react";
-import {
-  CardHeading,
-  DashboardPage,
-  MetricCards,
-  Segmented,
-  Button,
-  TextLink,
-  cn,
-} from "@tradiemate/ui";
+import { DashboardPage, cn } from "@tradiemate/ui";
 import { useQuotes, useQuotesSummary } from "../../../lib/queries/facade";
 import { quoteMetrics, quoteWon, toQuoteCard, type QuoteCard } from "../../../lib/adapters/wave23";
 import { QuoteDraft } from "./QuoteDraft";

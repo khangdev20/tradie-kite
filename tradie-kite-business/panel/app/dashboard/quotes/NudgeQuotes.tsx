@@ -1,7 +1,7 @@
 'use client'
 
+import { Button } from '../../../components/ui/button'
 import { useState } from 'react'
-import { Button } from '@tradiemate/ui'
 import { FormDialog, useIntentKey } from '../../../components/form-dialog'
 import { PanelApiError } from '../../../lib/api'
 import type { QuotesSummary } from '../../../lib/api/facade'

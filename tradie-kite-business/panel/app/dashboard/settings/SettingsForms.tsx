@@ -1,19 +1,14 @@
 "use client";
 
+import { Button, SampleAction } from "../../../components/ui/button";
+import { CardHeading, DashCard } from "../../../components/ui/card";
+import { DashInput } from "../../../components/ui/input";
+import { DashSwitch } from "../../../components/ui/switch";
+import { DashTextarea } from "../../../components/ui/textarea";
+import { DashboardTable } from "../../../components/data-table";
+import { Segmented } from "../../../components/ui/radio-group";
 import { useState } from "react";
-import {
-  Button,
-  CardHeading,
-  DashCard,
-  DashInput,
-  DashSwitch,
-  DashTextarea,
-  DashboardTable,
-  Eyebrow,
-  LeaderRow,
-  SampleAction,
-  Segmented,
-} from "@tradiemate/ui";
+import { Eyebrow, LeaderRow } from "@tradiemate/ui";
 import { usePanelSessionActions } from "../../panel-session";
 
 const views = ["Business", "Website and Google", "Security and activity"].map((label) => ({ label, value: label }));

@@ -1,5 +1,8 @@
 'use client'
 
+import { Badge } from '../../components/ui/badge'
+import { Button } from '../../components/ui/button'
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createSite } from '../../lib/api'
@@ -27,20 +30,20 @@ const BUILD_LABEL: Record<string, { text: string; cls: string }> = {
 
 function StatusBadge({ status }: { status: string }) {
   const s = STATUS_LABEL[status] ?? { text: status, cls: 'panel-badge-draft' }
-  return <span className={`panel-badge ${s.cls}`}>{s.text}</span>
+  return <Badge className={s.cls}>{s.text}</Badge>
 }
 
 /** Latest build status for one site; polls while a build runs. */
 function SiteBuildCell({ siteId }: { siteId: string }) {
   const versions = useSiteVersions(siteId)
-  if (versions.isLoading) return <span className="panel-badge panel-badge-queued">Checking…</span>
+  if (versions.isLoading) return <Badge className="panel-badge-queued">Checking…</Badge>
   const latest = versions.data?.items?.[0]
   if (!latest) return <span className="text-tm-muted">Not published</span>
   const b = BUILD_LABEL[latest.status] ?? { text: latest.status, cls: 'panel-badge-draft' }
   return (
-    <span className={`panel-badge ${b.cls}`} title={latest.buildError ?? undefined}>
+    <Badge className={b.cls} title={latest.buildError ?? undefined}>
       {b.text}
-    </span>
+    </Badge>
   )
 }
 
@@ -75,14 +78,13 @@ export default function SitesPage() {
           {publish.isSuccess && <span>Site build queued.</span>}
           {create.isPending && <span>Creating…</span>}
         </div>
-        <button
+        <Button variant="panel"
           type="button"
-          className="panel-btn"
           onClick={() => create.mutate()}
           disabled={create.isPending || !sites.data || sites.data.sites.length > 0}
         >
           {create.isPending ? 'Creating…' : 'Create site'}
-        </button>
+        </Button>
       </div>
 
       {sites.isLoading && <LoadingState label="Loading your sites" rows={3} />}
@@ -97,41 +99,40 @@ export default function SitesPage() {
 
       {sites.data && sites.data.sites.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="panel-table min-w-[540px]">
-            <caption>Sites for your business and their build status</caption>
-            <thead>
-              <tr>
-                <th scope="col">Address</th>
-                <th scope="col">Template</th>
-                <th scope="col">Status</th>
-                <th scope="col">Latest build</th>
-                <th scope="col">Updated</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table className="panel-table min-w-[540px]">
+            <TableCaption>Sites for your business and their build status</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Address</TableHead>
+                <TableHead scope="col">Template</TableHead>
+                <TableHead scope="col">Status</TableHead>
+                <TableHead scope="col">Latest build</TableHead>
+                <TableHead scope="col">Updated</TableHead>
+                <TableHead scope="col">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {sites.data.sites.map((site: SiteSummary) => (
-                <tr key={site.id}>
-                  <td>{site.slug}</td>
-                  <td>{site.templateId}</td>
-                  <td><StatusBadge status={site.status} /></td>
-                  <td><SiteBuildCell siteId={site.id} /></td>
-                  <td>{formatDateTime(site.updatedAt)}</td>
-                  <td>
-                    <button
+                <TableRow key={site.id}>
+                  <TableCell>{site.slug}</TableCell>
+                  <TableCell>{site.templateId}</TableCell>
+                  <TableCell><StatusBadge status={site.status} /></TableCell>
+                  <TableCell><SiteBuildCell siteId={site.id} /></TableCell>
+                  <TableCell>{formatDateTime(site.updatedAt)}</TableCell>
+                  <TableCell>
+                    <Button variant="panelSecondary"
                       type="button"
-                      className="panel-btn panel-btn-secondary"
                       onClick={() => openConfirm(site.id)}
                       disabled={publish.isPending}
                       aria-label={`Publish site ${site.slug}`}
                     >
                       Publish
-                    </button>
-                  </td>
-                </tr>
+                    </Button>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 

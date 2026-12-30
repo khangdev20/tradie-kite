@@ -1,16 +1,15 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import {
   DashboardLinksProvider,
-  DashboardShellHeader,
-  AccountMenu,
-  Sidebar,
   type SidebarGroup,
   DashLayout,
   isOsPanelRoute,
 } from '@tradiemate/ui'
+import { AccountMenu } from '../../components/shell/AccountMenu'
+import { PanelSidebar } from '../../components/shell/PanelSidebar'
 import { usePanelSession, usePanelSessionActions } from '../panel-session'
 import { panelWorkspace } from '../../lib/workspace'
 import { editorHref, webHomeHref } from './_links'
@@ -45,11 +44,19 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const session = usePanelSession()
   const { signOut, signingOut, notice } = usePanelSessionActions()
   const pathname = usePathname()
+  const [portalHost, setPortalHost] = useState<HTMLDivElement | null>(null)
   const density = isOsPanelRoute(pathname) ? 'os' : 'comfortable'
   const groups = panelNavigation(session.role === 'owner')
   const isWork = groups.some(group => group.label !== 'Website' && group.items.some(item => item.href === pathname))
   const workspace = panelWorkspace(session)
-  const account = { name: workspace.name, initials: workspace.initials, meta: workspace.meta }
+  const accountMenu = (
+    <AccountMenu
+      account={workspace}
+      align={density === 'os' ? 'start' : 'end'}
+      onSignOut={() => { void signOut() }}
+      signingOut={signingOut}
+    />
+  )
 
   return (
     <DashboardLinksProvider editorHref={editorHref} backHref={webHomeHref}>
@@ -57,26 +64,32 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         <DashLayout
           density={density}
           header={
-            <DashboardShellHeader
-              account={account}
-              onSignOut={() => { void signOut() }}
-              signingOut={signingOut}
-              notice={notice || undefined}
-              density={density}
-            />
+            <>
+              {/* Keep the sheet in the route's density and colour scope. */}
+              <div className="contents" ref={setPortalHost} />
+              {density === 'comfortable' && (
+                <header className="flex min-h-12 shrink-0 items-center justify-end border-b border-tm-hairline-strong bg-tm-surface px-4 py-1.5 sm:px-6">
+                  {accountMenu}
+                </header>
+              )}
+              {notice && (
+                <p role="alert" className={density === 'os'
+                  ? 'shrink-0 border-b border-tm-os-line bg-tm-warn-tint px-5 py-2 text-[13px] text-tm-warn-text'
+                  : 'shrink-0 border-b border-tm-hairline bg-tm-warn-tint px-4 py-2 text-tm-small text-tm-warn-text sm:px-6'}
+                >
+                  {notice}
+                </p>
+              )}
+            </>
           }
           sidebar={
-            <Sidebar
+            <PanelSidebar
               groups={groups}
+              pathname={pathname}
               backHref={webHomeHref}
               density={density}
-              workspace={workspace}
-              accountMenu={
-                <AccountMenu
-                  account={account} align="start" className="[&>button]:w-full"
-                  onSignOut={() => { void signOut() }} signingOut={signingOut}
-                />
-              }
+              container={portalHost}
+              accountMenu={accountMenu}
             />
           }
         >

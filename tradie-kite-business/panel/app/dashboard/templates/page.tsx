@@ -1,4 +1,5 @@
-import { DashboardPage, Eyebrow, ButtonLink } from "@tradiemate/ui";
+import { ButtonLink } from "../../../components/ui/button";
+import { DashboardPage, Eyebrow } from "@tradiemate/ui";
 import { SampleDataTag } from "../../../components/states";
 import { TemplatePicker } from "./TemplatePicker";
 

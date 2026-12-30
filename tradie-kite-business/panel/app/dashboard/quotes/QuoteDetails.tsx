@@ -1,7 +1,7 @@
 'use client'
 
+import { Button } from '../../../components/ui/button'
 import { useState } from 'react'
-import { Button } from '@tradiemate/ui'
 import type { PanelQuoteDetail } from '@tradiemate/contracts/panel'
 import { useQuote, useShareQuote } from '../../../lib/queries/facade'
 import { formatAUD, formatDate } from '../../../lib/format'

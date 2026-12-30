@@ -1,7 +1,7 @@
 'use client'
 
+import { Button } from './ui/button'
 import { useEffect, useRef } from 'react'
-import { Button } from '@tradiemate/ui'
 
 /**
  * "Load more" for cursor lists (ADR-0039, ADR-0042 D14, ADR-0045).

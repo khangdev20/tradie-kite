@@ -1,7 +1,9 @@
 'use client'
 
+import { DashCard } from "../../../components/ui/card";
+import { Segmented } from "../../../components/ui/radio-group";
 import { useState } from "react";
-import { BarChart, DashCard, DashboardPage, Eyebrow, LeaderRow, Segmented } from "@tradiemate/ui";
+import { BarChart, DashboardPage, Eyebrow, LeaderRow } from "@tradiemate/ui";
 import { useReports } from "../../../lib/queries/facade";
 import { reportMetrics } from "../../../lib/adapters/wave23";
 import { formatAUD, formatDate } from "../../../lib/format";

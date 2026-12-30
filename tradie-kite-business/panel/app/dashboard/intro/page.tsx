@@ -1,12 +1,6 @@
-import {
-  DashCard,
-  DashboardPage,
-  WebsiteAddress,
-  BackLink,
-  ButtonLink,
-  Icon,
-  type IconName,
-} from "@tradiemate/ui";
+import { DashCard } from "../../../components/ui/card";
+import { ButtonLink, BackLink } from "../../../components/ui/button";
+import { DashboardPage, WebsiteAddress, Icon, type IconName } from "@tradiemate/ui";
 import { SampleDataTag } from "../../../components/states";
 
 export const metadata = { title: "Your own website" };

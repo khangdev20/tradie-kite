@@ -1,16 +1,12 @@
 "use client";
 
+import { Button, IconButton } from "../../../components/ui/button";
+import { Group, GroupHeader } from "../../../components/ui/card";
+import { Segmented } from "../../../components/ui/radio-group";
+import { FieldLabel } from "../../../components/ui/field";
+import { NativeSelect } from "../../../components/ui/native-select";
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import {
-  Button,
-  DashboardPage,
-  Group,
-  GroupHeader,
-  IconButton,
-  Segmented,
-  cn,
-  focusRing,
-} from "@tradiemate/ui";
+import { DashboardPage, cn, focusRing } from "@tradiemate/ui";
 import { useSchedule, useAssignJob } from "../../../lib/queries/facade";
 import { schedulePeople, scheduleJobsFor, scheduleUnassigned } from "../../../lib/adapters/wave23";
 import { ConfirmDialog } from "../../../components/confirm";
@@ -211,7 +207,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
                             dropCell === cell && "bg-tm-cta-tint")}
                         >
                           {cellJobs.map((job) => (
-                            <button
+                            <Button unstyled
                               type="button"
                               key={job.id}
                               id={`job-${job.id}`}
@@ -227,7 +223,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
                               <b className="font-semibold">{job.time}</b><br />{[job.work, job.suburb].filter(Boolean).join(", ")}
                               {job.customerName ? <span className="mt-0.5 block truncate text-tm-os-muted">{job.customerName}{job.customerPhone ? ` · ${job.customerPhone}` : ""}</span> : null}
                               {job.notes ? <span className="mt-0.5 block truncate italic text-tm-os-muted">{job.notes}</span> : null}
-                            </button>
+                            </Button>
                           ))}
                           {canPlace && !cellJobs.length ? <p className="px-0.5 py-1.5 text-[12px] text-tm-cta">Put here</p> : null}
                         </div>
@@ -240,7 +236,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
           ) : view === "day" && data ? (
             <div role="region" aria-label={`Schedule for ${dayLabels[dayIndex]}`} className="space-y-3 rounded-tm-os-card border border-tm-os-line bg-tm-surface p-4">
               {people.flatMap((person) => scheduleJobsFor(data, person.id, activeDay, zone).map((job) => (
-                <button key={job.id} type="button" id={`job-${job.id}`} aria-pressed={picked === job.id}
+                <Button unstyled key={job.id} type="button" id={`job-${job.id}`} aria-pressed={picked === job.id}
                   className={cn("block min-h-12 w-full rounded-[5px] border-l-[3px] border-tm-cta bg-tm-os-ev-ok px-3 py-2 text-left text-[13px]",
                     picked === job.id && "ring-2 ring-tm-cta", focusRing)}
                   onClick={() => pickJob(job.id, activeDay)}>
@@ -248,7 +244,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
                   <span className="block break-words">{[job.work, job.suburb].filter(Boolean).join(", ")}</span>
                   {job.customerName ? <span className="block text-[12px] text-tm-os-muted">{job.customerName}{job.customerPhone ? ` · ${job.customerPhone}` : ""}</span> : null}
                   {job.notes ? <span className="block text-[12px] italic text-tm-os-muted">{job.notes}</span> : null}
-                </button>
+                </Button>
               )))}
               {!people.some((p) => scheduleJobsFor(data, p.id, activeDay, zone).length) && (
                 <p className="text-[13px] text-tm-os-muted">{unassigned.length ? "No one has been assigned yet." : "No jobs on this day yet."}</p>
@@ -261,7 +257,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
           <Group aria-label="Not given out yet">
             <GroupHeader actions={<span className="font-normal text-tm-os-muted">{unassigned.length}</span>}>Not given out yet</GroupHeader>
             {unassigned.length ? unassigned.map((job) => (
-              <button
+              <Button unstyled
                 key={job.id}
                 id={`job-${job.id}`}
                 type="button"
@@ -277,7 +273,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
                   {job.customerName && <span className="block break-words text-[12px] text-tm-os-muted">{job.customerName}</span>}
                   <span className="mt-px block text-[12px] text-tm-os-muted">{job.scheduledAt ? `${formatDay(job.scheduledAt, zone)} · ${job.time}` : "No time yet"}</span>
                 </span>
-              </button>
+              </Button>
             )) : (
               <p className="tm-row flex min-h-10 items-center px-3.5 text-[13px] text-tm-os-muted">Every job has someone on it.</p>
             )}
@@ -285,17 +281,17 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
           {picked != null && people.length > 0 && days.length > 0 ? (
             <div className="mt-4 space-y-2 border-t border-dashed border-tm-hairline-strong pt-3">
               <p className="text-[13px] text-tm-os-muted">Choose a day and person</p>
-              <label className="flex flex-col gap-1 text-[13px]">
+              <FieldLabel unstyled className="flex flex-col gap-1 text-[13px]">
                 <span className="font-medium">Day</span>
-                <select
+                <NativeSelect unstyled
                   ref={picker}
                   className={cn("min-h-11 rounded-tm-os-control border border-tm-os-control-line bg-tm-surface px-2 text-[13px]", focusRing)}
                   value={days.includes(keyboardDay) ? keyboardDay : days[0]}
                   onChange={(event) => setKeyboardDay(event.target.value)}
                 >
                   {days.map((d, i) => <option key={d} value={d}>{dayLabels[i]}</option>)}
-                </select>
-              </label>
+                </NativeSelect>
+              </FieldLabel>
               <div className="flex flex-wrap gap-2">
                 {people.map((p) => {
                   const blocked = p.licenceStatus === "blocked";

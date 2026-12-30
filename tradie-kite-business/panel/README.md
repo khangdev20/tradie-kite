@@ -10,6 +10,12 @@ From a fresh checkout, build the shared server packages with `npm run build -w @
 
 Run `npm run test -w @tradiemate/business-panel` for the UI suite. Run `npm run test:server -w @tradiemate/business-panel` with disposable loopback PostgreSQL and Redis fixtures for the HTTP suite.
 
+## Panel UI
+
+The Panel owns its [shadcn/ui](https://ui.shadcn.com/) components in [`components/ui/`](components/ui/) using the Radix Nova registry and the aliases in [`components.json`](components.json). Run the shadcn CLI from this directory. Review registry updates against local variants, native form semantics and focus handling before accepting them.
+
+[ADR-0168](../../docs/decisions/2026-12-31-business-panel-shadcn-ui.md) keeps the existing TradieKite tokens, icons and page layouts from `@tradiemate/ui`. Map semantic colours in [`app/globals.css`](app/globals.css) and check both regular and compact (`.tm-os`) pages, including menus and dialogs. Use `cn` from [`lib/utils.ts`](lib/utils.ts) to merge classes without dropping custom text sizes.
+
 ## Cloudflare Workers source and local verification
 
 With Node.js 22 or newer, `npm run build:worker -w @tradiemate/business-panel` generates `.open-next/worker.js` as the combined entry point. It routes the Panel pages to the Next.js adapter and Business HTTP to the shared handlers on the Worker. Build in a clean checkout with the public `CORE_AUTH_URL`, `NEXT_PUBLIC_WEB_URL` and `PANEL_URL` values. The build rejects server variables in dotenv files because OpenNext embeds those files in its output.

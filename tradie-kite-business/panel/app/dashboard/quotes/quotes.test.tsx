@@ -171,6 +171,8 @@ describe('ADR-0156 · Quote operations', () => {
       customerId: customer.id, jobId: job.jobId,
       items: [{ description: 'Fit lights', quantity: 1.125, unitPriceCents: 1999, kind: 'labour' }],
     })
+    expect(screen.queryByRole('radio', { name: 'Drafts' })).toBeNull()
+    fireEvent.click(button('Done'))
     expect(screen.getByRole('radio', { name: 'Drafts' }).getAttribute('aria-checked')).toBe('true')
   })
 

@@ -1,7 +1,9 @@
 'use client'
 
+import { Button } from './ui/button'
+import { FieldLabel } from './ui/field'
+import { Input } from './ui/input'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button } from '@tradiemate/ui'
 import { FormDialog } from './form-dialog'
 
 /** Keep the private URL in this open dialog only. Never put it in a query or mutation cache. */
@@ -29,11 +31,11 @@ export function PrivateLink({ customerName, expiry, url, onClose }: {
       <Button className="min-h-12!" variant="secondary" onClick={() => { void copy() }}>Copy link</Button>
       <p role="status" className="empty:hidden">{status === 'copied' ? 'Link copied.' : ''}</p>
       {status === 'manual' && (
-        <label className="block">
+        <FieldLabel unstyled className="block">
           Select the link and copy it manually.
-          <input readOnly type="text" autoComplete="off" value={url} onFocus={event => event.target.select()}
+          <Input unstyled readOnly type="text" autoComplete="off" value={url} onFocus={event => event.target.select()}
             className="mt-2 min-h-11 w-full rounded-tm-os-control border border-tm-os-control-line px-2" />
-        </label>
+        </FieldLabel>
       )}
     </FormDialog>
   )

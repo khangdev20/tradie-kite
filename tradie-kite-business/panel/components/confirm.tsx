@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { Button } from './ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, firstDialogField } from './ui/dialog'
 
 /**
  * Confirm step for customer-visible / irreversible actions. Names the effect and the
@@ -25,70 +27,34 @@ export function ConfirmDialog({
   onConfirm: () => void
   onCancel: () => void
 }) {
-  const panelRef = useRef<HTMLDivElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
-  const restoreRef = useRef<HTMLElement | null>(null)
-  const cancelRef = useRef(onCancel)
-  const pendingRef = useRef(pending)
-
-  // Parent callbacks change as the user types. Keep the original focus target throughout.
-  useEffect(() => { pendingRef.current = pending; cancelRef.current = onCancel }, [pending, onCancel])
-
-  useEffect(() => {
-    if (!open) return
-    restoreRef.current = document.activeElement as HTMLElement | null
-    const input = panelRef.current?.querySelector<HTMLElement>('input:not(:disabled), textarea:not(:disabled), select:not(:disabled)')
-    const initial = input ?? confirmRef.current
-    initial?.focus()
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        if (!pendingRef.current) cancelRef.current()
-        return
-      }
-      if (event.key !== 'Tab') return
-      const focusables = panelRef.current?.querySelectorAll<HTMLElement>(
-        ':is(button, [href], input, select, textarea, [tabindex]):not([tabindex="-1"]):not(:disabled)',
-      )
-      if (!focusables || focusables.length === 0) return
-      const first = focusables[0]
-      const last = focusables[focusables.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      restoreRef.current?.focus()
-    }
-  }, [open])
-
   if (!open) return null
+
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-tm-card border border-tm-hairline bg-tm-surface p-6 shadow-lg"
+    <Dialog open={open} onOpenChange={next => { if (!next && !pending) onCancel() }}>
+      <DialogContent
+        className="max-w-md border border-tm-hairline p-6 shadow-lg"
+        onOpenAutoFocus={event => {
+          const panel = event.target instanceof HTMLElement ? event.target : null
+          const target = firstDialogField(panel, true) ?? confirmRef.current
+          if (!target || target.matches(':disabled')) return
+          event.preventDefault()
+          target.focus()
+        }}
       >
-        <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
-        <div className="mt-2 text-[13px] leading-5 text-tm-muted">{children}</div>
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button type="button" className="panel-btn panel-btn-secondary" onClick={() => { if (!pending) onCancel() }} aria-disabled={pending}>
+        <DialogTitle className="text-[16px] tracking-tight">{title}</DialogTitle>
+        <DialogDescription asChild>
+          <div className="mt-2 text-[13px] leading-5 text-tm-muted">{children}</div>
+        </DialogDescription>
+        <DialogFooter className="mt-5">
+          <Button variant="panelSecondary" type="button" onClick={() => { if (!pending) onCancel() }} aria-disabled={pending}>
             Cancel
-          </button>
-          <button ref={confirmRef} type="button" className="panel-btn min-h-12!" disabled={disabled} onClick={() => { if (!pending) onConfirm() }} aria-disabled={pending || disabled}>
+          </Button>
+          <Button variant="panel" ref={confirmRef} type="button" className="min-h-12!" disabled={disabled} onClick={() => { if (!pending && !disabled) onConfirm() }} aria-disabled={pending || disabled}>
             {pending ? 'Working…' : confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

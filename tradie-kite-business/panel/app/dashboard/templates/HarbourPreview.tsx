@@ -1,24 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  CardHeading,
-  DashCard,
-  DashboardNote,
-  DashboardPage,
-  Eyebrow,
-  LeaderRow,
-  Photo,
-  SampleAction,
-  Segmented,
-  TornPanel,
-  Avatar,
-  BackLink,
-  Button,
-  ButtonLink,
-  Rating,
-  cn,
-} from "@tradiemate/ui";
+import { CardHeading, DashCard } from "../../../components/ui/card";
+import { DashboardNote } from "../../../components/ui/alert";
+import { Segmented } from "../../../components/ui/radio-group";
+import { Avatar } from "../../../components/ui/avatar";
+import { useRef, useState } from "react";
+import { DashboardPage, Eyebrow, LeaderRow, Photo, TornPanel, Rating, cn } from "@tradiemate/ui";
+import { Button, ButtonLink, SampleAction, BackLink } from "../../../components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../../components/ui/dialog";
 import { editorHref } from "../_links";
 
 const options = [{ value: "desktop", label: "Desktop" }, { value: "phone", label: "Phone" }] as const;
@@ -98,33 +87,28 @@ export function HarbourPreview({ purchase = false }: { purchase?: boolean }) {
 }
 
 function PurchaseDialog({ onClose }: { onClose: (paid: boolean) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    element.showModal();
-    return () => { if (element.open) element.close(); };
-  }, []);
-
   return (
-    <dialog ref={dialog} aria-labelledby="harbour-purchase-title"
-      onCancel={(event) => { event.preventDefault(); onClose(false); }}
-      className="fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-[440px] overflow-y-auto bg-transparent text-tm-ink backdrop:bg-tm-ink/45">
-      <TornPanel>
-        <Eyebrow>ONE-OFF PURCHASE</Eyebrow>
-        <h2 id="harbour-purchase-title" className="mt-1 text-2xl font-semibold tracking-tight">Publish with Harbour</h2>
-        <p className="mt-2 text-tm-small text-tm-muted">Harbour is a paid template. Buy it once and it stays with Dave&apos;s Plumbing, even if you switch away and back.</p>
-        <div className="mt-3">
-          <LeaderRow label="Harbour template" value="$9.00" /><LeaderRow label="Includes GST" value="$0.82" />
-          <LeaderRow label="Total" value="A$9.00" strong className="mt-2 border-t border-tm-ink" />
-        </div>
-        <p className="mt-3 text-[13px] text-tm-muted">Paid to TradieKite, not taken from your customers&apos; payments. Changed your mind before publishing? We refund it.</p>
-        <div className="mt-4 space-y-2">
-          <Button fullWidth onClick={() => onClose(true)}>Pay A$9.00 and publish</Button>
-          <Button fullWidth variant="secondary" onClick={() => onClose(false)}>Not now</Button>
-        </div>
-        <p className="mt-3 text-center text-[12px] text-tm-muted">Secure payment by Stripe. Card on file: Visa ending 4821</p>
-      </TornPanel>
-    </dialog>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(false); }}>
+      <DialogContent
+        className="max-h-[calc(100dvh_-_2rem)] max-w-[440px] rounded-none bg-transparent"
+        overlayClassName="bg-tm-ink/45"
+      >
+        <TornPanel>
+          <Eyebrow>ONE-OFF PURCHASE</Eyebrow>
+          <DialogTitle className="mt-1 text-2xl tracking-tight">Publish with Harbour</DialogTitle>
+          <DialogDescription className="mt-2 text-tm-small text-tm-muted">Harbour is a paid template. Buy it once and it stays with Dave&apos;s Plumbing, even if you switch away and back.</DialogDescription>
+          <div className="mt-3">
+            <LeaderRow label="Harbour template" value="$9.00" /><LeaderRow label="Includes GST" value="$0.82" />
+            <LeaderRow label="Total" value="A$9.00" strong className="mt-2 border-t border-tm-ink" />
+          </div>
+          <p className="mt-3 text-[13px] text-tm-muted">Paid to TradieKite, not taken from your customers&apos; payments. Changed your mind before publishing? We refund it.</p>
+          <div className="mt-4 space-y-2">
+            <Button fullWidth onClick={() => onClose(true)}>Pay A$9.00 and publish</Button>
+            <Button fullWidth variant="secondary" onClick={() => onClose(false)}>Not now</Button>
+          </div>
+          <p className="mt-3 text-center text-[12px] text-tm-muted">Secure payment by Stripe. Card on file: Visa ending 4821</p>
+        </TornPanel>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,7 +1,9 @@
 "use client";
 
+import { Button } from "../../../components/ui/button";
+import { DashCard } from "../../../components/ui/card";
 import { useEffect, useRef, useState } from "react";
-import { Button, DashCard, Icon, StatusDot } from "@tradiemate/ui";
+import { Icon, StatusDot } from "@tradiemate/ui";
 import { integrations, type IntegrationSample } from "../_data/integrations";
 
 export function IntegrationsBoard() {

@@ -1,4 +1,5 @@
-import { DashboardPage, SampleAction } from "@tradiemate/ui";
+import { SampleAction } from "../../../components/ui/button";
+import { DashboardPage } from "@tradiemate/ui";
 import { SampleDataTag } from "../../../components/states";
 import { TeamDirectory } from "./TeamDirectory";
 

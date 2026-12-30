@@ -1,9 +1,11 @@
 'use client'
 
+import { Button } from '../../../components/ui/button'
+import { DashCard } from '../../../components/ui/card'
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { z } from 'zod'
-import { Button, DashCard, DashboardPage } from '@tradiemate/ui'
+import { DashboardPage } from '@tradiemate/ui'
 import { usePanelSession } from '../../panel-session'
 import { usePaymentsSummary } from '../../../lib/queries/facade'
 import { toPaymentMetrics } from '../../../lib/adapters/payments'

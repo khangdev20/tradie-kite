@@ -1,12 +1,8 @@
-import {
-  CashFlowChart,
-  DashboardNote,
-  DashboardTable,
-  StackedBar,
-  Tag,
-  TextLink,
-  type Column,
-} from "@tradiemate/ui";
+import { DashboardNote } from "../../../components/ui/alert";
+import { DashboardTable } from "../../../components/data-table";
+import { Tag } from "../../../components/ui/badge";
+import { TextLink } from "../../../components/ui/button";
+import { CashFlowChart, StackedBar, type Column } from "@tradiemate/ui";
 import { InsightsPage } from "./InsightsPage";
 import { editorHref } from "../_links";
 import { cashFlow, profitByJobType } from "../_data/insights";

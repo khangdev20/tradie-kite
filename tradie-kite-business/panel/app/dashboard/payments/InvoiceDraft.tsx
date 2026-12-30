@@ -1,7 +1,10 @@
 'use client'
 
+import { Button } from '../../../components/ui/button'
+import { FieldLabel } from '../../../components/ui/field'
+import { Input } from '../../../components/ui/input'
 import { useState } from 'react'
-import { Button, cn, focusRing } from '@tradiemate/ui'
+import { cn, focusRing } from '@tradiemate/ui'
 import {
   panelInvoicePreviewBodySchema, type PanelInvoiceJob, type PanelInvoiceJobDetail,
 } from '@tradiemate/contracts/panel'
@@ -41,11 +44,11 @@ export function InvoiceDraft({ onCancel, onOpen }: DraftActions) {
             : <ul className="divide-y divide-tm-os-line">
               {jobs.items.map(job => (
                 <li key={job.jobId}>
-                  <button type="button" className={cn('block min-h-12 w-full rounded-sm py-3 text-left break-words hover:bg-tm-os-row-hover', focusRing)}
+                  <Button unstyled type="button" className={cn('block min-h-12 w-full rounded-sm py-3 text-left break-words hover:bg-tm-os-row-hover', focusRing)}
                     onClick={() => job.invoiceId ? onOpen(job.invoiceId, job) : setSelected(job)}>
                     <span className="block font-medium">{job.invoiceId ? 'Open invoice for' : 'Choose'} {job.title}</span>
                     <span className="block text-[13px] text-tm-os-muted">{job.customerName}</span>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>}
@@ -200,15 +203,15 @@ function EditDraft({ initial, onCancel, onOpen, onBack }: DraftActions & {
           className={cn('min-w-0 rounded-sm', focusRing)}>
           <h3 id="accepted-quotes" className="font-medium">Choose an accepted quote</h3>
           {acceptedQuotes.map((item, index) => (
-            <label key={item.id} className="flex min-h-12 cursor-pointer items-center gap-3 border-b border-tm-os-line py-2">
-              <input type="radio" name="quote" value={item.id} required checked={quoteId === item.id}
+            <FieldLabel unstyled key={item.id} className="flex min-h-12 cursor-pointer items-center gap-3 border-b border-tm-os-line py-2">
+              <Input unstyled type="radio" name="quote" value={item.id} required checked={quoteId === item.id}
                 className={cn('size-5 shrink-0 accent-tm-cta', focusRing)}
                 onChange={() => { setQuoteId(item.id); setIssues({}); preview.reset() }} />
               <span className="min-w-0 break-words">
                 <span className="block">Quote {index + 1} · {formatAUD(item.totalCents)}{item.createdAt && ` · ${formatDate(item.createdAt, timezone)}`}</span>
                 <span className="text-[13px] text-tm-os-muted">{item.items[0]?.description}</span>
               </span>
-            </label>
+            </FieldLabel>
           ))}
           {issues.quoteId && <p id="quote-error" className="text-tm-danger-text">{issues.quoteId}</p>}
         </div>

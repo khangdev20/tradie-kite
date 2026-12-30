@@ -1,7 +1,7 @@
 'use client'
 
+import { DashTextarea } from '../../../components/ui/textarea'
 import { useState } from 'react'
-import { DashTextarea } from '@tradiemate/ui'
 import { panelCustomerCreateBodySchema } from '@tradiemate/contracts/panel'
 import { EntryField, FormDialog, fieldIssues, useIntentKey, type FormIssues } from '../../../components/form-dialog'
 import { useCreateCustomer } from '../../../lib/queries/facade'

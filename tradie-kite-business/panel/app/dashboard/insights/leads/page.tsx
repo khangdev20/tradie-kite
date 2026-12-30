@@ -1,11 +1,7 @@
-import {
-  ButtonLink,
-  DashboardNote,
-  DashboardTable,
-  StackedBar,
-  type Column,
-  cn,
-} from "@tradiemate/ui";
+import { ButtonLink } from "../../../../components/ui/button";
+import { DashboardNote } from "../../../../components/ui/alert";
+import { DashboardTable } from "../../../../components/data-table";
+import { StackedBar, type Column, cn } from "@tradiemate/ui";
 import { InsightsPage } from "../InsightsPage";
 import { leadSources, leadSuburbs } from "../../_data/insights";
 

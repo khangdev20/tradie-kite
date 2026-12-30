@@ -1,9 +1,10 @@
 'use client'
 
+import { AccountMenu } from '../components/shell/AccountMenu'
+import { Button } from '../components/ui/button'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePathname } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AccountMenu } from '@tradiemate/ui'
 import { getPanelSession, onPanelSessionChange, PanelApiError, type PanelSession } from '../lib/api'
 import { panelWorkspace } from '../lib/workspace'
 
@@ -158,8 +159,8 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
   )
 
   const signOutButton = (
-    <button type="button" className="panel-btn panel-btn-secondary" disabled={signingOut}
-      onClick={() => void signOut()}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
+    <Button variant="panelSecondary" type="button" disabled={signingOut}
+      onClick={() => void signOut()}>{signingOut ? 'Signing out…' : 'Sign out'}</Button>
   )
 
   if (!session || status !== 'ready' || restricted) {
@@ -172,13 +173,13 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
         {forbidden && (
           <>
             <p className="panel-sub">{restricted ? 'Only the business owner can open this page.' : 'Ask your business owner for manager access.'}</p>
-            {restricted ? <a className="panel-btn panel-btn-secondary panel-auth-link" href="/dashboard">Back to overview</a> : signOutButton}
+            {restricted ? <Button variant="panelSecondary" className="panel-auth-link" asChild><a href="/dashboard">Back to overview</a></Button> : signOutButton}
           </>
         )}
         {status === 'unavailable' && (
           <>
             <p className="panel-sub">TradieKite couldn’t confirm your access. Check your connection and try again.</p>
-            <button type="button" className="panel-btn" onClick={() => void refresh(true)}>Try again</button>
+            <Button variant="panel" type="button" onClick={() => void refresh(true)}>Try again</Button>
           </>
         )}
         {status === 'loading' && !restricted && <p role="status" className="panel-sub">Checking whether you can open the Business panel…</p>}

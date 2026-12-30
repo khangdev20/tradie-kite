@@ -1,7 +1,10 @@
 "use client";
 
+import { DashCard } from "../../../components/ui/card";
+import { Segmented } from "../../../components/ui/radio-group";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../../components/ui/table";
 import { useState } from "react";
-import { BarChart, DashCard, DashboardPage, Eyebrow, LeaderRow, Segmented } from "@tradiemate/ui";
+import { BarChart, DashboardPage, Eyebrow, LeaderRow } from "@tradiemate/ui";
 import { useTraffic } from "../../../lib/queries/website";
 import { trafficSeries } from "../../../lib/adapters/website";
 import { EmptyState, ErrorState, LoadingState } from "../../../components/states";
@@ -45,13 +48,13 @@ export function TrafficReport() {
                   <BarChart bars={series.map((p) => ({ value: p.value, label: p.label }))}
                     ariaLabel={`${totalVisits} visits over ${series.length} days. The busiest day had ${maxVisits} visits.`} />
                   {/* Text alternative to the chart (ADR-0042 §3.1). */}
-                  <table className="sr-only">
-                    <caption>Visits per day</caption>
-                    <thead><tr><th scope="col">Day</th><th scope="col">Visits</th></tr></thead>
-                    <tbody>
-                      {series.map((p) => <tr key={p.label}><th scope="row">{p.label}</th><td>{p.value}</td></tr>)}
-                    </tbody>
-                  </table>
+                  <Table className="sr-only">
+                    <TableCaption>Visits per day</TableCaption>
+                    <TableHeader><TableRow><TableHead scope="col">Day</TableHead><TableHead scope="col">Visits</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {series.map((p) => <TableRow key={p.label}><TableHead scope="row">{p.label}</TableHead><TableCell>{p.value}</TableCell></TableRow>)}
+                    </TableBody>
+                  </Table>
                 </>
               ) : (
                 <EmptyState title="No visits in this period yet." message="Counts appear after people visit your published site." />

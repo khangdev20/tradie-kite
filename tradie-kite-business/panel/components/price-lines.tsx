@@ -1,7 +1,9 @@
 'use client'
 
+import { Button } from './ui/button'
+import { FieldLabel } from './ui/field'
+import { NativeSelect } from './ui/native-select'
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
-import { Button, cn, focusRing } from '@tradiemate/ui'
 import { formatAUD } from '../lib/format'
 import { EntryField, type FormIssues } from './form-dialog'
 
@@ -78,13 +80,13 @@ export function PriceLines({ lines, setLines, issues, max = 50, min = 1, showKin
         <fieldset key={line.key} className="min-w-0 space-y-3 border-t border-tm-os-line pt-2">
           <legend className="pr-2 text-[13px] font-semibold">Line {index + 1}</legend>
           {showKind && (
-            <label className="flex min-h-11 flex-wrap items-center justify-between gap-1 text-[13px] font-medium text-tm-os-muted">
+            <FieldLabel unstyled className="flex min-h-11 flex-wrap items-center justify-between gap-1 text-[13px] font-medium text-tm-os-muted">
               Type
-              <select className={cn('min-h-11 w-40 max-w-full rounded-tm-os-control border border-tm-os-control-line bg-tm-surface px-2 text-base text-tm-ink sm:text-sm', focusRing)}
+              <NativeSelect className="w-40 max-w-full"
                 value={line.kind} onChange={event => edit(index, { kind: event.target.value as PriceLine['kind'] })}>
                 {Object.entries(kinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-              </select>
-            </label>
+              </NativeSelect>
+            </FieldLabel>
           )}
           <EntryField label="Description" name="description" maxLength={250} required value={line.description}
             onChange={event => edit(index, { description: event.target.value })} error={issues[`items.${index}.description`]} />

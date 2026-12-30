@@ -1,4 +1,6 @@
-import { CardHeading, DashboardPage, TextLink, ButtonLink } from "@tradiemate/ui";
+import { CardHeading } from "../../../components/ui/card";
+import { ButtonLink, TextLink } from "../../../components/ui/button";
+import { DashboardPage } from "@tradiemate/ui";
 import { SampleDataTag } from "../../../components/states";
 
 export const metadata = { title: "Weekly digest" };

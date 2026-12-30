@@ -1,7 +1,8 @@
 'use client'
 
+import { Button } from './ui/button'
 import { useEffect, useRef, useState } from 'react'
-import { Button, cn, focusRing } from '@tradiemate/ui'
+import { cn, focusRing } from '@tradiemate/ui'
 import type { CustomerDetail } from '../lib/api/facade'
 import { useCustomers } from '../lib/queries/facade'
 import { EntryField } from './form-dialog'
@@ -60,11 +61,11 @@ function CustomerResults({ error, onSelect }: { error?: string; onSelect: (custo
           : !customers.items.length ? <p role="status" className="mt-2 text-[13px] text-tm-os-muted">No customers found.</p>
             : <div className="mt-2 max-h-44 overflow-y-auto rounded-tm-os-control border border-tm-os-line">
               {customers.items.map((customer) => (
-                <button type="button" key={customer.id} onClick={() => onSelect(customer)}
+                <Button unstyled type="button" key={customer.id} onClick={() => onSelect(customer)}
                   className={cn('block min-h-12 w-full border-b border-tm-os-row-line px-3 py-2 text-left last:border-0 hover:bg-tm-os-row-hover focus-visible:outline-offset-[-3px]!', focusRing)}>
                   <span className="block break-words font-medium">{customer.name}</span>
                   <span className="block text-[13px] text-tm-os-muted">{customer.phone}{customer.suburb && ` · ${customer.suburb}`}</span>
-                </button>
+                </Button>
               ))}
             </div>}
       {!searching && customers.hasNextPage && <LoadMore loaded={customers.items.length} noun="customers" hasMore

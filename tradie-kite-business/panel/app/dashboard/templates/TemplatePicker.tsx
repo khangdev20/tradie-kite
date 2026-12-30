@@ -1,17 +1,13 @@
 "use client";
 
+import { ButtonLink, TextLink } from "../../../components/ui/button";
+import { DashCard } from "../../../components/ui/card";
+import { DashboardNote } from "../../../components/ui/alert";
+import { Pill } from "../../../components/ui/badge";
+import { FieldLabel } from "../../../components/ui/field";
+import { Input } from "../../../components/ui/input";
 import { useState } from "react";
-import {
-  ButtonLink,
-  DashCard,
-  DashboardNote,
-  Eyebrow,
-  Pill,
-  StatusText,
-  TextLink,
-  cn,
-  focusRing,
-} from "@tradiemate/ui";
+import { Eyebrow, StatusText, cn, focusRing } from "@tradiemate/ui";
 import { PACKS, isFreePack, packTierLabel, type TemplatePack } from "../../../components/site-editor/packs";
 
 export function TemplatePicker() {
@@ -25,14 +21,14 @@ export function TemplatePicker() {
           {PACKS.map((pack: TemplatePack) => {
             const selected = current.id === pack.id;
             return (
-              <label
+              <FieldLabel unstyled
                 key={pack.id}
                 className={cn(
                   "relative cursor-pointer rounded-tm-card border bg-tm-surface p-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-tm-cta",
                   selected ? "border-tm-cta" : "border-tm-hairline",
                 )}
               >
-                <input
+                <Input unstyled
                   className={`sr-only ${focusRing}`}
                   type="radio"
                   name="template"
@@ -54,7 +50,7 @@ export function TemplatePicker() {
                 {selected ? (
                   <span className="mt-2 block"><StatusText>Selected</StatusText></span>
                 ) : null}
-              </label>
+              </FieldLabel>
             );
           })}
         </div>

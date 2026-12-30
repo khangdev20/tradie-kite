@@ -1,15 +1,9 @@
 'use client'
 
-import {
-  ButtonLink,
-  DashboardPage,
-  Group,
-  GroupHeader,
-  GroupRow,
-  Icon,
-  StatBand,
-  Tag,
-} from "@tradiemate/ui";
+import { ButtonLink } from "../../components/ui/button";
+import { Group, GroupHeader } from "../../components/ui/card";
+import { Tag } from "../../components/ui/badge";
+import { DashboardPage, GroupRow, Icon, StatBand } from "@tradiemate/ui";
 import { NewJobButton } from "../../components/new-job";
 import { usePanelSession } from "../panel-session";
 import { useOverview } from "../../lib/queries/facade";

@@ -1,4 +1,7 @@
-import { Avatar, ButtonLink, DashboardNote, StackedBar } from "@tradiemate/ui";
+import { Avatar } from "../../../../components/ui/avatar";
+import { ButtonLink } from "../../../../components/ui/button";
+import { DashboardNote } from "../../../../components/ui/alert";
+import { StackedBar } from "@tradiemate/ui";
 import { InsightsPage } from "../InsightsPage";
 import { crewInsights } from "../../_data/insights";
 

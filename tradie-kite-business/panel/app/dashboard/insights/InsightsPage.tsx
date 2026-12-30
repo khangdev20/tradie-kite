@@ -1,6 +1,7 @@
+import { Segmented } from "../../../components/ui/radio-group";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { DashboardPage, Segmented, cn, focusRing } from "@tradiemate/ui";
+import { DashboardPage, cn, focusRing } from "@tradiemate/ui";
 import { SampleDataTag } from "../../../components/states";
 
 const sections = [

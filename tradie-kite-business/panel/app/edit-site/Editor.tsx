@@ -4,9 +4,15 @@
  * ADR-0043 option A: v2 site-details editor. What you edit is what publishes.
  * The Puck block canvas stays a labelled sample and cannot publish.
  */
+import { Button, ButtonLink } from '../../components/ui/button'
+import { FieldLabel } from '../../components/ui/field'
+import { Input } from '../../components/ui/input'
+import { NativeSelect } from '../../components/ui/native-select'
+import { Checkbox } from '../../components/ui/checkbox'
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 // useMemo kept for previewDoc
-import { Button, ButtonLink, DashboardPage } from '@tradiemate/ui'
+import { DashboardPage, focusRing } from '@tradiemate/ui'
 import { meResponseSchema, siteSlugSchema } from '@tradiemate/contracts/panel'
 import { parseSiteDocument, type SiteDocument } from '@tradiemate/site-schema'
 import { renderSite } from '@tradiemate/site-sections'
@@ -27,6 +33,8 @@ import {
 } from '../../lib/queries/sites'
 import { usePanelSession } from '../panel-session'
 import { SampleCanvas } from './SampleCanvas'
+
+const editorControl = `min-h-11 ${focusRing}`
 
 type FormState = {
   headline: string
@@ -318,32 +326,32 @@ export function Editor() {
           message="Choose a short address and a free template. You can change the look after."
           action={
             <form className="mt-4 flex max-w-md flex-col gap-3" onSubmit={onCreate}>
-              <label className="text-[13px] font-medium" htmlFor="setup-slug">
+              <FieldLabel unstyled className="text-[13px] font-medium" htmlFor="setup-slug">
                 Website address
                 <span id="setup-slug-hint" className="mt-1 block font-normal text-tm-muted">
                   Letters, numbers and hyphens. This becomes your public address.
                 </span>
-              </label>
-              <input
+              </FieldLabel>
+              <Input unstyled
                 id="setup-slug"
-                className="panel-input min-h-11"
+                className={editorControl}
                 value={setupSlug}
                 onChange={(e) => setSetupSlug(e.target.value.toLowerCase())}
                 aria-describedby="setup-slug-hint"
                 required
                 pattern="[a-z0-9][a-z0-9-]{1,61}[a-z0-9]"
               />
-              <label className="text-[13px] font-medium" htmlFor="setup-template">Template</label>
-              <select
+              <FieldLabel unstyled className="text-[13px] font-medium" htmlFor="setup-template">Template</FieldLabel>
+              <NativeSelect unstyled
                 id="setup-template"
-                className="panel-input min-h-11"
+                className={editorControl}
                 value={setupTemplate}
                 onChange={(e) => setSetupTemplate(e.target.value)}
               >
                 {(templates.data?.templates ?? [{ id: 'clean', name: 'Clean' }]).map((t) => (
                   <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
-              </select>
+              </NativeSelect>
               <Button type="submit" disabled={createSite.isPending} className="min-h-11!">
                 {createSite.isPending ? 'Creating…' : 'Create website'}
               </Button>
@@ -421,47 +429,46 @@ export function Editor() {
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void runSave() }}>
           <h2 className="text-[15px] font-semibold">Site details</h2>
 
-          <label className="text-[13px] font-medium" htmlFor="hero-headline">
+          <FieldLabel unstyled className="text-[13px] font-medium" htmlFor="hero-headline">
             Hero headline
             <span id="hero-headline-hint" className="mt-1 block font-normal text-tm-muted">Shown large at the top of your home page.</span>
-          </label>
-          <input
+          </FieldLabel>
+          <Input unstyled
             id="hero-headline"
-            className="panel-input min-h-11"
+            className={editorControl}
             value={form.headline}
             onChange={(e) => markUnsaved({ headline: e.target.value })}
             aria-describedby="hero-headline-hint"
             disabled={status === 'conflict'}
           />
 
-          <label className="text-[13px] font-medium" htmlFor="hero-subline">
+          <FieldLabel unstyled className="text-[13px] font-medium" htmlFor="hero-subline">
             Subline
             <span id="hero-subline-hint" className="mt-1 block font-normal text-tm-muted">Optional supporting sentence under the headline.</span>
-          </label>
-          <input
+          </FieldLabel>
+          <Input unstyled
             id="hero-subline"
-            className="panel-input min-h-11"
+            className={editorControl}
             value={form.subline}
             onChange={(e) => markUnsaved({ subline: e.target.value })}
             aria-describedby="hero-subline-hint"
             disabled={status === 'conflict'}
           />
 
-          <label className="flex min-h-11 items-center gap-2 text-[13px] font-medium">
-            <input
-              type="checkbox"
+          <FieldLabel unstyled className="flex min-h-11 items-center gap-2 text-[13px] font-medium">
+            <Checkbox
               checked={form.showCallButton}
-              onChange={(e) => markUnsaved({ showCallButton: e.target.checked })}
+              onCheckedChange={(value) => markUnsaved({ showCallButton: value === true })}
               disabled={status === 'conflict'}
             />
             Show call button
-          </label>
+          </FieldLabel>
 
-          <label className="text-[13px] font-medium" htmlFor="brand-color">
+          <FieldLabel unstyled className="text-[13px] font-medium" htmlFor="brand-color">
             Brand colour
             <span id="brand-color-hint" className="mt-1 block font-normal text-tm-muted">Used on buttons. Needs enough contrast with white text.</span>
-          </label>
-          <input
+          </FieldLabel>
+          <Input unstyled
             id="brand-color"
             type="color"
             className="h-11 w-20 cursor-pointer rounded-lg border border-tm-hairline bg-tm-surface p-1"
@@ -480,8 +487,8 @@ export function Editor() {
             <legend className="text-[13px] font-medium">Button shape</legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {(['square', 'rounded', 'pill'] as const).map((shape) => (
-                <label key={shape} className="flex min-h-11 items-center gap-2 rounded-lg border border-tm-hairline px-3 text-[13px]">
-                  <input
+                <FieldLabel unstyled key={shape} className="flex min-h-11 items-center gap-2 rounded-lg border border-tm-hairline px-3 text-[13px]">
+                  <Input unstyled
                     type="radio"
                     name="button-shape"
                     checked={form.buttonShape === shape}
@@ -489,15 +496,15 @@ export function Editor() {
                     disabled={status === 'conflict'}
                   />
                   {shape}
-                </label>
+                </FieldLabel>
               ))}
             </div>
           </fieldset>
 
-          <label className="text-[13px] font-medium" htmlFor="template-id">Template</label>
-          <select
+          <FieldLabel unstyled className="text-[13px] font-medium" htmlFor="template-id">Template</FieldLabel>
+          <NativeSelect unstyled
             id="template-id"
-            className="panel-input min-h-11"
+            className={editorControl}
             value={form.templateId}
             onChange={(e) => void onTemplateChange(e.target.value)}
             disabled={status === 'conflict'}
@@ -507,7 +514,7 @@ export function Editor() {
                 {t.name}{t.owned ? '' : ' (buy to publish)'}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </form>
 
         <section aria-label="Hero preview" className="rounded-tm-os-card border border-tm-hairline bg-tm-surface p-4">
@@ -548,23 +555,23 @@ export function Editor() {
         ) : null}
         {versions.data && versions.data.items.length > 0 ? (
           <div className="mt-3 overflow-x-auto">
-            <table className="panel-table min-w-[480px]">
-              <caption className="sr-only">Published and queued versions</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Version</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Queued</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table className="panel-table min-w-[480px]">
+              <TableCaption className="sr-only">Published and queued versions</TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Version</TableHead>
+                  <TableHead scope="col">Status</TableHead>
+                  <TableHead scope="col">Queued</TableHead>
+                  <TableHead scope="col">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {versions.data.items.map((v) => (
-                  <tr key={v.id}>
-                    <td>{v.number}</td>
-                    <td>{v.status}</td>
-                    <td>{new Date(v.createdAt).toLocaleString()}</td>
-                    <td>
+                  <TableRow key={v.id}>
+                    <TableCell>{v.number}</TableCell>
+                    <TableCell>{v.status}</TableCell>
+                    <TableCell>{new Date(v.createdAt).toLocaleString()}</TableCell>
+                    <TableCell>
                       <Button
                         type="button"
                         size="sm"
@@ -575,11 +582,11 @@ export function Editor() {
                       >
                         {`Restore version ${v.number}`}
                       </Button>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         ) : null}
       </section>
