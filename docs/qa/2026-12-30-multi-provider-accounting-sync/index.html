@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ADR-0163 · Mở rộng đồng bộ kế toán đa nhà cung cấp · TradieKite</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #142d46; background: #f6f8fa; font: 1rem/1.6 system-ui, -apple-system, sans-serif }
+    main { width: min(92%, 64rem); margin: clamp(1.2rem, 5vw, 3.5rem) auto }
+    h1, h2 { line-height: 1.25; margin: .45em 0 }
+    h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); letter-spacing: -.02em }
+    h2 { font-size: 1.3rem }
+    p { max-width: 78ch }
+    .meta, a { color: #145687; font-weight: 600 }
+    a { text-underline-offset: .2em }
+    .badge { display: inline-block; background: #fff4d6; color: #7a4f01; border: 1px solid #e6c26e; padding: .15rem .65rem; border-radius: 999px; font-size: .85rem; font-weight: 700 }
+    section { border-top: 1px solid #bfcdd9; padding-top: 1rem; margin-top: 1.6rem }
+    table { width: 100%; border-collapse: collapse; margin: .8rem 0; background: #fff; border: 1px solid #c9d4df }
+    th, td { text-align: left; padding: .6rem .75rem; border-bottom: 1px solid #dce5ee; vertical-align: top }
+    th { background: #eef3f8; font-weight: 650 }
+    code { background: #e7eff6; padding: .1rem .35rem; border-radius: .25rem; font-size: .9em; overflow-wrap: anywhere }
+    figure { margin: 1rem 0 }
+    img { display: block; width: 100%; height: auto; border: 1px solid #c9d4df; border-radius: .55rem; background: #fff }
+    figcaption { color: #3c5368; margin-top: .7rem; font-size: .95rem }
+    ul { padding-left: 1.25rem }
+    li { margin: .35rem 0 }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="meta">TradieKite · 30/12/2026 · Stage 2 Pre-Decision Gate · ADR-0163</div>
+    <h1>Mở rộng đồng bộ kế toán đa nhà cung cấp (Xero, QBO, Reckon, MYOB)</h1>
+    <p><span class="badge">STATUS: PENDING_HUMAN_APPROVAL</span> Đã hoàn tất Stage 1 (đối chiếu kiến trúc Xero hiện tại, trigger <code>0023_xero_delivery.sql</code>, hợp đồng test trên mobile và API/chi phí 2026 của QuickBooks Online, Reckon One, MYOB) và lập đề xuất <a href="../../decisions/2026-12-30-multi-provider-accounting-sync.md">ADR-0163</a> tại commit <code>dc9e09e</code>. Chưa chỉnh sửa mã nguồn trước khi được duyệt.</p>
+  </header>
+
+  <section>
+    <h2>Thay đổi trong đợt này</h2>
+    <ul>
+      <li>Tạo đề xuất <a href="../../decisions/2026-12-30-multi-provider-accounting-sync.md"><code>docs/decisions/2026-12-30-multi-provider-accounting-sync.md</code></a> (commit <code>dc9e09e</code>) kèm ngoại lệ phạm vi <a href="../../decisions/2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md">ADR-0015</a> (B2, B3, B8), dự toán chi phí từng nhà cung cấp, thiết kế 2 bảng mới (<code>accounting_connections</code>, <code>accounting_entity_links</code>), lớp <code>AccountingProvider</code> adapter cho 4 hãng, mã hoá token AES-256-GCM và kiểm toán A11y cho màn hình Integrations trên mobile.</li>
+      <li>Tạo báo cáo HTML kiểm chứng Stage 2 tại trang này. Không chứa bí mật hay dữ liệu cá nhân.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Kiểm tra đã thực hiện</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Hạng mục</th>
+          <th>Kết quả</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Đối chiếu hiện trạng Xero &amp; migration Core</td>
+          <td>Đạt — Đã kiểm tra <code>xero-sync.service.ts</code>, <code>routes/integrations/index.ts</code>, <code>0023_xero_delivery.sql</code> (trigger <code>mark_xero_pending</code>), và xác nhận migration gần nhất là <code>0024_job_completion_proofs.sql</code>.</td>
+        </tr>
+        <tr>
+          <td>Đối chiếu hợp đồng kiểm thử mobile</td>
+          <td>Đạt — Đã xác định các ràng buộc cần bảo toàn trong <code>boardlessScreens.test.tsx</code>, <code>profileToolsUpgrade.test.tsx</code> và <code>hotfixes.test.tsx</code> đối với <code>IntegrationsScreen</code>.</td>
+        </tr>
+        <tr>
+          <td>Liên kết tương đối &amp; định dạng ADR-0163</td>
+          <td>Đạt — 11/11 liên kết nội bộ tồn tại; tuân thủ mẫu <code>0000-template.md</code>, review format và mục A11y bắt buộc.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Ảnh chụp tài liệu đề xuất ADR-0163</h2>
+    <figure>
+      <img src="./adr-0163-proposal.png" alt="Bản hiển thị tài liệu ADR-0163 gồm trạng thái PENDING_HUMAN_APPROVAL, danh sách Decisions for review và Serious impacts cho tích hợp Xero, QuickBooks Online, Reckon One và MYOB">
+      <figcaption><strong>Thao tác:</strong> Render trực tiếp <code>docs/decisions/2026-12-30-multi-provider-accounting-sync.md</code> (commit <code>dc9e09e</code>) qua Google Chrome headless. <strong>Kỳ vọng:</strong> Hiển thị đầy đủ trạng thái Stage 2, 5 quyết định duyệt (bao gồm ngoại lệ ADR-0015 B2/B3/B8), 4 rủi ro nghiêm trọng và Metadata. <strong>Quan sát:</strong> Tài liệu hiển thị rõ nét, bố cục đầy đủ, không cắt chữ và không chứa thông tin nhạy cảm.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Hạng mục chưa kiểm chứng (chờ duyệt Stage 2)</h2>
+    <ul>
+      <li>Chưa tạo migration SQL, lớp <code>AccountingProvider</code>, 4 adapter nhà cung cấp, mã hoá token hay thay đổi trên <code>IntegrationsScreen.tsx</code>.</li>
+      <li>Chưa chạy <code>type-check</code>, <code>lint</code>, unit/integration tests trên Core/mobile và chưa kiểm thử sandbox thật với QBO, Reckon One, MYOB.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
