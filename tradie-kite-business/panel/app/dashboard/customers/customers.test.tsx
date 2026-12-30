@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { expectRetryRecovery } from '../retry-test-helper'
 import { CustomerDirectory } from './CustomerDirectory'
 
 let role: 'owner' | 'manager' = 'owner'
@@ -80,9 +81,12 @@ describe('Customers directory', () => {
   })
 
   it('error with retry', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => ({ error: 'Boom', code: 'INTERNAL' }) })))
-    renderPage()
-    await waitFor(() => expect(screen.getAllByRole('alert').some((a) => a.textContent?.includes('Boom'))).toBe(true))
+    await expectRetryRecovery(renderPage, {
+      '/v1/customers': [{ items: [customer], nextCursor: null }, 'Hot water unit'],
+    }, {
+      [`/v1/customers/${customer.id}`]: detail,
+      [`/v1/customers/${customer.id}/jobs`]: { items: [historyJob], nextCursor: null },
+    })
   })
 
   it('manager sees no money: no Owing filter, no balance, redacted history amounts', async () => {

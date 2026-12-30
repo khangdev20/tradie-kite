@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { PanelSession } from '../lib/api'
 
@@ -18,11 +18,12 @@ const sessionB: PanelSession = {
   orgName: 'Org B',
 }
 
+let pathname = '/sites'
 let sessionResponse: PanelSession | (() => PanelSession) = sessionA
 let sessionChangeHandler: ((conflict: boolean) => void) | null = null
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/sites',
+  usePathname: () => pathname,
 }))
 
 vi.mock('../lib/api', async () => {
@@ -51,8 +52,9 @@ function renderGate(client: QueryClient) {
   )
 }
 
-describe('PanelSessionGate cache clearing', () => {
+describe('PanelSessionGate', () => {
   beforeEach(() => {
+    pathname = '/sites'
     sessionResponse = sessionA
     sessionChangeHandler = null
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
@@ -66,6 +68,22 @@ describe('PanelSessionGate cache clearing', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('blocks managers from opening payments', async () => {
+    pathname = '/dashboard/payments'
+    sessionResponse = { ...sessionA, role: 'manager' }
+    renderGate(new QueryClient())
+    await screen.findByRole('heading', { name: 'You don’t have access' })
+    expect(screen.getByText('Only the business owner can open this page.')).toBeTruthy()
+    expect(screen.queryByText('panel body')).toBeNull()
+  })
+
+  it('opens payments for the owner', async () => {
+    pathname = '/dashboard/payments'
+    renderGate(new QueryClient())
+    await screen.findByText('panel body')
+    expect(screen.queryByText('You don’t have access')).toBeNull()
   })
 
   it('clears the query cache when the signed-in identity changes', async () => {

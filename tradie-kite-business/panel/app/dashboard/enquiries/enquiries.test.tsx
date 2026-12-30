@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { expectRetryRecovery } from '../retry-test-helper'
 import { EnquiryInbox } from './EnquiryInbox'
 
 vi.mock('../../panel-session', () => ({
@@ -15,9 +16,9 @@ const enquiry = {
 }
 const detail = { ...enquiry, message: 'Hot water unit is leaking in the laundry. Water pooling under it.', email: null, customerId: null, jobId: null, closedReason: null, photos: [] }
 
-function mockFetch(handler: (url: string) => { body?: unknown; status?: number }) {
-  const fn = vi.fn(async (url: string, _init?: RequestInit) => {
-    const r = handler(url)
+function mockFetch(handler: (url: string, init?: RequestInit) => { body?: unknown; status?: number }) {
+  const fn = vi.fn(async (url: string, init?: RequestInit) => {
+    const r = handler(url, init)
     const status = r.status ?? 200
     return { ok: status < 400, status, json: async () => r.body ?? {} }
   })
@@ -106,8 +107,10 @@ describe('Enquiries', () => {
   })
 
   it('error with retry', async () => {
-    mockFetch(() => ({ status: 500, body: { error: 'Boom', code: 'INTERNAL' } }))
-    renderPage()
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Boom'))
+    await expectRetryRecovery(renderPage, {
+      '/v1/enquiries': [{ items: [enquiry], nextCursor: null }, /Water pooling under it/],
+    }, {
+      [`/v1/enquiries/${enquiry.id}`]: detail,
+    })
   })
 })

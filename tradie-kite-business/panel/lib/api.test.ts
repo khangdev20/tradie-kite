@@ -12,7 +12,7 @@ afterEach(() => {
 
 describe('request schema parsing', () => {
   it('returns parsed data on success', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => respond({ id: 'a', count: 2 })))
+    vi.stubGlobal('fetch', vi.fn(async () => respond({ id: 'a', count: 2, internalOnly: 'remove me' })))
     const schema = z.object({ id: z.string(), count: z.number() })
     const out = await request('/v1/thing', undefined, { schema })
     expect(out).toEqual({ id: 'a', count: 2 })

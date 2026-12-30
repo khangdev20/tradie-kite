@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
+import { expectRetryRecovery } from '../../retry-test-helper'
 import { TemplateCatalog } from './TemplateCatalog'
 
 vi.mock('../../../panel-session', () => ({
@@ -54,8 +55,8 @@ describe('Templates store', () => {
   })
 
   it('error with retry', async () => {
-    mockFetch(() => ({ status: 500, body: { error: 'Boom', code: 'INTERNAL' } }))
-    renderPage()
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Boom'))
+    await expectRetryRecovery(renderPage, {
+      '/v1/templates': [templates, 'Harbour'],
+    })
   })
 })

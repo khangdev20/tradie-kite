@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { expectRetryRecovery } from '../retry-test-helper'
 import PaymentsPage from './page'
 
 vi.mock('../../panel-session', () => ({
@@ -50,10 +51,10 @@ describe('Payments', () => {
   })
 
   it('error with retry', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => ({ error: 'Boom', code: 'INTERNAL' }) })))
-    renderPage()
-    // Summary and invoices both fail, so each shows its own alert.
-    await waitFor(() => expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('Boom'))).toBe(true))
+    await expectRetryRecovery(renderPage, {
+      '/v1/payments/summary': [summary, '$3,420.00'],
+      '/v1/payments/invoices': [{ items: [invoice], nextCursor: null }, 'INV 1051'],
+    })
   })
 
   it('remind requires confirm and sends Idempotency-Key', async () => {
@@ -96,8 +97,7 @@ describe('Payments', () => {
     expect(screen.queryByText(/processing fee/i)).toBeNull()
   })
 
-  it('manager is refused: payments reads are owner only', async () => {
-    // Business returns 403 for a manager (ADR-0042 D11); the screen surfaces the error.
+  it('surfaces a 403 from Business when access to payments is denied', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 403, json: async () => ({ error: 'Only the owner can see payments', code: 'FORBIDDEN_ROLE' }) })))
     renderPage()
     await waitFor(() => expect(screen.getAllByRole('alert').some((a) => a.textContent?.includes('owner'))).toBe(true))

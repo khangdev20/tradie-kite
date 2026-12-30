@@ -12,10 +12,7 @@ import {
 import { Editor } from './Editor'
 
 vi.mock('../panel-session', () => ({
-  usePanelSession: () => ({
-    accountId: 'a', profileId: 'p', orgId: 'o', role: 'owner',
-    expiresAt: '2026-12-05T00:00:00Z', orgName: 'Dave Plumbing',
-  }),
+  usePanelSession: () => session,
 }))
 
 vi.mock('./SampleCanvas', () => ({
@@ -59,6 +56,8 @@ const me = {
   profiles: [],
 }
 
+let session = me
+
 const templates = {
   templates: [
     { id: 'clean', name: 'Clean', trades: [], tier: 'free', previewImages: [], owned: true, description: null, priceCents: 0, currency: 'AUD', current: true },
@@ -66,9 +65,11 @@ const templates = {
   ],
 }
 
-function mockApi(handler: (url: string, init?: RequestInit) => { status?: number; body: unknown }) {
+type ApiReply = { status?: number; body: unknown }
+
+function mockApi(handler: (url: string, init?: RequestInit) => ApiReply | Promise<ApiReply>) {
   const fn = vi.fn(async (url: string, init?: RequestInit) => {
-    const result = handler(String(url), init)
+    const result = await handler(String(url), init)
     const status = result.status ?? 200
     return {
       ok: status >= 200 && status < 300,
@@ -90,6 +91,7 @@ function renderEditor() {
 }
 
 beforeEach(() => {
+  session = me
   vi.useFakeTimers({ shouldAdvanceTime: true })
 })
 
@@ -142,16 +144,16 @@ describe('Editor MVP (ADR-0043)', () => {
   })
 
   it('autosaves after typing stops and only shows Saved after the API confirms', async () => {
-    let savedRevision = 2
+    let confirmSave!: (reply: ApiReply) => void
+    const save = new Promise<ApiReply>(resolve => { confirmSave = resolve })
     const fn = mockApi((url, init) => {
       if (url.includes('/v1/me')) return { body: me }
       if (url.endsWith('/v1/sites')) return { body: { sites: [siteSummary] } }
       if (url.includes('/draft') && init?.method === 'PUT') {
-        savedRevision += 1
-        return { body: { ok: true, draftRevision: savedRevision } }
+        return save
       }
       if (url.includes(`/v1/sites/${SITE_ID}`) && !url.includes('/versions')) {
-        return { body: { ...siteDetail, draftRevision: savedRevision } }
+        return { body: siteDetail }
       }
       if (url.includes('/versions')) return { body: { items: [], nextCursor: null } }
       if (url.includes('/v1/templates')) return { body: templates }
@@ -165,7 +167,10 @@ describe('Editor MVP (ADR-0043)', () => {
     await waitFor(() => {
       expect(fn.mock.calls.some(([u, init]) => String(u).includes('/draft') && (init as RequestInit)?.method === 'PUT')).toBe(true)
     })
-    await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy())
+    expect(screen.getByText('Saving…')).toBeTruthy()
+    expect(screen.queryByText('Saved')).toBeNull()
+    await act(async () => { confirmSave({ body: { ok: true, draftRevision: 3 } }) })
+    await screen.findByText('Saved')
     const draftCall = fn.mock.calls.find(([u, init]) => String(u).includes('/draft') && (init as RequestInit)?.method === 'PUT')
     expect(new Headers((draftCall![1] as RequestInit).headers).get('If-Match')).toBe('2')
   })
@@ -269,8 +274,9 @@ describe('Editor MVP (ADR-0043)', () => {
   })
 
   it('allows a manager session to open the editor form', async () => {
+    session = { ...me, role: 'manager' }
     mockApi((url) => {
-      if (url.includes('/v1/me')) return { body: { ...me, role: 'manager' } }
+      if (url.includes('/v1/me')) return { body: session }
       if (url.endsWith('/v1/sites')) return { body: { sites: [siteSummary] } }
       if (url.includes(`/v1/sites/${SITE_ID}`) && !url.includes('/versions')) return { body: siteDetail }
       if (url.includes('/versions')) return { body: { items: [], nextCursor: null } }

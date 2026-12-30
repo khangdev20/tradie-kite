@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
+import { expectRetryRecovery } from './retry-test-helper'
 import OverviewPage from './page'
 
 let role: 'owner' | 'manager' = 'owner'
@@ -68,9 +69,9 @@ describe('Overview', () => {
   })
 
   it('error with retry', async () => {
-    mockFetch(() => ({ status: 500, body: { error: 'Boom', code: 'INTERNAL' } }))
-    renderPage()
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Boom'))
+    await expectRetryRecovery(renderPage, {
+      '/v1/overview': [overview, 'Hamilton Cafe · $640 owing'],
+    })
   })
 
   it('manager: money is null, no money tiles, no recent payments, website group still shows', async () => {

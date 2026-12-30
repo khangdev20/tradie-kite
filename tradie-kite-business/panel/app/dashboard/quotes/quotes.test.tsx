@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { expectRetryRecovery } from '../retry-test-helper'
 import QuotesPage from './page'
 
 vi.mock('../../panel-session', () => ({
@@ -95,8 +96,9 @@ describe('Quotes', () => {
   })
 
   it('error with retry', async () => {
-    mockFetch(() => ({ status: 500, body: { error: 'Boom', code: 'INTERNAL' } }))
-    renderPage()
-    await waitFor(() => expect(screen.getAllByRole('alert').some((a) => a.textContent?.includes('Boom'))).toBe(true))
+    await expectRetryRecovery(renderPage, {
+      '/v1/quotes/summary': [summary, 'Cooktop install'],
+      '/v1/quotes': [{ items: [quote], nextCursor: null }, 'Bathroom reno · Bardon'],
+    })
   })
 })

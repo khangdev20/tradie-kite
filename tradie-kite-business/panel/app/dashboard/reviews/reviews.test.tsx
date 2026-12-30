@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { expectRetryRecovery } from '../retry-test-helper'
 import { ReviewBoard } from './ReviewBoard'
 
 vi.mock('../../panel-session', () => ({
@@ -57,18 +58,24 @@ describe('Reviews', () => {
   })
 
   it('tradie filter asks the server for that profile only', async () => {
+    const samReview = { ...review, id: uuid('7'), profileId: uuid('3'), profileName: 'Sam T.', body: 'Quick repair.' }
     const fn = mockFetch((url) => {
-      if (url.includes('/reviews/summary')) return ok(summary)
-      if (url.includes('/reviews')) return ok({ items: [review], nextCursor: null })
-      return ok({})
+      const { pathname, searchParams } = new URL(url, window.location.origin)
+      if (pathname === '/v1/reviews/summary') return ok(summary)
+      const selected = searchParams.get('profileId')
+      const items = [review, samReview].filter(item => !selected || item.profileId === selected)
+      return ok({ items, nextCursor: null })
     })
     renderPage()
-    await waitFor(() => expect(screen.getByText('Sam T.')).toBeTruthy())
-    fireEvent.click(screen.getByText('Sam T.'))
+    await screen.findByText('Great work.')
+    fireEvent.click(await screen.findByText('Sam T.'))
     await waitFor(() => {
-      const call = fn.mock.calls.find(([u]) => /\/v1\/reviews\?.*profileId=/.test(String(u)))
-      expect(call).toBeTruthy()
+      const calls = fn.mock.calls.map(([url]) => new URL(url, window.location.origin))
+        .filter(url => url.pathname === '/v1/reviews')
+      expect(calls.map(url => url.searchParams.getAll('profileId'))).toEqual([[], [samReview.profileId]])
     })
+    await screen.findByText('Quick repair.')
+    expect(screen.queryByText('Great work.')).toBeNull()
   })
 
   it('reply confirm sends a key', async () => {
@@ -98,8 +105,9 @@ describe('Reviews', () => {
   })
 
   it('error with retry', async () => {
-    mockFetch(() => ({ status: 500, body: { error: 'Boom', code: 'INTERNAL' } }))
-    renderPage()
-    await waitFor(() => expect(screen.getAllByRole('alert').some((a) => a.textContent?.includes('Boom'))).toBe(true))
+    await expectRetryRecovery(renderPage, {
+      '/v1/reviews/summary': [summary, 'By tradie'],
+      '/v1/reviews': [{ items: [review], nextCursor: null }, 'Great work.'],
+    })
   })
 })

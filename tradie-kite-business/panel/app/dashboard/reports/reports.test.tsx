@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
+import { expectRetryRecovery } from '../retry-test-helper'
 import ReportsPage from './page'
 
 let role: 'owner' | 'manager' = 'owner'
@@ -71,12 +72,22 @@ describe('Reports', () => {
   })
 
   it('error with retry', async () => {
-    mockFetch(() => ({ status: 500, body: { error: 'Boom', code: 'INTERNAL' } }))
-    renderPage()
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Boom'))
+    await expectRetryRecovery(renderPage, {
+      '/v1/reports': [reports, 'Up 14% on last period'],
+    })
   })
 
-  it('manager is refused: reports are owner only', async () => {
+  it('hides the by-person breakdown from managers even with a populated response', async () => {
+    role = 'manager'
+    mockFetch(() => ({ body: reports }))
+    renderPage()
+    await screen.findByText('Revenue each week')
+    expect(screen.queryByRole('heading', { name: 'By person' })).toBeNull()
+    expect(screen.queryByText('Dave P.')).toBeNull()
+    expect(screen.queryByText('No one assigned')).toBeNull()
+  })
+
+  it('surfaces a 403 for manager requests to the reports endpoint', async () => {
     role = 'manager'
     mockFetch(() => ({ status: 403, body: { error: 'Only the owner can see reports', code: 'FORBIDDEN_ROLE' } }))
     renderPage()
