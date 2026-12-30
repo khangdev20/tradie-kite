@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { Alert, View } from 'react-native'
 import { AppText, Button, makeStyles } from '@tradiemate/ui-native'
 import { useAppTranslation } from '../../i18n'
 import { snapshotOwner } from '../../offline/snapshots'
 import api from '../../services/apiService'
+import { TokenStorage } from '../../services/tokenStorage'
 import { useAuthStore } from '../../store/auth.store'
 import { needsAppointment } from '../../utils/jobStatus'
 import { formatWhen } from '../../utils/when'
@@ -24,32 +25,37 @@ type Props = {
   transitioning: React.RefObject<boolean>
   onEditing: (editing: boolean) => void
   onRefresh: () => Promise<void>
-  onConfirmed: (updated: Appointment) => void
+  onUpdated: (updated: Appointment) => void
+}
+
+function canMove(job: Appointment): job is Appointment & { version: number } {
+  return job.status === 'UPCOMING' && !needsAppointment(job) && Number.isFinite(Date.parse(job.scheduledAt)) &&
+    Number.isInteger(job.version) && (job.version ?? 0) > 0
 }
 
 function unchanged(original: Appointment, current: Appointment) {
-  return current.id === original.id && current.status === 'UPCOMING' && !needsAppointment(current) &&
+  return current.id === original.id && canMove(current) &&
     Date.parse(current.scheduledAt) === Date.parse(original.scheduledAt) &&
     current.estimatedDurationMin === original.estimatedDurationMin && current.version === original.version
 }
 
-export function RescheduleJob({ job, form, online, onRefresh, onConfirmed, transitioning, onEditing }: Props) {
+export function RescheduleJob({ job, form, online, onRefresh, onUpdated, transitioning, onEditing }: Props) {
   const { t, language } = useAppTranslation()
   const styles = useStyles()
   const profile = useAuthStore(state => state.profileContextCurrent ? state.profileContext?.activeProfile : undefined)
-  const [next, setNext] = useState<Date>()
-  const [failure, setFailure] = useState<'conflict' | 'verify'>()
+  const [draft, setDraft] = useState<{ original: Appointment; next: Date }>()
+  const next = draft?.next
+  const [failure, setFailure] = useState<'conflict' | 'verify' | 'moveChanged'>()
   const [saving, setSaving] = useState(false)
   const [owner] = useState(snapshotOwner)
-  const active = useRef(false)
-  useEffect(() => {
-    active.current = online
-    return () => { active.current = false }
-  }, [online])
+  const active = useRef<{ job: Appointment; next: Date } | null>(null)
 
-  const available = !!profile?.id && !!owner && owner === snapshotOwner() && job.status === 'UPCOMING' &&
-    !job.id.startsWith('local-job-') && !needsAppointment(job) && Number.isFinite(Date.parse(job.scheduledAt))
+  const available = !!profile?.id && !!owner && owner === snapshotOwner() && !job.id.startsWith('local-job-') && canMove(job)
   const editing = !!next && available && online
+  React.useLayoutEffect(() => {
+    active.current = editing && next && (!failure || failure === 'moveChanged') ? { job, next } : null
+    return () => { active.current = null }
+  }, [editing, job, next, failure])
   React.useLayoutEffect(() => {
     if (!editing) return
     onEditing(true)
@@ -57,59 +63,79 @@ export function RescheduleJob({ job, form, online, onRefresh, onConfirmed, trans
   }, [editing, onEditing])
   if (!available) return null
 
+  const token = next && TokenStorage.getAccessToken()
+  const expectedVersion = job.version
   const previous = new Date(job.scheduledAt)
   const valid = next && Number.isFinite(next.getTime()) && next.getTime() > Date.now() &&
     next.getTime() !== previous.getTime()
 
   async function save() {
-    if (!profile || !next || !valid || transitioning.current) return
+    if (!profile || !token || !draft || !next || !valid || transitioning.current) return
     if (next.getTime() <= Date.now()) {
-      setNext(new Date(next))
+      setDraft({ ...draft })
       return
     }
     const stillHere = () => {
       const state = useAuthStore.getState()
       const current = state.profileContext?.activeProfile
-      return active.current && owner === snapshotOwner() && state.profileContextCurrent &&
+      return active.current?.next === next && unchanged(job, active.current.job) && token === TokenStorage.getAccessToken() &&
+        owner === snapshotOwner() && state.profileContextCurrent &&
         current?.id === profile.id && current.role === profile.role
     }
     if (!stillHere()) return
     transitioning.current = true
     setSaving(true)
     const path = '/jobs/' + job.id
-    const options = { headers: { 'X-Expected-Profile-Id': profile.id } }
+    const options = { headers: { Authorization: 'Bearer ' + token, 'X-Expected-Profile-Id': profile.id } }
     const read = async () => {
       const result = await api.get<unknown, { success: boolean; data: Appointment }>(path, options)
-      if (!result?.success || !result.data) throw new Error('Job unavailable')
+      if (!result?.success || result.data?.id !== job.id) throw new Error('Job unavailable')
       return result.data
+    }
+    const review = (latest: Appointment) => {
+      if (!canMove(latest)) {
+        setFailure('conflict')
+        return
+      }
+      onUpdated(latest)
+      setFailure('moveChanged')
     }
     try {
       const current = await read()
       if (!stillHere()) return
-      if (!unchanged(job, current) || next.getTime() <= Date.now()) {
-        setFailure('conflict')
-        return
-      }
-      // The endpoint has no version precondition. Reconcile even when the PATCH response was lost.
+      if (!unchanged(job, current)) return review(current)
+      if (next.getTime() <= Date.now()) return
+
+      let conflict = false
+      let updated: Appointment | undefined
       try {
-        await api.patch(path + '/reschedule', { scheduledAt: next.toISOString() }, options)
+        const result = await api.patch<unknown, { success: boolean; data: Omit<Appointment, 'status'> }>(
+          path + '/reschedule', { scheduledAt: next.toISOString(), expectedVersion }, options,
+        )
+        if (result?.success && result.data?.id === job.id) updated = { ...current, ...result.data }
       } catch (error) {
+        if (!stillHere()) return
         const status = (error as { status?: number }).status
-        if (status && status >= 400 && status < 500) {
-          if (stillHere()) setFailure('conflict')
+        conflict = status === 409
+        if (!conflict && status && status >= 400 && status < 500) {
+          setFailure('conflict')
           return
         }
       }
       if (!stillHere()) return
-      const updated = await read()
+      // A lost response may hide a successful write. A 409 always requires review.
+      updated ??= await read()
       if (!stillHere()) return
-      if (updated.id !== job.id || updated.status !== 'UPCOMING' || Date.parse(updated.scheduledAt) !== next.getTime()) {
-        setFailure(unchanged(job, updated) ? 'verify' : 'conflict')
+      if (conflict) return review(updated)
+      if (!canMove(updated) || updated.version !== expectedVersion + 1 || Date.parse(updated.scheduledAt) !== next.getTime()) {
+        if (!unchanged(job, updated)) return review(updated)
+        setFailure('verify')
         return
       }
-      setNext(undefined)
+      setDraft(undefined)
+      setFailure(undefined)
       Alert.alert(t('fieldJob.move'), t('fieldJob.moveSuccess'))
-      onConfirmed(updated)
+      onUpdated(updated)
     } catch {
       if (stillHere()) setFailure('verify')
     } finally {
@@ -119,29 +145,36 @@ export function RescheduleJob({ job, form, online, onRefresh, onConfirmed, trans
   }
 
   if (!online) return <AppText variant="label" tone="muted">{t('fieldJob.moveOffline')}</AppText>
-  if (failure) return (
+  if (failure && failure !== 'moveChanged') return (
     <View style={styles.group}>
       <AppText accessibilityRole="alert" tone="warning">{t('fieldJob.' + failure)}</AppText>
-      <Button label={t('fieldJob.reload')} variant="secondary" size="sm" wrapLabel onPress={onRefresh} />
+      <Button label={t('fieldJob.reload')} variant="secondary" size="sm" wrapLabel onPress={async () => {
+        await onRefresh()
+        setFailure(undefined)
+      }} />
     </View>
   )
-  if (!next) return (
+  if (!draft || !next) return (
     <Button label={t('fieldJob.move')} variant="text" size="sm" style={styles.open} wrapLabel
-      onPress={() => setNext(previous)} />
+      onPress={() => { setFailure(undefined); setDraft({ original: job, next: previous }) }} />
   )
   return (
     <View style={styles.group}>
+      {failure === 'moveChanged' || !unchanged(draft.original, job) ? (
+        <AppText accessibilityRole="alert" accessibilityLiveRegion="polite" tone="warning">{t('fieldJob.moveChanged')}</AppText>
+      ) : null}
       <AppText variant="bodySm" tone="muted">{t('fieldJob.from')} · {formatWhen(previous, new Date(), language)}</AppText>
       <AppText variant="bodyStrong" accessibilityRole="header">{t('fieldJob.to')}</AppText>
       <View pointerEvents={saving ? 'none' : 'auto'} accessibilityElementsHidden={saving}
         importantForAccessibility={saving ? 'no-hide-descendants' : 'auto'}>
-        <JobSchedule form={form} value={next} duration={job.estimatedDurationMin || 60} onChange={setNext} />
+        <JobSchedule form={form} value={next} duration={job.estimatedDurationMin || 60}
+          onChange={value => setDraft({ ...draft, next: value })} />
       </View>
       {next.getTime() <= Date.now() ? <AppText tone="warning">{t('fieldJob.movePast')}</AppText> : null}
       <AppText variant="bodySm" tone="muted">{t('fieldJob.moveHelp')}</AppText>
       <Button label={t('fieldJob.moveConfirm')} size="sm" wrapLabel disabled={!valid || saving} loading={saving} onPress={save} />
       <Button label={t('jobForm.cancel')} variant="text" size="sm" wrapLabel disabled={saving}
-        onPress={() => setNext(undefined)} />
+        onPress={() => setDraft(undefined)} />
     </View>
   )
 }
