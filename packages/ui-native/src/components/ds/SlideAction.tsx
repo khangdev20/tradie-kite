@@ -15,9 +15,9 @@ export interface SlideActionProps {
   testID?: string
 }
 
-const H = 64
 const KNOB = 52
 const PAD = 6
+const H = KNOB + PAD * 2
 
 // VoiceOver can synthesise a normal press at the centre of the focused view.
 // Only mount a pressable track while VoiceOver is actually running.
@@ -172,12 +172,11 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { paddingLeft: KNOB + PAD * 2, paddingRight: PAD * 2, textAlign: 'center' },
+  // Leave the same clearance at both ends, even when the label wraps.
+  label: { marginHorizontal: H, textAlign: 'center' },
   knob: {
     position: 'absolute',
     left: PAD,
-    top: '50%',
-    marginTop: -KNOB / 2,
     width: KNOB,
     height: KNOB,
     borderRadius: KNOB / 2,

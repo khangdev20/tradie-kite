@@ -1,6 +1,7 @@
-import { darkPalette, lightPalette, type ColorScheme, type Palette } from './palette'
+import { darkPalette, lightPalette, forestDark, forestLight, type ColorScheme, type Palette } from './palette'
 
 export type ThemePresetId =
+  | 'blue'
   | 'forest'
   | 'hivis'
   | 'tokyo-night'
@@ -19,7 +20,7 @@ export interface ThemeSchema {
   palettes: Record<ColorScheme, Palette>
 }
 
-export const DEFAULT_THEME_ID: ThemePresetId = 'forest'
+export const DEFAULT_THEME_ID: ThemePresetId = 'blue'
 
 const hivisLight: Palette = {
   bg: '#FFFFFF',
@@ -512,18 +513,29 @@ const solarizedDark: Palette = {
 }
 
 export const THEME_SCHEMAS: Record<ThemePresetId, ThemeSchema> = {
+  blue: {
+    id: 'blue',
+    name: 'TradieKite Blue',
+    shortName: 'Blue',
+    description: 'Clear blue actions and navy text (default)',
+    swatches: {
+      light: [lightPalette.bg, lightPalette.ctaTint, lightPalette.accent, lightPalette.text],
+      dark: [darkPalette.bg, darkPalette.surface, darkPalette.accent, darkPalette.text],
+    },
+    palettes: { light: lightPalette, dark: darkPalette },
+  },
   forest: {
     id: 'forest',
     name: 'TradieKite Forest',
     shortName: 'Forest',
-    description: 'Brand Pack 01A warm ivory and deep forest green (default)',
+    description: 'Brand Pack 01A warm ivory and deep forest green',
     swatches: {
-      light: [lightPalette.bg, lightPalette.surface, lightPalette.accent, lightPalette.text],
-      dark: [darkPalette.bg, darkPalette.surface, darkPalette.accentText, darkPalette.text],
+      light: [forestLight.bg, forestLight.surface, forestLight.accent, forestLight.text],
+      dark: [forestDark.bg, forestDark.surface, forestDark.accentText, forestDark.text],
     },
     palettes: {
-      light: lightPalette,
-      dark: darkPalette,
+      light: forestLight,
+      dark: forestDark,
     },
   },
   hivis: {

@@ -1,10 +1,25 @@
 import React from 'react'
 import { AccessibilityInfo, Animated, DeviceEventEmitter } from 'react-native'
 import { SlideAction } from '../src'
-import { renderWithTheme, mockReduceMotion, SCHEMES } from './helpers'
+import { flat, renderWithTheme, mockReduceMotion, SCHEMES } from './helpers'
 import { fireEvent, screen, act } from '@testing-library/react-native'
 
 describe.each(SCHEMES)('SlideAction (%s)', (scheme) => {
+  it('centres the handle and keeps equal clearance on either side of the caption', async () => {
+    const label = 'Slide to complete job'
+    renderWithTheme(<SlideAction label={label} onComplete={jest.fn()} />, scheme)
+    await act(async () => {})
+    const track = screen.getByRole('adjustable', { name: label })
+    fireEvent(track, 'layout', { nativeEvent: { layout: { width: 380, height: 64 } } })
+    const knob = screen.UNSAFE_root.find(node => typeof node.props.onResponderRelease === 'function')
+    const style = flat(knob.props.style)
+    expect(track).toHaveStyle({ minHeight: 64, justifyContent: 'center', paddingVertical: 6 })
+    expect(style).toMatchObject({ left: 6, height: 52, width: 52 })
+    expect(style.top).toBeUndefined()
+    expect(style.marginTop).toBeUndefined()
+    expect(screen.getByText(label)).toHaveStyle({ textAlign: 'center', marginHorizontal: 64 })
+  })
+
   it('is adjustable with an activate action for screen-reader users', () => {
     const onComplete = jest.fn()
     renderWithTheme(<SlideAction label="Slide to start commute" onComplete={onComplete} />, scheme)
@@ -153,6 +168,7 @@ describe('SlideAction reduced motion', () => {
     renderWithTheme(<SlideAction label="Slide to start commute" onComplete={() => {}} />)
     await act(async () => {})
     slidePastThreshold()
-    expect(timing).toHaveBeenCalled()
+    // On a 300 pt track the right gap must match the initial left gap.
+    expect(timing).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ toValue: 300 - 52 - 2 * 6 }))
   })
 })

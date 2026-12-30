@@ -29,7 +29,7 @@ for (const preset of THEME_PRESETS) {
   for (const scheme of ['light', 'dark']) {
     checkedCount += 1
     const palette = preset.palettes[scheme]
-    const { failures, rows, exempt } = checkPalette(palette, scheme)
+    const { failures, rows, exempt } = checkPalette(palette, scheme, preset.id)
     console.log(`\n${preset.id} (${scheme}) — WCAG 2.x contrast`)
     for (const r of rows) {
       const ok = r.ratio >= r.min

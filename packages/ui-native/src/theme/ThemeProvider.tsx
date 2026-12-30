@@ -45,7 +45,7 @@ export function buildTheme(
 export const lightTheme = buildTheme('light', DEFAULT_THEME_ID)
 export const darkTheme = buildTheme('dark', DEFAULT_THEME_ID)
 
-// Default is light forest so components render without a provider (tests, previews).
+// Default is light Blue so components render without a provider (tests, previews).
 const ThemeContext = createContext<Theme>(lightTheme)
 
 export type SchemePreference = ColorScheme | 'system'
@@ -53,7 +53,7 @@ export type SchemePreference = ColorScheme | 'system'
 interface ThemeProviderProps {
   /** 'system' follows the OS setting. Defaults to 'system'. */
   scheme?: SchemePreference
-  /** Active colour theme preset. Defaults to 'forest'. */
+  /** Active colour theme preset. Defaults to 'blue'. */
   themeId?: ThemePresetId
   children: React.ReactNode
 }

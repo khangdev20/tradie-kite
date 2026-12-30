@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { lightPalette, darkPalette, palettes, type Palette } from '../src'
+import { forestLight, forestDark, lightPalette, darkPalette, palettes, type Palette } from '../src'
 
 // Source of truth: docs/design/design-rules.json v2.2.
 // Every palette key must map to a colors.core key (dark per the darkMode rules).
@@ -92,17 +92,17 @@ const DARK_MAP: Record<keyof Palette, string> = {
   ink: 'darkText',
 }
 
-describe('palette vs docs/design/design-rules.json v2.2', () => {
+describe('Forest palette vs docs/design/design-rules.json v2.2', () => {
   it('is the expected rules version', () => {
     expect(rules.version).toBe('2.2')
   })
 
   it.each(Object.entries(LIGHT_MAP))('light.%s = core.%s', (key, coreKey) => {
-    expect(lightPalette[key as keyof Palette].toUpperCase()).toBe(core[coreKey].toUpperCase())
+    expect(forestLight[key as keyof Palette].toUpperCase()).toBe(core[coreKey].toUpperCase())
   })
 
   it.each(Object.entries(DARK_MAP))('dark.%s = core.%s', (key, coreKey) => {
-    expect(darkPalette[key as keyof Palette].toUpperCase()).toBe(core[coreKey].toUpperCase())
+    expect(forestDark[key as keyof Palette].toUpperCase()).toBe(core[coreKey].toUpperCase())
   })
 
   it('covers every palette key (no unmapped drift)', () => {

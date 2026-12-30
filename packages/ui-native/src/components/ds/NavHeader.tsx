@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Animated,
@@ -16,6 +16,8 @@ import { IconButton } from './IconButton'
 
 export interface NavHeaderProps {
   title: string
+  /** Pin the detail title when its heading scrolls away. Only the pinned title is tappable. */
+  compactTitle?: { title: string; visible: boolean; onPress: () => void }
   /** Optional concise secondary line under the title (13px muted caption). */
   subtitle?: string
   /** Use back for a pushed screen and close to dismiss an overlay or local edit mode. */
@@ -49,9 +51,84 @@ const ACTION_HIT_SLOP = Platform.OS === 'android' ? 4 : 2
 /** Leave room for a readable title before moving a wide action to its own row. */
 const MIN_CENTER_TITLE_WIDTH = 100
 
+function useScrollFade(visible: boolean, reducedMotion: boolean) {
+  const [opacity] = useState(() => new Animated.Value(visible ? 1 : 0))
+  const previous = useRef(visible)
+  useLayoutEffect(() => {
+    const changed = previous.current !== visible
+    previous.current = visible
+    const toValue = visible ? 1 : 0
+    if (reducedMotion) {
+      opacity.setValue(toValue)
+      return
+    }
+    if (!changed) return
+    const animation = Animated.timing(opacity, {
+      toValue, duration: 120, useNativeDriver: true, isInteraction: false,
+    })
+    animation.start()
+    return () => animation.stop()
+  }, [opacity, reducedMotion, visible])
+  return opacity
+}
+
+function ScrollTitle({ title, compact, reducedMotion, label }: {
+  title: string
+  compact: NonNullable<NavHeaderProps['compactTitle']>
+  reducedMotion: boolean
+  label?: string
+}) {
+  const styles = useStyles()
+  const progress = useScrollFade(compact.visible, reducedMotion)
+  // A short overlap prevents two different strings from being legible on top of each other.
+  const [expandedOpacity, compactOpacity] = useMemo(() => [
+    progress.interpolate({ inputRange: [0, 0.65, 1], outputRange: [1, 0, 0] }),
+    progress.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0, 1] }),
+  ], [progress])
+
+  return (
+    <View style={styles.titleWrap}>
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden={compact.visible}
+        importantForAccessibility={compact.visible ? 'no-hide-descendants' : 'auto'}
+        style={[styles.expandedTitle, { opacity: expandedOpacity }]}
+      >
+        <AppText variant="navTitle" accessibilityRole="header" style={styles.titleText}>{title}</AppText>
+      </Animated.View>
+      {/* Keep the longer title in the layout even while hidden so wrapping never moves the scroll view. */}
+      <Animated.View
+        pointerEvents={compact.visible ? 'auto' : 'none'}
+        accessibilityElementsHidden={!compact.visible}
+        importantForAccessibility={compact.visible ? 'auto' : 'no-hide-descendants'}
+        style={{ opacity: compactOpacity }}
+      >
+        <Pressable
+          disabled={!compact.visible}
+          accessibilityRole="button"
+          accessibilityLabel={label ?? `${compact.title}, scroll to top`}
+          onPress={compact.onPress}
+          style={({ pressed }) => [styles.titleButton, pressed && styles.pressed]}
+        >
+          <AppText accessible={false} variant="navTitle" numberOfLines={2} style={styles.titleText}>
+            {compact.title}
+          </AppText>
+        </Pressable>
+      </Animated.View>
+    </View>
+  )
+}
+
+function ScrollDivider({ visible, reducedMotion }: { visible: boolean; reducedMotion: boolean }) {
+  const styles = useStyles()
+  const opacity = useScrollFade(visible, reducedMotion)
+  return <Animated.View pointerEvents="none" style={[styles.scrollDivider, { opacity }]} />
+}
+
 /** Standard pushed-screen header: 44px back button, optically centred 17px title, optional action. */
 export function NavHeader({
   title,
+  compactTitle,
   subtitle,
   leading = 'back',
   onLeadingPress,
@@ -104,7 +181,8 @@ export function NavHeader({
   const slotWidth = stackAction ? effectiveLeadingW : sideWidth
 
   const actionInactive = actionDisabled || actionLoading
-  const showDivider = divider === 'onScroll' ? scrolled : divider
+  const fadeDivider = divider === 'onScroll' && !!compactTitle
+  const showDivider = divider === 'onScroll' ? scrolled && !fadeDivider : divider
 
   const trailingNode =
     right ??
@@ -182,7 +260,10 @@ export function NavHeader({
           ) : null}
         </View>
 
-        {onTitlePress ? (
+        {compactTitle ? (
+          <ScrollTitle key={fontScale} title={title} compact={compactTitle}
+            reducedMotion={reducedMotion} label={titlePressLabel} />
+        ) : onTitlePress ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={titlePressLabel ?? `${title}, scroll to top`}
@@ -200,6 +281,7 @@ export function NavHeader({
         </View>
       </View>
       {stackAction ? <View style={styles.actionRow}>{action}</View> : null}
+      {fadeDivider ? <ScrollDivider visible={scrolled} reducedMotion={reducedMotion} /> : null}
     </View>
   )
 }
@@ -296,6 +378,7 @@ export function CompactHeaderBar({
 const useStyles = makeStyles((t) => ({
   root: { backgroundColor: t.colors.bg },
   divider: { borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
+  scrollDivider: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 1, backgroundColor: t.colors.hairline },
   bar: {
     minHeight: t.size.header,
     flexDirection: 'row',
@@ -322,7 +405,10 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.space.xs,
   },
   titleText: { textAlign: 'center' },
-  titleButton: { minHeight: t.size.touch },
+  expandedTitle: {
+    position: 'absolute', top: 0, bottom: 0, left: t.space.xs, right: t.space.xs, justifyContent: 'center',
+  },
+  titleButton: { minHeight: t.size.touch, justifyContent: 'center' },
   subtitleText: { textAlign: 'center', marginTop: 1 },
   actionRow: { alignItems: 'flex-end', paddingHorizontal: t.space.sm },
   actionContent: { maxWidth: '100%' },

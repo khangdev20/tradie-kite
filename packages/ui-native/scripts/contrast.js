@@ -3,6 +3,7 @@
 // Text pairs need >= 4.5:1, meaning-carrying non-text pairs >= 3:1.
 
 function luminance(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`Invalid palette colour: ${hex}`)
   const [r, g, b] = [1, 3, 5]
     .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
@@ -96,17 +97,21 @@ const EXEMPTIONS = [
     bg: 'bg',
     min: 3,
     scheme: 'dark',
+    theme: 'forest',
+    foreground: '#104B38',
+    background: '#121211',
     reason:
-      'Dark primary-button fill vs canvas is 2.95:1. design-rules.json darkMode mandates #2E6B45 for primary buttons; the control is identified by its white label (6.35:1), not its boundary.',
+      'Forest dark primary-button fill against the canvas is 1.86:1. The white label identifies the control and is checked separately.',
   },
 ]
 
-function checkPalette(palette, scheme) {
+function checkPalette(palette, scheme, theme) {
   const failures = []
   const rows = []
   const exempt = []
-  const exemptionFor = (fg, bg) =>
-    EXEMPTIONS.find((e) => e.fg === fg && e.bg === bg && (!e.scheme || e.scheme === scheme))
+  const exemptions = EXEMPTIONS.filter((e) =>
+    (!e.scheme || e.scheme === scheme) && (!e.theme || e.theme === theme) &&
+    (!e.foreground || e.foreground === palette[e.fg]) && (!e.background || e.background === palette[e.bg]))
   for (const [fg, bg] of TEXT_PAIRS) {
     const ratio = contrast(palette[fg], palette[bg])
     rows.push({ scheme, kind: 'text', fg, bg, ratio, min: 4.5 })
@@ -114,17 +119,11 @@ function checkPalette(palette, scheme) {
   }
   for (const [fg, bg] of NON_TEXT_PAIRS) {
     const ratio = contrast(palette[fg], palette[bg])
-    const exemption = exemptionFor(fg, bg)
-    if (ratio < 3 && exemption) {
-      exempt.push({ ...exemption, scheme, ratio })
-      continue
-    }
+    if (ratio < 3 && exemptions.some((e) => e.fg === fg && e.bg === bg)) continue
     rows.push({ scheme, kind: 'non-text', fg, bg, ratio, min: 3 })
     if (ratio < 3) failures.push(`${scheme}: non-text ${fg} on ${bg} = ${ratio.toFixed(2)} (< 3)`)
   }
-  for (const e of EXEMPTIONS) {
-    if (e.scheme && e.scheme !== scheme) continue
-    if (exempt.some((x) => x.fg === e.fg && x.bg === e.bg)) continue
+  for (const e of exemptions) {
     exempt.push({ ...e, scheme, ratio: contrast(palette[e.fg], palette[e.bg]) })
   }
   return { failures, rows, exempt }

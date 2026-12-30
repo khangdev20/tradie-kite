@@ -1,5 +1,5 @@
 import React from 'react'
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Pressable, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
 import { makeStyles, useTheme } from '../../theme'
 import { AppText, type TextTone } from './AppText'
 import { Icon } from './Icon'
@@ -56,11 +56,21 @@ export function ListRow({
   const styles = useStyles()
   const { colors } = useTheme()
 
+  const { width, fontScale } = useWindowDimensions()
+  const stackValue = !!value && !trailing && (width < 360 || fontScale > 1.2)
+  const amount = value && !trailing ? (
+    <View style={stackValue ? styles.stacked : styles.value}>
+      <AppText variant={emphasis ? 'navTitle' : 'bodyStrong'} tone={valueTone} tabular>
+        {value}
+      </AppText>
+      {valueCaption ? <AppText variant="caption" tone="muted">{valueCaption}</AppText> : null}
+    </View>
+  ) : null
   const body = (
     <>
       {leading}
       <View style={styles.text}>
-        <AppText variant={emphasis ? 'navTitle' : 'bodyStrong'} numberOfLines={2}>
+        <AppText variant={emphasis ? 'navTitle' : 'bodyStrong'}>
           {title}
         </AppText>
         {subtitle ? (
@@ -68,20 +78,9 @@ export function ListRow({
             {subtitle}
           </AppText>
         ) : null}
+        {stackValue ? amount : null}
       </View>
-      {trailing ??
-        (value ? (
-          <View style={styles.value}>
-            <AppText variant={emphasis ? 'navTitle' : 'bodyStrong'} tone={valueTone}>
-              {value}
-            </AppText>
-            {valueCaption ? (
-              <AppText variant="caption" tone="muted">
-                {valueCaption}
-              </AppText>
-            ) : null}
-          </View>
-        ) : null)}
+      {trailing ?? (!stackValue && amount)}
       {chevron ? <Icon name="chevronRight" size={20} color={colors.textMuted} /> : null}
     </>
   )
@@ -117,7 +116,8 @@ const useStyles = makeStyles((t) => ({
   divider: { borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
   text: { flex: 1, minWidth: 0 },
   subtitle: { marginTop: 1 },
-  value: { alignItems: 'flex-end' },
+  value: { alignItems: 'flex-end', maxWidth: '48%' },
+  stacked: { marginTop: t.space.xs },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.45 },
 }))

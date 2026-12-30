@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 import { useReducedMotion } from './useReducedMotion'
 
@@ -25,11 +25,11 @@ export function useScrollHeader({
   const reducedMotion = useReducedMotion()
   // Avoid dispatches during a fling and flicker when resting near the threshold.
   const flags = useRef({ scrolled: false, compact: false })
+  const offset = useRef(0)
   const [{ scrolled, compact }, setFlags] = useState(flags.current)
 
-  const onScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const y = event.nativeEvent.contentOffset.y
+  const update = useCallback(
+    (y: number) => {
       const nextScrolled = y > dividerThreshold
       const previous = flags.current
       const nextCompact = y > (previous.compact ? Math.max(0, compactThreshold - 6) : compactThreshold)
@@ -39,6 +39,13 @@ export function useScrollHeader({
     },
     [dividerThreshold, compactThreshold],
   )
+
+  // Dynamic Type or rotation can move the heading while the scroll view is stationary.
+  useLayoutEffect(() => { update(offset.current) }, [update])
+  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    offset.current = event.nativeEvent.contentOffset.y
+    update(offset.current)
+  }, [update])
 
   const scrollToTop = useCallback(
     (target: ScrollableHandle | null | undefined) => {

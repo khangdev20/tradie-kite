@@ -31,8 +31,9 @@ function ThemeProbe() {
 }
 
 describe('ADR-0074: VS Code-style theme schemas & ThemeProvider', () => {
-  it('exports 6 curated presets and preserves exact default forest light/dark palettes', () => {
+  it('defaults to Blue and preserves the original Forest palettes', () => {
     expect(THEME_PRESETS.map((p) => p.id)).toEqual([
+      'blue',
       'forest',
       'hivis',
       'tokyo-night',
@@ -40,18 +41,29 @@ describe('ADR-0074: VS Code-style theme schemas & ThemeProvider', () => {
       'dracula',
       'solarized',
     ])
+    expect(THEME_SCHEMAS.forest.palettes.light.bg).toBe('#FFFDF2')
+    expect(THEME_SCHEMAS.forest.palettes.dark.bg).toBe('#121211')
     expect(THEME_SCHEMAS[DEFAULT_THEME_ID].palettes.light).toBe(lightPalette)
     expect(THEME_SCHEMAS[DEFAULT_THEME_ID].palettes.dark).toBe(darkPalette)
     expect(isThemePresetId('tokyo-night')).toBe(true)
     expect(isThemePresetId('unknown')).toBe(false)
-    expect(getThemeSchema('unknown').id).toBe('forest')
+    expect(DEFAULT_THEME_ID).toBe('blue')
+    expect(getThemeSchema('unknown').id).toBe('blue')
+    expect(THEME_SCHEMAS.blue.palettes.light.accent).toBe('#124FED')
   })
 
   it.each(THEME_PRESETS.flatMap((p) => (['light', 'dark'] as const).map((s) => [p.id, s] as const)))(
     '%s (%s) passes WCAG AA contrast checks',
     (id, scheme) => {
-      const { failures } = checkPalette(THEME_SCHEMAS[id].palettes[scheme], scheme)
+      const palette = THEME_SCHEMAS[id].palettes[scheme]
+      const { failures, exempt } = checkPalette(palette, scheme, id)
       expect(failures).toEqual([])
+      const accentException = expect.objectContaining({ fg: 'accent', bg: 'bg' })
+      if (id === 'forest' && scheme === 'dark') {
+        expect(exempt).toContainEqual(accentException)
+      } else {
+        expect(exempt).not.toContainEqual(accentException)
+      }
     },
   )
 
@@ -67,7 +79,7 @@ describe('ADR-0074: VS Code-style theme schemas & ThemeProvider', () => {
 
     const initial = renderer!.root.findByProps({ testID: 'probe' })
     expect(initial.props.accessibilityLabel).toBe('forest:light')
-    expect(StyleSheet.flatten(initial.props.style).backgroundColor).toBe(lightPalette.bg)
+    expect(StyleSheet.flatten(initial.props.style).backgroundColor).toBe(THEME_SCHEMAS.forest.palettes.light.bg)
 
     act(() => {
       renderer!.update(
