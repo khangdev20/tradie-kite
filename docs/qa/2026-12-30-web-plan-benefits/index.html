@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-197 · Quyền lợi Free và Solo</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0 auto;max-width:1100px;padding:3rem 4vw 5rem;background:#fafaf7;color:#142d24;font:16px/1.6 system-ui,sans-serif}
+header {border-bottom:2px solid #104b38;margin-bottom:2em}
+h1,h2,strong {color:#104b38;line-height:1.16}
+h1 {font-size:clamp(2rem,4vw,3.25rem);letter-spacing:-.04em;margin:.35em 0}
+h2 {font-size:1.55rem;margin:1.6em 0 .8em}
+small {font-weight:650;color:#52675e}
+figure {margin:0 0 1.5rem}
+img {display:block;max-width:100%;height:auto;margin:auto;border:1px solid #cbdad1;border-radius:6px}
+a {display:block;width:fit-content;margin:auto}
+a:focus-visible,summary:focus-visible {outline:3px solid #104b38;outline-offset:4px}
+figcaption {margin:.8em auto 0;font-size:.95rem;max-width:80ch}
+strong {display:block;margin-bottom:.35rem}
+p,ul {max-width:82ch}
+li {margin-bottom:.5em}
+summary {cursor:pointer;padding:.85em 0;color:#104b38;font-weight:650}
+details {border-block:1px solid #cbdad1;margin-bottom:2rem}
+details + details {border-top:0;margin-top:-2rem}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:2rem}
+@media(max-width:640px){body{padding-top:1.5rem}.pair{display:block}}
+</style>
+</head>
+<body>
+<header>
+<small>TradieKite · TRAD-197 · 30/12/2026 · Mã đã kiểm tra <code>39592ef</code></small>
+<h1>Quyền lợi của Free và Solo</h1>
+<p>Mỗi thẻ trên trang chủ hiển thị bảy quyền lợi, tăng từ ba. Bảng so sánh dùng chung danh sách với hai thẻ và tăng từ 8 lên 14 dòng. Giá, giới hạn, ưu đãi và các bước đăng ký được giữ nguyên.</p>
+</header>
+<main>
+<p>Chọn ảnh để mở bản gốc. Ảnh chụp từ bản dựng cục bộ của trang chủ, không có dữ liệu khách hàng.</p>
+<figure>
+  <a href="new-plans.png"><img src="new-plans.png" alt="Free và Solo có bảy dấu kiểm mỗi bên. Solo ghi Everything in Free, plus."></a>
+  <figcaption><strong>Hai thẻ ở 1440 px · Chromium</strong>Đọc quyền lợi khi bảng so sánh còn đóng. Người xem cần nhận ra gói nào có công cụ mình cần. Hai thẻ đều hiện bảy mục. Solo ghi rõ gói này có mọi quyền lợi của Free và bổ sung các mục bên dưới.</figcaption>
+</figure>
+<details><summary>Xem ảnh trước khi sửa ở phiên bản 667e09e</summary>
+<figure>
+  <a href="before-1440.png"><img src="before-1440.png" alt="Ảnh trước khi sửa cho thấy mỗi gói có ba quyền lợi."></a>
+  <figcaption><strong>Trước khi sửa · Chromium, 1440 px</strong>Mở phần giá ở bản gốc để xác định những nội dung còn thiếu. Mỗi thẻ chỉ hiện ba mục. Theo dõi chuyến đi và nhắc gia hạn chỉ có trong bảng so sánh.</figcaption>
+</figure></details>
+<h2>Phạm vi và kết quả</h2>
+<ul>
+<li>Đối chiếu giới hạn trong <code>solo-plan.ts</code>, mô tả ở trang chủ và trang For Tradies. Free có tối đa 30 công việc mỗi tháng. Hoá đơn không giới hạn cho cả hai gói. GST áp dụng khi doanh nghiệp đã đăng ký.</li>
+<li>Solo bỏ giới hạn công việc và thêm theo dõi chuyến đi, Tap to Pay trên thiết bị đủ điều kiện, lưu chi phí kèm biên lai, ước tính GST và BAS, đồng bộ Xero và nhắc gia hạn giấy phép, bảo hiểm.</li>
+<li><code>npm run type-check</code>, <code>npm run lint</code> và <code>npm run build</code> đều thành công. Next.js có cảnh báo sẵn về <code>metadataBase</code> cho ảnh chia sẻ trên mạng xã hội khi dựng cục bộ.</li>
+<li><code>scripts/check-web-ux.mjs</code> đạt 56/56 trên Chromium và 56/56 trên WebKit. Đã kiểm tra cả giá, điều kiện, nội dung từng gói, bảng, liên kết và dấu kiểm. Dấu kiểm xuất hiện một lần theo ba nhóm và hiện ngay khi bật giảm chuyển động.</li>
+<li>Đo phần giá ở 20 độ rộng từ 320 đến 1920 px trên mỗi trình duyệt, với cỡ chữ gốc 100% và 200%. Thử riêng chữ 32 px trong thẻ ở tám độ rộng. Nội dung nằm trong thẻ và bảng không tràn.</li>
+<li>Kiểm tra cây trợ năng bằng Playwright. Tiêu đề cấp 2 chứa phần giá, bên trong có hai tiêu đề cấp 3, mỗi gói có một danh sách bảy mục. Bảng có tên và tiêu đề hàng, cột. Khi tắt JavaScript, hai danh sách vẫn hiện và bảng vẫn mở được.</li>
+<li>axe-core 4.14.0 không phát hiện vi phạm trong phần giá khi đóng bảng ở 1440 px và mở bảng ở 390 px trên cả hai trình duyệt. Vùng tương tác cao từ 44 đến 64 px. Đã thử thứ tự lấy nét và mở bảng bằng phím Enter và Space.</li>
+</ul>
+<h2>Bố cục theo chiều rộng</h2>
+<figure>
+  <a href="after-768.png"><img src="after-768.png" alt="Hai thẻ ở 768 px. Hai danh sách bắt đầu cùng độ cao và nút của mỗi gói nằm trong thẻ."></a>
+  <figcaption><strong>Máy tính bảng · Chromium, 768 px</strong>Thu cửa sổ đến điểm bắt đầu bố cục hai cột. Các mục dài cần tự xuống dòng. Hai danh sách và hai nút vẫn thẳng hàng theo chiều ngang, không có chữ đè lên hình.</figcaption>
+</figure>
+<div class="pair">
+<figure>
+  <a href="webkit-390.png"><img src="webkit-390.png" alt="Free và Solo xếp dọc ở 390 px, danh sách và liên kết của từng gói hiện đầy đủ."></a>
+  <figcaption><strong>Điện thoại · WebKit, 390 px</strong>Đọc từ Free đến Solo. Cần thấy đủ nội dung mà không bấm mở thêm. Bảy mục của Free và sáu mục của Solo vừa một dòng mỗi mục. Phần đồng bộ Xero xuống hai dòng.</figcaption>
+</figure>
+<figure>
+  <a href="comparison.png"><img src="comparison.png" alt="Bảng so sánh mở trên màn hình 390 px, có giới hạn công việc, bảy quyền lợi chung và sáu tính năng riêng của Solo."></a>
+  <figcaption><strong>So sánh chi tiết · Chromium, 390 px</strong>Dùng phím Enter mở bảng. Dữ liệu cần khớp các thẻ. Bảng có đủ 14 dòng, ghi tối đa 30 công việc mỗi tháng cho Free và không giới hạn cho Solo. Cả hai cho phép gửi hoá đơn không giới hạn.</figcaption>
+</figure>
+</div>
+<details><summary>Xem thử ở 320 px và cỡ chữ gốc 200%</summary>
+<div class="pair"><figure>
+  <a href="after-320.png"><img src="after-320.png" alt="Hai thẻ xếp dọc ở 320 px, dòng dài của từng quyền lợi tự ngắt."></a>
+  <figcaption><strong>Màn hình hẹp · Chromium, 320 px</strong>Thu cửa sổ còn 320 px. Từng dòng phải nằm trong chiều rộng thẻ. Dấu kiểm thẳng với dòng đầu, phần chữ tiếp theo thụt vào cùng cột và các nút nằm trọn bên trong.</figcaption>
+</figure>
+<figure>
+  <a href="large-320.png"><img src="large-320.png" alt="Hai thẻ ở 320 px khi đặt cỡ chữ gốc 200 phần trăm, hình trang trí được ẩn và các mục tự xuống dòng."></a>
+  <figcaption><strong>Cỡ chữ gốc 200% · Chromium, 320 px</strong>Tăng cỡ chữ gốc lên gấp đôi trên màn hình hẹp. Các thẻ phải giữ đủ nội dung. Hình trang trí được ẩn để chừa chỗ cho giá. Cả hai danh sách và các liên kết vẫn đọc được.</figcaption>
+</figure></div></details>
+<h2>Bàn phím và độ tương phản</h2>
+<figure>
+  <a href="solo-focus.png"><img src="solo-focus.png" alt="Viền vàng bao quanh liên kết Review Solo khi di chuyển bằng phím Tab."></a>
+  <figcaption><strong>Điều hướng bằng phím Tab · Chromium</strong>Từ phần giá, nhấn Tab qua Start free và Check offer terms để đến Review Solo. Viền vàng 2 px bao trọn liên kết đến trang thanh toán, không che dòng quyền lợi cuối.</figcaption>
+</figure>
+<figure>
+  <a href="contrast.png"><img src="contrast.png" alt="Hai thẻ nền trắng trong chế độ màu bắt buộc với tiêu đề, chữ và toàn bộ dấu kiểm màu đen."></a>
+  <figcaption><strong>Chế độ màu bắt buộc · Chromium</strong>Bật forced colors để kiểm tra khả năng phân biệt gói khi bỏ màu thương hiệu. Mỗi thẻ có đường viền và tên gói. Cả 14 dấu kiểm, văn bản và các liên kết vẫn hiện rõ.</figcaption>
+</figure>
+<h2>Giới hạn kiểm tra</h2>
+<p>Kiểm tra giao diện ở phần giá trên trình duyệt tự động với khung nhìn mô phỏng. Các bài thử liên quan API và thanh toán dùng phản hồi giả lập. Chưa thử trên điện thoại thật, với trình đọc màn hình thực tế hoặc giao dịch thật. Chưa triển khai lên môi trường công khai.</p>
+</main>
+</body>
+</html>
