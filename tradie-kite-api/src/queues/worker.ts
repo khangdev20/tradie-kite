@@ -3,7 +3,7 @@ import { dueXeroConnections, syncXero } from '../services/xero-sync.service'
 /**
  * TradieKite BullMQ Worker
  * Handles all background queue jobs:
- *   - document-ocr: Opt-in hints for manual review
+ *   - document-ocr: Route outstanding uploads to manual review without reading images (ADR-0167)
  *   - xero-sync: Syncing invoices to Xero
  *   - vapi-transcript: Processing Vapi.ai call transcripts
  *   - licence-verify: Automated licence verification via state registries

@@ -206,7 +206,7 @@ export async function documentRoutes(fastify: FastifyInstance) {
 
   /**
    * POST /api/v1/documents/:id/complete
-   * Step 3: confirms the object exists in private R2, updates size, queues OCR.
+   * Step 3: confirms the object exists in private R2, updates size and submits for manual review.
    */
   fastify.post('/:id/complete', async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
     const tradieId = request.tradie.id

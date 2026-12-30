@@ -4,19 +4,21 @@ import { eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import type Redis from 'ioredis'
 import sharp from 'sharp'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { invoiceFixture } from '../fixtures/invoice-ai'
+import { cardAndSignatureImage } from '../fixtures/ocr'
+import * as provider from '../../src/services/ocr-provider'
 import { tradeDocuments } from '../../src/db/schema/documents'
 import { expenses } from '../../src/db/schema/org-payments'
 
 const runtime = process.env.CORE_RUNTIME_TEST_DATABASE_URL
-const mock = vi.hoisted(() => ({ create: vi.fn(), queue: vi.fn(), get: vi.fn(), head: vi.fn() }))
+const mock = vi.hoisted(() => ({ create: vi.fn(), sdk: vi.fn(), queue: vi.fn(), get: vi.fn(), head: vi.fn(), upload: vi.fn() }))
 vi.mock('openai', async importOriginal => {
   const real = await importOriginal<typeof import('openai')>()
   return { ...real, default: class extends real.default {
     constructor(options: ConstructorParameters<typeof real.default>[0]) {
       super(options)
-      this.responses.create = mock.create as typeof this.responses.create
+      this.responses.create = mock.sdk as typeof this.responses.create
     }
   } }
 })
@@ -25,7 +27,7 @@ vi.mock('bullmq', async original => ({
   Queue: class { add = mock.queue; async close() {} },
 }))
 vi.mock('../../src/services/s3.service', () => ({
-  headPrivateObject: mock.head, getObjectBuffer: mock.get, uploadToS3: vi.fn(),
+  headPrivateObject: mock.head, getObjectBuffer: mock.get, uploadToS3: mock.upload,
   getPresignedUploadUrl: async () => 'https://fixture.invalid/upload',
 }))
 const output = (fields: unknown) => ({ status: 'completed', output_text: JSON.stringify(fields), output: [] })
@@ -33,6 +35,11 @@ const receipt = { amountCents: 11000, printedGstCents: 1000, supplier: 'Test sup
   singleClearAudReceipt: true, conflictingTotalsOrTaxes: false }
 const hints = { matchesType: true, documentNumber: 'ABC-124', expiresOn: '2028-03-01' }
 const consent = { 'x-ocr-consent': 'openai' }
+
+function simulateOcr() {
+  const simulated = vi.spyOn(provider, 'getOcrResponses').mockReturnValue({ create: mock.create })
+  onTestFinished(() => simulated.mockRestore())
+}
 
 describe.skipIf(!runtime)('AI-04 and credential OCR with isolated Core, dummy images and no live provider', () => {
   let app: FastifyInstance
@@ -74,6 +81,7 @@ describe.skipIf(!runtime)('AI-04 and credential OCR with isolated Core, dummy im
     vi.unstubAllEnvs()
   })
   it('EXP-1–4 rejects disabled, unbudgeted, Free and cross-profile uploads and returns review-only totals', async () => {
+    simulateOcr()
     const { env } = await import('../../src/config/env')
     const { db } = await import('../../src/config/db')
     const { EntitlementService } = await import('../../src/services/entitlement.service')
@@ -128,6 +136,7 @@ describe.skipIf(!runtime)('AI-04 and credential OCR with isolated Core, dummy im
   })
 
   it('uses new consented images only, leaves verified records untouched and never saves raw text', async () => {
+    simulateOcr()
     const { db } = await import('../../src/config/db')
     const { env } = await import('../../src/config/env')
     const { processDocumentOcr } = await import('../../src/services/document-ocr.service')
@@ -188,5 +197,83 @@ describe.skipIf(!runtime)('AI-04 and credential OCR with isolated Core, dummy im
     await processDocumentOcr(task())
     expect(await read(failed.id)).toMatchObject({ status: 'UNDER_REVIEW', ocrPayload: null })
     expect(mock.create).toHaveBeenCalledTimes(3)
+  })
+
+  it('ADR-0167 keeps uploads manual and drains old jobs without OCR despite full configuration and consent', async () => {
+    const { db } = await import('../../src/config/db')
+    const { env } = await import('../../src/config/env')
+    const { EntitlementService } = await import('../../src/services/entitlement.service')
+    const { processDocumentOcr, objectName } = await import('../../src/services/document-ocr.service')
+    const { ocrLedger } = await import('../../src/services/openai-ocr.service')
+    const r2 = await import('../../src/config/r2')
+    const actor = await invoiceFixture(app, true)
+    const scope = { orgId: actor.orgId, profileId: actor.profileId, accountId: actor.tradieId }
+    const payload = await cardAndSignatureImage()
+    vi.clearAllMocks()
+    mock.get.mockResolvedValue({ contentType: 'image/png', buffer: payload })
+    mock.head.mockResolvedValue({ size: payload.length, etag: 'sample' })
+    vi.spyOn(r2, 'getR2Client').mockReturnValue({} as NonNullable<ReturnType<typeof r2.getR2Client>>)
+    vi.spyOn(EntitlementService, 'getEffectiveEntitlements').mockResolvedValue({
+      planCode: 'SOLO', status: 'ACTIVE', currentPeriodEnd: new Date(Date.now() + 86400000),
+    } as Awaited<ReturnType<typeof EntitlementService.getEffectiveEntitlements>>)
+    Object.assign(env, { AI_OCR_ALLOWLIST: actor.pair, AI_RECEIPT_OCR_ENABLED: 'true', AI_DOCUMENT_OCR_ENABLED: 'true' })
+    await redis.hset(ocrLedger, 'remaining', 20)
+    const before = await redis.hgetall(ocrLedger)
+    const headers = { ...actor.headers, ...consent }
+    for (const url of ['/earnings/expenses/receipt-scan', '/documents/ocr-settings']) {
+      const settings = await app.inject({ url, headers })
+      expect(settings.json().data).toEqual({ canScan: false })
+    }
+    const binary = { ...headers, 'content-type': 'application/octet-stream' }
+    for (const prefix of ['', '/api/v1']) {
+      const scan = await app.inject({ method: 'POST', url: prefix + '/earnings/expenses/receipt-scan', payload,
+        headers: { ...binary, 'idempotency-key': randomUUID() } })
+      expect(scan.statusCode).toBe(403)
+      expect(scan.json().error.code).toBe('OCR_DISABLED')
+    }
+    const expense = await app.inject({ method: 'POST', url: '/earnings/expenses',
+      headers: { ...actor.headers, 'idempotency-key': randomUUID() },
+      payload: { supplier: 'Test supplier', amountCents: 1100, spentOn: '2026-03-15', gstClaimable: true } })
+    expect(expense.statusCode).toBe(201)
+    const receiptUrl = '/earnings/expenses/' + expense.json().data.expense.id + '/receipt'
+    const attached = await app.inject({ method: 'PUT', url: receiptUrl, headers: binary, payload })
+    expect(attached.json().data).toEqual({ hasReceipt: true })
+    expect(mock.upload).toHaveBeenCalledTimes(1)
+
+    const read = async (id: string) => (await db.select().from(tradeDocuments).where(eq(tradeDocuments.id, id)))[0]
+    const documentType = 'TRADE_LICENCE'
+    const form = new FormData()
+    form.append('documentType', documentType)
+    form.append('file', new Blob([new Uint8Array(payload)], { type: 'image/png' }), 'sample.png')
+    const upload = new Response(form)
+    const direct = await app.inject({ method: 'POST', url: '/api/v1/documents/upload',
+      headers: { ...headers, 'content-type': upload.headers.get('content-type')! },
+      payload: Buffer.from(await upload.arrayBuffer()) })
+    expect(direct.statusCode).toBe(202)
+    expect(await read(direct.json().data.documentId)).toMatchObject({ status: 'UNDER_REVIEW', ocrPayload: null })
+    expect(mock.upload).toHaveBeenCalledTimes(2)
+
+    const presign = await app.inject({ method: 'POST', url: '/documents/presign', headers,
+      payload: { documentType, mimeType: 'image/png', fileSize: payload.length } })
+    const documentId = presign.json().data.documentId
+    const completed = await app.inject({ method: 'POST', url: '/documents/' + documentId + '/complete', headers, payload: {} })
+    expect(completed.json().data.status).toBe('UNDER_REVIEW')
+    expect(await read(documentId)).toMatchObject({ status: 'UNDER_REVIEW', ocrPayload: null })
+
+    // Reproduce pre-lockdown submissions with a valid scan key and a fresh consent timestamp.
+    for (const status of ['PENDING', 'VERIFIED', 'REJECTED'] as const) {
+      const [doc] = await db.insert(tradeDocuments).values({ tradieId: actor.tradieId, status, docType: documentType,
+        mimeType: 'image/png', fileSizeBytes: payload.length,
+        storagePath: ['documents', actor.tradieId, documentType, objectName(scope) + '.png'].join('/'),
+      }).returning()
+      await processDocumentOcr({ ...scope, documentType, documentId: doc.id, consent: 'openai-v1',
+        confirmedAt: Date.now(), etag: 'sample' })
+      expect(await read(doc.id)).toMatchObject({ status: status === 'PENDING' ? 'UNDER_REVIEW' : status, ocrPayload: null })
+    }
+    expect(mock.get).not.toHaveBeenCalled()
+    expect(mock.queue).not.toHaveBeenCalled()
+    expect(mock.sdk).not.toHaveBeenCalled()
+    expect(mock.create).not.toHaveBeenCalled()
+    expect(await redis.hgetall(ocrLedger)).toEqual(before)
   })
 })
