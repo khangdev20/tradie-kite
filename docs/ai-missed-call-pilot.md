@@ -48,9 +48,11 @@ Core chỉ đăng ký hai POST khi `NODE_ENV=development` và `VOICE_VERIFY_WEBH
 | Đường dẫn | Cấu hình và phản hồi |
 | --- | --- |
 | `/webhooks/voice/telnyx` | Dùng `VOICE_TELNYX_PUBLIC_KEY` và `VOICE_TELNYX_CONNECTION_ID`. Xác minh chữ ký trên byte gốc, thời gian, ứng dụng và sự kiện v2 thuộc nhóm `call.initiated`, `call.gather.ended`, `call.hangup`. |
-| `/webhooks/voice/openai` | Cần `VOICE_OPENAI_WEBHOOK_SECRET` của project Voice để xác minh `realtime.call.incoming`. Để trống đến khi chuẩn bị SIP. |
+| `/webhooks/voice/openai` | Dùng `VOICE_OPENAI_WEBHOOK_SECRET` của project Voice để xác minh `realtime.call.incoming`. Đã kiểm tra bằng sự kiện thử của OpenAI trên Dev ngày 31/12/2026. |
 
 Kiểm tra độc lập từng bên. Sự kiện hợp lệ trả `204` và bị loại bỏ. Mỗi lần gửi lại đều phải qua xác minh. Sai chữ ký hoặc sai phạm vi trả `401`, quá 64 KiB trả `413`, định dạng sai trả `415`, thiếu cấu hình trả `503`. Không lưu sự kiện, không tạo phiên, trả lời hay chuyển cuộc gọi. Chỉ gán số khi đã được duyệt và đáp ứng các điều kiện thử ở dưới.
+
+**TRAD-212 · Kiểm tra lại webhook OpenAI.** Trên [trang Webhooks của project Voice](https://platform.openai.com/settings/project/webhooks), chọn endpoint Dev hiện có và gửi thử `realtime.call.incoming`. Nếu dùng [API gửi sự kiện thử](https://developers.openai.com/api/reference/resources/webhooks/methods/test), kiểm tra `status_code` bằng `204`. Trường `success` chỉ cho biết OpenAI đã thực hiện yêu cầu thử. Giữ URL và khóa ký trong hai trường `VOICE_OPENAI_WEBHOOK_URL` và `VOICE_OPENAI_WEBHOOK_SECRET` của mục 1Password dành riêng cho Voice. Khi thay đổi khóa ký, cập nhật cả phiên bản secret mà Core Dev sử dụng rồi thử lại. Không cần tạo endpoint mới để kiểm tra.
 
 ## Tự kiểm tra cấu hình đường dây
 
