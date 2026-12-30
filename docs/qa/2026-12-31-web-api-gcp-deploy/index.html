@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-205 · Triển khai website và Core API</title>
+<style>
+* {box-sizing:border-box}
+body {color:#142d24;background:#fafaf7;font:16px/1.55 system-ui,sans-serif;margin:auto;padding:3rem 4vw;max-width:1140px}
+header {padding-bottom:1.25rem;border-bottom:2px solid #104b38}
+h1,h2,strong {color:#104b38;line-height:1.2}
+h1 {text-wrap:balance;font-size:clamp(1.9rem,4.2vw,3.1rem);letter-spacing:-.04em;margin:.35em 0}
+h2 {margin:1.6em 0 .75em;font-size:1.5rem}
+small {color:#52675e;font-weight:600}
+p,ul {max-width:80ch}
+figure {margin:0 0 1.6rem}
+a {display:block;width:fit-content;margin:auto;color:#104b38}
+a:focus-visible {outline:3px solid #104b38;outline-offset:3px}
+img {max-width:100%;display:block;height:auto;border-radius:8px;border:1px solid #ccdcd0}
+figcaption {margin:.7em auto;max-width:80ch}
+strong {display:block;margin-bottom:.2em}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:2rem}
+table {border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td {padding:.6rem;text-align:right;border-bottom:1px solid #ccdcd0}
+th:first-child {text-align:left}
+li {margin-top:.55rem}
+@media(max-width:650px){body{padding-top:1.5rem}.pair{display:block}th,td{padding:.4rem .15rem;font-size:.88rem}}
+summary {padding:.7rem 0;cursor:pointer;font-weight:700;color:#104b38}
+summary:focus-visible {outline:3px solid #104b38;outline-offset:3px}
+details {margin-top:1rem;border-top:1px solid #8caf9d}
+figure a {max-width:100%}
+header + main {padding-top:1.5rem}
+caption {text-align:left;font-weight:600;margin:.5rem 0}
+.pair figure {min-width:0}
+.note {border-left:4px solid #eab933;padding-left:1rem}
+@media print{figure{break-inside:avoid}}
+code {overflow-wrap:anywhere}
+.status {display:grid;grid-template-columns:auto auto;gap:1rem;margin-block:1rem}
+.status p {padding:1rem;margin:0;background:#e8f1e9;border-radius:12px}
+.status span {display:block;margin-top:.35rem}
+@media(max-width:680px){.status{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <small>TRAD-205 · GCP Cloud Run · Sydney · 31/12/2026 · 00:40 AEST</small>
+  <h1>Website và Core API đã chạy trên GCP dev</h1>
+  <p>Hai dịch vụ nhận 100% lưu lượng trên các phiên bản mới từ commit <code>c96642c</code>. Đã xác minh qua hai tên miền hiện có sau khi chuyển lưu lượng.</p>
+  <div class="status">
+    <p><strong>dev.tradiekite.com.au</strong><code>tm-web-temp-00002-sok</code><span>Sẵn sàng · 100%</span></p>
+    <p><strong>dev-api.tradiekite.com.au</strong><code>tm-core-temp-00015-wap</code><span>Sẵn sàng · 100%</span></p>
+  </div>
+</header>
+<main>
+<figure>
+  <a href="live-desktop.png"><img src="live-desktop.png" alt="Website dev hiển thị bước 01 được tô vàng và ảnh yêu cầu thay vòi trong khung iPhone."></a>
+  <figcaption><strong>Website · Chromium, 1.440 px</strong>Mở phần ví dụ trên tên miền dev để xác nhận bản mới đã đến trình duyệt. Số 01 có nền vàng, ảnh yêu cầu nằm bên phải và tổng dự kiến $485.00 hiển thị đúng. Cả năm bước đổi ảnh được.</figcaption>
+</figure>
+<figure>
+  <a href="health.png"><img src="health.png" alt="Phản hồi JSON thực tế từ đường dẫn health cho thấy success true và status ok."></a>
+  <figcaption><strong>Core API · Phản hồi qua tên miền dev</strong>Mở /health sau khi chuyển lưu lượng để kiểm tra dịch vụ. HTTP 200, success bằng true và trạng thái ok. Uptime trong ảnh là giá trị tại thời điểm chụp.</figcaption>
+</figure>
+<h2>Kiểm tra trước và sau khi chuyển lưu lượng</h2>
+<ul>
+<li>Website đạt type-check, lint và build. Next.js có cảnh báo sẵn về <code>metadataBase</code> khi tạo ảnh chia sẻ. Đã đối chiếu cấu hình Mapbox công khai với bản dev trước đó.</li>
+<li>API đạt type-check và build. Vitest có 362 kiểm thử đạt, 175 bỏ qua và 0 lỗi trong lần chạy đầy đủ. Không chạy kiểm thử ghi dữ liệu vào DB dev.</li>
+<li>Đối chiếu với <code>377a145</code>, 29 tệp migration giống hệt. Truy vấn chỉ đọc xác nhận vai trò runtime và sự hiện diện của bảng <code>job_completion_proofs</code> thuộc migration 0024. Vai trò này không đọc được nhật ký Drizzle. Không chạy migration.</li>
+<li>Hai image do Cloud Build tạo. Đã đối chiếu digest với Artifact Registry và Cloud Run. Cấu hình runtime của từng phiên bản khớp bản trước ngoài image chính. Đã thử từng phiên bản với 0% lưu lượng trước khi chuyển API rồi đến website.</li>
+<li>Trang chủ, đăng ký, đăng nhập, tìm thợ, ghép thợ, điều khoản và chính sách riêng tư trả HTTP 200. Cả 12 tệp CSS và JS trên trang chủ tải được và khớp danh sách của bản dựng.</li>
+<li>API trả HTTP 200 cho <code>/health</code> và <code>/docs/json</code> với 292 đường dẫn OpenAPI. Yêu cầu chưa đăng nhập tới <code>/api/v1/jobs</code> trả HTTP 401. Từ trang dev, trình duyệt đọc được trạng thái phiên khách qua <code>/api/auth/get-session</code>.</li>
+<li>Playwright kiểm tra năm bước trên Chromium ở 390 và 1.440 px, WebKit ở 390 và 1.280 px. Cây trợ năng thể hiện đúng tab được chọn và nút mở trên màn hình nhỏ. Không ghi nhận lỗi JavaScript hoặc tải tài nguyên Next.js trong các lượt kiểm tra này.</li>
+</ul>
+<details><summary>Ảnh bước 04 trên điện thoại</summary>
+<figure>
+  <a href="live-mobile.png"><img src="live-mobile.png" alt="Trang dev ở 390 px mở bước tạo hóa đơn với số 04 màu vàng và hóa đơn mẫu trong khung iPhone."></a>
+  <figcaption><strong>Website · Chromium, 390 px</strong>Chọn Create an invoice trên màn hình hẹp. Bước 04 mở, ảnh hóa đơn nháp và tổng $485.00 đúng với công việc mẫu. Bốn bước còn lại thu gọn. Trang không tràn ngang ở kích thước này.</figcaption>
+</figure>
+</details>
+<h2>Phạm vi và cách quay lui</h2>
+<p>Giữ lại hai phiên bản cũ để chuyển lưu lượng trở về khi cần. Web có thể về <code>tm-web-temp-00001-lx6</code>, API có thể về <code>tm-core-temp-00012-wic</code>. Đã xóa nhãn thử, hai gói tải lên, quyền IAM tạm và tài khoản build tạm. Nhật ký hai phiên bản mới chưa ghi nhận yêu cầu HTTP 5xx khi kiểm tra lúc 00:41 AEST.</p>
+<p class="note">Phạm vi chỉ gồm website và Core API dev tại thời điểm nhận yêu cầu. Các thay đổi thử nghiệm cuộc gọi nhỡ được tạo sau <code>c96642c</code> nằm ngoài bản này. Không thay đổi production, ứng dụng di động hay Business Panel.</p>
+<p>Ảnh chụp thật qua tên miền dev. Công việc và hóa đơn trong giao diện là dữ liệu minh họa. Đã dùng trình duyệt ở kích thước mô phỏng. Chưa thử trên thiết bị thật, đăng nhập bằng tài khoản thật, thanh toán hay gửi thông báo.</p>
+</main>
+</body>
+</html>
