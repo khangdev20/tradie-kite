@@ -1,18 +1,18 @@
 # ADR-0158 · Giới thiệu năm cách AI có thể hỗ trợ thợ trên trang chủ
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Đặt liên kết chữ “See 5 ways AI could help” ở đầu trang `/`, dẫn đến mục riêng sau “From the call to the invoice”. Giữ “Start free” là nút chính.
-- [ ] Cho thợ chọn một trong năm ví dụ. Dùng vật tư, chứng từ và nét bút vàng để chỉ ra dữ kiện nào trên bản gốc được đưa vào nháp. Hiện trạng thái ngay cạnh cả năm tên.
-- [ ] Chỉ duyệt nội dung giới thiệu. Cả năm chưa mở công khai. Giữ nguyên quyền Free/Solo, bảng giá, luồng đăng ký và trạng thái bật/tắt AI.
+- [x] Đặt liên kết chữ “See 5 ways AI could help” ở đầu trang `/`, dẫn đến mục riêng sau “From the call to the invoice”. Giữ “Start free” là nút chính.
+- [x] Cho thợ chọn một trong năm ví dụ. Dùng vật tư, chứng từ và nét bút vàng để chỉ ra dữ kiện nào trên bản gốc được đưa vào nháp. Hiện trạng thái ngay cạnh cả năm tên.
+- [x] Chỉ duyệt nội dung giới thiệu. Cả năm chưa mở công khai. Giữ nguyên quyền Free/Solo, bảng giá, luồng đăng ký và trạng thái bật/tắt AI.
 
 ## Serious impacts
 
-- [ ] Thợ có thể trả tiền vì tưởng AI đã có trong Solo. Nêu giới hạn ngay dưới tiêu đề, tách khỏi bảng giá và không hứa ngày phát hành hay mời dùng thử.
-- [ ] Thợ có thể hiểu nhầm AI tự tính tiền hoặc xác minh giấy phép. Dùng dữ liệu minh họa, ghi rõ ai kiểm tra từng kết quả. Không gắn nhãn AI cho hóa đơn mẫu đang có.
-- [ ] Người gọi có thể lo bị nghe máy tự động. Phân biệt thợ tự đọc với khách đồng ý để lại lời nhắn. Không hứa nhận mọi cuộc gọi hay tự đặt lịch.
+- [x] Thợ có thể trả tiền vì tưởng AI đã có trong Solo. Nêu giới hạn ngay dưới tiêu đề, tách khỏi bảng giá và không hứa ngày phát hành hay mời dùng thử.
+- [x] Thợ có thể hiểu nhầm AI tự tính tiền hoặc xác minh giấy phép. Dùng dữ liệu minh họa, ghi rõ ai kiểm tra từng kết quả. Không gắn nhãn AI cho hóa đơn mẫu đang có.
+- [x] Người gọi có thể lo bị nghe máy tự động. Phân biệt thợ tự đọc với khách đồng ý để lại lời nhắn. Không hứa nhận mọi cuộc gọi hay tự đặt lịch.
 
 ## Metadata
 
@@ -97,7 +97,7 @@ WCAG AA tối thiểu 4.5:1 cho chữ thường, 3:1 cho chữ lớn và chỉ b
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** Chờ chủ dự án
-- **Date approved:** Chưa duyệt
-- **Notes / Attached conditions:** Chỉ đề nghị duyệt thay đổi nội dung và bố cục trang chủ theo phương án A.
+- **Decision:** `APPROVED`
+- **Approver:** Chủ dự án qua hội thoại
+- **Date approved:** 2026-12-30
+- **Notes / Attached conditions:** Duyệt phương án A theo hai bản thiết kế của TRAD-183, triển khai cả năm ví dụ trên landing page với chuyển động có điểm nhấn, tiết chế, tránh giao diện AI rập khuôn. TRAD-186 chỉ thay đổi trang giới thiệu. Giữ nguyên quyền dùng AI.
