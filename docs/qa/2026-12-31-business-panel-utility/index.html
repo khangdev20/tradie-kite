@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Business Panel · Kiểm tra nghiệp vụ và độ hữu dụng · TRAD-214</title>
+<style>
+*{box-sizing:border-box}
+:root{--text:#172e26;--muted:#4b6057;--primary:#0e503c;--line:#cdd8d2;--paper:#fcfcf9;--red:#922f1b;--amber:#874b04}
+body{margin:0;background:var(--paper);color:var(--text);font:17px/1.58 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
+main,header,footer{max-width:1160px;margin:auto;padding:0 32px}
+header{padding-top:38px}
+.kicker,small{font-size:14px;font-weight:650;letter-spacing:.02em;color:var(--muted)}
+h1,h2,h3{margin:.35em 0;letter-spacing:-.024em;line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,55px)}
+h2{font-size:clamp(25px,3.3vw,34px)}
+h3{font-size:21px}
+p{margin:.6em 0 1em;max-width:87ch}
+strong{font-weight:670}
+.intro{font-size:clamp(18px,2vw,22px);max-width:72ch;color:#28483c}
+nav{display:flex;flex-wrap:wrap;gap:0 20px;border-block:1px solid var(--line);margin-top:26px}
+a{color:var(--primary);font-weight:620;text-underline-offset:4px}
+nav a,footer a{font-size:16px;display:inline-flex;align-items:center;min-height:48px}
+a:focus-visible{outline:3px solid #8c4d07;outline-offset:3px}
+section{padding:30px 0;border-bottom:1px solid var(--line)}
+.callout{background:#fdf0e9;border-left:4px solid var(--red);padding:15px 19px;color:#6a2a1f;margin:20px 0}
+.callout a{display:inline-block}.callout p{margin:.4rem 0;max-width:96ch}
+.path{border-left:4px solid var(--primary);background:#eaf3ed;padding:14px 18px;max-width:100ch}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:16px}
+th,td{vertical-align:top;padding:13px 14px 13px 0;border-bottom:1px solid var(--line)}
+thead th{color:var(--muted);font-weight:580;font-size:15px}
+tbody th{width:25%;font-weight:650}
+td:last-child{padding-right:0;width:44%}
+.red{color:var(--red)}
+.amber{color:var(--amber)}
+.green{color:var(--primary)}
+.src{font-size:14px;line-height:1.65;color:var(--muted);max-width:none}
+code{font: .94em/1.5 ui-monospace,monospace;color:inherit}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:21px 0}
+figure{min-width:0;margin:0}
+figure a{display:block;border:1px solid #c0ccc4;border-radius:6px;overflow:hidden;background:#fff;cursor:zoom-in}
+figure a:hover{outline:2px solid var(--primary)}
+img{display:block;width:100%;height:auto}
+figcaption{font-size:15px;color:#30473d;margin-top:9px}
+figcaption strong{display:block;color:var(--text);font-size:16px}
+.note{font-size:15px;color:var(--muted)}
+ol,ul{margin:12px 0;padding-left:1.3em}
+li{padding:4px 0;max-width:90ch}
+footer{display:flex;gap:20px;align-items:center;justify-content:space-between;padding-block:24px;color:var(--muted);font-size:14px}
+@media(max-width:760px){
+main,header,footer{padding-inline:18px}
+header{padding-top:22px}
+nav{gap:0 14px}
+.grid{grid-template-columns:minmax(0,1fr)}
+table,tbody,tr,th,td{display:block;width:auto!important}
+thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}thead th{display:inline}
+th,td{padding:2px 0;border:0}
+tr{border-top:1px solid var(--line);padding:10px 0}
+td:last-child{color:var(--muted)}
+section{padding:23px 0}
+}
+@media print{header,main,footer{padding:0}body{font-size:11pt}nav,footer a{display:none}section{padding:12pt 0}h2,h3{break-after:avoid}tr,figure,.grid{break-inside:avoid}.grid{grid-template-columns:1fr 1fr}a{text-decoration:none}}
+.narrow img{max-height:345px;object-fit:contain}.narrow a{background:#f6f5f2}
+</style>
+<header id="dau">
+<div class="kicker">TradieKite &nbsp; / &nbsp; TRAD-214 &nbsp; / &nbsp; 31.12.2026 · Brisbane</div>
+<h1>Business Panel dùng được đến đâu?</h1>
+<p class="intro">Có thể dùng thử cùng app để quản lý khách, lập lịch đã xác nhận, báo giá và phát hành hóa đơn. Nếu chỉ dựa vào Panel, chủ doanh nghiệp có thể bỏ sót yêu cầu, giao nhầm việc hoặc nhắc nợ sớm.</p>
+<div class="callout"><strong>Đừng thay đổi DNS theo hướng dẫn tên miền hiện tại.</strong>
+<p>Panel cho sao chép địa chỉ dành cho tài liệu minh họa. Thay bản ghi này có thể làm gián đoạn website. <a href="#ten-mien">Xem kiểm tra tên miền</a></p></div>
+<nav aria-label="Mục lục"><a href="#quyet-dinh">Cách dùng</a><a href="#khach">Yêu cầu</a><a href="#lich">Lịch</a><a href="#tien">Hóa đơn</a><a href="#nhac">Báo giá</a><a href="#ten-mien">Tên miền</a><a href="#kiem-tra">Phạm vi kiểm tra</a></nav>
+</header>
+<main>
+<section id="quyet-dinh">
+<h2>Việc nào có thể giao cho Panel?</h2>
+<p>Tiêu chí là sau mỗi thao tác, người tiếp theo có tìm thấy đúng việc, đúng khách, đúng giờ và đúng số tiền để làm tiếp hay không. Đây là đánh giá theo tình huống. Chưa có số liệu sử dụng của khách hàng thật để quy thành phần trăm.</p>
+<table><thead><tr><th scope="col">Nhiệm vụ</th><th scope="col">Đánh giá</th><th scope="col">Cách vận hành hiện tại</th></tr></thead><tbody>
+<tr><th scope="row">Khách và việc đã hẹn</th><td><b class="green">Dùng được</b> cho chủ và quản lý.</td><td>Chọn hồ sơ, nhập địa chỉ, giờ và ngày đã thống nhất. Xem lịch người nhận trước khi phân công.</td></tr>
+<tr><th scope="row">Nhận khách từ website</th><td><b class="red">Cần kiểm tra thủ công.</b> Tổng quan có thể báo trống và số điện thoại dùng chung có thể dẫn đến nhầm hồ sơ.</td><td>Mở Enquiries mỗi ca. Xác minh người liên hệ và nhu cầu trước khi thêm việc. Với yêu cầu hỏi giá, soạn trong Quotes.</td></tr>
+<tr><th scope="row">Báo giá và điều phối</th><td><b class="amber">Có điều kiện.</b> Việc tạo sau khi duyệt có thể chưa có lịch.</td><td>Nếu đã chốt lịch, gắn đúng việc vào báo giá. Nếu khách duyệt trước khi hẹn, mở việc đã có trong app để xác nhận lịch. Tránh tạo bản thứ hai.</td></tr>
+<tr><th scope="row">Hóa đơn và thu tiền</th><td><b class="green">Phát hành được.</b> <b class="amber">Cần đối chiếu</b> ngày quá hạn.</td><td>Thợ cập nhật hoàn thành trên app. Chủ mở việc đó trong Payments và xem lại các dòng đã duyệt. Kiểm tra hạn theo ngày địa phương trước khi liên hệ khách.</td></tr>
+<tr><th scope="row">Hiệu quả bán hàng</th><td><b class="amber">Chỉ nên tham khảo.</b> Số yêu cầu và tỷ lệ thắng phụ thuộc vào cách ghi sự kiện.</td><td>Đối chiếu hộp thư và từng báo giá. Xác minh người nhận và thời điểm gửi trước khi nhắc.</td></tr>
+</tbody></table>
+<h3>Thứ tự sửa đề xuất</h3>
+<ol>
+<li>Chặn gắn sai khách và ẩn cấu hình tên miền chưa hoạt động. Hai tình huống này có thể ảnh hưởng hồ sơ khách và website đang chạy.</li>
+<li>Nối hộp thư với báo giá và lịch. Hiện việc cần xử lý, cho xác nhận hẹn, tìm lại việc chưa có giờ và cảnh báo phân công trùng.</li>
+<li>Đồng bộ hạn trả trên các màn hình trước khi dùng danh sách nhắc nợ. Sau đó chỉnh cách tính tỷ lệ thắng, xác nhận gửi và chọn người nhận tin.</li>
+</ol>
+<p class="note">Ưu tiên bên dưới dựa trên hậu quả khi vận hành. P0 cần chặn trước khi cho dùng tính năng liên quan. P1 cần xử lý trước khi dùng Panel làm công cụ chính. P2 cần xử lý trước khi dựa vào chỉ số hoặc thao tác hàng loạt.</p>
+<p class="note">Ảnh chụp Chrome dùng dữ liệu giả. Chọn ảnh để xem kích thước gốc. Vùng xám che số liên hệ và giá trị xác minh.</p>
+</section>
+<section id="khach">
+<small class="red">P1 · Có thể bỏ sót khách</small>
+<h2>Hai yêu cầu mới, tổng quan báo không có việc cần theo dõi</h2>
+<p>Gửi hai yêu cầu vào cùng website thử. API tổng quan có <code>enquiriesNew = 2</code>, nhưng danh sách việc cần xử lý rỗng và <code>requestsThisMonth = 0</code>. Màn hình lấy việc cần xử lý từ Core. Bộ đếm website lấy từ sự kiện theo dõi riêng mà biểu mẫu hiện tại chưa gửi kèm.</p>
+<div class="grid">
+<figure><a href="leads.png"><img width="1360" height="880" src="leads.png" alt="Tổng quan báo không có việc cần theo dõi và có 0 yêu cầu trong tháng."></a><figcaption><strong>Mở Overview sau khi nhận hai yêu cầu</strong>Cần thấy hai yêu cầu mới. Panel báo “No follow-ups pending” và 0 yêu cầu trong tháng.</figcaption></figure>
+<figure><a href="quotelead.png"><img width="1360" height="880" src="quotelead.png" alt="Enquiries hiển thị hai khách mới. Demo Bakery hỏi giá và chỉ có nút Add to my jobs."></a><figcaption><strong>Chọn yêu cầu báo giá của Demo Bakery</strong>Cần có cách soạn báo giá ngay cho khách. Hộp thư nhận đủ hai yêu cầu nhưng chỉ cho thêm việc.</figcaption></figure>
+</div>
+<p>Yêu cầu từ Demo Bakery có đúng các trường của biểu mẫu hiện hành và mặc định là hỏi giá. Hộp thư có bộ lọc Replied và Quoted nhưng thiếu đường dẫn trả lời, lập báo giá hoặc đóng yêu cầu. Lệnh nhận tạo một việc với địa chỉ <code>Address TBC</code> và giờ hiện tại. Gửi lại lệnh cho cùng yêu cầu trả về đúng mã việc cũ. Đây là điểm tốt khi kết nối chập chờn.</p>
+<div class="grid">
+<figure><a href="plain.png"><img width="1360" height="880" src="plain.png" alt="Demo Bakery có trạng thái Booked, đồng thời loại yêu cầu vẫn là Quote request."></a><figcaption><strong>Nhận yêu cầu theo mẫu website</strong>Cần tách hỏi giá khỏi hẹn thi công. Hộp thư hiện “Booked” và “Job created” dù chưa chốt hẹn.</figcaption></figure>
+<figure class="narrow"><a href="mobile.png"><img width="390" height="880" src="mobile.png" alt="Danh sách hai yêu cầu có trạng thái New trên màn hình 390 pixel."></a><figcaption><strong>Kiểm tra hộp thư ở chiều rộng 390 px</strong>Cần thấy đủ hai yêu cầu và bộ lọc. Cả hai dòng đều đọc được, mỗi dòng có loại yêu cầu.</figcaption></figure>
+</div>
+<p class="path"><strong>Tiêu chí sửa.</strong> Hai yêu cầu mới phải dẫn từ Overview đến đúng hai dòng trong Enquiries. Cho chủ chọn trả lời, soạn báo giá hoặc xác nhận lịch. Chỉ ghi đã báo giá khi đã lưu liên kết đến báo giá thật. Điểm cuối <code>/quote</code> của Enquiries hiện chỉ cập nhật trạng thái.</p>
+<p class="src">Đối chiếu tại <code>sites/src/pages/index.astro:42–101</code>, <code>panel/server/routes/public.ts:139–207</code>, <code>facade.ts:189–222</code>, <code>panel/lib/adapters/wave23.ts:76–87,110–122</code>, <code>panel/app/dashboard/enquiries/EnquiryInbox.tsx:174–233</code> và <code>panel/server/routes/enquiries.ts:252–268</code>.</p>
+<h3 class="red">P0 · Nhận việc gắn vào hồ sơ khác cùng số điện thoại</h3>
+<p>Đã tạo Other Workshop trong Panel. Sau đó nhận yêu cầu của Demo Cafe dùng chung số. Lịch hiển thị Other Workshop và cơ sở dữ liệu xác nhận mã khách trùng hồ sơ này. Core lấy kết quả đầu tiên theo số điện thoại. Rủi ro là ghi sai lịch sử và dùng sai thông tin khi lập chứng từ. Ca này diễn ra trong cùng một doanh nghiệp thử.</p>
+<p><strong>P1 · Chưa xác nhận cuộc hẹn.</strong> Demo Cafe đề xuất 10 giờ ngày 05/01/2027 qua API công khai. Đây là ca mở rộng vì biểu mẫu website hiện chưa hỏi giờ. Sau khi nhận, việc được ghi vào 01 giờ 46 ngày 31/12, trùng lúc xử lý. Đổi sang ngày 05/01 vẫn giữ giờ 01 giờ 46. Giờ khách đề xuất cũng cần hai bên xác nhận.</p>
+<div class="grid">
+<figure><a href="booked.png"><img width="1360" height="880" src="booked.png" alt="Demo Cafe có nhãn Booked với thời gian mong muốn 10 giờ ngày 5 tháng 1."></a><figcaption><strong>Đọc lại yêu cầu của Demo Cafe sau khi nhận</strong>Cần phân biệt giờ mong muốn với giờ đã thống nhất. Nhãn “Booked” nằm cạnh thông tin giờ mong muốn 10 giờ ngày 05/01.</figcaption></figure>
+<figure><a href="today.png"><img width="1360" height="880" src="today.png" alt="Việc Inspect a leaking tap trong danh sách chưa phân công lại mang tên Other Workshop lúc 01 giờ 46 ngày 31 tháng 12."></a><figcaption><strong>Đối chiếu công việc vừa nhận trong Schedule</strong>Cần xác nhận đúng người và hẹn trước khi lên lịch. Tên đổi thành Other Workshop và giờ là 01 giờ 46 ngày 31/12.</figcaption></figure>
+</div>
+<p class="path"><strong>Tiêu chí sửa.</strong> Khi tên khác nhau, yêu cầu người dùng chọn đúng hồ sơ hoặc tạo mới. Chỉ đánh dấu Booked sau khi xác nhận địa chỉ và giờ. Trước đó, giữ yêu cầu trong nhóm chờ hẹn.</p>
+<p class="src">Đối chiếu tại <code>panel/server/routes/enquiries.ts:224–245</code>, <code>job-from-enquiry.service.ts:23,52–70</code> và <code>job.service.ts:80–96,285–304</code>. App phân loại việc từ báo giá chưa hẹn riêng với việc từ hộp thư website tại <code>tradie-kite-app/src/utils/jobStatus.ts:16–27</code>.</p>
+</section>
+<section id="lich">
+<small class="red">P1 · Việc đã được khách đồng ý có thể bị quên</small>
+<h2>Khách duyệt báo giá, lịch vẫn trống</h2>
+<p>Tạo khách và báo giá 150 AUD, bỏ trống lựa chọn việc, cấp liên kết và gửi quyết định đồng ý qua API khách. Core tạo đúng một việc <code>UPCOMING</code> chưa có giờ. Lịch lọc theo ngày trước khi tách nhóm chưa phân công, nên không trả về việc đó. Hộp chi tiết báo giá chỉ hiện tên việc.</p>
+<div class="grid">
+<figure><a href="quote.png"><img width="1360" height="880" src="quote.png" alt="Chi tiết báo giá Accepted với việc Replace pressure valve, giá 150 AUD và nút Done."></a><figcaption><strong>Mở báo giá được duyệt khi chưa gắn việc</strong>Cần bước đặt lịch cho việc mới. Có tên việc liên kết và nút Done, thiếu thao tác đặt lịch.</figcaption></figure>
+<figure><a href="empty.png"><img width="1360" height="880" src="empty.png" alt="Lịch từ 31 tháng 12 đến 6 tháng 1 báo không có việc, chỉ đề nghị tạo mới."></a><figcaption><strong>Tìm việc ngay sau khi khách duyệt</strong>Cần thấy một việc chờ hẹn. Lịch trống và hướng dẫn tạo việc mới, dễ dẫn đến nhập trùng.</figcaption></figure>
+</div>
+<h3>Đã kiểm tra cách đưa đúng việc trở lại lịch</h3>
+<p>Dùng dịch vụ xác nhận cuộc hẹn của app, nhập địa chỉ, thời lượng và 10 giờ ngày 05/01 cho <strong>chính mã việc cũ</strong>. Việc xuất hiện trong nhóm chưa phân công. Có thể dùng cách này khi báo giá đã được duyệt. Tạo việc khác có thể tách báo giá đã duyệt khỏi việc dùng để lập hóa đơn.</p>
+<p><strong>P1 · Trùng lịch.</strong> Giao hai việc khác địa chỉ, khác khách cho một người cùng 9 giờ ngày 04/01. Hệ thống nhận cả hai lệnh và hiển thị cả hai thẻ trên lịch. Không thấy bước cảnh báo xung đột trong luồng phân công.</p>
+<div class="grid">
+<figure><a href="found.png"><img width="1360" height="880" src="found.png" alt="Việc Replace pressure valve hiện lúc 10 giờ ngày 5 tháng 1 trong nhóm chưa phân công sau khi xác nhận hẹn."></a><figcaption><strong>Xác nhận hẹn bằng dịch vụ Core rồi tải lại lịch</strong>Cần giữ nguyên việc. Đã tìm thấy đúng mã việc ở Unassigned jobs lúc 10 giờ ngày 05/01.</figcaption></figure>
+<figure><a href="clash.png"><img width="1360" height="880" src="clash.png" alt="Cùng một người có hai việc lúc 9 giờ ngày 4 tháng 1. Việc dời sang ngày 5 giữ giờ 01 giờ 46."></a><figcaption><strong>Phân công hai việc trùng giờ và dời ngày việc khác</strong>Cần cảnh báo trùng giờ. Hai việc lúc 9 giờ cùng vào một hàng. Việc dời sang 05/01 vẫn giữ giờ 01 giờ 46.</figcaption></figure>
+</div>
+<p class="path"><strong>Tiêu chí sửa.</strong> Việc chưa có giờ cần xuất hiện ở danh sách chờ xếp lịch dù đang xem tuần nào. Từ báo giá mở được việc đó. Khi đặt giờ, kiểm tra lịch của người nhận và cho xử lý xung đột trước khi lưu.</p>
+<p class="src">Đối chiếu tại <code>tradie-kite-api/src/routes/public/quote.ts:27–31,57–64</code>, <code>internal-facade.service.ts:946–953,990–1007,1026–1072</code>, <code>job.service.ts:298–323</code>, <code>panel/app/dashboard/quotes/QuoteDetails.tsx:63–84</code> và <code>tradie-kite-app/src/components/jobs/RequestSchedule.tsx:40–57</code>.</p>
+</section>
+<section id="tien">
+<small class="green">Đã xác nhận · Từ báo giá có việc đến hóa đơn</small>
+<h2>Đúng số tiền, nhưng thông báo quá hạn có thể đến sớm</h2>
+<p>Tạo việc đã xếp lịch cho Training Studio, liên kết trước khi chia sẻ báo giá. Khách duyệt và việc giữ nguyên mã trên lịch. Dịch vụ Core chuyển việc sang đang làm rồi hoàn thành. Với chủ chưa có ABN, bước xem trước bị chặn đúng dự kiến. Sau khi thêm ABN thử, chủ chọn báo giá, xem trước và phát hành hóa đơn 150 AUD. Hóa đơn vẫn liên kết đúng cả việc lẫn báo giá.</p>
+<h3 class="red">P1 · Ba cách hiểu về ngày đến hạn</h3>
+<p>Với một hóa đơn thử khác có tổng 1.100 AUD, đã trả 440 AUD, dư nợ 660 AUD là chính xác. Tại Brisbane ngày 31/12, đặt mốc đến hạn sớm hơn thời điểm kiểm tra 15 phút, vẫn cùng ngày. Tổng quan và Payments đã xếp 660 AUD vào quá hạn. Quy tắc ngày của Core dùng cho app vẫn coi hóa đơn đúng hạn.</p>
+<div class="grid">
+<figure><a href="issuedDetails.png"><img width="1360" height="880" src="issuedDetails.png" alt="Hóa đơn INV-0001 có mục Accepted quote và dư nợ 150 AUD cho việc Pressure valve service."></a><figcaption><strong>Phát hành từ việc đã gắn báo giá trước khi duyệt</strong>Cần dùng đúng báo giá và tổng tiền. Hóa đơn giữ dòng đã duyệt 1,5 giờ nhân 100 AUD, còn nợ 150 AUD.</figcaption></figure>
+<figure><a href="totals.png"><img width="1360" height="880" src="totals.png" alt="Tổng quan báo hóa đơn trễ, hai việc cần nhắc cùng khách và 0 yêu cầu website."></a><figcaption><strong>Đọc danh sách Needs attention trong ngày đến hạn</strong>Cần giữ khoản nợ đúng hạn ngoài nhóm trễ. Tổng quan đã đưa hóa đơn này vào việc cần xử lý.</figcaption></figure>
+</div>
+<table><thead><tr><th scope="col">Hạn trả thử nghiệm</th><th scope="col">Core theo ngày địa phương</th><th scope="col">Panel ghi nhận</th></tr></thead><tbody>
+<tr><th scope="row">31/12 · Hôm nay</th><td>SENT · Chưa trễ</td><td>Overdue 660 AUD · Dòng Issued</td></tr>
+<tr><th scope="row">30/12 · Hôm qua</th><td>OVERDUE · Trễ một ngày</td><td>Overdue 660 AUD · Dòng vẫn Issued</td></tr>
+</tbody></table>
+<div class="grid">
+<figure><a href="due.png"><img width="1360" height="880" src="due.png" alt="Payments báo Overdue 660 AUD còn dòng hóa đơn Issued với hạn ngày 31 tháng 12."></a><figcaption><strong>Mở Payments trong ngày đến hạn</strong>Theo cách tính của app, hôm nay còn đúng hạn. Panel tính đủ 660 AUD vào quá hạn dù dòng chi tiết là Issued.</figcaption></figure>
+<figure><a href="late.png"><img width="1360" height="880" src="late.png" alt="Ngày hạn hóa đơn đổi thành 30 tháng 12. Tổng quá hạn 660 AUD, dòng vẫn hiện Issued."></a><figcaption><strong>Đặt ngày hạn về hôm qua rồi kiểm tra lại</strong>Cần thấy khoản trễ ở cả hai nơi. Tổng quá hạn đã đúng, dòng vẫn ghi Issued.</figcaption></figure>
+</div>
+<p>Panel tính số quá hạn theo thời điểm và lấy nhãn từng dòng từ trạng thái đã lưu. ADR-0162 dùng ngày địa phương cho app và chưa bao gồm Panel. Chỉ số “Paid this month” cộng tổng hóa đơn đã trả đủ trong tháng. Không thể suy ra dòng tiền thu từng phần từ số này.</p>
+<p class="path"><strong>Tiêu chí sửa.</strong> Dùng cùng quy tắc ngày cho tổng quan, tổng nợ, chi tiết khách và danh sách hóa đơn. Thử ngay trước và sau nửa đêm tại múi giờ doanh nghiệp với dư nợ một phần. Tách rõ hóa đơn đã tất toán và tiền thực nhận.</p>
+<p class="src">Đối chiếu tại <code>panel-invoice.service.ts:30–41,69–89</code>, <code>internal-facade.service.ts:60–62,311,496–501,535–565,790</code>, <code>invoice-dates.ts:10–25</code> và <code>panel/lib/adapters/payments.ts:17–28,51–65</code>.</p>
+</section>
+<section id="nhac">
+<small class="amber">P2 · Chỉ số và thao tác hàng loạt</small>
+<h2>Hai chỗ cần kiểm tra trước khi nhắc khách</h2>
+<p><strong>Tỷ lệ thắng.</strong> Mô phỏng một báo giá đã qua hạn 29/12 nhưng trạng thái lưu vẫn là <code>sent</code>, cùng một báo giá được duyệt trong tháng. Danh sách suy ra Expired theo ngày, còn tỷ lệ thắng chỉ đếm trạng thái đã lưu. API mô tả mẫu số có cả báo giá hết hạn. Trong tình huống này con số hiển thị là 100% thay vì 50% theo cách hiểu đó.</p>
+<p><strong>Nhắc cùng khách.</strong> Mô phỏng hai báo giá còn hiệu lực của cùng khách đã tạo liên kết cách đây bốn ngày. Core ghi mốc gửi khi cấp liên kết đầu tiên, chưa có bằng chứng chủ đã chia sẻ. Sau 72 giờ cả hai nằm trong danh sách nhắc, thiếu số báo giá hoặc tùy chọn bỏ từng dòng. Có bước xác nhận trước khi gửi. Ca thử đã dừng tại đó.</p>
+<div class="grid">
+<figure><a href="win.png"><img width="1360" height="880" src="win.png" alt="Quotes hiển thị một báo giá Accepted, một Expired và tỷ lệ thắng 100 phần trăm."></a><figcaption><strong>So sánh hai báo giá cùng kỳ</strong>Nếu tính cả bản hết hạn như mô tả của API thì tỷ lệ là 50%. Panel hiển thị 100% khi chỉ ngày hiệu lực đã qua.</figcaption></figure>
+<figure><a href="remind.png"><img width="1360" height="880" src="remind.png" alt="Hộp thoại xác nhận hai tin nhắn đều ghi Training Studio và không cho bỏ chọn từng dòng."></a><figcaption><strong>Mở danh sách nhắc rồi dừng ở bước xác nhận</strong>Cần phân biệt hai báo giá cùng khách. Hai dòng cùng tên và chỉ có lựa chọn gửi cả nhóm hoặc hủy. Chưa gửi tin.</figcaption></figure>
+</div>
+<p class="path"><strong>Tiêu chí sửa.</strong> Dùng cùng định nghĩa hết hạn cho thống kê và danh sách. Phân biệt đã tạo liên kết và đã gửi. Khi khách có nhiều báo giá, hiện nội dung nhận diện và cho chọn từng bản trước khi xác nhận.</p>
+<p class="src">Đối chiếu tại <code>quote.service.ts:159–175</code>, <code>internal-facade.service.ts:1079–1097,1130,1184–1189,1211–1218,1275–1293,1320–1329</code> và <code>panel/app/dashboard/quotes/NudgeQuotes.tsx:41–52</code>.</p>
+</section>
+<section id="ten-mien">
+<small class="red">P0 · Cần chặn hướng dẫn cấu hình tên miền thật</small>
+<h2>Địa chỉ DNS là dữ liệu minh họa</h2>
+<div class="grid">
+<figure><a href="dns.png"><img width="1360" height="880" src="dns.png" alt="Màn hình Domain cho sao chép bản ghi A đến địa chỉ minh họa và đứng ở bước kiểm tra. Giá trị TXT đã được che."></a><figcaption><strong>Kiểm tra tên miền thử .example.test</strong>Cần đích sử dụng được hoặc thông báo chưa hỗ trợ. Trang vẫn cho sao chép địa chỉ minh họa và báo Checking.</figcaption></figure>
+<div>
+<p>Thêm một tên miền <code>.example.test</code> vào site thử. API trả về bản ghi A trỏ tới <code>203.0.113.10</code>, thuộc dải TEST-NET-3 dành cho tài liệu theo <a href="https://www.iana.org/assignments/iana-ipv4-special-registry/iana-ipv4-special-registry.xhtml">sổ đăng ký địa chỉ IPv4 của IANA</a>.</p>
+<p>Thao tác kiểm tra lưu <code>verifying</code> và <code>pending_dns</code> cố định. Đặc tả đã hoãn xác minh thật. Rủi ro nằm ở lời hướng dẫn và nút sao chép đang hiện.</p>
+<p><strong>Tiêu chí sửa.</strong> Ẩn hướng dẫn và thao tác sao chép khi chưa có đích hợp lệ. Chỉ báo đã kết nối sau khi kiểm tra được DNS và chứng chỉ. Không thay DNS thật trong đợt này.</p>
+</div></div>
+<p class="src">Đối chiếu tại <code>panel/server/routes/domains.ts:17–21,162–177</code>, <code>panel/app/dashboard/domain/DomainSetup.tsx:132–160</code> và <code>docs/specs/2026-12-04-panel-api-wiring.md:125</code>.</p>
+</section>
+<section id="kiem-tra">
+<h2>Phạm vi và độ tin cậy</h2>
+<p>TRAD-214 · Bản được kiểm tra <code>6e03c01</code> sau ba đợt ADR-0169. Đối chiếu ADR-0015, ADR-0156, ADR-0162 và ADR-0169. Thay đổi duy nhất trong kho là báo cáo này cùng ảnh chụp. Các ưu tiên và tiêu chí sửa là khuyến nghị.</p>
+<ul>
+<li><strong>362 kiểm thử có sẵn đều đạt.</strong> Panel UI 212/212 trong 24 tệp, Panel server 102/102 trong 11 tệp, Core <code>tests/integration/panel-*.test.ts</code> 48/48 trong 6 tệp. Bản dựng production của Panel hoàn tất TypeScript và 35 trang tĩnh. Đây là tập kiểm thử liên quan, chưa bao phủ toàn bộ kho.</li>
+<li><strong>Chạy thêm một kịch bản tích hợp tạm thời ngoài kho.</strong> Dùng bản trích xuất từ Git, PostgreSQL và Redis cục bộ riêng. Gọi các tuyến Fastify của Panel, kết nối Core qua HTTP nội bộ, gửi quyết định qua API khách. Xác nhận lịch và chuyển trạng thái công việc bằng dịch vụ Core mà app gọi. Đối chiếu khóa liên kết, giờ, số tiền và kết quả hàm tính ngày trong cơ sở dữ liệu. Kịch bản hoàn tất và tái hiện được các bất nhất nêu trên.</li>
+<li><strong>Ảnh chụp thực tế.</strong> Playwright mở bản dựng Next.js bằng Chrome ở 1360 × 880 và kiểm tra thêm hộp thư ở 390 × 880. Yêu cầu đọc dữ liệu của trình duyệt đi qua máy chủ Panel bằng Fastify inject. Kiểm tra thêm cây trợ năng của các trạng thái đã chụp. Lệnh ghi chủ yếu qua API, chưa thử toàn bộ thao tác bằng chuột và bàn phím.</li>
+<li><strong>Dữ liệu và dịch vụ giả lập.</strong> Doanh nghiệp, khách, hồ sơ chủ đăng nhập, quyền website, trạng thái trang công khai, giới hạn tần suất và dịch vụ bản đồ đều là dữ liệu hoặc mô phỏng cục bộ. Chỉnh mốc ngày, dư nợ và sự kiện báo giá trên dữ liệu thử. Không gửi yêu cầu cho khách thật, không thu tiền, thay DNS hay triển khai.</li>
+<li><strong>Phân quyền và ranh giới.</strong> Các bài kiểm thử và mã kiểm tra quyền cho phép chủ và quản lý xử lý khách, việc, báo giá. Payments, Reports và dư nợ dành cho chủ. Hoàn thành việc tại hiện trường, ký và ghi nhận tiền mặt hay chuyển khoản thuộc app. Các mục đã hoãn như Team, Integrations và xuất CSV không được tính là lỗi của Panel.</li>
+<li><strong>Chưa xác minh</strong> đăng nhập thật, app trên thiết bị, luồng gửi SMS, nhà cung cấp thanh toán, DNS/TLS thật, tải nhiều người dùng hay kết quả sử dụng của thợ ngoài thực địa. Chưa có dữ liệu để đo tỷ lệ mất khách, tần suất trùng lịch hoặc doanh thu bị ảnh hưởng.</li>
+</ul>
+<p class="src">Khi tra mã, <code>panel/</code> và <code>sites/</code> nằm trong <code>tradie-kite-business/</code>. Tệp dịch vụ Core nằm trong <code>tradie-kite-api/src/services/</code>. Kiểm tra quyền tại <code>panel/server/lib/role-redaction.ts</code>, <code>panel/server/routes/facade.ts</code> và <code>tradie-kite-api/tests/integration/panel-operations.test.ts</code>.</p>
+</section>
+</main>
+<footer><span>TradieKite · Kiểm tra nội bộ · TRAD-214</span><a href="#dau">Về đầu trang ↑</a></footer>
+</html>
