@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-209 · Trường Telnyx trong 1Password</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#16392d;background:#fcfcf8;font:1rem/1.6 system-ui,sans-serif}
+main{max-width:61rem;margin:auto;padding:clamp(1rem,4vw,3rem)}header{border-top:5px solid #106b49;padding-top:1.25rem}small{font-weight:650;color:#196147}
+h1,h2{line-height:1.2;letter-spacing:-.025em;text-wrap:balance}h1{font-size:clamp(1.9rem,5vw,2.9rem);margin:.45em 0}
+h2{font-size:1.4rem;margin:1.4em 0 .5em}p,figcaption{max-width:80ch}
+figure{margin:1.45rem 0}a{display:block}a:focus-visible{outline:3px solid #b26300;outline-offset:3px}
+img{width:100%;height:auto;display:block;border-radius:8px}figcaption,footer{font-size:.92rem;color:#35574c}
+figcaption{margin-top:.75rem}footer{border-top:1px solid #c8d8cf;margin-top:2rem;padding-top:1rem}
+code{overflow-wrap:anywhere}aside{border-left:4px solid #aa6505;background:#faf0dc;padding:1rem 1.2rem}
+</style>
+</head>
+<body>
+<main>
+<header><small>TRAD-209 · AI MISSED CALL ASSISTANT · 31/12/2026</small>
+<h1>Năm trường Telnyx đã được tạo và để trống</h1></header>
+<p>Đã dùng 1Password CLI để tạo một mục riêng và đọc lại dữ liệu vừa lưu. Cả năm trường đều có kiểu ẩn. Không sửa mục hiện có hoặc tạo giá trị thay thế.</p>
+<figure>
+<a href="check.png"><img src="check.png" alt="Kết quả đọc lại 1Password ghi EMPTY cho cả năm trường, xác nhận ba tham chiếu đúng và đường gọi thật vẫn tắt."></a>
+<figcaption>Đọc lại mục và so khớp các trường để xác nhận giá trị mới đều trống. Kiểm tra đạt 5/5 trường và 3/3 tham chiếu. Ảnh chụp kết quả kiểm tra thật đã lọc, không hiển thị định danh, số điện thoại, đường dẫn kho hoặc khóa.</figcaption>
+</figure>
+<h2>Phạm vi cục bộ</h2>
+<p>Ba tham chiếu trong <code>tradie-kite-api/.env.voice</code> trỏ đến số nhận, API key và public key. Chỉ chủ tệp có quyền đọc và ghi. Git bỏ qua tệp này. Connection ID và webhook URL vẫn để trống ở cả hai nơi vì trình kiểm tra hiện cần giá trị trực tiếp cho hai trường đó.</p>
+<aside><strong>CONFIG INCOMPLETE</strong> là kết quả dự kiến khi chạy <code>npm run --silent voice:preflight -- --file .env.voice</code>. Chưa có thông tin dịch vụ thật. Cờ xác minh số Úc vẫn tắt. Không kết nối nhà cung cấp, thực hiện cuộc gọi hay đổi SIM.</aside>
+<footer>Đã đối chiếu các commit <code>621f162</code> cho cấu hình và <code>5fb6e68</code> cho lệnh kiểm tra. Thay đổi trong kho mật khẩu và tệp riêng chỉ tồn tại ngoài Git. Commit của tác vụ chỉ chứa báo cáo cùng ảnh đã lọc.</footer>
+</main>
+</body>
+</html>
