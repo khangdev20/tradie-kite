@@ -1,6 +1,6 @@
 'use client'
 
-import { DashCard, DashboardPage, SampleAction } from "@tradiemate/ui";
+import { DashCard, DashboardPage } from "@tradiemate/ui";
 import { PaymentTables } from "./PaymentTables";
 import { usePaymentsSummary } from "../../../lib/queries/facade";
 import { toPaymentMetrics } from "../../../lib/adapters/payments";
@@ -11,8 +11,7 @@ export default function PaymentsPage() {
   const metrics = summary.data ? toPaymentMetrics(summary.data) : [];
   return (
     <DashboardPage currentHref="/dashboard/payments" title="Payments"
-      lead="Invoices, money in and payouts for the whole business."
-      actions={<><SampleAction variant="secondary" size="sm">Export for accountant</SampleAction><SampleAction size="sm">New invoice</SampleAction></>}>
+      lead="Track invoices and see what customers still owe.">
       {summary.isLoading && <LoadingState label="Loading payments" rows={2} />}
       {summary.error && <ErrorState message={summary.error.message} onRetry={() => summary.refetch()} />}
       {metrics.length ? (

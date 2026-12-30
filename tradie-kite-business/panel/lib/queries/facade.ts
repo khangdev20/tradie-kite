@@ -1,11 +1,16 @@
 'use client'
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { PanelCustomerCreateBody, PanelJobCreateBody } from '@tradiemate/contracts/panel'
 import {
+  createCustomer, createJob,
   fetchCustomer, fetchCustomerJobs, fetchCustomers, fetchInvoices, fetchPaymentsSummary, remindInvoice, saveCustomerNotes,
 } from '../api/facade'
 import { usePanelSession } from '../../app/panel-session'
 import { scopedKey } from './keys'
+
+// Offline writes must surface an error, never resume silently on reconnect.
+const directWrite = { retry: false, networkMode: 'always' } as const
 
 /**
  * Cursor list with "Load more" (ADR-0039, ADR-0042 D14). `items` is every loaded row.
@@ -14,8 +19,10 @@ import { scopedKey } from './keys'
 function useCursorList<T>(
   key: readonly unknown[],
   fetchPage: (cursor?: string) => Promise<{ items: T[]; nextCursor: string | null }>,
+  enabled = true,
 ) {
   const query = useInfiniteQuery({
+    enabled,
     queryKey: key,
     queryFn: ({ pageParam }) => fetchPage(pageParam),
     initialPageParam: undefined as string | undefined,
@@ -26,9 +33,13 @@ function useCursorList<T>(
 }
 
 /** `owing` adds the server-side "Owing" filter (ADR-0042 B2); it is part of the query key so paging stays correct. */
-export function useCustomers(owing = false) {
+export function useCustomers(owing = false, q = '') {
   const { orgId, profileId } = usePanelSession()
-  return useCursorList(scopedKey(orgId, profileId, 'customers', owing ? 'owing' : 'all'), (cursor) => fetchCustomers(cursor, owing))
+  const search = q.trim()
+  return useCursorList(
+    scopedKey(orgId, profileId, 'customers', owing ? 'owing' : 'all', search),
+    (cursor) => fetchCustomers(profileId, cursor, owing, search),
+  )
 }
 
 /** A customer's job + invoice history (ADR-0042 B1). */
@@ -36,7 +47,8 @@ export function useCustomerJobs(id: string | undefined) {
   const { orgId, profileId } = usePanelSession()
   return useCursorList(
     scopedKey(orgId, profileId, 'customer-jobs', id ?? 'none'),
-    (cursor) => fetchCustomerJobs(id as string, cursor),
+    (cursor) => fetchCustomerJobs(profileId, id as string, cursor),
+    !!id,
   )
 }
 
@@ -44,8 +56,40 @@ export function useCustomer(id: string | undefined) {
   const { orgId, profileId } = usePanelSession()
   return useQuery({
     queryKey: scopedKey(orgId, profileId, 'customer', id ?? 'none'),
-    queryFn: () => fetchCustomer(id as string),
+    queryFn: () => fetchCustomer(profileId, id as string),
     enabled: !!id,
+  })
+}
+
+// Refetch active views on success and after an uncertain response. Only the
+// user can decide to submit the same intent again with its original key.
+export function useCreateCustomer() {
+  const qc = useQueryClient()
+  const { orgId, profileId } = usePanelSession()
+  return useMutation({
+    ...directWrite,
+    mutationFn: ({ body, idempotencyKey }: { body: PanelCustomerCreateBody; idempotencyKey: string }) =>
+      createCustomer(body, profileId, idempotencyKey),
+    onSettled: () => qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'customers') }),
+  })
+}
+
+export function useCreateJob() {
+  const qc = useQueryClient()
+  const { orgId, profileId } = usePanelSession()
+  return useMutation({
+    ...directWrite,
+    mutationFn: ({ body, idempotencyKey }: { body: PanelJobCreateBody; idempotencyKey: string }) =>
+      createJob(body, profileId, idempotencyKey),
+    onSettled: (result, _error, vars) => {
+      const id = result?.customerId ?? vars.body.customerId
+      const refresh = (resource: string, ...parts: string[]) =>
+        qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, resource, ...parts) })
+      return Promise.all([
+        refresh('customers'), refresh('overview'), refresh('schedule'),
+        ...(id ? [refresh('customer', id), refresh('customer-jobs', id)] : []),
+      ])
+    },
   })
 }
 
@@ -63,6 +107,7 @@ export function useSaveCustomerNotes() {
   const qc = useQueryClient()
   const { orgId, profileId } = usePanelSession()
   return useMutation({
+    ...directWrite,
     mutationFn: (vars: { id: string; notes: string; idempotencyKey: string }) =>
       saveCustomerNotes(vars.id, vars.notes, profileId, vars.idempotencyKey),
     onSuccess: (_d, vars) => {
@@ -88,7 +133,7 @@ import {
 
 export function useOverview() {
   const { orgId, profileId } = usePanelSession()
-  return useQuery({ queryKey: scopedKey(orgId, profileId, 'overview'), queryFn: fetchOverview })
+  return useQuery({ queryKey: scopedKey(orgId, profileId, 'overview'), queryFn: () => fetchOverview(profileId) })
 }
 export function useReports(period: string) {
   const { orgId, profileId } = usePanelSession()
@@ -104,16 +149,16 @@ export function useQuotes() {
 }
 export function useReviewsSummary() {
   const { orgId, profileId } = usePanelSession()
-  return useQuery({ queryKey: scopedKey(orgId, profileId, 'reviews-summary'), queryFn: fetchReviewsSummary })
+  return useQuery({ queryKey: scopedKey(orgId, profileId, 'reviews-summary'), queryFn: () => fetchReviewsSummary(profileId) })
 }
 /** `profileId` filters reviews to one tradie server-side (ADR-0042 B1); it is part of the query key. */
 export function useReviews(profileId?: string) {
   const { orgId, profileId: pid } = usePanelSession()
-  return useCursorList(scopedKey(orgId, pid, 'reviews', profileId ?? 'all'), (cursor) => fetchReviews(cursor, profileId))
+  return useCursorList(scopedKey(orgId, pid, 'reviews', profileId ?? 'all'), (cursor) => fetchReviews(pid, cursor, profileId))
 }
 export function useSchedule(from: string, to: string) {
   const { orgId, profileId } = usePanelSession()
-  return useQuery({ queryKey: scopedKey(orgId, profileId, 'schedule', from, to), queryFn: () => fetchSchedule(from, to) })
+  return useQuery({ queryKey: scopedKey(orgId, profileId, 'schedule', from, to), queryFn: () => fetchSchedule(profileId, from, to) })
 }
 export function useNudgeQuotes() {
   const qc = useQueryClient()
@@ -130,6 +175,7 @@ export function useReplyToReview() {
   const qc = useQueryClient()
   const { orgId, profileId } = usePanelSession()
   return useMutation({
+    ...directWrite,
     mutationFn: (vars: { id: string; reply: string; idempotencyKey: string }) => replyToReview(vars.id, vars.reply, profileId, vars.idempotencyKey),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'reviews') })
@@ -141,8 +187,10 @@ export function useAssignJob() {
   const qc = useQueryClient()
   const { orgId, profileId } = usePanelSession()
   return useMutation({
+    ...directWrite,
     mutationFn: (vars: { jobId: string; profileId: string; day: string; idempotencyKey: string }) =>
       assignJob(vars.jobId, vars.profileId, vars.day, profileId, vars.idempotencyKey),
-    onSuccess: () => qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'schedule') }),
+    onSettled: () => Promise.all(['schedule', 'overview', 'customer-jobs'].map((resource) =>
+      qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, resource) }))),
   })
 }

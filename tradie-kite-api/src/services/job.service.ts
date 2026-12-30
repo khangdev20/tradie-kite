@@ -111,7 +111,7 @@ export class JobService {
   }
 
   static async createJob(tradieId: string, input: CreateJobInput, orgId: string, sync?: { profileId: string; key: string }) {
-    let customerId = input.customerId ?? null
+    const customerId = input.customerId ?? null
     let customerRecord: typeof customers.$inferSelect | null = null
 
     if (customerId) {
@@ -130,7 +130,7 @@ export class JobService {
       customerRecord = customer ?? null
     }
 
-    const { lat, lng } = await this.coordinates(input.address)
+    const point = await this.coordinates(input.address)
 
     const { newJob, replay } = await db.transaction(async tx => {
       // Offline retries may arrive together or after a lost HTTP response. The claim,
@@ -157,47 +157,8 @@ export class JobService {
         }
         claimId = claim.id
       }
-      await EntitlementService.consumeJobSlot(tradieId, tx)
-      if (!customerId && input.customerName && input.customerPhone) {
-        customerRecord = await this.findOrCreateCustomer(
-          orgId, tradieId, input.customerName, input.customerPhone, tx,
-        )
-        customerId = customerRecord.id
-      }
-
-      const [job] = await tx
-        .insert(jobs)
-        .values({
-          tradieId,
-          orgId,
-          customerId,
-          title: input.title,
-          description: input.description ?? null,
-          jobType: input.jobType ?? 'Repair',
-          status: 'UPCOMING',
-          urgency: input.urgency ?? 'FLEXIBLE',
-          source: input.source ?? 'MANUAL',
-          scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : new Date(),
-          estimatedDurationMin: input.estimatedDurationMin ?? 60,
-          address: input.address,
-          notes: input.notes ?? null,
-          lat,
-          lng,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .returning()
-
-      if (customerId) {
-        await tx
-          .update(customers)
-          .set({
-            totalJobs: sql`total_jobs + 1`,
-            lastJobAt: new Date(),
-            updatedAt: new Date(),
-          })
-          .where(and(eq(customers.id, customerId), eq(customers.orgId, orgId)))
-      }
+      const { job, inlineCustomer } = await this.insertJob(tx, tradieId, input, orgId, point)
+      if (inlineCustomer) customerRecord = inlineCustomer
 
       if (claimId) {
         await tx.update(idempotencyKeys).set({ status: 'completed', response: job.id })
@@ -215,6 +176,61 @@ export class JobService {
     }).catch(() => undefined)
 
     return this.formatJobResponse(newJob, customerRecord)
+  }
+
+  /** Shared by mobile sync and the Panel. The caller verifies any selected
+   * customer in this org and owns the transaction and replay record. */
+  static async insertJob(
+    tx: DbTransaction,
+    tradieId: string,
+    input: CreateJobInput,
+    orgId: string,
+    { lat, lng }: { lat: string | null; lng: string | null },
+  ) {
+    let customerId = input.customerId ?? null
+    let inlineCustomer: typeof customers.$inferSelect | undefined
+    await EntitlementService.consumeJobSlot(tradieId, tx)
+    if (!customerId && input.customerName && input.customerPhone) {
+      inlineCustomer = await this.findOrCreateCustomer(
+        orgId, tradieId, input.customerName, input.customerPhone, tx,
+      )
+      customerId = inlineCustomer.id
+    }
+
+    const [job] = await tx
+      .insert(jobs)
+      .values({
+        tradieId,
+        orgId,
+        customerId,
+        title: input.title,
+        description: input.description ?? null,
+        jobType: input.jobType ?? 'Repair',
+        status: 'UPCOMING',
+        urgency: input.urgency ?? 'FLEXIBLE',
+        source: input.source ?? 'MANUAL',
+        scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : new Date(),
+        estimatedDurationMin: input.estimatedDurationMin ?? 60,
+        address: input.address,
+        notes: input.notes ?? null,
+        lat,
+        lng,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .returning()
+
+    if (customerId) {
+      await tx
+        .update(customers)
+        .set({
+          totalJobs: sql`total_jobs + 1`,
+          lastJobAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(and(eq(customers.id, customerId), eq(customers.orgId, orgId)))
+    }
+    return { job, inlineCustomer }
   }
 
   static async getJobInOrg(jobId: string, orgId: string) {
@@ -244,7 +260,7 @@ export class JobService {
     return updated
   }
 
-  private static async coordinates(address: string) {
+  static async coordinates(address: string) {
     // Unresolved addresses remain editable and never get a fabricated map pin.
     const match = await MapboxService.geocodeAddress(address).catch(() => null)
     return match

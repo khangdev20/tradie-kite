@@ -9,6 +9,10 @@ import {
   listInvoicesQuerySchema,
   listQuotesQuerySchema,
   listReviewsQuerySchema,
+  panelCustomerCreateBodySchema,
+  panelCustomerCreatedSchema,
+  panelJobCreateBodySchema,
+  panelJobCreatedSchema,
   replyToReviewBodySchema,
   reportsQuerySchema,
   scheduleQuerySchema,
@@ -18,7 +22,8 @@ import {
 } from '@tradiemate/contracts'
 import type { DB } from '@tradiemate/business-db'
 import { enquiries, sites, siteVersions, trafficDaily } from '@tradiemate/business-db/schema'
-import { forbiddenRole, mapCoreFailure, validation } from '../errors'
+import { ApiError, conflict, coreAuth, coreUnavailable, forbiddenRole, mapCoreFailure, notFound, validation } from '../errors'
+import { CoreHttpError } from '../clients/core-client'
 import { canSeeMoney, redactCustomer, redactCustomerJob, redactOverview } from '../lib/role-redaction'
 
 export type FacadeRouteOptions = { db: DB; core: CoreApiClient }
@@ -52,6 +57,44 @@ export function idempotencyKeyFor(request: FastifyRequest, seed: string): string
 }
 
 const hourBucket = () => Math.floor(Date.now() / 3_600_000)
+
+// A create must carry the browser's original intent key. A generated key could
+// duplicate a job if its response was lost or merge two intentional creates.
+function intentKey(request: FastifyRequest): string {
+  const key = request.headers['idempotency-key']
+  if (typeof key !== 'string' || !key.trim() || key.trim().length > 128) {
+    throw validation('A valid Idempotency-Key is required.')
+  }
+  return key.trim()
+}
+
+// Only return approved fields and messages. Upstream errors can include
+// internal request details or parts of the customer's contact information.
+async function createViaCore<T>(schema: z.ZodType<T>, call: () => Promise<T>): Promise<T> {
+  try {
+    const result = schema.safeParse(await call())
+    if (result.success) return result.data
+  } catch (error) {
+    if (error instanceof CoreHttpError) {
+      switch (error.code) {
+        case 'FORBIDDEN_ROLE': throw forbiddenRole()
+        case 'ONBOARDING_INCOMPLETE':
+          throw new ApiError(error.code, 'The owner needs to complete business setup before scheduling jobs.')
+        case 'SUBSCRIPTION_LIMIT_REACHED':
+          throw new ApiError(error.code, 'Your business has reached its monthly job limit.')
+        case 'CUSTOMER_NOT_FOUND': throw notFound('This customer is no longer available.')
+        case 'CUSTOMER_AMBIGUOUS': throw conflict('Select the correct customer from the list.')
+        case 'TIMEZONE_CHANGED': throw conflict('Your business time zone changed. Reload and check the time.')
+        case 'INVALID_LOCAL_TIME': throw validation('Choose another time. The selected local time is missing or occurs twice.')
+        case 'IDEMPOTENCY_CONFLICT': throw conflict('This save has already been used. Check your changes.')
+      }
+      if (error.status === 401 || error.status === 403) throw coreAuth()
+      if (error.status === 409) throw conflict('The details changed. Review them before saving.')
+      if (error.status === 422) throw validation('Check your details, including any local date and time.')
+    }
+  }
+  throw coreUnavailable('Could not confirm the save. Check the list before trying again.')
+}
 
 async function viaCore<T>(call: () => Promise<T>): Promise<T> {
   try {
@@ -122,6 +165,24 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
   })
 
   // —— Customers ——
+  app.post('/v1/customers', async (request, reply) => {
+    const session = await app.requireRole(request, [...WRITE_ROLES])
+    const body = parse(panelCustomerCreateBodySchema, request.body, 'customer')
+    const key = intentKey(request)
+    const result = await createViaCore(panelCustomerCreatedSchema, () =>
+      core.createCustomer(session.orgId, body, key, ctxOf(request, session.profileId)))
+    return reply.code(201).send(result)
+  })
+
+  app.post('/v1/jobs', async (request, reply) => {
+    const session = await app.requireRole(request, [...WRITE_ROLES])
+    const body = parse(panelJobCreateBodySchema, request.body, 'job')
+    const key = intentKey(request)
+    const result = await createViaCore(panelJobCreatedSchema, () =>
+      core.createJob(session.orgId, body, key, ctxOf(request, session.profileId)))
+    return reply.code(201).send(result)
+  })
+
   app.get('/v1/customers', async (request) => {
     const session = await app.requireSession(request)
     const query = parse(listCustomersQuerySchema, request.query, 'query')
@@ -134,7 +195,9 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
   app.get('/v1/customers/:id', async (request) => {
     const session = await app.requireSession(request)
     const id = paramId(request)
-    return redactCustomer(session.role, await viaCore(() => core.getCustomer(session.orgId, id)))
+    const customer = await viaCore(() => core.getCustomer(session.orgId, id))
+    if (customer.id !== id) throw notFound('Customer not found.')
+    return redactCustomer(session.role, customer)
   })
 
   /** Customer history (ADR-0042 B1): jobs and invoices, invoice amounts hidden from managers. */

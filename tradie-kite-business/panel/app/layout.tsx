@@ -8,7 +8,7 @@ import { webAppUrl } from '../config/web-url'
 
 export const metadata: Metadata = {
   title: 'TradieKite Business',
-  description: 'Manage your business sites',
+  description: 'Manage customers, schedule jobs, and keep track of quotes and invoices.',
   manifest: '/site.webmanifest',
   icons: {
     icon: [

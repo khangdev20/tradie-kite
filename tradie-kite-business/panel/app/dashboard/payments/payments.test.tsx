@@ -77,12 +77,12 @@ describe('Payments', () => {
     })
   })
 
-  it('payouts view is labelled sample', async () => {
+  it('does not mix sample payouts with real invoices', async () => {
     mockFetch((url) => (url.endsWith('/payments/summary') ? summary : { items: [], nextCursor: null }))
     renderPage()
-    await waitFor(() => expect(screen.getByText('Payouts')).toBeTruthy())
-    fireEvent.click(screen.getByText('Payouts'))
-    expect(screen.getByText('Sample data')).toBeTruthy()
+    await screen.findByText('No invoices yet')
+    expect(screen.queryByText('Payouts')).toBeNull()
+    expect(screen.queryByText('Sample data')).toBeNull()
   })
 
   it('no Stripe fee footer (stays removed, ADR-0042 §6)', async () => {

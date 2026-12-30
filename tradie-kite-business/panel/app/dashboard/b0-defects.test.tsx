@@ -245,6 +245,19 @@ describe('D12: no invented workspace data', () => {
     expect(within(nav).queryByText('needs attention')).toBeNull()
   })
 
+  it.each(['owner', 'manager'] as const)('shows only operational destinations for %s', (role) => {
+    session.current = { ...session.current, role }
+    renderPage(<DashboardShell><p>Body</p></DashboardShell>)
+    const nav = within(screen.getByRole('navigation', { name: 'Control panel' }))
+    for (const name of ['Payments', 'Reports']) {
+      expect(!!nav.queryByRole('link', { name })).toBe(role === 'owner')
+    }
+    expect(nav.getByRole('link', { name: 'Sites' }).getAttribute('href')).toBe('/sites')
+    expect(nav.queryByRole('link', { name: /Team|Settings|Insights|Integrations/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Kai Electrical/ }))
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeTruthy()
+  })
+
   it('template picker and website intro are labelled sample data', () => {
     renderPage(<TemplatesPage />)
     expect(screen.getByText('Sample data')).toBeTruthy()

@@ -105,6 +105,45 @@ export const customerDetailSchema = customerSummarySchema.extend({
   address: z.string().nullable().optional(),
 })
 
+// ADR-0156. Core resolves both the customer and the local wall time inside the
+// active organisation. Do not accept a caller-selected organisation or actor.
+const customerName = z.string().trim().min(1).max(200)
+const customerPhone = z.string().trim().max(20).refine(
+  (value) => /^\+?[\d(). -]+$/.test(value) && value.replace(/\D/g, '').length >= 5,
+  'Enter a phone number with at least five digits.',
+)
+const address = z.string().trim().min(1).max(500)
+export const panelCustomerCreateBodySchema = z.object({
+  name: customerName,
+  phone: customerPhone,
+  email: z.string().trim().email().max(255).optional(),
+  address: address.optional(),
+  suburb: z.string().trim().min(1).max(100).optional(),
+  notes: z.string().trim().min(1).max(5000).optional(),
+}).strict()
+export const panelCustomerCreatedSchema = z.object({ id: uuid })
+
+export const panelJobCreateBodySchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  address,
+  day: z.string().date(),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected HH:mm'),
+  timezone: z.string().trim().min(1).max(100),
+  customerId: uuid.optional(),
+  customerName: customerName.optional(),
+  customerPhone: customerPhone.optional(),
+}).strict().refine(
+  (job) => job.customerId
+    ? job.customerName === undefined && job.customerPhone === undefined
+    : !!job.customerName && !!job.customerPhone,
+  { path: ['customerId'], message: 'Choose an existing customer or enter a name and phone number.' },
+)
+export const panelJobCreatedSchema = z.object({ jobId: uuid, customerId: uuid, scheduledAt: isoDateTime })
+export type PanelCustomerCreateBody = z.infer<typeof panelCustomerCreateBodySchema>
+export type PanelCustomerCreated = z.infer<typeof panelCustomerCreatedSchema>
+export type PanelJobCreateBody = z.infer<typeof panelJobCreateBodySchema>
+export type PanelJobCreated = z.infer<typeof panelJobCreatedSchema>
+
 export const paymentsSummarySchema = z.object({
   owedCents: z.number().int(),
   overdueCents: z.number().int(),
@@ -396,6 +435,7 @@ export const invoiceStatusFilterSchema = z.enum(['DRAFT', 'SENT', 'PAID', 'OVERD
 
 /** `owing=true` keeps customers with an unpaid balance; filtered by Core so paging stays correct (ADR-0042 B2). */
 export const listCustomersQuerySchema = cursorQuerySchema.extend({
+  q: z.string().trim().min(1).max(200).optional(),
   owing: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
 })
 
@@ -457,6 +497,7 @@ export const panelProfileSchema = z.object({
 
 export const panelContextResponseSchema = z.object({
   profiles: z.array(panelProfileSchema),
+  timezone: z.string().nullish(),
   /** Name of the organisation for the `profileId` query param, when it belongs to the account. */
   orgName: z.string().nullable(),
 })

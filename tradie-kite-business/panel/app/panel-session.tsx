@@ -14,7 +14,7 @@ const SessionActionsContext = createContext<{
   notice: string
 } | null>(null)
 
-const ownerRoutes = ['/dashboard/payments', '/dashboard/plan', '/dashboard/templates/buy']
+const ownerRoutes = ['/dashboard/payments', '/dashboard/reports', '/dashboard/plan', '/dashboard/templates/buy']
 
 export function usePanelSession() {
   const session = useContext(SessionContext)
@@ -65,7 +65,7 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
       setSession(null)
       setStatus('loading')
     }
-    if (conflict) setNotice('Your active profile changed. Review the current site before trying your change again.')
+    if (conflict) setNotice('Your active profile changed. Check the current business before trying again.')
 
     try {
       // Only the browser-facing Core endpoint can renew the browser cookie.
@@ -117,7 +117,7 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
 
   const restricted = !!session && session.role === 'manager'
     && ownerRoutes.some((route) => path === route || path.startsWith(`${route}/`))
-  const identityKey = session && `${session.accountId}:${session.profileId}:${session.role}`
+  const identityKey = session && `${session.accountId}:${session.orgId}:${session.profileId}:${session.role}`
 
   useEffect(() => {
     if (!identityKey || restricted || status !== 'ready') {
@@ -172,7 +172,7 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
         {forbidden && (
           <>
             <p className="panel-sub">{restricted ? 'Only the business owner can open this page.' : 'Ask your business owner for manager access.'}</p>
-            {restricted ? <a className="panel-btn panel-btn-secondary panel-auth-link" href="/sites">Go to your sites</a> : signOutButton}
+            {restricted ? <a className="panel-btn panel-btn-secondary panel-auth-link" href="/dashboard">Back to overview</a> : signOutButton}
           </>
         )}
         {status === 'unavailable' && (
@@ -199,7 +199,7 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
               {notice ? <p role="alert" className="mr-auto text-[13px] text-[var(--warning-text)]">{notice}</p> : null}
               <AccountMenu
                 account={account}
-                settingsHref="/dashboard/settings"
+                options={[{ name: "Business overview", initials, href: "/dashboard" }]}
                 onSignOut={() => { void signOut() }}
                 signingOut={signingOut}
               />

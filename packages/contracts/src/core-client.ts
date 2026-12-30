@@ -20,6 +20,10 @@ import type {
   ReviewsSummary,
   ReviewListItem,
   PanelContextResponse,
+  PanelCustomerCreateBody,
+  PanelCustomerCreated,
+  PanelJobCreateBody,
+  PanelJobCreated,
 } from './core-internal'
 
 /**
@@ -77,7 +81,7 @@ export interface CoreApiClient {
   sendSms(input: SendSmsInput): Promise<SendSmsResponse>
 
   /** Facade reads (ADR-0036 phases 2–3). */
-  listCustomers(orgId: string, query?: { cursor?: string; limit?: number; owing?: boolean }): Promise<CursorPage<CustomerSummaryDto>>
+  listCustomers(orgId: string, query?: { cursor?: string; limit?: number; owing?: boolean; q?: string }): Promise<CursorPage<CustomerSummaryDto>>
   getCustomer(orgId: string, customerId: string): Promise<CustomerDetailDto>
   /** GET /internal/orgs/:orgId/customers/:id/jobs: the customer's jobs and invoices (ADR-0042 B1). */
   listCustomerJobs(orgId: string, customerId: string, query?: { cursor?: string; limit?: number }): Promise<CursorPage<CustomerJobDto>>
@@ -97,6 +101,8 @@ export interface CoreApiClient {
   getPanelContext(accountId: string, query?: { profileId?: string }): Promise<PanelContextResponse>
 
   /** Facade writes (phase 3b). Every write carries an Idempotency-Key. */
+  createCustomer(orgId: string, body: PanelCustomerCreateBody, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelCustomerCreated>
+  createJob(orgId: string, body: PanelJobCreateBody, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelJobCreated>
   updateCustomerNotes(orgId: string, customerId: string, notes: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
   assignJob(orgId: string, jobId: string, body: { profileId: string; day: string }, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
   nudgeQuotes(orgId: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ nudged: number }>
@@ -121,6 +127,7 @@ export function unsupportedCoreFacade(): Pick<
   | 'getOverview' | 'getSchedule' | 'getQuotesSummary' | 'listQuotes' | 'getReviewsSummary'
   | 'listReviews' | 'getPanelContext' | 'updateCustomerNotes' | 'assignJob' | 'nudgeQuotes'
   | 'replyToReview' | 'remindInvoice' | 'switchProfile'
+  | 'createCustomer' | 'createJob'
 > {
   return {
     listCustomers: notWired('listCustomers'),
@@ -136,6 +143,8 @@ export function unsupportedCoreFacade(): Pick<
     getReviewsSummary: notWired('getReviewsSummary'),
     listReviews: notWired('listReviews'),
     getPanelContext: notWired('getPanelContext'),
+    createCustomer: notWired('createCustomer'),
+    createJob: notWired('createJob'),
     updateCustomerNotes: notWired('updateCustomerNotes'),
     assignJob: notWired('assignJob'),
     nudgeQuotes: notWired('nudgeQuotes'),

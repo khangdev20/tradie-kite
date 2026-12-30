@@ -3,9 +3,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expectRetryRecovery } from '../retry-test-helper'
 import { ScheduleBoard } from './ScheduleBoard'
+import OverviewPage from '../page'
 
 vi.mock('../../panel-session', () => ({
-  usePanelSession: () => ({ accountId: 'a', profileId: 'p', orgId: 'o', role: 'owner', expiresAt: '2026-12-04T00:00:00Z' }),
+  usePanelSession: () => ({ accountId: 'a', profileId: 'p', orgId: 'o', timezone: 'Australia/Sydney', role: 'owner', expiresAt: '2026-12-04T00:00:00Z' }),
 }))
 
 const uuid = (n: string) => `${n.repeat(8)}-${n.repeat(4)}-4${n.repeat(3)}-8${n.repeat(3)}-${n.repeat(12)}`
@@ -36,11 +37,11 @@ function mockFetch(handler: (url: string) => { body?: unknown; status?: number }
   return fn
 }
 const ok = (body: unknown) => ({ body })
-function renderPage() {
+function renderPage(page = <ScheduleBoard />) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={qc}><ScheduleBoard /></QueryClientProvider>)
+  return render(<QueryClientProvider client={qc}>{page}</QueryClientProvider>)
 }
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('Schedule', () => {
   it('filled: role, licence text, day-card customer/phone/notes', async () => {
@@ -119,5 +120,121 @@ describe('Schedule', () => {
     await expectRetryRecovery(renderPage, {
       '/v1/schedule': [schedule, 'Outdoor tap, Red Hill'],
     })
+  })
+})
+
+describe('ADR-0156 · Schedule operations', () => {
+  const button = (name: string) => screen.getByRole('button', { name })
+  const customer = { id: uuid('1'), name: 'Marie Lee', phone: '0411 000 222', suburb: 'Red Hill', source: 'MANUAL', jobsCount: 0, spentCents: 0, lastJobAt: null }
+  const job = { jobId: uuid('0'), customerId: customer.id, scheduledAt: '2027-01-05T02:30:00Z' }
+  function enterJob() {
+    for (const [label, value] of [['Job title', 'Kitchen tap'], ['Job address', '7 George St'], ['Date', '2027-01-05'], ['Time', '13:30']]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    }
+    fireEvent.click(button('Review job'))
+  }
+
+  it('uses the organisation date, moves across a daylight saving boundary, and returns to today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-04-03T13:30:00Z')) // 4 Apr in Sydney, 3 Apr in Brisbane
+    const requests = mockFetch(url => {
+      const params = new URL(url, 'https://panel.test').searchParams
+      const from = params.get('from')!
+      return ok({ from, to: params.get('to'), days: [{ day: from, people: [] }], unassigned: [], people: [] })
+    })
+    renderPage()
+    await screen.findByRole('grid')
+    const last = () => requests.mock.calls.at(-1)?.[0]
+    expect(last()).toContain('from=2027-04-04&to=2027-04-10')
+    fireEvent.click(button('Next week'))
+    await waitFor(() => expect(last()).toContain('from=2027-04-11&to=2027-04-17'))
+    fireEvent.click(button('Previous week'))
+    await waitFor(() => expect(last()).toContain('from=2027-04-04&to=2027-04-10'))
+    fireEvent.click(screen.getByRole('radio', { name: 'Day' }))
+    fireEvent.click(button('Previous day'))
+    await waitFor(() => expect(last()).toContain('from=2027-03-28&to=2027-04-03'))
+    expect(screen.getByRole('heading', { name: 'Sat, 3 Apr' })).toBeTruthy()
+    fireEvent.click(button('Next day'))
+    await waitFor(() => expect(last()).toContain('from=2027-04-04&to=2027-04-10'))
+    fireEvent.click(button('Next day'))
+    expect(screen.getByRole('heading', { name: 'Mon, 5 Apr' })).toBeTruthy()
+    fireEvent.click(button('Today'))
+    expect(screen.getByRole('heading', { name: 'Sun, 4 Apr' })).toBeTruthy()
+  })
+
+  it.each(['Day', 'Week'])('reassigns a scheduled job without dragging from %s view', async (view) => {
+    const requests = mockFetch(url => url.includes('/assignment') ? ok({ ok: true }) : ok({
+      ...schedule,
+      people: [...schedule.people, { ...schedule.people[0], profileId: uuid('9'), name: 'Lin' }],
+    }))
+    renderPage()
+    await screen.findByRole('grid')
+    fireEvent.click(screen.getByRole('radio', { name: view }))
+    fireEvent.click(screen.getByRole('button', { name: /18:30.*Hot water/ }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Day'))
+    fireEvent.click(button('Lin'))
+    expect(within(screen.getByRole('dialog')).getByText(/Hot water/)).toBeTruthy()
+    fireEvent.click(button('Assign'))
+    await waitFor(() => expect(requests.mock.calls.find(([url]) => url.includes('/assignment'))).toBeTruthy())
+    const [url, init] = requests.mock.calls.find(([url]) => url.includes('/assignment'))!
+    expect(url).toContain('/jobs/' + uuid('7') + '/assignment')
+    expect(JSON.parse(init?.body as string)).toEqual({ day: '2026-12-03', profileId: uuid('9') })
+  })
+
+  it('creates a job with inline customer details and opens the chosen day without assigning it', async () => {
+    const requests = mockFetch(url => {
+      if (url === '/v1/jobs') return ok(job)
+      if (url.startsWith('/v1/customers')) return ok({ items: [customer], nextCursor: null })
+      if (url.includes('2027-01-05')) return ok({
+        ...schedule, from: '2027-01-05', to: '2027-01-11', days: [{ day: '2027-01-05', people: [] }],
+        unassigned: [{ ...schedule.unassigned[0], ...job, title: 'Kitchen tap' }],
+      })
+      return ok(schedule)
+    })
+    renderPage()
+    await screen.findByRole('grid')
+    fireEvent.click(button('New job'))
+    fireEvent.click(screen.getByRole('radio', { name: 'New customer' }))
+    fireEvent.change(screen.getByLabelText('Customer name'), { target: { value: 'Marie Lee' } })
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '0411 000 333' } })
+    enterJob()
+    fireEvent.click(button('Create job'))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /Kitchen tap.*13:30/ })))
+    const saves = requests.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(saves).toHaveLength(1)
+    expect(JSON.parse(saves[0][1]?.body as string)).toEqual({
+      title: 'Kitchen tap', address: '7 George St', day: '2027-01-05', time: '13:30', timezone: 'Australia/Sydney',
+      customerName: 'Marie Lee', customerPhone: '0411 000 333',
+    })
+    expect(requests.mock.calls.some(([url]) => url.includes('/assignment'))).toBe(false)
+  })
+
+  it('uses the existing customer from Overview, keeps the form after quota errors and reuses the key on retry', async () => {
+    let attempts = 0
+    const requests = mockFetch(url => {
+      if (url === '/v1/jobs') return ++attempts === 1
+        ? { status: 403, body: { code: 'PLAN_REQUIRED', error: 'Job limit reached.' } } : ok(job)
+      if (url.startsWith('/v1/customers')) return ok({ items: [customer], nextCursor: null })
+      return ok({ core: { today: [], recentPayments: [], needsAttention: [], money: null },
+        native: { enquiriesNew: 0, enquiriesTotal: 0, viewsLast7Days: 0, sitesLive: 0 } })
+    })
+    renderPage(<OverviewPage />)
+    fireEvent.click(button('New job'))
+    fireEvent.click(await screen.findByRole('button', { name: /Marie Lee/ }))
+    enterJob()
+    fireEvent.click(button('Create job'))
+    await screen.findByText('Job limit reached.')
+    expect(attempts).toBe(1)
+    fireEvent.click(button('Edit'))
+    expect(screen.getByDisplayValue('Kitchen tap')).toBeTruthy()
+    fireEvent.click(button('Review job'))
+    fireEvent.click(button('Create job'))
+    await screen.findByRole('link', { name: 'View job on schedule' })
+    const saves = requests.mock.calls.filter(([url]) => url === '/v1/jobs')
+    expect(saves).toHaveLength(2)
+    const keys = saves.map(([, init]) => new Headers(init?.headers).get('Idempotency-Key'))
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
+    expect(keys[1]).toBe(keys[0])
+    expect(JSON.parse(saves[0][1]?.body as string).customerId).toBe(customer.id)
   })
 })

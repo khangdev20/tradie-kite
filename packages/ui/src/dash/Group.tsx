@@ -3,16 +3,17 @@
 import type { ReactNode } from "react";
 import { cn, focusRing } from "../ds/cn";
 
-export function Group({ children, className, as: Tag = "section", id, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy }: {
+export function Group({ children, className, as: Tag = "section", id, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, tabIndex }: {
   children: ReactNode;
   className?: string;
   as?: "div" | "section" | "article";
   id?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
+  tabIndex?: number;
 }) {
   return (
-    <Tag id={id} aria-label={ariaLabel} aria-labelledby={ariaLabelledBy} className={cn("tm-grp overflow-hidden rounded-tm-os-card border border-tm-os-line bg-tm-surface", className)}>
+    <Tag id={id} tabIndex={tabIndex} aria-label={ariaLabel} aria-labelledby={ariaLabelledBy} className={cn("tm-grp overflow-hidden rounded-tm-os-card border border-tm-os-line bg-tm-surface", className)}>
       {children}
     </Tag>
   );

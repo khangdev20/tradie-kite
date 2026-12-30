@@ -52,6 +52,10 @@ import {
   invoiceListItemSchema,
   nudgeQuotesResponseSchema,
   okResponseSchema,
+  panelCustomerCreateBodySchema,
+  panelCustomerCreatedSchema,
+  panelJobCreateBodySchema,
+  panelJobCreatedSchema,
   paymentsSummarySchema,
   quoteListItemSchema,
   quotesSummarySchema,
@@ -118,6 +122,17 @@ const schemas: Record<string, JsonSchema> = {
   OverviewResponse: toSchema(overviewResponseSchema),
   CustomersPage: toSchema(cursorPageSchema(customerSummarySchema)),
   CustomerDetail: toSchema(customerDetailSchema),
+  CreateCustomerBody: toSchema(panelCustomerCreateBodySchema),
+  CustomerCreated: toSchema(panelCustomerCreatedSchema),
+  CreateJobBody: {
+    ...toSchema(panelJobCreateBodySchema),
+    description: 'Use the active business time zone. Choose customerId or enter both customerName and customerPhone.',
+    oneOf: [
+      { required: ['customerId'], not: { anyOf: [{ required: ['customerName'] }, { required: ['customerPhone'] }] } },
+      { required: ['customerName', 'customerPhone'], not: { required: ['customerId'] } },
+    ],
+  },
+  JobCreated: toSchema(panelJobCreatedSchema),
   CustomerJobsPage: toSchema(cursorPageSchema(customerJobSchema)),
   UpdateCustomerNotesBody: toSchema(updateCustomerNotesBodySchema),
   PaymentsSummary: toSchema(paymentsSummarySchema),
@@ -142,7 +157,8 @@ function op(
     security?: boolean
     body?: string
     response: string
-    status?: '200' | '202'
+    status?: '200' | '201' | '202'
+    intent?: boolean
     params?: Record<string, JsonSchema>
     query?: Record<string, JsonSchema>
   },
@@ -155,6 +171,7 @@ function op(
       '401': { description: 'Unauthorized', content: { 'application/json': { schema: ref('ApiError') } } },
       '403': { description: 'Forbidden', content: { 'application/json': { schema: ref('ApiError') } } },
       '404': { description: 'Not found', content: { 'application/json': { schema: ref('ApiError') } } },
+      ...(opts.intent && { '409': { description: 'Profile, data or request key conflict', content: { 'application/json': { schema: ref('ApiError') } } } }),
       '422': { description: 'Validation', content: { 'application/json': { schema: ref('ApiError') } } },
     },
   }
@@ -168,6 +185,12 @@ function op(
     }
   }
   const parameters: unknown[] = []
+  if (opts.intent) {
+    parameters.push(
+      { name: 'X-Expected-Profile-Id', in: 'header', required: true, schema: idParam },
+      { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 1, maxLength: 128 } },
+    )
+  }
   if (opts.params) {
     for (const [name, schema] of Object.entries(opts.params)) {
       parameters.push({ name, in: 'path', required: true, schema })
@@ -418,7 +441,18 @@ export const panelOpenApiDocument = {
       get: op('Dashboard overview', { tag: 'Facade', response: 'OverviewResponse' }),
     },
     '/v1/customers': {
-      get: op('List customers', { tag: 'Facade', response: 'CustomersPage', query: { ...cursorQuery, owing: { type: 'string', enum: ['true', 'false'] } } }),
+      get: op('List customers by name, phone or suburb', {
+        tag: 'Facade', response: 'CustomersPage',
+        query: { ...cursorQuery, q: { type: 'string', minLength: 1, maxLength: 200 }, owing: { type: 'string', enum: ['true', 'false'] } },
+      }),
+      post: op('Create customer', {
+        tag: 'Facade', intent: true, status: '201', body: 'CreateCustomerBody', response: 'CustomerCreated',
+      }),
+    },
+    '/v1/jobs': {
+      post: op('Create an unassigned scheduled job', {
+        tag: 'Facade', intent: true, status: '201', body: 'CreateJobBody', response: 'JobCreated',
+      }),
     },
     '/v1/customers/{id}': {
       get: op('Customer detail', { tag: 'Facade', response: 'CustomerDetail', params: { id: idParam } }),

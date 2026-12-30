@@ -12,6 +12,7 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   pending = false,
+  disabled = false,
   onConfirm,
   onCancel,
 }: {
@@ -20,29 +21,34 @@ export function ConfirmDialog({
   children: ReactNode
   confirmLabel: string
   pending?: boolean
+  disabled?: boolean
   onConfirm: () => void
   onCancel: () => void
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
   const restoreRef = useRef<HTMLElement | null>(null)
+  const cancelRef = useRef(onCancel)
   const pendingRef = useRef(pending)
 
-  useEffect(() => { pendingRef.current = pending }, [pending])
+  // Parent callbacks change as the user types. Keep the original focus target throughout.
+  useEffect(() => { pendingRef.current = pending; cancelRef.current = onCancel }, [pending, onCancel])
 
   useEffect(() => {
     if (!open) return
     restoreRef.current = document.activeElement as HTMLElement | null
-    confirmRef.current?.focus()
+    const input = panelRef.current?.querySelector<HTMLElement>('input:not(:disabled), textarea:not(:disabled), select:not(:disabled)')
+    const initial = input ?? confirmRef.current
+    initial?.focus()
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        if (!pendingRef.current) onCancel()
+        if (!pendingRef.current) cancelRef.current()
         return
       }
       if (event.key !== 'Tab') return
       const focusables = panelRef.current?.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ':is(button, [href], input, select, textarea, [tabindex]):not([tabindex="-1"]):not(:disabled)',
       )
       if (!focusables || focusables.length === 0) return
       const first = focusables[0]
@@ -60,7 +66,7 @@ export function ConfirmDialog({
       document.removeEventListener('keydown', onKey)
       restoreRef.current?.focus()
     }
-  }, [open, onCancel])
+  }, [open])
 
   if (!open) return null
   return (
@@ -70,7 +76,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-md rounded-tm-card border border-tm-hairline bg-tm-surface p-6 shadow-lg"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-tm-card border border-tm-hairline bg-tm-surface p-6 shadow-lg"
       >
         <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
         <div className="mt-2 text-[13px] leading-5 text-tm-muted">{children}</div>
@@ -78,7 +84,7 @@ export function ConfirmDialog({
           <button type="button" className="panel-btn panel-btn-secondary" onClick={() => { if (!pending) onCancel() }} aria-disabled={pending}>
             Cancel
           </button>
-          <button ref={confirmRef} type="button" className="panel-btn min-h-12!" onClick={() => { if (!pending) onConfirm() }} aria-disabled={pending}>
+          <button ref={confirmRef} type="button" className="panel-btn min-h-12!" disabled={disabled} onClick={() => { if (!pending) onConfirm() }} aria-disabled={pending || disabled}>
             {pending ? 'Working…' : confirmLabel}
           </button>
         </div>

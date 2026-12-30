@@ -37,6 +37,7 @@ export const meRoutes: FastifyPluginAsync<MeRouteOptions> = async (app, { core }
     return {
       ...session,
       orgName,
+      timezone: context.status === 'fulfilled' ? context.value.timezone ?? null : null,
       plan: {
         website: app.planFlagOn(flagMap, 'website'),
         flags: flagMap as Record<string, boolean | number>,

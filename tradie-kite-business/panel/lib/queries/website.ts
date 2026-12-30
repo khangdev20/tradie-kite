@@ -33,7 +33,11 @@ export function useAcceptEnquiry() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (input: { id: string; key: string }) => acceptEnquiry(input.id, profileId, input.key),
-    onSuccess: (_result, { id }) => {
+    onSuccess: ({ customerId }, { id }) => {
+      void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'customers') })
+      void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'customer', customerId) })
+      void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'customer-jobs', customerId) })
+      void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'overview') })
       void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'enquiry', id) })
       void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'enquiries') })
       void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'schedule') })

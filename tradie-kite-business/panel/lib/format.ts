@@ -32,35 +32,40 @@ function toDate(iso: string | null | undefined): Date | null {
 }
 
 /** UTC ISO -> business-timezone date, e.g. "4 Dec 2026". */
-export function formatDate(iso: string | null | undefined): string {
+export function formatDate(iso: string | null | undefined, timeZone = BUSINESS_TZ): string {
   const d = toDate(iso)
   if (!d) return '—'
-  return new Intl.DateTimeFormat('en-AU', { timeZone: BUSINESS_TZ, day: 'numeric', month: 'short', year: 'numeric' }).format(d)
+  return new Intl.DateTimeFormat('en-AU', { timeZone, day: 'numeric', month: 'short', year: 'numeric' }).format(d)
 }
 
 /** UTC ISO -> business-timezone date + time, e.g. "4 Dec 2026, 2:05 pm". */
-export function formatDateTime(iso: string | null | undefined): string {
+export function formatDateTime(iso: string | null | undefined, timeZone = BUSINESS_TZ): string {
   const d = toDate(iso)
   if (!d) return '—'
   return new Intl.DateTimeFormat('en-AU', {
-    timeZone: BUSINESS_TZ, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true,
+    timeZone, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true,
   }).format(d)
 }
 
 /** Business-timezone weekday + day, e.g. "Thu 4 Dec". */
-export function formatDay(iso: string | null | undefined): string {
+export function formatDay(iso: string | null | undefined, timeZone = BUSINESS_TZ): string {
   const d = toDate(iso)
   if (!d) return '—'
-  return new Intl.DateTimeFormat('en-AU', { timeZone: BUSINESS_TZ, weekday: 'short', day: 'numeric', month: 'short' }).format(d)
+  return new Intl.DateTimeFormat('en-AU', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(d)
 }
 
 /**
  * Calendar day (YYYY-MM-DD) in the business timezone, `offsetDays` from today (ADR-0042 D10).
  * Never derive a business day from `toISOString()`: that is the UTC day.
  */
-export function businessDay(offsetDays = 0, now: Date = new Date()): string {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: BUSINESS_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
-  const date = new Date(`${today}T00:00:00Z`)
+export function businessDay(offsetDays = 0, now: Date = new Date(), timeZone = BUSINESS_TZ): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+  return shiftDay(today, offsetDays)
+}
+
+/** Calendar arithmetic, independent of daylight saving and the browser's timezone. */
+export function shiftDay(day: string, offsetDays: number): string {
+  const date = new Date(`${day}T00:00:00Z`)
   date.setUTCDate(date.getUTCDate() + offsetDays)
   return date.toISOString().slice(0, 10)
 }

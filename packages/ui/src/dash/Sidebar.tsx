@@ -96,6 +96,7 @@ interface SidebarProps {
   /** Override active detection */
   currentHref?: string;
   density?: DashDensity;
+  accountMenu?: ReactNode;
   /** Real workspace for the OS rail; defaults to the design sample. */
   workspace?: SidebarWorkspace;
   /** Replaces the built-in badges when given. */
@@ -174,12 +175,12 @@ function OsNavItem({ item, active }: { item: SidebarItem; active: boolean }) {
   );
 }
 
-function OsSidebar({ groups, backHref = "/", currentHref, workspace = dashboardWorkspace }: SidebarProps) {
+function OsSidebar({ groups, backHref = "/", currentHref, accountMenu, workspace = dashboardWorkspace }: SidebarProps) {
   const pathname = usePathname();
   const active = currentHref ?? pathname;
   const [mobileOpen, setMobileOpen] = useState(false);
   return (
-    <aside className="tm-os-sb shrink-0 border-b border-tm-os-sidebar-line bg-tm-os-sidebar px-2.5 py-3 md:flex md:h-full md:w-[224px] md:flex-col md:overflow-y-auto md:border-b-0 md:border-r">
+    <aside className="tm-os-sb max-md:max-h-[85dvh] max-md:overflow-y-auto shrink-0 border-b border-tm-os-sidebar-line bg-tm-os-sidebar px-2.5 py-3 md:flex md:h-full md:w-[224px] md:flex-col md:overflow-y-auto md:border-b-0 md:border-r">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 px-2 pt-1 pb-2.5">
           <KiteMark size={24} />
@@ -196,7 +197,7 @@ function OsSidebar({ groups, backHref = "/", currentHref, workspace = dashboardW
         </button>
       </div>
       <div id="dashboard-sidebar-navigation" className={cn("min-h-0 flex-1 flex-col md:flex", mobileOpen ? "flex" : "hidden")}>
-        <Link
+        {accountMenu ?? <Link
           href={workspace.href ?? dashboardWorkspace.href}
           className={cn("flex min-h-10 items-center gap-2 rounded-lg px-2 hover:bg-tm-os-nav-hover", focusRing)}
         >
@@ -209,7 +210,7 @@ function OsSidebar({ groups, backHref = "/", currentHref, workspace = dashboardW
           </span>
           <Icon name="chevronUpDown" size={14} aria-hidden className="shrink-0 text-tm-os-subtle" />
           <span className="sr-only">Business settings</span>
-        </Link>
+        </Link>}
         <nav aria-label="Control panel" className="mt-0.5 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto">
           {groups.map((group) => (
             <div key={group.label}>
@@ -238,13 +239,13 @@ function OsSidebar({ groups, backHref = "/", currentHref, workspace = dashboardW
   );
 }
 
-export function Sidebar({ groups: baseGroups, backHref = "/", currentHref, density = "comfortable", workspace, badges }: SidebarProps) {
+export function Sidebar({ groups: baseGroups, backHref = "/", currentHref, density = "comfortable", workspace, badges, accountMenu }: SidebarProps) {
   const pathname = usePathname();
   const active = currentHref ?? pathname;
   const [mobileOpen, setMobileOpen] = useState(false);
   const groups = applyBadges(baseGroups, badges);
   if (density === "os") {
-    return <OsSidebar groups={groups} backHref={backHref} currentHref={currentHref} workspace={workspace} />;
+    return <OsSidebar accountMenu={accountMenu} key={pathname} groups={groups} backHref={backHref} currentHref={currentHref} workspace={workspace} />;
   }
   return (
     <aside className="shrink-0 border-b border-tm-hairline-strong bg-tm-fill px-4 pt-4 pb-2 md:flex md:h-full md:w-[248px] md:flex-col md:overflow-y-auto md:border-b-0 md:border-r md:border-tm-hairline-strong md:pt-5">

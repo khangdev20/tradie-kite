@@ -72,11 +72,11 @@ export type CustomerHistoryRow = {
   owed: string | null
 }
 
-export function toCustomerHistoryRow(j: CustomerJob): CustomerHistoryRow {
+export function toCustomerHistoryRow(j: CustomerJob, timeZone?: string): CustomerHistoryRow {
   const when = j.completedAt
-    ? `Done ${formatDay(j.completedAt)}`
+    ? `Done ${formatDay(j.completedAt, timeZone)}`
     : j.scheduledAt
-      ? `Scheduled ${formatDay(j.scheduledAt)}`
+      ? `Scheduled ${formatDay(j.scheduledAt, timeZone)}`
       : '—'
   return {
     id: j.jobId,

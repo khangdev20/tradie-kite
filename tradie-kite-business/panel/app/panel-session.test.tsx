@@ -70,13 +70,14 @@ describe('PanelSessionGate', () => {
     vi.unstubAllGlobals()
   })
 
-  it('blocks managers from opening payments', async () => {
-    pathname = '/dashboard/payments'
+  it.each(['/dashboard/payments', '/dashboard/reports'])('blocks managers from opening %s', async (route) => {
+    pathname = route
     sessionResponse = { ...sessionA, role: 'manager' }
     renderGate(new QueryClient())
     await screen.findByRole('heading', { name: 'You don’t have access' })
     expect(screen.getByText('Only the business owner can open this page.')).toBeTruthy()
     expect(screen.queryByText('panel body')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Back to overview' }).getAttribute('href')).toBe('/dashboard')
   })
 
   it('opens payments for the owner', async () => {

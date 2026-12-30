@@ -24,7 +24,7 @@ export function signInConfig() {
 }
 
 export function panelDestination(raw: string | string[] | undefined, panelOrigin: string) {
-  const fallback = new URL('/sites', panelOrigin).href
+  const fallback = new URL('/dashboard', panelOrigin).href
   if (typeof raw !== 'string' || !raw) return fallback
   try {
     const url = new URL(raw)

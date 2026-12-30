@@ -4,11 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Avatar,
   Button,
-  ButtonLink,
   DashCard,
   Eyebrow,
   Icon,
-  SampleAction,
   StatusDot,
   cn,
   focusRing,
@@ -19,6 +17,7 @@ import { toEnquiryRow, type EnquiryRow } from "../../../lib/adapters/website";
 import { EmptyState, ErrorState, LoadingState } from "../../../components/states";
 import { ConfirmDialog } from "../../../components/confirm";
 import { LoadMore } from "../../../components/load-more";
+import { usePanelSession } from "../../panel-session";
 import { formatDateTime } from "../../../lib/format";
 
 // UI label -> API status value. "All" sends no status filter.
@@ -53,6 +52,7 @@ function FilterChip({ children, selected, onSelect }: { children: string; select
 }
 
 export function EnquiryInbox() {
+  const { timezone } = usePanelSession();
   const [filter, setFilter] = useState("All");
   const status = FILTERS.find((f) => f.label === filter)?.status;
   const enquiries = useEnquiries(status);
@@ -139,7 +139,7 @@ export function EnquiryInbox() {
                 </span>
               </div>
               <div className="mt-[18px] border-t border-dashed border-tm-hairline-strong pt-4">
-                <Eyebrow className="uppercase">{selected.kindLabel} · {detail.data ? formatDateTime(detail.data.createdAt) : ""}</Eyebrow>
+                <Eyebrow className="uppercase">{selected.kindLabel} · {detail.data ? formatDateTime(detail.data.createdAt, timezone ?? undefined) : ""}</Eyebrow>
                 {detail.isLoading ? <LoadingState label="Loading enquiry" rows={2} /> : null}
                 {detail.error ? <ErrorState message={detail.error.message} onRetry={() => detail.refetch()} /> : null}
                 {detail.data ? (
@@ -148,12 +148,9 @@ export function EnquiryInbox() {
                   <p className="mt-2 max-w-prose text-[14px]! leading-5! text-tm-muted">{selected.preview}</p>
                 ) : null}
                 {selected.photoCount > 0 ? (
-                  <div className="mt-4 flex gap-2.5">
-                    <span className="sr-only">{selected.photoCount} attached photos</span>
-                    {Array.from({ length: selected.photoCount }).map((_, index) => (
-                      <span key={index} aria-hidden className="h-[84px] w-[112px] rounded-[10px] bg-tm-os-photo" />
-                    ))}
-                  </div>
+                  <p className="mt-4 text-tm-muted">
+                    {selected.photoCount} {selected.photoCount === 1 ? "photo" : "photos"} attached
+                  </p>
                 ) : null}
               </div>
               {selected.status === "booked" || acceptedJobId ? (
@@ -167,14 +164,9 @@ export function EnquiryInbox() {
                     accept.reset();
                     setIntent({ id: selected.id, name: selected.name, key: crypto.randomUUID() });
                   }}>Add to my jobs</Button>
-                  <ButtonLink href="/dashboard/quotes" size="sm" variant="secondary">Send a quote</ButtonLink>
-                  <SampleAction size="sm" variant="secondary">{selected.status === "replied" ? "Replied" : "Reply by text"}</SampleAction>
                 </div>
               )}
             </DashCard>
-            <p className="mt-3.5 px-1 text-[13px] leading-[19px] text-tm-muted">
-              Not for you? Leave it. Requests with no reply for 3 days are marked closed, and the customer is told.
-            </p>
           </div>
         ) : null}
       </div>

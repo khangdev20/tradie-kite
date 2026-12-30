@@ -1,0 +1,124 @@
+'use client'
+
+import { useState } from 'react'
+import { Button, ButtonLink, Segmented } from '@tradiemate/ui'
+import { panelJobCreateBodySchema, type PanelJobCreateBody } from '@tradiemate/contracts/panel'
+import { usePanelSession } from '../app/panel-session'
+import { useCreateJob } from '../lib/queries/facade'
+import { businessDay, formatDate, formatDateTime } from '../lib/format'
+import { CustomerPicker, type PickedCustomer } from './customer-picker'
+import { EntryField, FormDialog, fieldIssues, useIntentKey, type FormIssues } from './form-dialog'
+
+type JobProps = {
+  customer?: PickedCustomer
+  day?: string
+  onCreated?: (jobId: string, day: string) => void
+}
+
+export function NewJobButton(props: JobProps) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button icon="plus" className="min-h-12!" onClick={() => setOpen(true)}>New job</Button>
+      {open && <NewJobForm {...props} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function NewJobForm({ customer, day, onCreated, onClose }: JobProps & { onClose: () => void }) {
+  const { timezone } = usePanelSession()
+  const create = useCreateJob()
+  const intentKey = useIntentKey()
+  const [mode, setMode] = useState<'existing' | 'new'>('existing')
+  const [selected, setSelected] = useState<PickedCustomer | null>(customer ?? null)
+  const [issues, setIssues] = useState<FormIssues>({})
+  const [review, setReview] = useState<PanelJobCreateBody | null>(null)
+
+  if (!timezone) {
+    return (
+      <FormDialog title="New job" submitLabel="Try again" pending={false} onCancel={onClose}
+        onSubmit={() => window.location.reload()}>
+        <p role="alert">We couldn’t check your business time zone. Reload the page before scheduling a job.</p>
+      </FormDialog>
+    )
+  }
+
+  if (create.data) {
+    const { jobId, scheduledAt } = create.data
+    const scheduledDay = businessDay(0, new Date(scheduledAt), timezone)
+    return (
+      <FormDialog title="Job created" dirty={false} submitLabel="Done" pending={false} onCancel={onClose} onSubmit={onClose}>
+        <p role="status">{review?.title} is on the schedule for {formatDateTime(scheduledAt, timezone)}. You can assign it now.</p>
+        <ButtonLink href={`/dashboard/schedule?day=${scheduledDay}#job-${jobId}`} className="min-h-12!">View job on schedule</ButtonLink>
+      </FormDialog>
+    )
+  }
+
+  function submit(data: FormData) {
+    if (review) {
+      create.mutate({ body: review, idempotencyKey: intentKey(review) }, {
+        onSuccess: (result) => {
+          if (onCreated) {
+            onClose()
+            onCreated(result.jobId, review.day)
+          }
+        },
+      })
+      return
+    }
+    const result = panelJobCreateBodySchema.safeParse({
+      title: data.get('title'), address: data.get('address'), day: data.get('day'), time: data.get('time'), timezone,
+      ...(mode === 'existing' ? { customerId: selected?.id } : {
+        customerName: data.get('customerName'), customerPhone: data.get('customerPhone'),
+      }),
+    })
+    if (!result.success) {
+      const errors = fieldIssues(result.error)
+      if (mode === 'new') delete errors.customerId
+      setIssues(errors)
+      return
+    }
+    setIssues({})
+    setReview(result.data)
+  }
+
+  return (
+    <FormDialog title={review ? 'Review job' : 'New job'} submitLabel={review ? 'Create job' : 'Review job'}
+      onCancel={onClose} pending={create.isPending} error={create.error?.message} issues={issues}
+      onBack={review ? () => { create.reset(); setReview(null) } : undefined} onSubmit={submit}>
+      <div hidden={!!review} className="space-y-4">
+        {!customer && (
+          <Segmented label="Customer type" value={mode} onChange={setMode}
+            className="mb-0! max-w-full flex-wrap! [&_button]:min-h-11!"
+            options={[{ label: 'Existing customer', value: 'existing' }, { label: 'New customer', value: 'new' }]} />
+        )}
+        {mode === 'existing' ? (
+          <CustomerPicker value={selected} locked={!!customer} error={issues.customerId} onChange={setSelected} />
+        ) : (
+          <>
+            <EntryField label="Customer name" name="customerName" required maxLength={200} error={issues.customerName} />
+            <EntryField label="Phone" type="tel" name="customerPhone" required maxLength={20} error={issues.customerPhone} />
+          </>
+        )}
+        <EntryField label="Job title" name="title" required maxLength={200} error={issues.title} />
+        <EntryField label="Job address" name="address" required maxLength={500} defaultValue={customer?.address ?? ''} error={issues.address} />
+        <div className="grid grid-cols-1 gap-3 min-[370px]:grid-cols-[1.25fr_1fr]">
+          <EntryField label="Date" type="date" name="day" required error={issues.day}
+            defaultValue={day ?? businessDay(0, new Date(), timezone)} />
+          <EntryField label="Time" type="time" name="time" required error={issues.time} />
+        </div>
+        <p className="text-[13px] text-tm-os-muted">Business time · {timezone}</p>
+      </div>
+      {review && (
+        <>
+          <dl className="space-y-3 break-words">
+            <div><dt className="text-tm-os-muted">Customer</dt><dd>{review.customerName ?? selected?.name} · {review.customerPhone ?? selected?.phone}</dd></div>
+            <div><dt className="text-tm-os-muted">Job</dt><dd className="font-medium">{review.title}</dd><dd>{review.address}</dd></div>
+            <div><dt className="text-tm-os-muted">When</dt><dd>{formatDate(review.day, 'UTC')} at {review.time} · {review.timezone}</dd></div>
+          </dl>
+          <p className="text-[13px] text-tm-os-muted">Assign the job separately in Schedule.</p>
+        </>
+      )}
+    </FormDialog>
+  )
+}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from "react";
-import { BarChart, DashCard, DashboardPage, Eyebrow, LeaderRow, SampleAction, Segmented } from "@tradiemate/ui";
+import { BarChart, DashCard, DashboardPage, Eyebrow, LeaderRow, Segmented } from "@tradiemate/ui";
 import { useReports } from "../../../lib/queries/facade";
 import { reportMetrics } from "../../../lib/adapters/wave23";
 import { formatAUD, formatDay } from "../../../lib/format";
@@ -30,7 +30,7 @@ export default function ReportsPage() {
   const bas = data?.bas ?? null;
   return (
     <DashboardPage currentHref="/dashboard/reports" title="Reports" lead="How the business is doing, and what your accountant will ask for."
-      actions={<><Segmented label="Report period" options={periods} value={period} onChange={setPeriod} /><SampleAction variant="secondary" size="sm">Export</SampleAction></>}>
+      actions={<Segmented label="Report period" options={periods} value={period} onChange={setPeriod} />}>
       {reports.isLoading && <LoadingState label="Loading reports" rows={2} />}
       {reports.error && <ErrorState message={reports.error.message} onRetry={() => reports.refetch()} />}
       {data && (

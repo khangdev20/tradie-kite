@@ -21,7 +21,7 @@ export interface ShellAccountOption {
 
 interface AccountMenuProps {
   account: ShellAccount;
-  settingsHref: string;
+  settingsHref?: string;
   options?: ShellAccountOption[];
   onSignOut?: () => void;
   signingOut?: boolean;
@@ -91,7 +91,7 @@ export function AccountMenu({
         aria-controls={menuId}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "flex min-h-10 items-center gap-2 rounded-[10px] border border-tm-hairline bg-tm-surface px-2.5 text-left",
+          "flex min-h-11 items-center gap-2 rounded-[10px] border border-tm-hairline bg-tm-surface px-2.5 text-left",
           focusRing,
         )}
       >
@@ -127,7 +127,7 @@ export function AccountMenu({
               href={option.href}
               role="menuitem"
               tabIndex={-1}
-              className={cn("flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-[13px] hover:bg-tm-fill", focusRing)}
+              className={cn("flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-[13px] hover:bg-tm-fill", focusRing)}
               onClick={() => setOpen(false)}
             >
               <span
@@ -139,16 +139,16 @@ export function AccountMenu({
               {option.name}
             </Link>
           ))}
-          <Link
+          {settingsHref ? <Link
             href={settingsHref}
             role="menuitem"
             tabIndex={-1}
-            className={cn("flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-[13px] text-tm-muted hover:bg-tm-fill", focusRing)}
+            className={cn("flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-[13px] text-tm-muted hover:bg-tm-fill", focusRing)}
             onClick={() => setOpen(false)}
           >
             <Icon name="settings" size={16} aria-hidden />
             Business settings
-          </Link>
+          </Link> : null}
           {onSignOut ? (
             <button
               type="button"
@@ -156,7 +156,7 @@ export function AccountMenu({
               tabIndex={-1}
               disabled={signingOut}
               className={cn(
-                "flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] text-tm-danger-text hover:bg-tm-fill disabled:opacity-55",
+                "flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] text-tm-danger-text hover:bg-tm-fill disabled:opacity-55",
                 focusRing,
               )}
               onClick={() => {
@@ -190,7 +190,7 @@ interface DashboardShellHeaderProps {
 /** Full-width shell chrome: optional leading slot + team/account menu. Not a page title. */
 export function DashboardShellHeader({
   account,
-  settingsHref = "/dashboard/settings",
+  settingsHref,
   options,
   onSignOut,
   signingOut,

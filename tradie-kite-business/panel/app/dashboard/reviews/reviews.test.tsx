@@ -89,7 +89,13 @@ describe('Reviews', () => {
     await waitFor(() => expect(screen.getByText('Great work.')).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: 'Reply to Sarah K.' }))
     const dialog = screen.getByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText('Reply to Sarah K.'), { target: { value: 'Thanks!' } })
+    const field = within(dialog).getByLabelText('Reply to Sarah K.')
+    expect(document.activeElement).toBe(field)
+    expect((within(dialog).getByRole('button', { name: 'Post reply' }) as HTMLButtonElement).disabled).toBe(true)
+    for (const value of ['Tha', 'Thanks!']) {
+      fireEvent.change(field, { target: { value } })
+      expect(document.activeElement).toBe(field)
+    }
     fireEvent.click(within(dialog).getByRole('button', { name: 'Post reply' }))
     await waitFor(() => {
       const call = fn.mock.calls.find(([u, i]) => String(u).includes('/reply') && (i as RequestInit)?.method === 'PUT')

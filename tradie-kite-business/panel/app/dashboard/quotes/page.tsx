@@ -5,13 +5,10 @@ import {
   CardHeading,
   DashboardPage,
   MetricCards,
-  SampleAction,
-  ButtonLink,
   Button,
   TextLink,
   cn,
 } from "@tradiemate/ui";
-import { editorHref } from "../_links";
 import { useQuotes, useQuotesSummary, useNudgeQuotes } from "../../../lib/queries/facade";
 import { quoteMetrics, quoteWon, toQuoteCard, type QuoteCard } from "../../../lib/adapters/wave23";
 import { ConfirmDialog } from "../../../components/confirm";
@@ -38,8 +35,7 @@ export default function QuotesPage() {
   const canNudge = eligible === undefined ? opened.length + unopened.length > 0 : eligible > 0;
 
   return (
-    <DashboardPage currentHref="/dashboard/quotes" title="Quotes" lead="Every price you have sent, and who still has to say yes."
-      actions={<><ButtonLink href={editorHref} variant="secondary" size="sm">Price list</ButtonLink><SampleAction size="sm">New quote</SampleAction></>}>
+    <DashboardPage currentHref="/dashboard/quotes" title="Quotes" lead="Every price you have sent, and who still has to say yes.">
       {summary.isLoading && <LoadingState label="Loading quotes" rows={2} />}
       {summary.error && <ErrorState message={summary.error.message} onRetry={() => summary.refetch()} />}
       {summary.data && (

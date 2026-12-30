@@ -21,6 +21,8 @@ import {
   okResponseSchema,
   overviewSchema,
   panelContextResponseSchema,
+  panelCustomerCreateBodySchema,
+  panelJobCreateBodySchema,
   paymentsSummarySchema,
   quoteListItemSchema,
   quotesSummarySchema,
@@ -45,6 +47,7 @@ import { findAuthAccount, sendProfileError } from '../../middleware/auth.middlew
 import { resolveSessionProfile, SessionProfileError } from '../../services/session-profile.service'
 import { InternalOrgService, type ResolvedOrg } from '../../services/internal-org.service'
 import { InternalFacadeService } from '../../services/internal-facade.service'
+import { createPanelRecord } from '../../services/panel-create.service'
 import { InternalAuditService, InternalIdempotency } from '../../services/internal-audit.service'
 import { JobFromEnquiryService } from '../../services/job-from-enquiry.service'
 import { sendTransactionalSms } from '../../services/sms.service'
@@ -93,6 +96,13 @@ function requireIdempotencyKey(request: FastifyRequest): string {
   return key
 }
 
+function panelCreateContext(request: FastifyRequest) {
+  const profileId = actorProfileId(request)
+  if (!profileId || !UUID_RE.test(profileId)) {
+    throw new AppError('An active business profile is required.', 403, 'FORBIDDEN_ROLE')
+  }
+  return { profileId, requestId: requestIdOf(request), key: requireIdempotencyKey(request) }
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -471,6 +481,20 @@ export async function internalRoutes(fastify: FastifyInstance) {
   })
 
   // —— Facade writes (ADR-0036 phase 3b): Idempotency-Key + audit_log ——
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/customers', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const body = parseOrThrow(panelCustomerCreateBodySchema, request.body, 'customer')
+    const data = await createPanelRecord(org, { entity: 'customer', body }, panelCreateContext(request))
+    return reply.code(201).send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/jobs', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const body = parseOrThrow(panelJobCreateBodySchema, request.body, 'job')
+    const data = await createPanelRecord(org, { entity: 'job', body }, panelCreateContext(request))
+    return reply.code(201).send({ success: true, data })
+  })
 
   fastify.put<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/customers/:id/notes', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(request.params.orgId)

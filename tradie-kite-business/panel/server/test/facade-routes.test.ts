@@ -77,8 +77,9 @@ function makeCore(overrides: Record<string, unknown> = {}) {
     getPanelContext: vi.fn(async () => ({
       profiles: [{ id: PROFILE_A, orgId: ORG_A, orgName: 'Dave Plumbing', role: 'owner', displayName: 'Dave' }],
       orgName: 'Dave Plumbing',
+      timezone: 'Australia/Sydney',
     })),
-    updateCustomerNotes: vi.fn(async (..._args: unknown[]) => ({ ok: true as const })),
+    updateCustomerNotes: vi.fn<CoreApiClient['updateCustomerNotes']>().mockResolvedValue({ ok: true }),
     assignJob: vi.fn(async () => ({ ok: true as const })),
     nudgeQuotes: vi.fn(async () => ({ nudged: 2 })),
     replyToReview: vi.fn(async () => ({ ok: true as const })),
@@ -736,7 +737,7 @@ describe('GET /v1/me enrichment + profile switch', () => {
       const res = await instance.inject({ url: '/v1/me', headers: { cookie: 'fixture=1' } })
       expect(res.statusCode).toBe(200)
       const me = res.json()
-      expect(me).toMatchObject({ orgId: ORG_A, profileId: PROFILE_A, role: 'owner', orgName: 'Dave Plumbing' })
+      expect(me).toMatchObject({ orgId: ORG_A, profileId: PROFILE_A, role: 'owner', orgName: 'Dave Plumbing', timezone: 'Australia/Sydney' })
       expect(me.plan.website).toBe(true)
       expect(me.plan.flags).toMatchObject({ 'template:harbour': true, teamMembersLimit: 5 })
       expect(me.profiles).toHaveLength(1)
@@ -750,7 +751,7 @@ describe('GET /v1/me enrichment + profile switch', () => {
     try {
       const res = await instance.inject({ url: '/v1/me', headers: { cookie: 'fixture=1' } })
       expect(res.statusCode).toBe(200)
-      expect(res.json()).toMatchObject({ orgName: null, profiles: [], plan: { website: true } })
+      expect(res.json()).toMatchObject({ orgName: null, timezone: null, profiles: [], plan: { website: true } })
     } finally { await instance.close() }
   })
 

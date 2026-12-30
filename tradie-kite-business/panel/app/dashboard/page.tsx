@@ -7,10 +7,11 @@ import {
   GroupHeader,
   GroupRow,
   Icon,
-  SearchInput,
   StatBand,
   Tag,
 } from "@tradiemate/ui";
+import { NewJobButton } from "../../components/new-job";
+import { usePanelSession } from "../panel-session";
 import { useOverview } from "../../lib/queries/facade";
 import { overviewTiles, overviewToday, overviewTasks, overviewPayments, overviewWebsite } from "../../lib/adapters/wave23";
 import { ErrorState, LoadingState } from "../../components/states";
@@ -28,9 +29,9 @@ const CHIP: Record<string, string> = {
 const REVENUE_SUB_TONE = { positive: "text-tm-cta", warning: "text-tm-danger-text" } as const;
 const WARN_SUB = "text-tm-warn-text";
 
-function overviewDateLine(now = new Date()): string {
+function overviewDateLine(timeZone: string, now = new Date()): string {
   return new Intl.DateTimeFormat("en-AU", {
-    timeZone: BUSINESS_TZ,
+    timeZone,
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -39,26 +40,22 @@ function overviewDateLine(now = new Date()): string {
 
 export default function OverviewPage() {
   const overview = useOverview();
+  const timeZone = usePanelSession().timezone ?? BUSINESS_TZ;
   // `/v1/overview` sends `{ core, native }` (ADR-0042 D1).
   const data = overview.data?.core;
   const native = overview.data?.native;
   const tiles = data ? overviewTiles(data) : [];
-  const website = native ? overviewWebsite(native) : null;
+  const website = native?.sitesLive ? overviewWebsite(native) : null;
   return (
     <DashboardPage
       title="Overview"
-      actions={
-        <>
-          <SearchInput label="Search jobs, customers, invoices" placeholder="Search jobs, customers, invoices" type="search" readOnly />
-          <ButtonLink href="/dashboard/schedule" icon="plus">New job</ButtonLink>
-        </>
-      }
+      actions={<NewJobButton />}
     >
       {overview.isLoading && <LoadingState label="Loading overview" />}
       {overview.error && <ErrorState message={overview.error.message} onRetry={() => overview.refetch()} />}
       {data && (
         <>
-          <p className="mb-3 text-[13px] text-tm-os-muted">{overviewDateLine()}</p>
+          <p className="mb-3 text-[13px] text-tm-os-muted">{overviewDateLine(timeZone)}</p>
           {tiles.length ? (
             <StatBand
               items={tiles.map(({ label, value, sub, subTone }) => ({
@@ -78,14 +75,14 @@ export default function OverviewPage() {
                 <GroupHeader actions={<ButtonLink href="/dashboard/schedule" size="sm" variant="secondary">Week view</ButtonLink>}>
                   Today
                 </GroupHeader>
-                {overviewToday(data).map((job) => (
-                  <GroupRow key={`${job.time}-${job.work}`}>
-                    <span className="w-14 shrink-0 text-tm-os-muted tabular-nums">{job.time}</span>
-                    <span className="min-w-0 flex-1 truncate font-medium">
-                      {job.work} <span className="font-normal text-tm-os-muted">· {job.suburb}</span>
+                {overviewToday(data, timeZone).map((job) => (
+                  <GroupRow key={job.id}>
+                    <span className="w-16 shrink-0 text-tm-os-muted tabular-nums">{job.time}</span>
+                    <span className="min-w-0 flex-1 break-words font-medium">
+                      {job.work}{job.suburb && <span className="font-normal text-tm-os-muted"> · {job.suburb}</span>}
                     </span>
                     <span className="hidden w-16 shrink-0 text-tm-os-muted sm:block">{job.person}</span>
-                    <span className="flex w-[132px] shrink-0 justify-end">
+                    <span className="flex shrink-0 justify-end sm:w-[132px]">
                       <Tag tone={job.tone}>{job.status}</Tag>
                     </span>
                   </GroupRow>
@@ -115,7 +112,7 @@ export default function OverviewPage() {
             </div>
             <div className="flex min-w-0 flex-col gap-4">
               <Group aria-label="Needs you">
-                <GroupHeader actions={<Tag tone="danger" dot={false}>{data.needsAttention.length} things</Tag>}>Needs you</GroupHeader>
+                <GroupHeader actions={data.needsAttention.length ? <Tag tone="danger" dot={false}>{data.needsAttention.length}</Tag> : null}>Needs you</GroupHeader>
                 {overviewTasks(data).map((task) => (
                   <GroupRow key={task.title} className="min-h-[52px]!">
                     <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-[7px] ${CHIP[task.chip]}`}>

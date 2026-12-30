@@ -31,6 +31,19 @@ export function validZone(zone: string) {
   }
 }
 
+/** Reject missing or ambiguous wall times at Australian DST transitions. */
+export function localInstant(date: string, time: string, zone: string): number {
+  const local = date + 'T' + time
+  const utc = fromZonedTime(local, zone)
+  if (!Number.isFinite(utc.getTime())) return NaN
+  for (const offset of [-60, -30, 0, 30, 60]) {
+    const same =
+      formatInTimeZone(new Date(utc.getTime() + offset * 60000), zone, "yyyy-MM-dd'T'HH:mm") === local
+    if (same !== (offset === 0)) return NaN
+  }
+  return utc.getTime()
+}
+
 // Advance the calendar date in the confirmed local zone, not the UTC instant by 24 hours.
 export function workingWindow(
   hours: MatchHours,
@@ -45,17 +58,7 @@ export function workingWindow(
   const range = hours.days[weekdays[calendar.getUTCDay()]]
   if (!range) return null
   const date = calendar.toISOString().slice(0, 10)
-  const instant = (time: string) => {
-    const local = date + 'T' + time
-    const utc = fromZonedTime(local, zone)
-    // Fail closed on missing or ambiguous wall times at an Australian DST transition.
-    for (const offset of [-60, -30, 0, 30, 60]) {
-      const same =
-        formatInTimeZone(new Date(utc.getTime() + offset * 60000), zone, "yyyy-MM-dd'T'HH:mm") === local
-      if (same !== (offset === 0)) return NaN
-    }
-    return utc.getTime()
-  }
+  const instant = (time: string) => localInstant(date, time, zone)
   const [open, close] = range.split('-')
   const start = Math.max(
     now.getTime(),

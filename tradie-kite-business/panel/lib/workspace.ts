@@ -16,6 +16,6 @@ export function panelWorkspace(session: Pick<PanelSession, 'orgName' | 'role'>) 
     name,
     initials,
     meta: session.role === 'owner' ? 'Owner' : 'Manager',
-    href: '/dashboard/settings',
+    href: '/dashboard',
   }
 }

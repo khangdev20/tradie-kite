@@ -4,11 +4,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { expectRetryRecovery } from '../retry-test-helper'
 import { CustomerDirectory } from './CustomerDirectory'
 
+let query = ''
 let role: 'owner' | 'manager' = 'owner'
 vi.mock('../../panel-session', () => ({
-  usePanelSession: () => ({ accountId: 'a', profileId: 'p', orgId: 'o', role, expiresAt: '2026-12-04T00:00:00Z' }),
+  usePanelSession: () => ({ accountId: 'a', timezone: 'Australia/Sydney', profileId: 'p', orgId: 'o', role, expiresAt: '2026-12-04T00:00:00Z' }),
 }))
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }))
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(query) }))
 
 const customer = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -36,7 +37,7 @@ function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(<QueryClientProvider client={qc}><CustomerDirectory /></QueryClientProvider>)
 }
-beforeEach(() => { role = 'owner' })
+beforeEach(() => { role = 'owner'; query = '' })
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Customers directory', () => {
@@ -124,5 +125,131 @@ describe('Customers directory', () => {
       const call = fn.mock.calls.find(([u, i]) => String(u).includes('/notes') && (i as RequestInit)?.method === 'PUT')
       expect(call).toBeTruthy()
     })
+  })
+})
+
+describe('ADR-0156 · Customer identity and creation', () => {
+  const linked = { ...detail, id: 'aaaa1111-1111-4111-8111-111111111111', name: 'Lin Walker', address: '7 George St' }
+  const list = { items: [customer], nextCursor: null }
+  const button = (name: string) => screen.getByRole('button', { name })
+
+  it('opens a linked customer outside the first page and keeps the same ID through job review and save', async () => {
+    query = 'customer=' + linked.id
+    const requests = mockFetch(url => {
+      if (url === '/v1/jobs') return { jobId: historyJob.jobId, customerId: linked.id, scheduledAt: '2027-01-04T22:30:00Z' }
+      if (url.includes('/jobs')) return { items: [historyJob], nextCursor: null }
+      if (url.endsWith(linked.id)) return linked
+      return list
+    })
+    renderPage()
+    await screen.findByRole('heading', { name: linked.name })
+    expect(requests.mock.calls.some(([url]) => url.includes(customer.id))).toBe(false)
+    fireEvent.click(button('New job'))
+    expect(screen.queryByRole('button', { name: 'Change customer' })).toBeNull()
+    expect(screen.getByDisplayValue(linked.address)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Job title'), { target: { value: 'New taps' } })
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2027-01-05' } })
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '09:30' } })
+    fireEvent.click(button('Review job'))
+    expect(within(screen.getByRole('dialog')).getByText(/Lin Walker · 0431220118/)).toBeTruthy()
+    expect(requests.mock.calls.some(([url]) => url === '/v1/jobs')).toBe(false)
+    fireEvent.click(button('Create job'))
+    const schedule = await screen.findByRole('link', { name: 'View job on schedule' })
+    expect(schedule.getAttribute('href')).toBe('/dashboard/schedule?day=2027-01-05#job-' + historyJob.jobId)
+    const jobs = requests.mock.calls.filter(([url]) => url === '/v1/jobs')
+    expect(jobs).toHaveLength(1)
+    expect(JSON.parse(jobs[0][1]?.body as string)).toEqual({
+      customerId: linked.id, title: 'New taps', address: linked.address, day: '2027-01-05', time: '09:30', timezone: 'Australia/Sydney',
+    })
+    expect(requests.mock.calls.filter(([url]) => url.includes(linked.id + '/jobs')).length).toBeGreaterThan(1)
+  })
+
+  it.each(['', 'not-an-id', linked.id])('never falls back to another customer for an invalid or mismatched ID "%s"', async (id) => {
+    query = 'customer=' + id
+    mockFetch(url => url.endsWith(linked.id) ? detail : list)
+    renderPage()
+    await screen.findByText(customer.name)
+    await screen.findByText(/Couldn’t open this customer/)
+    expect(screen.queryByRole('button', { name: /Edit note|New job/ })).toBeNull()
+  })
+
+  it('shows a recoverable error for a missing customer without a write target', async () => {
+    query = 'customer=' + linked.id
+    vi.stubGlobal('fetch', async (url: string) => url.endsWith(linked.id)
+      ? Response.json({ error: 'Missing' }, { status: 404 }) : Response.json(list))
+    renderPage()
+    await screen.findByText(/Couldn’t open this customer/)
+    expect(screen.queryByRole('button', { name: /New job|Add note/ })).toBeNull()
+    expect(button('Retry')).toBeTruthy()
+  })
+
+  it('keeps name, suburb or phone search on every cursor and includes off-page matches', async () => {
+    const requests = mockFetch(url => {
+      if (url.includes('/jobs')) return { items: [], nextCursor: null }
+      if (url.includes('cursor=')) return { items: [linked], nextCursor: null }
+      if (url.includes('q=')) return { items: [customer], nextCursor: customer.id }
+      if (url.endsWith(customer.id)) return detail
+      return list
+    })
+    renderPage()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '0431 220' } })
+    fireEvent.click(await screen.findByRole('button', { name: /Load more customers/ }))
+    await screen.findByText(linked.name)
+    const matches = requests.mock.calls.filter(([url]) => url.includes('q='))
+    expect(matches).toHaveLength(2)
+    for (const [url] of matches) expect(new URL(url, 'https://panel.test').searchParams.get('q')).toBe('0431 220')
+  })
+
+  it('preserves the same creation key after a lost response and opens the saved customer for a manager', async () => {
+    role = 'manager'
+    const saves: RequestInit[] = []
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (init.method === 'POST') {
+        saves.push(init)
+        if (saves.length === 1) throw new Error('lost')
+        return Response.json({ id: linked.id })
+      }
+      if (url.endsWith(linked.id)) return Response.json({ ...linked, spentCents: null })
+      return Response.json({ items: [], nextCursor: null })
+    })
+    renderPage()
+    fireEvent.click(button('Add customer'))
+    fireEvent.click(button('Save customer'))
+    const name = screen.getByLabelText('Customer name')
+    expect(document.activeElement).toBe(name)
+    fireEvent.change(name, { target: { value: linked.name } })
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: linked.phone } })
+    fireEvent.click(button('Save customer'))
+    await screen.findByText(/Couldn’t reach/)
+    expect(saves).toHaveLength(1)
+    expect(screen.getByDisplayValue(linked.name)).toBeTruthy()
+    fireEvent.click(button('Save customer'))
+    await screen.findByRole('heading', { name: linked.name })
+    expect(saves).toHaveLength(2)
+    const keys = saves.map(save => new Headers(save.headers).get('Idempotency-Key'))
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
+    expect(keys[1]).toBe(keys[0])
+    expect(JSON.parse(saves[0].body as string)).toEqual({ name: linked.name, phone: linked.phone })
+  })
+
+  it('keeps focus while typing a note and warns before discarding edits', async () => {
+    mockFetch(url => url.endsWith(customer.id) ? detail : url.includes('/jobs') ? { items: [], nextCursor: null } : list)
+    renderPage()
+    const trigger = await screen.findByRole('button', { name: 'Edit note' })
+    trigger.focus()
+    fireEvent.click(trigger)
+    const editor = screen.getByRole('textbox', { name: 'Note for Sarah Kowalski' })
+    editor.focus()
+    for (const value of ['A', 'A note']) {
+      fireEvent.change(editor, { target: { value } })
+      expect(document.activeElement).toBe(editor)
+    }
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
+    vi.stubGlobal('confirm', confirm)
+    fireEvent.click(button('Cancel'))
+    expect(screen.getByDisplayValue('A note')).toBeTruthy()
+    fireEvent.click(button('Cancel'))
+    expect(document.activeElement).toBe(trigger)
+    expect(confirm).toHaveBeenCalledTimes(2)
   })
 })

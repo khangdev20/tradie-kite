@@ -713,8 +713,10 @@ test("Solo has a fixed sign-in destination and survives provider failure and acc
     headers, status: route.request().method() === "OPTIONS" ? 204 : 400,
   }));
 
-  async function providerRequest(query) {
-    await page.goto(origin + "/sign-in?" + query + "&return_to=https://outside.invalid/sites");
+  async function providerRequest(query, destination = "https://outside.invalid/sites") {
+    const target = new URL("/sign-in?" + query, origin);
+    if (destination) target.searchParams.set("return_to", destination);
+    await page.goto(target.href);
     const request = page.waitForRequest((req) =>
       req.method() === "POST" && req.url().endsWith("/api/auth/sign-in/social"));
     await button("Google").click();
@@ -741,7 +743,15 @@ test("Solo has a fixed sign-in destination and survives provider failure and acc
   const fallback = await providerRequest("intent=solo&intent=other");
   const callback = new URL(fallback.callbackURL);
   assert.equal(callback.pathname, "/sign-in/complete");
-  assert.equal(new URL(callback.searchParams.get("return_to")).pathname, "/sites");
+  const panel = new URL(callback.searchParams.get("return_to"));
+  assert.equal(panel.pathname, "/dashboard");
+  const direct = new URL((await providerRequest("", "")).callbackURL);
+  assert.equal(direct.searchParams.get("return_to"), panel.href);
+  for (const route of ["/sites", "/dashboard/customers?customer=example"]) {
+    const destination = new URL(route, panel.origin).href;
+    const result = new URL((await providerRequest("", destination)).callbackURL);
+    assert.equal(result.searchParams.get("return_to"), destination);
+  }
   assert(!fallback.callbackURL.includes("outside.invalid"));
   assert.equal(await link("Start free here").getAttribute("href"), "/join");
   ready = false;

@@ -38,8 +38,9 @@ const plugin: FastifyPluginAsync<SessionPluginOptions> = async (app, opts) => {
     if (result.outcome === 'forbidden') throw forbiddenRole('Your current profile cannot access this panel.')
     if (result.outcome !== 'verified') throw unauthorized()
     const { session, profileChanged } = result
-    if (write && (profileChanged || request.headers['x-expected-profile-id'] !== session.profileId)) {
-      throw new ApiError('PROFILE_CHANGED', 'Your active profile changed. Review your site and try again.')
+    const expected = request.headers['x-expected-profile-id']
+    if ((write || expected !== undefined) && (profileChanged || expected !== session.profileId)) {
+      throw new ApiError('PROFILE_CHANGED', 'Your active profile changed. Review your business details and try again.')
     }
     if (!roleAllowed(session, ['owner', 'manager'])) {
       throw forbiddenRole('Ask your business owner for manager access.')

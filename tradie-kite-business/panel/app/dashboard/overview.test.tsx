@@ -68,6 +68,15 @@ describe('Overview', () => {
     expect(screen.getByText('No recent payments.')).toBeTruthy()
   })
 
+  it('offers scheduling independently of website setup', async () => {
+    mockFetch(() => ({ body: { core, native: { ...native, sitesLive: 0 } } }))
+    renderPage()
+    await screen.findByText('Hot water')
+    expect(screen.getByRole('button', { name: /New job/ })).toBeTruthy()
+    expect(screen.queryByText('Your website')).toBeNull()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+  })
+
   it('error with retry', async () => {
     await expectRetryRecovery(renderPage, {
       '/v1/overview': [overview, 'Hamilton Cafe · $640 owing'],

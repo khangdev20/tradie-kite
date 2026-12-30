@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, gt, gte, inArray, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, getTableColumns, gt, gte, ilike, inArray, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import type {
   AssignJobBody,
@@ -7,6 +7,7 @@ import type {
   CustomerSummary,
   InvoiceListItem,
   LicenceStatus,
+  ListCustomersQuery,
   Overview,
   PanelContextResponse,
   PaymentMethod,
@@ -317,6 +318,7 @@ export class InternalFacadeService {
         id: profiles.id,
         orgId: profiles.orgId,
         orgName: organisations.name,
+        timezone: organisations.timezone,
         role: profiles.role,
         displayName: profiles.displayName,
       })
@@ -326,13 +328,30 @@ export class InternalFacadeService {
       .orderBy(organisations.name, profiles.id)
 
     const active = activeProfileId ? rows.find((r) => r.id === activeProfileId) : undefined
-    return { profiles: rows, orgName: active?.orgName ?? null }
+    return {
+      profiles: rows,
+      orgName: active?.orgName ?? null,
+      timezone: active ? active.timezone ?? 'Australia/Brisbane' : null,
+    }
   }
 
   // —— customers ——
 
-  static async listCustomers(org: ResolvedOrg, query: { cursor?: string; limit: number; owing?: boolean }) {
+  static async listCustomers(org: ResolvedOrg, query: ListCustomersQuery) {
     const anchor = await cursorAnchor('customers', org, query.cursor)
+    // Search before the keyset limit. Punctuation in names is literal and phone
+    // searches also match formatted local and international Australian numbers.
+    let search: SQL | undefined
+    if (query.q) {
+      const pattern = '%' + query.q.replace(/[\\%_]/g, '\\$&') + '%'
+      const digits = /^[+()\d\s.-]+$/.test(query.q)
+        ? query.q.replace(/\D/g, '').replace(/^61(?=\d{9}$)/, '0') : ''
+      search = or(
+        ilike(customers.name, pattern), ilike(customers.suburb, pattern), ilike(customers.phone, pattern),
+        digits ? sql`regexp_replace(regexp_replace(${customers.phone}, '[^0-9]', '', 'g'),
+          '^61(?=[0-9]{9}$)', '0') like ${'%' + digits + '%'}` : undefined,
+      )
+    }
     const rows = await db
       .select({
         id: customers.id,
@@ -349,6 +368,7 @@ export class InternalFacadeService {
       .from(customers)
       .where(and(
         ownedBy(customers, org),
+        search,
         query.owing ? sql`${customerOwedSql} > 0` : undefined,
         keysetBefore(customers.createdAt, customers.id, anchor, query.cursor),
       ))

@@ -148,15 +148,15 @@ function ReviewItem({ review }: { review: ReviewCard }) {
         </p>
       ) : (
         <Button size="sm" variant="secondary" className="mt-2.5" aria-label={`Reply to ${review.name}`}
-          onClick={() => { intentKey.current = crypto.randomUUID(); setDraft(""); setWriting(true); }}>Reply</Button>
+          onClick={() => { reply.reset(); intentKey.current = crypto.randomUUID(); setDraft(""); setWriting(true); }}>Reply</Button>
       )}
-      {reply.error && <p role="alert" className="mt-2 text-[13px] text-tm-danger-text">{reply.error.message}</p>}
       <ConfirmDialog
         open={writing}
         title="Post this reply?"
         confirmLabel="Post reply"
         pending={reply.isPending}
-        onCancel={() => setWriting(false)}
+        disabled={!draft.trim()}
+        onCancel={() => { if (!draft.trim() || window.confirm("Discard this reply?")) setWriting(false); }}
         onConfirm={() => reply.mutate({ id: review.id, reply: draft.trim(), idempotencyKey: intentKey.current }, { onSuccess: () => setWriting(false) })}
       >
         <label className="block">
@@ -164,13 +164,22 @@ function ReviewItem({ review }: { review: ReviewCard }) {
           <textarea
             aria-label={`Reply to ${review.name}`}
             placeholder="Write a short, friendly reply"
-            rows={2}
+            rows={3}
+            maxLength={2000}
+            readOnly={reply.isPending}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => {
+              if (reply.error) {
+                reply.reset();
+                intentKey.current = crypto.randomUUID();
+              }
+              setDraft(event.target.value);
+            }}
             className={cn("tm-input tm-textarea min-h-[72px] w-full", focusRing)}
           />
         </label>
-        Your reply is public on your website and profile, next to {review.name}&apos;s review.
+        Your reply will appear publicly next to {review.name}&apos;s review.
+        {reply.error && <p role="alert" className="mt-2 text-tm-danger-text">{reply.error.message}</p>}
       </ConfirmDialog>
     </article>
   );

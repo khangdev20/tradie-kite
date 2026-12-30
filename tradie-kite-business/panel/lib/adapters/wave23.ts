@@ -50,14 +50,15 @@ export function overviewTiles(o: Overview): OverviewTile[] {
   }
   return tiles
 }
-export type OverviewJob = { time: string; work: string; suburb: string; person: string; status: string; tone: 'positive' | 'warning' | 'neutral' }
-export function overviewToday(o: Overview): OverviewJob[] {
+export type OverviewJob = { id: string; time: string; work: string; suburb: string; person: string; status: string; tone: 'positive' | 'warning' | 'neutral' }
+export function overviewToday(o: Overview, timeZone: string): OverviewJob[] {
   return o.today.map((j) => ({
-    time: j.scheduledAt ? new Date(j.scheduledAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true }) : '—',
+    id: j.jobId,
+    time: j.scheduledAt ? new Date(j.scheduledAt).toLocaleTimeString('en-AU', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }) : '—',
     work: j.title,
     suburb: j.suburb ?? '',
     person: j.profileName ?? 'Unassigned',
-    status: j.status,
+    status: j.status.charAt(0).toUpperCase() + j.status.slice(1).toLowerCase().replaceAll('_', ' '),
     tone: /COMPLETED|DONE/i.test(j.status) ? 'neutral' : /IN_PROGRESS|COMMUTING/i.test(j.status) ? 'positive' : 'warning',
   }))
 }
@@ -239,7 +240,7 @@ export function reviewDistribution(items: ReviewCard[]): number[] {
 }
 
 // —— Schedule ——
-export type ScheduleCellJob = { id: string; time: string; work: string; suburb: string; status: 'ok' | 'waiting'; customerName: string | null; customerPhone: string | null; notes: string | null }
+export type ScheduleCellJob = { id: string; time: string; scheduledAt: string | null; work: string; suburb: string; status: 'ok' | 'waiting'; customerName: string | null; customerPhone: string | null; notes: string | null }
 export type SchedulePerson = {
   id: string
   name: string
@@ -281,10 +282,11 @@ export function schedulePeople(s: ScheduleResponse): SchedulePerson[] {
   return [...map.entries()].map(([id, name]) => ({ id, name, role: null, licenceStatus: null, licenceText: null, licenceTone: 'ok' as const }))
 }
 
-function toCellJob(j: ScheduleResponse['unassigned'][number], assigned: boolean): ScheduleCellJob {
+function toCellJob(j: ScheduleResponse['unassigned'][number], assigned: boolean, timeZone?: string): ScheduleCellJob {
   return {
     id: j.jobId,
-    time: j.scheduledAt ? new Date(j.scheduledAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: false }) : '',
+    scheduledAt: j.scheduledAt,
+    time: j.scheduledAt ? new Date(j.scheduledAt).toLocaleTimeString('en-AU', { timeZone, hour: 'numeric', minute: '2-digit', hour12: false }) : '',
     work: j.title,
     suburb: j.suburb ?? '',
     status: assigned && /CONFIRMED|COMPLETED|IN_PROGRESS/i.test(j.status) ? 'ok' : 'waiting',
@@ -294,11 +296,11 @@ function toCellJob(j: ScheduleResponse['unassigned'][number], assigned: boolean)
   }
 }
 
-export function scheduleJobsFor(s: ScheduleResponse, personId: string, day: string): ScheduleCellJob[] {
+export function scheduleJobsFor(s: ScheduleResponse, personId: string, day: string, timeZone?: string): ScheduleCellJob[] {
   const d = s.days.find((x) => x.day === day)
   const p = d?.people.find((x) => x.profileId === personId)
-  return (p?.jobs ?? []).map((j) => toCellJob(j, true))
+  return (p?.jobs ?? []).map((j) => toCellJob(j, true, timeZone))
 }
-export function scheduleUnassigned(s: ScheduleResponse): ScheduleCellJob[] {
-  return s.unassigned.map((j) => toCellJob(j, false))
+export function scheduleUnassigned(s: ScheduleResponse, timeZone?: string): ScheduleCellJob[] {
+  return s.unassigned.map((j) => toCellJob(j, false, timeZone))
 }

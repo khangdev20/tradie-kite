@@ -13,7 +13,13 @@ export type BusinessApiError = {
 }
 
 export function buildApp(opts: BuildAppOptions): FastifyInstance {
-  const app = Fastify({ logger: opts.logger ?? true, trustProxy: opts.trustedProxies?.length ? opts.trustedProxies : false })
+  const app = Fastify({
+    // The search query can contain a customer's name or phone number.
+    logger: opts.logger === false ? false : {
+      serializers: { req: (req) => ({ method: req.method, url: req.url?.split('?', 1)[0] }) },
+    },
+    trustProxy: opts.trustedProxies?.length ? opts.trustedProxies : false,
+  })
   app.addHook('onRequest', (_request, _reply, done) => requestTenantScope(done))
   app.register(cors, {
     origin: opts.panelOrigin ? [opts.panelOrigin] : false,

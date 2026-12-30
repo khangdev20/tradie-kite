@@ -17,6 +17,8 @@ export const panelErrorCodes = [
   'FORBIDDEN_ROLE',
   'FORBIDDEN_ORIGIN',
   'PLAN_REQUIRED',
+  'ONBOARDING_INCOMPLETE',
+  'SUBSCRIPTION_LIMIT_REACHED',
   'TEMPLATE_REQUIRED',
   'NOT_FOUND',
   'PROFILE_CHANGED',
@@ -59,6 +61,8 @@ export const meResponseSchema = z.object({
   expiresAt: isoDateTime,
   /** Active organisation name (core). Null when core could not be reached. */
   orgName: z.string().nullable(),
+  /** Active organisation's timezone. Unavailable during degraded sign-in. */
+  timezone: z.string().nullish(),
   plan: planFlagsSummarySchema,
   /** Profiles this account can switch to (core panel-context). Empty when core is unavailable. */
   profiles: z.array(meProfileSchema),

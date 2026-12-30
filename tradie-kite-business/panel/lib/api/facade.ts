@@ -5,8 +5,12 @@ import {
   customerSummarySchema,
   invoiceListItemSchema,
   okResponseSchema,
+  panelCustomerCreatedSchema,
+  panelJobCreatedSchema,
   paymentsSummarySchema,
   remindInvoiceResponseSchema,
+  type PanelCustomerCreateBody,
+  type PanelJobCreateBody,
 } from '@tradiemate/contracts/panel'
 import { request } from '../api'
 
@@ -22,23 +26,38 @@ export type CustomerJob = z.infer<typeof customerJobSchema>
 export type InvoiceListItem = z.infer<typeof invoiceListItemSchema>
 export type PaymentsSummary = z.infer<typeof paymentsSummarySchema>
 
-/** `owing=true` keeps only customers with an unpaid balance; Core filters so paging stays correct (ADR-0042 B2). */
-export function fetchCustomers(cursor?: string, owing?: boolean) {
+const forProfile = (id: string) => ({ headers: { 'X-Expected-Profile-Id': id } })
+
+/** Both search and the owing filter apply before pagination. */
+export function fetchCustomers(profileId: string, cursor?: string, owing?: boolean, q?: string) {
   const params = new URLSearchParams()
   if (cursor) params.set('cursor', cursor)
   if (owing) params.set('owing', 'true')
+  if (q) params.set('q', q)
   const qs = params.toString() ? `?${params.toString()}` : ''
-  return request(`/v1/customers${qs}`, undefined, { schema: customersPageSchema })
+  return request(`/v1/customers${qs}`, forProfile(profileId), { schema: customersPageSchema })
 }
 
 /** Customer history: jobs and invoices (ADR-0042 B1). Business nulls invoice amounts for managers. */
-export function fetchCustomerJobs(id: string, cursor?: string) {
+export function fetchCustomerJobs(profileId: string, id: string, cursor?: string) {
   const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
-  return request(`/v1/customers/${id}/jobs${qs}`, undefined, { schema: customerJobsPageSchema })
+  return request(`/v1/customers/${encodeURIComponent(id)}/jobs${qs}`, forProfile(profileId), { schema: customerJobsPageSchema })
 }
 
-export function fetchCustomer(id: string) {
-  return request(`/v1/customers/${id}`, undefined, { schema: customerDetailSchema })
+export function fetchCustomer(profileId: string, id: string) {
+  return request(`/v1/customers/${encodeURIComponent(id)}`, forProfile(profileId), { schema: customerDetailSchema })
+}
+
+export function createCustomer(body: PanelCustomerCreateBody, profileId: string, idempotencyKey: string) {
+  return request('/v1/customers', {
+    method: 'POST', body: JSON.stringify(body), ...forProfile(profileId),
+  }, { schema: panelCustomerCreatedSchema, idempotencyKey })
+}
+
+export function createJob(body: PanelJobCreateBody, profileId: string, idempotencyKey: string) {
+  return request('/v1/jobs', {
+    method: 'POST', body: JSON.stringify(body), ...forProfile(profileId),
+  }, { schema: panelJobCreatedSchema, idempotencyKey })
 }
 
 export function fetchPaymentsSummary() {
@@ -87,8 +106,8 @@ export type ReviewsSummary = z.infer<typeof reviewsSummarySchema>
 export type ReviewListItem = z.infer<typeof reviewListItemSchema>
 export type ScheduleResponse = z.infer<typeof scheduleResponseSchema>
 
-export function fetchOverview() {
-  return request('/v1/overview', undefined, { schema: overviewResponseSchema })
+export function fetchOverview(profileId: string) {
+  return request('/v1/overview', forProfile(profileId), { schema: overviewResponseSchema })
 }
 export function fetchReports(period: string) {
   return request(`/v1/reports?period=${encodeURIComponent(period)}`, undefined, { schema: reportsSummarySchema })
@@ -100,18 +119,18 @@ export function fetchQuotes(cursor?: string) {
   const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
   return request(`/v1/quotes${qs}`, undefined, { schema: quotesPageSchema })
 }
-export function fetchReviewsSummary() {
-  return request('/v1/reviews/summary', undefined, { schema: reviewsSummarySchema })
+export function fetchReviewsSummary(profileId: string) {
+  return request('/v1/reviews/summary', forProfile(profileId), { schema: reviewsSummarySchema })
 }
-export function fetchReviews(cursor?: string, profileId?: string) {
+export function fetchReviews(activeProfileId: string, cursor?: string, profileId?: string) {
   const params = new URLSearchParams()
   if (cursor) params.set('cursor', cursor)
   if (profileId) params.set('profileId', profileId)
   const qs = params.toString() ? `?${params.toString()}` : ''
-  return request(`/v1/reviews${qs}`, undefined, { schema: reviewsPageSchema })
+  return request(`/v1/reviews${qs}`, forProfile(activeProfileId), { schema: reviewsPageSchema })
 }
-export function fetchSchedule(from: string, to: string) {
-  return request(`/v1/schedule?from=${from}&to=${to}`, undefined, { schema: scheduleResponseSchema })
+export function fetchSchedule(profileId: string, from: string, to: string) {
+  return request(`/v1/schedule?from=${from}&to=${to}`, forProfile(profileId), { schema: scheduleResponseSchema })
 }
 
 // —— Facade writes ——

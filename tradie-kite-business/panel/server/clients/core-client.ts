@@ -80,6 +80,7 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
 
     const res = await fetch(`${base}${path}`, {
       method: 'POST',
+      redirect: 'error',
       headers,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(3_000),
@@ -195,6 +196,10 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
       get(`/internal/accounts/${encodeURIComponent(accountId)}/panel-context`, query),
 
     // —— Facade writes (Idempotency-Key on every call) ——
+    createCustomer: (orgId, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/customers`, body, { idempotencyKey, ...ctx }),
+    createJob: (orgId, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/jobs`, body, { idempotencyKey, ...ctx }),
     updateCustomerNotes: (orgId, customerId, notes, idempotencyKey, ctx) =>
       put(`${org(orgId)}/customers/${encodeURIComponent(customerId)}/notes`, { notes }, { idempotencyKey, ...ctx }),
     assignJob: (orgId, jobId, body, idempotencyKey, ctx) =>
