@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-198 · Team trên bảng giá</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0 auto;max-width:1100px;padding:3rem 4vw 5rem;background:#fafaf7;color:#142d24;font:16px/1.6 system-ui,sans-serif}
+header {border-bottom:2px solid #104b38;margin-bottom:2em}
+h1,h2,strong {color:#104b38;line-height:1.16}
+h1 {font-size:clamp(2rem,4vw,3.25rem);letter-spacing:-.04em;margin:.35em 0}
+h2 {font-size:1.55rem;margin:1.6em 0 .8em}
+small {font-weight:650;color:#52675e}
+figure {margin:0 0 1.5rem}
+img {display:block;max-width:100%;height:auto;margin:auto;border:1px solid #cbdad1;border-radius:6px}
+a {display:block;width:fit-content;margin:auto}
+a:focus-visible,summary:focus-visible {outline:3px solid #104b38;outline-offset:4px}
+figcaption {margin:.8em auto 0;font-size:.95rem;max-width:80ch}
+strong {display:block;margin-bottom:.35rem}
+p,ul {max-width:82ch}
+li {margin-bottom:.5em}
+summary {cursor:pointer;padding:.85em 0;color:#104b38;font-weight:650}
+details {border-block:1px solid #cbdad1;margin-bottom:2rem}
+details + details {border-top:0;margin-top:-2rem}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:2rem}
+@media(max-width:640px){body{padding-top:1.5rem}.pair{display:block}}
+</style>
+</head>
+<body>
+<header>
+<small>TradieKite · TRAD-198 · 30/12/2026 · ADR-0165</small>
+<h1>Team trên bảng giá trang chủ</h1>
+<p>Thông báo “Coming soon” của Team nằm ở cột bên phải khi có đủ chỗ và ngay sau Solo trên màn hình hẹp. Team chưa mở đăng ký. Chỉ Free và Solo có giá và quyền lợi trong bảng so sánh.</p>
+<p>Thiết kế đã duyệt <code>8830ae5</code> · Bản web đã kiểm tra <code>c0ecda7</code></p>
+</header>
+<main>
+<p>Ảnh chụp từ bản dựng cục bộ và hồ sơ phê duyệt. Chọn ảnh để xem ở kích thước gốc.</p>
+<figure>
+  <a href="plans.png"><img src="plans.png" alt="Thẻ Free, Solo và cột Team có chữ Coming soon cùng tủ hai bộ đồ bảo hộ."></a>
+  <figcaption><strong>Bản đã triển khai · Chromium, 1440 px</strong>Mở mục giá ở màn hình rộng. Team cần đứng cạnh Solo và thể hiện rõ trạng thái. Cột bên phải hiển thị “Coming soon” cùng tranh tủ đồ bảo hộ. Free và Solo đều giữ đủ bảy quyền lợi.</figcaption>
+</figure>
+<details><summary>Đối chiếu bản trước và phạm vi đã duyệt</summary>
+<figure>
+  <a href="current-1440.png"><img src="current-1440.png" alt="Hai thẻ giá trước khi sửa và dòng trạng thái Team nằm dưới bảng so sánh."></a>
+  <figcaption><strong>Trước khi triển khai · Chromium, 1440 px</strong>Tìm thông tin về Team trên bản 5bbbe3f. Phần giá có hai cột, câu mô tả Team ở cuối sau phí Stripe và mục Compare all plan features.</figcaption>
+</figure>
+<figure>
+  <a href="approved.png"><img src="approved.png" alt="ADR-0165 đã được duyệt với phạm vi thông báo Team trên trang chủ."></a>
+  <figcaption><strong>Quyết định đã duyệt · ADR-0165</strong>Mở bản ghi sau khi chủ dự án chọn mẫu A. Tài liệu ghi trạng thái APPROVED và giới hạn Team ở thông báo cho đội thợ nhỏ. Đây là ảnh tài liệu đã kết xuất bằng Pandoc.</figcaption>
+</figure>
+</details>
+<h2>Điện thoại và bảng chi tiết</h2>
+<div class="pair">
+<figure>
+  <a href="webkit-390.png"><img src="webkit-390.png" alt="Free và Solo xếp dọc với thông báo Team gọn bên dưới ở 390 px."></a>
+  <figcaption><strong>Điện thoại · WebKit, 390 px</strong>Cuộn qua hai gói đến Team. Thông báo cần ngắn, đọc được và chỉ hiện một lần. Team nằm ngay sau Solo trong một hàng cao khoảng 180 px, phía trên ghi chú phí.</figcaption>
+</figure>
+<figure>
+  <a href="comparison.png"><img src="comparison.png" alt="Bảng mở có ba tiêu đề Feature, Free, Solo và đủ 14 dòng."></a>
+  <figcaption><strong>Bàn phím · Chromium, 390 px</strong>Nhấn Tab từ Review Solo. Tiêu điểm chuyển thẳng đến Compare all plan features. Nhấn Enter mở bảng. Chỉ Free và Solo có cột quyền lợi và đủ 14 dòng.</figcaption>
+</figure>
+</div>
+<h2>Kiểm tra chuyển bố cục</h2>
+<p>Khi chiều rộng nội dung đủ 69 rem, Team chuyển sang cột thứ ba. Ở cỡ chữ mặc định, ngưỡng này tương ứng với cửa sổ 1152 px. Khi tăng cỡ chữ, thông báo có thể xuống dưới sớm hơn để dành chỗ cho hai gói.</p>
+<div class="pair">
+<figure>
+  <a href="web-1152.png"><img src="web-1152.png" alt="Ba cột trên một hàng ở 1152 px. Tên gói và câu Coming soon ở bên phải."></a>
+  <figcaption><strong>Ba cột · Chromium, 1152 px</strong>Thu màn hình tới mốc ba cột với cỡ chữ mặc định. Cả ba phải vừa chiều ngang. Giá và hình không chồng lên nhau. Điều kiện ưu đãi vẫn ở ngay dưới giá Solo.</figcaption>
+</figure>
+<figure>
+  <a href="web-1151.png"><img src="web-1151.png" alt="Thông báo Team chuyển thành hàng ngang dưới Free và Solo ở 1151 px."></a>
+  <figcaption><strong>Hai cột và một hàng · Chromium, 1151 px</strong>Giảm chiều rộng thêm 1 px. Để giữ chỗ cho quyền lợi và giá, Team chuyển xuống hàng riêng, chữ bên trái và hình tủ đồ bên phải.</figcaption>
+</figure>
+</div>
+<h2>Khả năng tiếp cận và tải ảnh</h2>
+<div class="pair">
+<figure>
+  <a href="team-large-chromium.png"><img src="team-large-chromium.png" alt="Chữ Coming soon tự xuống dòng trong thẻ Team khi cỡ chữ gốc là 200%."></a>
+  <figcaption><strong>Chữ lớn · Chromium, 320 px</strong>Đặt cỡ chữ gốc 200% trên màn hình hẹp. Phần chữ cần được ưu tiên. Hình được ẩn, “Coming soon” xuống hai dòng và phần mô tả vẫn nằm trong viền.</figcaption>
+</figure>
+<figure>
+  <a href="no-art-webkit.png"><img src="no-art-webkit.png" alt="Team vẫn hiện dòng Coming soon và mô tả khi chặn tệp hình minh hoạ."></a>
+  <figcaption><strong>Giả lập lỗi hình · WebKit, 390 px</strong>Chặn riêng tệp SVG của tủ đồ và chạm vào trạng thái. Thông báo vẫn đọc được, không hiện biểu tượng ảnh vỡ, không mở trang khác. Chiều cao giữ nguyên sau khi cho phép tải lại ảnh.</figcaption>
+</figure>
+</div>
+<figure>
+  <a href="contrast.png"><img src="contrast.png" alt="Ở chế độ màu hệ thống, ba cột có viền rõ và trạng thái Coming soon hiển thị bằng chữ."></a>
+  <figcaption><strong>Màu hệ thống · Chromium, 1440 px</strong>Bật chế độ màu bắt buộc và giảm chuyển động. Hình trang trí được ẩn. Chữ “Coming soon” phân biệt Team với hai gói có giá và liên kết.</figcaption>
+</figure>
+<h2>Kết quả kiểm tra</h2>
+<ul>
+<li>Đã xác minh hai commit bằng Git, kiểm tra 15 đường dẫn nội bộ của ADR và đối chiếu bản chạy với hai bản vẽ đã duyệt.</li>
+<li><code>npm run type-check</code>, <code>npm run lint</code> và <code>npm run build</code> thành công. Bản dựng Next.js có cảnh báo sẵn về <code>metadataBase</code> cho ảnh chia sẻ mạng xã hội.</li>
+<li><code>scripts/check-web-ux.mjs</code> đạt 56/56 trên Chromium và 56/56 trên WebKit. Kiểm tra giá, ưu đãi, liên kết, Back, phím Tab, Enter và Space, giảm chuyển động và bố cục hai phía mốc ba cột.</li>
+<li>Trên từng trình duyệt, kiểm tra 24 độ rộng từ 320 đến 1440 px với chữ gốc 100%, 125%, 150%, 175% và 200%. Bảng và các thẻ trong phần giá không tràn ngang. Đã thử chạm để mở và đóng bảng ngay cả khi ảnh tủ đồ bị chặn.</li>
+<li>Playwright ariaSnapshot ghi nhận tiêu đề cấp 2 và ba tiêu đề cấp 3 theo thứ tự Free, Solo, Team. Trình duyệt chỉ có một thông báo Coming soon. Hình trang trí ẩn khỏi cây trợ năng. Vùng thao tác cao 44–64 px. Khi tắt JavaScript, thông báo và hai danh sách vẫn hiện, bảng vẫn mở được.</li>
+<li>axe-core 4.14.0 không phát hiện vi phạm trong phần giá ở 1440 px khi đóng bảng và ở 390 px khi mở bảng trên cả hai trình duyệt.</li>
+</ul>
+<h2>Giới hạn kiểm tra</h2>
+<p>Kiểm tra bằng trình duyệt tự động với khung nhìn mô phỏng và nội dung công khai. Bộ kiểm thử dùng phản hồi giả lập cho các dịch vụ bên ngoài. Chưa kiểm tra trên điện thoại thật, với trình đọc màn hình thực tế hoặc giao dịch thật. Chưa triển khai công khai.</p>
+</main>
+</body>
+</html>
