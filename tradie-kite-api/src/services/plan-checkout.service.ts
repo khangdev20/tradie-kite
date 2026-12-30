@@ -1,5 +1,5 @@
 import { desc, eq } from 'drizzle-orm'
-import type Stripe from 'stripe'
+import { configuredSolo, matchesSoloPrice } from '../domain/solo-plan'
 import { db, type DB, type DbTransaction } from '../config/db'
 import { stripe } from '../config/stripe'
 import { subscriptionPlans, tradieSubscriptions } from '../db/schema/subscriptions'
@@ -8,20 +8,9 @@ import { AppError } from '../utils/errors'
 import { EntitlementService } from './entitlement.service'
 import { StripeService } from './stripe.service'
 
+export { configuredSolo, matchesSoloPrice }
+
 type Owner = Pick<typeof tradies.$inferSelect, 'id' | 'email' | 'firstName' | 'lastName'>
-type Plan = typeof subscriptionPlans.$inferSelect
-
-export function configuredSolo(plan: Plan | undefined): plan is Plan {
-  return !!plan && plan.code === 'SOLO' && plan.isPublic && plan.currency === 'AUD' &&
-    [1900, 2900].includes(plan.priceCents) && plan.billingInterval === 'MONTH' &&
-    /^price_[a-zA-Z0-9]+$/.test(plan.stripePriceId) && !/mock|placeholder/i.test(plan.stripePriceId)
-}
-
-export function matchesSoloPrice(price: Stripe.Price, cents: number) {
-  return [1900, 2900].includes(cents) && price.currency === 'aud' && price.unit_amount === cents &&
-    price.recurring?.interval === 'month' && price.recurring.interval_count === 1 &&
-    price.recurring.usage_type === 'licensed' && price.billing_scheme === 'per_unit' && !price.transform_quantity
-}
 
 export async function linkedSubscription(tradieId: string, exec: DB | DbTransaction = db) {
   const [sub] = await exec.select().from(tradieSubscriptions).where(eq(tradieSubscriptions.tradieId, tradieId))

@@ -80,6 +80,24 @@ npm install
 npm run dev
 ```
 
+#### Solo on Stripe Sandbox
+
+From `tradie-kite-api`, run `npm run stripe:setup-solo` to inspect the sandbox and
+the Solo row without writing. Use `--stripe-only` to skip PostgreSQL.
+
+```bash
+npm run stripe:setup-solo -- --dry-run --stripe-only
+npm run stripe:setup-solo -- --apply --tier=founding
+```
+
+The second command creates or reuses both monthly AUD prices and selects A$19
+for new checkouts. Use `--tier=standard` to select A$29. Verify the target
+before adding `--allow-remote-db` for a remote dev or staging database.
+The CLI uses the sandbox `STRIPE_SECRET_KEY` and an owner `DIRECT_DATABASE_URL`
+through 1Password. It accepts `DATABASE_URL` as a loopback fallback only.
+Check `GET /api/v1/billing/plans` for Solo with `checkoutAvailable: true`.
+Subscriptions still go through Checkout and webhooks.
+
 ## Notes
 
 - Each subproject can keep its own local `.gitignore` for project-specific rules.

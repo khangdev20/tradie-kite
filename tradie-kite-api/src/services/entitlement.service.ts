@@ -7,40 +7,9 @@ import {
 } from '../db/schema/subscriptions'
 import { eq, and, gt, or, isNull, sql, lt, desc } from 'drizzle-orm'
 import { AppError } from '../utils/errors'
+import { FREE_ENTITLEMENTS, SOLO_ENTITLEMENTS, type EntitlementsPayload } from '../domain/solo-plan'
 
-export interface EntitlementsPayload {
-  maxJobsPerMonth: number | null
-  maxInvoicesPerMonth: number | null
-  tapToPayEnabled: boolean
-  customerTrackingEnabled: boolean
-  reviewRequestsEnabled: boolean
-  xeroSyncEnabled: boolean
-  teamMembersLimit: number
-  callToJobEnabled: boolean
-  aiVoiceEnabled: boolean
-  [key: string]: any
-}
-
-export const FREE_ENTITLEMENTS: EntitlementsPayload = {
-  maxJobsPerMonth: 30,
-  maxInvoicesPerMonth: null,
-  tapToPayEnabled: false,
-  customerTrackingEnabled: false,
-  reviewRequestsEnabled: false,
-  xeroSyncEnabled: false,
-  teamMembersLimit: 1,
-  callToJobEnabled: false,
-  aiVoiceEnabled: false,
-}
-
-export const SOLO_ENTITLEMENTS: EntitlementsPayload = {
-  ...FREE_ENTITLEMENTS,
-  maxJobsPerMonth: null,
-  tapToPayEnabled: true,
-  customerTrackingEnabled: true,
-  reviewRequestsEnabled: true,
-  xeroSyncEnabled: true,
-}
+export { FREE_ENTITLEMENTS, SOLO_ENTITLEMENTS, type EntitlementsPayload }
 
 // Australian launch uses Brisbane civil months, independent of the host TZ.
 export function freeUsagePeriod(now: Date) {
