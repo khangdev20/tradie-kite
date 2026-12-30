@@ -1,20 +1,20 @@
 # ADR-0152 · Nhận cuộc gọi nhỡ bằng OpenAI khi thợ đang làm việc
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Thử AI-05 với một thợ, một hồ sơ, một SIM thử. Giữ số đang dùng. Thợ nghe trước. Chỉ chuyển khi bận hoặc không trả lời. AI chỉ nghe sau khi Core xác nhận đúng thợ đang làm việc và người gọi đồng ý.
-- [ ] Kiểm chứng đường gọi Telnyx Úc → OpenAI Realtime qua SIP trước khi mở rộng giao diện. Giữ nguyên SMS, OTP và các luồng Twilio, Vapi cũ.
-- [ ] Lưu lời nhắn đã xác nhận vào danh sách chờ thợ xem. Chỉ tạo việc và tính lượt khi thợ duyệt đủ thông tin. Khi ngoài job, phát lời mời gọi lại hoặc nhắn số cũ nếu vẫn điều khiển được cuộc gọi.
-- [ ] Duyệt ngoại lệ giới hạn cho [ADR-0015 §4–5, B2/B4/B8](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) và [ADR-0017](2026-12-01-launch-delivery-sequence.md). Thử với dữ liệu giả và đường dây thử được phép sử dụng. Chưa mở đại trà, thêm gói thuê bao, tự mua số hay thay đổi chuyển hướng của SIM.
+- [x] Thử AI-05 với một thợ, một hồ sơ, một SIM thử. Giữ số đang dùng. Thợ nghe trước. Chỉ chuyển khi bận hoặc không trả lời. AI chỉ nghe sau khi Core xác nhận đúng thợ đang làm việc và người gọi đồng ý.
+- [x] Kiểm chứng đường gọi Telnyx Úc → OpenAI Realtime qua SIP trước khi mở rộng giao diện. Giữ nguyên SMS, OTP và các luồng Twilio, Vapi cũ.
+- [x] Lưu lời nhắn đã xác nhận vào danh sách chờ thợ xem. Chỉ tạo việc và tính lượt khi thợ duyệt đủ thông tin. Khi ngoài job, phát lời mời gọi lại hoặc nhắn số cũ nếu vẫn điều khiển được cuộc gọi.
+- [x] Duyệt ngoại lệ giới hạn cho [ADR-0015 §4–5, B2/B4/B8](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) và [ADR-0017](2026-12-01-launch-delivery-sequence.md). Thử với dữ liệu giả và đường dây thử được phép sử dụng. Chưa mở đại trà, thêm gói thuê bao, tự mua số hay thay đổi chuyển hướng của SIM.
 
 ## Serious impacts
 
-- [ ] Khách có thể mất đường vào hộp thư thoại cũ kể cả ngoài giờ làm. Trước khi bật, cho thợ thấy tác động, hướng dẫn kiểm tra và khôi phục hai chuyển hướng. Không chuyển ngược về chính SIM đang chuyển tiếp.
-- [ ] Người gọi có thể là người thân hoặc gọi nhầm. Giới thiệu AI và xin phép trước khi chuyển âm thanh. Tắt ghi âm, không lưu bản chép cuộc gọi. Khi từ chối, không lưu lời nhắn hay chuyển tiếng nói sang OpenAI.
-- [ ] Số nhận có thể bị gọi trực tiếp. Số đích giúp tra cấu hình nhưng không chứng minh khách đã gọi số cũ. Giới hạn thử với các máy được kiểm soát, xác minh hai webhook, đối chiếu phiên và không dùng số người gọi để cấp quyền.
-- [ ] Đồng bộ muộn có thể khiến AI nghe sau khi hết việc. Chặn tự kích hoạt từ hàng đợi ngoại tuyến, cho tắt khẩn cấp và hiển thị rõ lần cuối máy chủ xác nhận. Kiểm tra ngân sách cả cước điện thoại và phí AI.
+- [x] Khách có thể mất đường vào hộp thư thoại cũ kể cả ngoài giờ làm. Trước khi bật, cho thợ thấy tác động, hướng dẫn kiểm tra và khôi phục hai chuyển hướng. Không chuyển ngược về chính SIM đang chuyển tiếp.
+- [x] Người gọi có thể là người thân hoặc gọi nhầm. Giới thiệu AI và xin phép trước khi chuyển âm thanh. Tắt ghi âm, không lưu bản chép cuộc gọi. Khi từ chối, không lưu lời nhắn hay chuyển tiếng nói sang OpenAI.
+- [x] Số nhận có thể bị gọi trực tiếp. Số đích giúp tra cấu hình nhưng không chứng minh khách đã gọi số cũ. Giới hạn thử với các máy được kiểm soát, xác minh hai webhook, đối chiếu phiên và không dùng số người gọi để cấp quyền.
+- [x] Đồng bộ muộn có thể khiến AI nghe sau khi hết việc. Chặn tự kích hoạt từ hàng đợi ngoại tuyến, cho tắt khẩn cấp và hiển thị rõ lần cuối máy chủ xác nhận. Kiểm tra ngân sách cả cước điện thoại và phí AI.
 
 ## Metadata
 
@@ -127,7 +127,7 @@ Khi thử đường dây, đối chiếu sự kiện xác nhận bằng dữ li�
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** Chờ chủ dự án
-- **Date approved:** Chưa duyệt
-- **Notes / Attached conditions:** Chủ dự án chọn credit OpenAI, giữ số hiện tại và chỉ chuyển khi bận hoặc không bắt máy. Bản rà soát ngày 30/12 đề xuất kiểm chứng đường gọi trước, lưu lời nhắn chờ duyệt thay cho việc tự tạo nháp Jobs, phím xác nhận cuối và các giới hạn thử. Chưa có phê duyệt triển khai hay chi tiêu.
+- **Decision** `APPROVED` · Phương án A
+- **Approver** Chủ dự án qua hội thoại
+- **Date approved** 2026-12-31
+- **Notes / Attached conditions** “Duyệt ADR-0152, triển khai AI Missed Call Assistant luôn nhé”. TRAD-166 ghi nhận quyết định. TRAD-206 triển khai mốc mô phỏng với dữ liệu giả và chuẩn bị kiểm tra đường dây. Chỉ thử thật sau khi có SIM thử được phép dùng, các đích để khôi phục, quyền dịch vụ và ngân sách đã xác nhận. Chỉ nối giao diện và các hành động vào sản phẩm sau khi đường dây đạt yêu cầu. Chưa cho phép thay đổi chuyển hướng, mua dịch vụ, phát sinh cước hay dùng dữ liệu khách thật.
