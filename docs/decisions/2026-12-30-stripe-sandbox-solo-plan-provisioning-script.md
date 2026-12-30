@@ -83,14 +83,22 @@
 ---
 
 ## 4. Verification Plan
-- [ ] `tradie-kite-api`: Chạy `npm run type-check` và `npm test` đảm bảo script mới biên dịch sạch và không ảnh hưởng bộ test hiện hành.
-- [ ] Bổ sung unit test cho phần kiểm tra an toàn của script (từ chối `sk_live_`, từ chối `op://` chưa giải, chặn DB từ xa khi thiếu `--allow-remote-db`, kiểm tra tham số `--tier` và `--dry-run`).
-- [ ] Chạy thử `npm run stripe:setup-solo` (chế độ `--dry-run`) qua 1Password CLI để xác nhận đọc được `STRIPE_SECRET_KEY` sandbox, sau đó chạy `--apply` theo phạm vi chủ dự án duyệt và kiểm tra `GET /api/v1/billing/plans` trả về `SOLO` (`checkoutAvailable: true`).
+- [x] `tradie-kite-api`: Chạy `npm run type-check` và `npm test` đảm bảo script mới biên dịch sạch và không ảnh hưởng bộ test hiện hành.
+- [x] Bổ sung unit test cho phần kiểm tra an toàn của script (từ chối `sk_live_`, từ chối `op://` chưa giải, chặn DB từ xa khi thiếu `--allow-remote-db`, kiểm tra tham số `--tier` và `--dry-run`).
+- [x] Chạy thử `npm run stripe:setup-solo` (chế độ `--dry-run`) qua 1Password CLI để xác nhận đọc được `STRIPE_SECRET_KEY` sandbox.
+- [ ] Chạy `--apply` theo phạm vi chủ dự án duyệt và kiểm tra `GET /api/v1/billing/plans` trả về `SOLO` (`checkoutAvailable: true`).
 
 ---
+
+### Kết quả ngày 30/12/2026 · TRAD-174
+
+- Commit `2940c3b` bổ sung [CLI](../../tradie-kite-api/scripts/setup-stripe-solo.ts). [Quy tắc Solo](../../tradie-kite-api/src/domain/solo-plan.ts) dùng chung với Core, giúp CLI hoạt động độc lập với cấu hình khởi động API. Giao dịch cập nhật dòng `SOLO` trước để khóa các lần chạy đồng thời. Vì `plan_entitlements.plan_code` không có ràng buộc duy nhất, chỉ chèn quyền khi chưa có dòng cần cập nhật.
+- `npm run type-check`, `npm run check:loopback-db-urls` và 462/462 kiểm thử Core trong 80 tệp đều đạt. Trong đó có [14 kiểm thử CLI và Stripe](../../tradie-kite-api/tests/unit/setup-stripe-solo.test.ts) và [2 kiểm thử với PostgreSQL](../../tradie-kite-api/tests/integration/setup-stripe-solo.test.ts). Đã thử chạy lặp, đổi giá, chặn tài khoản chỉ đọc và hoàn tác giao dịch trên dữ liệu thử cục bộ.
+- Lần chạy chỉ đọc qua 1Password cho thấy Sandbox chưa có sản phẩm và hai giá tương ứng. DB chưa có dòng `SOLO` và `GET /api/v1/billing/plans` chỉ trả Free.
+- 1Password hết hạn xác thực trước khi chạy lệnh ghi. Khi xác thực được, chạy `npm run stripe:setup-solo -- --apply --tier=founding --allow-remote-db` trong `tradie-kite-api` với cấu hình dev/staging đã duyệt. Kiểm tra lại bằng `--dry-run`, đối chiếu hai giá, quyền gói và phản hồi API. Nghiệm thu Checkout và webhook thuộc đợt riêng.
 
 ## 5. Human Sign-off
 - **Decision:** `APPROVED`
 - **Approver:** `Chủ dự án`
 - **Date approved:** `2026-12-30`
-- **Notes / Attached conditions:** `“duyệt ADR-0154, triển khai giúp tôi nhé”. Áp dụng cho Stripe Sandbox và danh mục Solo thử nghiệm. Không tạo thuê bao giả hay thao tác trên Stripe Live.`
+- **Notes / Attached conditions:** `Chủ dự án duyệt triển khai và xác nhận “Stripe Sandbox và DB dev/staging từ 1Password, cho phép --allow-remote-db”. Không tạo thuê bao giả hay thao tác trên Stripe Live.`
