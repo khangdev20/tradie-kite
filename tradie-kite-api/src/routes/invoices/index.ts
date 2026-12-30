@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { canSuggestInvoiceLines, suggestInvoiceLines } from '../../services/invoice-suggestions.service'
 import { registerQuoteActions } from './quotes'
 import { acceptedJobQuotes, canReadQuotes } from '../../services/quote.service'
-import { and, asc, desc, eq, lt, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { listCursorQuerySchema } from '@tradiemate/contracts'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
@@ -22,7 +22,7 @@ import { createInvoice, readInvoiceIssuer, requireInvoiceKey, saveInvoiceSignatu
 import { PaymentService, parseExpectedAmount, requireManualMethod } from '../../services/payment.service'
 import { generateInvoicePdf } from '../../services/pdf.service'
 import { getObjectBuffer, getSignedS3Url } from '../../services/s3.service'
-import { decodeCreatedCursor, nextCreatedCursor } from '../../utils/cursor'
+import { beforeCreatedCursor, createdPage, cursorTime, decodeCreatedCursor } from '../../utils/cursor'
 
 const INVOICE_PDF_TTL_SECONDS = 60
 const invoiceIdSchema = z.string().uuid()
@@ -132,15 +132,7 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
     if (status) {
       conditions.push(eq(dates.status, status))
     }
-    if (cursor) {
-      const createdAt = new Date(cursor.createdAt)
-      conditions.push(
-        or(
-          lt(invoices.createdAt, createdAt),
-          and(eq(invoices.createdAt, createdAt), lt(invoices.id, cursor.id)),
-        )!,
-      )
-    }
+    if (cursor) conditions.push(beforeCreatedCursor(invoices, orgId, cursor))
 
     const invoiceList = await db
       .select({
@@ -161,6 +153,7 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
         sentAt: invoices.sentAt,
         signedAt: invoices.signedAt,
         createdAt: invoices.createdAt,
+        cursorTime: cursorTime(invoices.createdAt),
         updatedAt: invoices.updatedAt,
       })
       .from(invoices)
@@ -168,17 +161,18 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
       .leftJoin(jobs, and(eq(jobs.id, invoices.jobId), eq(jobs.orgId, orgId)))
       .where(and(...conditions))
       .orderBy(desc(invoices.createdAt), desc(invoices.id))
-      .limit(limit)
+      .limit(limit + 1)
       .offset(cursor ? 0 : offset)
 
+    const { items, nextCursor } = createdPage(invoiceList, limit)
     return {
       success: true,
       data: {
-        invoices: invoiceList,
+        invoices: items,
         meta: {
           limit,
           offset: cursor ? undefined : offset,
-          nextCursor: nextCreatedCursor(invoiceList, limit),
+          nextCursor,
         },
       },
     }

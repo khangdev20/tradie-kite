@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import postgres from 'postgres'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { encodeCreatedCursor } from '../../src/utils/cursor'
 
 const fixture = process.env.C1_TEST_DATABASE_URL
 const runtimeFixture = process.env.CORE_RUNTIME_TEST_DATABASE_URL
@@ -103,6 +104,94 @@ describe.skipIf(!fixture || !runtimeFixture)('ADR-0041 Core tenancy using a rest
     }
     const badge = await app.inject({ url: '/notifications?limit=0', headers: a.auth })
     expect(badge.json().data).toEqual({ notifications: [], unreadCount: 1 })
+  })
+
+  // Keep the paging scenarios on a separate simulated client from the other tenancy tests.
+  const pagingClient = '127.0.0.9'
+  async function getData(headers: { authorization: string }, url: string) {
+    const response = await app.inject({ url, headers, remoteAddress: pagingClient })
+    expect(response.statusCode, response.body).toBe(200)
+    return response.json().data
+  }
+
+  it('F08 keeps all 101 invoices, 26 customers and 26 expenses on ties, including legacy cursors', async () => {
+    const a = await account()
+    const time = '2026-12-28T00:00:00.123456Z'
+    const [customer] = await owner`insert into customers (org_id, tradie_id, name, phone, created_at)
+      select ${a.orgId}, ${a.id}, 'Customer ' || n, '04000000' || n, ${time}::timestamptz
+      from generate_series(1, 26) n returning id`
+    await owner`insert into invoices (org_id, tradie_id, customer_id, invoice_number, sequence_number,
+      status, subtotal_cents, gst_cents, total_cents, created_at)
+      select ${a.orgId}, ${a.id}, ${customer.id}, 'INV-' || n, n, 'SENT', 1000, 100, 1100, ${time}::timestamptz
+      from generate_series(1, 101) n`
+    await owner`insert into expenses (org_id, supplier, amount_cents, spent_on, created_at)
+      select ${a.orgId}, 'Supplier ' || n, 1100, current_date, ${time}::timestamptz from generate_series(1, 26) n`
+
+    for (const [table, path, limit] of [
+      ['invoices', '/invoices', 100], ['customers', '/customers', 25], ['expenses', '/earnings/expenses', 25],
+    ] as const) {
+      const url = path + '?limit=' + limit
+      const first = await getData(a.auth, url)
+      const cursor = (first.meta ?? first).nextCursor
+      expect(first[table]).toHaveLength(limit)
+      expect(first[table][0]).not.toHaveProperty('cursorTime')
+      const next = (token: string) => getData(a.auth, url + '&cursor=' + encodeURIComponent(token))
+      const second = await next(cursor)
+      expect(second[table]).toHaveLength(1)
+      expect((second.meta ?? second).nextCursor).toBeNull()
+      const rows = [...first[table], ...second[table]]
+      const expected = await owner`select id from ${owner(table)} where org_id = ${a.orgId} order by id desc`
+      expect(rows.map(row => row.id)).toEqual(expected.map(row => row.id))
+      const id = first[table][limit - 1].id
+      const createdAt = new Date(time).toISOString()
+      const legacy = table === 'expenses' ? createdAt + '|' + id : encodeCreatedCursor({ createdAt, id })
+      expect((await next(legacy))[table]).toEqual(second[table])
+      if (table === 'invoices') {
+        const total = rows.reduce((sum, row) => sum + row.totalCents, 0)
+        expect(total).toBe(111100)
+        expect((await getData(a.auth, '/tradies/dashboard')).outstanding_cents).toBe(total)
+        expect((await getData(a.auth, '/customers/' + customer.id)).outstandingCents).toBe(total)
+      }
+    }
+  })
+
+  it('F08 distinguishes adjacent microseconds and stops on an exactly full last page', async () => {
+    const a = await account()
+    const url = '/customers?limit=1'
+    expect(await getData(a.auth, url)).toMatchObject({ customers: [], meta: { nextCursor: null } })
+    await owner`insert into customers (org_id, tradie_id, name, phone, created_at) values
+      (${a.orgId}, ${a.id}, 'Earlier', '0400000001', '2026-12-28 00:00:00.123455+00'),
+      (${a.orgId}, ${a.id}, 'Later', '0400000002', '2026-12-28 00:00:00.123456+00')`
+    const first = await getData(a.auth, url)
+    expect(first.customers).toMatchObject([{ name: 'Later' }])
+    const second = await getData(a.auth, url + '&cursor=' + encodeURIComponent(first.meta.nextCursor))
+    expect(second).toMatchObject({ customers: [{ name: 'Earlier' }], meta: { nextCursor: null } })
+  })
+
+  it.each([30, 31, 61])('F11 finds the unread item last among %i tied notifications and clears Today', async count => {
+    const a = await account()
+    expect(await getData(a.auth, '/notifications')).toEqual({ notifications: [], unreadCount: 0 })
+    const inserted = await owner`insert into notifications (tradie_id, type, title, body, is_read)
+      select ${a.id}, 'JOB_REMINDER', 'Visit ' || n, 'Reminder', true from generate_series(1, ${count}::int) n
+      returning id`
+    const ids = inserted.map(row => row.id).sort().reverse()
+    const last = ids[count - 1]
+    await owner`update notifications set is_read = false where id = ${last}`
+    const badge = () => getData(a.auth, '/notifications?limit=0')
+    expect(await badge()).toEqual({ notifications: [], unreadCount: 1 })
+    for (let offset = 0; offset < count; offset += 30) {
+      const page = await getData(a.auth, '/notifications?offset=' + offset)
+      expect(page.unreadCount).toBe(1)
+      expect(page.notifications).toMatchObject(ids.slice(offset, offset + 30).map(id => ({ id, isRead: id !== last })))
+    }
+    expect(await getData(a.auth, '/notifications?offset=' + count)).toEqual({ notifications: [], unreadCount: 1 })
+    const read = await app.inject({
+      method: 'PATCH', url: '/notifications/' + last + '/read', headers: a.auth, remoteAddress: pagingClient,
+    })
+    expect(read.statusCode, read.body).toBe(200)
+    expect((await badge()).unreadCount).toBe(0)
+    const after = await getData(a.auth, '/notifications?offset=' + (count - 1))
+    expect(after.notifications).toMatchObject([{ id: last, isRead: true }])
   })
 
   it('reads every job exactly once across page boundaries, even with equal sub-millisecond timestamps', async () => {

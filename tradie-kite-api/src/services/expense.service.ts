@@ -1,7 +1,7 @@
 /**
  * Org expenses CRUD (ADR-0047 Slice 2). Soft-delete only. GST from Core domain.
  */
-import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import {
   expenseCreateBodySchema,
   type Expense,
@@ -13,6 +13,7 @@ import { expenses } from '../db/schema/org-payments'
 import { jobs } from '../db/schema/jobs'
 import { organisations } from '../db/schema/teams'
 import { AppError } from '../utils/errors'
+import { beforeCreatedCursor, cursorTime } from '../utils/cursor'
 import { GSTService } from './gst.service'
 import { InternalAuditService, InternalIdempotency } from './internal-audit.service'
 import { requireInvoiceKey } from './invoice-write.service'
@@ -49,19 +50,15 @@ export class ExpenseService {
   static async list(orgId: string, opts: { cursor?: string; limit: number }) {
     const conditions = [eq(expenses.orgId, orgId), isNull(expenses.deletedAt)]
     if (opts.cursor) {
-      const [createdAtRaw, id] = opts.cursor.split('|')
-      const createdAt = createdAtRaw ? new Date(createdAtRaw) : null
-      if (!createdAt || Number.isNaN(createdAt.getTime()) || !id) {
+      const [createdAt, id, extra] = opts.cursor.split('|')
+      if (extra !== undefined) {
         throw new AppError('Invalid cursor.', 422, 'VALIDATION_ERROR')
       }
-      conditions.push(or(
-        lt(expenses.createdAt, createdAt),
-        and(eq(expenses.createdAt, createdAt), lt(expenses.id, id)),
-      )!)
+      conditions.push(beforeCreatedCursor(expenses, orgId, { createdAt, id }))
     }
 
     const rows = await db
-      .select({ expense: expenses, jobTitle: jobs.title })
+      .select({ expense: expenses, jobTitle: jobs.title, cursorTime: cursorTime(expenses.createdAt) })
       .from(expenses)
       .leftJoin(jobs, and(eq(jobs.id, expenses.jobId), eq(jobs.orgId, expenses.orgId)))
       .where(and(...conditions))
@@ -69,11 +66,11 @@ export class ExpenseService {
       .limit(opts.limit + 1)
 
     const page = rows.slice(0, opts.limit)
-    const last = page[page.length - 1]?.expense
+    const last = page[page.length - 1]
     return {
       expenses: page.map(({ expense, jobTitle }) => ({ ...toExpense(expense), jobTitle })),
       nextCursor: rows.length > opts.limit && last
-        ? `${last.createdAt.toISOString()}|${last.id}`
+        ? `${last.cursorTime}|${last.expense.id}`
         : null,
     }
   }

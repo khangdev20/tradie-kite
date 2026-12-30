@@ -22,6 +22,7 @@ vi.mock('../../src/middleware/auth.middleware', () => ({
 }))
 
 import { customerRoutes } from '../../src/routes/customers'
+import { encodeCreatedCursor } from '../../src/utils/cursor'
 import { setupErrorHandler } from '../../src/utils/errors'
 
 describe('customer routes', () => {
@@ -68,7 +69,17 @@ describe('customer routes', () => {
     expect(query).toContain('"customers"."org_id" = $1 and ("customers"."name" ilike $2 or "customers"."phone" ilike $3 or "customers"."suburb" ilike $4)')
     expect(query).toContain(`"customers"."source" ${operator} $5`)
     expect(query).toContain('order by "customers"."created_at" desc, "customers"."id" desc')
-    expect(params).toEqual([tradieId, '%Alex%', '%Alex%', '%Alex%', 'MANUAL', 25])
+    // The extra row only determines whether another page exists.
+    expect(params).toEqual([tradieId, '%Alex%', '%Alex%', '%Alex%', 'MANUAL', 26])
+  })
+
+  it.each([
+    { createdAt: 'invalid', id: customerId },
+    { createdAt: '2026-12-30T00:00:00.123456Z', id: 'invalid' },
+  ])('rejects an invalid cursor before querying customers', async cursor => {
+    const response = await app.inject({ url: `${path}?cursor=${encodeCreatedCursor(cursor)}`, headers })
+    expect(response.statusCode).toBe(422)
+    expect(runQuery).not.toHaveBeenCalled()
   })
 
   it('loads a customer and job history with independent tenancy checks', async () => {

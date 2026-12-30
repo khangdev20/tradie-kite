@@ -6,7 +6,7 @@ import { idempotencyKeys } from '../../db/schema/audit'
 import { customers } from '../../db/schema/customers'
 import { invoices } from '../../db/schema/invoices'
 import { jobs } from '../../db/schema/jobs'
-import { eq, and, ilike, or, desc, ne, getTableColumns, lt } from 'drizzle-orm'
+import { eq, and, ilike, or, desc, ne, getTableColumns } from 'drizzle-orm'
 import { customerOwed, customerPaid } from '../../services/customer-invoice-totals'
 import { invoiceDates } from '../../services/invoice-dates'
 import { z } from 'zod'
@@ -14,7 +14,7 @@ import { listCursorQuerySchema, customerCreateBodySchema } from '@tradiemate/con
 import { AppError } from '../../utils/errors'
 import { requireTenant } from '../../utils/tenant'
 import { optionalCreateKey } from '../../utils/create-key'
-import { decodeCreatedCursor, nextCreatedCursor } from '../../utils/cursor'
+import { beforeCreatedCursor, createdPage, cursorTime, decodeCreatedCursor } from '../../utils/cursor'
 
 const listQuery = z.object({
   search: z.string().trim().optional(),
@@ -75,7 +75,8 @@ export async function customerRoutes(fastify: FastifyInstance) {
 
     const { search, filter, limit } = query.data
     const cursor = decodeCreatedCursor(query.data.cursor)
-    const conditions = [eq(customers.orgId, requireTenant(request).orgId)]
+    const { orgId } = requireTenant(request)
+    const conditions = [eq(customers.orgId, orgId)]
 
     if (search) {
       const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`
@@ -89,13 +90,7 @@ export async function customerRoutes(fastify: FastifyInstance) {
     // Placeholder until customers have a real invite or app-link flag.
     if (filter === 'not_invited') conditions.push(eq(customers.source, 'MANUAL'))
     if (filter === 'on_app') conditions.push(ne(customers.source, 'MANUAL'))
-    if (cursor) {
-      const createdAt = new Date(cursor.createdAt)
-      conditions.push(or(
-        lt(customers.createdAt, createdAt),
-        and(eq(customers.createdAt, createdAt), lt(customers.id, cursor.id)),
-      )!)
-    }
+    if (cursor) conditions.push(beforeCreatedCursor(customers, orgId, cursor))
 
     const customerList = await db
       .select({
@@ -111,20 +106,19 @@ export async function customerRoutes(fastify: FastifyInstance) {
         lastJobAt: customers.lastJobAt,
         source: customers.source,
         createdAt: customers.createdAt,
+        cursorTime: cursorTime(customers.createdAt),
       })
       .from(customers)
       .where(and(...conditions))
       .orderBy(desc(customers.createdAt), desc(customers.id))
-      .limit(limit)
+      .limit(limit + 1)
 
+    const { items, nextCursor } = createdPage(customerList, limit)
     return {
       success: true,
       data: {
-        customers: customerList,
-        meta: {
-          limit,
-          nextCursor: nextCreatedCursor(customerList, limit),
-        },
+        customers: items,
+        meta: { limit, nextCursor },
       },
     }
   })

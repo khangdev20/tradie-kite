@@ -2,7 +2,7 @@ import { FastifyInstance, FastifyRequest } from 'fastify'
 import { requireAuth } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
 import { notifications } from '../../db/schema/notifications'
-import { eq, and, sql } from 'drizzle-orm'
+import { eq, and, desc, sql } from 'drizzle-orm'
 import { AppError } from '../../utils/errors'
 
 export async function notificationRoutes(fastify: FastifyInstance) {
@@ -32,7 +32,7 @@ export async function notificationRoutes(fastify: FastifyInstance) {
       .select()
       .from(notifications)
       .where(and(...conditions))
-      .orderBy(sql`${notifications.createdAt} DESC`)
+      .orderBy(desc(notifications.createdAt), desc(notifications.id))
       .limit(pageSize)
       .offset(offset)
 
