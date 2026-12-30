@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-188 · Con trỏ trên năm lựa chọn AI</title>
+<style>
+  body { font: 16px/1.55 system-ui, sans-serif; max-width: 1040px; margin: auto; padding: 3vw 5vw; color: #102f28; background: #f8faf7 }
+  h1, h2 { line-height: 1.2; margin: 1rem 0 }
+  h1 { font-size: clamp(1.8rem, 4vw, 2.5rem) }
+  p { max-width: 80ch }
+  table { width: 100%; border-collapse: collapse; margin: 1.2rem 0 }
+  th, td { text-align: left; padding: .6rem .3rem; border-bottom: 1px solid #afc3bb }
+  section { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem }
+  figure { margin: 0 }
+  img { width: 100%; height: auto; display: block }
+  figcaption { padding: .7rem 0 }
+  code { font-size: .92em; color: #005540; overflow-wrap: anywhere }
+  @media (max-width: 720px) { section { grid-template-columns: 1fr } table { font-size: .875rem } }
+</style>
+<main>
+  <p>TRAD-188 · Web · 30/12/2026 · Commit <code>23436c2</code></p>
+  <h1>Con trỏ trên năm lựa chọn AI</h1>
+  <p>Trước khi sửa, cả năm hàng đều dùng con trỏ mặc định. Sau khi sửa, toàn bộ vùng bấm hiện bàn tay, kể cả biểu tượng, tên và nhãn trạng thái. Cách chọn và thu gọn ví dụ vẫn giữ nguyên.</p>
+  <h2>Kết quả khi rê chuột</h2>
+  <p>Ảnh chụp trình duyệt không ghi lại con trỏ hệ điều hành. Playwright đã đọc <code>getComputedStyle(element).cursor</code> trên từng nút và các thành phần bên trong khi rê chuột.</p>
+  <table>
+    <thead><tr><th scope="col">Chiều rộng</th><th scope="col">Mục đang mở</th><th scope="col">Bốn mục còn lại</th></tr></thead>
+    <tbody>
+      <tr><td>1440 px</td><td>Invoice drafts · <code>default</code></td><td><code>pointer</code></td></tr>
+      <tr><td>1440 px</td><td>Receipt scanning · <code>default</code></td><td><code>pointer</code></td></tr>
+      <tr><td>768 px</td><td>Receipt scanning · <code>pointer</code></td><td><code>pointer</code></td></tr>
+    </tbody>
+  </table>
+  <section aria-label="Ảnh kiểm thử trên Chromium">
+    <figure>
+      <a href="pointer1440.jpg"><img src="pointer1440.jpg" width="553" height="440" alt="Danh sách năm tính năng với vạch vàng ở Invoice drafts và chữ vàng ở Receipt scanning."></a>
+      <figcaption><strong>1440 px.</strong> Rê chuột lên Receipt scanning khi Invoice drafts đang mở. Mục có thể chọn cần hiện bàn tay. Kết quả đo là <code>pointer</code>, tên và biểu tượng đổi màu vàng. Invoice drafts vẫn mở và không thể thu gọn.</figcaption>
+    </figure>
+    <figure>
+      <a href="pointer768.jpg"><img src="pointer768.jpg" width="616" height="659" alt="Receipt scanning đang mở, có dấu trừ để thu gọn và ví dụ biên lai mẫu."></a>
+      <figcaption><strong>768 px.</strong> Chọn Receipt scanning rồi rê chuột trên hàng đang mở. Hàng này cần hiện bàn tay vì có thể thu gọn. Kết quả đo là <code>pointer</code> và dấu trừ đã xuất hiện. Biên lai dùng dữ liệu minh hoạ.</figcaption>
+    </figure>
+  </section>
+  <h2>Kiểm tra trên bản dựng cục bộ</h2>
+  <p><code>npm run type-check</code>, <code>npm run lint</code> và <code>npm run build</code> đều đạt. Nhóm kiểm thử trang chủ và ví dụ AI trong <code>scripts/check-web-ux.mjs</code> đạt 12/12 trên Chromium và 12/12 trên WebKit, bao gồm kiểm thử mới về con trỏ.</p>
+  <p>Chưa kiểm tra trên Firefox hoặc môi trường triển khai công khai.</p>
+</main>
+</html>
