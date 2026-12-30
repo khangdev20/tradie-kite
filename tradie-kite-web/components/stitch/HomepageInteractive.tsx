@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { DRAFT_INVOICE } from "./sampleJob";
+import { DRAFT_INVOICE, sampleScreenshot } from "./sampleJob";
 import { NextStepButton } from "./HomeActions";
 import { StitchIcon } from "./StitchIcon";
 
@@ -23,7 +23,7 @@ const WALKTHROUGH_STEPS: WalkthroughStep[] = [
     description:
       "Sarah has a leaking tap in Paddington. She wants a brass mixer. Check the details and agree on a time to visit.",
     totalLabel: "Estimated total",
-    screenshot: "/images/walkthrough/01-request.png",
+    screenshot: sampleScreenshot("01-request"),
     alt: "Draft job with Sarah’s request for a new kitchen tap in Paddington.",
     cta: "View quote",
   },
@@ -33,7 +33,7 @@ const WALKTHROUGH_STEPS: WalkthroughStep[] = [
     description:
       "Send Sarah a private link to review the quote. It covers the tap ($220), labour ($220.91) and GST ($44.09).",
     totalLabel: "Quote total",
-    screenshot: "/images/walkthrough/02-quote.png",
+    screenshot: sampleScreenshot("02-quote"),
     alt: "The sent quote is awaiting Sarah’s reply.",
     cta: "See completed job",
   },
@@ -43,7 +43,7 @@ const WALKTHROUGH_STEPS: WalkthroughStep[] = [
     description:
       "Once Sarah accepts, fit the new tap and check for leaks. Save your site notes and mark the job as done.",
     totalLabel: "Agreed total",
-    screenshot: "/images/walkthrough/03-completed.png",
+    screenshot: sampleScreenshot("03-completed"),
     alt: "The job is marked Done and is ready to invoice.",
     cta: "View draft invoice",
   },
@@ -63,7 +63,7 @@ const WALKTHROUGH_STEPS: WalkthroughStep[] = [
     description:
       "Sarah pays by card online. Once the payment is confirmed, she can save a receipt from the same link.",
     totalLabel: "Amount paid",
-    screenshot: "/images/walkthrough/05-paid.png",
+    screenshot: sampleScreenshot("05-paid"),
     alt: "Invoice INV-0148 is marked Paid in the app.",
     cta: "Restart walkthrough",
   },

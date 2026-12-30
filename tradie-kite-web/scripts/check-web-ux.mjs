@@ -566,14 +566,14 @@ test("a jump to the sample loads its image when visibility changes arrive togeth
   await page.goto(origin);
   await page.waitForFunction(() => window.sampleObserved);
   await link("See a sample job").press("Enter");
-  await waitForScreenshot(page, "/images/walkthrough/01-request.png");
+  await waitForScreenshot(page, sampleImage("01-request"));
 });
 
 test("opening a mobile job step cannot pull focus back from a faster keyboard user", async (t) => {
   const { page, link } = await session(t);
   await page.goto(origin);
   await link("See a sample job").press("Enter");
-  await waitForScreenshot(page, "/images/walkthrough/01-request.png");
+  await waitForScreenshot(page, sampleImage("01-request"));
   const steps = page.locator("#walkthrough button[aria-expanded]:visible");
   // Move again in the same frame, before the open panel has finished scrolling.
   await steps.evaluateAll((buttons) => {
@@ -779,8 +779,6 @@ test("the home page shares the same title, description and brand image across pr
   }
 });
 
-const draftInvoice = "/images/walkthrough/04-invoice-draft.png";
-
 test("the home intro keeps actions still and stops when reduced motion is enabled", async (t) => {
   const { page } = await session(t);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -951,7 +949,7 @@ test("the sample image transitions in both directions, including a cached step",
   const { page } = await session(t, 1440, 900);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(origin + "/#walkthrough");
-  await waitForScreenshot(page, "/images/walkthrough/01-request.png");
+  await waitForScreenshot(page, sampleImage("01-request"));
   const area = page.locator("#walkthrough");
   await area.evaluate((el) => {
     window.slides = [];
@@ -966,10 +964,10 @@ test("the sample image transitions in both directions, including a cached step",
   });
   const selected = area.getByRole("tab", { selected: true });
   await selected.press("ArrowRight");
-  await waitForScreenshot(page, "/images/walkthrough/02-quote.png");
+  await waitForScreenshot(page, sampleImage("02-quote"));
   await page.waitForFunction(() => window.slides.length === 1);
   await selected.press("ArrowLeft");
-  await waitForScreenshot(page, "/images/walkthrough/01-request.png");
+  await waitForScreenshot(page, sampleImage("01-request"));
   await page.waitForFunction(() => window.slides.length === 2);
   assert.deepEqual(await page.evaluate(() => window.slides), ["forward", "backward"]);
   assert(await selected.evaluate((el) => document.activeElement === el));
@@ -1021,8 +1019,14 @@ test("a broken hero image preserves the sample label, layout and routes", async 
   assert(await hero.getByText("Sample invoice").isVisible());
   assert.equal(await hero.getByRole("link", { name: "Start free" }).getAttribute("href"), "/join");
   await link("See a sample job").tap();
-  await waitForScreenshot(page, "/images/walkthrough/01-request.png");
+  await waitForScreenshot(page, sampleImage("01-request"));
 });
+
+function sampleImage(name) {
+  return `/images/walkthrough/blue/${name}.png`;
+}
+
+const draftInvoice = sampleImage("04-invoice-draft");
 
 async function waitForScreenshot(page, path) {
   // WebKit may change its srcset candidate while the image is being decoded.
@@ -1060,7 +1064,7 @@ for (const width of [390, 1440]) {
     await link("See a sample job").click();
     const expected = [draftInvoice];
     for (const [index, [name, action]] of steps.entries()) {
-      const path = `/images/walkthrough/${name}.png`;
+      const path = sampleImage(name);
       await area
         .getByText(`Sample job · Step ${index + 1} of 5`)
         .filter({ visible: true })
@@ -1075,6 +1079,10 @@ for (const width of [390, 1440]) {
       const fullSize = area.getByRole("link", { name: /View full size.*new tab/ });
       assert.equal(await fullSize.getAttribute("href"), path);
       assert.equal(await fullSize.getAttribute("target"), "_blank");
+      const original = await page.request.get(origin + `/images/walkthrough/${name}.png`);
+      assert.equal(original.url(), origin + path);
+      assert.equal(original.status(), 200);
+      assert.equal(original.headers()["content-type"], "image/png");
       if (width < 1024) await button(action).tap();
       else await button(action).press("Enter");
       const next = ((index + 1) % steps.length) + 1;
@@ -1110,7 +1118,7 @@ test("a slow or broken screenshot never blocks reading or advancing the example"
     assert(Math.abs((await panel.boundingBox()).height - height) < 1);
     assert(await panel.getByText("Estimated total").isVisible());
     await button("View quote").tap();
-    await waitForScreenshot(page, "/images/walkthrough/02-quote.png");
+    await waitForScreenshot(page, sampleImage("02-quote"));
   } finally {
     release();
   }
