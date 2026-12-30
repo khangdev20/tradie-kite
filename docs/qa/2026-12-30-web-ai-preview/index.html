@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-183 · Năm ứng dụng AI trên trang chủ TradieKite</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #fafaf6; color: #173b30; font: 1rem/1.6 system-ui, sans-serif }
+  main { width: min(67rem, 92%); margin: 3rem auto }
+  h1, h2 { line-height: 1.16; text-wrap: balance; margin: .6em 0 }
+  h1 { font-size: clamp(2rem, 4vw, 3.25rem); max-width: 25ch }
+  h2 { font-size: 1.55rem }
+  p, li { max-width: 76ch }
+  section { margin-top: 2rem; border-top: 1px solid #bdcec0; padding-top: 1rem }
+  .pair { display: grid; grid-template-columns: 1fr min(39%,390px); gap: 2rem }
+  .meta { color: #38634b; font-size: .94rem; font-weight: 650 }
+  figure { margin: 1rem 0 }
+  img { display: block; max-width: 100%; height: auto; border: 1px solid #ced9cf }
+  figcaption { color: #354f45; font-size: .94rem; margin-top: .65rem; max-width: 94ch }
+  a { color: #14563d; text-underline-offset: .2em; font-weight: 600 }
+  a:focus-visible { outline: 3px solid #934408; outline-offset: 4px }
+  code { font-size: .95em }
+  @media (max-width: 47rem) { main { margin: 1.5rem auto } .pair { grid-template-columns: 1fr; gap: 0 } }
+</style>
+<main>
+  <header>
+    <div class="meta">TradieKite · TRAD-183 · 30/12/2026 · Chờ duyệt ADR-0158</div>
+    <h1>Năm ứng dụng AI trên trang chủ</h1>
+    <p>Trang chủ giới thiệu công việc của thợ nhưng chưa nêu AI có thể giúp ở bước nào. Phương án A thêm một liên kết ở đầu trang và một mục riêng sau ba lợi ích chính. Mã web và quyền sử dụng AI vẫn giữ nguyên.</p>
+    <a href="#copy">Xem nội dung đề xuất</a>
+  </header>
+  <section class="pair">
+    <div>
+      <h2>Khách thấy gì ở đầu trang?</h2>
+      <p>Kiểm tra bản Next.js có sẵn trên máy tại đường dẫn <code>/</code> bằng Chromium, bật giảm chuyển động. Đối chiếu với mã tại <code>65a97c0</code> và cây trợ năng do Playwright cục bộ xuất.</p>
+      <ul>
+        <li>Cả hai kích thước có 8 tiêu đề cấp hai và 10 câu hỏi thường gặp. Nội dung chính chưa nhắc AI, OCR hoặc cuộc gọi nhỡ. Menu Product và menu di động chưa có lối đến AI.</li>
+        <li>Ở 390 × 844, nút Start free trong nội dung bắt đầu tại 320 px, bảng giá tại 4.518 px. Ở 1440 × 900, các vị trí tương ứng là 501 và 3.102 px. Trang hiện tại không tràn ngang.</li>
+      </ul>
+      <p>Đề xuất liên kết <span lang="en">“See 5 ways AI could help”</span> dưới điều kiện Free. Cần đo lại khoảng cách đến bảng giá khi thêm nội dung.</p>
+    </div>
+    <figure>
+      <img src="hero.jpg" alt="Đầu trang ở chiều rộng 390 px có Start free, See a sample job và See plans.">
+      <figcaption>Mở trang trên điện thoại và tìm lối xem AI. Phần đầu có liên kết ví dụ và giá, chưa có AI. Ảnh chụp phần chữ của màn hình 390 × 844.</figcaption>
+    </figure>
+  </section>
+  <section>
+    <h2>Vị trí đề xuất trên máy tính</h2>
+    <figure>
+      <img src="benefits1440.jpg" alt="Ba lợi ích hiện tại gồm lưu chi tiết công việc, thống nhất giá và gửi hóa đơn tại chỗ.">
+      <figcaption>Cuộn tới phần lợi ích ở 1440 × 900 để tìm mô tả về AI. Ba cột hiện chỉ nêu quy trình thông thường. ADR đề xuất đặt nội dung mới ngay sau phần này.</figcaption>
+    </figure>
+  </section>
+  <section id="copy">
+    <h2>Nội dung đang xin duyệt</h2>
+    <p>Nháp hóa đơn, đọc biên lai và đọc giấy phép đang thử nội bộ. Tạo việc bằng lời đọc và nhận lời nhắn khi thợ bận là hai ý tưởng. Cả năm chưa mở công khai.</p>
+    <figure>
+      <img src="content.jpg" alt="Trích ADR-0158 có năm mô tả tiếng Anh, ba nhãn Internal testing và hai nhãn Under consideration cùng ví dụ hai giờ công.">
+      <figcaption>Mở bản ADR đã kết xuất bằng Pandoc, đối chiếu đủ năm mục và nhãn. Kết quả đúng ba mục thử nội bộ và hai ý tưởng. Đây là ảnh tài liệu, với ví dụ giả lập về thay vòi nước. Giao diện mới chưa triển khai.</figcaption>
+    </figure>
+  </section>
+  <section>
+    <h2>Phạm vi xác minh</h2>
+    <p>Đã kiểm tra commit <code>7961320</code> chứa <code>2026-12-30-web-ai-preview.md</code>, đúng mẫu ADR, hai dòng trạng thái chờ duyệt, đủ ba mục trợ năng và 17 liên kết nội bộ hợp lệ. Đã kiểm tra thay đổi bằng <code>git diff --check</code> và <code>git show --check</code>.</p>
+    <p>Chưa chạy lại bản dựng, kiểm tra kiểu hay lint của web. Chờ duyệt để kiểm tra bố cục mới, điều hướng bàn phím, VoiceOver, phóng chữ, tương phản và chuyển động. Không gọi dịch vụ AI hoặc dùng dữ liệu khách hàng. Kiểm thử OCR trước đây dùng phản hồi mô phỏng.</p>
+    <p class="meta">Đối chiếu TRAD-90, TRAD-103, TRAD-104 và TRAD-166 · ADR-0125, ADR-0129 và ADR-0152</p>
+  </section>
+</main>
+</html>
