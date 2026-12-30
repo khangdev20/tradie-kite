@@ -121,7 +121,8 @@ export const TokenStorage = {
 
   clearSession: (expectedToken?: string) => {
     if (expectedToken && activeCredential?.token !== expectedToken) return Promise.resolve()
-    if (activeCredential?.tradieId) forgetSnapshots(activeCredential.tradieId)
+    // On automatic expiry, the same profile needs its original keys after signing back in.
+    if (activeCredential?.tradieId) forgetSnapshots(activeCredential.tradieId, !!expectedToken)
     activeCredential = null
     return serialize(async () => {
       if (expectedToken && activeCredential?.token && activeCredential.token !== expectedToken) return

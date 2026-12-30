@@ -1,5 +1,6 @@
 import { MMKV } from 'react-native-mmkv'
 import * as Keychain from 'react-native-keychain'
+import { offlineStorage } from '../../src/offline/storage'
 import { TokenStorage } from '../../src/services/tokenStorage'
 
 const storage = jest.mocked(MMKV).mock
@@ -60,6 +61,22 @@ it('prefers the secure credential after a partially completed migration', async 
 
   await expect(TokenStorage.loadSession()).resolves.toEqual({ token: 'new-session', tradieId: 'tradie-b' })
   expect(legacy.getString('refresh_token')).toBeUndefined()
+})
+
+it('keeps unconfirmed creates through expiry but clears them on explicit sign-out', async () => {
+  const owner = 'snapshot:tradie-a:org-a:profile-a:'
+  const pending = owner + 'pending-create:job'
+  await TokenStorage.saveSession(credential, 'Sam')
+  offlineStorage.set(pending, 'pending')
+  offlineStorage.set(owner + 'jobs', 'cached')
+
+  await TokenStorage.clearSession(credential.token)
+  expect(offlineStorage.getString(owner + 'jobs')).toBeUndefined()
+  expect(offlineStorage.getString(pending)).toBe('pending')
+
+  await TokenStorage.saveSession(credential, 'Sam')
+  await TokenStorage.clearSession()
+  expect(offlineStorage.getString(pending)).toBeUndefined()
 })
 
 it('retries a failed secure reset before restoring a credential', async () => {
