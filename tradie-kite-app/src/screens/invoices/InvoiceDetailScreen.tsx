@@ -136,6 +136,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
   const { t } = useAppTranslation()
   const { queue = [], resolveId } = useOfflineQueue()
   const [awaitingCashCheck, setAwaitingCashCheck] = useState(route.params.checkCash === true)
+  const mustRecheck = useRef(false)
   const readVersion = useRef(0)
   const canAct = useRef(false)
   const openSync = () => navigation.navigate('Profile', { screen: 'SyncHealth', initial: false })
@@ -221,7 +222,8 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
           if (issued.current && d.status === 'DRAFT') return
           if (!fromCache) {
             clearCashReview(paymentParams(d).profileId, d.id)
-            setAwaitingCashCheck(false)
+            // A read while cash is still queued cannot acknowledge the later payment.
+            if (!mustRecheck.current) setAwaitingCashCheck(false)
             if (snapshot('issue-review:' + id)) saveSnapshot(owner, 'issue-review:' + id, false)
             setIssueUnknown(false)
             if (d.status === 'SENT' || d.status === 'OVERDUE') issued.current = true
@@ -248,7 +250,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
         }
         const fresh = res?.data?.invoices?.find((item: InvoiceSummary) => item.id === id)
         if (fresh && current() && !(issued.current && fresh.status === 'DRAFT')) {
-          setAwaitingCashCheck(false)
+          if (!mustRecheck.current) setAwaitingCashCheck(false)
           setInvoice((prev) => ({ ...prev, ...fresh }))
         }
       } finally {
@@ -325,7 +327,6 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
 
   // Initial navigation already triggers refresh. Re-read on queue removal or reconnection,
   // keeping the lock until the detail or a server list confirms the invoice state.
-  const mustRecheck = useRef(false)
   useEffect(() => {
     if (cash.queued) {
       mustRecheck.current = true
@@ -333,8 +334,9 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
       setSheet(null)
     } else if (awaitingCashCheck && !isConnected) {
       mustRecheck.current = true
-    } else if (awaitingCashCheck && mustRecheck.current) {
+    } else if (mustRecheck.current && isConnected) {
       mustRecheck.current = false
+      setAwaitingCashCheck(true)
       refresh(true)
     }
   }, [cash.queued, awaitingCashCheck, isConnected, refresh])

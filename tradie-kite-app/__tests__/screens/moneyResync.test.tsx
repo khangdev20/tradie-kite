@@ -630,6 +630,24 @@ it('keeps queued cash out of Collect and payment reminders across invoice views'
   expect(await openReminderMenu(detail)).toBeUndefined()
 })
 
+it.each([true, false])('keeps cash locked on the open invoice until a fresh post-sync read (online %s)', async online => {
+  const item = invoice({ status: 'SENT', customerName: 'Ada' })
+  mockQueue.push({ action: 'RECORD_CASH_PAYMENT', payload: { invoiceId: 'i1' } })
+  serve({ '/invoices/i1': item })
+  const screen = () => <InvoiceDetailScreen navigation={navigation} route={{ params: { invoice: item } }} />
+  const detail = await render(screen())
+  expect(pressable(detail, 'View sync status')).toBeDefined()
+  if (online) serve({ '/invoices/i1': { ...item, status: 'PAID', paidAt: now.toISOString() } })
+  else mockApi.get.mockRejectedValue(new Error('offline'))
+  mockQueue.length = 0
+  await act(async () => {
+    detail.update(<I18nextProvider i18n={i18n}><ThemeProvider scheme="light">{screen()}</ThemeProvider></I18nextProvider>)
+  })
+  expect(pressable(detail, 'Collect payment')).toBeUndefined()
+  if (online) expect(hasText(detail, 'Paid')).toBe(true)
+  else expect(pressable(detail, 'Check payment status')).toBeDefined()
+})
+
 it('retains cash reconciliation across row navigation when the post-sync refresh fails', async () => {
   mockQueue.push({ action: 'RECORD_CASH_PAYMENT', payload: { invoiceId: 'i1' } })
   const item = invoice({ customerName: 'Ada', dueAt: '2026-12-13T12:00:00' })
