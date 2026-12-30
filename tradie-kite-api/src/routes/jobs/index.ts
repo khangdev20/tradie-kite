@@ -7,7 +7,7 @@ import { jobs } from '../../db/schema/jobs'
 import { invoices } from '../../db/schema/invoices'
 import { customers } from '../../db/schema/customers'
 import { trackingSessions } from '../../db/schema/location'
-import { eq, and, asc, count, desc, lt, or, sql } from 'drizzle-orm'
+import { eq, and, asc, desc, lt, or, sql } from 'drizzle-orm'
 import { JobService, JobStatus, CreateJobInput } from '../../services/job.service'
 import { EntitlementService } from '../../services/entitlement.service'
 import { AppError } from '../../utils/errors'
@@ -21,6 +21,7 @@ import { decodeCreatedCursor, nextCreatedCursor } from '../../utils/cursor'
 import { customerUrl } from '../../utils/tracking-link'
 import { customerWebOrigin } from '../../config/integrations'
 import { registerJobPhotos } from './photos'
+import { registerJobCompletionProof } from './completion-proof'
 
 const twilioClient = twilio(env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN)
 
@@ -28,6 +29,7 @@ export async function jobRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', requireAuth)
   fastify.addHook('preHandler', requireOnboarded)
   registerJobPhotos(fastify)
+  registerJobCompletionProof(fastify)
 
   // 1. List jobs — cursor pagination (ADR-0044); legacy offset still accepted.
   fastify.get<{ Querystring: { status?: string; limit?: number; offset?: number; cursor?: string } }>('/', async (request) => {
@@ -40,40 +42,41 @@ export async function jobRoutes(fastify: FastifyInstance) {
     const limit = cursorQuery.data.limit
     const cursor = decodeCreatedCursor(cursorQuery.data.cursor)
 
-    const conditions = [eq(jobs.orgId, orgId)]
-    if (status) {
-      const normalizedStatus = JobService.normalizeStatus(status)
-      conditions.push(eq(jobs.status, normalizedStatus as any))
-    }
+    const scope = and(
+      eq(jobs.orgId, orgId),
+      status ? eq(jobs.status, JobService.normalizeStatus(status)) : undefined,
+    )
+    let beforeCursor
     if (cursor) {
       if (!z.string().datetime().safeParse(cursor.createdAt).success || !z.string().uuid().safeParse(cursor.id).success) {
         throw new AppError('Invalid cursor.', 422, 'VALIDATION_ERROR')
       }
       // Keep PostgreSQL microseconds intact. A JS Date loses rows on timestamp ties.
       const createdAt = sql`${cursor.createdAt}::timestamptz`
-      conditions.push(or(
+      beforeCursor = or(
         lt(jobs.createdAt, createdAt),
         and(eq(jobs.createdAt, createdAt), lt(jobs.id, cursor.id)),
-      )!)
+      )
     }
 
-    const whereClause = and(...conditions)
-    const [totalResult] = await db
-      .select({ total: count() })
-      .from(jobs)
-      .where(and(eq(jobs.orgId, orgId), status ? eq(jobs.status, JobService.normalizeStatus(status) as any) : sql`true`))
-
+    // An uncorrelated scalar count covers the full filter, independent of the cursor.
+    const matchingJobs = db.$count(jobs, scope)
     const jobRows = await db
-      .select({ job: jobs, customer: customers,
+      .select({
+        job: jobs,
+        customer: { name: customers.name, phone: customers.phone },
         cursorTime: sql<string>`to_char(${jobs.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        total: matchingJobs,
       })
       .from(jobs)
       .leftJoin(customers, and(eq(jobs.customerId, customers.id), eq(customers.orgId, orgId)))
-      .where(whereClause)
+      .where(and(scope, beforeCursor))
       .orderBy(desc(jobs.createdAt), desc(jobs.id))
       .limit(limit + 1)
       .offset(cursor ? 0 : offset)
 
+    // An exhausted page has no row to carry the count. An empty first page already implies zero.
+    const total = jobRows[0]?.total ?? (cursor || Number(offset) > 0 ? await matchingJobs : 0)
     const page = jobRows.slice(0, limit)
     const jobList = page.map(row => JobService.formatJobResponse(row.job, row.customer))
     const nextCursor = jobRows.length > limit
@@ -85,7 +88,7 @@ export async function jobRoutes(fastify: FastifyInstance) {
       data: {
         jobs: jobList,
         meta: {
-          total: Number(totalResult?.total ?? 0),
+          total,
           limit,
           offset: cursor ? undefined : offset,
           nextCursor,

@@ -115,6 +115,48 @@ export const jobTransitionBodySchema = z.object({
   expectedVersion: z.number().int().positive().optional(),
 })
 
+export const jobPhotoNameSchema = z.string().regex(/^[a-f0-9]{64}\.(jpg|png)$/)
+export const removeJobPhotoResponseSchema = legacySuccessEnvelopeSchema(z.object({
+  jobId: uuid,
+  name: jobPhotoNameSchema,
+}).strict())
+
+const completionSummary = z.string().trim().max(2000).regex(/^[^\u0000\uD800-\uDFFF]*$/u,
+  'Use plain text without null characters or incomplete Unicode sequences.')
+const completionPhotos = z.array(z.object({
+  name: jobPhotoNameSchema,
+  kind: z.enum(['before', 'after']),
+}).strict()).max(12).superRefine((photos, ctx) => {
+  const names = new Set<string>()
+  for (const [index, photo] of photos.entries()) {
+    if (names.has(photo.name)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [index, 'name'], message: 'Choose each photo only once.' })
+    }
+    names.add(photo.name)
+  }
+})
+
+export const jobCompletionProofBodySchema = z.object({
+  summary: completionSummary.optional(),
+  photos: completionPhotos.default([]),
+}).strict().refine(({ summary, photos }) => summary || photos.length > 0, {
+  message: 'Describe the work or select at least one uploaded photo.', path: ['summary'],
+})
+export type JobCompletionProofBody = z.infer<typeof jobCompletionProofBodySchema>
+
+export const jobCompletionProofResponseSchema = legacySuccessEnvelopeSchema(z.object({
+  jobId: uuid,
+  completedAt: z.string().datetime().nullable(),
+  proof: z.object({
+    id: uuid,
+    summary: completionSummary.min(1).nullable(),
+    photos: completionPhotos,
+    recordedByProfileId: uuid,
+    recordedAt: z.string().datetime(),
+  }).strict().nullable(),
+}).strict()).strict()
+export type JobCompletionProofResponse = z.infer<typeof jobCompletionProofResponseSchema>
+
 export const customerCreateBodySchema = z.object({
   name: z.string().trim().min(1).max(200),
   phone: z.string().trim().min(1).max(20),

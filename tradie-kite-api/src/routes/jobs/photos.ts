@@ -1,33 +1,39 @@
 import { createHash } from 'node:crypto'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { jobPhotoNameSchema } from '@tradiemate/contracts'
 import { db } from '../../config/db'
 import { getR2Client } from '../../config/r2'
+import { jobMedia } from '../../db/schema/job-operations'
 import { jobs } from '../../db/schema/jobs'
+import { profiles } from '../../db/schema/profiles'
 import { getObjectBuffer, uploadToS3 } from '../../services/s3.service'
 import { AppError } from '../../utils/errors'
+import { attachedPhotoKey } from '../../utils/job-photo-key'
 import { requireTenant } from '../../utils/tenant'
 
 const limit = 3 * 1024 * 1024
 const maxPhotos = 12
+const uuid = z.string().uuid()
 const unavailable = () => new AppError('Photo not found.', 404, 'JOB_PHOTO_NOT_FOUND')
 const full = () => new AppError('This job already has 12 photos.', 409, 'JOB_PHOTO_LIMIT')
 const invalid = () => new AppError('Choose a JPEG or PNG up to 3 MB.', 422, 'INVALID_JOB_PHOTO')
 
 async function photoScope(orgId: string, id: string) {
-  if (!z.string().uuid().safeParse(id).success) throw unavailable()
+  if (!uuid.safeParse(id).success) throw unavailable()
   const where = and(eq(jobs.orgId, orgId), eq(jobs.id, id))
   const [record] = await db.select({ photos: jobs.photos }).from(jobs).where(where).limit(1)
   if (!record) throw unavailable()
-  return { where, keys: record.photos ?? [], prefix: `job-photos/${orgId}/${id}/` }
+  return { where, keys: record.photos ?? [] }
 }
 
 export function registerJobPhotos(app: FastifyInstance) {
   // Each photo is replayed separately, outside the potentially long /sync batch.
   app.put<{ Params: { id: string } }>('/:id/photos', { bodyLimit: limit * 4 / 3 + 512 }, async (request, reply) => {
     const { orgId } = requireTenant(request)
-    const { prefix, keys, where } = await photoScope(orgId, request.params.id)
+    const id = request.params.id.toLowerCase()
+    const { keys, where } = await photoScope(orgId, id)
     const parsed = z.object({ dataUrl: z.string() }).strict().safeParse(request.body)
     if (!parsed.success) throw invalid()
     const match = /^data:image\/(jpeg|png);base64,([a-zA-Z0-9+/]+={0,2})$/.exec(parsed.data.dataUrl)
@@ -39,9 +45,11 @@ export function registerJobPhotos(app: FastifyInstance) {
       throw invalid()
     }
     const hash = createHash('sha256').update(bytes).digest('hex')
-    const key = prefix + hash + (jpeg ? '.jpg' : '.png')
+    const name = hash + (jpeg ? '.jpg' : '.png')
+    const existing = attachedPhotoKey(keys, orgId, id, name)
+    const key = existing ?? `job-photos/${orgId}/${id}/${name}`
     reply.header('Cache-Control', 'private, no-store')
-    if (!keys.includes(key)) {
+    if (!existing) {
       if (keys.length >= maxPhotos) throw full()
       if (!getR2Client()) throw new AppError('Photo storage is unavailable.', 503, 'STORAGE_UNAVAILABLE')
       await uploadToS3(key, bytes, `image/${match[1]}`)
@@ -59,14 +67,50 @@ export function registerJobPhotos(app: FastifyInstance) {
   app.get<{ Params: { id: string; name: string } }>('/:id/photos/:name', async (request, reply) => {
     const { orgId } = requireTenant(request)
     const { id, name } = request.params
-    if (!/^[a-f0-9]{64}\.(jpg|png)$/.test(name)) throw unavailable()
-    const { prefix, keys } = await photoScope(orgId, id)
-    const key = prefix + name
-    if (!keys.includes(key)) throw unavailable()
+    if (!jobPhotoNameSchema.safeParse(name).success) throw unavailable()
+    const { keys } = await photoScope(orgId, id)
+    const key = attachedPhotoKey(keys, orgId, id, name)
+    if (!key) throw unavailable()
     const { buffer } = await getObjectBuffer(key)
     if (buffer.length > limit) throw invalid()
     const mime = name.endsWith('.png') ? 'image/png' : 'image/jpeg'
     reply.header('Cache-Control', 'private, no-store')
     return { success: true, data: { dataUrl: `data:${mime};base64,${buffer.toString('base64')}` } }
+  })
+
+  app.delete<{ Params: { id: string; name: string } }>('/:id/photos/:name', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const { orgId, profileId, accountId } = requireTenant(request)
+    const expected = request.headers['x-expected-profile-id']
+    const { id, name } = request.params
+    if (!uuid.safeParse(expected).success || !uuid.safeParse(id).success || !jobPhotoNameSchema.safeParse(name).success) {
+      throw new AppError('Check the profile, job and photo name.', 422, 'VALIDATION_ERROR')
+    }
+    const changed = () => new AppError('Check your active profile and retry.', 409, 'PROFILE_ENDED')
+    if (expected !== profileId) throw changed()
+    const jobId = id.toLowerCase()
+    await db.transaction(async tx => {
+      // Match the lock order used by completion proof and account closure.
+      const [active] = await tx.select({ id: profiles.id }).from(profiles).where(and(
+        eq(profiles.orgId, orgId), eq(profiles.id, profileId),
+        eq(profiles.accountId, accountId), eq(profiles.status, 'active'),
+      )).for('share')
+      if (!active) throw changed()
+      const scope = and(eq(jobs.orgId, orgId), eq(jobs.tradieId, accountId), eq(jobs.id, jobId))
+      const [job] = await tx.select({ photos: jobs.photos }).from(jobs).where(scope).for('update')
+      if (!job) throw new AppError('Job not found.', 404, 'JOB_NOT_FOUND')
+      const photos = job.photos ?? []
+      const key = attachedPhotoKey(photos, orgId, jobId, name)
+      if (!key) return // Already detached, including retries after a lost response.
+
+      const [proof] = await tx.select({ id: jobMedia.id }).from(jobMedia).where(and(
+        eq(jobMedia.orgId, orgId), eq(jobMedia.jobId, jobId),
+        eq(jobMedia.fileKey, key), isNotNull(jobMedia.completionProofId),
+      )).limit(1)
+      if (proof) throw new AppError('This photo is part of the completion proof.', 409, 'JOB_PHOTO_IN_PROOF')
+      // Only detach the reference. Re-uploads of the same bytes share the private object.
+      await tx.update(jobs).set({ photos: photos.filter(photo => photo !== key), updatedAt: new Date() }).where(scope)
+    })
+    return { success: true, data: { jobId, name } }
   })
 }

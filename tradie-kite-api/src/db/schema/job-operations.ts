@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, date, foreignKey, index, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { boolean, check, date, foreignKey, index, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { customers } from './customers'
 import { jobs } from './jobs'
 import { jobTypes } from './job-types'
@@ -27,10 +27,34 @@ export const jobTimeEntries = pgTable('job_time_entries', {
   check('job_time_entries_ended_at_check', sql`${t.endedAt} >= ${t.startedAt}`),
 ])
 
+export const jobCompletionProofs = pgTable('job_completion_proofs', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  orgId: uuid('org_id').notNull().references(() => organisations.id),
+  jobId: uuid('job_id').notNull(),
+  recordedByProfileId: uuid('recorded_by_profile_id').notNull(),
+  summary: text('summary'),
+  recordedAt: timestamp('recorded_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  unique('job_completion_proofs_job_key').on(t.orgId, t.jobId),
+  unique('job_completion_proofs_media_key').on(t.orgId, t.jobId, t.id),
+  foreignKey({
+    name: 'job_completion_proofs_job_fk',
+    columns: [t.orgId, t.jobId],
+    foreignColumns: [jobs.orgId, jobs.id],
+  }).onDelete('cascade'),
+  foreignKey({
+    name: 'job_completion_proofs_profile_fk',
+    columns: [t.orgId, t.recordedByProfileId],
+    foreignColumns: [profiles.orgId, profiles.id],
+  }),
+  check('job_completion_proofs_summary_check', sql`char_length(${t.summary}) <= 2000 AND btrim(${t.summary}) <> ''`),
+]).enableRLS()
+
 export const jobMedia = pgTable('job_media', {
   id: uuid('id').defaultRandom().primaryKey(),
   orgId: uuid('org_id').notNull().references(() => organisations.id),
   jobId: uuid('job_id').notNull(),
+  completionProofId: uuid('completion_proof_id'),
   fileKey: text('file_key').notNull(),
   kind: jobMediaKind('kind').notNull(),
   showOnSite: boolean('show_on_site').default(false).notNull(),
@@ -40,7 +64,16 @@ export const jobMedia = pgTable('job_media', {
   unique('job_media_org_id_id_key').on(t.orgId, t.id),
   index('job_media_org_id_job_id_idx').on(t.orgId, t.jobId),
   foreignKey({ name: 'job_media_job_fk', columns: [t.orgId, t.jobId], foreignColumns: [jobs.orgId, jobs.id] }).onDelete('cascade'),
-])
+  foreignKey({
+    name: 'job_media_completion_proof_fk',
+    columns: [t.orgId, t.jobId, t.completionProofId],
+    foreignColumns: [jobCompletionProofs.orgId, jobCompletionProofs.jobId, jobCompletionProofs.id],
+  }).onDelete('cascade'),
+  uniqueIndex('job_media_completion_file_key').on(t.completionProofId, t.fileKey)
+    .where(sql`${t.completionProofId} IS NOT NULL`),
+  check('job_media_completion_private', sql`${t.completionProofId} IS NULL OR
+    (NOT ${t.showOnSite} AND ${t.kind} IN ('before', 'after'))`),
+]).enableRLS()
 
 export const serviceReminders = pgTable('service_reminders', {
   id: uuid('id').defaultRandom().primaryKey(),

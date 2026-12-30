@@ -23,7 +23,7 @@
 
 ## C1 identity backfill rollout
 
-Run these commands from `tradie-kite-api` with `DIRECT_DATABASE_URL` set to the target Core database. The [C1 decision](../../../docs/decisions/2026-11-30-c1-identity-backfill-personal-orgs-profiles.md) defines the rollout gate for Step 2.
+Run these commands from `tradie-kite-api` with `DIRECT_DATABASE_URL` set to the target Core database. The [C1 decision](../../../docs/decisions/complete/2026-11-30-c1-identity-backfill-personal-orgs-profiles.md) defines the rollout gate for Step 2.
 
 1. Deploy the C1 legacy team and entitlement selectors to every Core API and worker. Confirm ADR-0010 and ADR-0011 are applied, then run `npm run db:backfill:c1 -- --dry-run` to get the table counts and a limited sample of conflict identifiers.
 2. On targets with at least one million `organisations` rows, run `psql "$DIRECT_DATABASE_URL" -P pager=off -v ON_ERROR_STOP=1 -f drizzle/post/0009_c1_identity_backfill_indexes.sql` outside a transaction before `npm run db:migrate`. For smaller tables, the migration creates the index.

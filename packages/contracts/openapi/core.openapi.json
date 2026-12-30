@@ -497,6 +497,257 @@
         ],
         "additionalProperties": false
       },
+      "RemoveJobPhotoResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "jobId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}\\.(jpg|png)$"
+              }
+            },
+            "required": [
+              "jobId",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "JobCompletionProofBody": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^[^\\u0000\\uD800-\\uDFFF]*$"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}\\.(jpg|png)$"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "before",
+                    "after"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 12,
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "description": "Provide a trimmed summary, photos, or both. Use each uploaded filename once, even across groups.",
+        "anyOf": [
+          {
+            "required": [
+              "summary"
+            ],
+            "properties": {
+              "summary": {
+                "pattern": "\\S"
+              }
+            }
+          },
+          {
+            "required": [
+              "photos"
+            ],
+            "properties": {
+              "photos": {
+                "minItems": 1
+              }
+            }
+          }
+        ]
+      },
+      "JobCompletionProofResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "jobId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "completedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "proof": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "summary": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 2000,
+                            "pattern": "^[^\\u0000\\uD800-\\uDFFF]*$",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "photos": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}\\.(jpg|png)$"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "before",
+                                "after"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 12
+                      },
+                      "recordedByProfileId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "recordedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "summary",
+                      "photos",
+                      "recordedByProfileId",
+                      "recordedAt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "jobId",
+              "completedAt",
+              "proof"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SessionRouteError": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "details": {}
+            },
+            "required": [
+              "error",
+              "code"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "details": {}
+                },
+                "required": [
+                  "code",
+                  "message"
+                ],
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "error"
+            ],
+            "additionalProperties": true
+          }
+        ]
+      },
       "CustomerCreateBody": {
         "type": "object",
         "properties": {
@@ -1231,6 +1482,401 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoreError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{id}/photos/{name}": {
+      "delete": {
+        "operationId": "removeJobPhoto",
+        "tags": [
+          "Jobs"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Detach an uploaded photo from the active profile’s own job. Use the filename from data.key. The private object and device library are unchanged.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}\\.(jpg|png)$"
+            }
+          },
+          {
+            "name": "X-Expected-Profile-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Photo no longer attached, including an identical retry.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveJobPhotoResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A valid session is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires an active, onboarded profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND. The job does not exist or is inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "JOB_PHOTO_IN_PROOF or PROFILE_ENDED. The photo was not removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR. Check the job ID, filename and required profile header.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{id}/completion-proof": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "X-Expected-Profile-Id",
+          "in": "header",
+          "required": true,
+          "description": "The active profile for the account that owns the job.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getJobCompletionProof",
+        "tags": [
+          "Jobs"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Read the private work report. Photos are listed before then after, sorted by filename in each group.",
+        "responses": {
+          "200": {
+            "description": "The proof is null until recorded. The completion time can be null before completion.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCompletionProofResponse"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "jobId": "4a8449dc-2ccc-4cbd-a419-dbe4d870d84e",
+                    "completedAt": "2026-12-30T03:15:00.000Z",
+                    "proof": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A valid session is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires an active, onboarded profile on Free or Solo. Other plans return COMPLETION_PROOF_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND. The job does not exist or is inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROFILE_ENDED. Restore the expected profile before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR. Check the job ID, required profile header and any submitted fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putJobCompletionProof",
+        "tags": [
+          "Jobs"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Save one private report for a completed or invoiced job with a completion time. Upload photos to the same job first and use only the filename from data.key. This does not record customer approval or a payment.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobCompletionProofBody"
+              },
+              "example": {
+                "summary": "Replaced the kitchen tap cartridge and tested for leaks.",
+                "photos": [
+                  {
+                    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg",
+                    "kind": "before"
+                  },
+                  {
+                    "name": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png",
+                    "kind": "after"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "An identical retry returns the original proof. Photo order is ignored.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCompletionProofResponse"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "jobId": "4a8449dc-2ccc-4cbd-a419-dbe4d870d84e",
+                    "completedAt": "2026-12-30T03:15:00.000Z",
+                    "proof": {
+                      "summary": "Replaced the kitchen tap cartridge and tested for leaks.",
+                      "photos": [
+                        {
+                          "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg",
+                          "kind": "before"
+                        },
+                        {
+                          "name": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png",
+                          "kind": "after"
+                        }
+                      ],
+                      "id": "7b4672f7-a01b-4092-a11d-10eb986f46fe",
+                      "recordedByProfileId": "3b6cca35-45b3-484b-a418-d7bc4ce187e9",
+                      "recordedAt": "2026-12-30T03:19:00.000Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Proof recorded.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCompletionProofResponse"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "jobId": "4a8449dc-2ccc-4cbd-a419-dbe4d870d84e",
+                    "completedAt": "2026-12-30T03:15:00.000Z",
+                    "proof": {
+                      "summary": "Replaced the kitchen tap cartridge and tested for leaks.",
+                      "photos": [
+                        {
+                          "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg",
+                          "kind": "before"
+                        },
+                        {
+                          "name": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png",
+                          "kind": "after"
+                        }
+                      ],
+                      "id": "7b4672f7-a01b-4092-a11d-10eb986f46fe",
+                      "recordedByProfileId": "3b6cca35-45b3-484b-a418-d7bc4ce187e9",
+                      "recordedAt": "2026-12-30T03:19:00.000Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A valid session is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires an active, onboarded profile on Free or Solo. Other plans return COMPLETION_PROOF_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND. The job does not exist or is inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROFILE_ENDED, JOB_NOT_COMPLETED, JOB_PHOTO_NOT_ATTACHED or COMPLETION_PROOF_CONFLICT. Read the existing report before retrying a conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR. Check the job ID, required profile header and any submitted fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRouteError"
                 }
               }
             }

@@ -4,6 +4,7 @@
  */
 import type { ZodTypeAny } from 'zod'
 import { zodToJsonSchema } from 'zod-to-json-schema'
+import { apiErrorSchema } from './api-error'
 import {
   coreErrorBodySchema,
   listCursorMetaSchema,
@@ -16,6 +17,10 @@ import {
   receiptSuggestionSchema,
   legacySuccessEnvelopeSchema,
   jobCreateBodySchema,
+  jobPhotoNameSchema,
+  removeJobPhotoResponseSchema,
+  jobCompletionProofBodySchema,
+  jobCompletionProofResponseSchema,
   jobTransitionBodySchema,
   partnerLeadBodySchema,
   partnerWebhookPayloadSchema,
@@ -23,13 +28,13 @@ import {
 
 type JsonSchema = Record<string, unknown>
 
-function toSchema(schema: ZodTypeAny): JsonSchema {
+function toSchema(schema: ZodTypeAny, target: 'openApi3' | 'jsonSchema7' = 'openApi3'): JsonSchema {
   const convert = zodToJsonSchema as unknown as (
     s: ZodTypeAny,
     o: { target: string; $refStrategy: string },
   ) => JsonSchema
   const { $schema: _ignored, ...rest } = convert(schema, {
-    target: 'openApi3',
+    target,
     $refStrategy: 'none',
   })
   return rest
@@ -53,6 +58,23 @@ const schemas: Record<string, JsonSchema> = {
   InvoiceSuggestionResponse: toSchema(legacySuccessEnvelopeSchema(invoiceSuggestionResultSchema)),
   JobCreateBody: toSchema(jobCreateBodySchema),
   JobTransitionBody: toSchema(jobTransitionBodySchema),
+  RemoveJobPhotoResponse: toSchema(removeJobPhotoResponseSchema),
+  JobCompletionProofBody: {
+    ...toSchema(jobCompletionProofBodySchema),
+    description: 'Provide a trimmed summary, photos, or both. Use each uploaded filename once, even across groups.',
+    anyOf: [
+      { required: ['summary'], properties: { summary: { pattern: '\\S' } } },
+      { required: ['photos'], properties: { photos: { minItems: 1 } } },
+    ],
+  },
+  // OpenAPI 3.1 uses JSON Schema null unions instead of the 3.0 nullable extension.
+  JobCompletionProofResponse: toSchema(jobCompletionProofResponseSchema, 'jsonSchema7'),
+  SessionRouteError: {
+    oneOf: [
+      toSchema(apiErrorSchema),
+      toSchema(coreErrorBodySchema.extend({ error: coreErrorBodySchema.shape.error.passthrough() }).passthrough()),
+    ],
+  },
   CustomerCreateBody: toSchema(customerCreateBodySchema),
   PartnerLeadBody: toSchema(partnerLeadBodySchema),
   PartnerWebhookPayload: toSchema(partnerWebhookPayloadSchema),
@@ -67,6 +89,37 @@ const scanSettings = (operationId: string) => ({
   responses: { '200': { description: 'Current trial eligibility only. Never cache.',
     content: { 'application/json': { schema: ref('OcrSettings') } } } },
 })
+
+const proofExample = {
+  summary: 'Replaced the kitchen tap cartridge and tested for leaks.',
+  photos: [
+    { name: 'a'.repeat(64) + '.jpg', kind: 'before' },
+    { name: 'b'.repeat(64) + '.png', kind: 'after' },
+  ],
+}
+const proofJob = { jobId: '4a8449dc-2ccc-4cbd-a419-dbe4d870d84e', completedAt: '2026-12-30T03:15:00.000Z' }
+const proofSaved = {
+  ...proofExample,
+  id: '7b4672f7-a01b-4092-a11d-10eb986f46fe',
+  recordedByProfileId: '3b6cca35-45b3-484b-a418-d7bc4ce187e9',
+  recordedAt: '2026-12-30T03:19:00.000Z',
+}
+const proofSuccess = (description: string, proof: typeof proofSaved | null = proofSaved) => ({
+  description,
+  headers: { 'Cache-Control': { schema: { type: 'string', const: 'private, no-store' } } },
+  content: { 'application/json': {
+    schema: ref('JobCompletionProofResponse'), example: { success: true, data: { ...proofJob, proof } },
+  } },
+})
+const jobError = (description: string) => ({
+  description, content: { 'application/json': { schema: ref('SessionRouteError') } },
+})
+const proofErrors = {
+  '401': jobError('A valid session is required.'),
+  '403': jobError('Requires an active, onboarded profile on Free or Solo. Other plans return COMPLETION_PROOF_UNAVAILABLE.'),
+  '404': jobError('JOB_NOT_FOUND. The job does not exist or is inaccessible.'),
+  '422': jobError('VALIDATION_ERROR. Check the job ID, required profile header and any submitted fields.'),
+}
 
 export const coreOpenApiDocument = {
   openapi: '3.1.0',
@@ -211,6 +264,59 @@ export const coreOpenApiDocument = {
         responses: {
           '200': { description: 'Status updated' },
           '409': { description: 'Optimistic concurrency conflict', content: { 'application/json': { schema: ref('CoreError') } } },
+        },
+      },
+    },
+    '/jobs/{id}/photos/{name}': {
+      delete: {
+        operationId: 'removeJobPhoto', tags: ['Jobs'], security: [{ bearerAuth: [] }],
+        description: 'Detach an uploaded photo from the active profile’s own job. Use the filename from data.key. The private object and device library are unchanged.',
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'name', in: 'path', required: true, schema: toSchema(jobPhotoNameSchema) },
+          { name: 'X-Expected-Profile-Id', in: 'header', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'Photo no longer attached, including an identical retry.',
+            headers: { 'Cache-Control': { schema: { type: 'string', const: 'private, no-store' } } },
+            content: { 'application/json': { schema: ref('RemoveJobPhotoResponse') } },
+          },
+          '401': jobError('A valid session is required.'),
+          '403': jobError('Requires an active, onboarded profile.'),
+          '404': jobError('JOB_NOT_FOUND. The job does not exist or is inaccessible.'),
+          '409': jobError('JOB_PHOTO_IN_PROOF or PROFILE_ENDED. The photo was not removed.'),
+          '422': jobError('VALIDATION_ERROR. Check the job ID, filename and required profile header.'),
+        },
+      },
+    },
+    '/jobs/{id}/completion-proof': {
+      parameters: [
+        { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        { name: 'X-Expected-Profile-Id', in: 'header', required: true,
+          description: 'The active profile for the account that owns the job.',
+          schema: { type: 'string', format: 'uuid' } },
+      ],
+      get: {
+        operationId: 'getJobCompletionProof', tags: ['Jobs'], security: [{ bearerAuth: [] }],
+        description: 'Read the private work report. Photos are listed before then after, sorted by filename in each group.',
+        responses: {
+          '200': proofSuccess('The proof is null until recorded. The completion time can be null before completion.', null),
+          '409': jobError('PROFILE_ENDED. Restore the expected profile before retrying.'),
+          ...proofErrors,
+        },
+      },
+      put: {
+        operationId: 'putJobCompletionProof', tags: ['Jobs'], security: [{ bearerAuth: [] }],
+        description: 'Save one private report for a completed or invoiced job with a completion time. Upload photos to the same job first and use only the filename from data.key. This does not record customer approval or a payment.',
+        requestBody: {
+          required: true, content: { 'application/json': { schema: ref('JobCompletionProofBody'), example: proofExample } },
+        },
+        responses: {
+          '200': proofSuccess('An identical retry returns the original proof. Photo order is ignored.'),
+          '201': proofSuccess('Proof recorded.'),
+          '409': jobError('PROFILE_ENDED, JOB_NOT_COMPLETED, JOB_PHOTO_NOT_ATTACHED or COMPLETION_PROOF_CONFLICT. Read the existing report before retrying a conflict.'),
+          ...proofErrors,
         },
       },
     },

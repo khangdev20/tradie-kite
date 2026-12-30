@@ -46,6 +46,8 @@ export async function closeAccount(tx: DbTransaction, id: string, authId: string
     address=null, suburb=null, state=null, postcode=null, notes=null where org_id=${personalId}`)
   await tx.execute(sql`update jobs set title='Archived job', description=null, notes=null, address=null,
     suburb=null, state=null, postcode=null, lat=null, lng=null, photos=null where org_id=${personalId}`)
+  // Cascades only to media references selected for these proofs. Other organisations keep their history.
+  await tx.execute(sql`delete from job_completion_proofs where org_id=${personalId}`)
   await tx.execute(sql`delete from account_busy_times where account_id=${id}`)
   await tx.execute(sql`delete from trade_documents where tradie_id=${id}`)
   await tx.execute(sql`delete from licence_automation_runs where tradie_id=${id}`)

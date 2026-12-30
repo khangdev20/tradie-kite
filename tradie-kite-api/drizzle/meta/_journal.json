@@ -169,6 +169,13 @@
       "when": 1798416000003,
       "tag": "0023_xero_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798588800000,
+      "tag": "0024_job_completion_proofs",
+      "breakpoints": true
     }
   ]
 }
