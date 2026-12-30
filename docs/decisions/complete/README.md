@@ -63,5 +63,6 @@ These records document work completed within each approved scope. Check the veri
 - [ADR-0142 · Shared floating navigation header](./2026-12-30-unify-floating-stitch-header.md)
 - [ADR-0143 · Off-white canvas colour](./2026-12-30-web-off-white-canvas-token.md)
 - [ADR-0144 · Motion for navigation, loading and content](./2026-12-30-web-sitewide-motion-drawers-and-loading.md)
+- [ADR-0161 · iPhone frames for the home page](./2026-12-30-web-iphone-frame.md)
 
 The later checks for ADR-0077 are recorded in [ADR-0081](../2026-12-23-find-tradie-publication-and-job-requests.md#L67) for keyboard navigation and the accessibility tree, and in [ADR-0132](../2026-12-29-web-ux-audit-fixes.md#L108) for reduced motion and Playwright snapshots.

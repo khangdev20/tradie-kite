@@ -13,18 +13,18 @@
 ## Metadata
 - **Date created** 30/12/2026 · TRAD-190
 - **Scope of impact** Trang chủ `tradie-kite-web`, phần mở đầu và ví dụ công việc A$485. Giữ nguyên app, API, trạng thái giao dịch mẫu và nội dung trang.
-- **Related spec** [Giao diện](../specs/2026-11-30-ui-component-system-greenfield.md), [Design System v2](../web_design_system_v2_spec.md), [Sản phẩm](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md).
-- **Related decisions** [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0135](2026-12-29-web-home-cta-and-app-screens.md), [ADR-0136](2026-12-29-web-landing-page-design.md), [ADR-0137](2026-12-29-web-home-motion.md), [ADR-0139](2026-12-29-web-hero-background.md).
+- **Related spec** [Giao diện](../../specs/2026-11-30-ui-component-system-greenfield.md), [Design System v2](../../web_design_system_v2_spec.md), [Sản phẩm](../../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md).
+- **Related decisions** [ADR-0015](../2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0135](../2026-12-29-web-home-cta-and-app-screens.md), [ADR-0136](../2026-12-29-web-landing-page-design.md), [ADR-0137](../2026-12-29-web-home-motion.md), [ADR-0139](../2026-12-29-web-hero-background.md).
 
 ## 1. Context & Problem to Solve
 
-Chủ dự án muốn đặt khung iPhone quanh hai ảnh đã chỉ ra. [Bản hiện tại](../qa/2026-12-30-web-walkthrough-blue/index.html) dùng cùng ảnh INV-0148 ở đầu trang và bước 4. Mỗi bước còn lại có một ảnh iOS khác. Ảnh chụp trên iPhone 17 Simulator có tỷ lệ 1206 × 2622 và chừa khoảng trắng ở giữa thanh trạng thái. ADR-0135 yêu cầu giữ ảnh gốc và không thêm tai thỏ.
+Chủ dự án muốn đặt khung iPhone quanh hai ảnh đã chỉ ra. [Bản hiện tại](../../qa/2026-12-30-web-walkthrough-blue/index.html) dùng cùng ảnh INV-0148 ở đầu trang và bước 4. Mỗi bước còn lại có một ảnh iOS khác. Ảnh chụp trên iPhone 17 Simulator có tỷ lệ 1206 × 2622 và chừa khoảng trắng ở giữa thanh trạng thái. ADR-0135 yêu cầu giữ ảnh gốc và không thêm tai thỏ.
 
 ## 2. Proposed Options & Trade-offs
 
 ### A · Viền graphite và Dynamic Island
 
-[Xem bản minh họa tĩnh cho Job và Invoice](../design/2026-12-30-web-iphone-frame/option-a.png)
+[Xem bản minh họa tĩnh cho Job và Invoice](../../design/2026-12-30-web-iphone-frame/option-a.png)
 
 Đặt viền graphite mảnh bao quanh kính đen, bo góc theo chiều rộng màn hình, có phím cạnh và bóng đổ nhẹ. Dynamic Island là một hình thuôn nhỏ màu đen ở chính giữa khoảng trống của thanh trạng thái. Theo yêu cầu bổ sung, thêm thanh vuốt Home màu đen nằm giữa vùng trống dưới cùng, bên dưới mọi nút của app. Giữ nguyên đồng hồ và pin. Hình người thợ và bố cục trang giữ nguyên.
 
@@ -34,7 +34,7 @@ Dùng lớp trang trí CSS dùng chung, không thêm thư viện, JavaScript hay
 
 ### B · Chỉ bao viền ngoài
 
-[Xem cùng hai ảnh với thanh trạng thái nguyên bản](../design/2026-12-30-web-iphone-frame/option-b.png)
+[Xem cùng hai ảnh với thanh trạng thái nguyên bản](../../design/2026-12-30-web-iphone-frame/option-b.png)
 
 Giữ cùng khung và phím cạnh, bỏ Dynamic Island. B phù hợp nếu ưu tiên thanh trạng thái hoàn toàn nguyên bản theo ADR-0135. Dáng máy ít đặc trưng hơn khi thu nhỏ.
 
@@ -54,9 +54,11 @@ Giữ tương phản WCAG AA tối thiểu 4,5:1 cho chữ thường và 3:1 cho
 
 ## 4. Verification Plan
 
-- [ ] Sau khi duyệt, chạy type-check, lint, build và bộ hồi quy web trên Chromium và WebKit.
-- [ ] Kiểm tra ảnh đầu trang và cả năm bước ở 320, 390, 768, 1024 và 1440 px. Đối chiếu ảnh gốc mở riêng, trạng thái tải chậm và ảnh lỗi.
-- [ ] Xem cây trợ năng bằng Playwright, kiểm tra bàn phím, cảm ứng, giảm chuyển động, màu bắt buộc và phóng to. Ghi rõ kết quả và giới hạn của thử nghiệm trên thiết bị thật.
+- [x] Sau khi duyệt, chạy type-check, lint, build và bộ hồi quy web trên Chromium và WebKit.
+- [x] Kiểm tra ảnh đầu trang và cả năm bước ở 320, 390, 768, 1024 và 1440 px. Đối chiếu ảnh gốc mở riêng, trạng thái tải chậm và ảnh lỗi.
+- [x] Xem cây trợ năng bằng Playwright, kiểm tra bàn phím, cảm ứng, giảm chuyển động, màu bắt buộc và phóng to. Ghi rõ kết quả và giới hạn của thử nghiệm trên thiết bị thật.
+
+[Kết quả TRAD-190 và ảnh chụp](../../qa/2026-12-30-web-iphone-frame/index.html) · Bản web `c9a4ad7`. Đã xác minh khung có thanh Home trên Chromium và WebKit, mỗi trình duyệt đạt 54/54. Chưa thử VoiceOver hay chạm trên thiết bị thật. Khi ép riêng cỡ chữ lên 200%, thanh điều hướng và mục Industries có thể tràn ở một số chiều rộng. Hai khu vực có khung máy vẫn vừa màn hình.
 
 ## 5. Human Sign-off
 - **Decision** `APPROVED`

@@ -2,7 +2,7 @@
 <html lang="vi">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TRAD-190 · Hai mẫu khung iPhone</title>
+<title>TRAD-190 · Khung iPhone trên trang chủ</title>
 <style>
   body { max-width: 1160px; padding: 2rem 4vw; margin: auto; color: #142f26; background: #fff; font: 16px/1.55 system-ui, sans-serif }
   h1, h2 { letter-spacing: -.025em; margin: .5em 0; line-height: 1.2 }
@@ -19,13 +19,59 @@
   img { display: block; width: 100%; height: auto }
   code { color: #0447bf }
   @media (max-width: 800px) { section { grid-template-columns: 1fr } }
+  .closeup { max-width: 760px; margin: 1.7rem auto }
+  .closeup img { max-width: 320px; margin: auto }
+  .screens { grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)) }
+  .hero { grid-template-columns: 1.7fr 1fr }
+  .hero + figure { margin-bottom: 2rem }
+  .full { display: block; max-width: 1080px }
+  details { margin-top: 1.4rem; border-top: 1px solid #cbd9d0 }
+  summary { padding: 1rem 0; cursor: pointer; font-weight: 600 }
+  @media (max-width: 800px) { .hero { grid-template-columns: 1fr } }
 </style>
 <main>
   <header>
-    TRAD-190 · ADR-0161 · 30/12/2026 · <code>cd5ea6d</code>
-    <h1>Khung iPhone cho ảnh ứng dụng</h1>
-    <p>Đề xuất cho ảnh đầu trang và cả năm bước của công việc mẫu. Hai bản minh họa tĩnh dùng ảnh iOS thật với dữ liệu thử từ TRAD-189. Chọn từng hình để xem chi tiết.</p>
+    TRAD-190 · ADR-0161 · 30/12/2026 · Web <code>c9a4ad7</code>
+    <h1>Khung iPhone trên trang chủ</h1>
+    <p>Đã áp dụng mẫu A cho ảnh đầu trang và năm bước của công việc A$485. Thanh vuốt Home nằm giữa mép dưới theo yêu cầu bổ sung. Các ảnh dưới đây chụp từ trang web chạy cục bộ trên Chromium, với dữ liệu công việc minh họa. Bấm vào từng ảnh để xem chi tiết.</p>
   </header>
+  <section class="closeup" aria-label="Hai vị trí được yêu cầu">
+    <figure><a href="job.png"><img src="job.png" alt="Khung graphite ở bước 1, cụm camera giữa đồng hồ và pin, vạch Home đen ở đáy."></a><figcaption><strong>Job.</strong> Chọn bước 1 để kiểm tra cả hai mép. Giờ và pin vẫn đọc được. Thanh Home nằm trong khoảng trắng dưới Photos.</figcaption></figure>
+    <figure><a href="invoice.png"><img src="invoice.png" alt="Hóa đơn nháp INV-0148 trong khung iPhone, có thanh Home dưới nút Send invoice."></a><figcaption><strong>Invoice.</strong> Mở đầu trang để kiểm tra khoảng cách với Send invoice. Vạch đen nằm dưới nút xanh và tách khỏi viền máy.</figcaption></figure>
+  </section>
+  <h2>Hero và ví dụ trên máy tính</h2>
+  <section class="hero" aria-label="Hóa đơn đầu trang">
+    <figure><a href="frame-hero-1440.jpg"><img src="frame-hero-1440.jpg" alt="Khung hóa đơn cạnh ảnh người thợ và chú thích Sample invoice."></a><figcaption><strong>1440 px.</strong> Mở trang và chờ hiệu ứng đầu trang kết thúc. Máy cần đi cùng hóa đơn. Ảnh đã nằm trọn trong viền, nhãn Sample invoice vẫn rõ.</figcaption></figure>
+    <figure><a href="frame-hero-390.jpg"><img src="frame-hero-390.jpg" alt="Hóa đơn ở bên phải ảnh thợ, liên kết Find one ở bên trái."></a><figcaption><strong>390 px.</strong> Thu hẹp trình duyệt để kiểm tra phần tiếp giáp với Find one. Khung máy và liên kết giữ khoảng cách, không tràn trang.</figcaption></figure>
+  </section>
+  <figure>
+    <a href="frame-1440-1.jpg"><img src="frame-1440-1.jpg" alt="Năm bước ở bên trái và ảnh Job trong khung graphite ở bên phải."></a>
+    <figcaption><strong>1440 px.</strong> Mở See a sample job. Khung cần nằm trong vùng xanh nhạt và tách khỏi điều khiển. Ảnh Job nằm giữa, đường dẫn ảnh gốc và View quote vẫn bấm được.</figcaption>
+  </figure>
+  <h2>Năm bước ở 390 px</h2>
+  <section class="screens" aria-label="Từng bước của công việc mẫu">
+    <figure><a href="frame-390-1.jpg"><img src="frame-390-1.jpg" alt="Yêu cầu thay vòi của Sarah với nút Accept màu xanh dương trong khung iPhone."></a><figcaption><strong>01 · Check the request.</strong> Mở yêu cầu thay vòi ở Paddington để xem yêu cầu trước khi nhận việc. Job hiển thị Draft, yêu cầu của Sarah và hai nút Accept, Decline.</figcaption></figure>
+    <figure><a href="frame-390-2.jpg"><img src="frame-390-2.jpg" alt="Báo giá A$485 chờ phản hồi, có nút Share link again trong khung iPhone."></a><figcaption><strong>02 · Share a quote.</strong> Chọn bước báo giá để kiểm tra các khoản và trạng thái chờ khách trả lời. Quote hiển thị Awaiting reply, hai hạng mục, GST và tổng A$485.</figcaption></figure>
+    <figure><a href="frame-390-3.jpg"><img src="frame-390-3.jpg" alt="Công việc đã hoàn thành, gồm giờ làm, ghi chú và nút tạo hóa đơn trong khung iPhone."></a><figcaption><strong>03 · Complete the work.</strong> Chọn bước hoàn tất để xác nhận đã làm xong và có thể lập hóa đơn. Job hiển thị Done, ghi chú kiểm tra rò rỉ và nút Generate invoice.</figcaption></figure>
+    <figure><a href="frame-390-4.jpg"><img src="frame-390-4.jpg" alt="Hóa đơn nháp INV-0148 trên nền trắng với nút Send invoice màu xanh dương trong khung iPhone."></a><figcaption><strong>04 · Create an invoice.</strong> Mở bước lập hóa đơn để kiểm tra bản nháp trước khi gửi. INV-0148 hiển thị Draft, phí vật tư A$220, tiền công A$220,91, GST A$44,09 và tổng A$485.</figcaption></figure>
+    <figure><a href="frame-390-5.jpg"><img src="frame-390-5.jpg" alt="Hóa đơn INV-0148 có trạng thái Paid và nút xem PDF trong khung iPhone."></a><figcaption><strong>05 · Get paid.</strong> Chọn bước thanh toán để xác nhận cùng hóa đơn đã được thanh toán. INV-0148 hiển thị Paid, tổng A$485 và nút View PDF.</figcaption></figure>
+  </section>
+  <h2>Khả năng đọc và khôi phục khi ảnh lỗi</h2>
+  <section class="screens" aria-label="Điều kiện kiểm tra bổ sung">
+    <figure><a href="sample-large.jpg"><img src="sample-large.jpg" alt="Giá A$485 và điều khiển xuống dòng khi cỡ chữ tăng gấp đôi."></a><figcaption><strong>Chữ 200% ở 1024 px.</strong> Tăng riêng cỡ chữ. Giá cần hiện đầy đủ. Số tiền xuống dưới tên công việc và nằm gọn trong vùng xanh.</figcaption></figure>
+    <figure><a href="sample-forced.jpg"><img src="sample-forced.jpg" alt="Ảnh Job không có khung giả lập khi bật chế độ màu bắt buộc."></a><figcaption><strong>Màu bắt buộc.</strong> Mô phỏng chế độ tương phản cao. Phần trang trí cần biến mất. Ảnh gốc, liên kết và nút vẫn hiển thị.</figcaption></figure>
+    <figure><a href="fail-hero.jpg"><img src="fail-hero.jpg" alt="Đầu trang có thông báo ảnh không tải được và mô tả hóa đơn."></a><figcaption><strong>Hero ở 320 px.</strong> Mô phỏng HTTP 503 để kiểm tra văn bản thay thế. Mô tả hóa đơn xuất hiện, không có cụm camera che chữ.</figcaption></figure>
+    <figure><a href="fail-step.jpg"><img src="fail-step.jpg" alt="Bước một có mô tả ảnh thay thế và nút View quote."></a><figcaption><strong>Ví dụ ở 320 px.</strong> Mô phỏng lỗi ảnh đầu tiên. Nút chuyển bước cần tiếp tục hoạt động. View quote mở được ảnh tiếp theo.</figcaption></figure>
+  </section>
+  <h2>Kết quả xác minh</h2>
+  <ul>
+    <li>Chromium và WebKit đạt 54/54 mỗi trình duyệt. Type-check, lint và build đạt. Next.js có cảnh báo metadataBase đã tồn tại.</li>
+    <li>Đối chiếu ở 320, 390, 720, 768, 1024 và 1440 px. Xem cây trợ năng, kiểm tra vùng chạm, bàn phím, chuyển bước, hiệu ứng khi giảm chuyển động và lỗi tải. Không thêm điểm dừng Tab cho các chi tiết của máy.</li>
+    <li>Ảnh mở riêng ở cả năm bước khớp từng byte với PNG từ iPhone Simulator. Đã kiểm tra bố cục tương đương phóng to 200% với 720 px CSS trên khung 1440 px và ẩn trang trí khi in trên Chromium.</li>
+    <li>Khi tăng riêng cỡ chữ lên 200%, hai vùng có khung máy vẫn vừa. Ở một số chiều rộng, thanh điều hướng và mục Industries ngoài phạm vi này còn tràn ngang. Chưa kiểm tra VoiceOver, chạm trên máy thật hoặc bản công khai.</li>
+  </ul>
+  <details><summary>Hồ sơ duyệt mẫu A và yêu cầu bổ sung</summary>
+    <p>Hai phương án ban đầu ở <code>cd5ea6d</code> và báo cáo đề xuất <code>93c2000</code>. Chủ dự án duyệt A tại <code>fda21e3</code> và yêu cầu thêm thanh Home tại <code>64df710</code>. Ảnh dưới đây ghi lại thời điểm trước khi duyệt.</p>
   <section aria-label="Hai phương án">
     <figure>
       <h2>A · Có Dynamic Island</h2>
@@ -43,6 +89,7 @@
     <a href="decision.png"><img width="1050" height="568" src="decision.png" alt="Phần đầu ADR-0161 với trạng thái chờ duyệt, ba lựa chọn thiết kế và hai rủi ro về trợ năng."></a>
     <figcaption>Mở tài liệu đã lưu để kiểm tra trạng thái, quyết định và rủi ro. Ảnh chụp từ Chromium hiển thị đủ ba mục cần duyệt và hai biện pháp bảo vệ nội dung, điều hướng.</figcaption>
   </figure>
-  <p>Đã xác minh 11 liên kết tương đối trong ADR và đối chiếu hai bản minh họa. Chưa thay đổi mã trang chủ. Kiểm tra trình duyệt, phóng to, trợ năng và tải ảnh của khung thật sẽ thực hiện sau khi được duyệt.</p>
+
+  </details>
 </main>
 </html>
