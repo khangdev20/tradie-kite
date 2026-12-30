@@ -1,14 +1,14 @@
 # ADR-0161 · Khung iPhone cho ảnh ứng dụng trên trang chủ
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
-- [ ] Dùng chung khung iPhone màu graphite cho hóa đơn ở đầu trang và năm ảnh trong “One job. From start to paid.”.
-- [ ] Chọn A, thêm Dynamic Island vào khoảng trống giữa giờ và pin. Đây là ngoại lệ duy nhất đối với quy định về phần khuyết màn hình trong ADR-0135. Phương án B giữ nguyên vùng này.
-- [ ] Giữ nguyên năm ảnh PNG, liên kết “View full size”, kích thước chữ trong ảnh và cách chuyển bước.
+- [x] Dùng chung khung iPhone màu graphite cho hóa đơn ở đầu trang và năm ảnh trong “One job. From start to paid.”.
+- [x] Chọn A, thêm Dynamic Island vào khoảng trống giữa giờ và pin. Đây là ngoại lệ duy nhất đối với quy định về phần khuyết màn hình trong ADR-0135. Phương án B giữ nguyên vùng này.
+- [x] Giữ nguyên năm ảnh PNG, liên kết “View full size”, kích thước chữ trong ảnh và cách chuyển bước.
 
 ## Serious impacts
-- [ ] Người xem có thể mất thông tin nếu viền hoặc camera che nội dung. Đặt viền ngoài màn hình và kiểm tra cả năm thanh trạng thái. Ẩn phần trang trí khi không đủ chỗ.
-- [ ] Người dùng bàn phím hoặc cảm ứng có thể bị cản trở nếu khung chồng lên vùng bấm. Giữ khung ngoài thứ tự Tab, không bắt sự kiện và đo lại các vùng bấm ở màn hình hẹp.
+- [x] Người xem có thể mất thông tin nếu viền hoặc camera che nội dung. Đặt viền ngoài màn hình và kiểm tra cả năm thanh trạng thái. Ẩn phần trang trí khi không đủ chỗ.
+- [x] Người dùng bàn phím hoặc cảm ứng có thể bị cản trở nếu khung chồng lên vùng bấm. Giữ khung ngoài thứ tự Tab, không bắt sự kiện và đo lại các vùng bấm ở màn hình hẹp.
 
 ## Metadata
 - **Date created** 30/12/2026 · TRAD-190
@@ -59,7 +59,7 @@ Giữ tương phản WCAG AA tối thiểu 4,5:1 cho chữ thường và 3:1 cho
 - [ ] Xem cây trợ năng bằng Playwright, kiểm tra bàn phím, cảm ứng, giảm chuyển động, màu bắt buộc và phóng to. Ghi rõ kết quả và giới hạn của thử nghiệm trên thiết bị thật.
 
 ## 5. Human Sign-off
-- **Decision** `PENDING_HUMAN_APPROVAL`
-- **Approver** Chờ chủ dự án
-- **Date approved** Chưa có
-- **Notes / Attached conditions** Chờ xác nhận A hoặc B.
+- **Decision** `APPROVED`
+- **Approver** Chủ dự án xác nhận trong cuộc trò chuyện
+- **Date approved** 30/12/2026
+- **Notes / Attached conditions** “Duyệt A · Viền graphite và Dynamic Island”. Áp dụng ở đầu trang và cả năm bước.
