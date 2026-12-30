@@ -144,13 +144,19 @@ export class MissedCallPilot {
 
   // The provider adapter must independently correlate the outgoing leg, then
   // present the signed Realtime event. Neither the caller nor SIP From is trusted.
+  bindOutgoing(outgoing: VerifiedOutgoing): boolean {
+    const call = this.current
+    if (!call || call.stage !== 'transfer' || call.inbound.sessionId !== outgoing.sessionId ||
+        outgoing.legId === call.inbound.legId || outgoing.controlId === call.inbound.controlId ||
+        (call.legB && call.legB !== outgoing.legId) || !call.token || outgoing.token !== call.token) return false
+    call.legB = outgoing.legId
+    return true
+  }
+
   accept(outgoing: VerifiedOutgoing, incoming: VerifiedSip): Action {
     const call = this.current
     if (this.sipCalls.has(incoming.callId)) return ignore
-    if (!call || call.stage !== 'transfer' || call.inbound.sessionId !== outgoing.sessionId ||
-        outgoing.legId === call.inbound.legId || outgoing.controlId === call.inbound.controlId ||
-        !call.token || outgoing.token !== call.token) return { kind: 'reject-sip' }
-    call.legB = outgoing.legId
+    if (!call || !this.bindOutgoing(outgoing)) return { kind: 'reject-sip' }
     if (incoming.token !== call.token) {
       call.token = undefined
       call.tokenUntil = undefined
