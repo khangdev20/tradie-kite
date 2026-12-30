@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TRAD-166 · Thử nghiệm AI Missed Call Assistant</title>
+  <style>
+    body { margin: 0; font: 17px/1.55 system-ui, sans-serif; background: #fafaf7; color: #19382e }
+    main { margin: 30px auto; width: min(92%, 960px); padding: 20px 0; border-top: 5px solid #104e39 }
+    h1, h2 { line-height: 1.15; text-wrap: balance }
+    h1 { font: bold clamp(2rem, 5vw, 3.1rem)/1.14 Georgia, serif; margin: 20px 0 }
+    h2 { margin: 30px 0 12px; font-size: 1.4rem }
+    p { max-width: 83ch }
+    .review { background: #f9efce; padding: 14px; border-left: 4px solid #b87416 }
+    figure { margin: 16px 0 30px }
+    img { width: 100%; height: auto; display: block; border: 1px solid #b5c8bd; box-sizing: border-box }
+    figcaption, footer, header { font-size: .93rem; color: #395448; margin-top: 8px }
+    footer { border-top: 1px solid #b5c8bd; padding-top: 16px }
+    a { color: #06533e; text-underline-offset: .15em }
+    a:focus-visible { outline: 3px solid #813b12; outline-offset: 3px }
+    @media print { figure { break-inside: avoid } }
+  </style>
+</head>
+<body>
+<main>
+  <header>TradieKite · TRAD-166 · 31/12/2026 · <code>c33adc5</code></header>
+  <h1>Ưu tiên thử sớm AI Missed Call Assistant</h1>
+  <p>AI-05 lên <strong>P1</strong> cho thử nghiệm nội bộ. Coship chuyển từ thấp lên cao. <a href="../../decisions/PRIORITIES.md">Thứ tự xét duyệt</a> chuyển từ 4 lên 2 trong sáu đề xuất, sau phần an toàn cho khách hàng trên web. Giữ nguyên các điều kiện phát hành Free và Solo trong <a href="../../specs/2026-12-28-ai-features-first-launch.md">đặc tả AI</a>.</p>
+  <p class="review"><strong><a href="../../decisions/2026-12-30-openai-in-job-voice.md">ADR-0152</a> đang chờ duyệt.</strong> Bước đầu sau khi duyệt là mô phỏng hai trường hợp thợ bận và không trả lời, song song với chuẩn bị đường dây. Có thể làm trước Voice-to-Job và OCR.</p>
+  <h2>Điều cần chứng minh ở lần thử đầu</h2>
+  <p>Thợ được bắt máy trước. Chỉ chuyển tiếng nói sang AI khi đúng thợ đang làm việc và khách bấm 1 đồng ý. Khách có thể nghe lại hoặc từ chối. Phím 5 chỉ gửi lời nhắn sau khi phát hết nội dung đã xác nhận. Thợ duyệt mới tạo việc và tính lượt.</p>
+  <figure>
+    <img src="pilot.png" alt="Bảng năm ca thử được đề xuất gồm ngoài giờ làm việc, từ chối AI, máy bận, không trả lời và lỗi liên kết phiên SIP.">
+    <figcaption>Mở phiếu nghiệm thu trong ADR để kiểm tra giới hạn năm lượt chuyển tiếp. Bảng có đủ năm tình huống với dữ liệu giả và kết quả cần quan sát. Chưa thực hiện các cuộc gọi này.</figcaption>
+  </figure>
+  <h2>Đã kiểm tra tại máy</h2>
+  <figure>
+    <img src="checks.png" alt="Kết quả rà soát tài liệu, 126 đường dẫn nội bộ có tệp đích, chín kiểm thử Vitest của luồng cũ đều đạt.">
+    <figcaption>Kiểm tra mức ưu tiên, trạng thái ký duyệt, đường dẫn và chạy hai bộ kiểm thử cũ. Đúng thứ tự 2/6, giữ trạng thái chờ duyệt, đủ 126 tệp đích theo từng liên kết. Cả 9 ca dùng dịch vụ mô phỏng của luồng Twilio và Vapi đều đạt.</figcaption>
+  </figure>
+  <footer>Chỉ cập nhật tài liệu. Chưa triển khai hoặc thử kết nối Telnyx với OpenAI Realtime. Chưa kiểm chứng phím 5, âm thanh, chi phí và việc khôi phục hộp thư thoại trên SIM thử. Không thay đổi chuyển hướng hoặc phát sinh cước.</footer>
+</main>
+</body>
+</html>
