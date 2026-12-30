@@ -1,5 +1,26 @@
 {
   "skills": {
+    "anti-ui-slop": {
+      "commit": "02ecb838d66cb7d76ef87989726d3869af39fb91",
+      "computedHash": "a8c6effa5ff4c44c2f9d810da65eac2d28f155c77c4fbebc3d8191577a3290a5",
+      "skillPath": "plugins/all-skills/skills/anti-ui-slop/SKILL.md",
+      "source": "davepoon/buildwithclaude",
+      "sourceType": "github"
+    },
+    "frontend-design": {
+      "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "landing-page-design": {
+      "commit": "456d9e0d3e2d84c748bb143c6ca3d90c45e16213",
+      "computedHash": "98fa8463d5fc56f969d52f24512366d66655271080cb67b43ca0790d8e951bc6",
+      "skillPath": "skills/landing-page-design/SKILL.md",
+      "source": "elayadesign/ai-design-skills",
+      "sourceType": "github"
+    },
     "react-native-design": {
       "commit": "6bd882757248cbe78282d8625b61fec169bf3045",
       "computedHash": "b2fd6aef0d35018c5d7eba1e5c5a3c538f762d5b0f3e8c84eb16e9b4c8c3a06f",
