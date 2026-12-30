@@ -27,6 +27,7 @@ import { useActiveRole } from '../../hooks/useActiveRole'
 import { formatAEST } from '../../utils/dates'
 import { formatAUD } from '../../utils/gst'
 import { invoiceStatusDisplay, type InvoiceSummary } from '../invoices/InvoiceDetailScreen'
+import { invoiceDate } from '../invoices/invoiceDateLine'
 import { invoiceDisplayAmount } from '../invoices/invoiceBalance'
 import { EarningsChart } from './EarningsChart'
 import type { EarningsPeriod as Period, EarningsPoint } from './earningsSeries'
@@ -409,7 +410,7 @@ export function EarningsScreen({ navigation }: any) {
               const status = invoiceStatusDisplay(inv)
               const title = inv.customerName || inv.jobTitle || inv.invoiceNumber
               const timing = inv.status === 'PAID' && inv.paidAt
-                ? `Paid ${format(new Date(inv.paidAt), 'EEE d MMM')}`
+                ? `Paid ${format(invoiceDate(inv.paidAt, inv.timeZone), 'EEE d MMM')}`
                 : status.label
               const detail = [title !== inv.invoiceNumber && inv.invoiceNumber, timing].filter(Boolean).join(' · ')
               return (

@@ -18,6 +18,8 @@ import {
   type StatusTone,
 } from '@tradiemate/ui-native'
 import { clearCashReview, paymentParams, useCashConfirmation } from './cashPayment'
+import { CashTimeReview } from './CashTimeReview'
+import { invoiceDate } from './invoiceDateLine'
 import { InvoiceTotalCard } from './InvoiceTotalCard'
 import { invoiceBalance } from './invoiceBalance'
 import { shareInvoiceLink, type ShareOutcome } from './InvoiceLink'
@@ -55,6 +57,8 @@ export interface InvoiceSummary {
   customerEmail?: string | null
   jobTitle?: string | null
   createdAt: string
+  timeZone?: string
+  overdueDays?: number | null
   dueAt: string | null
   sentAt?: string | null
   paidAt: string | null
@@ -80,7 +84,7 @@ export const INVOICE_STATUS_TONES: Record<InvoiceSummary['status'], StatusTone> 
 
 /** The invoice list leads with the day count. All views use the same calendar days. */
 export function invoiceStatusDisplay(
-  invoice: Pick<InvoiceSummary, 'status' | 'dueAt'>,
+  invoice: Pick<InvoiceSummary, 'status' | 'dueAt' | 'overdueDays' | 'timeZone'>,
   now: Date = new Date(),
   t: TFunction = i18n.t,
   placement: 'default' | 'list' = 'default',
@@ -88,7 +92,10 @@ export function invoiceStatusDisplay(
   const tone = INVOICE_STATUS_TONES[invoice.status] ?? 'neutral'
   switch (invoice.status) {
     case 'OVERDUE': {
-      const days = invoice.dueAt ? differenceInCalendarDays(now, new Date(invoice.dueAt)) : 0
+      // Keep the last synced count offline. Only older snapshots need a local fallback.
+      const days = invoice.overdueDays === undefined && invoice.dueAt
+        ? differenceInCalendarDays(invoiceDate(now, invoice.timeZone), invoiceDate(invoice.dueAt, invoice.timeZone))
+        : invoice.overdueDays ?? 0
       const key = placement === 'list' ? 'invoices.daysOverdue' : 'invoices.days'
       return { label: days > 0 ? t(key, { count: days }) : t('invoices.overdue'), tone }
     }
@@ -104,8 +111,6 @@ export function invoiceStatusDisplay(
       return { label: String(invoice.status), tone: 'neutral' }
   }
 }
-
-const day = (iso: string) => format(new Date(iso), 'd MMM yyyy')
 
 function formatQty(qty: string | number): string {
   const n = typeof qty === 'number' ? qty : parseFloat(qty)
@@ -138,6 +143,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
   const localDraft = queue.find(item => item.action === 'CREATE_INVOICE' && item.payload.invoiceId === id)
   const { onScroll, divider } = useInvoiceScrollDivider()
   const [invoice, setInvoice] = useState<InvoiceSummary>(route.params.invoice)
+  const day = (iso: string) => format(invoiceDate(iso, invoice.timeZone), 'd MMM yyyy')
   const [items, setItems] = useState<InvoiceLineItem[]>(route.params.invoice.items ?? [])
   const [loadingDetail, setLoadingDetail] = useState(true)
   const [openingPdf, setOpeningPdf] = useState(false)
@@ -368,7 +374,8 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
         issued.current = true
         saveSnapshot(owner, 'issue-review:' + id, false)
         setInvoice(current => ({
-          ...current, status: d.status, sentAt: d.sentAt ?? current.sentAt, dueAt: d.dueAt ?? current.dueAt,
+          ...current, status: d.status, sentAt: d.sentAt ?? current.sentAt, dueAt: d.dueAt ?? null,
+          timeZone: d.timeZone ?? current.timeZone, overdueDays: d.overdueDays,
         }))
         remember('unconfirmed')
         AccessibilityInfo.announceForAccessibility(t('fieldInvoice.issueAnnouncement', { number: invoice.invoiceNumber }))
@@ -396,7 +403,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
     }
     if (invoice.status === 'SENT' || invoice.status === 'OVERDUE') return shareIssued(false)
     const statusText = invoiceStatusDisplay(invoice).label
-    const dueLine = invoice.dueAt ? ` (due ${day(invoice.dueAt)})` : ''
+    const dueLine = invoice.status !== 'DRAFT' && invoice.dueAt ? ` (due ${day(invoice.dueAt)})` : ''
     const greeting = invoice.customerName ? `Hi ${invoice.customerName.split(/\s+/)[0]}, ` : ''
     const message = `${greeting}here is your invoice ${invoice.invoiceNumber} for ${formatAUD(invoice.totalCents)}${dueLine} — ${statusText}.`
     try {
@@ -524,7 +531,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
   const details: Array<[string, string]> = [
     ['Created', day(invoice.createdAt)],
     ...(invoice.sentAt ? [[t('fieldInvoice.issued'), day(invoice.sentAt)] as [string, string]] : []),
-    ...(invoice.dueAt ? [['Due', day(invoice.dueAt)] as [string, string]] : []),
+    ...(!isDraft && invoice.dueAt ? [['Due', day(invoice.dueAt)] as [string, string]] : []),
     ...(invoice.paidAt ? [['Paid on', day(invoice.paidAt)] as [string, string]] : []),
     ...(invoice.paymentMethod
       ? [['Method', PAYMENT_METHOD_LABELS[invoice.paymentMethod] ?? invoice.paymentMethod] as [string, string]]
@@ -580,7 +587,10 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
           syncsToXero={unpaid && xeroConnected}
         />
 
-        {unpaid && cashQueued ? (
+        {cash.timeReview && invoice.id === id ? (
+          <CashTimeReview key={cash.timeReview.id} item={cash.timeReview} invoice={paymentParams(invoice)}
+            offline={offline} onRefresh={() => refresh(true)} />
+        ) : unpaid && cashQueued ? (
           <>
             <Banner title={t(cash.queued ? 'fieldInvoice.cashQueued' : 'fieldInvoice.cashCheck')} message={t('fieldInvoice.cashNotice')} />
             <Button {...sync} variant="secondary" size="sm" wrapLabel style={styles.primary} />

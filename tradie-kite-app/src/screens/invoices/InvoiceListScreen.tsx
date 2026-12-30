@@ -18,6 +18,7 @@ import {
   useWindowDimensions,
 } from 'react-native'
 import { startOfDay, startOfWeek, format } from 'date-fns'
+import { fromZonedTime } from 'date-fns-tz'
 import {
   AppText,
   Button,
@@ -48,7 +49,7 @@ import { formatAUD } from '../../utils/gst'
 import { readInvoices } from '../../services/invoiceListRead'
 import { invoiceStatusDisplay, type InvoiceSummary as Invoice } from './InvoiceDetailScreen'
 import { invoiceBalance, invoiceDisplayAmount } from './invoiceBalance'
-import { invoiceDateLine } from './invoiceDateLine'
+import { invoiceDate, invoiceDateLine } from './invoiceDateLine'
 import { useInvoiceScrollDivider } from './useInvoiceScrollDivider'
 
 type InvoiceTab = 'unpaid' | 'paid' | 'drafts' | 'voided'
@@ -280,9 +281,10 @@ export function InvoiceListScreen({ navigation, route }: any) {
     .filter(inv => inv.status === 'SENT' || inv.status === 'OVERDUE')
     .reduce((sum, inv) => sum + invoiceBalance(inv), 0)
 
-  // Paid since Monday (same week start as GET /earnings/stats?period=week), from paidAt.
+  // Earnings use Sydney's Monday. Invoice filters follow the issuing organisation.
   const now = new Date()
-  const weekStart = startOfWeek(now, { weekStartsOn: 1 })
+  const sydney = 'Australia/Sydney'
+  const weekStart = fromZonedTime(startOfWeek(invoiceDate(now, sydney), { weekStartsOn: 1 }), sydney)
   const paidThisWeek = invoices
     .filter(inv => inv.status === 'PAID' && inv.paidAt && new Date(inv.paidAt) >= weekStart)
     .reduce((sum, inv) => sum + inv.totalCents, 0)
@@ -298,7 +300,10 @@ export function InvoiceListScreen({ navigation, route }: any) {
       : tab === 'drafts' ? inv.status === 'DRAFT'
       : tab === 'voided' ? inv.status === 'VOID'
       : inv.status === 'SENT' || inv.status === 'OVERDUE'
-    return matchesTab && matchesPeriod(period, dateFor(inv), now) && matchesSearch(inv)
+    if (!matchesTab || !matchesSearch(inv)) return false
+    if (period.kind === 'all') return true
+    const date = dateFor(inv)
+    return !!date && matchesPeriod(period, invoiceDate(date, inv.timeZone), invoiceDate(now, inv.timeZone))
   })
 
   const overdueInvoices = filteredInvoices.filter(i => i.status === 'OVERDUE')
@@ -323,7 +328,7 @@ export function InvoiceListScreen({ navigation, route }: any) {
     inv => {
       if (inv.status === 'OVERDUE') return 'overdue'
       const date = dateFor(inv)
-      return date && Number.isFinite(Date.parse(date)) ? String(startOfDay(new Date(date)).getTime()) : 'missing'
+      return date && Number.isFinite(Date.parse(date)) ? String(startOfDay(invoiceDate(date, inv.timeZone)).getTime()) : 'missing'
     },
   )
   const reset = () => listRef.current?.scrollToOffset({ offset: 0, animated: false })

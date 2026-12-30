@@ -373,6 +373,8 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft, customerNam
         id: invoice.id,
         invoiceNumber: invoice.invoiceNumber ?? t('collect.waiting'),
         createdAt: invoice.createdAt ?? new Date().toISOString(),
+        timeZone: invoice.timeZone,
+        overdueDays: invoice.overdueDays,
         paidAt: invoice.paidAt ?? null,
         dueAt: invoice.dueAt ?? null,
         status: invoice.status ?? 'DRAFT',

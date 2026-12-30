@@ -8,7 +8,7 @@ export function dateLabel(date?: string | null) {
   return date && Number.isFinite(Date.parse(date)) ? format(new Date(date), 'EEE, d MMM yyyy') : 'Unknown date'
 }
 
-export function matchesPeriod(period: Period, date?: string | null, now = new Date()) {
+export function matchesPeriod(period: Period, date?: string | Date | null, now = new Date()) {
   if (period.kind === 'all') return true
   if (!date) return false
   const from = period.kind === 'week' ? startOfWeek(now, { weekStartsOn: 1 }) : startOfDay(period.from)

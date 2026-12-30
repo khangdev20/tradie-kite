@@ -161,6 +161,36 @@ describe('Invoice scrolling', () => {
 })
 
 describe('Invoices list', () => {
+  it('uses the last synced overdue count and the issuer’s calendar for labels and filtering', async () => {
+    const item = invoice({
+      status: 'OVERDUE', overdueDays: 13, timeZone: 'Australia/Sydney',
+      dueAt: '2026-01-08T13:30:00Z', customerName: 'Mia Carter',
+    })
+    serve({ '/invoices': { invoices: [item] } })
+    const r = await render(<InvoiceListScreen navigation={navigation} />)
+    const filter = (day: number) => act(async () => {
+      const date = new Date(2026, 0, day)
+      r.root.findByType(ActivityFilters).props.onApply({
+        values: ['unpaid'], period: { kind: 'custom', from: date, to: date },
+      })
+    })
+    await filter(8)
+    expect(hasText(r, 'INV-0042')).toBe(false)
+    await filter(9)
+    expect(pressable(r, 'Mia Carter, 13 days overdue, INV-0042, $286.00, Due 9 Jan 2026')).toBeDefined()
+  })
+
+  it('groups issued invoices under the same local due day across UTC midnight', async () => {
+    const timeZone = 'Australia/Perth'
+    const invoices = [
+      invoice({ id: 'a', timeZone, dueAt: '2026-06-30T16:01:00Z' }),
+      invoice({ id: 'b', timeZone, dueAt: '2026-07-01T15:59:00Z' }),
+    ]
+    serve({ '/invoices': { invoices } })
+    const r = await render(<InvoiceListScreen navigation={navigation} />)
+    expect(r.root.findByProps({ accessibilityLabel: 'Due 1 Jul 2026, 2 invoices' })).toBeDefined()
+  })
+
   it.each([
     [1, '1 day overdue'],
     [17, '17 days overdue'],
@@ -301,6 +331,17 @@ describe('Invoices list', () => {
 describe('Invoice detail', () => {
   const open = (over: Record<string, unknown> = {}) =>
     render(<InvoiceDetailScreen navigation={navigation} route={{ params: { invoice: invoice(over) } }} />)
+
+  it('hides the stale due date on a draft and uses the issuer’s calendar once issued', async () => {
+    const dates = { timeZone: 'Australia/Sydney', dueAt: '2026-01-08T13:30:00Z' }
+    expect(hasText(await open({ ...dates, status: 'DRAFT' }), 'Due')).toBe(false)
+    const issued = await open({ ...dates, status: 'OVERDUE', overdueDays: 2, sentAt: '2026-01-01T13:30:00Z' })
+    expect(hasText(issued, 'Overdue 2 days')).toBe(true)
+    expect(hasText(issued, '2 Jan 2026')).toBe(true)
+    expect(hasText(issued, '9 Jan 2026')).toBe(true)
+    const paid = await open({ ...dates, status: 'PAID', paidAt: '2026-01-09T13:30:00Z' })
+    expect(hasText(paid, '10 Jan 2026')).toBe(true)
+  })
 
   it('keeps the reference and repeats the same invoice total at large text sizes', async () => {
     jest.mocked(useWindowDimensions).mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 1.6 })
