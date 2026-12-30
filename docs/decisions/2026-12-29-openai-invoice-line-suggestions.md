@@ -82,7 +82,7 @@ Bỏ một bước xác nhận nhưng tiêu số hoá đơn, gắn báo giá và
 
 ## 3. Pre-Decision Human Accessibility & UX Audit
 
-Áp dụng [spec mobile](../specs/2026-12-25-mobile-construction-style.md), [ADR-0113](2026-12-28-mobile-form-inputs.md), [ADR-0117](2026-12-28-mobile-accessibility-device-qa.md), [mẫu Invoice](../design/Invoice.dc.html), [Job Detail](../design/JobDetail.dc.html) và [quy tắc tương phản, vùng chạm](../web_design_system_v2_spec.md).
+Áp dụng [spec mobile](../specs/2026-12-25-mobile-construction-style.md), [ADR-0113](complete/2026-12-28-mobile-form-inputs.md), [ADR-0117](complete/2026-12-28-mobile-accessibility-device-qa.md), [mẫu Invoice](../design/Invoice.dc.html), [Job Detail](../design/JobDetail.dc.html) và [quy tắc tương phản, vùng chạm](../web_design_system_v2_spec.md).
 
 ### 3.1. Semantics & Screen Reader
 

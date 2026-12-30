@@ -17,7 +17,7 @@
 - **Date created:** 2026-12-19
 - **Scope of impact:** `tradie-mate-app`, `packages/ui-native`
 - **Related spec:** [Native UI](../specs/2026-12-02-ui-native-package.md), [Authentication](../specs/2026-11-30-auth-flow.md), [Product guide](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md), [Design rules](../design/design-rules.json)
-- **Prior decisions:** [Launch scope](./2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [Mobile sign-in](./2026-12-01-mobile-sign-in-flow-completion.md), [Launch wiring](./2026-12-10-app-launch-screens-wiring.md), [Dark mode](./2026-12-11-app-design-parity-dark-mode-and-launch-polish.md), [Design parity](./2026-12-14-app-design-resync.md)
+- **Prior decisions:** [Launch scope](./2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [Mobile sign-in](./2026-12-01-mobile-sign-in-flow-completion.md), [Launch wiring](./2026-12-10-app-launch-screens-wiring.md), [Dark mode](./2026-12-11-app-design-parity-dark-mode-and-launch-polish.md), [Design parity](./complete/2026-12-14-app-design-resync.md)
 
 ---
 

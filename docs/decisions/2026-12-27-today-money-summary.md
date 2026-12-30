@@ -16,7 +16,7 @@
 
 - **Date created** 2026-12-27
 - **Scope** Chỉ phần tiền trong DashboardScreen của app. Giữ API, cách tính, định dạng AUD, luồng điều hướng, Jobs today và Invoices.
-- **Related** [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0098](2026-12-27-invoice-detail-receipt.md), [ADR-0099](2026-12-27-today-work-and-money.md), [ADR-0101](2026-12-27-invoices-ledger.md), [Mobile](../specs/2026-12-25-mobile-construction-style.md).
+- **Related** [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0098](2026-12-27-invoice-detail-receipt.md), [ADR-0099](complete/2026-12-27-today-work-and-money.md), [ADR-0101](2026-12-27-invoices-ledger.md), [Mobile](../specs/2026-12-25-mobile-construction-style.md).
 
 ## 1. Context & Problem to Solve
 

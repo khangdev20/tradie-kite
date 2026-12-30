@@ -18,7 +18,7 @@
 
 - Ngày lập 2026-12-23. Phạm vi gồm Core API, web công khai và app di động của thợ.
 - Căn cứ sản phẩm gồm [Feature Guide, nhóm A và E](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md), [phạm vi hồ sơ miễn phí và Business](../specs/2026-11-28-business-website-and-panel.md), [ADR-0003](2026-11-28-marketplace-escrow-vs-no-platform-cut.md) và [ADR-0015 §5](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md).
-- Thiết kế tham chiếu gồm [ADR-0076](2026-12-21-tradiekite-web-stitch-redesign.md), [ADR-0077](2026-12-22-find-map-centric-overlay-refactor.md), [Find](../design/Find.dc.html) và [Web Design System v2](../web_design_system_v2_spec.md).
+- Thiết kế tham chiếu gồm [ADR-0076](complete/2026-12-21-tradiekite-web-stitch-redesign.md), [ADR-0077](complete/2026-12-22-find-map-centric-overlay-refactor.md), [Find](../design/Find.dc.html) và [Web Design System v2](../web_design_system_v2_spec.md).
 
 ## 1. Hiện trạng và khoảng trống
 

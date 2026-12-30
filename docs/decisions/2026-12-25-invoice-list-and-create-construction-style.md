@@ -19,7 +19,7 @@
 - **Date created:** 2026-12-25
 - **Scope of impact:** `tradie-mate-app/src/screens/invoices/InvoiceListScreen.tsx`, `InvoiceScreen.tsx`, thành phần trình bày cục bộ và kiểm thử liên quan.
 - **Related spec:** [Product guide, Group C](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md), [Native UI](../specs/2026-12-02-ui-native-package.md), [Design rules](../design/design-rules.json)
-- **Prior decisions:** [ADR-0015](./2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0058](./2026-12-19-mobile-data-states-and-sign-in-accessibility.md), [ADR-0063](./2026-12-21-invoice-and-customer-management-upgrade.md), [ADR-0071](./2026-12-21-invoice-screens-v2-card-redesign.md), [ADR-0075](./2026-12-21-tradiekite-brand-pack-01a.md), [ADR-0083](./2026-12-25-invoice-detail-construction-style.md)
+- **Prior decisions:** [ADR-0015](./2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0058](./2026-12-19-mobile-data-states-and-sign-in-accessibility.md), [ADR-0063](./2026-12-21-invoice-and-customer-management-upgrade.md), [ADR-0071](./complete/2026-12-21-invoice-screens-v2-card-redesign.md), [ADR-0075](./2026-12-21-tradiekite-brand-pack-01a.md), [ADR-0083](./2026-12-25-invoice-detail-construction-style.md)
 
 ## 1. Context & Problem to Solve
 

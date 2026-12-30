@@ -14,7 +14,7 @@
 ## Metadata
 - **Date created:** 2026-12-26
 - **Scope of impact:** Core API, app và web · TRAD-9
-- **Related spec:** [Auth §6](../specs/2026-11-30-auth-flow.md), [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0055](2026-12-13-customer-live-tracking-completion.md)
+- **Related spec:** [Auth §6](../specs/2026-11-30-auth-flow.md), [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0055](complete/2026-12-13-customer-live-tracking-completion.md)
 
 ## 1. Context & Problem to Solve
 Core ghi UUID dạng rõ vào jobs.tracking_token khi bắt đầu chuyến. Public tracking và POST /reviews cùng đối chiếu giá trị này. JobService dựng lại URL sau khi mở lại app. Hàm lookup trong migration 0013 cũng đọc cột cũ. Chỉ sửa một handler sẽ làm các luồng này lệch nhau.

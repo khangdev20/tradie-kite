@@ -27,7 +27,15 @@ Keep routine trade-offs, implementation details, accessibility analysis and veri
 - `STATUS: APPROVED` — Confirmed and approved by the user; only then may the agent implement code and verify it.
 - `STATUS: REJECTED` — The option was rejected or superseded by another decision (kept for historical reference).
 
-Superseded or rejected decisions move to `docs/decisions/archive/` (history only, do not follow). Active and approved decisions stay in this folder.
+## Where to find a decision
+
+| Location | Contents |
+| --- | --- |
+| [This folder](./) | Proposals awaiting approval, work with open implementation or verification tasks, and standing rules such as [ADR-0015](./2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md). |
+| [Completed work](./complete/README.md) | Approved decisions with evidence that the agreed work and its required checks are complete. Consult these records when reviewing later changes. |
+| [Archive](./archive/) | Rejected or superseded decisions kept for historical reference only. |
+
+Approval authorizes implementation. Move an ADR to `complete/` once its results or linked follow-up records establish completion. Keep the original filename, status and human sign-off. Update relative links in both directions and add the record to the completed index. Use the filename to distinguish records that share an ADR number.
 
 ## Index — decisions added 2026-12-01 / 2026-12-02
 - [ADR-0031 · Complete missing mobile app screens from approved boards (mock data)](./2026-12-01-app-screen-completion-mock.md)
@@ -36,7 +44,7 @@ Superseded or rejected decisions move to `docs/decisions/archive/` (history only
 - [ADR-0019 · Wire the 12 design template packs into the Puck editor](./2026-12-01-puck-editor-template-packs.md)
 - [ADR-0018 · Import the 12 website template packs as site-schema presets](./2026-12-01-site-template-presets-import.md)
 - [ADR-0019 · Rebuild the web sign-in page on the shared design system](./2026-12-01-web-sign-in-design-system.md)
-- [ADR-0035 · Business Panel API — facade gateway and Native launch routes](./2026-12-02-business-panel-api.md)
+- [ADR-0035 · Business Panel API — facade gateway and Native launch routes](./complete/2026-12-02-business-panel-api.md)
 - [ADR-0036 · Internal API v2 — scoped reads and writes for the Business Panel](./2026-12-02-internal-api-v2.md)
 - [ADR-0037 · Panel Facade routes in scope (phases 2 and 3)](./2026-12-02-panel-facade-routes-in-scope.md)
 - [ADR-0033 · Sync the business panel prototype to the OS-style Site* boards](./2026-12-02-panel-os-design-board-sync.md)
@@ -48,12 +56,12 @@ Superseded or rejected decisions move to `docs/decisions/archive/` (history only
 - [ADR-0041 · Complete organisation tenancy and harden storefront synchronisation](./2026-12-04-phase-2-organisation-tenancy-and-storefront-sync.md)
 - [ADR-0042 · Close the Business Panel API gaps and fix the wired screens](./2026-12-05-panel-api-gaps-v2.md)
 - [ADR-0043 · Wire the Business Panel editor to the sites API](./2026-12-05-panel-editor-wiring.md)
-- [ADR-0044 · Pricing SSoT, REST contract unification, and partner foundation](./2026-12-05-phase-3-pricing-contracts-partner-foundation.md)
+- [ADR-0044 · Pricing SSoT, REST contract unification, and partner foundation](./complete/2026-12-05-phase-3-pricing-contracts-partner-foundation.md)
 - [ADR-0046 · CI database safety guards (migrate, immutability, loopback, fixtures)](./2026-12-05-ci-database-safety-guards.md)
 - [ADR-0047 · B8 launch Slices 1–2 — trust fixes, expenses, and tax report](./2026-12-05-b8-launch-slices-1-2-trust-and-expenses-tax.md)
 
 ## Index — decisions added 2026-12-13
-- [ADR-0055 · Complete customer live tracking (commute → public track page)](./2026-12-13-customer-live-tracking-completion.md)
-- [ADR-0056 · Wire the web tradie sign-up wizard (`/join`) to Core](./2026-12-13-web-tradie-join-wiring.md)
+- [ADR-0055 · Complete customer live tracking (commute → public track page)](./complete/2026-12-13-customer-live-tracking-completion.md)
+- [ADR-0056 · Wire the web tradie sign-up wizard (`/join`) to Core](./complete/2026-12-13-web-tradie-join-wiring.md)
 
 Superseded: [FullCalendar schedule (Option A)](./archive/2026-11-30-business-panel-schedule-fullcalendar.md) → replaced by [first-party schedule calendar](./2026-11-30-business-panel-first-party-schedule-calendar.md).

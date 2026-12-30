@@ -16,7 +16,7 @@
 
 - **Date created** 2026-12-27
 - **Scope** JobListScreen trên mobile. Chỉ đổi cách trình bày trong Jobs. Giữ Home, Calendar, Job Detail, bộ lọc, tìm kiếm, dock và API.
-- **Related** [Jobs](2026-12-21-jobs-list-card-redesign.md), [ADR-0092](2026-12-26-job-status-pills.md), [ADR-0095](2026-12-26-activity-group-headings.md), [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [Mobile](../specs/2026-12-25-mobile-construction-style.md).
+- **Related** [Jobs](complete/2026-12-21-jobs-list-card-redesign.md), [ADR-0092](2026-12-26-job-status-pills.md), [ADR-0095](2026-12-26-activity-group-headings.md), [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [Mobile](../specs/2026-12-25-mobile-construction-style.md).
 
 ## 1. Context & Problem to Solve
 

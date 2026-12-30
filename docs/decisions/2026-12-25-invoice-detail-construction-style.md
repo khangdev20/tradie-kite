@@ -18,7 +18,7 @@
 - **Date created:** 2026-12-25
 - **Scope of impact:** `tradie-mate-app/src/screens/invoices/InvoiceDetailScreen.tsx` và kiểm thử liên quan
 - **Related spec:** [Native UI](../specs/2026-12-02-ui-native-package.md), [Product guide, Group C](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md), [Design rules](../design/design-rules.json)
-- **Prior decisions:** [ADR-0015](./2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0059](./2026-12-21-mobile-header-and-ux-optimization.md), [ADR-0063](./2026-12-21-invoice-and-customer-management-upgrade.md), [ADR-0071](./2026-12-21-invoice-screens-v2-card-redesign.md), [Appearance](./2026-12-21-vscode-style-theme-presets-and-appearance-settings.md), [ADR-0075](./2026-12-21-tradiekite-brand-pack-01a.md)
+- **Prior decisions:** [ADR-0015](./2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0059](./2026-12-21-mobile-header-and-ux-optimization.md), [ADR-0063](./2026-12-21-invoice-and-customer-management-upgrade.md), [ADR-0071](./complete/2026-12-21-invoice-screens-v2-card-redesign.md), [Appearance](./complete/2026-12-21-vscode-style-theme-presets-and-appearance-settings.md), [ADR-0075](./2026-12-21-tradiekite-brand-pack-01a.md)
 
 ## 1. Context & Problem to Solve
 

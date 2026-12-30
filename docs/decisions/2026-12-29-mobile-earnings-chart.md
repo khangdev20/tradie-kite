@@ -16,7 +16,7 @@
 
 - **Date created** 2026-12-29 · Brisbane
 - **Scope of impact** `tradie-mate-app` · iOS và Android · TRAD-101
-- **Related spec** [Giao diện mobile](../specs/2026-12-25-mobile-construction-style.md), [Earnings](2026-12-21-earnings-screen-optimization.md), [Danh sách tiền](2026-12-27-mobile-list-polish.md), [Phạm vi](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md).
+- **Related spec** [Giao diện mobile](../specs/2026-12-25-mobile-construction-style.md), [Earnings](complete/2026-12-21-earnings-screen-optimization.md), [Danh sách tiền](complete/2026-12-27-mobile-list-polish.md), [Phạm vi](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md).
 
 ## 1. Context & Problem to Solve
 

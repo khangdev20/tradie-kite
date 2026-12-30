@@ -6,7 +6,7 @@
 - **Status:** `STATUS: APPROVED` <!-- Valid values: PENDING_HUMAN_APPROVAL | APPROVED | REJECTED -->
 - **Scope of impact:** Process and ordering. Applies to `tradie-mate-api`, `tradie-mate-app`, `tradie-mate-web`, `tradie-mate-business/*`, `packages/*` and `docs/`. This ADR changes no runtime code by itself.
 - **Related spec:** [Database schema review](../specs/2026-11-29-database-schema-review.md), [Auth flow](../specs/2026-11-30-auth-flow.md)
-- **Related decisions:** [ADR-0015 scope freeze](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) (this ADR depends on it), [ADR-0012](2026-11-30-auth-step-1-hardening.md), [ADR-0013](2026-11-30-auth-step-2-session-profiles.md), [ADR-0014](2026-11-30-c1-identity-backfill-personal-orgs-profiles.md), [ADR-0016](2026-11-30-auth-step-3-business-panel-sign-in.md), [ADR-0003](2026-11-28-marketplace-escrow-vs-no-platform-cut.md)
+- **Related decisions:** [ADR-0015 scope freeze](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) (this ADR depends on it), [ADR-0012](2026-11-30-auth-step-1-hardening.md), [ADR-0013](2026-11-30-auth-step-2-session-profiles.md), [ADR-0014](complete/2026-11-30-c1-identity-backfill-personal-orgs-profiles.md), [ADR-0016](2026-11-30-auth-step-3-business-panel-sign-in.md), [ADR-0003](2026-11-28-marketplace-escrow-vs-no-platform-cut.md)
 
 ---
 

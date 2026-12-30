@@ -13,7 +13,7 @@
 ## Metadata
 - **Date created:** 2026-12-26
 - **Scope of impact:** `tradie-mate-web` only
-- **Related spec:** [Feature Guide](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md), [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0076](2026-12-21-tradiekite-web-stitch-redesign.md), [customer payment design](../design/CustomerPay.dc.html)
+- **Related spec:** [Feature Guide](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md), [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0076](complete/2026-12-21-tradiekite-web-stitch-redesign.md), [customer payment design](../design/CustomerPay.dc.html)
 
 ## 1. Context & Problem to Solve
 StitchFooter links directly to /pay and /guide. Both /welcome and /guide lead toward /home, which displays a fixed $286 invoice. PayScreen calls setPaid(true) without a Core response. The production build includes all four routes.

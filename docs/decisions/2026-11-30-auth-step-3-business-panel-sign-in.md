@@ -6,7 +6,7 @@
 - **Status:** `STATUS: APPROVED`
 - **Scope of impact:** `tradie-mate-web`, `tradie-mate-api`, `tradie-mate-business/panel`, `tradie-mate-business/api`, and `packages/auth`
 - **Related specs:** [Auth flow, Step 3](../specs/2026-11-30-auth-flow.md#build-order-and-acceptance) · [Business website and panel](../specs/2026-11-28-business-website-and-panel.md)
-- **Related decisions:** [ADR-0006 Business service](2026-11-28-business-website-service-architecture.md) · [ADR-0007 service authentication](2026-11-28-core-outbox-and-internal-entitlements-api.md) · [ADR-0009 Business init](2026-11-29-business-init.md) · [ADR-0013 session profiles](2026-11-30-auth-step-2-session-profiles.md) · [ADR-0014 C1 backfill](2026-11-30-c1-identity-backfill-personal-orgs-profiles.md)
+- **Related decisions:** [ADR-0006 Business service](2026-11-28-business-website-service-architecture.md) · [ADR-0007 service authentication](2026-11-28-core-outbox-and-internal-entitlements-api.md) · [ADR-0009 Business init](2026-11-29-business-init.md) · [ADR-0013 session profiles](2026-11-30-auth-step-2-session-profiles.md) · [ADR-0014 C1 backfill](complete/2026-11-30-c1-identity-backfill-personal-orgs-profiles.md)
 
 ## 1. Context & Problem to Solve
 

@@ -18,7 +18,7 @@
 - **Date created:** 2026-12-21
 - **Scope of impact:** `branding`, `tradie-mate-app`, `tradie-mate-web`, `tradie-mate-business`, `tradie-mate-api`, shared UI, fixtures and active documentation.
 - **Related specs:** [Design System v2](../web_design_system_v2_spec.md), [UI components](../specs/2026-11-30-ui-component-system-greenfield.md), [Native UI](../specs/2026-12-02-ui-native-package.md), [Authentication](../specs/2026-11-30-auth-flow.md), [Business sites and Panel](../specs/2026-11-28-business-website-and-panel.md).
-- **Related decisions:** [Scope freeze](./2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [App design](./2026-12-14-app-design-resync.md), [Sign-in accessibility](./2026-12-19-mobile-data-states-and-sign-in-accessibility.md), [Onboarding](./2026-12-21-onboarding-and-auth-upgrade.md), [Display rename](./2026-12-21-tradiekite-brand-rename.md).
+- **Related decisions:** [Scope freeze](./2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [App design](./complete/2026-12-14-app-design-resync.md), [Sign-in accessibility](./2026-12-19-mobile-data-states-and-sign-in-accessibility.md), [Onboarding](./complete/2026-12-21-onboarding-and-auth-upgrade.md), [Display rename](./2026-12-21-tradiekite-brand-rename.md).
 
 ---
 

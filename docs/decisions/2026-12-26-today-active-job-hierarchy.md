@@ -17,7 +17,7 @@
 
 - **Date created:** 2026-12-26
 - **Scope of impact:** `tradie-mate-app/src/screens/dashboard/DashboardScreen.tsx`, thẻ đang làm và kiểm thử liên quan.
-- **Related spec:** [Today, đợt 1](../specs/2026-12-25-mobile-construction-style.md), [ADR-0067](2026-12-21-today-dashboard-comprehensive-upgrade.md), [ADR-0085](2026-12-25-mobile-construction-style-rollout.md), [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md).
+- **Related spec:** [Today, đợt 1](../specs/2026-12-25-mobile-construction-style.md), [ADR-0067](complete/2026-12-21-today-dashboard-comprehensive-upgrade.md), [ADR-0085](2026-12-25-mobile-construction-style-rollout.md), [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md).
 
 ## 1. Context & Problem to Solve
 

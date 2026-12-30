@@ -1,6 +1,6 @@
 # Đợt 8 · Đồng bộ ngoại tuyến, thuê bao và xét duyệt hồ sơ
 
-Ngày 29/12/2026 · TRAD-97 · [ADR-0127](../decisions/2026-12-29-offline-subscription-and-review.md)
+Ngày 29/12/2026 · TRAD-97 · [ADR-0127](../decisions/complete/2026-12-29-offline-subscription-and-review.md)
 
 ## Thử mất phản hồi sau khi đã ghi dữ liệu
 

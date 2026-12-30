@@ -6,7 +6,7 @@
 - **Status:** `STATUS: APPROVED` <!-- Valid values: PENDING_HUMAN_APPROVAL | APPROVED | REJECTED -->
 - **Scope of impact:** `tradie-mate-api` (Core / App API and the internal contract used by Business), `tradie-mate-app`
 - **Related spec:** [TradieMate auth flow, Step 2](../specs/2026-11-30-auth-flow.md#build-order-and-acceptance)
-- **Related decisions:** [ADR-0007 internal service authentication](2026-11-28-core-outbox-and-internal-entitlements-api.md), [ADR-0010 schema alignment](2026-11-29-schema-alignment-both-databases.md), [ADR-0011 migration fixes](2026-11-29-schema-alignment-fixes.md), [ADR-0012 auth hardening](2026-11-30-auth-step-1-hardening.md), [ADR-0014 C1 identity backfill](2026-11-30-c1-identity-backfill-personal-orgs-profiles.md)
+- **Related decisions:** [ADR-0007 internal service authentication](2026-11-28-core-outbox-and-internal-entitlements-api.md), [ADR-0010 schema alignment](2026-11-29-schema-alignment-both-databases.md), [ADR-0011 migration fixes](2026-11-29-schema-alignment-fixes.md), [ADR-0012 auth hardening](2026-11-30-auth-step-1-hardening.md), [ADR-0014 C1 identity backfill](complete/2026-11-30-c1-identity-backfill-personal-orgs-profiles.md)
 - **Blocked by:** ADR-0014 (C1 identity backfill) must be approved and verified in the target database before profile-required resolution is switched on.
 
 ## 1. Context & Problem to Solve
@@ -77,7 +77,7 @@ An account-only preference saves a session column but changes every device’s w
 ## 4. Verification Plan
 
 - [x] Core passes `npm run type-check`, `npm test` and the migration safety check. Verify the nullable upgrade, preserved existing sessions, foreign keys and resolver query plan on disposable PostgreSQL.
-- [x] Verify [C1 coverage and idempotency](2026-11-30-c1-identity-backfill-personal-orgs-profiles.md#4-verification-plan) and atomic signup rollback. Exercise both phone registration entry points with stubbed SMS and exercise email registration. Confirm the first session starts on the personal owner profile.
+- [x] Verify [C1 coverage and idempotency](complete/2026-11-30-c1-identity-backfill-personal-orgs-profiles.md#4-verification-plan) and atomic signup rollback. Exercise both phone registration entry points with stubbed SMS and exercise email registration. Confirm the first session starts on the personal owner profile.
 - [x] Verify independent sessions, returning sign-in after revocation, inactive accounts and organisations, invalid or ended profiles, concurrent profile switches, fallback and membership removal, and refusal of a write when fallback changes the profile.
 - [x] Verify cookie and bearer resolution, credential precedence, service-token rotation, IP allowlist enforcement, expiry, fallback headers, no-store behavior, and credential-free resolver logs. Verify the contract against the configured Neon Core target.
 - [x] Mobile passes `npm run type-check`, `npm run lint` with zero errors, and `npm test -- --runInBand`. Verify concurrent refresh coalescing, discarding responses from older logins, and retaining queued actions and their original idempotency keys when replay is paused.
@@ -95,4 +95,4 @@ An account-only preference saves a session column but changes every device’s w
 - **Decision:** `APPROVED`
 - **Approver:** Khang Vo
 - **Date approved:** 2026-11-30
-- **Notes / Attached conditions:** Approved in chat by Khang Vo on 2026-11-30. The user requested the C1 ADR before implementation. Step 2 rollout depends on approved and verified C1 coverage in the target database. [ADR-0014 C1 identity backfill](2026-11-30-c1-identity-backfill-personal-orgs-profiles.md)
+- **Notes / Attached conditions:** Approved in chat by Khang Vo on 2026-11-30. The user requested the C1 ADR before implementation. Step 2 rollout depends on approved and verified C1 coverage in the target database. [ADR-0014 C1 identity backfill](complete/2026-11-30-c1-identity-backfill-personal-orgs-profiles.md)

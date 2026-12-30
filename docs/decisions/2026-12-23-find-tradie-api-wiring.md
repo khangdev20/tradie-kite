@@ -19,14 +19,14 @@
 ## Metadata
 - **Date created:** 2026-12-23
 - **Scope of impact:** `tradie-mate-api` (`src/routes/public/index.ts`, `src/db/seed.ts`, `src/__tests__/public-tradies.test.ts`), `tradie-mate-web` (`lib/public-tradies.ts`, `app/find/FindClient.tsx`, `components/stitch/TradieMapbox.tsx`, `screens/PublicProfilePage.tsx`).
-- **Related spec:** [ADR-0015 Scope Freeze](./2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0076 TradieKite Web Stitch Redesign](./2026-12-21-tradiekite-web-stitch-redesign.md), [ADR-0077 Refactor `/find` to Full-Bleed Mapbox Canvas](./2026-12-22-find-map-centric-overlay-refactor.md).
+- **Related spec:** [ADR-0015 Scope Freeze](./2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0076 TradieKite Web Stitch Redesign](./complete/2026-12-21-tradiekite-web-stitch-redesign.md), [ADR-0077 Refactor `/find` to Full-Bleed Mapbox Canvas](./complete/2026-12-22-find-map-centric-overlay-refactor.md).
 
 ---
 
 ## 1. Context & Problem to Solve
 
 ### Current State
-- After [ADR-0077](./2026-12-22-find-map-centric-overlay-refactor.md), `/find` has a production-ready full-bleed Mapbox canvas with floating Brand Pack 01A overlays on desktop and mobile.
+- After [ADR-0077](./complete/2026-12-22-find-map-centric-overlay-refactor.md), `/find` has a production-ready full-bleed Mapbox canvas with floating Brand Pack 01A overlays on desktop and mobile.
 - However, `tradie-mate-web/app/find/FindClient.tsx` still imports static `DEMO_TRADIES` from `lib/stitch-mock-data.ts` and filters/sorts purely in client memory:
   - Typing in the Suburb input does not filter results.
   - Real tradies who enable their public profile in `tradie-mate-app` (`publicProfileEnabled: true`) never appear on `/find`.

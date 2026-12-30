@@ -5,7 +5,7 @@
 - **Status:** `STATUS: APPROVED`
 - **Scope of impact:** `tradie-mate-business/api` (Facade + Native gap routes), `tradie-mate-api` (matching internal reads/writes from ADR-0036), `packages/contracts` (panel + core-internal schemas). Does **not** touch `tradie-mate-business/panel` or any UI. Does **not** authorise phase 4, Team, Integrations, Settings, or Plan routes.
 - **Related spec:** [Panel API completion and core wiring](../specs/2026-12-02-panel-api-completion-and-core-wiring.md) §5 and §9, [Business Panel API skeleton](../specs/2026-12-02-business-panel-api.md), [Business Panel modules](../specs/2026-12-02-business-panel-modules.md)
-- **Related decisions:** [ADR-0035](2026-12-02-business-panel-api.md) (Native launch routes — approved), [ADR-0036](2026-12-02-internal-api-v2.md) (Internal API v2 — companion), [ADR-0006](2026-11-28-business-website-service-architecture.md), [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) (B4 Team freeze, B8 launch priorities), [ADR-0017](2026-12-01-launch-delivery-sequence.md)
+- **Related decisions:** [ADR-0035](complete/2026-12-02-business-panel-api.md) (Native launch routes — approved), [ADR-0036](2026-12-02-internal-api-v2.md) (Internal API v2 — companion), [ADR-0006](2026-11-28-business-website-service-architecture.md), [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) (B4 Team freeze, B8 launch priorities), [ADR-0017](2026-12-01-launch-delivery-sequence.md)
 
 ---
 

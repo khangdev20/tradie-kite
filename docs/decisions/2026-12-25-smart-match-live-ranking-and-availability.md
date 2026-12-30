@@ -21,7 +21,7 @@
 - Ngày lập 2026-12-25. Phạm vi gồm `tradie-mate-web`, `tradie-mate-api` và `tradie-mate-app`.
 - Căn cứ sản phẩm gồm [Feature Guide, nhóm A và E](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md), [hồ sơ miễn phí và Business](../specs/2026-11-28-business-website-and-panel.md) và [mô hình hồ sơ theo tổ chức](../specs/2026-11-29-database-schema-review.md).
 - Giới hạn theo [ADR-0003](2026-11-28-marketplace-escrow-vs-no-platform-cut.md), [ADR-0015 §5](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) và [ADR-0041](2026-12-04-phase-2-organisation-tenancy-and-storefront-sync.md).
-- Thiết kế theo [ADR-0076](2026-12-21-tradiekite-web-stitch-redesign.md), [Find](../design/Find.dc.html), [Book](../design/Book.dc.html) và [Web Design System v2](../web_design_system_v2_spec.md).
+- Thiết kế theo [ADR-0076](complete/2026-12-21-tradiekite-web-stitch-redesign.md), [Find](../design/Find.dc.html), [Book](../design/Book.dc.html) và [Web Design System v2](../web_design_system_v2_spec.md).
 
 ## 1. Hiện trạng và vấn đề cần giải quyết
 

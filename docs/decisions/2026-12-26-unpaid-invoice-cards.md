@@ -18,7 +18,7 @@
 - **Date created:** 2026-12-26
 - **Scope of impact:** `tradie-mate-app/src/screens/invoices/InvoiceListScreen.tsx` và kiểm thử liên quan.
 - **Related spec:** [Thiết kế mobile](../specs/2026-12-25-mobile-construction-style.md) · [Quy tắc thiết kế](../design/design-rules.json)
-- **Prior decisions:** [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) · [ADR-0058](2026-12-19-mobile-data-states-and-sign-in-accessibility.md) · [ADR-0071](2026-12-21-invoice-screens-v2-card-redesign.md) · [ADR-0084](2026-12-25-invoice-list-and-create-construction-style.md) · [ADR-0085](2026-12-25-mobile-construction-style-rollout.md)
+- **Prior decisions:** [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) · [ADR-0058](2026-12-19-mobile-data-states-and-sign-in-accessibility.md) · [ADR-0071](complete/2026-12-21-invoice-screens-v2-card-redesign.md) · [ADR-0084](2026-12-25-invoice-list-and-create-construction-style.md) · [ADR-0085](2026-12-25-mobile-construction-style-rollout.md)
 
 ## 1. Context & Problem to Solve
 
