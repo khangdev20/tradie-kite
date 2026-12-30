@@ -15,42 +15,112 @@
     .meta, a { color: #145687; font-weight: 650 }
     a { text-underline-offset: .2em }
     section { border-top: 1px solid #bfcdd9; padding-top: 1rem; margin-top: 1.8rem }
-    article { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem }
     figure { margin: 1rem 0 }
     img { display: block; width: 100%; height: auto; border: 1px solid #c9d4df; border-radius: .55rem }
     figcaption { color: #3c5368; margin-top: .75rem }
     code { overflow-wrap: anywhere }
-    @media (max-width: 44rem) { article { display: block } }
+    .shots { display: grid; gap: 1.5rem; grid-template-columns: repeat(3,minmax(0,1fr)) }
+    .shots img { max-width: 20rem; margin: auto }
+    .shots strong { display: block; color: #142d46; margin-bottom: .2rem }
+    .checks { display: grid; align-items: start; grid-template-columns: 2fr 1fr; gap: 1.8rem }
+    .checks p { margin-top: .75rem }
+    ul { padding-left: 1.3rem }
+    li { margin: .35em 0 }
+    summary { cursor: pointer; font-weight: 650; padding: .7rem 0; color: #145687 }
+    :focus-visible { outline: 3px solid #115daa; outline-offset: 3px }
+    @media (max-width: 54rem) { .checks { display: block } .shots { grid-template-columns: repeat(2,minmax(0,1fr)) } }
+    @media (max-width: 36rem) { .shots { display: block } .shots figure { margin: 1.7rem 0 } }
   </style>
 </head>
 <body>
 <main>
   <header>
-    <div class="meta">TradieKite · 30/12/2026 · TRAD-184</div>
+    <div class="meta">TradieKite · Free và Solo · 30/12/2026 · TRAD-184 / TRAD-185</div>
     <h1>Hai máy cùng sửa một công việc</h1>
-    <p><strong>Đang chờ duyệt phương án A.</strong> Đã đối chiếu <a href="../2026-12-30-provider-independent/checks.md">hai ca tái hiện</a> với Core và app. Chưa thay đổi mã sản phẩm.</p>
+    <p><strong>Đã sửa và kiểm thử tại máy phát triển.</strong> Nếu người khác vừa dời lịch, thợ thấy giờ mới trước khi xác nhận lại. Nếu hai người sửa ghi chú khác nhau, thợ đọc được cả hai bản trước khi chọn.</p>
+    <p>Ảnh chụp các màn hình React Native trên máy ảo iPhone 13 Pro Max, iOS 27.2, dùng dữ liệu mẫu và API mô phỏng. Core được kiểm thử riêng với PostgreSQL và Redis tách biệt. Chọn ảnh để xem kích thước gốc.</p>
   </header>
-  <article aria-label="Phương án đề xuất">
-    <section>
-      <h2>F09 · Dời lịch</h2>
-      <p>Hai máy cùng xem ca 9 giờ. Nếu một máy đã dời sang 11 giờ, máy còn lại phải thấy lịch mới trước khi xác nhận lựa chọn 13 giờ. Ca đã bắt đầu thì dừng tại đây.</p>
-    </section>
-    <section>
-      <h2>F10 · Lưu ghi chú</h2>
-      <p>Khi máy có mạng trở lại, giữ bản ghi chú đã sửa trên máy và bản mới trên Core. Thợ xem và chọn trong Job Detail. Hai bản giống nhau thì tự hoàn tất.</p>
-    </section>
-  </article>
   <section>
-    <h2>Kiểm tra đề xuất</h2>
-    <p>Đã kiểm tra commit <code>89e34f9</code> của <a href="../../decisions/2026-12-30-job-reschedule-and-notes-conflicts.md">ADR-0159</a>, các liên kết tương đối và định dạng Git. Phương án dùng lại phiên bản công việc và hàng đợi hiện có. Core cần cập nhật trước app.</p>
-    <figure>
-      <a href="decision.png"><img src="decision.png" width="1500" height="827" alt="ADR-0159 lúc trình duyệt, gồm hai quyết định về lịch và ghi chú cùng ba rủi ro cần xem xét."></a>
-      <figcaption>Mở bản ADR từ commit <code>89e34f9</code> để kiểm tra thứ tự duyệt. Ảnh chụp cho thấy trạng thái chờ duyệt nằm trên hai quyết định và ba tác động, đúng mẫu của repo.</figcaption>
-    </figure>
+    <h2>F09 · Lịch đã đổi từ 9 giờ sang 11 giờ</h2>
+    <p>Core chỉ dời ca đã có lịch, chưa bắt đầu và còn đúng phiên bản. Kiểm thử gửi hai yêu cầu cùng phiên bản cho thấy một yêu cầu thành công, yêu cầu kia nhận mã 409.</p>
+    <div class="shots">
+      <figure>
+        <a href="initial.png"><img src="initial.png" alt="Lịch hiện tại và giờ đang chọn đều là 9 giờ sáng mai, nút xác nhận bị vô hiệu hoá."></a>
+        <figcaption><strong>Mở phần dời lịch</strong> Giờ chọn ban đầu phải khớp lịch. App hiện 9 giờ và chờ thợ chọn giờ khác, dù ghi chú còn chờ xử lý.</figcaption>
+      </figure>
+      <figure>
+        <a href="appointment.png"><img src="appointment.png" alt="Thông báo lịch đã thay đổi, lịch hiện tại là 11 giờ, ô chọn vẫn là 8 giờ."></a>
+        <figcaption><strong>Xác nhận chọn 8 giờ</strong> Khi máy khác đã lưu 11 giờ, app cần dừng. App hiện 11 giờ, giữ lựa chọn 8 giờ và chờ xác nhận lại.</figcaption>
+      </figure>
+      <figure>
+        <a href="appointment-large.png"><img src="appointment-large.png" alt="Thông báo và giờ hiện tại hiển thị ở cỡ chữ trợ năng trong Job Detail."></a>
+        <figcaption><strong>Tăng cỡ chữ khi đang mở</strong> Cảnh báo cần đọc được và lựa chọn phải còn. Nội dung xuống dòng, cuộn được. Trở về cỡ chữ thường vẫn thấy 8 giờ.</figcaption>
+      </figure>
+    </div>
   </section>
   <section>
-    <h2>Chưa xác minh</h2>
-    <p>Sau khi duyệt, cần kiểm thử hai yêu cầu đồng thời, ghi chú mất mạng, đổi hồ sơ và mở lại ứng dụng. Chưa chạy kiểm thử thay đổi sản phẩm hoặc kiểm tra trợ năng trên thiết bị thật.</p>
+    <h2>F10 · Hai ghi chú khác nhau khi có mạng trở lại</h2>
+    <p>Core so sánh với nội dung ban đầu. Nếu bản gửi đã trùng bản lưu, đồng bộ kết thúc. Khi có khác biệt, hàng đợi giữ bản trên máy, dừng thử lại mục đó và tiếp tục gửi các thay đổi khác.</p>
+    <div class="shots">
+      <figure>
+        <a href="sync.png"><img src="sync.png" alt="Offline &amp; sync có một mục Job notes và lời nhắc mở Job Detail để so sánh."></a>
+        <figcaption><strong>Mở Offline &amp; sync</strong> Thợ cần tìm đúng việc. Danh sách hiện tên việc, ẩn nội dung ghi chú và mở đúng Job Detail khi chạm.</figcaption>
+      </figure>
+      <figure>
+        <a href="notes.png"><img src="notes.png" alt="Job Detail có hai ghi chú mẫu về vòi nước, kèm hai nút chọn."></a>
+        <figcaption><strong>Huỷ dời lịch và xem Notes</strong> Cả hai bản phải còn. App giữ lịch 11 giờ và phân biệt bản trên máy với bản đã lưu trên công việc.</figcaption>
+      </figure>
+      <figure>
+        <a href="notes-large.png"><img src="notes-large.png" alt="Hai đoạn ghi chú và hai nút Use my notes, Keep saved notes với cỡ chữ trợ năng."></a>
+        <figcaption><strong>Cuộn xem ở chữ lớn</strong> Nội dung và các nút phải đọc được. Hai đoạn tự xuống dòng và cả hai nút đều hiện đủ nhãn.</figcaption>
+      </figure>
+      <figure>
+        <a href="confirm.png"><img src="confirm.png" alt="Hộp thoại cảnh báo sẽ thay bản ghi chú đã lưu, có nút huỷ và dùng bản trên máy."></a>
+        <figcaption><strong>Thử chọn rồi huỷ</strong> App cần hỏi trước khi thay bản đã lưu. Huỷ hộp thoại giữ nguyên cả hai bản.</figcaption>
+      </figure>
+      <figure>
+        <a href="chosen.png"><img src="chosen.png" alt="Sau khi xác nhận, phần Notes chỉ còn bản trên máy với lời dặn mang vòi nước."></a>
+        <figcaption><strong>Xác nhận từng lựa chọn</strong> Mỗi lần chỉ giữ bản đã chọn. Ảnh cho thấy kết quả dùng bản trên máy. Lần thử riêng với Keep saved notes cũng giữ đúng bản.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section>
+    <h2>Kiểm thử tự động</h2>
+    <div class="checks">
+      <figure>
+        <a href="checks.png"><img src="checks.png" alt="Kết quả Vitest 512 trên 512, Jest 935 trên 935, ESLint 0 lỗi và 11 cảnh báo."></a>
+        <figcaption><strong>Chạy lại toàn bộ hai bộ kiểm thử.</strong> Yêu cầu mọi test đều qua và lint không có lỗi. Trích kết quả thực tế từ nhật ký lệnh, đã lược đường dẫn và các dòng không liên quan.</figcaption>
+      </figure>
+      <div>
+        <p><strong>Core</strong> · 512/512 ca trong 83 bộ. Thử ghi cùng lúc, ca đang làm hoặc đã đóng, ghi chú trống và chuyển trạng thái khi có ghi chú chờ gửi.</p>
+        <p><strong>App</strong> · 935/935 ca trong 77 bộ. Thử mất phản hồi, sửa khi đang gửi, thiếu bản gốc, đổi mã tạm, mở lại app, đổi hồ sơ và chữ 200% trên khung 320 × 640. Lint có 11 cảnh báo cũ, 0 lỗi.</p>
+        <p><strong>Hợp đồng</strong> · Type-check đạt cho Core, app và contracts. Build Core đạt. Tạo lại OpenAPI cho kết quả trùng khớp, 50 tham chiếu hợp lệ.</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Trước khi phát hành</h2>
+    <ul>
+      <li><strong>Cập nhật Core trước app.</strong> Bản cũ thiếu <code>expectedVersion</code> sẽ bị chặn khi dời lịch. Ghi chú thiếu <code>baseNotes</code> chỉ được chấp nhận nếu trùng bản đã lưu.</li>
+      <li>Chưa thử trên hai thiết bị thật, bàn phím ngoài, VoiceOver hay TalkBack. Chưa triển khai lên môi trường phục vụ.</li>
+      <li>Luồng phân công thợ của Business Panel có thể đổi lịch mà không tăng phiên bản công việc. Luồng này nằm ngoài phạm vi Free và Solo của ADR-0159.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>Các commit đã kiểm tra trên nhánh dev</h2>
+    <ul>
+      <li>Đề xuất, ảnh đề xuất và duyệt phương án A · <code>89e34f9</code> · <code>7e9a078</code> · <code>81c0f5f</code></li>
+      <li>Core và hợp đồng API · <code>d095eeb</code> · <code>b3aed4a</code></li>
+      <li>Dời lịch, chọn ghi chú và đồng bộ · <code>b1214da</code> · <code>e9e8106</code> · <code>8de7730</code></li>
+      <li>Dời lịch khi ghi chú đang chờ và hỗ trợ đổi cỡ chữ · <code>ba5589a</code> · <code>fd6eda8</code></li>
+    </ul>
+    <details>
+      <summary>Xem đề xuất trước khi duyệt ADR-0159</summary>
+      <figure>
+        <a href="decision.png"><img src="decision.png" alt="Bản ADR-0159 trước khi duyệt với hai lựa chọn về lịch và ghi chú, cùng các ảnh hưởng chính."></a>
+        <figcaption><strong>Đối chiếu đề xuất ở 89e34f9.</strong> Ảnh lưu thời điểm chờ duyệt cho thấy đủ hai quyết định và các ảnh hưởng. Chủ dự án đã duyệt A cho cả hai ở 81c0f5f.</figcaption>
+      </figure>
+    </details>
   </section>
 </main>
 </body>

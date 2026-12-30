@@ -68,7 +68,7 @@ The Today screen answers one question: where do I go next, and what is it worth.
 | Today | Home tab. Greeting, date, sync status, three stats (jobs today, pending, estimated earnings), a large Next job card, then Later jobs. | Next job card is the biggest element. Sync status (Online, Syncing, Offline) is always visible. |
 | Next job card | Job name, time, suburb, and a Start navigation button. | Opens the phone's maps app with the address. |
 | Jobs | Full list with filters by status and date. | Statuses: Scheduled, On the way, In progress, Completed, Invoiced, Paid. |
-| Job detail | Customer, address, one-tap Call and SMS, map snippet, notes, photos, parts checklist. | Notes and photos work offline and upload when signal returns. |
+| Job detail | Customer, address, one-tap Call and SMS, map snippet, notes, photos, parts checklist. | Notes and photos work offline. Only scheduled, upcoming jobs can be moved. If another device changes the appointment, review the latest time before confirming again. |
 | Slide to start | Slide control that tells the customer the tradie is on the way. | Slide, not tap, to prevent accidental starts. Starts arrival tracking (Group E). |
 | Mark arrived | Ends tracking and notifies the customer. | Also triggers automatically when the tradie is within about 100 m of the address. |
 | New job | Creates a job: customer, address, date and time, description, optional price. | Customer can be picked from the list or added on the spot. |
@@ -173,7 +173,7 @@ The tradie keeps their customer list, hears about what matters, and keeps workin
 | Notification settings | Chooses push, SMS and email per type. | Payment and document alerts cannot be fully switched off. |
 | Knock-off | Quiet hours on working days: notifications pause from a chosen time, customers get an automatic reply, and an optional morning summary arrives. | Urgent messages still ring. Payment and document alerts still come through, as in Notification settings. |
 | Offline mode | Jobs, customers, invoices, photos and signatures work without signal. | Everything is saved on the device first. |
-| Sync | Sends queued changes when signal returns. | Indicator: Online (green dot), Syncing, Offline (amber dot). Last write wins for notes; invoices are never overwritten. |
+| Sync | Sends queued changes when signal returns. | Online (green dot), Syncing or Offline (amber dot). If two devices edit the same job notes, identical copies sync once. When they differ, review both in Job Detail and choose which to keep. Other changes can still sync. Invoices are never overwritten. |
 | Settings | Business details, bank, notifications, privacy, sign out. | Account deletion is available in the app. |
 
 **Offline limits.** Card payments, Xero sync and live tracking need signal. In that case the app says so and keeps the invoice ready, with the payment link sent once back online.

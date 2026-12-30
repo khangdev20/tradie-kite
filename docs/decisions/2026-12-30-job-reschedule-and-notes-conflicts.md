@@ -47,9 +47,13 @@ Hai lần dời cùng ca đều trả 200. Một lệnh cũ còn dời được 
 
 ## 4. Verification Plan
 
-- [ ] Hai yêu cầu cùng phiên bản chỉ thành công một lần. Thử ca đang làm, hủy, hoàn tất, mất phản hồi và lịch vừa đổi.
-- [ ] Thử hai bản khác nhau, trùng nội dung, xóa trắng, dữ liệu cũ, sửa trong lúc gửi, đổi ID tạm, mở lại, đổi hồ sơ và chuỗi đổi trạng thái.
-- [ ] Kiểm tra hợp đồng, type-check, test Core và app trên dữ liệu tách biệt, lint app. Kiểm tra ảnh, chữ lớn, bàn phím và trình đọc màn hình, ghi rõ phần chưa thử trên máy thật.
+- [x] Hai yêu cầu cùng phiên bản chỉ thành công một lần. Thử ca đang làm, hủy, hoàn tất, mất phản hồi và lịch vừa đổi.
+- [x] Thử hai bản khác nhau, trùng nội dung, xóa trắng, dữ liệu cũ, sửa trong lúc gửi, đổi ID tạm, mở lại, đổi hồ sơ và chuỗi đổi trạng thái.
+- [x] TRAD-185 · [Báo cáo và ảnh kiểm thử](../qa/2026-12-30-job-edit-conflicts/index.html). Trên dữ liệu tách biệt, Core đạt 512/512, app 935/935. Type-check, build Core và tạo lại OpenAPI đạt. Lint app có 11 cảnh báo cũ, 0 lỗi.
+- [x] Trên máy ảo iPhone 13 Pro Max với API mô phỏng, lịch hiện tại đổi sang 11 giờ, lựa chọn 8 giờ vẫn còn. Hủy xác nhận giữ cả hai ghi chú. Thử chọn từng bản và đổi cỡ chữ khi màn hình đang mở.
+- [ ] Thử hai máy thật, bàn phím ngoài, VoiceOver và TalkBack. Chưa triển khai lên môi trường phục vụ.
+
+**Phạm vi đã kiểm tra** · Core phải lên trước app. Phiên bản dùng chung cho lịch và trạng thái của job. Ghi chú so sánh riêng với nội dung ban đầu. Thao tác phân công thợ qua Business Panel vẫn có thể đổi ngày mà không tăng phiên bản, nằm ngoài phạm vi Free/Solo của quyết định này.
 
 ## 5. Human Sign-off
 
