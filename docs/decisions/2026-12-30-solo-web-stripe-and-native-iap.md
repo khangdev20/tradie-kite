@@ -107,9 +107,14 @@ Tab theo thứ tự gói hiện tại, giá, mua hoặc quản lý, khôi phục
 
 ### Stripe
 
+[Biên bản TRAD-177](../qa/2026-12-30-solo-web-checkout.md) ghi nhận kiểm thử từ trang giá đến Checkout và Portal trên HTTPS cục bộ.
+
+- [x] **Core cục bộ.** Kiểm tra kiểu, 473 ca tự động, đăng nhập chủ tài khoản, khóa phiên theo hồ sơ, chặn đường về tùy ý và tránh mở phiên trùng giữa app và web.
+- [x] **Website.** Kiểm tra kiểu, lint và build. Kiểm thử giao diện trên Chromium và WebKit. Giao dịch Stripe Sandbox A$19 từ bảng giá qua đăng nhập, quay lại sau khi hủy, thẻ bị từ chối, thử lại cùng phiên, kích hoạt và Portal. Xác minh tiêu điểm, bàn phím và cây truy cập.
+- [x] **Webhook.** Core xử lý 7 sự kiện Sandbox riêng biệt. Đã kiểm tra chuyển Free → Solo → Free. Dùng mô phỏng để kiểm tra mất mạng và đường về trước webhook.
 - [ ] **App nội bộ.** Thử Checkout và Portal trên máy thật, kiểm tra khi hủy, quay về từ trình duyệt, mở lại app và đổi hồ sơ. Quyền phải do Core xác nhận.
-- [ ] **Core.** `npm run type-check`, `npm test`. Thử hai tài khoản, hai hồ sơ, mua đồng thời trên web và app, sai chủ, sai môi trường, thông báo tới muộn, trùng, thiếu và đối soát lại. Mỗi thay đổi quyền chỉ phát một lần.
-- [ ] **Web.** `npm run type-check`, `npm run lint`, `npm run build`. Dùng Stripe Sandbox từ trang giá qua đăng nhập hoặc đăng ký, kiểm tra trang HTTPS thành công, hủy, thẻ bị từ chối, thử lại, mất mạng, webhook trước/sau redirect và Portal. Kiểm tra endpoint staging riêng. Dùng `browser_snapshot` với Playwright MCP nếu có, thử bàn phím và trình đọc màn hình.
+- [ ] **Staging.** Kiểm tra endpoint webhook công khai, cookie trên tên miền triển khai, hai tài khoản, đổi hồ sơ, phiên đồng thời và đối soát khi thiếu sự kiện.
+- [ ] **Khả năng truy cập.** Kiểm tra với trình đọc màn hình thật.
 
 ### IAP · Hoãn đến khi có tài khoản Apple Developer
 
