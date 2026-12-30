@@ -1,26 +1,26 @@
 # ADR-0155 · Đăng ký Solo qua Stripe · Hoãn IAP đến khi có tài khoản Apple Developer
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
 **Chỉ đạo ngày 30/12/2026.** Tiếp tục dùng Stripe Checkout và Customer Portal hiện có trên bản app thử nội bộ. Hoãn IAP trên cả iOS và Android đến khi chủ dự án có tài khoản Apple Developer. Khi đó mới xem xét lại thiết kế IAP. Việc có tài khoản không tự phê duyệt triển khai.
 
-**Phạm vi chờ duyệt cho website**
+**Phạm vi đã duyệt cho website**
 
-- [ ] Bổ sung Stripe Checkout và Customer Portal trên web với đường về HTTPS. Giữ đường về app hiện tại. Dùng chung khách hàng Stripe và quyền Solo tại Core để tránh đăng ký hai lần.
-- [ ] Giữ giá mục tiêu tại Úc là A$19/tháng cho người đăng ký sớm và A$29/tháng giá chuẩn. Giữ giá sáng lập khi thuê bao liên tục. Chốt khác biệt về dùng thử giữa ADR-0127 và điều khoản trước khi mở bán.
+- [x] Bổ sung Stripe Checkout và Customer Portal trên web với đường về HTTPS. Giữ đường về app hiện tại. Dùng chung khách hàng Stripe và quyền Solo tại Core để tránh đăng ký hai lần.
+- [x] Giữ giá mục tiêu tại Úc là A$19/tháng cho người đăng ký sớm và A$29/tháng giá chuẩn. Giữ giá sáng lập khi thuê bao liên tục. Chốt khác biệt về dùng thử giữa ADR-0127 và điều khoản trước khi mở bán.
 
 ## Serious impacts
 
-- [ ] Một thợ có thể mở Checkout từ web và app cùng lúc. Kiểm tra quyền và phiên đang chờ trước khi tạo phiên mới. Giữ quyền theo kết quả Core xác minh kể cả khi người dùng đóng trình duyệt.
-- [ ] Đường về sai có thể khiến người dùng tưởng thanh toán thất bại và thử mua lại. Core chọn đường về theo kênh. Hiển thị trạng thái chờ và cho kiểm tra lại nếu webhook đến muộn.
-- [ ] Bản app thử nội bộ đang mở Stripe qua trình duyệt. Trước khi phân phối qua cửa hàng, rà soát quy định thanh toán của từng cửa hàng và cách người đã mua quản lý thuê bao.
+- [x] Một thợ có thể mở Checkout từ web và app cùng lúc. Kiểm tra quyền và phiên đang chờ trước khi tạo phiên mới. Giữ quyền theo kết quả Core xác minh kể cả khi người dùng đóng trình duyệt.
+- [x] Đường về sai có thể khiến người dùng tưởng thanh toán thất bại và thử mua lại. Core chọn đường về theo kênh. Hiển thị trạng thái chờ và cho kiểm tra lại nếu webhook đến muộn.
+- [x] Bản app thử nội bộ đang mở Stripe qua trình duyệt. Trước khi phân phối qua cửa hàng, rà soát quy định thanh toán của từng cửa hàng và cách người đã mua quản lý thuê bao.
 
 ## Metadata
 
 - **Date created:** 2026-12-30
-- **Scope of impact:** TRAD-176 · Stripe Sandbox cho web và Core, giữ tương thích với bản app nội bộ. Chưa thay đổi điều khoản, bật Live hoặc phát hành lên cửa hàng.
+- **Scope of impact:** TRAD-176, TRAD-177 · Stripe Sandbox cho web và Core, giữ tương thích với bản app nội bộ. Chưa thay đổi điều khoản, bật Live hoặc phát hành lên cửa hàng.
 - **Related spec:** [Quyền chủ tài khoản](../specs/2026-11-30-auth-flow.md), [mô hình dữ liệu](../specs/2026-11-29-database-schema-review.md), [màn BillingPlan](../specs/2026-12-25-mobile-construction-style.md), [đặc tả sản phẩm](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md).
 - **Related decisions:** [ADR-0016](2026-11-30-auth-step-3-business-panel-sign-in.md), [ADR-0056](complete/2026-12-13-web-tradie-join-wiring.md), [ADR-0097](2026-12-26-account-controls-and-reauthentication.md), [ADR-0127](complete/2026-12-29-offline-subscription-and-review.md), [ADR-0145](2026-12-30-mobile-option-b-app-wide.md), [ADR-0154](complete/2026-12-30-stripe-sandbox-solo-plan-provisioning-script.md).
 
@@ -120,7 +120,7 @@ Tab theo thứ tự gói hiện tại, giá, mua hoặc quản lý, khôi phục
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** Chờ chủ dự án
-- **Date approved:** Chưa duyệt
-- **Notes / Attached conditions:** Ngày 30/12/2026, chủ dự án yêu cầu giữ Stripe tạm thời và hoãn IAP iOS, Android đến khi có tài khoản Apple Developer. Luồng web mới và thay đổi chính sách dùng thử chưa được duyệt.
+- **Decision:** `APPROVED`
+- **Approver:** Chủ dự án
+- **Date approved:** 2026-12-30
+- **Notes / Attached conditions:** “duyệt ADR-0155, triển khai Stripe Checkout trên website giúp tôi nhé”. Duyệt phần Stripe Sandbox trên website, gồm Checkout, Portal và đường về HTTPS. Giữ Stripe cho app nội bộ. Hoãn cả hai tích hợp IAP đến khi có tài khoản Apple Developer. Giữ cách thu hiện tại của ADR-0127. Cần chốt nội dung dùng thử trước khi mở bán. Chưa duyệt Live hoặc thay đổi điều khoản.
