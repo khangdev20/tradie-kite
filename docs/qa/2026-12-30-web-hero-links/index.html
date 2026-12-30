@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-192 · Liên kết AI trên trang chủ TradieKite</title>
+<style>
+* {box-sizing:border-box}
+body {max-width:1010px;margin:auto;padding:3rem 5% 5rem;background:#fafaf7;color:#193a30;font:16px/1.55 system-ui,sans-serif}
+header {border-bottom:2px solid #104b38;padding-bottom:1em}
+h1,h2,strong {color:#104b38;line-height:1.2}
+h1 {font-size:clamp(1.9rem,4vw,2.65rem);letter-spacing:-.035em;margin:.35em 0}
+h2 {font-size:1.38rem;margin:1.6em 0 .8em}
+p,ul {max-width:78ch}
+small {font-weight:650;color:#52675e}
+figure {margin:0 0 1.6em}
+img {display:block;max-width:100%;height:auto;margin:auto;border:1px solid #cad8ce;border-radius:6px}
+a {display:block;width:fit-content;margin:auto}
+a:focus-visible {outline:3px solid #104b38;outline-offset:3px}
+figcaption {max-width:612px;margin:.65em auto;font-size:.96rem}
+strong {display:block;margin-bottom:.3em}
+section {display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+li {margin:.55em 0}
+code {font-size:.94em;overflow-wrap:anywhere}
+@media(max-width:640px){body{padding-top:1.5rem}section{display:block}}
+</style>
+</head>
+<body>
+<header>
+<small>TradieKite · TRAD-192 · 30/12/2026 · Web</small>
+<h1>Liên kết AI ở đầu trang chủ</h1>
+<p>Mục “See 5 ways AI could help” dùng lại nét bút vàng của tiêu đề. “See plans” và “Find one” có chữ đậm hơn và đường gạch chân rõ hơn. Giữ nguyên nội dung, thứ tự và đích của cả ba liên kết theo ADR-0158.</p>
+<small>Mã đã kiểm tra <code>2371000</code> · Bản đối chiếu <code>fdd129b</code></small>
+</header>
+<main>
+<h2>So sánh tại cùng vị trí</h2>
+<figure><a href="before-detail.png"><img src="before-detail.png" alt="Ba liên kết cỡ nhỏ gạch chân xanh dưới điều kiện gói Free"></a><figcaption><strong>Trước · fdd129b</strong>Mở trang chủ ở 1440 px để đối chiếu ảnh phản hồi. Cả ba liên kết cùng cỡ 14 px, khó phân biệt mục AI.</figcaption></figure>
+<figure><a href="after-detail.png"><img src="after-detail.png" alt="Dòng See 5 ways AI could help có nét bút vàng nằm giữa hai liên kết chữ đậm"></a><figcaption><strong>Sau · 2371000</strong>Mở lại ở 1440 px để kiểm tra điểm nhấn. Mục AI lên 16 px, có nét vàng và mũi tên 20 px. Hai bên vẫn đọc được trên một hàng.</figcaption></figure>
+<h2>Bố cục trên máy tính và điện thoại</h2>
+<figure><a href="after-1152.jpg"><img src="after-1152.jpg" alt="Ba liên kết nằm cùng hàng dưới nút Start free với ảnh hoá đơn ở bên phải"></a><figcaption><strong>Máy tính · 1152 px</strong>Thu cửa sổ còn 1152 px để kiểm tra khoảng cách. Cả ba liên kết nằm vừa cột trái và Start free vẫn là nút chính. Ở 1024 px, Find one xuống hàng như trước.</figcaption></figure>
+<section aria-label="Bố cục di động">
+<figure><a href="after-320.jpg"><img src="after-320.jpg" alt="Mục AI nằm một dòng giữa thông tin gói Free và nhãn Sample invoice"></a><figcaption><strong>Màn hình hẹp · 320 px</strong>Mở ở chiều rộng nhỏ nhất đã thử để tìm chỗ tràn. See plans vẫn nằm cạnh giới hạn gói Free. Chữ và mũi tên AI vừa một dòng.</figcaption></figure>
+<figure><a href="hero-mobile.jpg"><img src="hero-mobile.jpg" alt="Mục AI căn giữa phía trên ảnh mẫu, Find one có khung focus bên dưới ảnh"></a><figcaption><strong>WebKit · 390 px</strong>Dùng bàn phím đến liên kết cuối để kiểm tra vị trí khi xếp dọc. Khung chọn bao quanh Find one, không đè lên ảnh điện thoại.</figcaption></figure>
+</section>
+<h2>Tương tác và khả năng tiếp cận</h2>
+<figure><a href="hover.png"><img src="hover.png" alt="Mũi tên hướng xuống thấp hơn cạnh dòng chữ AI màu xanh đậm"></a><figcaption><strong>Di chuột · Chromium</strong>Rê chuột vào mục AI để kiểm tra phản hồi. Chữ chuyển màu đậm hơn và mũi tên hạ 2 px. Khi bật giảm chuyển động, mũi tên đứng yên.</figcaption></figure>
+<figure><a href="focus.png"><img src="focus.png" alt="Viền xanh bao trọn liên kết AI, nét bút và mũi tên"></a><figcaption><strong>Bàn phím · Chromium</strong>Nhấn Tab sau See plans để kiểm tra vị trí đang chọn. Khung hiện rõ quanh toàn bộ mục AI và tách khỏi hai mục bên cạnh.</figcaption></figure>
+<figure><a href="contrast.png"><img src="contrast.png" alt="Cả ba liên kết được gạch chân bằng màu xanh hệ thống trên nền trắng"></a><figcaption><strong>Màu hệ thống · Chromium</strong>Bật mô phỏng forced colors để kiểm tra khi bỏ màu vàng. Nét trang trí ẩn đi và trình duyệt gạch chân liên kết AI bằng màu hệ thống.</figcaption></figure>
+<h2>Kết quả kiểm tra</h2>
+<ul>
+<li><code>npm run type-check</code>, <code>npm run lint</code>, <code>npm run build</code> và <code>git diff --check</code> đều đạt. Next.js vẫn cảnh báo về <code>metadataBase</code> của ảnh chia sẻ.</li>
+<li>Playwright chạy <code>scripts/check-web-ux.mjs</code> trên bản dựng cục bộ. Chromium đạt 54/54 và WebKit đạt 54/54. Các luồng dịch vụ trong bộ kiểm thử dùng dữ liệu mô phỏng.</li>
+<li>Đã đo ở 320, 352, 390, 416, 440, 640, 768, 1024, 1152, 1200, 1280 và 1440 px trên cả hai trình duyệt. Vùng nhấn tối thiểu 44 × 44 px, không tràn ngang. Chữ AI màu #104B38 trên nền #FAFAF7 có độ tương phản 9,63:1.</li>
+<li>Cây trợ năng nhận đủ ba liên kết, lần lượt trỏ tới <code>#pricing</code>, <code>#ai-preview</code> và <code>/find</code>. Đã kiểm tra thứ tự bàn phím ở 320, 390 và 1440 px. Nét bút chỉ để trang trí.</li>
+</ul>
+<p>Ảnh chụp trực tiếp trên bản dựng cục bộ. Chọn ảnh để xem kích thước gốc. Hóa đơn và khách hàng là dữ liệu mẫu. Chưa thử trên điện thoại thật hoặc trình đọc màn hình. Chưa triển khai lên máy chủ.</p>
+</main>
+</body>
+</html>
