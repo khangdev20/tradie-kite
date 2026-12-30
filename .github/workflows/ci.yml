@@ -191,17 +191,20 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: tradie-kite-app/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            tradie-kite-app/package-lock.json
+
+      # Metro consumes ui-native source, while expense types come from contracts/dist.
+      - name: Install and build mobile workspace dependencies
+        run: |
+          npm ci -w @tradiemate/ui-native -w @tradiemate/domain -w @tradiemate/contracts --no-audit --no-fund --ignore-scripts
+          npm run build -w @tradiemate/domain
+          npm run build -w @tradiemate/contracts
 
       - name: Install mobile dependencies
         working-directory: tradie-kite-app
         run: npm ci --no-audit --no-fund
-
-      # file:../packages/ui-native resolves outside the app tree; install its peer/dev
-      # deps so tsc can find react / react-native from that package root.
-      - name: Install ui-native type-check dependencies
-        working-directory: packages/ui-native
-        run: npm install --no-audit --no-fund --ignore-scripts
 
       - name: Type-check mobile
         working-directory: tradie-kite-app

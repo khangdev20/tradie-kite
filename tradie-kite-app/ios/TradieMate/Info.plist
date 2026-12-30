@@ -65,7 +65,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>TradieKite uses your location to show customers your ETA</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>TradieKite saves job photos to your library</string>
+	<string>TradieKite lets you select photos from your library to attach to a job.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIBackgroundModes</key>

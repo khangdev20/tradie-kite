@@ -23,6 +23,8 @@ const createNavigatorMock = () => ({
 })
 
 jest.mock('@react-navigation/native', () => ({
+  usePreventRemove: jest.fn(),
+  useIsFocused: () => true,
   NavigationContainer: ({ children }) => children,
 }))
 
@@ -47,6 +49,8 @@ jest.mock('@rnmapbox/maps', () => ({
   ShapeSource: 'ShapeSource',
   LineLayer: 'LineLayer',
   PointAnnotation: 'PointAnnotation',
+  MarkerView: 'MarkerView',
+  StyleURL: { Light: 'light', Dark: 'dark' },
 }))
 
 jest.mock('@stripe/stripe-react-native', () => ({
@@ -233,6 +237,11 @@ jest.mock('@react-native-community/datetimepicker', () => ({
   __esModule: true,
   default: 'DateTimePicker',
   DateTimePickerAndroid: { open: jest.fn() },
+}))
+
+jest.mock('react-native-image-picker', () => ({
+  launchCamera: jest.fn(),
+  launchImageLibrary: jest.fn(),
 }))
 
 jest.mock('@react-native-documents/picker', () => ({

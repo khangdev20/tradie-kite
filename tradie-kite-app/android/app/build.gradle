@@ -117,6 +117,7 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    implementation("androidx.activity:activity:1.12.4")
 
     // VisionCamera pulls 1.5.0-alpha03, which crashes on Android 17 when
     // enumerating a camera with dynamic range profile 8192 (b/519796838).

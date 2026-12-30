@@ -42,6 +42,9 @@ def verify(app, host, distribution):
           and aps == allowed.get('aps-environment'))
     apple = 'com.apple.developer.applesignin'
     check('Sign in with Apple', 'Default' in signed.get(apple, []) and bool(allowed.get(apple)))
+    tap = 'com.apple.developer.proximity-reader.payment.acceptance'
+    check('Tap to Pay on iPhone in provisioning profile', allowed.get(tap) is True)
+    check('Tap to Pay on iPhone in app signature', signed.get(tap) is True)
     domains = 'com.apple.developer.associated-domains'
     check('Associated domain for password reset', 'applinks:' + host in signed.get(domains, []) and bool(allowed.get(domains)))
     check('Remote notifications in background', 'remote-notification' in info.get('UIBackgroundModes', []))
