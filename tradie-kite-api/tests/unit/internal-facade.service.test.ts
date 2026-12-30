@@ -88,7 +88,7 @@ describe('pure facade helpers', () => {
     expect(deriveQuoteState('accepted', 0)).toBe('accepted')
     expect(deriveQuoteState('declined', 1)).toBe('declined')
     expect(deriveQuoteState('expired', 0)).toBe('expired')
-    expect(deriveQuoteState('draft', 0)).toBeNull()
+    expect(deriveQuoteState('draft', 0)).toBe('draft')
   })
 
   it('formats a day in the org timezone', () => {

@@ -53,13 +53,14 @@ type FormDialogProps = {
   error?: string
   issues?: FormIssues
   dirty?: boolean
+  hideCancel?: boolean
   onBack?: () => void
   disabled?: boolean
 }
 
 /** Mount while open. Native modal semantics isolate the background and trap focus. */
 export function FormDialog({
-  title, submitLabel, children, onSubmit, onCancel, onBack, pending, error, issues, dirty, disabled,
+  title, submitLabel, children, onSubmit, onCancel, onBack, pending, error, issues, dirty, disabled, hideCancel,
 }: FormDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -119,7 +120,7 @@ export function FormDialog({
           {error && <p role="alert" className="break-words rounded-tm-os-control bg-tm-danger-tint p-3 text-[13px] text-tm-danger-text">{error}</p>}
         </fieldset>
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-tm-os-line p-4">
-          {dirty !== false && <Button type="button" className="mr-auto min-h-11!" variant="secondary" disabled={pending} onClick={cancel}>Cancel</Button>}
+          {!hideCancel && <Button type="button" className="mr-auto min-h-11!" variant="secondary" disabled={pending} onClick={cancel}>Cancel</Button>}
           {onBack && <Button type="button" className="min-h-11!" variant="secondary" disabled={pending} onClick={onBack}>Edit</Button>}
           <Button type="submit" className="min-h-12!" disabled={disabled} aria-disabled={pending || disabled}>{pending ? 'Saving…' : submitLabel}</Button>
         </div>

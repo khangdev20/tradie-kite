@@ -11,7 +11,9 @@ vi.mock('../../panel-session', () => ({
 const uuid = (n: string) => `${n.repeat(8)}-${n.repeat(4)}-4${n.repeat(3)}-8${n.repeat(3)}-${n.repeat(12)}`
 const summary = {
   winRate: 0.6, waitingCents: 932000, averageReplyHours: 4, exclusions: [],
-  nudgeEligibleCount: 3, periodFrom: '2026-12-01', periodTo: '2026-12-05', waitingCount: 4,
+  nudgeEligibleCount: 3, nudgeRevision: 'a'.repeat(64),
+  nudgeRecipients: ['Tom R.', 'Lisa M.', 'Hannah W.'].map((customerName, index) => ({ quoteId: uuid(String(index + 1)), customerName })),
+  periodFrom: '2026-12-01', periodTo: '2026-12-05', waitingCount: 4,
   averageWonCents: 185000,
   previous: { winRate: 0.52, averageReplyHours: 6, averageWonCents: 170000 },
   won: {
@@ -77,12 +79,15 @@ describe('Quotes', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Tom R.' })).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: 'Nudge open quotes' }))
     const dialog = screen.getByRole('dialog')
-    // Confirm names the exact eligible count (ADR-0042 D6).
-    expect(within(dialog).getByText(/3 customers/)).toBeTruthy()
+    // Confirm the exact group before texting any customer.
+    expect(within(dialog).getByText(/3 reminders/)).toBeTruthy()
+    expect(within(dialog).getByText('Lisa M.')).toBeTruthy()
+    expect(fn.mock.calls.some(([u]) => u.includes('/quotes/nudge'))).toBe(false)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send nudges' }))
     await waitFor(() => {
       const call = fn.mock.calls.find(([u]) => String(u).includes('/quotes/nudge'))
       expect(call).toBeTruthy()
+      expect(JSON.parse(call![1]?.body as string)).toEqual({ nudgeRevision: summary.nudgeRevision })
       expect(new Headers((call![1] as RequestInit).headers).get('Idempotency-Key')).toMatch(/[0-9a-f-]{36}/)
     })
   })
@@ -90,7 +95,7 @@ describe('Quotes', () => {
   it('empty lists, no Fast replies / Why you lost (stay removed)', async () => {
     mockFetch((url) => (url.includes('/quotes/summary') ? ok({ winRate: null, waitingCents: 0, averageReplyHours: null, exclusions: [] }) : ok({ items: [], nextCursor: null })))
     renderPage()
-    await waitFor(() => expect(screen.getByText('Nothing waiting to be opened.')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('No quotes awaiting a response.')).toBeTruthy())
     expect(screen.queryByText(/Fast replies/i)).toBeNull()
     expect(screen.queryByText(/Why you lost/i)).toBeNull()
   })
@@ -100,5 +105,180 @@ describe('Quotes', () => {
       '/v1/quotes/summary': [summary, 'Cooktop install'],
       '/v1/quotes': [{ items: [quote], nextCursor: null }, 'Bathroom reno · Bardon'],
     })
+  })
+})
+
+describe('ADR-0156 · Quote operations', () => {
+  const customer = { id: quote.customerId, name: quote.customerName, phone: '0412 345 678', suburb: 'Ascot', source: 'MANUAL', jobsCount: 2, spentCents: 0, lastJobAt: null }
+  const job = { jobId: uuid('6'), title: 'Wall lights', status: 'UPCOMING', scheduledAt: null, completedAt: null, invoice: null }
+  const draft = {
+    id: quote.id, updatedAt: '2026-12-30T06:00:00.000Z', status: 'draft', customerId: customer.id, customerName: customer.name,
+    jobId: job.jobId, jobTitle: job.title, validUntil: null, totalCents: 11000, gstCents: 1000, gstRegistered: true,
+    items: [{ description: 'Fit lights', kind: 'labour', quantity: 1, unitPriceCents: 10000, lineTotalCents: 10000 }],
+  }
+  const shared = { ...draft, status: 'sent', validUntil: '2027-01-12' }
+  const detailUrl = '/v1/quotes/' + quote.id
+  const privateLink = 'https://example.com/quote#test-only-opaque-link'
+  const button = (name: string | RegExp) => screen.getByRole('button', { name })
+  function openDrafts() {
+    fireEvent.click(screen.getByRole('radio', { name: 'Drafts' }))
+  }
+  const change = (field: string, value: string) => fireEvent.change(screen.getByLabelText(field), { target: { value } })
+
+  function setup(handler: (url: string, init: RequestInit) => Response | undefined = () => undefined) {
+    const calls = vi.fn(async (url: string, init: RequestInit) => {
+      const response = handler(url, init)
+      if (response) return response
+      if (url === '/v1/quotes/summary') return Response.json(summary)
+      if (url === '/v1/customers') return Response.json({ items: [customer], nextCursor: null })
+      if (url.endsWith('/jobs')) return Response.json({
+        items: [job, { ...job, jobId: uuid('7'), title: 'Completed repair', status: 'COMPLETED' }], nextCursor: null,
+      })
+      if (url === detailUrl) return Response.json(draft)
+      if (url === '/v1/quotes?state=draft') return Response.json({ items: [{ ...quote, state: 'draft', sentAt: null }], nextCursor: null })
+      return Response.json({ items: [quote], nextCursor: null })
+    })
+    vi.stubGlobal('fetch', calls)
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={qc}><QuotesPage /></QueryClientProvider>)
+    return { qc, writes: () => calls.mock.calls.filter(([, init]) => init.method === 'POST' || init.method === 'PUT') }
+  }
+
+  it('creates a draft with an upcoming job and exact cents, then reviews the server totals separately', async () => {
+    const { writes } = setup((url, init) => url === '/v1/quotes' && init.method === 'POST'
+      ? Response.json({ id: quote.id, updatedAt: draft.updatedAt }) : undefined)
+    fireEvent.click(button('New quote'))
+    fireEvent.click(await screen.findByRole('button', { name: /0412 345 678/ }))
+    await screen.findByRole('option', { name: job.title })
+    expect(screen.queryByRole('option', { name: 'Completed repair' })).toBeNull()
+    change('Job (optional)', job.jobId)
+    change('Description', 'Fit lights')
+    change('Quantity', '1.125')
+    change('Unit price (AUD)', '19.999')
+    fireEvent.click(button('Save draft'))
+    expect(writes()).toHaveLength(0)
+    expect(document.activeElement).toBe(screen.getByLabelText('Unit price (AUD)'))
+    change('Unit price (AUD)', '19.99')
+    fireEvent.click(button('Add line'))
+    expect(document.activeElement).toBe(screen.getAllByLabelText('Description')[1])
+    fireEvent.click(button('Remove line 2'))
+    expect(document.activeElement).toBe(screen.getByLabelText('Description'))
+    fireEvent.click(button('Save draft'))
+    await screen.findByRole('button', { name: 'Edit draft' })
+    expect(screen.getByText('$110.00')).toBeTruthy()
+    expect(writes()).toHaveLength(1)
+    expect(JSON.parse(writes()[0][1].body as string)).toEqual({
+      customerId: customer.id, jobId: job.jobId,
+      items: [{ description: 'Fit lights', quantity: 1.125, unitPriceCents: 1999, kind: 'labour' }],
+    })
+    expect(screen.getByRole('radio', { name: 'Drafts' }).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('keeps the original revision and user edits when another operator changes a draft', async () => {
+    const { writes } = setup((url, init) => url === detailUrl && init.method === 'PUT' ? Response.json({
+      code: 'CONFLICT', details: { code: 'QUOTE_CHANGED' }, error: 'Quote changed.',
+    }, { status: 409 }) : undefined)
+    openDrafts()
+    fireEvent.click(await screen.findByRole('button', { name: /Open quote/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit draft' }))
+    change('Description', 'Replace lamps')
+    fireEvent.click(button('Save draft'))
+    await screen.findByRole('button', { name: 'Reopen quote' })
+    expect(screen.getByDisplayValue('Replace lamps')).toBeTruthy()
+    expect((button('Save draft') as HTMLButtonElement).disabled).toBe(true)
+    expect(writes()[0][1].method).toBe('PUT')
+    expect(JSON.parse(writes()[0][1].body as string)).toMatchObject({
+      updatedAt: draft.updatedAt, draft: { customerId: customer.id, items: [{ description: 'Replace lamps' }] },
+    })
+    vi.stubGlobal('confirm', () => true)
+    fireEvent.click(button('Reopen quote'))
+    expect(await screen.findByText('Fit lights')).toBeTruthy()
+  })
+
+  it.each([draft, shared])('confirms link creation for $status and keeps the URL out of the page and cache', async current => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const { writes, qc } = setup(url => {
+      if (url === detailUrl) return Response.json(current)
+      if (url === detailUrl + '/share') return Response.json({ url: privateLink, validUntil: shared.validUntil })
+    })
+    if (current.status === 'draft') openDrafts()
+    fireEvent.click(await screen.findByRole('button', { name: /Open quote/ }))
+    fireEvent.click(await screen.findByRole('button', { name: current.status === 'draft' ? 'Create link' : 'Create another link' }))
+    if (current.status === 'sent') expect(screen.getByText(/original expiry stays at 12 Jan 2027/)).toBeTruthy()
+    expect(writes()).toHaveLength(0)
+    fireEvent.click(button('Create private link'))
+    const copy = await screen.findByRole('button', { name: 'Copy link' })
+    expect(writes()).toHaveLength(1)
+    expect(JSON.parse(writes()[0][1].body as string)).toEqual({ updatedAt: current.updatedAt })
+    expect(document.body.textContent).not.toContain(privateLink)
+    expect(writeText).not.toHaveBeenCalled()
+    fireEvent.click(copy)
+    await screen.findByText('Link copied.')
+    expect(writeText).toHaveBeenCalledWith(privateLink)
+    expect(JSON.stringify(qc.getQueryCache().getAll().map(query => query.state))).not.toContain(privateLink)
+    expect(JSON.stringify(qc.getMutationCache().getAll().map(query => query.state))).not.toContain(privateLink)
+    fireEvent.click(button('Done'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('requires a fresh review and explicit confirmation after losing a link response', async () => {
+    const { writes } = setup(url => {
+      if (url === detailUrl) return Response.json(shared)
+      if (url === detailUrl + '/share') throw new Error('lost')
+    })
+    fireEvent.click(await screen.findByRole('button', { name: /Open quote/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Create another link' }))
+    fireEvent.click(button('Create private link'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Reload' }))
+    await screen.findByRole('button', { name: 'Create another link' })
+    expect(writes()).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull()
+  })
+
+  it('does not claim customers opened a quote and shows the accepted job without sharing actions', async () => {
+    setup(url => url === detailUrl ? Response.json({ ...shared, status: 'accepted' }) : undefined)
+    const open = await screen.findByRole('button', { name: /Open quote/ })
+    expect(screen.queryByText(/^(Not opened|Opened)$/)).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Awaiting response' })).toBeTruthy()
+    fireEvent.click(open)
+    await screen.findByText('Accepted')
+    expect(screen.getByText('Linked job · Wall lights')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Create .*link|Edit draft/ })).toBeNull()
+  })
+
+  it('keeps the quiet-hours reason distinct from a changed group', async () => {
+    setup(url => {
+      if (url === '/v1/quotes/nudge') return Response.json({
+        error: 'Reminders are unavailable during quiet hours.', code: 'CONFLICT', details: { code: 'SMS_QUIET_HOURS' },
+      }, { status: 409 })
+    })
+    await screen.findByText('Win rate')
+    fireEvent.click(button('Nudge open quotes'))
+    fireEvent.click(button('Send nudges'))
+    await screen.findByText('Reminders are unavailable during quiet hours.')
+    expect(screen.queryByText(/reminder list changed/)).toBeNull()
+  })
+
+  it('refreshes changed reminder recipients and requires a second explicit review', async () => {
+    let changed = false
+    const { writes } = setup(url => {
+      if (url === '/v1/quotes/nudge') {
+        changed = true
+        return Response.json({ error: 'Group changed', code: 'CONFLICT', details: { code: 'NUDGE_GROUP_CHANGED' } }, { status: 409 })
+      }
+      if (changed && url === '/v1/quotes/summary') return Response.json({
+        ...summary, nudgeRevision: 'b'.repeat(64), nudgeEligibleCount: 1, nudgeRecipients: [{ quoteId: uuid('3'), customerName: 'Anne' }],
+      })
+    })
+    await screen.findByText('Win rate')
+    fireEvent.click(button('Nudge open quotes'))
+    fireEvent.click(button('Send nudges'))
+    await screen.findByText(/reminder list changed/)
+    expect((button('Send nudges') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(button('Cancel'))
+    fireEvent.click(button('Nudge open quotes'))
+    expect(within(screen.getByRole('dialog')).getByText('Anne')).toBeTruthy()
+    expect(writes()).toHaveLength(1)
   })
 })

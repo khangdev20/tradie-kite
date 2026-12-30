@@ -130,3 +130,91 @@ describe('Panel operations (ADR-0156)', () => {
     } finally { await app.close() }
   })
 })
+
+describe('Panel quotes (ADR-0156)', () => {
+  const id = '55555555-5555-4555-8555-555555555555'
+  const updatedAt = '2026-12-30T10:00:00.000Z'
+  const privateLink = { url: 'https://customers.example.test/quote#private', validUntil: '2027-01-12' }
+  const draft = { customerId, jobId, items: [
+    { description: 'Service', quantity: 1.5, unitPriceCents: 20000, kind: 'labour' },
+  ] }
+  const detail = {
+    ...draft, id, updatedAt, customerName: 'Sam', status: 'draft', validUntil: null, totalCents: 30000, gstCents: 0,
+  }
+
+  it('keeps drafts opt-in and sends the authenticated profile on a detail read', async () => {
+    const fetchCore = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(result({ items: [{
+        id, customerName: 'Sam', jobId, state: 'draft', totalCents: 30000, openedCount: 0, sentAt: null, lastOpenedAt: null,
+      }], nextCursor: null }))
+      .mockResolvedValueOnce(result({ ...detail, url: privateLink.url }))
+    vi.stubGlobal('fetch', fetchCore)
+    const app = buildApp(options('manager'))
+    try {
+      const page = await app.inject({ url: '/v1/quotes?state=draft', headers })
+      expect(page.json().items[0]).toMatchObject({ id, state: 'draft', jobId, sentAt: null })
+      expect(new URL(String(fetchCore.mock.calls[0][0])).searchParams.get('state')).toBe('draft')
+      const response = await app.inject({ url: `/v1/quotes/${id}`, headers })
+      expect(response.json()).toEqual(detail)
+      expect(fetchCore).toHaveBeenLastCalledWith(`https://core.example.test/internal/orgs/${orgId}/quotes/${id}`,
+        expect.objectContaining({ headers: expect.objectContaining({ 'x-actor-profile-id': profileId }) }))
+    } finally { await app.close() }
+  })
+
+  it('validates drafts and update versions, with separate uncached link issuance on Workers', async () => {
+    const saved = { id, updatedAt }
+    const fetchCore = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(result({ ...saved, url: privateLink.url }))
+      .mockResolvedValueOnce(result(saved))
+      .mockResolvedValueOnce(result(privateLink))
+    vi.stubGlobal('fetch', fetchCore)
+    const app = await createFetchApp(options('owner'))
+    const send = (method: string, path: string, payload: unknown) => app.request(`${origin}/v1/quotes${path}`, {
+      method, headers: { ...headers, 'idempotency-key': method + path }, body: JSON.stringify(payload),
+    })
+    for (const input of [
+      { ...draft, items: [] }, { ...draft, orgId }, { ...draft, items: [{ ...draft.items[0], quantity: 1.0001 }] },
+    ]) expect((await send('POST', '', input)).status).toBe(422)
+    expect((await send('PUT', `/${id}`, { draft })).status).toBe(422)
+    expect((await send('POST', `/${id}/share`, {})).status).toBe(422)
+    expect(fetchCore).not.toHaveBeenCalled()
+
+    const createdQuote = await send('POST', '', draft)
+    expect(createdQuote.status).toBe(201)
+    expect(await createdQuote.json()).toEqual(saved)
+    const edited = await send('PUT', `/${id}`, { updatedAt, draft })
+    expect(await edited.json()).toEqual(saved)
+    expect(JSON.parse(String(fetchCore.mock.calls[1][1]?.body))).toEqual({ updatedAt, draft })
+    const shared = await send('POST', `/${id}/share`, { updatedAt })
+    expect(await shared.json()).toEqual(privateLink)
+    expect(shared.headers.get('cache-control')).toBe('private, no-store')
+    expect(fetchCore).toHaveBeenLastCalledWith(`https://core.example.test/internal/orgs/${orgId}/quotes/${id}/share`,
+      expect.objectContaining({ method: 'POST', cache: 'no-store', redirect: 'error', body: JSON.stringify({ updatedAt }) }))
+    expect(fetchCore).toHaveBeenCalledTimes(3)
+  })
+
+  it('requires a confirmed group, reports changed revisions, and never reflects Core secrets', async () => {
+    const fetchCore = vi.fn<typeof fetch>()
+    for (const code of ['NUDGE_GROUP_CHANGED', 'QUOTE_CHANGED', 'LINK_ALREADY_ISSUED']) {
+      fetchCore.mockResolvedValueOnce(Response.json({ error: { code, message: privateLink.url, details: privateLink } }, { status: 409 }))
+    }
+    vi.stubGlobal('fetch', fetchCore)
+    const app = buildApp(options('manager'))
+    try {
+      const send = (path: string, payload: object, method: 'POST' | 'PUT' = 'POST') =>
+        app.inject({ method, url: '/v1/quotes/' + path, payload, headers })
+      expect((await send('nudge', {})).statusCode).toBe(422)
+      expect((await send('nudge', { nudgeRevision: 'reviewed', recipients: [] })).statusCode).toBe(422)
+      for (const [response, code] of [
+        [await send('nudge', { nudgeRevision: 'reviewed' }), 'NUDGE_GROUP_CHANGED'],
+        [await send(id, { updatedAt, draft }, 'PUT'), 'QUOTE_CHANGED'],
+        [await send(`${id}/share`, { updatedAt }), 'LINK_ALREADY_ISSUED'],
+      ] as const) {
+        expect(response.statusCode).toBe(409)
+        expect(response.json().details).toEqual({ code })
+        expect(response.body).not.toContain(privateLink.url)
+      }
+      expect(fetchCore).toHaveBeenCalledTimes(3)
+    } finally { await app.close() }
+  })
+})

@@ -186,7 +186,8 @@ describe('internal facade routes', () => {
     facade.nudgeQuotes.mockResolvedValue({ nudged: 2 })
     const app = await build()
     const res = await app.inject({
-      method: 'POST', url: `/internal/orgs/${ORG}/quotes/nudge`, headers: { ...auth, 'idempotency-key': 'k3' },
+      method: 'POST', url: `/internal/orgs/${ORG}/quotes/nudge`, headers: { ...auth, 'idempotency-key': 'k3', 'x-actor-profile-id': PROFILE },
+      payload: { nudgeRevision: 'a'.repeat(64) },
     })
     expect(res.statusCode).toBe(200)
     expect(res.json().data).toEqual({ nudged: 2 })

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
-import { z } from 'zod'
+import { panelQuoteDraftSchema, type PanelQuoteDraft } from '@tradiemate/contracts'
 import { db, type DbTransaction } from '../config/db'
 import { customerWebOrigin } from '../config/integrations'
 import { idempotencyKeys } from '../db/schema/audit'
@@ -12,17 +12,6 @@ import { tradies } from '../db/schema/tradies'
 import { AppError } from '../utils/errors'
 import { issueDocumentLink } from './customer-link.service'
 import { calculateInvoiceTotals } from './invoice.service'
-
-const quoteInput = z.object({
-  customerId: z.string().uuid(),
-  jobId: z.string().uuid().nullable().optional(),
-  items: z.array(z.object({
-    description: z.string().trim().min(1).max(250),
-    quantity: z.number().positive().max(99999).refine(n => Number(n.toFixed(3)) === n),
-    unitPriceCents: z.number().int().min(0).max(999999999),
-    kind: z.enum(['labour', 'material', 'call_out']),
-  }).strict()).min(1).max(50),
-}).strict()
 
 export const unavailableQuote = () => new AppError('This quote is unavailable.', 404, 'QUOTE_NOT_FOUND')
 const staleDraft = () => new AppError('Quote changed. Reopen it and try again.', 409, 'QUOTE_CHANGED')
@@ -90,9 +79,8 @@ export async function requireQuotedJob(tx: DbTransaction, orgId: string, custome
 type SaveAction = { key: string } | { id: string; updatedAt: string }
 
 export async function saveQuote(orgId: string, body: unknown, action: SaveAction) {
-  const parsed = quoteInput.safeParse(body)
+  const parsed = panelQuoteDraftSchema.safeParse(body)
   if (!parsed.success) throw new AppError('Check the customer and line items.', 422, 'INVALID_QUOTE')
-  const { customerId, jobId, items } = parsed.data
 
   return db.transaction(async tx => {
     let claimId: string | undefined
@@ -112,40 +100,8 @@ export async function saveQuote(orgId: string, body: unknown, action: SaveAction
         return prior.response
       }
       claimId = claim.id
-    } else {
-      const [draft] = await tx.select(quoteFields).from(quotes).where(ownQuote(orgId, action.id)).for('update')
-      if (!draft) throw unavailableQuote()
-      if (draft.status !== 'draft' || draft.updatedAt.toISOString() !== action.updatedAt) throw staleDraft()
     }
-
-    const org = await quoteBusiness(tx, orgId)
-    const [customer] = await tx.select({ id: customers.id }).from(customers)
-      .where(and(eq(customers.orgId, orgId), eq(customers.id, customerId)))
-    if (!customer) throw new AppError('Customer not found.', 404, 'CUSTOMER_NOT_FOUND')
-    if (jobId) await requireQuotedJob(tx, orgId, customerId, jobId)
-
-    const gstRegistered = org.gstRegistered === true
-    const totals = calculateInvoiceTotals(items, { gstRegistered })
-    if (totals.totalCents <= 0 || totals.totalCents > 2147483647) {
-      throw new AppError('Check the quote total.', 422, 'INVALID_QUOTE_TOTAL')
-    }
-    const values = { customerId, jobId: jobId ?? null, gstCents: totals.gstCents, totalCents: totals.totalCents }
-    const [quote] = 'key' in action
-      ? await tx.insert(quotes).values({ ...values, orgId }).returning(quoteFields)
-      : await tx.update(quotes).set(values).where(ownQuote(orgId, action.id)).returning(quoteFields)
-    if ('id' in action) {
-      await tx.delete(quoteItems).where(and(eq(quoteItems.orgId, orgId), eq(quoteItems.quoteId, quote.id)))
-    }
-    // Round cumulative amounts so the allocated line GST always sums to the header.
-    let subtotal = 0
-    let allocated = 0
-    await tx.insert(quoteItems).values(totals.lines.map((line, index) => {
-      subtotal += line.lineTotalCents
-      const next = gstRegistered ? Math.round(subtotal / 10) : 0
-      const gstCents = next - allocated
-      allocated = next
-      return { ...line, orgId, quoteId: quote.id, gstCents, kind: items[index].kind }
-    }))
+    const quote = await writeQuoteDraft(tx, orgId, parsed.data, 'id' in action ? action : undefined)
     if (claimId) {
       await tx.update(idempotencyKeys).set({ status: 'completed', response: quote })
         .where(and(eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.id, claimId)))
@@ -154,25 +110,69 @@ export async function saveQuote(orgId: string, body: unknown, action: SaveAction
   })
 }
 
+/** The caller owns the transaction, audit and replay record. */
+export async function writeQuoteDraft(
+  tx: DbTransaction, orgId: string, draft: PanelQuoteDraft, edit?: { id: string; updatedAt: string },
+) {
+  const { customerId, jobId, items } = draft
+  if (edit) {
+    const [current] = await tx.select(quoteFields).from(quotes).where(ownQuote(orgId, edit.id)).for('update')
+    if (!current) throw unavailableQuote()
+    if (current.status !== 'draft' || current.updatedAt.toISOString() !== edit.updatedAt) throw staleDraft()
+  }
+
+  const org = await quoteBusiness(tx, orgId)
+  const [customer] = await tx.select({ id: customers.id }).from(customers)
+    .where(and(eq(customers.orgId, orgId), eq(customers.id, customerId)))
+  if (!customer) throw new AppError('Customer not found.', 404, 'CUSTOMER_NOT_FOUND')
+  if (jobId) await requireQuotedJob(tx, orgId, customerId, jobId)
+
+  const gstRegistered = org.gstRegistered === true
+  const totals = calculateInvoiceTotals(items, { gstRegistered })
+  if (totals.totalCents <= 0 || totals.totalCents > 2147483647) {
+    throw new AppError('Check the quote total.', 422, 'INVALID_QUOTE_TOTAL')
+  }
+  const values = { customerId, jobId: jobId ?? null, gstCents: totals.gstCents, totalCents: totals.totalCents }
+  const [quote] = !edit
+    ? await tx.insert(quotes).values({ ...values, orgId }).returning(quoteFields)
+    : await tx.update(quotes).set(values).where(ownQuote(orgId, edit.id)).returning(quoteFields)
+  if (edit) {
+    await tx.delete(quoteItems).where(and(eq(quoteItems.orgId, orgId), eq(quoteItems.quoteId, quote.id)))
+  }
+  // Round cumulative amounts so the allocated line GST always sums to the header.
+  let subtotal = 0
+  let allocated = 0
+  await tx.insert(quoteItems).values(totals.lines.map((line, index) => {
+    subtotal += line.lineTotalCents
+    const next = gstRegistered ? Math.round(subtotal / 10) : 0
+    const gstCents = next - allocated
+    allocated = next
+    return { ...line, orgId, quoteId: quote.id, gstCents, kind: items[index].kind }
+  }))
+  return quote
+}
+
 export async function shareQuote(orgId: string, id: string, updatedAt: string) {
+  return db.transaction(tx => issueQuoteLink(tx, orgId, id, updatedAt))
+}
+
+export async function issueQuoteLink(tx: DbTransaction, orgId: string, id: string, updatedAt: string) {
   const url = new URL('/quote', customerWebOrigin())
-  return db.transaction(async tx => {
-    const [quote] = await tx.select(quoteFields).from(quotes).where(ownQuote(orgId, id)).for('update')
-    if (!quote) throw unavailableQuote()
-    if (!['draft', 'sent'].includes(quote.status) || updatedAt !== quote.updatedAt.toISOString()) throw staleDraft()
-    const org = await quoteBusiness(tx, orgId)
-    if (quote.jobId) await requireQuotedJob(tx, orgId, quote.customerId, quote.jobId)
-    // Re-sharing must never extend a previously issued price.
-    const [terms] = await tx.execute<{ valid_until: string; expiry: string }>(sql`
-      select d::text valid_until, (d + 1)::timestamp at time zone ${org.zone} expiry
-      from (select coalesce(${quote.validUntil}::date, ${org.today}::date + 13) as d) t`)
-    if (terms.valid_until < org.today) throw new AppError('This quote has expired.', 409, 'QUOTE_EXPIRED')
-    if (quote.status === 'draft' || !quote.validUntil) {
-      await tx.update(quotes).set({ status: 'sent', validUntil: terms.valid_until }).where(ownQuote(orgId, id))
-      await tx.insert(quoteEvents).values({ orgId, quoteId: id, kind: 'sent' })
-    }
-    const { token } = await issueDocumentLink(tx, orgId, id, 'quote', new Date(terms.expiry))
-    url.hash = token
-    return { url: url.toString(), validUntil: terms.valid_until }
-  })
+  const [quote] = await tx.select(quoteFields).from(quotes).where(ownQuote(orgId, id)).for('update')
+  if (!quote) throw unavailableQuote()
+  if (!['draft', 'sent'].includes(quote.status) || updatedAt !== quote.updatedAt.toISOString()) throw staleDraft()
+  const org = await quoteBusiness(tx, orgId)
+  if (quote.jobId) await requireQuotedJob(tx, orgId, quote.customerId, quote.jobId)
+  // Re-sharing must never extend a previously issued price.
+  const [terms] = await tx.execute<{ valid_until: string; expiry: string }>(sql`
+    select d::text valid_until, (d + 1)::timestamp at time zone ${org.zone} expiry
+    from (select coalesce(${quote.validUntil}::date, ${org.today}::date + 13) as d) t`)
+  if (terms.valid_until < org.today) throw new AppError('This quote has expired.', 409, 'QUOTE_EXPIRED')
+  if (quote.status === 'draft' || !quote.validUntil) {
+    await tx.update(quotes).set({ status: 'sent', validUntil: terms.valid_until }).where(ownQuote(orgId, id))
+    await tx.insert(quoteEvents).values({ orgId, quoteId: id, kind: 'sent' })
+  }
+  const { token } = await issueDocumentLink(tx, orgId, id, 'quote', new Date(terms.expiry))
+  url.hash = token
+  return { url: url.toString(), validUntil: terms.valid_until }
 }

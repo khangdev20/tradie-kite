@@ -39,7 +39,10 @@ const overviewResponse = {
   native: { enquiriesNew: 1, enquiriesTotal: 2, viewsLast7Days: 12, sitesLive: 1 },
 }
 const reports = { period: 'quarter', revenueCents: 3505000, jobsCount: 118, averageJobCents: 29500, repeatRate: 0.41, weeklyRevenueCents: [182000], basGstCollectedCents: 318636, basGstOnExpensesCents: 41200, exclusions: [] }
-const quotesSummary = { winRate: 0.6, waitingCents: 932000, averageReplyHours: 4, exclusions: [], nudgeEligibleCount: 3 }
+const quotesSummary = { winRate: 0.6, waitingCents: 932000, averageReplyHours: 4, exclusions: [], nudgeEligibleCount: 3,
+  gstRegistered: true, nudgeRevision: 'a'.repeat(64),
+  nudgeRecipients: ['Tom R.', 'Alex H.', 'Jo S.'].map((customerName, i) => ({ quoteId: uuid(String(i + 5)), customerName })),
+}
 const quote = (id: string, name: string) => ({ id, customerName: name, state: 'opened', totalCents: 160000, openedCount: 2, sentAt: '2026-11-20T00:00:00Z', lastOpenedAt: null })
 const review = (id: string, name: string) => ({ id, rating: 5, body: `Review from ${name}`, customerName: name, reply: null, createdAt: '2026-12-01T00:00:00Z', profileId: null })
 const customer = (id: string, name: string, source = 'MANUAL') => ({ id, name, phone: '0431220118', suburb: 'Paddington', source, jobsCount: 1, spentCents: 124000, lastJobAt: null })
@@ -145,7 +148,7 @@ describe('D6 / D6b: Quotes nudge count and reply label', () => {
     expect(screen.getByText('Customers answer in')).toBeTruthy()
     expect(screen.queryByText('Average reply')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Nudge open quotes' }))
-    expect(within(screen.getByRole('dialog')).getByText(/3 customers/)).toBeTruthy()
+    expect(within(screen.getByRole('dialog')).getByText(/3 reminders/)).toBeTruthy()
   })
 
   it('the nudge button is off when Core says no one is eligible', async () => {

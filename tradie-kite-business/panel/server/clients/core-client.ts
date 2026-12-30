@@ -1,6 +1,7 @@
 import { storefrontSnapshot } from '@tradiemate/contracts'
 import type {
   CoreApiClient,
+  CoreCallContext,
   CreateJobFromEnquiryInput,
   OrgEntitlements,
   SendSmsInput,
@@ -69,6 +70,7 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     path: string,
     body: unknown,
     opts?: { idempotencyKey?: string; actorProfileId?: string; requestId?: string },
+    timeoutMs = 3_000,
   ): Promise<T> {
     const headers: Record<string, string> = {
       ...authHeader,
@@ -81,9 +83,10 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     const res = await fetch(`${base}${path}`, {
       method: 'POST',
       redirect: 'error',
+      cache: 'no-store',
       headers,
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(3_000),
+      signal: AbortSignal.timeout(timeoutMs),
     })
     const json = await readJson(res)
     return unwrapData<T>(res, json, path)
@@ -108,8 +111,11 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     return qs ? `${path}?${qs}` : path
   }
 
-  async function get<T>(path: string, query?: Record<string, string | number | boolean | undefined>): Promise<T> {
-    const res = await fetchRetry(`${base}${withQuery(path, query)}`, { headers: authHeader })
+  async function get<T>(path: string, query?: Record<string, string | number | boolean | undefined>, ctx?: CoreCallContext): Promise<T> {
+    const headers: Record<string, string> = { ...authHeader }
+    if (ctx?.actorProfileId) headers['x-actor-profile-id'] = ctx.actorProfileId
+    if (ctx?.requestId) headers['x-request-id'] = ctx.requestId
+    const res = await fetchRetry(`${base}${withQuery(path, query)}`, { headers, redirect: 'error', cache: 'no-store' })
     const json = await readJson(res)
     return unwrapData<T>(res, json, path)
   }
@@ -128,6 +134,7 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     if (opts.requestId) headers['x-request-id'] = opts.requestId
     const res = await fetch(`${base}${path}`, {
       method: 'PUT',
+      redirect: 'error',
       headers,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(3_000),
@@ -190,6 +197,7 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     getSchedule: (orgId, query) => get(`${org(orgId)}/schedule`, query),
     getQuotesSummary: (orgId) => get(`${org(orgId)}/quotes/summary`),
     listQuotes: (orgId, query) => get(`${org(orgId)}/quotes`, query),
+    getQuote: (orgId, id, ctx) => get(`${org(orgId)}/quotes/${encodeURIComponent(id)}`, undefined, ctx),
     getReviewsSummary: (orgId) => get(`${org(orgId)}/reviews/summary`),
     listReviews: (orgId, query) => get(`${org(orgId)}/reviews`, query),
     getPanelContext: (accountId, query) =>
@@ -204,7 +212,15 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
       put(`${org(orgId)}/customers/${encodeURIComponent(customerId)}/notes`, { notes }, { idempotencyKey, ...ctx }),
     assignJob: (orgId, jobId, body, idempotencyKey, ctx) =>
       put(`${org(orgId)}/jobs/${encodeURIComponent(jobId)}/assignment`, body, { idempotencyKey, ...ctx }),
-    nudgeQuotes: (orgId, idempotencyKey, ctx) => post(`${org(orgId)}/quotes/nudge`, {}, { idempotencyKey, ...ctx }),
+    createQuote: (orgId, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/quotes`, body, { idempotencyKey, ...ctx }),
+    updateQuote: (orgId, id, body, idempotencyKey, ctx) =>
+      put(`${org(orgId)}/quotes/${encodeURIComponent(id)}`, body, { idempotencyKey, ...ctx }),
+    shareQuote: (orgId, id, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/quotes/${encodeURIComponent(id)}/share`, body, { idempotencyKey, ...ctx }),
+    // Up to twenty individual submissions. One attempt, below the browser's deadline.
+    nudgeQuotes: (orgId, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/quotes/nudge`, body, { idempotencyKey, ...ctx }, 20_000),
     replyToReview: (orgId, reviewId, reply, idempotencyKey, ctx) =>
       put(`${org(orgId)}/reviews/${encodeURIComponent(reviewId)}/reply`, { reply }, { idempotencyKey, ...ctx }),
     remindInvoice: (orgId, invoiceId, idempotencyKey, ctx) =>

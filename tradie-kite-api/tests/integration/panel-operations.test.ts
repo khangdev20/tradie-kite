@@ -11,7 +11,7 @@ const job = { title: 'Replace tap', address: '1 Example St', day: '2027-01-11', 
 const inline = { ...job, customerName: 'Inline Customer', customerPhone: '0400 000 001' }
 type Org = { accountId: string; orgId: string; profileId: string }
 
-describe.skipIf(!fixtureUrl)('ADR-0156 Panel customer and job creation', () => {
+describe.skipIf(!fixtureUrl)('ADR-0156 Panel operations', () => {
   let api: FastifyInstance
   let sql: ReturnType<typeof postgres>
   let auth: { authorization: string }
@@ -203,5 +203,123 @@ describe.skipIf(!fixtureUrl)('ADR-0156 Panel customer and job creation', () => {
     } finally {
       await sql`delete from entitlement_overrides where id = ${override.id}`
     }
+  })
+
+  describe('quotes', () => {
+    const lines = [{ description: 'Tap repair', kind: 'labour', quantity: 1.5, unitPriceCents: 10000 }]
+    const draft = (customerId: string) => ({ customerId, items: lines })
+    async function makeCustomer() {
+      const response = await post('customers', { name: 'Panel Customer', phone: '0410 555 121' })
+      expect(response.statusCode, response.body).toBe(201)
+      return response.json().data.id as string
+    }
+    const quote = (method: 'POST' | 'PUT' | 'GET', path: string, payload?: object, key: string = randomUUID(),
+      profileId = manager) => api.inject({
+      method, url: `/internal/orgs/${owner.orgId}/quotes${path}`, payload,
+      headers: { ...auth, 'idempotency-key': key, 'x-actor-profile-id': profileId },
+    })
+
+    it('checks profile, customer, job, ownership and line prices before storing a draft', async () => {
+      const customerId = await makeCustomer()
+      const { jobId } = (await post('jobs', { ...job, customerId })).json().data
+      for (const actor of [tradie, other.profileId]) {
+        expect((await quote('POST', '', draft(customerId), randomUUID(), actor)).statusCode).toBe(403)
+      }
+      expect((await quote('POST', '', draft(foreignId))).statusCode).toBe(404)
+      expect((await quote('POST', '', draft(customerId), '')).statusCode).toBe(422)
+      expect((await quote('POST', '', { ...draft(customerId), items: [{ ...lines[0], quantity: 1.0001 }] })).statusCode).toBe(422)
+      expect((await quote('POST', '', { ...draft(customerId), items: [{ ...lines[0], unitPriceCents: 0 }] })).statusCode).toBe(422)
+      const otherCustomerId = await makeCustomer()
+      expect((await quote('POST', '', { ...draft(otherCustomerId), jobId })).statusCode).toBe(409)
+      const created = await quote('POST', '', { ...draft(customerId), jobId })
+      expect(created.statusCode, created.body).toBe(201)
+      const { id, updatedAt } = created.json().data
+      expect((await quote('GET', '/' + id, undefined, randomUUID(), tradie)).statusCode).toBe(403)
+      expect((await quote('GET', '/' + id)).json().data).toMatchObject({ jobId, jobTitle: job.title })
+      await sql`update jobs set status = 'CANCELLED' where id = ${jobId}`
+      const conflict = await quote('POST', '/' + id + '/share', { updatedAt })
+      expect(conflict.statusCode).toBe(409)
+      expect(conflict.json().error.code).toBe('QUOTE_JOB_UNAVAILABLE')
+    })
+
+    it('reopens only requested drafts and rejects stale edits, changed retry payloads and stale share', async () => {
+      const customerId = await makeCustomer()
+      const key = randomUUID()
+      const save = () => quote('POST', '', draft(customerId), key)
+      const [first, replay] = await Promise.all([save(), save()])
+      expect(first.statusCode, first.body).toBe(201)
+      expect(replay.json()).toEqual(first.json())
+      const { id, updatedAt } = first.json().data
+      const path = '/' + id
+      expect((await read('quotes')).items.some((q: { id: string }) => q.id === id)).toBe(false)
+      expect((await read('quotes?state=draft')).items).toContainEqual(expect.objectContaining({
+        id, customerId, jobId: null, state: 'draft', sentAt: null,
+      }))
+      const detail = await quote('GET', path)
+      expect(detail.statusCode, detail.body).toBe(200)
+      expect(detail.json().data).toMatchObject({
+        id, updatedAt, status: 'draft', items: lines, customerId, totalCents: 15000,
+      })
+      const changed = { customerId, items: [{ ...lines[0], quantity: 1.125 }] }
+      expect((await quote('POST', '', changed, key)).json().error.code).toBe('IDEMPOTENCY_CONFLICT')
+      const updateKey = randomUUID()
+      const update = () => quote('PUT', path, { updatedAt, draft: changed }, updateKey)
+      const edit = await update()
+      expect(edit.statusCode, edit.body).toBe(200)
+      expect((await update()).json()).toEqual(edit.json())
+      expect((await quote('PUT', path, { updatedAt, draft: draft(customerId) })).json().error.code).toBe('QUOTE_CHANGED')
+      expect((await quote('POST', path + '/share', { updatedAt })).json().error.code).toBe('QUOTE_CHANGED')
+      expect((await quote('GET', path)).json().data).toMatchObject({ totalCents: 11250, items: changed.items })
+      expect(await sql`select action, profile_id from audit_log where entity_id = ${id} order by at`).toEqual([
+        { action: 'quote.created', profile_id: manager }, { action: 'quote.updated', profile_id: manager },
+      ])
+    })
+
+    it('returns each private link once, keeps expiry on re-share and shows the decision and linked job', async () => {
+      const customerId = await makeCustomer()
+      const created = await quote('POST', '', draft(customerId), randomUUID(), owner.profileId)
+      const { id, updatedAt } = created.json().data
+      const path = '/' + id
+      const key = randomUUID()
+      const share = () => quote('POST', path + '/share', { updatedAt }, key)
+      const [issued, duplicate] = (await Promise.all([share(), share()])).sort((a, b) => a.statusCode - b.statusCode)
+      expect(issued.statusCode).toBe(200)
+      expect(issued.headers['cache-control']).toContain('no-store')
+      expect(duplicate.statusCode).toBe(409)
+      expect(duplicate.json().error.code).toBe('LINK_ALREADY_ISSUED')
+      expect((await share()).json().error.code).toBe('LINK_ALREADY_ISSUED')
+      const link = issued.json().data
+      const token = new URL(link.url).hash.slice(1)
+      const current = (await quote('GET', path)).json().data
+      expect(current.status).toBe('sent')
+      expect(current.validUntil).toBe(link.validUntil)
+      const again = await quote('POST', path + '/share', { updatedAt: current.updatedAt })
+      expect(again.statusCode).toBe(200)
+      expect(again.json().data.validUntil).toBe(link.validUntil)
+      expect(new URL(again.json().data.url).hash.slice(1) === token).toBe(false)
+      const [count] = await sql`select count(*)::int n from quote_events where quote_id = ${id} and kind = 'sent'`
+      expect(count.n).toBe(1)
+      const stored = await sql`select response from idempotency_keys where org_id = ${owner.orgId} and key = ${key}`
+      expect(stored).toEqual([{ response: { id } }])
+      const audit = await sql`select * from audit_log where entity_id = ${id}`
+      expect(JSON.stringify([stored, audit, current, duplicate.json()]).includes(token)).toBe(false)
+      const accepted = await api.inject({ method: 'POST', url: '/public/quote/decision',
+        headers: { 'x-customer-link': token }, payload: { decision: 'accepted' } })
+      expect(accepted.statusCode, accepted.body).toBe(200)
+      const detail = (await quote('GET', path)).json().data
+      expect(detail).toMatchObject({ id, status: 'accepted', jobId: expect.any(String), jobTitle: lines[0].description })
+      expect((await read('quotes?state=accepted')).items)
+        .toContainEqual(expect.objectContaining({ id, state: 'accepted', jobId: detail.jobId, sentAt: expect.any(String) }))
+      expect((await quote('POST', path + '/share', { updatedAt: detail.updatedAt })).statusCode).toBe(409)
+    })
+
+    it('filters expired rows by organisation date without inventing a send time for legacy data', async () => {
+      const customerId = await makeCustomer()
+      const [legacy] = await sql`insert into quotes (org_id, customer_id, status, valid_until, total_cents, gst_cents)
+        values (${owner.orgId}, ${customerId}, 'sent', current_date - 2, 1000, 0) returning id`
+      expect((await read('quotes?state=expired')).items)
+        .toContainEqual(expect.objectContaining({ id: legacy.id, state: 'expired', sentAt: null }))
+      expect((await read('quotes?state=notOpened')).items.some((q: { id: string }) => q.id === legacy.id)).toBe(false)
+    })
   })
 })

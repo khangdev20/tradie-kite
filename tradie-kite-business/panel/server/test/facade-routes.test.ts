@@ -70,7 +70,7 @@ function makeCore(overrides: Record<string, unknown> = {}) {
     getReports: vi.fn(async () => ({ period: 'month' })),
     getOverview: vi.fn(async () => ({ money: { owedCents: 1 }, today: [], needsAttention: [], recentPayments: [] })),
     getSchedule: vi.fn(async () => ({ from: '2026-12-01', to: '2026-12-07', days: [], unassigned: [] })),
-    getQuotesSummary: vi.fn(async () => ({ winRate: null })),
+    getQuotesSummary: vi.fn(async () => ({ winRate: null, waitingCents: 0, averageReplyHours: null, exclusions: [] })),
     listQuotes: vi.fn(async () => page),
     getReviewsSummary: vi.fn(async () => ({ count: 0 })),
     listReviews: vi.fn(async () => page),
@@ -667,8 +667,12 @@ describe('facade writes', () => {
       expect(assign.statusCode).toBe(200)
       expect(core.assignJob).toHaveBeenCalledWith(ORG_A, ENTITY, { profileId: PROFILE_A, day: '2026-12-03' }, expect.any(String), expect.anything())
 
-      const nudge = await instance.inject({ method: 'POST', url: '/v1/quotes/nudge', headers: headersA })
+      const nudge = await instance.inject({
+        method: 'POST', url: '/v1/quotes/nudge', headers: { ...headersA, 'idempotency-key': 'nudge-1' },
+        payload: { nudgeRevision: 'reviewed' },
+      })
       expect(nudge.json()).toEqual({ nudged: 2 })
+      expect(core.nudgeQuotes).toHaveBeenCalledWith(ORG_A, { nudgeRevision: 'reviewed' }, 'nudge-1', expect.anything())
 
       const reply = await instance.inject({
         method: 'PUT', url: `/v1/reviews/${ENTITY}/reply`, headers: headersA, payload: { reply: 'Thanks!' },
@@ -698,7 +702,10 @@ describe('facade writes', () => {
       expect(blocked.json().code).toBe('CONFLICT')
       expect(blocked.json().details).toMatchObject({ code: 'DOCS_EXPIRED' })
 
-      const down = await instance.inject({ method: 'POST', url: '/v1/quotes/nudge', headers: headersA })
+      const down = await instance.inject({
+        method: 'POST', url: '/v1/quotes/nudge', headers: { ...headersA, 'idempotency-key': 'nudge-1' },
+        payload: { nudgeRevision: 'reviewed' },
+      })
       expect(down.statusCode).toBe(502)
       expect(down.json().code).toBe('CORE_UNAVAILABLE')
 

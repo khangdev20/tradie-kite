@@ -24,6 +24,13 @@ import type {
   PanelCustomerCreated,
   PanelJobCreateBody,
   PanelJobCreated,
+  PanelQuoteDraft,
+  PanelQuoteUpdate,
+  PanelQuoteShare,
+  PanelQuoteSaved,
+  PanelQuoteDetail,
+  PanelQuoteLink,
+  NudgeQuotesBody,
 } from './core-internal'
 
 /**
@@ -92,6 +99,7 @@ export interface CoreApiClient {
   getSchedule(orgId: string, query: { from: string; to: string }): Promise<ScheduleResponseDto>
   getQuotesSummary(orgId: string): Promise<QuotesSummaryDto>
   listQuotes(orgId: string, query?: { state?: string; cursor?: string; limit?: number }): Promise<CursorPage<QuoteListItemDto>>
+  getQuote(orgId: string, id: string, ctx: CoreCallContext): Promise<PanelQuoteDetail>
   getReviewsSummary(orgId: string): Promise<ReviewsSummaryDto>
   listReviews(
     orgId: string,
@@ -105,7 +113,10 @@ export interface CoreApiClient {
   createJob(orgId: string, body: PanelJobCreateBody, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelJobCreated>
   updateCustomerNotes(orgId: string, customerId: string, notes: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
   assignJob(orgId: string, jobId: string, body: { profileId: string; day: string }, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
-  nudgeQuotes(orgId: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ nudged: number }>
+  createQuote(orgId: string, body: PanelQuoteDraft, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteSaved>
+  updateQuote(orgId: string, id: string, body: PanelQuoteUpdate, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteSaved>
+  shareQuote(orgId: string, id: string, body: PanelQuoteShare, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteLink>
+  nudgeQuotes(orgId: string, body: NudgeQuotesBody, idempotencyKey: string, ctx: CoreCallContext): Promise<{ nudged: number }>
   replyToReview(orgId: string, reviewId: string, reply: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
   remindInvoice(orgId: string, invoiceId: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ messageId: string }>
 
@@ -128,6 +139,7 @@ export function unsupportedCoreFacade(): Pick<
   | 'listReviews' | 'getPanelContext' | 'updateCustomerNotes' | 'assignJob' | 'nudgeQuotes'
   | 'replyToReview' | 'remindInvoice' | 'switchProfile'
   | 'createCustomer' | 'createJob'
+  | 'getQuote' | 'createQuote' | 'updateQuote' | 'shareQuote'
 > {
   return {
     listCustomers: notWired('listCustomers'),
@@ -140,6 +152,10 @@ export function unsupportedCoreFacade(): Pick<
     getSchedule: notWired('getSchedule'),
     getQuotesSummary: notWired('getQuotesSummary'),
     listQuotes: notWired('listQuotes'),
+    getQuote: notWired('getQuote'),
+    createQuote: notWired('createQuote'),
+    updateQuote: notWired('updateQuote'),
+    shareQuote: notWired('shareQuote'),
     getReviewsSummary: notWired('getReviewsSummary'),
     listReviews: notWired('listReviews'),
     getPanelContext: notWired('getPanelContext'),

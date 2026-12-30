@@ -19,11 +19,11 @@ import { PartnerWebhookService } from './partner-webhook.service'
 type Command =
   | { entity: 'customer'; body: PanelCustomerCreateBody }
   | { entity: 'job'; body: PanelJobCreateBody }
-type Context = { key: string; profileId: string; requestId: string }
+export type PanelWriteContext = { key: string; profileId: string; requestId: string }
 
 const owner = alias(tradies, 'owner')
 
-async function requireActor(exec: typeof db | DbTransaction, org: ResolvedOrg, profileId: string) {
+export async function requirePanelActor(exec: typeof db | DbTransaction, org: ResolvedOrg, profileId: string) {
   const query = exec.select({
     accountId: profiles.accountId, onboarded: owner.isOnboarded, timezone: organisations.timezone,
   }).from(organisations)
@@ -47,7 +47,7 @@ async function requireCustomer(exec: typeof db | DbTransaction, orgId: string, i
   if (!customer) throw new AppError('Select a customer from this business.', 404, 'CUSTOMER_NOT_FOUND')
 }
 
-function scheduledTime(body: PanelJobCreateBody, actor: Awaited<ReturnType<typeof requireActor>>) {
+function scheduledTime(body: PanelJobCreateBody, actor: Awaited<ReturnType<typeof requirePanelActor>>) {
   if (!actor.onboarded) {
     throw new AppError('The owner needs to complete onboarding before adding jobs.', 403, 'ONBOARDING_INCOMPLETE')
   }
@@ -62,49 +62,61 @@ function scheduledTime(body: PanelJobCreateBody, actor: Awaited<ReturnType<typeo
   return new Date(instant).toISOString()
 }
 
-/** ADR-0156: the created row, quota, audit and safe replay result commit together.
- * The unique claim serialises concurrent submissions even after a lost response. */
-export async function createPanelRecord(org: ResolvedOrg, command: Command, ctx: Context) {
-  const { orgId, ownerId } = org
-  const { profileId, requestId, key } = ctx
-  const { entity, body } = command
-  const scope = `panel.create.${entity}:${orgId}:${profileId}`
-  const requestHash = InternalIdempotency.hashRequest(body)
+/** Claims and completes an intent in the same transaction as the business
+ * change. Only persist a safe result (IDs or dates), never a private link. */
+export function panelWriteIntent(orgId: string, ctx: PanelWriteContext, operation: string, payload: unknown) {
+  const { profileId, key } = ctx
+  const scope = `panel.${operation}:${orgId}:${profileId}`
+  const requestHash = InternalIdempotency.hashRequest(payload)
   const keyWhere = and(eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, key))
-  const schema = entity === 'job' ? panelJobCreatedSchema : panelCustomerCreatedSchema
 
-  async function replay(exec: typeof db | DbTransaction) {
+  async function prior(exec: typeof db | DbTransaction) {
     const [existing] = await exec.select().from(idempotencyKeys).where(keyWhere)
     if (!existing) return
     if (existing.requestHash !== requestHash || existing.status !== 'completed') {
       throw new AppError('This save key is already in use.', 409, 'IDEMPOTENCY_CONFLICT')
     }
-    return schema.parse(existing.response)
+    return existing
   }
+
+  async function claim(tx: DbTransaction) {
+    const [inserted] = await tx.insert(idempotencyKeys).values({
+      orgId, scope, key, requestHash, expiresAt: new Date(Date.now() + 30 * 86_400_000),
+    }).onConflictDoNothing({ target: [idempotencyKeys.scope, idempotencyKeys.key] })
+      .returning({ id: idempotencyKeys.id })
+    if (inserted) return
+    const saved = await prior(tx)
+    if (!saved) throw new AppError('Try this save again.', 409, 'IDEMPOTENCY_CONFLICT')
+    return saved
+  }
+
+  return { prior, claim, complete: (tx: DbTransaction, result: unknown) => InternalIdempotency.complete(scope, key, result, tx) }
+}
+
+/** ADR-0156: the created row, quota, audit and safe replay result commit together. */
+export async function createPanelRecord(org: ResolvedOrg, command: Command, ctx: PanelWriteContext) {
+  const { orgId, ownerId } = org
+  const { profileId, requestId } = ctx
+  const { entity, body } = command
+  const intent = panelWriteIntent(orgId, ctx, `create.${entity}`, body)
+  const schema = entity === 'job' ? panelJobCreatedSchema : panelCustomerCreatedSchema
 
   // Only send a valid, authorised job address for geocoding. Keep external
   // I/O outside row locks and recheck permission and references when writing.
   let point: Awaited<ReturnType<typeof JobService.coordinates>> = { lat: null, lng: null }
   if (entity === 'job') {
-    const actor = await requireActor(db, org, profileId)
-    const saved = await replay(db)
-    if (saved) return saved
+    const actor = await requirePanelActor(db, org, profileId)
+    const saved = await intent.prior(db)
+    if (saved) return schema.parse(saved.response)
     scheduledTime(body, actor)
     if (body.customerId) await requireCustomer(db, orgId, body.customerId)
     point = await JobService.coordinates(body.address)
   }
 
   return db.transaction(async tx => {
-    const actor = await requireActor(tx, org, profileId)
-    const [claim] = await tx.insert(idempotencyKeys).values({
-      orgId, scope, key, requestHash, expiresAt: new Date(Date.now() + 30 * 86_400_000),
-    }).onConflictDoNothing({ target: [idempotencyKeys.scope, idempotencyKeys.key] })
-      .returning({ id: idempotencyKeys.id })
-    if (!claim) {
-      const saved = await replay(tx)
-      if (saved) return saved
-      throw new AppError('Try this save again.', 409, 'IDEMPOTENCY_CONFLICT')
-    }
+    const actor = await requirePanelActor(tx, org, profileId)
+    const saved = await intent.claim(tx)
+    if (saved) return schema.parse(saved.response)
 
     let result
     if (entity === 'customer') {
@@ -134,7 +146,7 @@ export async function createPanelRecord(org: ResolvedOrg, command: Command, ctx:
       orgId, requestId, profileId, accountId: actor.accountId, entity, action: `${entity}.created`,
       entityId: 'jobId' in result ? result.jobId : result.id,
     }, tx)
-    await InternalIdempotency.complete(scope, key, result, tx)
+    await intent.complete(tx, result)
     return result
   })
 }

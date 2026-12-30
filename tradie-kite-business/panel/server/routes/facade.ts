@@ -4,15 +4,26 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import {
   assignJobBodySchema,
+  cursorPageSchema,
   cursorQuerySchema,
   listCustomersQuerySchema,
   listInvoicesQuerySchema,
   listQuotesQuerySchema,
   listReviewsQuerySchema,
+  nudgeQuotesBodySchema,
+  nudgeQuotesResponseSchema,
   panelCustomerCreateBodySchema,
   panelCustomerCreatedSchema,
   panelJobCreateBodySchema,
   panelJobCreatedSchema,
+  panelQuoteDetailSchema,
+  panelQuoteDraftSchema,
+  panelQuoteLinkSchema,
+  panelQuoteSavedSchema,
+  panelQuoteShareSchema,
+  panelQuoteUpdateSchema,
+  quoteListItemSchema,
+  quotesSummarySchema,
   replyToReviewBodySchema,
   reportsQuerySchema,
   scheduleQuerySchema,
@@ -30,6 +41,7 @@ export type FacadeRouteOptions = { db: DB; core: CoreApiClient }
 
 const WRITE_ROLES = ['owner', 'manager'] as const
 const idSchema = z.string().uuid()
+const quotePageSchema = cursorPageSchema(quoteListItemSchema)
 
 function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, input: unknown, what: string): T {
   const result = schema.safeParse(input)
@@ -70,30 +82,42 @@ function intentKey(request: FastifyRequest): string {
 
 // Only return approved fields and messages. Upstream errors can include
 // internal request details or parts of the customer's contact information.
-async function createViaCore<T>(schema: z.ZodType<T>, call: () => Promise<T>): Promise<T> {
+async function checkedCore<T>(schema: z.ZodType<T>, call: () => Promise<T>, unavailable = 'Could not confirm the save. Check the list before trying again.'): Promise<T> {
   try {
     const result = schema.safeParse(await call())
     if (result.success) return result.data
   } catch (error) {
     if (error instanceof CoreHttpError) {
-      switch (error.code) {
+      const { code } = error
+      switch (code) {
         case 'FORBIDDEN_ROLE': throw forbiddenRole()
         case 'ONBOARDING_INCOMPLETE':
-          throw new ApiError(error.code, 'The owner needs to complete business setup before scheduling jobs.')
+          throw new ApiError(code, 'The owner needs to complete business setup before continuing.')
         case 'SUBSCRIPTION_LIMIT_REACHED':
-          throw new ApiError(error.code, 'Your business has reached its monthly job limit.')
+          throw new ApiError(code, 'Your business has reached its monthly job limit.')
         case 'CUSTOMER_NOT_FOUND': throw notFound('This customer is no longer available.')
         case 'CUSTOMER_AMBIGUOUS': throw conflict('Select the correct customer from the list.')
         case 'TIMEZONE_CHANGED': throw conflict('Your business time zone changed. Reload and check the time.')
         case 'INVALID_LOCAL_TIME': throw validation('Choose another time. The selected local time is missing or occurs twice.')
-        case 'IDEMPOTENCY_CONFLICT': throw conflict('This save has already been used. Check your changes.')
+        case 'IDEMPOTENCY_CONFLICT': throw conflict('The previous request had different details. Review your changes.', { code })
+        case 'IDEMPOTENCY_IN_PROGRESS': throw conflict('The previous request is still being processed. Check its status before trying again.', { code })
+        case 'QUOTE_NOT_FOUND': throw notFound('This quote is no longer available.')
+        case 'QUOTE_CHANGED': throw conflict('The quote changed. Reopen it before making changes.', { code })
+        case 'QUOTE_EXPIRED': throw conflict('This quote has expired.', { code })
+        case 'QUOTE_JOB_UNAVAILABLE': throw conflict('Choose an upcoming job for this customer.', { code })
+        case 'INVALID_QUOTE_TOTAL': throw validation('Check the quote total and line prices.')
+        case 'LINK_ALREADY_ISSUED': throw conflict('A link was already issued. Reopen the quote to create another.', { code })
+        case 'NUDGE_GROUP_CHANGED': throw conflict('The recipients changed. Check the updated group before sending.', { code })
+        case 'SMS_QUIET_HOURS': throw conflict('Reminders are unavailable during quiet hours.', { code })
+        case 'SMS_PROVIDER_UNAVAILABLE': throw coreUnavailable('Text reminders are temporarily unavailable.')
+        case 'WEB_URL_REQUIRED': throw coreUnavailable('Customer sharing is not configured.')
       }
       if (error.status === 401 || error.status === 403) throw coreAuth()
       if (error.status === 409) throw conflict('The details changed. Review them before saving.')
-      if (error.status === 422) throw validation('Check your details, including any local date and time.')
+      if (error.status === 422) throw validation('Check the details and try again.')
     }
   }
-  throw coreUnavailable('Could not confirm the save. Check the list before trying again.')
+  throw coreUnavailable(unavailable)
 }
 
 async function viaCore<T>(call: () => Promise<T>): Promise<T> {
@@ -169,7 +193,7 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
     const session = await app.requireRole(request, [...WRITE_ROLES])
     const body = parse(panelCustomerCreateBodySchema, request.body, 'customer')
     const key = intentKey(request)
-    const result = await createViaCore(panelCustomerCreatedSchema, () =>
+    const result = await checkedCore(panelCustomerCreatedSchema, () =>
       core.createCustomer(session.orgId, body, key, ctxOf(request, session.profileId)))
     return reply.code(201).send(result)
   })
@@ -178,7 +202,7 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
     const session = await app.requireRole(request, [...WRITE_ROLES])
     const body = parse(panelJobCreateBodySchema, request.body, 'job')
     const key = intentKey(request)
-    const result = await createViaCore(panelJobCreatedSchema, () =>
+    const result = await checkedCore(panelJobCreatedSchema, () =>
       core.createJob(session.orgId, body, key, ctxOf(request, session.profileId)))
     return reply.code(201).send(result)
   })
@@ -246,19 +270,56 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
   // —— Quotes ——
   app.get('/v1/quotes/summary', async (request) => {
     const session = await app.requireSession(request)
-    return viaCore(() => core.getQuotesSummary(session.orgId))
+    return checkedCore(quotesSummarySchema, () => core.getQuotesSummary(session.orgId), 'Could not load the quote summary.')
   })
 
   app.get('/v1/quotes', async (request) => {
     const session = await app.requireSession(request)
     const query = parse(listQuotesQuerySchema, request.query, 'query')
-    return viaCore(() => core.listQuotes(session.orgId, query))
+    return checkedCore(quotePageSchema, () => core.listQuotes(session.orgId, query), 'Could not load quotes.')
+  })
+
+  app.get('/v1/quotes/:id', async (request) => {
+    const { orgId, profileId } = await app.requireSession(request)
+    const id = paramId(request)
+    const quote = await checkedCore(panelQuoteDetailSchema, () =>
+      core.getQuote(orgId, id, ctxOf(request, profileId)), 'Could not open this quote.')
+    if (quote.id !== id) throw notFound('Quote not found.')
+    return quote
+  })
+
+  app.post('/v1/quotes', async (request, reply) => {
+    const { orgId, profileId } = await app.requireRole(request, [...WRITE_ROLES])
+    const body = parse(panelQuoteDraftSchema, request.body, 'quote draft')
+    const key = intentKey(request)
+    const result = await checkedCore(panelQuoteSavedSchema, () => core.createQuote(orgId, body, key, ctxOf(request, profileId)))
+    return reply.code(201).send(result)
+  })
+
+  app.put('/v1/quotes/:id', async (request) => {
+    const { orgId, profileId } = await app.requireRole(request, [...WRITE_ROLES])
+    const id = paramId(request)
+    const body = parse(panelQuoteUpdateSchema, request.body, 'quote update')
+    const key = intentKey(request)
+    return checkedCore(panelQuoteSavedSchema, () => core.updateQuote(orgId, id, body, key, ctxOf(request, profileId)))
+  })
+
+  app.post('/v1/quotes/:id/share', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const { orgId, profileId } = await app.requireRole(request, [...WRITE_ROLES])
+    const id = paramId(request)
+    const body = parse(panelQuoteShareSchema, request.body, 'quote revision')
+    const key = intentKey(request)
+    return checkedCore(panelQuoteLinkSchema, () => core.shareQuote(orgId, id, body, key, ctxOf(request, profileId)),
+      'Could not confirm the link. Check the quote before issuing another link.')
   })
 
   app.post('/v1/quotes/nudge', async (request) => {
-    const session = await app.requireRole(request, [...WRITE_ROLES])
-    const key = idempotencyKeyFor(request, `quotes.nudge:${session.orgId}:${hourBucket()}`)
-    return viaCore(() => core.nudgeQuotes(session.orgId, key, ctxOf(request, session.profileId)))
+    const { orgId, profileId } = await app.requireRole(request, [...WRITE_ROLES])
+    const body = parse(nudgeQuotesBodySchema, request.body, 'recipient confirmation')
+    const key = intentKey(request)
+    return checkedCore(nudgeQuotesResponseSchema, () => core.nudgeQuotes(orgId, body, key, ctxOf(request, profileId)),
+      'Could not confirm the reminders. Check the updated group before trying again.')
   })
 
   // —— Reviews ——

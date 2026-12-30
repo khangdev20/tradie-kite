@@ -327,13 +327,22 @@ export const scheduleResponseSchema = z.object({
   people: z.array(schedulePersonSchema).optional(),
 })
 
+// ADR-0156. The revision identifies the exact group shown for confirmation.
+// Core rechecks eligibility before sending. No phone numbers leave Core here.
+const nudgeRevision = z.string().trim().min(1).max(128)
+export const nudgeQuotesBodySchema = z.object({ nudgeRevision }).strict()
+export type NudgeQuotesBody = z.infer<typeof nudgeQuotesBodySchema>
+
 export const quotesSummarySchema = z.object({
   winRate: z.number().nullable(),
   waitingCents: z.number().int(),
   averageReplyHours: z.number().nullable(),
   exclusions: z.array(z.string()),
   /** How many customers "Nudge" would text now (ADR-0042 D6). Optional: older Core omits it. */
-  nudgeEligibleCount: z.number().int().nonnegative().optional(),
+  nudgeEligibleCount: z.number().int().min(0).max(20).optional(),
+  nudgeRevision: nudgeRevision.optional(),
+  nudgeRecipients: z.array(z.object({ quoteId: uuid, customerName: z.string() })).max(20).optional(),
+  gstRegistered: z.boolean().optional(),
   /**
    * ADR-0042 B4. With these fields present, `winRate` and `averageReplyHours` cover the month to
    * date (`periodFrom` to `periodTo`) by decision date: the first accepted, declined or expired
@@ -367,10 +376,64 @@ export const quotesSummarySchema = z.object({
   }).optional(),
 })
 
+export const panelQuoteLineSchema = z.object({
+  description: z.string().trim().min(1).max(250),
+  quantity: z.number().positive().max(99999).refine(n => Number(n.toFixed(3)) === n),
+  unitPriceCents: z.number().int().min(0).max(999999999),
+  kind: z.enum(['labour', 'material', 'call_out']),
+}).strict()
+
+export const panelQuoteDraftSchema = z.object({
+  customerId: uuid,
+  jobId: uuid.nullish(),
+  items: z.array(panelQuoteLineSchema).min(1).max(50),
+}).strict()
+
+export const panelQuoteShareSchema = z.object({ updatedAt: isoDateTime }).strict()
+export const panelQuoteUpdateSchema = panelQuoteShareSchema.extend({ draft: panelQuoteDraftSchema })
+export const panelQuoteSavedSchema = z.object({ id: uuid, updatedAt: isoDateTime })
+export const panelQuoteDetailSchema = panelQuoteSavedSchema.extend({
+  status: z.enum(['draft', 'sent', 'accepted', 'declined', 'expired']),
+  customerId: uuid,
+  customerName: z.string(),
+  jobId: uuid.nullable(),
+  jobTitle: z.string().nullish(),
+  validUntil: dayString.nullable(),
+  createdAt: isoDateTime.optional(),
+  totalCents: z.number().int(),
+  gstCents: z.number().int(),
+  gstRegistered: z.boolean().optional(),
+  items: z.array(panelQuoteLineSchema.extend({ lineTotalCents: z.number().int().optional() }).strip()).min(1).max(50),
+})
+
+// Only the explicit share action may return a document link. Keep the
+// fragment out of persisted saves, quote details and summary responses.
+export const panelQuoteLinkSchema = z.object({
+  url: z.string().url().refine(value => {
+    try {
+      const url = new URL(value)
+      const local = /^(?:localhost\.?|127(?:\.\d{1,3}){3}|\[::1\]|0\.0\.0\.0)$/.test(url.hostname)
+      return (url.protocol === 'https:' || (url.protocol === 'http:' && local)) && url.pathname === '/quote'
+        && !url.search && !url.username && !url.password && url.hash.length > 1
+    } catch { return false }
+  }),
+  validUntil: dayString,
+})
+
+export type PanelQuoteDraft = z.infer<typeof panelQuoteDraftSchema>
+export type PanelQuoteShare = z.infer<typeof panelQuoteShareSchema>
+export type PanelQuoteUpdate = z.infer<typeof panelQuoteUpdateSchema>
+export type PanelQuoteSaved = z.infer<typeof panelQuoteSavedSchema>
+export type PanelQuoteDetail = z.infer<typeof panelQuoteDetailSchema>
+export type PanelQuoteLink = z.infer<typeof panelQuoteLinkSchema>
+
+export const quoteStateSchema = z.enum(['draft', 'notOpened', 'opened', 'accepted', 'declined', 'expired'])
 export const quoteListItemSchema = z.object({
   id: uuid,
   customerName: z.string().nullable(),
-  state: z.enum(['notOpened', 'opened', 'accepted', 'declined', 'expired']),
+  state: quoteStateSchema,
+  jobId: uuid.nullish(),
+  validUntil: dayString.nullish(),
   totalCents: z.number().int(),
   openedCount: z.number().int(),
   sentAt: isoDateTime.nullable(),
@@ -453,8 +516,6 @@ export const scheduleQuerySchema = z.object({
   to: dayStringSchema,
 })
 
-export const quoteStateSchema = z.enum(['notOpened', 'opened', 'accepted', 'declined', 'expired'])
-
 export const listQuotesQuerySchema = cursorQuerySchema.extend({
   state: quoteStateSchema.optional(),
 })
@@ -480,7 +541,7 @@ export const replyToReviewBodySchema = z.object({
 export const okResponseSchema = z.object({ ok: z.literal(true) })
 
 export const nudgeQuotesResponseSchema = z.object({
-  nudged: z.number().int().nonnegative(),
+  nudged: z.number().int().min(0).max(20),
 })
 
 export const remindInvoiceResponseSchema = z.object({

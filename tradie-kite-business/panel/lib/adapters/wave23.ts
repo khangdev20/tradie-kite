@@ -192,15 +192,16 @@ export function quoteWon(s: QuotesSummary): QuoteWon | null {
 
 export type QuoteCard = { id: string; name: string; customerId: string | null; jobTitle: string | null; suburb: string | null; amount: string; age: string; ageTone: 'warning' | 'neutral' | 'positive'; status: string; statusTone: 'warning' | 'neutral' | 'positive'; state: QuoteListItem['state'] }
 const QUOTE_STATE: Record<QuoteListItem['state'], { status: string; tone: 'warning' | 'neutral' | 'positive' }> = {
-  notOpened: { status: 'Not opened', tone: 'warning' },
-  opened: { status: 'Opened', tone: 'neutral' },
-  accepted: { status: 'Won', tone: 'positive' },
-  declined: { status: 'Lost', tone: 'neutral' },
+  draft: { status: 'Draft', tone: 'neutral' },
+  notOpened: { status: 'Awaiting response', tone: 'warning' },
+  opened: { status: 'Awaiting response', tone: 'warning' },
+  accepted: { status: 'Accepted', tone: 'positive' },
+  declined: { status: 'Declined', tone: 'neutral' },
   expired: { status: 'Expired', tone: 'neutral' },
 }
 export function toQuoteCard(q: QuoteListItem): QuoteCard {
   const s = QUOTE_STATE[q.state]
-  const days = q.sentAt ? Math.max(0, Math.round((Date.now() - new Date(q.sentAt).getTime()) / 86400000)) : 0
+  const days = q.sentAt ? Math.max(0, Math.floor((Date.now() - new Date(q.sentAt).getTime()) / 86400000)) : 0
   return {
     id: q.id,
     name: q.customerName ?? 'Customer',
@@ -208,7 +209,7 @@ export function toQuoteCard(q: QuoteListItem): QuoteCard {
     jobTitle: q.jobTitle ?? null,
     suburb: q.suburb ?? null,
     amount: formatAUD(q.totalCents),
-    age: q.sentAt ? `${days}d` : '—',
+    age: q.sentAt ? (days === 0 ? 'Less than a day' : `${days}d`) : '',
     ageTone: days > 5 ? 'warning' : 'neutral',
     status: s.status,
     statusTone: s.tone,

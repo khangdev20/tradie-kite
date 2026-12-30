@@ -12,7 +12,7 @@ import {
   type PanelCustomerCreateBody,
   type PanelJobCreateBody,
 } from '@tradiemate/contracts/panel'
-import { request } from '../api'
+import { PanelApiError, request } from '../api'
 
 const cursorPage = <T extends z.ZodTypeAny>(item: T) =>
   z.object({ items: z.array(item), nextCursor: z.string().nullable() })
@@ -83,6 +83,12 @@ export function remindInvoice(id: string, expectedProfileId: string, idempotency
 // —— Wave 2/3 reads ——
 import {
   overviewResponseSchema,
+  panelQuoteDetailSchema,
+  panelQuoteSavedSchema,
+  panelQuoteLinkSchema,
+  type PanelQuoteDraft,
+  type PanelQuoteDetail,
+  type PanelQuoteLink,
   quotesSummarySchema,
   quoteListItemSchema,
   reportsSummarySchema,
@@ -102,6 +108,9 @@ export type Overview = OverviewResponse['core']
 export type ReportsSummary = z.infer<typeof reportsSummarySchema>
 export type QuotesSummary = z.infer<typeof quotesSummarySchema>
 export type QuoteListItem = z.infer<typeof quoteListItemSchema>
+export type { PanelQuoteDraft, PanelQuoteDetail, PanelQuoteLink }
+export type SaveQuoteInput = { draft: PanelQuoteDraft; idempotencyKey: string; id?: string; updatedAt?: string }
+export type ShareQuoteInput = { id: string; updatedAt: string; idempotencyKey: string }
 export type ReviewsSummary = z.infer<typeof reviewsSummarySchema>
 export type ReviewListItem = z.infer<typeof reviewListItemSchema>
 export type ScheduleResponse = z.infer<typeof scheduleResponseSchema>
@@ -112,12 +121,33 @@ export function fetchOverview(profileId: string) {
 export function fetchReports(period: string) {
   return request(`/v1/reports?period=${encodeURIComponent(period)}`, undefined, { schema: reportsSummarySchema })
 }
-export function fetchQuotesSummary() {
-  return request('/v1/quotes/summary', undefined, { schema: quotesSummarySchema })
+export function fetchQuotesSummary(profileId: string) {
+  return request('/v1/quotes/summary', forProfile(profileId), { schema: quotesSummarySchema })
 }
-export function fetchQuotes(cursor?: string) {
-  const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
-  return request(`/v1/quotes${qs}`, undefined, { schema: quotesPageSchema })
+export function fetchQuotes(profileId: string, cursor?: string, state?: 'draft') {
+  const params = new URLSearchParams()
+  if (cursor) params.set('cursor', cursor)
+  if (state) params.set('state', state)
+  return request(`/v1/quotes${params.size ? `?${params}` : ''}`, forProfile(profileId), { schema: quotesPageSchema })
+}
+export function fetchQuote(profileId: string, id: string) {
+  return request(`/v1/quotes/${encodeURIComponent(id)}`, forProfile(profileId), { schema: panelQuoteDetailSchema })
+}
+export function saveQuote(profileId: string, { id, updatedAt, draft, idempotencyKey }: SaveQuoteInput) {
+  if (id !== undefined || updatedAt !== undefined) {
+    if (!id || !updatedAt) throw new PanelApiError('Reopen the draft before saving.', 409, 'CONFLICT')
+    return request(`/v1/quotes/${encodeURIComponent(id)}`, {
+      method: 'PUT', body: JSON.stringify({ updatedAt, draft }), ...forProfile(profileId),
+    }, { schema: panelQuoteSavedSchema, idempotencyKey })
+  }
+  return request('/v1/quotes', {
+    method: 'POST', body: JSON.stringify(draft), ...forProfile(profileId),
+  }, { schema: panelQuoteSavedSchema, idempotencyKey })
+}
+export function shareQuote(profileId: string, { id, updatedAt, idempotencyKey }: ShareQuoteInput) {
+  return request(`/v1/quotes/${encodeURIComponent(id)}/share`, {
+    method: 'POST', body: JSON.stringify({ updatedAt }), redirect: 'error', ...forProfile(profileId),
+  }, { schema: panelQuoteLinkSchema, idempotencyKey })
 }
 export function fetchReviewsSummary(profileId: string) {
   return request('/v1/reviews/summary', forProfile(profileId), { schema: reviewsSummarySchema })
@@ -134,10 +164,10 @@ export function fetchSchedule(profileId: string, from: string, to: string) {
 }
 
 // —— Facade writes ——
-export function nudgeQuotes(expectedProfileId: string, idempotencyKey: string) {
+export function nudgeQuotes(expectedProfileId: string, nudgeRevision: string, idempotencyKey: string) {
   return request('/v1/quotes/nudge', {
-    method: 'POST', headers: { 'X-Expected-Profile-Id': expectedProfileId },
-  }, { schema: nudgeQuotesResponseSchema, idempotencyKey })
+    method: 'POST', body: JSON.stringify({ nudgeRevision }), ...forProfile(expectedProfileId),
+  }, { schema: nudgeQuotesResponseSchema, idempotencyKey, timeoutMs: 30_000 })
 }
 export function replyToReview(id: string, reply: string, expectedProfileId: string, idempotencyKey: string) {
   return request(`/v1/reviews/${id}/reply`, {

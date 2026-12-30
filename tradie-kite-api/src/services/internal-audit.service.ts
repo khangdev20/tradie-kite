@@ -52,6 +52,7 @@ export class InternalIdempotency {
     scope: string
     key: string
     requestHash: string
+    matchRequest?: boolean
   }): Promise<{ hit: true; response: unknown } | { hit: false }> {
     const match = and(eq(idempotencyKeys.scope, params.scope), eq(idempotencyKeys.key, params.key))
 
@@ -70,6 +71,9 @@ export class InternalIdempotency {
     if (inserted.length > 0) return { hit: false }
 
     const [existing] = await db.select().from(idempotencyKeys).where(match).limit(1)
+    if (params.matchRequest && existing && existing.requestHash !== params.requestHash) {
+      throw new AppError('This key was used for another request.', 409, 'IDEMPOTENCY_CONFLICT')
+    }
     if (existing?.status === 'completed') return { hit: true, response: existing.response }
 
     // Claim a failed or stale key atomically: only one retry wins.

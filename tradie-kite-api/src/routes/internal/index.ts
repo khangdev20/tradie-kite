@@ -18,11 +18,15 @@ import {
   listQuotesQuerySchema,
   listReviewsQuerySchema,
   nudgeQuotesResponseSchema,
+  nudgeQuotesBodySchema,
   okResponseSchema,
   overviewSchema,
   panelContextResponseSchema,
   panelCustomerCreateBodySchema,
   panelJobCreateBodySchema,
+  panelQuoteDraftSchema,
+  panelQuoteShareSchema,
+  panelQuoteUpdateSchema,
   paymentsSummarySchema,
   quoteListItemSchema,
   quotesSummarySchema,
@@ -48,6 +52,7 @@ import { resolveSessionProfile, SessionProfileError } from '../../services/sessi
 import { InternalOrgService, type ResolvedOrg } from '../../services/internal-org.service'
 import { InternalFacadeService } from '../../services/internal-facade.service'
 import { createPanelRecord } from '../../services/panel-create.service'
+import { getPanelQuote, savePanelQuote, sharePanelQuote } from '../../services/panel-quote.service'
 import { InternalAuditService, InternalIdempotency } from '../../services/internal-audit.service'
 import { JobFromEnquiryService } from '../../services/job-from-enquiry.service'
 import { sendTransactionalSms } from '../../services/sms.service'
@@ -96,12 +101,16 @@ function requireIdempotencyKey(request: FastifyRequest): string {
   return key
 }
 
-function panelCreateContext(request: FastifyRequest) {
+function requirePanelProfileId(request: FastifyRequest) {
   const profileId = actorProfileId(request)
   if (!profileId || !UUID_RE.test(profileId)) {
     throw new AppError('An active business profile is required.', 403, 'FORBIDDEN_ROLE')
   }
-  return { profileId, requestId: requestIdOf(request), key: requireIdempotencyKey(request) }
+  return profileId
+}
+
+function panelCreateContext(request: FastifyRequest) {
+  return { profileId: requirePanelProfileId(request), requestId: requestIdOf(request), key: requireIdempotencyKey(request) }
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -128,6 +137,7 @@ async function idempotentWrite<T>(
     name: string
     entityId?: string
     hashPayload: unknown
+    matchRequest?: boolean
     schema: ZodType<T, any, any>
     run: () => Promise<T>
     audit: { action: string; entity: string; entityId?: string; changes?: (data: T) => Record<string, unknown> }
@@ -140,6 +150,7 @@ async function idempotentWrite<T>(
     scope,
     key,
     requestHash: InternalIdempotency.hashRequest(opts.hashPayload),
+    matchRequest: opts.matchRequest,
   })
   if (existing.hit) return opts.schema.parse(existing.response)
 
@@ -467,6 +478,12 @@ export async function internalRoutes(fastify: FastifyInstance) {
     return reply.send({ success: true, data })
   })
 
+  fastify.get<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/quotes/:id', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const data = await getPanelQuote(org, requirePanelProfileId(request), requireUuid(request.params.id, 'quote id'))
+    return reply.send({ success: true, data })
+  })
+
   fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/reviews/summary', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
     const data = reviewsSummarySchema.parse(await InternalFacadeService.reviewsSummary(org))
@@ -494,6 +511,30 @@ export async function internalRoutes(fastify: FastifyInstance) {
     const body = parseOrThrow(panelJobCreateBodySchema, request.body, 'job')
     const data = await createPanelRecord(org, { entity: 'job', body }, panelCreateContext(request))
     return reply.code(201).send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/quotes', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const draft = parseOrThrow(panelQuoteDraftSchema, request.body, 'quote')
+    const data = await savePanelQuote(org, panelCreateContext(request), draft)
+    return reply.code(201).send({ success: true, data })
+  })
+
+  fastify.put<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/quotes/:id', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const id = requireUuid(request.params.id, 'quote id')
+    const { draft, updatedAt } = parseOrThrow(panelQuoteUpdateSchema, request.body, 'quote update')
+    const data = await savePanelQuote(org, panelCreateContext(request), draft, { id, updatedAt })
+    return reply.send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/quotes/:id/share', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const id = requireUuid(request.params.id, 'quote id')
+    const { updatedAt } = parseOrThrow(panelQuoteShareSchema, request.body, 'quote version')
+    const data = await sharePanelQuote(org, panelCreateContext(request), id, updatedAt)
+    return reply.send({ success: true, data })
   })
 
   fastify.put<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/customers/:id/notes', async (request, reply) => {
@@ -528,11 +569,14 @@ export async function internalRoutes(fastify: FastifyInstance) {
 
   fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/quotes/nudge', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    const { profileId, requestId } = panelCreateContext(request)
+    const { nudgeRevision } = parseOrThrow(nudgeQuotesBodySchema, request.body, 'reminder confirmation')
     const data = await idempotentWrite(request, org, {
       name: 'quotes.nudge',
-      hashPayload: { orgId: org.orgId },
+      hashPayload: { profileId, nudgeRevision },
+      matchRequest: true,
       schema: nudgeQuotesResponseSchema,
-      run: () => InternalFacadeService.nudgeQuotes(org, requestIdOf(request), actorProfileId(request)),
+      run: () => InternalFacadeService.nudgeQuotes(org, requestId, profileId, nudgeRevision),
       // Per-quote `quote.nudged` rows are written by the service; this is the batch summary.
       audit: { action: 'quote.nudge_batch', entity: 'quote', changes: (d) => ({ nudged: d.nudged }) },
     })

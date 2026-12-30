@@ -1,12 +1,14 @@
 'use client'
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
 import type { PanelCustomerCreateBody, PanelJobCreateBody } from '@tradiemate/contracts/panel'
 import {
   createCustomer, createJob,
   fetchCustomer, fetchCustomerJobs, fetchCustomers, fetchInvoices, fetchPaymentsSummary, remindInvoice, saveCustomerNotes,
 } from '../api/facade'
 import { usePanelSession } from '../../app/panel-session'
+import { PanelApiError } from '../api'
 import { scopedKey } from './keys'
 
 // Offline writes must surface an error, never resume silently on reconnect.
@@ -128,6 +130,7 @@ export function useRemindInvoice() {
 // —— Wave 2/3 ——
 import {
   fetchOverview, fetchReports, fetchQuotes, fetchQuotesSummary, fetchReviews, fetchReviewsSummary,
+  fetchQuote, saveQuote, shareQuote, type SaveQuoteInput, type ShareQuoteInput,
   fetchSchedule, nudgeQuotes, replyToReview, assignJob,
 } from '../api/facade'
 
@@ -141,11 +144,56 @@ export function useReports(period: string) {
 }
 export function useQuotesSummary() {
   const { orgId, profileId } = usePanelSession()
-  return useQuery({ queryKey: scopedKey(orgId, profileId, 'quotes-summary'), queryFn: fetchQuotesSummary })
+  return useQuery({ queryKey: scopedKey(orgId, profileId, 'quotes-summary'), queryFn: () => fetchQuotesSummary(profileId) })
 }
-export function useQuotes() {
+export function useQuotes(state?: 'draft') {
   const { orgId, profileId } = usePanelSession()
-  return useCursorList(scopedKey(orgId, profileId, 'quotes'), fetchQuotes)
+  return useCursorList(scopedKey(orgId, profileId, 'quotes', state ?? 'board'),
+    cursor => fetchQuotes(profileId, cursor, state))
+}
+export function useQuote(id: string | undefined) {
+  const { orgId, profileId } = usePanelSession()
+  return useQuery({
+    queryKey: scopedKey(orgId, profileId, 'quote', id ?? 'none'),
+    queryFn: () => fetchQuote(profileId, id as string),
+    enabled: !!id,
+    staleTime: 0,
+  })
+}
+function useRefreshQuotes() {
+  const qc = useQueryClient()
+  const { orgId, profileId } = usePanelSession()
+  return useCallback((id?: string) => {
+    const refresh = (resource: string, ...parts: string[]) =>
+      qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, resource, ...parts) })
+    return Promise.all([
+      refresh('quotes'), refresh('quotes-summary'), refresh('overview'), ...(id ? [refresh('quote', id)] : []),
+    ])
+  }, [qc, orgId, profileId])
+}
+export function useSaveQuote() {
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshQuotes()
+  return useMutation({
+    ...directWrite,
+    mutationFn: (input: SaveQuoteInput) => saveQuote(profileId, input),
+    // A conflicting edit stays on screen until the user explicitly reloads.
+    onSettled: (saved, error, input) =>
+      error instanceof PanelApiError && error.status === 409 ? undefined : refresh(saved?.id ?? input.id),
+  })
+}
+// No React Query mutation for this one-shot response. The link only lives in
+// the calling dialog, never in cached mutation data or the quote details.
+export function useShareQuote() {
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshQuotes()
+  return useCallback(async (input: ShareQuoteInput) => {
+    try {
+      return await shareQuote(profileId, input)
+    } finally {
+      await refresh(input.id)
+    }
+  }, [profileId, refresh])
 }
 export function useReviewsSummary() {
   const { orgId, profileId } = usePanelSession()
@@ -161,14 +209,13 @@ export function useSchedule(from: string, to: string) {
   return useQuery({ queryKey: scopedKey(orgId, profileId, 'schedule', from, to), queryFn: () => fetchSchedule(profileId, from, to) })
 }
 export function useNudgeQuotes() {
-  const qc = useQueryClient()
-  const { orgId, profileId } = usePanelSession()
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshQuotes()
   return useMutation({
-    mutationFn: (vars: { idempotencyKey: string }) => nudgeQuotes(profileId, vars.idempotencyKey),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'quotes') })
-      qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'quotes-summary') })
-    },
+    ...directWrite,
+    mutationFn: (vars: { nudgeRevision: string; idempotencyKey: string }) =>
+      nudgeQuotes(profileId, vars.nudgeRevision, vars.idempotencyKey),
+    onSettled: () => refresh(),
   })
 }
 export function useReplyToReview() {

@@ -37,6 +37,7 @@ export type RequestOptions<T> = {
   idempotencyKey?: string
   /** Draft optimistic-concurrency token. */
   ifMatch?: string
+  timeoutMs?: number
 }
 
 async function request<T>(path: string, init?: RequestInit, opts?: RequestOptions<T>): Promise<T> {
@@ -47,7 +48,7 @@ async function request<T>(path: string, init?: RequestInit, opts?: RequestOption
   let response: Response
   try {
     response = await fetch(path, {
-      ...init, credentials: 'include', cache: 'no-store', headers, signal: AbortSignal.timeout(12_000),
+      ...init, credentials: 'include', cache: 'no-store', headers, signal: AbortSignal.timeout(opts?.timeoutMs ?? 12_000),
     })
   } catch {
     throw new PanelApiError('Couldn’t reach TradieKite Business. Try again.', 503)

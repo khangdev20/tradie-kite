@@ -47,7 +47,7 @@ function NewJobForm({ customer, day, onCreated, onClose }: JobProps & { onClose:
     const { jobId, scheduledAt } = create.data
     const scheduledDay = businessDay(0, new Date(scheduledAt), timezone)
     return (
-      <FormDialog title="Job created" dirty={false} submitLabel="Done" pending={false} onCancel={onClose} onSubmit={onClose}>
+      <FormDialog title="Job created" hideCancel dirty={false} submitLabel="Done" pending={false} onCancel={onClose} onSubmit={onClose}>
         <p role="status">{review?.title} is on the schedule for {formatDateTime(scheduledAt, timezone)}. You can assign it now.</p>
         <ButtonLink href={`/dashboard/schedule?day=${scheduledDay}#job-${jobId}`} className="min-h-12!">View job on schedule</ButtonLink>
       </FormDialog>

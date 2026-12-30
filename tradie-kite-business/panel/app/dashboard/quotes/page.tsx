@@ -1,17 +1,20 @@
 'use client'
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   CardHeading,
   DashboardPage,
   MetricCards,
+  Segmented,
   Button,
   TextLink,
   cn,
 } from "@tradiemate/ui";
-import { useQuotes, useQuotesSummary, useNudgeQuotes } from "../../../lib/queries/facade";
+import { useQuotes, useQuotesSummary } from "../../../lib/queries/facade";
 import { quoteMetrics, quoteWon, toQuoteCard, type QuoteCard } from "../../../lib/adapters/wave23";
-import { ConfirmDialog } from "../../../components/confirm";
+import { QuoteDraft } from "./QuoteDraft";
+import { QuoteDetails } from "./QuoteDetails";
+import { NudgeQuotes } from "./NudgeQuotes";
 import { ErrorState, LoadingState } from "../../../components/states";
 import { LoadMore } from "../../../components/load-more";
 
@@ -19,27 +22,28 @@ import { LoadMore } from "../../../components/load-more";
 const NOTE_TONE = { positive: "text-tm-cta", warning: "text-tm-danger-text" } as const;
 
 export default function QuotesPage() {
+  const [tab, setTab] = useState<"issued" | "draft">("issued");
+  const [open, setOpen] = useState<string | null>(null);
   const summary = useQuotesSummary();
-  const quotes = useQuotes();
-  const nudge = useNudgeQuotes();
-  const [confirming, setConfirming] = useState(false);
-  const intentKey = useRef("");
+  const quotes = useQuotes(tab === "draft" ? "draft" : undefined);
   const cards = quotes.items.map(toQuoteCard);
   const won = summary.data ? quoteWon(summary.data) : null;
-  // Core counts exactly who a nudge would text (ADR-0042 D6). Older Core omits it.
-  const eligible = summary.data?.nudgeEligibleCount;
-  const unopened = cards.filter((c) => c.state === "notOpened");
-  const opened = cards.filter((c) => c.state === "opened");
-  const wonCards = cards.filter((c) => c.state === "accepted");
-  const lost = cards.filter((c) => c.state === "declined" || c.state === "expired");
-  const canNudge = eligible === undefined ? opened.length + unopened.length > 0 : eligible > 0;
+  const waiting = cards.filter((card) => card.state === "opened" || card.state === "notOpened");
+  const decided = cards.filter((card) => card.state === "accepted" || card.state === "declined" || card.state === "expired");
+  const drafts = cards.filter((card) => card.state === "draft");
+  const renderCard = (quote: QuoteCard) => <QuoteCardView key={quote.id} quote={quote} onOpen={() => setOpen(quote.id)} />;
 
   return (
-    <DashboardPage currentHref="/dashboard/quotes" title="Quotes" lead="Every price you have sent, and who still has to say yes.">
+    <DashboardPage currentHref="/dashboard/quotes" title="Quotes"
+      actions={<Button icon="plus" className="min-h-12!" onClick={() => setOpen("new")}>New quote</Button>}>
+      {open === "new" ? (
+        <QuoteDraft onCancel={() => setOpen(null)} gstRegistered={summary.data?.gstRegistered}
+          onSaved={(id) => { setTab("draft"); setOpen(id); }} />
+      ) : open ? <QuoteDetails id={open} onClose={() => setOpen(null)} /> : null}
       {summary.isLoading && <LoadingState label="Loading quotes" rows={2} />}
       {summary.error && <ErrorState message={summary.error.message} onRetry={() => summary.refetch()} />}
       {summary.data && (
-        <div className="mt-[22px]">
+        <div>
           <MetricCards items={quoteMetrics(summary.data).map(({ label, value, note, noteTone }) => ({
             label,
             value,
@@ -47,31 +51,38 @@ export default function QuotesPage() {
           }))} />
         </div>
       )}
+      <div className="my-4 flex flex-wrap items-start justify-between gap-2">
+        <Segmented label="Quote status" value={tab} onChange={setTab}
+          className="mb-0! [&_button]:min-h-11!"
+          options={[{ value: "issued", label: "Issued" }, { value: "draft", label: "Drafts" }]} />
+        {tab === "issued" && <NudgeQuotes summary={summary.error ? undefined : summary.data} />}
+      </div>
+      {quotes.isLoading && <LoadingState label="Loading quote list" />}
       {quotes.error && <ErrorState message={quotes.error.message} onRetry={() => quotes.refetch()} />}
-      {nudge.error && <ErrorState message={nudge.error.message} />}
-      {/* 2-col body: Fast replies / Why you lost stay removed (no API). Won this month uses the single metric card from 3a9ca77. */}
-      <div className="mt-[22px] grid items-start gap-[18px] lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_340px]">
-        <section className="min-w-0">
-          <CardHeading>Not opened <span className="font-normal text-tm-muted">{unopened.length}</span></CardHeading>
-          <div className="mt-2.5 space-y-2.5">
-            {unopened.map((quote) => <QuoteCardView key={quote.id} quote={quote} />)}
-            {!unopened.length && <p className="text-[13px] text-tm-muted">Nothing waiting to be opened.</p>}
+      {tab === "draft" ? (quotes.data && (
+        <section>
+          <CardHeading>Drafts</CardHeading>
+          <div className="mt-2.5 grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+            {drafts.map(renderCard)}
+            {!drafts.length && <p className="text-[13px] text-tm-muted">No drafts yet. Create a quote to get started.</p>}
           </div>
         </section>
-        <section className="min-w-0">
-          <div className="flex min-h-9 flex-wrap items-center justify-between gap-1">
-            <CardHeading>Opened <span className="font-normal text-tm-muted">{opened.length}</span></CardHeading>
-            <Button size="sm" variant="secondary" disabled={nudge.isPending || !canNudge}
-              onClick={() => { intentKey.current = crypto.randomUUID(); setConfirming(true); }}>
-              Nudge open quotes
-            </Button>
-          </div>
-          <div className="mt-2.5 space-y-2.5">
-            {opened.map((quote) => <QuoteCardView key={quote.id} quote={quote} />)}
-            {!opened.length && <p className="text-[13px] text-tm-muted">No opened quotes waiting on a yes.</p>}
-          </div>
-        </section>
-        <div className="flex min-w-0 flex-col gap-3.5">
+      )) : (
+        <div className={cn("grid items-start gap-5 lg:grid-cols-2", won && won.count > 0 && "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_280px]")}>
+          {quotes.data && <section className="min-w-0">
+            <CardHeading>Awaiting response</CardHeading>
+            <div className="mt-2.5 space-y-2.5">
+              {waiting.map(renderCard)}
+              {!waiting.length && <p className="text-[13px] text-tm-muted">No quotes awaiting a response.</p>}
+            </div>
+          </section>}
+          {quotes.data && <section className="min-w-0">
+            <CardHeading>Decisions and expiries</CardHeading>
+            <div className="mt-2.5 space-y-2.5">
+              {decided.map(renderCard)}
+              {!decided.length && <p className="text-[13px] text-tm-muted">No decisions or expiries yet.</p>}
+            </div>
+          </section>}
           {won && won.count > 0 ? (
             <div className="tm-metric rounded-tm-card border border-tm-hairline bg-tm-surface px-5 py-[18px]" aria-labelledby="won-this-month">
               <h2 id="won-this-month" className="text-[13px]! font-semibold">Won this month</h2>
@@ -89,34 +100,12 @@ export default function QuotesPage() {
               </div>
             </div>
           ) : null}
-          <section className="min-w-0">
-            <CardHeading>Won <span className="font-normal text-tm-muted">{wonCards.length}</span></CardHeading>
-            <div className="mt-2.5 space-y-2.5">{wonCards.map((q) => <QuoteCardView key={q.id} quote={q} />)}</div>
-          </section>
-          <section className="min-w-0">
-            <CardHeading>Lost / expired <span className="font-normal text-tm-muted">{lost.length}</span></CardHeading>
-            <div className="mt-2.5 space-y-2.5">{lost.map((q) => <QuoteCardView key={q.id} quote={q} />)}</div>
-          </section>
         </div>
-      </div>
+      )}
       {quotes.data ? (
         <LoadMore loaded={cards.length} noun="quotes" hasMore={!!quotes.hasNextPage}
           loading={quotes.isFetchingNextPage} onLoadMore={() => { void quotes.fetchNextPage(); }} />
       ) : null}
-      <ConfirmDialog
-        open={confirming}
-        title="Nudge open quotes?"
-        confirmLabel="Send nudges"
-        pending={nudge.isPending}
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => nudge.mutate({ idempotencyKey: intentKey.current }, { onSuccess: () => setConfirming(false) })}
-      >
-        {eligible === undefined ? (
-          <>We&apos;ll text a reminder to customers whose quote was sent more than 3 days ago and has no answer, up to 20.</>
-        ) : (
-          <>We&apos;ll text a reminder to <strong>{eligible} customer{eligible === 1 ? "" : "s"}</strong> whose quote was sent more than 3 days ago and has no answer.</>
-        )}
-      </ConfirmDialog>
     </DashboardPage>
   );
 }
@@ -130,22 +119,25 @@ function QuoteTag({ tone, children }: { tone: "warning" | "neutral" | "positive"
   return <span className={cn("inline-flex h-[22px] items-center whitespace-nowrap rounded-full px-2 text-[12px] font-medium", toneClass)}>{children}</span>;
 }
 
-function QuoteCardView({ quote }: { quote: QuoteCard }) {
+function QuoteCardView({ quote, onOpen }: { quote: QuoteCard; onOpen: () => void }) {
   const jobLine = [quote.jobTitle, quote.suburb].filter(Boolean).join(" · ");
   return (
     <div className="rounded-tm-card border border-tm-hairline bg-tm-surface px-4 py-3.5">
-      <div className="flex justify-between gap-2.5">
+      <div className="flex flex-wrap justify-between gap-2.5">
         <div className="min-w-0">
-          <h3 className="truncate text-[13px]! font-medium">{quote.name}</h3>
-          {jobLine ? <p className="mt-0.5 truncate text-[12px] text-tm-muted">{jobLine}</p> : null}
+          <h3 className="break-words text-[13px]! font-medium">{quote.name}</h3>
+          {jobLine ? <p className="mt-0.5 break-words text-[12px] text-tm-muted">{jobLine}</p> : null}
         </div>
         <span className="shrink-0 text-[13px] font-semibold tabular-nums">{quote.amount}</span>
       </div>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <QuoteTag tone={quote.ageTone}>{quote.age}</QuoteTag>
+        {quote.age && <QuoteTag tone={quote.ageTone}>{quote.age}</QuoteTag>}
         <QuoteTag tone={quote.statusTone}>{quote.status}</QuoteTag>
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <Button variant="secondary" size="sm" className="min-h-11!" aria-label={`Open quote for ${quote.name}`} onClick={onOpen}>Open quote</Button>
         {quote.customerId ? (
-          <span className="ml-auto">
+          <span className="ml-auto [&_a]:min-h-11!">
             <TextLink href={`/dashboard/customers?customer=${quote.customerId}`}>
               View customer<span className="sr-only"> {quote.name}</span>
             </TextLink>

@@ -2,7 +2,7 @@ import type { PropsWithChildren } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateCustomer, useCreateJob, useCustomers } from './facade'
+import { useCreateCustomer, useCreateJob, useCustomers, useNudgeQuotes, useSaveQuote, useShareQuote } from './facade'
 import { scopedKey } from './keys'
 
 vi.mock('../../app/panel-session', () => ({
@@ -76,5 +76,60 @@ describe('Panel operations', () => {
     expect(fetcher).toHaveBeenCalledWith('/v1/jobs', expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }))
     for (const key of affected) expect(client.getQueryState(key)?.isInvalidated).toBe(true)
     for (const key of unaffected) expect(client.getQueryState(key)?.isInvalidated).toBe(false)
+  })
+})
+
+describe('Quote actions', () => {
+  const id = '55555555-5555-4555-8555-555555555555'
+  const updatedAt = '2026-12-31T00:00:00Z'
+  const draft = { customerId, items: [{ description: 'Repair', quantity: 1.5, kind: 'labour' as const, unitPriceCents: 10000 }] }
+
+  it('does not create a second quote if the edit is missing its revision', async () => {
+    const { wrapper, fetcher } = fixture()
+    fetcher.mockResolvedValueOnce(Response.json({ id, updatedAt }))
+    const { result } = renderHook(useSaveQuote, { wrapper })
+    await act(async () => {
+      await expect(result.current.mutateAsync({ id, draft, idempotencyKey: 'edit' })).rejects.toMatchObject({ status: 409 })
+      await result.current.mutateAsync({ id, updatedAt, draft, idempotencyKey: 'edit' })
+    })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher).toHaveBeenCalledWith(`/v1/quotes/${id}`, expect.objectContaining({
+      method: 'PUT', body: JSON.stringify({ updatedAt, draft }),
+    }))
+  })
+
+  it('returns a private link only to the dialog and refreshes the quote after a lost response', async () => {
+    const { client, wrapper, fetcher } = fixture()
+    const link = { url: 'https://example.test/quote#secret', validUntil: '2027-01-13' }
+    const key = scopedKey('org', 'active', 'quote', id)
+    client.setQueryData(key, { id })
+    fetcher.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(Response.json(link))
+    const { result } = renderHook(useShareQuote, { wrapper })
+    await expect(result.current({ id, updatedAt, idempotencyKey: 'first' })).rejects.toMatchObject({ status: 503 })
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    await expect(result.current({ id, updatedAt, idempotencyKey: 'explicit' })).resolves.toEqual(link)
+    expect(client.getMutationCache().getAll()).toHaveLength(0)
+    expect(JSON.stringify(client.getQueriesData({}))).not.toContain('secret')
+    expect(fetcher).toHaveBeenLastCalledWith(`/v1/quotes/${id}/share`, expect.objectContaining({
+      cache: 'no-store', redirect: 'error', body: JSON.stringify({ updatedAt }),
+    }))
+  })
+
+  it('refreshes a changed reminder group without resubmitting', async () => {
+    const { client, wrapper, fetcher } = fixture()
+    const key = scopedKey('org', 'active', 'quotes-summary')
+    client.setQueryData(key, { nudgeRevision: 'original' })
+    fetcher.mockResolvedValueOnce(Response.json({ code: 'CONFLICT', details: { code: 'NUDGE_GROUP_CHANGED' } }, { status: 409 }))
+    const { result } = renderHook(useNudgeQuotes, { wrapper })
+    await act(async () => {
+      await expect(result.current.mutateAsync({ nudgeRevision: 'original', idempotencyKey: 'reviewed' }))
+        .rejects.toMatchObject({ status: 409, details: { code: 'NUDGE_GROUP_CHANGED' } })
+    })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher).toHaveBeenCalledWith('/v1/quotes/nudge', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ nudgeRevision: 'original' }),
+    }))
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true)
   })
 })
