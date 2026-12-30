@@ -7,7 +7,7 @@ import { StitchFooter } from "@/components/stitch/StitchFooter";
 import { StitchKiteMark } from "@/components/stitch/StitchLogo";
 import { StitchIcon } from "@/components/stitch/StitchIcon";
 import { IndustriesGallery } from "./IndustriesGallery";
-import { WalkthroughSection } from "@/components/stitch/HomepageInteractive";
+import { PhoneScreenshot, WalkthroughSection } from "@/components/stitch/HomepageInteractive";
 import { PaymentMethodLogos } from "@/components/stitch/PartnerLogos";
 import { DRAFT_INVOICE } from "@/components/stitch/sampleJob";
 import { HomeMotion } from "./HomeMotion";
@@ -116,15 +116,14 @@ function Hero() {
               className="object-cover"
             />
           </div>
-          <Image
-            src={DRAFT_INVOICE}
-            width={1206}
-            height={2622}
-            alt="Draft invoice INV-0148 for the kitchen tap and labour, totalling A$485 including GST."
-            sizes="(min-width: 1280px) 250px, (min-width: 1024px) 20vw, (min-width: 640px) 250px, 44vw"
-            loading="eager"
-            className="job-invoice relative aspect-[1206/2622] h-auto w-full rounded-2xl bg-warm-ivory ring-1 ring-forest-green/20 sm:rounded-3xl"
-          />
+          <div className="job-invoice phone-frame w-full">
+            <PhoneScreenshot
+              src={DRAFT_INVOICE}
+              alt="Draft invoice INV-0148 for the kitchen tap and labour, totalling A$485 including GST."
+              sizes="(min-width: 1280px) 250px, (min-width: 1024px) 20vw, (min-width: 640px) 250px, 44vw"
+              loading="eager"
+            />
+          </div>
         </figure>
       </div>
     </section>

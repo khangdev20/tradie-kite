@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import Image, { type ImageProps } from "next/image";
 import { DRAFT_INVOICE, sampleScreenshot } from "./sampleJob";
 import { NextStepButton } from "./HomeActions";
 import { StitchIcon } from "./StitchIcon";
@@ -69,15 +69,48 @@ const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   },
 ];
 
+export function PhoneScreenshot({
+  src, alt, sizes, loading,
+}: Pick<ImageProps, "src" | "alt" | "sizes" | "loading">) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <p className="flex min-h-full flex-col justify-center gap-2 p-3 text-center text-sm wrap-anywhere text-muted-green">
+        <strong className="text-ink">App screenshot unavailable</strong>
+        {alt}
+      </p>
+    );
+  }
+
+  return (
+    <div className="phone-screen">
+      <Image
+        src={src}
+        alt={alt}
+        width={1206}
+        height={2622}
+        sizes={sizes}
+        loading={loading}
+        className="h-auto w-full"
+        onLoad={(event) => {
+          // Start the step transition only after the new screen has decoded.
+          event.currentTarget.classList.add("step-image-ready");
+        }}
+        onError={() => setFailed(true)}
+      />
+    </div>
+  );
+}
+
 function AppScreenshot({ step }: { step: WalkthroughStep }) {
   const frame = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState<"deferred" | "visible" | "failed">("deferred");
+  const [visible, setVisible] = useState(false);
 
   // The mobile accordion and desktop tabs share a step. Only load the visible layout.
   useEffect(() => {
     if (!("IntersectionObserver" in window)) {
       const pending = requestAnimationFrame(() => {
-        if (frame.current?.getClientRects().length) setStatus("visible");
+        if (frame.current?.getClientRects().length) setVisible(true);
       });
       return () => cancelAnimationFrame(pending);
     }
@@ -85,7 +118,7 @@ function AppScreenshot({ step }: { step: WalkthroughStep }) {
       (entries) => {
         // An anchor jump can report both the old and new position of this frame together.
         if (entries.at(-1)?.isIntersecting) {
-          setStatus("visible");
+          setVisible(true);
           observer.disconnect();
         }
       },
@@ -99,27 +132,14 @@ function AppScreenshot({ step }: { step: WalkthroughStep }) {
     <div
       ref={frame}
       data-lift=""
-      className="mx-auto aspect-[1206/2622] w-full max-w-[280px] overflow-clip rounded-[24px] bg-warm-ivory shadow-card ring-1 ring-forest-green/15 lg:w-[clamp(200px,28svh,286px)] lg:max-w-none"
+      className="phone-frame mx-auto w-full max-w-[280px] lg:w-[clamp(200px,28svh,286px)] lg:max-w-full"
     >
-      {status === "failed" && (
-        <p className="flex h-full flex-col justify-center gap-2 p-5 text-center text-sm text-muted-green">
-          <strong className="text-ink">App screenshot unavailable</strong>
-          {step.alt}
-        </p>
-      )}
-      {status === "visible" && (
-        <Image
+      {visible && (
+        <PhoneScreenshot
+          key={step.screenshot}
           src={step.screenshot}
           alt={step.alt}
-          width={1206}
-          height={2622}
           sizes="(min-width: 64rem) clamp(200px, 28svh, 286px), (max-width: 352px) calc(100vw - 72px), 280px"
-          className="h-auto w-full rounded-[inherit]"
-          onLoad={(event) => {
-            // Start on the decoded image, never on a placeholder or a slow request.
-            event.currentTarget.classList.add("step-image-ready");
-          }}
-          onError={() => setStatus("failed")}
         />
       )}
     </div>
@@ -129,8 +149,8 @@ function AppScreenshot({ step }: { step: WalkthroughStep }) {
 function Example({ active, onNext }: { active: WalkthroughStep; onNext: () => void }) {
   return (
     <div className="mx-auto flex max-w-[512px] flex-col gap-5 rounded-3xl bg-soft-sage p-4 sm:p-6 lg:px-8">
-      <div className="flex flex-col gap-3 lg:order-last">
-        <div className="grid items-start gap-3 min-[27rem]:grid-cols-[1fr_auto]">
+      <div className="@container flex flex-col gap-3 wrap-anywhere lg:order-last">
+        <div className="grid items-start gap-3 @min-[23rem]:grid-cols-[1fr_auto]">
           <div>
             <p className="text-[13px] font-medium text-muted-green">
               Sample job · Step {active.step} of {WALKTHROUGH_STEPS.length}
@@ -142,12 +162,12 @@ function Example({ active, onNext }: { active: WalkthroughStep; onNext: () => vo
             </p>
           </div>
           <div
-            className="grid grid-cols-[1fr_auto] items-center gap-x-2 text-[13px] text-muted-green min-[27rem]:block min-[27rem]:text-right"
+            className="grid items-center gap-x-2 text-[13px] text-muted-green @min-[10rem]:grid-cols-[1fr_auto] @min-[23rem]:block @min-[23rem]:text-right"
             aria-live="polite"
             aria-atomic="true"
           >
             <p className="font-medium">{active.totalLabel}</p>
-            <p className="row-span-2 font-display text-2xl font-extrabold tabular-nums text-forest-green sm:text-[26px]">
+            <p className="font-display text-2xl font-extrabold tabular-nums text-forest-green sm:text-[26px] @min-[10rem]:row-span-2">
               $485.00
             </p>
             <p>GST included (AUD)</p>
@@ -167,7 +187,7 @@ function Example({ active, onNext }: { active: WalkthroughStep; onNext: () => vo
           <NextStepButton label={active.cta} onClick={onNext} />
         </div>
       </div>
-      <AppScreenshot key={active.screenshot} step={active} />
+      <AppScreenshot step={active} />
     </div>
   );
 }
@@ -307,9 +327,9 @@ export function WalkthroughSection() {
           })}
         </div>
 
-        <div className="hidden items-center lg:grid lg:grid-cols-12 lg:gap-12">
+        <div className="hidden items-center lg:grid lg:grid-cols-2 lg:gap-12">
           <div
-            className="flex flex-col divide-y divide-border border-y border-border lg:col-span-6"
+            className="flex flex-col divide-y divide-border border-y border-border"
             role="tablist"
             data-rise="parts"
             aria-orientation="vertical"
@@ -371,7 +391,6 @@ export function WalkthroughSection() {
             data-rise="parts"
             role="tabpanel"
             aria-labelledby={`walkthrough-tab-${active.step}`}
-            className="lg:col-span-6"
           >
             <Example active={active} onNext={() => selectTab(nextIndex, true)} />
           </div>

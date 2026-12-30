@@ -99,6 +99,15 @@
     margin-top: 1.5rem;
   }
 
+  .tk-home .phone-frame {
+    position: relative;
+    isolation: isolate;
+    container-type: inline-size;
+    aspect-ratio: 1206 / 2622;
+    background: white;
+    border-radius: 14% / 6.45%;
+  }
+
   .tk-home .job-caption {
     grid-area: 1 / 1 / 2 / -1;
     margin-bottom: 1rem;
@@ -137,6 +146,79 @@
     .tk-home .job-caption {
       grid-area: 2 / 1 / 3 / 2;
       margin: 0.75rem 1rem 0 0;
+    }
+  }
+}
+
+/* The frame sits outside the 402 × 874 pt display. Size its details against
+   the display width so the hero and the walkthrough share the same proportions. */
+@media screen and (forced-colors: none) {
+  .tk-home .phone-frame:has(.phone-screen) {
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+    }
+
+    /* Graphite rim and recessed glass. */
+    &::before {
+      z-index: -1;
+      inset: -3.5cqw;
+      border-radius: 17.5cqw;
+      background: linear-gradient(140deg, #acaba7, #454544 12%, #878784 21%, #373736 34%, #747471 65%, #323230 83%, #969692);
+      box-shadow:
+        inset 0 0 0 0.3cqw #292928,
+        inset 0 0 0 0.55cqw #ffffff70,
+        0 3cqw 6cqw -2cqw #13282042;
+    }
+
+    /* Action, volume and side keys, behind the rim. */
+    &::after {
+      --key: linear-gradient(#252524, #858582 6%, #4c4c4b 94%, #181818);
+      z-index: -2;
+      inset: 0 -4.25cqw;
+      background:
+        var(--key) left 0 top 37cqw / 1.5cqw 8cqw,
+        var(--key) left 0 top 55cqw / 1.5cqw 16cqw,
+        var(--key) left 0 top 75cqw / 1.5cqw 16cqw,
+        var(--key) right 0 top 61cqw / 1.5cqw 25cqw;
+      background-repeat: no-repeat;
+    }
+  }
+
+  .tk-home .phone-screen {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    border-radius: inherit;
+    background: white;
+    box-shadow: 0 0 0 2.4cqw #08080a, 0 0 0 2.6cqw #242423;
+
+    /* Keep the Dynamic Island and home indicator fixed in the iOS safe areas. */
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      pointer-events: none;
+      left: 50%;
+      translate: -50% 0;
+      border-radius: 100vmax;
+      background: #030304;
+    }
+
+    &::before {
+      top: 2.9cqw;
+      width: 31.3cqw;
+      height: 9.2cqw;
+      background-image: radial-gradient(circle at 85% 50%, #18213a 0.45cqw, #0c101f 1cqw, #101114 1.7cqw, transparent 2cqw);
+    }
+
+    &::after {
+      bottom: 2cqw;
+      width: 35cqw;
+      height: max(2px, 1.25cqw);
     }
   }
 }

@@ -1,4 +1,4 @@
-// ADR-0132, ADR-0133, ADR-0135–0139 and ADR-0158. Run against local next start with external Playwright.
+// ADR-0132, ADR-0133, ADR-0135–0139, ADR-0158 and ADR-0161. Run against local next start with external Playwright.
 // WEB_TEST_ORIGIN=http://127.0.0.1:3000 BROWSER=chromium node --test scripts/check-web-ux.mjs
 import { strict as assert } from "node:assert";
 import { createRequire } from "node:module";
@@ -1012,9 +1012,11 @@ test("a broken hero image preserves the sample label, layout and routes", async 
   await page.route(/trade_plumbing|04-invoice-draft/, (route) => route.fulfill({ status: 503 }));
   await page.goto(origin);
   const hero = page.locator("main > section:first-child");
-  const img = hero.getByRole("img", { name: /Draft invoice/ });
-  assert(await img.evaluate((el) => el.complete && !el.naturalWidth));
-  const box = await img.boundingBox();
+  const frame = hero.locator(".phone-frame");
+  await frame.getByText("App screenshot unavailable").waitFor();
+  assert.match(await frame.innerText(), /Draft invoice INV-0148/);
+  assert.equal(await frame.locator(".phone-screen").count(), 0);
+  const box = await frame.boundingBox();
   assert(Math.abs(box.height / box.width - 2622 / 1206) < 0.01);
   assert(await hero.getByText("Sample invoice").isVisible());
   assert.equal(await hero.getByRole("link", { name: "Start free" }).getAttribute("href"), "/join");
@@ -1022,11 +1024,58 @@ test("a broken hero image preserves the sample label, layout and routes", async 
   await waitForScreenshot(page, sampleImage("01-request"));
 });
 
+test("phone frames and sample totals fit at double text size", async (t) => {
+  const { page } = await session(t);
+  await page.goto(origin + "/#walkthrough");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const frame = page.locator("#walkthrough .phone-frame:visible");
+    await frame.scrollIntoViewIfNeeded();
+    await frame.locator(".phone-screen img").waitFor();
+    for (const selector of [".home-hero", "#walkthrough"]) {
+      const fits = await page.locator(selector).evaluate((section) =>
+        section.scrollWidth <= section.clientWidth,
+      );
+      assert(fits, `${selector} overflows at ${width}px`);
+    }
+  }
+});
+
 function sampleImage(name) {
   return `/images/walkthrough/blue/${name}.png`;
 }
 
 const draftInvoice = sampleImage("04-invoice-draft");
+
+async function checkPhoneFrame(image) {
+  const { camera, home, rim, width, height } = await image.evaluate((img) => {
+    const display = img.closest(".phone-screen");
+    const style = (el, pseudo) => {
+      const css = getComputedStyle(el, pseudo);
+      return {
+        content: css.content, pointer: css.pointerEvents,
+        width: parseFloat(css.width), height: parseFloat(css.height),
+        left: parseFloat(css.left), top: parseFloat(css.top), bottom: parseFloat(css.bottom),
+      };
+    };
+    const { width, height } = display.getBoundingClientRect();
+    return {
+      camera: style(display, "::before"), home: style(display, "::after"),
+      rim: style(display.closest(".phone-frame"), "::before"), width, height,
+    };
+  });
+  for (const part of [camera, home, rim]) {
+    assert.notEqual(part.content, "none");
+    assert.equal(part.pointer, "none");
+  }
+  assert(rim.width > width && rim.height > height);
+  // Keep both details centred and clear of the status icons and bottom action.
+  assert(Math.abs(camera.left - width / 2) < 1 && Math.abs(home.left - width / 2) < 1);
+  assert(camera.width < width * 0.4 && camera.top + camera.height < height * 0.065);
+  assert(home.width > width * 0.28 && home.height >= 2 && home.bottom + home.height < height * 0.025);
+}
 
 async function waitForScreenshot(page, path) {
   // WebKit may change its srcset candidate while the image is being decoded.
@@ -1059,7 +1108,9 @@ for (const width of [390, 1440]) {
     const hero = page.locator("main figure");
     assert(await hero.getByText("Sample invoice").isVisible());
     assert.equal(await hero.locator("a, button").count(), 0);
-    assert(await hero.getByRole("img", { name: /Draft invoice/ }).evaluate((img) => img.naturalWidth > 0));
+    const invoice = hero.getByRole("img", { name: /Draft invoice/ });
+    assert(await invoice.evaluate((img) => img.naturalWidth > 0));
+    await checkPhoneFrame(invoice);
     assert.deepEqual(screens, [draftInvoice]);
     await link("See a sample job").click();
     const expected = [draftInvoice];
@@ -1073,6 +1124,7 @@ for (const width of [390, 1440]) {
       await image.scrollIntoViewIfNeeded();
       await waitForScreenshot(page, path);
       assert(await image.getAttribute("alt"));
+      await checkPhoneFrame(image);
       // Step four may reuse the hero's bitmap or request a different srcset width.
       if (path !== draftInvoice || screens.length > expected.length) expected.push(path);
       assert.deepEqual(screens, expected);
