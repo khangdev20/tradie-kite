@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Panel · Điều kiện dùng thử · TRAD-214</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#192e29;background:#fcfcf9;font:17px/1.56 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1024px;margin:auto;padding:clamp(16px,4vw,50px)}
+header{border-top:5px solid #125440;padding-top:15px}
+small,figcaption,footer{color:#425951;font-size:15px}
+small{font-weight:650}
+h1,h2{line-height:1.15;text-wrap:balance;letter-spacing:-.025em;margin:.55em 0}
+h1{font-size:clamp(32px,5vw,50px);max-width:24ch}
+h2{font-size:clamp(23px,3.4vw,30px)}
+header p{font-size:clamp(18px,2.25vw,21px);color:#204a3f}
+section,footer{border-top:1px solid #c6d4cc;padding-top:12px;margin-top:30px}
+p{max-width:83ch;margin:.65em 0}
+dl{margin:0}
+dl div{display:grid;grid-template-columns:175px 1fr;gap:14px;border-bottom:1px solid #dce3de;padding:13px 0}
+dt{font-weight:680;color:#14523f}
+dt.stop{color:#922e18}
+dd{margin:0}
+figure{margin:24px 0 0}
+figure a{display:block;border:1px solid #c2cfc8;background:white}
+img{display:block;width:100%;height:auto}
+figcaption{padding-top:8px}
+code{font:.91em ui-monospace,monospace}
+a{color:#0d513d;text-underline-offset:4px}
+a:focus-visible{outline:3px solid #9a5009;outline-offset:3px}
+nav{display:flex;flex-wrap:wrap;gap:0 18px}
+nav a{display:inline-flex;align-items:center;min-height:46px;font-weight:600}
+@media(max-width:650px){dl div{display:block}dt{margin-bottom:4px}}
+@media print{body{font-size:11pt}main{padding:0}figure,dl div{break-inside:avoid}h2{break-after:avoid}nav{display:none}}
+</style>
+<main>
+<header id="top">
+<small>TRAD-214 &nbsp; / &nbsp; Phân tích báo cáo nghiệp vụ &nbsp; / &nbsp; 31.12.2026</small>
+<h1>Business Panel dùng được đến đâu?</h1>
+<p><strong>Nên thử với việc đã xác nhận.</strong> Khi biết rõ khách, địa chỉ và giờ hẹn, nhóm có thể theo việc từ báo giá đến hóa đơn. Nếu bắt đầu từ hộp thư website hoặc báo giá chưa hẹn, người điều phối có thể thấy cả lịch sai lẫn lịch thiếu.</p>
+<nav aria-label="Trong báo cáo"><a href="#pilot">Phạm vi thử</a><a href="#job">Khách và lịch</a><a href="#due">Hạn trả</a><a href="#sms">Nhắc báo giá</a><a href="#check">Độ tin cậy</a></nav>
+</header>
+<section id="pilot">
+<h2>Phạm vi dùng thử đề xuất</h2>
+<dl>
+<div><dt>Có thể thử</dt><dd>Dùng dữ liệu mẫu. Chọn đúng hồ sơ trong Customers, tạo việc có địa chỉ và giờ đã chốt, gắn báo giá với việc đó. Ca gốc giữ đúng liên kết đến hóa đơn 150 AUD sau khi dịch vụ Core ghi nhận hoàn thành. Chỉ chủ được xử lý hóa đơn.</dd></div>
+<div><dt class="stop">Tạm dừng<br>F01 · F02 · F05</dt><dd>Tránh “Add to my jobs” từ hộp thư. Giữ nguyên DNS đang hoạt động. Màn Domain cho sao chép địa chỉ minh họa và lệnh kiểm tra luôn ghi trạng thái chờ. Có thể tách riêng phần tên miền khỏi thử nghiệm điều phối.</dd></div>
+<div><dt>Kiểm tra mỗi ca<br>F03 · F04 · F06 · F07</dt><dd>Mở Enquiries dù Overview báo trống. Trong ca thử, hộp thư có hai yêu cầu mới. Soạn báo giá trong Quotes nếu khách chỉ hỏi giá. Rà từng báo giá vừa được duyệt, tìm việc đã có trước khi tạo thêm. So giờ và thời lượng của từng thợ trước khi giao việc.</dd></div>
+<div><dt>Trước khi liên hệ khách<br>F08 · F10</dt><dd>Đối chiếu số dư và ngày hạn tại địa phương. Tạm tránh gửi nhắc báo giá hàng loạt đến khi xác minh được bản nào đã gửi và chọn được từng bản.</dd></div>
+</dl>
+</section>
+<section id="job">
+<small>F01 · F04–F07</small>
+<h2>Vì sao một việc lên lịch quá sớm, việc khác lại biến mất khỏi lịch?</h2>
+<p><strong>Khi khách mới hỏi giá.</strong> API đã trả số yêu cầu mới, nhưng Overview lấy số yêu cầu trong tháng từ sự kiện theo dõi riêng. Hai số này trả lời hai câu hỏi khác nhau. Hộp thư có sẵn API trả lời và đóng yêu cầu. Lệnh <code>/quote</code> chỉ đổi nhãn, nên chưa thể dùng nhãn đó làm bằng chứng đã lập báo giá.</p>
+<p><strong>Khi bấm “Add to my jobs”.</strong> Core lấy hồ sơ đầu tiên trong doanh nghiệp khớp số điện thoại, đặt giờ hiện tại và thời lượng 60 phút. Hộp thư báo “Booked”. Gửi lại cùng yêu cầu trả về việc cũ, kể cả khi khách đã bị gắn nhầm. Biểu mẫu tạo việc thủ công cho phép chọn hồ sơ cụ thể.</p>
+<figure>
+<a href="enquiry.png"><img src="enquiry.png" width="1096" height="431" alt="Yêu cầu của Demo Cafe hiện Booked. Cùng việc trên lịch mang tên Other Workshop."></a>
+<figcaption>Đối chiếu hai ảnh thử trong báo cáo gốc. Cần giữ đúng khách và chờ xác nhận giờ. Lịch ghi Other Workshop lúc 01:46 ngày 31/12. Giờ 10:00 ngày 05/01 chỉ là đề nghị qua API.</figcaption>
+</figure>
+<p><strong>Từ báo giá độc lập.</strong> Khi khách duyệt, Core đã tạo một việc chưa có giờ. Lịch lọc theo ngày trước khi nhóm theo người phụ trách. Vì thế “chưa hẹn” và “chưa phân công” cần được theo dõi riêng. Trong ca gốc, xác nhận giờ trên chính mã việc bằng dịch vụ Core đưa việc trở lại lịch.</p>
+<figure>
+<a href="schedule.png"><img src="schedule.png" width="1096" height="431" alt="Báo giá 150 AUD đã được duyệt và có việc liên kết, trong khi Schedule báo tuần trống."></a>
+<figcaption>Mở báo giá rồi tìm việc trong lịch. Cần tìm lại được việc chờ hẹn. Ảnh gốc cho thấy lịch chỉ gợi ý tạo mới, dễ dẫn đến nhập trùng.</figcaption>
+</figure>
+<p><strong>Điều kiện để mở rộng.</strong> Xác nhận khách trước khi ghi. Giữ nguyên mã việc từ lúc duyệt đến khi hẹn. Thử lại sau mất kết nối và thử hai người cùng xếp lịch cho một thợ. Chỉ thêm danh sách chờ vẫn chưa đủ vì thao tác phân công hiện có thể tự điền 09:00 cho việc chưa có giờ.</p>
+</section>
+<section id="due">
+<small>F08 · Kiểm tra bổ sung</small>
+<h2>Khoản 660 AUD có thể bị đánh dấu trễ gần 15 giờ trước khi hết ngày</h2>
+<p>Trong ca gốc, khách đã trả 440 AUD trên tổng 1.100 AUD. Số dư 660 AUD là chính xác. Panel so thời điểm đến hạn với giờ hiện tại, còn app so ngày tại doanh nghiệp. Chênh lệch phụ thuộc giờ phát hành. ADR-0162 quy định cách tính theo ngày cho app và chưa bao gồm Panel.</p>
+<figure>
+<a href="due.png"><img src="due.png" width="1440" height="600" alt="Mô phỏng Brisbane. Sau 09:00 ngày hạn, chỉ phép so theo thời điểm báo trễ. Từ 00:00 hôm sau cả hai cùng báo trễ."></a>
+<figcaption>Ảnh kết quả dòng lệnh mới mở trong Chrome. Gọi hàm <code>invoiceDueAt</code> của Core với giờ phát hành giả lập 09:00 ngày 24/12, đối chiếu hai quy tắc tại năm mốc. Cả năm kết quả khớp dự đoán, hai mốc cho trạng thái khác nhau. Đây là mô phỏng hai phép so sánh, chưa chạy lại API hay gửi nhắc.</figcaption>
+</figure>
+</section>
+<section id="sms">
+<small>F09 · F10</small>
+<h2>Ưu tiên kiểm soát tin gửi trước khi chỉnh tỷ lệ thắng</h2>
+<p>Hệ thống ghi mốc gửi khi cấp liên kết. Core chặn nhắc lặp trong 72 giờ theo <strong>mã báo giá</strong>. Hai bản cùng khách vẫn có thể tạo hai tin giống nhau vì mẫu tin thiếu số báo giá. Nếu thử SMS thật, nên đưa F10 lên trước F09 và kiểm tra bằng dịch vụ giả lập trước.</p>
+<figure>
+<a href="reminders.png"><img src="reminders.png" width="1096" height="430" alt="Quotes báo tỷ lệ thắng 100%. Hộp xác nhận nhắc liệt kê Training Studio hai lần."></a>
+<figcaption>So thống kê và mở hộp xác nhận trong hai ca gốc. Một bản được duyệt và một bản hết hạn cùng kỳ cho 50% nếu tính cả hai, màn hình hiện 100%. Khi nhắc, cần phân biệt từng bản nhưng cả hai dòng cùng tên. Ca thử dừng trước khi gửi.</figcaption>
+</figure>
+</section>
+<section id="check">
+<h2>Bằng chứng đủ để quyết định điều gì?</h2>
+<p><strong>Đủ để giới hạn phạm vi thử.</strong> 362 kiểm thử gốc đạt và 61 cặp phương thức, đường dẫn khớp OpenAPI. Các con số này chưa chứng minh người dùng hoàn thành cả quy trình. Trong 32 thao tác ghi, 21 thao tác thiếu khai báo bắt buộc về hồ sơ trong tài liệu.</p>
+<p><strong>Với bên tích hợp.</strong> A01–A03 liên quan đến thông tin bắt buộc, ngày lọc lịch và phản hồi website. A04 cần kiểm tra cả đầu nhận lẫn đầu tạo việc. Số thử 21 ký tự qua kiểm tra đầu vào công khai nhưng bị Core từ chối. Biểu mẫu hiện giới hạn 20 ký tự.</p>
+<p><strong>Chưa đủ để ước lượng thiệt hại.</strong> Không có số liệu tần suất ngoài thực tế. Khi thử, đối chiếu số yêu cầu mới bị bỏ sót, việc được duyệt chưa hẹn, lịch trùng và số dư lệch trạng thái cuối mỗi ca. Nếu phát hiện một trường hợp gắn sai khách, nên dừng luồng đó để kiểm tra.</p>
+</section>
+<footer>
+<strong>Phạm vi đối chiếu · TRAD-214</strong>
+<p>Đã xác minh các mốc Git <code>6e03c01</code> (bản thử), <code>37caedd</code> (bằng chứng), <code>3353dbe</code> (đối chiếu API), <code>c3b7ede</code> (báo cáo nguồn) và <code>954c488</code> (bản đọc lại). Mã nghiệp vụ liên quan giữ nguyên. Báo cáo nguồn tải ngoại tuyến đủ 18 ảnh, 17 ảnh giao diện trùng các tệp PNG gốc. Ba cặp ảnh trên được chụp lại từ tài liệu nguồn dùng dữ liệu giả.</p>
+<p>Đọc lại các tệp Core <code>job-from-enquiry.service.ts</code> dòng 45–66, <code>job.service.ts</code> dòng 80–96 và 285–323, <code>internal-facade.service.ts</code> dòng 62, 946–1007, 1062–1072 và 1275–1329, <code>invoice-dates.ts</code> dòng 6–25. Đối chiếu ADR-0015, 0156, 0162 và 0169.</p>
+<p>Bản phân tích đã mở ngoại tuyến trong Chrome ở 320, 390 và 1360 px. Cả bốn ảnh tải được, sáu liên kết nội trang có đích và trang không tràn ngang. Chưa chạy lại 362 kiểm thử, chưa thử trên thiết bị, đăng nhập thật, DNS, SMS hoặc thanh toán thật. Bản gốc tại <code>docs/qa/2026-12-31-business-panel-utility/index.html</code>.</p>
+<nav><a href="#top">↑ Về đầu trang</a></nav>
+</footer>
+</main>
+</html>
