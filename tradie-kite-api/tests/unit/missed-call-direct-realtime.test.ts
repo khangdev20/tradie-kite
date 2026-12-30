@@ -52,13 +52,16 @@ describe('AI-05 direct Realtime voice check, synthetic data and mock sockets onl
     expect(socket.messages).toEqual([])
     socket.receive('session.created', { session: { model, tracing: null } })
     expect(socket.messages).toEqual([{ type: 'session.update', session: expect.objectContaining({
-      output_modalities: ['audio'], tools: [], tool_choice: 'none', tracing: null, max_output_tokens: 384,
+      output_modalities: ['audio'], tools: [], tool_choice: 'none', tracing: null, max_output_tokens: 768,
       instructions: expect.stringContaining('Australian English'),
       audio: {
         input: { format: { type: 'audio/pcm', rate: 24000 }, transcription: null, turn_detection: null },
         output: { format: { type: 'audio/pcm', rate: 24000 }, voice: 'marin' },
       },
     }) }])
+    expect(socket.messages[0].session?.instructions).toContain('Never ask for a street address')
+    expect(socket.messages[0].session?.instructions).toContain('which suburb')
+    expect(socket.messages[0].session?.instructions).toContain('tradie must confirm')
     socket.receive('session.updated', { session: { model, ...socket.messages[0].session } })
     expect(socket.messages.slice(1)).toEqual([
       { type: 'conversation.item.create', item: {
@@ -116,7 +119,7 @@ describe('AI-05 direct Realtime voice check, synthetic data and mock sockets onl
   it.each([
     { usage: null }, { usage: { ...usage, input_tokens: -1 } }, { usage: { ...usage, total_tokens: 284 } },
     { usage: { input_tokens: 9800, output_tokens: 100, total_tokens: 9900 } },
-    { usage: { input_tokens: 1, output_tokens: 385, total_tokens: 386 } },
+    { usage: { input_tokens: 1, output_tokens: 769, total_tokens: 770 } },
     { status: 'incomplete' }, { status: 'cancelled' }, { id: 'another' },
   ])('discards all audio on incomplete replies or unreliable or excessive usage (%#)', async (overrides) => {
     const { socket, result } = trial()
@@ -125,6 +128,18 @@ describe('AI-05 direct Realtime voice check, synthetic data and mock sockets onl
     socket.done(overrides)
     await expect(result).rejects.toThrow()
     expect(socket.close).toHaveBeenCalledOnce()
+  })
+
+  it('joins PCM chunks with or without base64 padding, ignoring empty deltas', async () => {
+    const { socket, result } = trial()
+    socket.configure()
+    socket.receive('response.created', { response: { id: 'reply' } })
+    for (const delta of ['AAE=', '', 'AgM']) {
+      socket.receive('response.output_audio.delta', { response_id: 'reply', delta })
+    }
+    socket.receive('response.output_audio.done', { response_id: 'reply' })
+    socket.done()
+    await expect(result).resolves.toMatchObject({ pcm: Buffer.from([0, 1, 2, 3]) })
   })
 
   it.each(['duplicate', 'empty', 'foreign', 'malformed', 'oversize', 'early', 'partial'])(
@@ -138,7 +153,7 @@ describe('AI-05 direct Realtime voice check, synthetic data and mock sockets onl
       if (error === 'foreign') socket.receive('response.output_audio.delta', { response_id: 'other', delta: 'AAAA' })
       if (error === 'malformed') socket.receive('response.output_audio.delta', { response_id: 'reply', delta: '!bad' })
       if (error === 'oversize') socket.receive('response.output_audio.delta', {
-        response_id: 'reply', delta: Buffer.alloc(576002).toString('base64'),
+        response_id: 'reply', delta: Buffer.alloc(768002).toString('base64'),
       })
       if (error === 'partial') {
         socket.receive('response.output_audio.delta', { response_id: 'reply', delta: 'AA==' })
