@@ -24,6 +24,19 @@ Mỗi ca thành công trong `npm run --silent voice:rehearse` kiểm tra 10 lệ
 
 Chạy `npm test -- tests/unit/missed-call-controller.test.ts` để kiểm tra cả tình huống lỗi. Khi một lệnh ngắt thất bại, bộ điều khiển vẫn yêu cầu ngắt các chặng còn lại. Lần kiểm tra kế tiếp chỉ thử lại lệnh ngắt đã thất bại một lần, dùng cùng mã lệnh nếu chặng vẫn mở. Nếu thông báo chặng B tới sau khi A đã gác, chỉ dùng nó để ngắt B. Thiếu bằng chứng kết thúc hoặc chưa rõ việc chuyển chặng có thành công thì giữ khóa, dừng đợt thử. Trạng thái này chỉ có trong tiến trình mô phỏng. Phải có đối soát bền vững trước khi thử đường dây thật.
 
+## Một cuộc gọi trực tiếp trên Dev · TRAD-219
+
+[ADR-0170](decisions/2026-12-31-direct-voice-dev.md) chỉ cho chủ dự án thử giọng với dữ liệu giả, độc lập với quy trình cuộc gọi nhỡ. Không đổi chuyển hướng SIM, không gọi ra và không ghi thông tin vào hồ sơ thợ. Lượt này dùng luồng âm thanh PCMU hai chiều qua WebSocket. Quy trình SIP và điều kiện nhận cuộc gọi nhỡ trong ADR-0152 vẫn giữ nguyên.
+
+**Người thử** mở mục Telnyx trong 1Password, xem `VOICE_TELNYX_DID` và `VOICE_TELNYX_TEST_PIN`. Chỉ gọi sau khi người vận hành xác nhận đang mở. Nghe lời giới thiệu Dave’s Plumbing và thông báo xử lý giọng qua OpenAI ở nước ngoài. Nếu đồng ý, bấm sáu số trên bàn phím, không bấm #. Gác máy nếu không đồng ý. Chờ “What can I help you with today?” rồi nói thử về việc giả. Không đọc PIN, mã cửa hay thông tin khách. Một cuộc lạ hoặc nhập sai có thể tiêu hết lượt.
+
+**Người vận hành** kiểm tra bản Dev đang nhận 100% lưu lượng và khả năng quay về bản chỉ xác minh. Dùng Node 24 trong thư mục API. Lệnh `node scripts/voice-dev-once.mjs --check` chỉ đọc cấu hình. `--prepare-pin` thêm một trường ẩn chưa tồn tại sau khi đã xác minh ứng dụng, số và project. Mã chỉ có hiệu lực với lượt được duyệt. Không dùng lại mã này cho đợt sau.
+
+- Bản Dev chỉ đọc dấu SHA-256 của chuỗi ngẫu nhiên 32 byte dạng base64url qua `VOICE_DIRECT_ARM_SHA256` và hạn kích hoạt tính bằng mili giây Unix qua `VOICE_DIRECT_ARM_UNTIL`, tối đa một giờ. Không đưa khóa nhà cung cấp vào image hay biến triển khai.
+- Sau khi kiểm tra trạng thái đóng, truyền chuỗi cấp quyền đúng một lần qua stdin cho `node scripts/voice-dev-once.mjs --arm`. Hủy chuỗi sau đó. Chỉ báo người thử gọi khi thấy `ARMED` và thời điểm hết hạn. Giữ máy trực, có mạng trong suốt lượt. Không thử lại nếu chưa rõ trạng thái. Nếu cần dừng sớm, gửi SIGTERM cho tiến trình giám sát và kiểm tra cuộc gọi đã ngắt trong Telnyx.
+- Có tối đa 15 phút để bắt đầu một cuộc. Dev chỉ trả lời khi có tiến trình giám sát chờ và xác nhận đúng cuộc. Tổng thời gian tối đa dự kiến 90 giây, chặng AI tối đa 60 giây và 8 câu trả lời kể cả câu mở đầu. Ngắt được thực thi bằng lệnh của ứng dụng và bộ hẹn giờ dự phòng trên máy vận hành. Sự cố mạng có thể làm chậm việc ngắt. Đối soát trạng thái cuối và cước tại cả hai nhà cung cấp. Không coi dự trù chi phí là trần hóa đơn.
+- Khóa và trạng thái chỉ ở bộ nhớ phiên Dev. Khởi động lại làm mất quyền nghe. Không tự cấp lại. Sau khi kết thúc, kiểm tra trạng thái đóng và không tự mở lượt kế tiếp. Nếu cần quay lui, ngắt cuộc đang chạy trước khi chuyển lưu lượng.
+
 ## Thử giọng Realtime trực tiếp · TRAD-210
 
 Khi số Úc đang chờ duyệt, có thể kiểm tra một lượt hỏi đáp độc lập bằng [WebSocket Realtime](https://developers.openai.com/api/docs/guides/realtime-websocket). Dùng Node 24 trên máy thử. Nhập dữ liệu giả, không đưa nội dung của khách thật vào bài thử. Lệnh này không cần số điện thoại, SIP, webhook hay quyền truy cập DB.
