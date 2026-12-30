@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "rootDir": "." },
-  "include": ["src/**/*", "scripts/setup-stripe-solo.ts", "scripts/voice-direct.ts"]
+  "include": ["src/**/*", "scripts/setup-stripe-solo.ts", "scripts/voice-direct.ts", "scripts/voice-rehearsal.ts"]
 }

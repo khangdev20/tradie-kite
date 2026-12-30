@@ -126,7 +126,8 @@ export class PilotWebhooks {
   }
 
   // https://developers.telnyx.com/api-reference/callbacks/call-initiated
-  receiveTelnyx(raw: Buffer, headers: Headers, forwarding: () => ForwardingEvidence | undefined):
+  receiveTelnyx(raw: Buffer, headers: Headers, forwarding: () => ForwardingEvidence | undefined,
+    awaitingTeardown?: (sessionId: string) => boolean):
     VerifiedInbound | VerifiedOutgoing | VerifiedGather | VerifiedHangup | null {
     const event = this.#verifyTelnyx(raw, headers)
     if (!event) return null
@@ -143,7 +144,10 @@ export class PilotWebhooks {
       leg.ended = true
       return { kind: 'hangup', eventId, sessionId, legId }
     }
-    if (root?.ended) return null
+    // A delayed transfer notification can be needed to stop the outgoing leg.
+    // This exception cannot authorise a keypad event or start a new call.
+    if (root?.ended && !(event.event_type === 'call.initiated' && p.direction === 'outgoing' &&
+        awaitingTeardown?.(sessionId) === true)) return null
     if (event.event_type === 'call.gather.ended') {
       if (!root || root.legId !== legId || root.controlId !== controlId || p.to !== this.#destination ||
           p.direction === 'outgoing' || root.transfer ||

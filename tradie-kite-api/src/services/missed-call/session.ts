@@ -155,6 +155,17 @@ export class MissedCallPilot {
     return true
   }
 
+  // A verified leg on this same root may arrive after a failed handoff. Its
+  // only remaining purpose is teardown. It cannot authorise a SIP admission.
+  bindClosingLeg(outgoing: VerifiedOutgoing): boolean {
+    const call = this.current
+    if (!call || call.stage !== 'closing' || call.legB || call.callId ||
+        call.inbound.sessionId !== outgoing.sessionId || call.inbound.legId === outgoing.legId ||
+        call.inbound.controlId === outgoing.controlId) return false
+    call.legB = outgoing.legId
+    return true
+  }
+
   accept(outgoing: VerifiedOutgoing, incoming: VerifiedSip): Action {
     const call = this.current
     if (this.sipCalls.has(incoming.callId)) return ignore
@@ -186,6 +197,13 @@ export class MissedCallPilot {
       kind: candidate ? 'read-back' : 'collect', turn: call.turn, maxTokens: 384,
       text: candidate ? readBack(candidate) : instructions,
     }
+  }
+
+  // A turn may have been revoked or interrupted while the sideband yielded.
+  pendingResponse(callId: string, turn: string) {
+    const call = this.current
+    return call?.callId === callId && call.turn === turn && !call.completed &&
+      (call.stage === 'collect' || call.stage === 'reading')
   }
 
   private result(call: Call, event: TurnResult): Action {

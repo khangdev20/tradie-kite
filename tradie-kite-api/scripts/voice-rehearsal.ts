@@ -7,7 +7,8 @@ async function run() {
     const result = await runHttpsTrial(reason)
     console.log('PASS', reason, '|', result.actions.join(' > '), '| early 5:', result.early, '| saved:', result.messages)
   }
-  console.log('PASS  Unsigned requests refused. Replays acknowledged once. Both legs closed in simulation.')
+  console.log('PASS  Unsigned and direct calls refused. Replayed webhooks issued no duplicate commands.')
+  console.log('PASS  10 ordered commands per trial with unique IDs. AI and both phone legs closed in simulation.')
   console.log('Live traffic disabled. Test messages discarded and local listeners closed.')
 }
 

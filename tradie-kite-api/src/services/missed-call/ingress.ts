@@ -6,6 +6,7 @@ import type { ForwardingEvidence, PilotWebhooks, VerifiedGather, VerifiedHangup,
 type PilotIngress = {
   webhooks: PilotWebhooks
   forwarding: () => ForwardingEvidence | undefined
+  awaitingTeardown?: (sessionId: string) => boolean
   inbound: (event: VerifiedInbound) => void
   outgoing: (event: VerifiedOutgoing) => void
   gather?: (event: VerifiedGather) => void
@@ -50,7 +51,7 @@ export async function voiceIngress<Server extends RawServerBase>(app: FastifyIns
     const receipt = createHash('sha256').update(JSON.stringify([provider, ...signature])).update(body).digest('hex')
     if (receipts.has(receipt)) return 204
     const event = provider === 'telnyx'
-      ? opts.webhooks.receiveTelnyx(body, headers, opts.forwarding)
+      ? opts.webhooks.receiveTelnyx(body, headers, opts.forwarding, opts.awaitingTeardown)
       : opts.webhooks.openai(body, headers)
     if (!event) return 401
     if ('callId' in event) await opts.sip(event)

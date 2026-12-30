@@ -28,37 +28,82 @@ export class PilotHandoff {
   private token?: string
   private outgoingLeg?: VerifiedOutgoing
   private invitation?: VerifiedSip
-  private legs?: { root: string; a: string; b?: string; ai?: string; ended: Set<string>; aiEnded: boolean }
+  private legs?: {
+    root: string; a: string; controlA: string; b?: string; controlB?: string
+    ai?: string; ended: Set<string>; aiEnded: boolean; awaitingOutgoing: boolean
+  }
 
-  constructor(private readonly pilot: MissedCallPilot, private readonly command: (value: Action) => void) {}
+  constructor(
+    private readonly pilot: MissedCallPilot,
+    // A refusal targets the incoming attempt, never the line already in use.
+    private readonly command: (value: Action, refusedId?: string) => void,
+  ) {}
+
+  get targets() {
+    const legs = this.legs
+    return {
+      a: legs && !legs.ended.has(legs.a) ? legs.controlA : undefined,
+      b: legs?.b && !legs.ended.has(legs.b) ? legs.controlB : undefined,
+      ai: legs && !legs.aiEnded ? legs.ai : undefined,
+    }
+  }
+
+  // Only a transfer we actually attempted can still need leg B cleanup
+  // after A hung up. The expired invitation is never reinstated.
+  awaitingTeardown = (sessionId: string) => {
+    const legs = this.legs
+    return !!legs && legs.root === sessionId && legs.awaitingOutgoing && legs.ended.has(legs.a) && !this.token
+  }
 
   inbound = (event: VerifiedInbound) => {
     const result = this.pilot.start(event)
     if (result.kind === 'greet' || result.kind === 'end') {
       this.original = event
-      this.legs = { root: event.sessionId, a: event.legId, ended: new Set(), aiEnded: false }
+      this.legs = { root: event.sessionId, a: event.legId, controlA: event.controlId,
+        ended: new Set(), aiEnded: false, awaitingOutgoing: false }
     }
-    this.command(result)
+    this.command(result, result.kind === 'decline' ? event.controlId : undefined)
   }
 
   gather = (event: { sessionId: string; legId: string; eventId: string; digit: string | null }) => {
     if (this.original?.sessionId !== event.sessionId || this.original.legId !== event.legId) return
     const action = this.pilot.consent(event.legId, event.eventId, event.digit)
-    if (action.kind === 'transfer') this.token = action.token
+    if (action.kind === 'transfer' && this.legs) {
+      this.token = action.token
+      this.legs.awaitingOutgoing = true
+    }
     this.command(action)
   }
 
   outgoing = (event: VerifiedOutgoing) => {
-    if (!this.token || event.sessionId !== this.original?.sessionId) return
-    if (!this.pilot.bindOutgoing(event)) return this.failTransfer()
-    if (this.legs) this.legs.b = event.legId
+    const legs = this.legs
+    if (!legs?.awaitingOutgoing || event.sessionId !== legs.root) return
+    // If timeout raced the signed second leg, close it without reviving SIP.
+    const late = !this.token
+    if (late || !this.pilot.bindOutgoing(event)) {
+      if (!late) this.failTransfer()
+      if (this.pilot.bindClosingLeg(event)) {
+        this.bindLeg(event)
+        this.command({ kind: 'end', stopAI: false })
+      }
+      return
+    }
+    this.bindLeg(event)
     this.outgoingLeg = event
     this.match()
   }
 
+  private bindLeg(event: VerifiedOutgoing) {
+    const legs = this.legs
+    if (!legs) return
+    legs.b = event.legId
+    legs.controlB = event.controlId
+    legs.awaitingOutgoing = false
+  }
+
   sip = (event: VerifiedSip) => {
     if (!this.token || event.token !== this.token || this.invitation) {
-      this.command({ kind: 'reject-sip' })
+      this.command({ kind: 'reject-sip' }, event.callId)
       if (this.token) this.failTransfer()
       return
     }
@@ -67,15 +112,27 @@ export class PilotHandoff {
   }
 
   private failTransfer() {
-    if (this.original) this.command(this.pilot.disconnect(this.original.sessionId, 'transfer-failed'))
+    if (this.original) {
+      const end = this.pilot.disconnect(this.original.sessionId, 'transfer-failed')
+      this.clear()
+      this.command(end)
+    }
+  }
+
+  abort() {
+    if (!this.legs) return
+    const action = this.pilot.disconnect(this.legs.root, 'hangup')
     this.clear()
+    if (action.kind === 'end') this.command(action)
   }
 
   private match() {
     if (!this.outgoingLeg || !this.invitation) return
     const result = this.pilot.accept(this.outgoingLeg, this.invitation)
-    if (result.kind === 'accept-sip' && this.legs) this.legs.ai = this.invitation.callId
-    if (result.kind === 'end') this.command({ kind: 'reject-sip' })
+    if (result.kind === 'accept-sip' && this.legs) {
+      this.legs.ai = this.invitation.callId
+      this.invitation = undefined
+    }
     this.clear()
     this.command(result)
   }
@@ -102,7 +159,8 @@ export class PilotHandoff {
 
   private release() {
     const legs = this.legs
-    if (!legs || !legs.ended.has(legs.a) || (legs.b && !legs.ended.has(legs.b)) || (legs.ai && !legs.aiEnded)) return false
+    if (!legs || legs.awaitingOutgoing || !legs.ended.has(legs.a) ||
+        (legs.b && !legs.ended.has(legs.b)) || (legs.ai && !legs.aiEnded)) return false
     if (!this.pilot.closed(legs.a, legs.b, legs.ai)) return false
     this.legs = undefined
     return true
@@ -117,6 +175,7 @@ export class PilotHandoff {
   }
 
   private clear() {
+    if (this.invitation) this.command({ kind: 'reject-sip' }, this.invitation.callId)
     this.original = this.token = this.outgoingLeg = this.invitation = undefined
   }
 }

@@ -16,6 +16,14 @@ Lệnh đầu tiên tạo khóa ký và chứng chỉ tạm. Fastify chỉ lắn
 
 Bộ kiểm thử [lưu và duyệt](../tradie-kite-api/tests/integration/missed-call-review.test.ts) yêu cầu PostgreSQL và Redis thử nghiệm theo [cấu hình CI](../.github/workflows/ci.yml). Khi đã nạp môi trường thử chỉ dùng loopback, chạy `npm test -- tests/integration/missed-call-review.test.ts`. Nếu thiếu cấu hình thì bộ này bỏ qua, cần kiểm tra số ca thực chạy. Dùng vai trò Core hạn chế và ba bảng tạm trong schema riêng để kiểm tra ràng buộc cấu hình, lời nhắn và thông báo. Thao tác duyệt chạy qua dịch vụ tạo việc và bộ đếm hạn mức của Core trong cùng giao dịch. Không chạy với dữ liệu thật.
 
+### Điều khiển ngoại tuyến · TRAD-218
+
+[Bộ điều khiển](../tradie-kite-api/src/services/missed-call/controller.ts) mặc định tắt. Chỉ bài diễn tập truyền `mode: 'simulation'` và hai hàm xử lý lệnh đồng bộ giả lập. Không có chế độ gọi thật, khóa dịch vụ hoặc kết nối đến nhà cung cấp. Cờ xác minh webhook Dev không bật bộ điều khiển. Số Telnyx hoạt động và trỏ đúng ứng dụng vẫn chưa đủ để AI nghe máy.
+
+Mỗi ca thành công trong `npm run --silent voice:rehearse` kiểm tra 10 lệnh, từ trả lời, xin phép và chuyển chặng đến đọc lại, dừng AI và ngắt các kết nối. Gọi trực tiếp thiếu bằng chứng chuyển hướng bị từ chối trong bài thử. Chỉ sự kiện xác nhận phát xong độc lập với WebSocket mới cho phép dùng phím 5.
+
+Chạy `npm test -- tests/unit/missed-call-controller.test.ts` để kiểm tra cả tình huống lỗi. Khi một lệnh ngắt thất bại, bộ điều khiển vẫn yêu cầu ngắt các chặng còn lại. Lần kiểm tra kế tiếp chỉ thử lại lệnh ngắt đã thất bại một lần, dùng cùng mã lệnh nếu chặng vẫn mở. Nếu thông báo chặng B tới sau khi A đã gác, chỉ dùng nó để ngắt B. Thiếu bằng chứng kết thúc hoặc chưa rõ việc chuyển chặng có thành công thì giữ khóa, dừng đợt thử. Trạng thái này chỉ có trong tiến trình mô phỏng. Phải có đối soát bền vững trước khi thử đường dây thật.
+
 ## Thử giọng Realtime trực tiếp · TRAD-210
 
 Khi số Úc đang chờ duyệt, có thể kiểm tra một lượt hỏi đáp độc lập bằng [WebSocket Realtime](https://developers.openai.com/api/docs/guides/realtime-websocket). Dùng Node 24 trên máy thử. Nhập dữ liệu giả, không đưa nội dung của khách thật vào bài thử. Lệnh này không cần số điện thoại, SIP, webhook hay quyền truy cập DB.
