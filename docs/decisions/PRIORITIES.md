@@ -2,7 +2,7 @@
 
 30/12/2026 · [Điều kiện phát hành](../first-launch.md) · [Hồ sơ đã hoàn tất](complete/README.md) · [Quy trình duyệt](README.md#review-format)
 
-- **Việc tiếp theo trên API và app** — F08 và F11, tránh bỏ sót dòng khi phân trang và tìm thông báo chưa đọc trên Today.
+- **Việc tiếp theo trên API và app** — F12 và F13, thống nhất kỳ doanh thu và hiển thị đúng khoản vừa nhận trong Earnings.
 - **Cần chuẩn bị ngay trên iOS** — Profile trong hai bản iPhone Debug và Release của `build-device` hết hạn lúc **01:29 ngày 01/01/2027 theo giờ Brisbane**. Cấp lại profile và kiểm tra quyền theo ADR-0126 và ADR-0131.
 - **Cần quyết định** — Ưu tiên an toàn thanh toán và theo dõi trên web (ADR-0134). Hoãn IAP trên iOS và Android đến khi có tài khoản Apple Developer.
 
@@ -23,19 +23,22 @@
 
 ## P1 · Việc làm được khi chưa có nhà cung cấp
 
+**Đã sửa local** — TRAD-199 · F08 và F11 theo [ADR-0148](2026-12-30-mobile-compact-lists.md) và [ADR-0103](2026-12-27-notifications-by-day.md). Giữ độ chính xác của thời điểm tạo khi phân trang. Đã lấy đủ 101 hóa đơn, 26 khách và 26 chi phí. Từ Today có thể cuộn đến tin cũ, mở hóa đơn rồi quay lại đúng tin đã đọc. [Kiểm thử và ảnh](../qa/2026-12-30-paging-and-notifications/index.html).
+
 **Đã sửa local** — TRAD-194 · [ADR-0162](2026-12-30-cash-receipt-and-invoice-due-dates.md) đã xử lý F06–F07. Tiền mặt ngoại tuyến giữ giờ nhận. Hóa đơn có hạn 7 ngày từ lần phát hành đầu, quá hạn sau khi hết ngày đó ở múi giờ tổ chức. [Kiểm thử và ảnh](../qa/2026-12-30-cash-and-invoice-dates/index.html). Cập nhật Core trước app và web.
 
 **Đã sửa local** — TRAD-185 · [ADR-0159](2026-12-30-job-reschedule-and-notes-conflicts.md) đã xử lý F09–F10. Chỉ một máy dời được ca cùng phiên bản. Ghi chú khác nhau được giữ lại để thợ chọn trong Job Detail. Xem [kiểm thử và ảnh iOS](../qa/2026-12-30-job-edit-conflicts/index.html). Cập nhật Core trước app.
 
 **Đã sửa local** — TRAD-181 · [ADR-0157](2026-12-30-mobile-invoice-balance-and-create-retries.md) đã xử lý F04–F05. Hóa đơn A$110 đã nhận A$30 chỉ đề nghị thu A$80. Thử lại cùng lần lưu chỉ tạo một job hoặc khách và tính hạn mức một lần. Cập nhật Core trước app. Còn kiểm tra thao tác và trợ năng trên thiết bị.
 
-Các mã F thuộc [báo cáo TRAD-165](../qa/2026-12-30-provider-independent/README.md). Dùng [các bước tái hiện](../qa/2026-12-30-provider-independent/checks.md) để xác nhận trước khi sửa. Các ADR dưới đây cung cấp ngữ cảnh. Thay đổi hợp đồng API, kiến trúc hoặc luồng tương tác vẫn cần quyết định tương ứng.
+## P2 · Kỳ doanh thu và lịch sử gần đây
+
+Các mã F thuộc [báo cáo TRAD-165](../qa/2026-12-30-provider-independent/README.md). Dùng [các bước tái hiện](../qa/2026-12-30-provider-independent/checks.md) để xác nhận trước khi sửa. Thay đổi hợp đồng API, kiến trúc hoặc luồng tương tác vẫn cần quyết định tương ứng.
 
 | Thứ tự | Việc tiếp theo | Tiêu chí nghiệm thu với dữ liệu thử |
 | --- | --- | --- |
-| 1 | **F08, F11 · Danh sách thiếu dòng** · [ADR-0148](2026-12-30-mobile-compact-lists.md) · [ADR-0103](2026-12-27-notifications-by-day.md) | Lấy đủ 101 hóa đơn, 26 khách và 26 chi phí khi thời điểm tạo trùng mili giây. Từ Today, mở được thông báo chưa đọc nằm sau 30 mục đã đọc. Đọc xong số đếm về 0. |
-
-**P2** — F12–F13 về mốc thời gian và lịch sử doanh thu liên quan đến [ADR-0102](2026-12-27-today-money-summary.md) và [ADR-0128](2026-12-29-mobile-earnings-chart.md). Giữ lịch theo ngày thiết bị và kỳ doanh thu theo Sydney.
+| 1 | **F12 · Ngày và tuần doanh thu** · [ADR-0102](2026-12-27-today-money-summary.md) | Đối chiếu Today, Invoices và Earnings khi qua nửa đêm, đầu tuần và đổi giờ mùa hè. Tính mỗi khoản đúng một lần theo Sydney, giữ ngày thiết bị cho lịch. |
+| 2 | **F13 · Hoạt động gần đây** · [ADR-0128](2026-12-29-mobile-earnings-chart.md) | Hiện khoản vừa thu từ hóa đơn cũ dù có 25 nháp mới hơn. Kiểm tra phạm vi lịch sử khi khách có trên 50 hóa đơn. |
 
 **Phụ thuộc ngoài** — Chỉ ưu tiên D1 khi cần chạy Core với cấu hình tối thiểu hoặc D2 khi chờ bản đồ, PDF cản trở việc lưu. Hiện có thể dùng cấu hình thử và phản hồi mô phỏng để kiểm tra các lỗi trên.
 

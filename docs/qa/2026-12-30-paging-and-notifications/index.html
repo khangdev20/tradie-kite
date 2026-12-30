@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TradieKite · Phân trang và thông báo cũ · TRAD-199</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; font: 1rem/1.56 system-ui, sans-serif; color: #112038; background: #f6f8fb }
+    main { width: min(92%, 65rem); margin: clamp(1.5rem, 5vw, 4rem) auto }
+    h1, h2 { line-height: 1.2; margin: .55rem 0; text-wrap: balance }
+    h1 { font-size: clamp(1.8rem, 5vw, 2.9rem); letter-spacing: -.026em }
+    h2 { font-size: clamp(1.3rem, 3vw, 1.75rem) }
+    p { max-width: 79ch; margin: .65rem 0 }
+    small, summary, .label { color: #164f98; font-weight: 650 }
+    small { font-size: .94rem }
+    section { border-top: 1px solid #c6d2df; padding-top: 1.5rem; margin-top: 2rem }
+    table { width: 100%; text-align: left; border-collapse: collapse; margin: 1.4rem 0 }
+    th, td { border-bottom: 1px solid #d4dfea; vertical-align: top; padding: .65rem .65rem .65rem 0 }
+    thead { color: #435675 }
+    td:last-child { color: #075e48; font-weight: 650 }
+    .row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2rem 1.6rem; margin: 1.5rem 0; align-items: start }
+    .pair { grid-template-columns: repeat(2,minmax(0,1fr)); max-width: 46rem; margin-inline: auto }
+    figure { margin: 0 }
+    figure a { display: block }
+    img { width: 100%; height: auto; display: block; border-radius: .75rem; border: 1px solid #cfdae7 }
+    figcaption { margin-top: .8rem; color: #354d68 }
+    figcaption strong { color: #112038; display: block; margin-bottom: .25rem }
+    details { margin-top: .7rem }
+    summary { cursor: pointer; padding: .75rem 0 }
+    :focus-visible { outline: 3px solid #164f98; outline-offset: .18rem }
+    code { overflow-wrap: anywhere; font-size: .95em }
+    ul { padding-left: 1.3rem }
+    li + li { margin-top: .4rem }
+    @media(max-width: 51rem) { .row { grid-template-columns: repeat(2,minmax(0,1fr)) } }
+    @media(max-width: 36rem) { .row { grid-template-columns: 1fr } .row figure { max-width: 23rem; margin: auto } th, td { font-size: .94rem } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <small>TradieKite · Core và app · TRAD-199 · 30/12/2026</small>
+    <h1>Đủ hóa đơn, tìm lại được tin cũ</h1>
+    <p>Đã kiểm tra trên máy phát triển. Tổng công nợ của 101 hóa đơn khớp với Today và hồ sơ khách. Từ Today, thợ có thể đọc tin thứ 31 rồi quay lại đúng chỗ trong hộp thư.</p>
+  </header>
+  <section>
+    <div class="label">F08 · Phân trang</div>
+    <h2>Khoản A$11 cuối cùng đã được tính</h2>
+    <p>Dữ liệu mẫu có cùng thời điểm tạo, chính xác đến phần triệu giây. Trước đây Core làm tròn mốc chuyển trang từ <code>.123456Z</code> xuống <code>.123Z</code>. Core giờ giữ đủ sáu chữ số và dùng mã bản ghi để phân biệt các dòng trùng thời điểm.</p>
+    <table>
+      <thead><tr><th scope="col">Ca thử</th><th scope="col">Trước</th><th scope="col">Sau</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Hóa đơn</th><td>100 / 101</td><td>101 / 101</td></tr>
+        <tr><th scope="row">Công nợ</th><td>A$1.100</td><td>A$1.111</td></tr>
+        <tr><th scope="row">Khách</th><td>25 / 26</td><td>26 / 26</td></tr>
+        <tr><th scope="row">Chi phí</th><td>25 / 26</td><td>26 / 26</td></tr>
+      </tbody>
+    </table>
+    <p>Mốc trước lấy từ đợt rà soát TRAD-165. Kết quả sau dùng Fastify với PostgreSQL 17 và Redis tách biệt, tài khoản chạy ứng dụng bị giới hạn quyền. Đã đối chiếu từng mã theo thứ tự, hai bản ghi cách nhau một phần triệu giây, trang rỗng, trang cuối vừa đầy và con trỏ cũ. Hợp đồng API giữ nguyên.</p>
+  </section>
+  <section>
+    <div class="label">F11 · Today và Notifications</div>
+    <h2>Từ chấm báo đến hóa đơn INV-031</h2>
+    <p>Ảnh chụp màn hình React Native trên iPhone 13 Pro Max mô phỏng, iOS 27.2. Dùng dữ liệu mẫu, tài khoản và API mô phỏng. Chạm ảnh để mở bản gốc.</p>
+    <div class="row">
+      <figure>
+        <a href="today-before.png"><img src="today-before.png" alt="Today có chấm cam trên chuông thông báo."></a>
+        <figcaption><strong>1. Mở Today</strong> Chờ một tin chưa đọc. Chuông có chấm báo và nhãn trợ năng ghi nhận một tin.</figcaption>
+      </figure>
+      <figure>
+        <a href="inbox-top.png"><img src="inbox-top.png" alt="Danh sách 30 tin đã đọc gần nhất vẫn có Mark all read phía trên."></a>
+        <figcaption><strong>2. Mở hộp thư</strong> Cần nhận biết tin chưa đọc ngoài trang đầu. Mark all read vẫn có mặt dù toàn bộ 30 tin đầu đã đọc.</figcaption>
+      </figure>
+      <figure>
+        <a href="old-payment.png"><img src="old-payment.png" alt="Dưới Yesterday có một tin chưa đọc về khoản A$110 của Sample Cafe, kèm View invoice."></a>
+        <figcaption><strong>3. Cuộn qua 30 tin</strong> Tin cũ phải xuất hiện đúng ngày. Nhóm Yesterday hiện 1 unread và mã INV-031.</figcaption>
+      </figure>
+      <figure>
+        <a href="invoice-031.png"><img src="invoice-031.png" alt="Chi tiết INV-031 của Sample Cafe hiển thị Paid, A$110 và phương thức Cash."></a>
+        <figcaption><strong>4. Chọn View invoice</strong> Đích đến phải khớp với thông báo. App mở INV-031 của Sample Cafe, A$110, trạng thái Paid.</figcaption>
+      </figure>
+      <figure>
+        <a href="payment-read.png"><img src="payment-read.png" alt="Tin Payment received vẫn hiện cùng nút View invoice khi đã đọc, không còn chấm báo."></a>
+        <figcaption><strong>5. Quay lại hộp thư</strong> Tin vừa mở phải còn ở vị trí cũ. App giữ tin và nút xem lại, bỏ chấm và nhãn chưa đọc.</figcaption>
+      </figure>
+      <figure>
+        <a href="today-after.png"><img src="today-after.png" alt="Today hiển thị chuông đã hết chấm báo."></a>
+        <figcaption><strong>6. Quay lại Today</strong> Số chưa đọc phải về 0. Dữ liệu mô phỏng trả 0 và chấm trên chuông biến mất.</figcaption>
+      </figure>
+    </div>
+    <details id="large">
+      <summary>Chữ lớn và mất mạng khi tải tin cũ</summary>
+      <p>Ca thử riêng với Dynamic Type ở mức Accessibility Medium. Giả lập lỗi mạng ở lần đầu lấy trang thứ hai.</p>
+      <div class="row pair">
+        <figure>
+        <a href="retry-error.png"><img src="retry-error.png" alt="Cỡ chữ trợ năng, thông báo lỗi tải trang sau và Tap to retry ngay dưới tin thứ 30."></a>
+        <figcaption><strong>Ngắt mạng ở trang hai</strong> Cần giữ nội dung đã đọc và cho thử lại. Các tin cũ vẫn hiện, cảnh báo đủ chữ và có Tap to retry.</figcaption>
+      </figure>
+        <figure>
+        <a href="retry-ok.png"><img src="retry-ok.png" alt="Sau khi thử lại, tin nhận tiền có đủ mã hóa đơn, số tiền và nút View invoice ở cỡ chữ lớn."></a>
+        <figcaption><strong>Chọn Tap to retry</strong> App cần tải lại từ đúng dòng. Yêu cầu vẫn bắt đầu sau 30 tin, thông báo INV-031 xuống dòng và đọc được trọn vẹn.</figcaption>
+      </figure>
+      </div>
+    </details>
+    <details>
+      <summary>Nhật ký yêu cầu trên iOS</summary>
+      <figure>
+        <a href="trace.png"><img src="trace.png" alt="Hai lần kiểm tra trên iOS cho thấy số chưa đọc giảm từ một về không và lần thử lại giữ offset 30."></a>
+        <figcaption><strong>Đối chiếu các lần gọi hộp thư</strong> Cần tải trang đầu một lần và chỉ đánh dấu một lần. Nhóm trên ghi nhận đúng hai điều đó. Nhóm dưới là ca mất mạng và thử lại cùng vị trí. Đã lược các lần đọc chi tiết hóa đơn.</figcaption>
+      </figure>
+    </details>
+  </section>
+  <section>
+    <h2>Kiểm thử và phạm vi còn lại</h2>
+    <p>Core đạt 526/526 ca trong 83 bộ. App đạt 950/950 ca trong 78 bộ. Cả hai qua kiểm tra kiểu dữ liệu. Lint app có 0 lỗi và 11 cảnh báo có sẵn.</p>
+    <figure>
+        <a href="checks.png"><img src="checks.png" alt="Trích nhật ký Vitest, Jest và ESLint của Core cùng app."></a>
+        <figcaption><strong>Chạy kiểm thử tự động</strong> Cần đạt mọi ca và không có lỗi lint. Ảnh chụp các dòng kết quả thực tế, đã lược thông tin máy và nhật ký không liên quan.</figcaption>
+      </figure>
+    <ul>
+      <li>Đã thử hộp thư có 0, 30, 31 và 61 tin. Kiểm tra cả tin cùng thời điểm, đánh dấu tất cả khi đang tải, dữ liệu lặp giữa hai trang và giới hạn thông tin khác hồ sơ.</li>
+      <li>Giữ cách cuộn, nhóm ngày, điều hướng và nút đọc hiện có. Nếu có tin mới khi đang cuộn, kéo làm mới để cập nhật đầu danh sách. Con trỏ cũ khôi phục được thời gian chính xác khi còn bản ghi làm mốc.</li>
+      <li>Chưa thử trên thiết bị thật, Android, VoiceOver, TalkBack hoặc môi trường đang phục vụ. Không gửi thông báo đẩy hoặc thu tiền thật.</li>
+    </ul>
+    <p><strong>Commit đã kiểm tra</strong> · Core và kiểm thử phân trang <code>3b28ce5</code> · App và kiểm thử hộp thư <code>b943818</code>.</p>
+  </section>
+</main>
+</body>
+</html>
