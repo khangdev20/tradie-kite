@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-219 · Cuộc gọi thử trên Dev</title>
+<style>*{box-sizing:border-box}
+body{margin:0;background:#f7f8f4;color:#153437;font:17px/1.55 -apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:960px;margin:auto;padding:36px 24px}
+header,section{padding:16px 0;border-bottom:1px solid #bfd0cd}
+h1,h2{line-height:1.23;letter-spacing:-.022em;margin:12px 0}
+h1{font-size:clamp(33px,5vw,48px)}
+h2{font-size:25px}
+p,figure{margin:12px 0}
+li{margin:6px 0}
+ol{padding-left:24px}
+a,small{color:#065c52;font-weight:650}
+nav{display:flex;flex-wrap:wrap;gap:0 20px}
+a{display:inline-flex;align-items:center;min-height:48px;text-underline-offset:4px}
+a:focus-visible{outline:3px solid #05756b;outline-offset:3px}
+figcaption{margin:12px 0;color:#335359}
+img{width:100%;height:auto;display:block;border-radius:7px}
+code{font-size:.93em;overflow-wrap:anywhere}
+footer{padding-top:16px;font-size:15px}
+@media(max-width:490px){main{padding:18px 16px}
+body{font-size:16px}
+}
+</style>
+</head>
+<body>
+<main>
+<header id="top"><small>TRAD-219 · AI MISSED CALL ASSISTANT · 31/12/2026</small>
+<h1>Cuộc gọi trực tiếp trên Dev</h1>
+<p><strong>Đã triển khai bản <code>9e461d9</code> trên GCP Dev.</strong> Đã cấp một lượt có hạn cho chủ dự án theo ADR-0170. Phép thử âm thanh dùng OpenAI thật và đầu vào Telnyx mô phỏng. Chưa xác minh cuộc gọi qua mạng điện thoại.</p>
+<nav aria-label="Các phần">
+<a href="#flow">Cách thử</a>
+<a href="#checks">Bằng chứng</a>
+<a href="#limits">Cần đối soát</a>
+</nav>
+</header>
+<section id="flow">
+<h2>Người thử tự gọi vào số Telnyx</h2>
+<ol>
+<li>Giữ máy Mac trực tuyến. Chuẩn bị số và PIN dùng một lần từ 1Password.</li>
+<li>Nghe lời chào Dave’s Plumbing. Nếu đồng ý xử lý giọng qua OpenAI ở nước ngoài, bấm sáu số. Có thể gác máy bất cứ lúc nào.</li>
+<li>Chờ câu hỏi sau PIN. Chỉ dùng tình huống giả, ví dụ “Sorry, I’ve got a leaking tap.”</li>
+</ol>
+<p>Thời gian nhận cuộc mới là 15 phút. Dùng một lượt kể cả khi nhập sai. Giới hạn đặt ở 90 giây cả cuộc và tối đa 60 giây hoặc tám lượt AI. Không đổi SIM, gọi ra, lưu lời nhắn hoặc tạo việc.</p>
+</section>
+<section id="checks">
+<h2>Kiểm tra và triển khai</h2>
+<p>Ảnh chụp kết quả lệnh đã lọc thông tin riêng tư. Dữ liệu thoại trong kiểm thử là giả lập.</p>
+<figure><img src="trials.png" alt="Kết quả terminal của kiểm thử API trong môi trường riêng và hai ca giám sát máy trực.">
+<figcaption>Chạy API và tiến trình giám sát với dịch vụ thoại mô phỏng. Mong đợi chỉ trả lời đúng phiên và dừng nếu mất kết nối. Cả 747 kiểm thử API và hai kiểm thử bổ sung đều đạt.</figcaption>
+</figure>
+<figure><img src="cloud.png" alt="Kiểm tra sức khỏe, xác thực, từ chối webhook không có chữ ký và lưu lượng Dev.">
+<figcaption>Kiểm tra bản mới trước và sau khi chuyển lưu lượng. Mong đợi API hoạt động và từ chối yêu cầu thiếu xác thực. Cả hai địa chỉ Dev trả đúng mã.</figcaption>
+</figure>
+<figure><img src="sound.png" alt="Đầu ra đã lọc của 1Password, Telnyx, OpenAI và phép thử giọng tổng hợp.">
+<figcaption>Kiểm tra số và ứng dụng đã gán, sau đó truyền giọng giả lập qua bản build tới OpenAI. Mong đợi có hai lượt âm thanh. Đã nhận câu mở đầu và phản hồi dạng PCMU. Chưa đo chất lượng âm thanh trên điện thoại.</figcaption>
+</figure>
+<figure><img src="grant.png" alt="Tiến trình vận hành xác nhận đã mở một lượt và thời điểm đóng.">
+<figcaption>Cấp lượt sau khi kiểm tra. Mong đợi đúng một lượt có hạn. Dev xác nhận tiến trình giám sát đang chờ. Thời điểm trong ảnh tính theo UTC.</figcaption>
+</figure>
+</section>
+<section id="limits">
+<h2>Cần đối soát sau khi gọi</h2>
+<p>Xác nhận lời chào, phím bấm, giọng hai chiều, độ trễ và kết thúc ở Telnyx. Đối chiếu cước Telnyx và OpenAI với ngân sách dự trù 1 USD cho mỗi bên. Lệnh ngắt dự phòng cần kết nối mạng. Chưa thử chuyển hướng cuộc gọi nhỡ hoặc khả năng tiếp cận của bàn phím trên thiết bị thực.</p>
+<p>Quay lui khi cần bằng cách ngắt phiên, kiểm tra trạng thái cuộc gọi và chuyển về bản chỉ xác minh <code>00025-qem</code>. Phiên thử không tự gia hạn.</p>
+</section>
+<footer>Các commit đã kiểm tra gồm <code>b2edfa6</code> phê duyệt, <code>6540c41</code> WebSocket, <code>91e528f</code> Telnyx, <code>4409c9c</code> Realtime, <code>9e461d9</code> bản API và <code>7663efb</code> giám sát cục bộ.<br>
+<a href="#top">Về đầu trang</a>
+</footer>
+</main>
+</body>
+</html>
