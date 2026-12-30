@@ -1,26 +1,26 @@
 import { createHmac, createPublicKey, timingSafeEqual, verify } from 'node:crypto'
 import { z } from 'zod'
 
-type ForwardingEvidence = { sessionId: string; reason: 'busy' | 'no-answer' }
+export type ForwardingEvidence = { sessionId: string; reason: 'busy' | 'no-answer' }
 type VerifiedLeg = { eventId: string; sessionId: string; legId: string; controlId: string }
 export type VerifiedInbound = VerifiedLeg & ForwardingEvidence
 export type VerifiedOutgoing = VerifiedLeg & { token: string }
+export type VerifiedGather = { eventId: string; sessionId: string; legId: string; digit: string | null }
 export type VerifiedSip = { eventId: string; callId: string; token: string }
 
 // Node HTTP header names are lower case. Do not re-serialise JSON before verification.
 type Headers = Readonly<Record<string, string | string[] | undefined>>
 const id = z.string().regex(/^[A-Za-z0-9_:-]{1,256}$/)
 const sessionToken = /^[A-Za-z0-9_-]{22,128}$/
-const initiated = z.object({
-  record_type: z.literal('event'), event_type: z.literal('call.initiated'),
-  id, occurred_at: z.string().datetime({ offset: true }),
-  payload: z.object({
-    direction: z.enum(['incoming', 'outgoing']), connection_id: id, to: z.string(),
-    client_state: z.string().nullish(),
-    call_session_id: id, call_leg_id: id, call_control_id: id,
+const telnyxPayload = z.object({ connection_id: id, to: z.string(), call_session_id: id, call_leg_id: id, call_control_id: id })
+const telnyxEvent = z.object({ data: z.object({
+  record_type: z.literal('event'), id, occurred_at: z.string().datetime({ offset: true }),
+  event_type: z.enum(['call.initiated', 'call.gather.ended']),
+  payload: telnyxPayload.extend({
+    direction: z.enum(['incoming', 'outgoing']).optional(), client_state: z.string().nullish(),
+    digits: z.string().optional(), status: z.string().optional(),
   }),
-})
-const telnyxEvent = z.object({ data: initiated })
+}) })
 const incoming = z.object({
   object: z.literal('event'), type: z.literal('realtime.call.incoming'),
   id, created_at: z.number().int(),
@@ -58,6 +58,7 @@ export class PilotWebhooks {
   readonly #destination: string
   readonly #sipDestination?: string
   readonly #seen = new Set<string>()
+  readonly #roots = new Map<string, { legId: string; controlId: string; started: number }>()
 
   constructor(config: { telnyxPublicKey: string; openaiSecret: string; connectionId: string; destination: string; sipDestination?: string }) {
     const key = decode(config.telnyxPublicKey)
@@ -81,7 +82,8 @@ export class PilotWebhooks {
   }
 
   // https://developers.telnyx.com/api-reference/callbacks/call-initiated
-  private leg(raw: Buffer, headers: Headers, direction: 'incoming' | 'outgoing', to?: string) {
+  receiveTelnyx(raw: Buffer, headers: Headers, forwarding: () => ForwardingEvidence | undefined):
+    VerifiedInbound | VerifiedOutgoing | VerifiedGather | null {
     const at = headers['telnyx-timestamp']
     const signature = headers['telnyx-signature-ed25519']
     if (!validDelivery(raw, at) || typeof signature !== 'string' || signature.length !== 88) return null
@@ -89,32 +91,45 @@ export class PilotWebhooks {
     const event = telnyxEvent.safeParse(body(raw))
     if (!event.success) return null
     const { id: eventId, occurred_at, payload: p } = event.data.data
-    if (!fresh(Date.parse(occurred_at) / 1000) || p.connection_id !== this.#connection || p.direction !== direction || p.to !== to) return null
-    if (!this.claim('event:' + eventId, 'leg:' + p.call_leg_id, 'control:' + p.call_control_id)) return null
-    return { eventId, sessionId: p.call_session_id, legId: p.call_leg_id, controlId: p.call_control_id, state: p.client_state }
-  }
-
-  telnyx(raw: Buffer, headers: Headers, evidence?: ForwardingEvidence): VerifiedInbound | null {
-    if (!/^\+61\d{9}$/.test(this.#destination)) return null
-    const leg = this.leg(raw, headers, 'incoming', this.#destination)
-    // A signed destination does not prove diversion. Only the controlled test harness
-    // supplies evidence, independently of webhook fields, caller ID and SIP headers.
-    if (!leg || !evidence || evidence.sessionId !== leg.sessionId ||
+    const time = Date.parse(occurred_at)
+    const { call_session_id: sessionId, call_leg_id: legId, call_control_id: controlId } = p
+    if (!fresh(time / 1000) || p.connection_id !== this.#connection) return null
+    const root = this.#roots.get(sessionId)
+    if (root && time < root.started) return null
+    if (event.data.data.event_type === 'call.gather.ended') {
+      if (!root || root.legId !== legId || root.controlId !== controlId || p.to !== this.#destination ||
+          p.direction === 'outgoing' || this.#seen.has('transfer:' + sessionId) ||
+          !p.status || !['valid', 'invalid', 'timeout'].includes(p.status) || !this.claim('event:' + eventId)) return null
+      const digit = p.status === 'valid' && p.digits && /^[012]$/.test(p.digits) ? p.digits : null
+      return { eventId, sessionId, legId, digit }
+    }
+    if (p.direction === 'outgoing') {
+      // Telnyx transfer.target_leg_client_state is echoed only on the new leg.
+      if (!root || !p.client_state || p.to !== this.#sipDestination ||
+          !/^sip:proj_[a-zA-Z0-9_-]+@sip\.api\.openai\.com;transport=tls$/.test(p.to)) return null
+      const token = decode(p.client_state).toString('utf8')
+      if (!sessionToken.test(token) || !this.claim('event:' + eventId, 'leg:' + legId, 'control:' + controlId, 'transfer:' + sessionId)) return null
+      return { eventId, sessionId, legId, controlId, token }
+    }
+    if (root || p.direction !== 'incoming' || p.to !== this.#destination || !/^\+61\d{9}$/.test(p.to) ||
+        !this.claim('event:' + eventId, 'leg:' + legId, 'control:' + controlId)) return null
+    // A signed destination does not prove diversion. Only the controlled test
+    // harness supplies evidence, independently of caller ID and SIP headers.
+    const evidence = forwarding()
+    if (!evidence || evidence.sessionId !== sessionId ||
         (evidence.reason !== 'busy' && evidence.reason !== 'no-answer')) return null
-    if (!this.claim('session:' + leg.sessionId)) return null
-    const { eventId, sessionId, legId, controlId } = leg
+    this.#roots.set(sessionId, { legId, controlId, started: time })
     return { eventId, sessionId, legId, controlId, reason: evidence.reason }
   }
 
-  // Telnyx transfer.target_leg_client_state is echoed only on the new leg.
+  telnyx(raw: Buffer, headers: Headers, evidence?: ForwardingEvidence): VerifiedInbound | null {
+    const event = this.receiveTelnyx(raw, headers, () => evidence)
+    return event && 'reason' in event ? event : null
+  }
+
   outgoing(raw: Buffer, headers: Headers): VerifiedOutgoing | null {
-    if (!this.#sipDestination?.match(/^sip:proj_[a-zA-Z0-9_-]+@sip\.api\.openai\.com;transport=tls$/)) return null
-    const leg = this.leg(raw, headers, 'outgoing', this.#sipDestination)
-    if (!leg?.state || !this.#seen.has('session:' + leg.sessionId)) return null
-    const token = decode(leg.state).toString('utf8')
-    if (!sessionToken.test(token) || !this.claim('transfer:' + leg.sessionId)) return null
-    const { eventId, sessionId, legId, controlId } = leg
-    return { eventId, sessionId, legId, controlId, token }
+    const event = this.receiveTelnyx(raw, headers, () => undefined)
+    return event && 'token' in event ? event : null
   }
 
   // Standard Webhooks v1. The pinned OpenAI v4 client does not expose webhooks.unwrap.

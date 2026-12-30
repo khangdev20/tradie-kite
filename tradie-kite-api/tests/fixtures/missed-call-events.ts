@@ -24,29 +24,43 @@ export function pilotEvents() {
     }
     return { raw, headers }
   }
-  const telnyx = (sessionId: string) => ({ data: {
-    event_type: 'call.initiated', record_type: 'event', id: randomUUID(), occurred_at: new Date().toISOString(),
-    payload: {
-      call_session_id: sessionId, call_leg_id: randomUUID(), call_control_id: 'v3:' + randomUUID(),
-      connection_id: connectionId, direction: 'incoming', to: destination, from: 'anonymous',
-    },
-  } })
+  const controls = new Map<string, string>()
+  const telnyx = (sessionId: string) => {
+    const call_leg_id = randomUUID()
+    const call_control_id = 'v3:' + randomUUID()
+    controls.set(call_leg_id, call_control_id)
+    return { data: {
+      event_type: 'call.initiated', record_type: 'event', id: randomUUID(), occurred_at: new Date().toISOString(),
+      payload: { call_session_id: sessionId, call_leg_id, call_control_id,
+        connection_id: connectionId, direction: 'incoming', to: destination, from: 'anonymous' },
+    } }
+  }
+  function transfer(sessionId: string, token: string, legId: string = randomUUID()) {
+    const { data } = telnyx(sessionId)
+    return request({ data: { ...data, payload: {
+      ...data.payload, direction: 'outgoing', to: sipDestination, call_leg_id: legId,
+      client_state: Buffer.from(token).toString('base64'),
+    } } }, 'telnyx')
+  }
   const openai = (callId: string, token: string) => ({
     object: 'event', id: randomUUID(), type: 'realtime.call.incoming', created_at: seconds(),
     data: { call_id: callId, sip_headers: [{ name: 'X-Tradie-Session', value: token }] },
   })
   return {
-    webhooks, request, telnyx, openai,
+    webhooks, request, telnyx, openai, transfer,
+    gather(sessionId: string, legId: string, digit: string | null, controlId = controls.get(legId)) {
+      return request({ data: {
+        event_type: 'call.gather.ended', record_type: 'event', id: randomUUID(), occurred_at: new Date().toISOString(),
+        payload: { call_session_id: sessionId, call_leg_id: legId, call_control_id: controlId,
+          connection_id: connectionId, to: destination, status: digit === null ? 'timeout' : 'valid', digits: digit ?? '' },
+      } }, 'telnyx')
+    },
     initiated(sessionId: string, reason: VerifiedInbound['reason']) {
       const { raw, headers } = request(telnyx(sessionId), 'telnyx')
       return webhooks.telnyx(raw, headers, { sessionId, reason })
     },
     outgoing(sessionId: string, token: string, legId: string = randomUUID()) {
-      const { data } = telnyx(sessionId)
-      const { raw, headers } = request({ data: { ...data, payload: {
-        ...data.payload, direction: 'outgoing', to: sipDestination, call_leg_id: legId,
-        client_state: Buffer.from(token).toString('base64'),
-      } } }, 'telnyx')
+      const { raw, headers } = transfer(sessionId, token, legId)
       return webhooks.outgoing(raw, headers)
     },
     incoming(callId: string, token: string) {
