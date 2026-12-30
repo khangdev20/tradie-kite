@@ -448,7 +448,8 @@ describe('job time is picked, not typed', () => {
     expect(hasText(r, '9:00 AM')).toBe(true)
 
     await press(r, save)
-    expect(mockApi.post).toHaveBeenCalledWith('/jobs', expect.objectContaining({ scheduledAt: picked.toISOString() }))
+    expect(mockApi.post).toHaveBeenCalledWith('/jobs', expect.objectContaining({ scheduledAt: picked.toISOString() }),
+      expect.objectContaining({ headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) }))
   })
 })
 

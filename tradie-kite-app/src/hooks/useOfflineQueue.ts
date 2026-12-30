@@ -60,7 +60,7 @@ export interface QueueItem {
 interface OfflineQueueState {
   queue: QueueItem[]
   aliases: Record<string, string>
-  addToQueue: (action: QueueItem['action'], payload: any) => boolean
+  addToQueue: (action: QueueItem['action'], payload: any, jobSaveKey?: string) => boolean
   removeFromQueue: (id: string) => void
   cancelJobPhoto: (jobId: string, id: string) => 'removed' | 'syncing' | 'changed'
   clearQueue: () => void
@@ -91,7 +91,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
       queue: [],
       aliases: {},
 
-      addToQueue: (action, payload) => {
+      addToQueue: (action, payload, jobSaveKey) => {
         const accountId = TokenStorage.getTradieId()
         const context = useAuthStore.getState().profileContext
         if (!accountId || context?.account.id !== accountId) return false
@@ -100,6 +100,9 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
         if (action === 'RECORD_CASH_PAYMENT' && get().queue.some(item =>
           item.tradieId === accountId && item.orgId === orgId && item.profileId === profileId &&
           item.action === action && item.payload.invoiceId === payload.invoiceId)) return false
+        if (action === 'CREATE_JOB' && jobSaveKey && get().queue.some(item =>
+          item.tradieId === accountId && item.orgId === orgId && item.profileId === profileId &&
+          item.action === action && item.idempotencyKey === jobSaveKey)) return true
         if (action === 'CREATE_JOB' && !payload.id) payload.id = localId('job')
         if (action === 'CREATE_INVOICE' && get().queue.some(item =>
           item.action === action && item.tradieId === accountId && item.orgId === orgId &&
@@ -109,7 +112,8 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
           tradieId: accountId,
           orgId,
           profileId,
-          idempotencyKey: `${action}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          idempotencyKey: action === 'CREATE_JOB' && jobSaveKey
+            ? jobSaveKey : `${action}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           action,
           payload,
           timestamp: new Date().toISOString(),

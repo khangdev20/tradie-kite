@@ -5,6 +5,9 @@ import { ThemeProvider } from '@tradiemate/ui-native'
 import api from '../../src/services/apiService'
 import { applyDayKeepingTime, applyTimeKeepingDay } from '../../src/utils/when'
 import { NewJobScreen, initialJobTime } from '../../src/screens/jobs/NewJobScreen'
+import { QuickJobScreen } from '../../src/screens/jobs/QuickJobScreen'
+import { TokenStorage } from '../../src/services/tokenStorage'
+import { useAuthStore } from '../../src/store/auth.store'
 
 type Renderer = ReactTestRenderer.ReactTestRenderer
 
@@ -12,8 +15,9 @@ jest.mock('../../src/services/apiService', () => ({
   __esModule: true,
   default: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), put: jest.fn(), delete: jest.fn() },
 }))
+let mockAtLimit = false
 jest.mock('../../src/hooks/useEntitlements', () => ({
-  useEntitlements: () => ({ isLimitReached: () => false }),
+  useEntitlements: () => ({ isLimitReached: () => mockAtLimit }),
 }))
 const mockQueue = jest.fn()
 let mockOnline = true
@@ -153,8 +157,110 @@ describe('ADR-0066: NewJobScreen & SchedulePickerSheet', () => {
           estimatedDurationMin: 120,
           notes: 'Side gate unlocked',
         }),
+        expect.objectContaining({ headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) }),
       )
     }
+  })
+})
+
+describe('ADR-0157 · Retry a job after an uncertain save', () => {
+  const selectProfile = (id: string) => {
+    const activeProfile = { id, orgId: 'org', orgName: 'Fixture', role: 'owner' as const }
+    const profileContext = { account: { id: 'a', firstName: 'A', lastName: 'B' }, activeProfile, profiles: [activeProfile] }
+    TokenStorage.setProfileContext(profileContext)
+    useAuthStore.setState({ tradieId: 'a', profileContext, profileContextCurrent: true })
+  }
+  const job = () => render(<NewJobScreen navigation={navigation} />)
+  const quick = () => render(<QuickJobScreen navigation={navigation} />)
+  const fill = async (r: Renderer, fields: Record<string, string>) => {
+    await act(async () => {
+      for (const [label, value] of Object.entries(fields)) {
+        r.root.findAll(n => n.props.label === label && n.props.onChangeText)[0].props.onChangeText(value)
+      }
+    })
+  }
+  const review = async (r: Renderer) => {
+    await press(r, 'Review previous save')
+    const calls = (Alert.alert as jest.Mock).mock.calls
+    const [title, summary, buttons] = calls[calls.length - 1]
+    expect(title).toBe('Save not confirmed')
+    expect(summary).toContain('12 Site St')
+    return (label: string) => act(async () => {
+      await buttons.find((button: { text: string }) => button.text === label).onPress()
+    })
+  }
+  beforeEach(() => {
+    TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
+    selectProfile('p')
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+  })
+  afterEach(async () => {
+    mockAtLimit = false
+    await TokenStorage.clearSession()
+    useAuthStore.setState({ tradieId: null, profileContext: null, profileContextCurrent: false })
+    jest.restoreAllMocks()
+  })
+
+  it('retries the 30th Free job with its original key and time after reopening, before checking contacts or quota', async () => {
+    const r = await job()
+    await fill(r, { Job: 'Roof', Customer: 'Sam', Phone: '0412345678', Address: '12 Site St' })
+    await press(r, 'Schedule for Tomorrow 9am')
+    mockApi.get.mockResolvedValueOnce({ success: true, data: { customers: [] } })
+    mockApi.post.mockResolvedValueOnce({ success: true, data: { confidence: 100 } })
+      .mockRejectedValueOnce(new Error('Lost reply'))
+      .mockResolvedValueOnce({ success: true, data: { id: 'job' } })
+    await press(r, 'Save job')
+    const original = mockApi.post.mock.calls[1]
+    expect(original).toEqual(['/jobs', expect.objectContaining({ title: 'Roof' }), {
+      headers: { 'Idempotency-Key': expect.any(String), 'X-Expected-Profile-Id': 'p' },
+    }])
+    await act(async () => r.unmount())
+    mockAtLimit = true
+    const choose = await review(await job())
+    expect(mockApi.post).toHaveBeenCalledTimes(2)
+    await choose('Retry save')
+    expect(mockApi.get).toHaveBeenCalledTimes(1)
+    expect(mockApi.post.mock.calls[2]).toEqual(original)
+    expect(pressable(await job(), 'Save job')).toBeDefined()
+  })
+
+  it('starts a fresh intent only when asked, and forgets an unconfirmed save when signed out', async () => {
+    const r = await quick()
+    await fill(r, { 'Customer Name': 'Sam', 'Customer Phone': '0412345678', 'Street Address': '12 Site St' })
+    mockApi.post.mockRejectedValue(new Error('Lost response'))
+    await press(r, 'Add Quick Job')
+    await (await review(r))('Start new')
+    expect(mockApi.post).toHaveBeenCalledTimes(1)
+    await press(r, 'Add Quick Job')
+    const [first, second] = mockApi.post.mock.calls
+    expect(second[1]).toEqual(first[1])
+    expect(second[2].headers['Idempotency-Key']).not.toBe(first[2].headers['Idempotency-Key'])
+    await TokenStorage.clearSession()
+    TokenStorage.activateSession({ tradieId: 'a', token: 'token-2' })
+    selectProfile('p')
+    expect(pressable(await quick(), 'Add Quick Job')).toBeDefined()
+  })
+
+  it('hands the same Quick Job to the queue only when the original profile retries', async () => {
+    const r = await quick()
+    await fill(r, { 'Customer Name': 'Sam', 'Customer Phone': '0412345678', 'Street Address': '12 Site St' })
+    mockApi.post.mockRejectedValueOnce(new Error('Lost reply'))
+    await press(r, 'Add Quick Job')
+    const [, payload, { headers }] = mockApi.post.mock.calls[0]
+    mockOnline = false
+    const stale = await review(await quick())
+    selectProfile('other')
+    expect(pressable(await quick(), 'Add Quick Job')).toBeDefined()
+    await stale('Retry save')
+    expect(mockQueue).not.toHaveBeenCalled()
+    selectProfile('p')
+    mockQueue.mockReturnValueOnce(false).mockReturnValueOnce(true)
+    await (await review(await quick()))('Retry save')
+    await (await review(await quick()))('Retry save')
+    expect(mockQueue).toHaveBeenCalledTimes(2)
+    expect(mockQueue).toHaveBeenLastCalledWith('CREATE_JOB', payload, headers['Idempotency-Key'])
+    expect(pressable(await quick(), 'Add Quick Job')).toBeDefined()
+    expect(mockApi.post).toHaveBeenCalledTimes(1)
   })
 })
 

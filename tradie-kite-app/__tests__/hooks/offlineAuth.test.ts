@@ -212,6 +212,27 @@ describe('offline queue session ownership', () => {
     expect(queuedInvoices(queue)[0]).toMatchObject({ id: draft?.localId, totalCents: 11111 })
   })
 
+  it('replays the original HTTP job key and retains a conflicting cash balance through restart', async () => {
+    TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
+    useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })
+    const { addToQueue, syncQueue } = useOfflineQueueStore.getState()
+    const payload = { title: 'Roof', scheduledAt: '2030-06-15T07:00:00.000Z' }
+    addToQueue('CREATE_JOB', payload, 'lost-response')
+    addToQueue('CREATE_JOB', payload, 'lost-response')
+    const cash = { invoiceId: 'i', expectedAmountCents: 8000 }
+    addToQueue('RECORD_CASH_PAYMENT', cash)
+    await restartQueue()
+    const post = jest.spyOn(api, 'post').mockResolvedValueOnce({ success: true, data: { results: [
+      { status: 'SUCCESS', serverId: 'existing' }, { status: 'FAILED', error: 'INVOICE_BALANCE_CHANGED' },
+    ] } })
+    await expect(syncQueue()).resolves.toEqual({ success: false, syncedCount: 1 })
+    expect(post.mock.calls[0][1]).toMatchObject({ queue: [
+      { action: 'CREATE_JOB', idempotencyKey: 'lost-response', payload },
+      { action: 'RECORD_CASH_PAYMENT', payload: cash },
+    ] })
+    expect(await restartQueue()).toMatchObject([{ action: 'RECORD_CASH_PAYMENT', payload: cash, retryCount: 1 }])
+  })
+
   it('keeps dependencies and original IDs through partial sync and restart, including edits added mid-request', async () => {
     TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
     useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })

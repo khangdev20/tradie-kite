@@ -944,6 +944,51 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       expect(hasText(r, 'Connection failed')).toBe(true)
     })
 
+    it('replays a lost customer save after restart but gives a new identical customer its own key', async () => {
+      const navigation: any = { replace: jest.fn(), goBack: jest.fn() }
+      const route: any = { key: 'CustomerDetail', name: 'CustomerDetail', params: {} }
+      const open = () => render(<CustomerDetailScreen navigation={navigation} route={route} />, true)
+      const fill = async (r: Renderer) => {
+        const fields = r.root.findAllByType(TextField)
+        await act(async () => {
+          fields.find(f => f.props.label === 'Name (required)')!.props.onChangeText('Ava')
+          fields.find(f => f.props.label === 'Phone (required)')!.props.onChangeText('0400000001')
+        })
+        await press(r, 'Save customer')
+      }
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+      const profile = { ...mockAuthState.profileContext.activeProfile, role: 'owner' as const }
+      TokenStorage.activateSession({ tradieId: 't1', token: 'test-token' })
+      TokenStorage.setProfileContext({
+        account: { id: 't1', firstName: 'Test', lastName: 'Owner' }, profiles: [profile], activeProfile: profile,
+      })
+      try {
+        mockApi.post.mockRejectedValueOnce(new Error('Lost response'))
+          .mockResolvedValueOnce({ data: { id: 'c1' } })
+          .mockResolvedValueOnce({ data: { id: 'c2' } })
+        const first = await open()
+        await fill(first)
+        await act(async () => first.unmount())
+        const next = await open()
+        await press(next, 'Review previous save')
+        const [title, summary, options] = alert.mock.calls[0]
+        expect(title).toBe('Save not confirmed')
+        expect(summary).toContain('Ava')
+        expect(mockApi.post).toHaveBeenCalledTimes(1)
+        await act(async () => options?.find(o => o.text === 'Retry save')?.onPress?.())
+        expect(mockApi.post.mock.calls[1]).toEqual(mockApi.post.mock.calls[0])
+        expect(navigation.replace).toHaveBeenCalledWith('CustomerDetail', { customerId: 'c1' })
+        await fill(await open())
+        const key = mockApi.post.mock.calls[0][2].headers['Idempotency-Key']
+        expect(key).toEqual(expect.any(String))
+        expect(mockApi.post.mock.calls[2][2].headers['Idempotency-Key']).not.toBe(key)
+        expect(navigation.replace).toHaveBeenCalledWith('CustomerDetail', { customerId: 'c2' })
+      } finally {
+        alert.mockRestore()
+        await TokenStorage.clearSession()
+      }
+    })
+
     it('CustomerDetailScreen create form validates invalid phone and email inline', async () => {
       const navigation: any = { navigate: jest.fn(), goBack: jest.fn() }
       const route: any = { key: 'CustomerDetail', name: 'CustomerDetail', params: {} }

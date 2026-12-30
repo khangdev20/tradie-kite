@@ -4,9 +4,9 @@ import { Button, NavHeader, Screen, ScreenFooter, makeStyles, useScrollHeader } 
 import { useJobFormScroll, FlatField, FormHeading, JobSchedule } from '../../components/jobs/JobForm'
 import { useEntitlements } from '../../hooks/useEntitlements'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
+import { useCreateRetry } from '../../hooks/useCreateRetry'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { trackEvent } from '../../services/analytics'
-import api from '../../services/apiService'
 import { nextHalfHour } from '../../utils/when'
 
 type QuickErrors = Partial<Record<'name' | 'phone' | 'address', string>>
@@ -14,6 +14,7 @@ type QuickErrors = Partial<Record<'name' | 'phone' | 'address', string>>
 export function QuickJobScreen({ navigation }: any) {
   const { isLimitReached } = useEntitlements()
   const { addToQueue } = useOfflineQueue()
+  const create = useCreateRetry<Record<string, unknown>>('quick-job')
   const { isConnected } = useNetworkState()
   const { width } = useWindowDimensions()
   const form = useJobFormScroll()
@@ -31,13 +32,15 @@ export function QuickJobScreen({ navigation }: any) {
   const [scheduledAt, setScheduledAt] = useState(() => nextHalfHour())
   const [errors, setErrors] = useState<QuickErrors>({})
   const [loading, setLoading] = useState(false)
+  const [saved, setSaved] = useState(false)
 
   const clearError = (key: keyof QuickErrors) => {
     setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev))
   }
 
   const handleSave = async () => {
-    if (loading || saving.current) return
+    if (loading || saving.current || saved || !create.current()) return
+    if (create.reviewLabel) return create.review(({ payload, key }) => submitJob(payload, key))
     trackEvent('quick_job_started')
 
     const nextErrors: QuickErrors = {}
@@ -58,7 +61,7 @@ export function QuickJobScreen({ navigation }: any) {
       return
     }
 
-    const payload = {
+    return submitJob({
       title: `Job for ${customerName.trim()}`,
       customerName: customerName.trim(),
       customerPhone: customerPhone.trim(),
@@ -66,13 +69,19 @@ export function QuickJobScreen({ navigation }: any) {
       scheduledAt: scheduledAt.toISOString(),
       estimatedDurationMin: 60,
       source: 'MANUAL',
-    }
+    })
+  }
 
+  const submitJob = async (payload: Record<string, unknown>, retryKey?: string) => {
     if (!isConnected) {
-      if (!addToQueue('CREATE_JOB', payload)) {
+      const queued = retryKey ? addToQueue('CREATE_JOB', payload, retryKey) : addToQueue('CREATE_JOB', payload)
+      if (!queued) {
         Alert.alert('Job not saved', 'Open your organisation profile before saving a job offline.')
         return
       }
+      if (retryKey) create.clear({ payload, key: retryKey })
+      saving.current = true
+      setSaved(true)
       trackEvent('quick_job_completed', { offline: true })
       Alert.alert('Offline Mode', 'Quick job saved locally. It will sync when you reconnect.', [
         { text: 'OK', onPress: () => navigation.goBack() },
@@ -83,14 +92,14 @@ export function QuickJobScreen({ navigation }: any) {
     try {
       saving.current = true
       setLoading(true)
-      const res = (await api.post('/jobs', payload)) as any
-      if (res?.success) {
-        trackEvent('job_created', { source: 'quick_job' })
-        trackEvent('quick_job_completed')
-        Alert.alert('Success', 'Quick job added.', [{ text: 'OK', onPress: () => navigation.goBack() }])
-      }
+      await create.post(payload, retryKey)
+      if (!create.current()) return
+      setSaved(true)
+      trackEvent('job_created', { source: 'quick_job' })
+      trackEvent('quick_job_completed')
+      Alert.alert('Success', 'Quick job added.', [{ text: 'OK', onPress: () => navigation.goBack() }])
     } catch (error: any) {
-      Alert.alert('Creation Failed', error.message || 'Unable to create job.')
+      if (create.current()) Alert.alert('Creation Failed', error.message || 'Unable to create job.')
     } finally {
       saving.current = false
       setLoading(false)
@@ -116,7 +125,8 @@ export function QuickJobScreen({ navigation }: any) {
         footer={
           <ScreenFooter divider>
             <Button
-              label="Add Quick Job"
+              label={create.reviewLabel ?? 'Add Quick Job'}
+              disabled={saved}
               onPress={handleSave}
               variant="primary"
               size="sm"

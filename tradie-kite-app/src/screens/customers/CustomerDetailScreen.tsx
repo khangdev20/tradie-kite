@@ -25,6 +25,8 @@ import {
   type TextFieldProps,
 } from '@tradiemate/ui-native'
 import { useJobFormScroll } from '../../components/jobs/JobForm'
+import { useCreateRetry } from '../../hooks/useCreateRetry'
+import { invoiceDisplayAmount } from '../invoices/invoiceBalance'
 import { invoiceDateLine } from '../invoices/invoiceDateLine'
 import { InvoiceShortcuts } from '../invoices/InvoiceShortcuts'
 import api from '../../services/apiService'
@@ -230,6 +232,7 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
   const submitForm = useRef<() => void>(null)
   const styles = useStyles()
   const customerId = route.params?.customerId
+  const create = useCreateRetry<CustomerChanges>('customer')
   const tradieId = useAuthStore((state) => state.tradieId)
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
@@ -252,11 +255,10 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
   })
 
   const save = useMutation({
-    mutationFn: async (changes: CustomerChanges) => {
-      const response = customerId
-        ? await api.patch<unknown, { data: CustomerRecord }>(`/customers/${customerId}`, changes)
-        : await api.post<unknown, { data: CustomerRecord }>('/customers', changes)
-      if (!response.data?.id || (customerId && response.data.id !== customerId))
+    mutationFn: async ({ changes, retryKey }: { changes: CustomerChanges; retryKey?: string }) => {
+      if (!customerId) return create.post<CustomerRecord>(changes, retryKey)
+      const response = await api.patch<unknown, { data: CustomerRecord }>(`/customers/${customerId}`, changes)
+      if (!response.data?.id || response.data.id !== customerId)
         throw new Error('Could not confirm the saved customer.')
       return response.data
     },
@@ -264,6 +266,7 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
       submitting.current = false
     },
     onSuccess: async (saved) => {
+      if (!customerId && !create.current()) return
       if (customerId) await queryClient.cancelQueries({ queryKey: detailKey, exact: true })
       queryClient.setQueryData<CustomerDetails>(customerKeys.detail(tradieId, saved.id, profileId), (previous) => ({
         ...saved,
@@ -277,6 +280,16 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
 
   const customer = detail.data
   const isNew = !customerId
+  const saveCustomer = (changes: CustomerChanges, retryKey?: string) => {
+    if (submitting.current) return
+    submitting.current = true
+    save.mutate({ changes, retryKey }, {
+      onSuccess: (saved) => {
+        if (!isNew) setEditing(false)
+        else if (create.current()) navigation.replace('CustomerDetail', { customerId: saved.id })
+      },
+    })
+  }
   const back = () => {
     if (submitting.current) return
     if (editing) {
@@ -360,12 +373,15 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
                   </AppText>
                 )}
                 <Button
-                  label="Save customer"
+                  label={isNew && create.reviewLabel ? create.reviewLabel : 'Save customer'}
                   size="md"
                   wrapLabel
                   loading={save.isPending}
                   disabled={save.isPending}
-                  onPress={() => submitForm.current?.()}
+                  onPress={() => {
+                    if (isNew && create.reviewLabel) return create.review(({ payload, key }) => saveCustomer(payload, key))
+                    submitForm.current?.()
+                  }}
                 />
               </View>
             </ScreenFooter>
@@ -379,16 +395,7 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
             customer={customer}
             saving={save.isPending}
             onCancel={back}
-            onSave={(changes) => {
-              if (submitting.current) return
-              submitting.current = true
-              save.mutate(changes, {
-                onSuccess: (saved) => {
-                  if (isNew) navigation.replace('CustomerDetail', { customerId: saved.id })
-                  else setEditing(false)
-                },
-              })
-            }}
+            onSave={saveCustomer}
           />
         ) : customer ? (
           <>
@@ -525,7 +532,7 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
                   {customerInvoices.map((inv) => {
                     const status = invoiceStatusDisplay(inv)
                     const date = invoiceDateLine(inv)
-                    const amount = formatAUD(inv.totalCents)
+                    const amount = formatAUD(invoiceDisplayAmount(inv))
                     const stacked = width / fontScale < 360 || amount.length > 11
                     const paidWithDate = inv.status === 'PAID' && !!inv.paidAt
                     return (

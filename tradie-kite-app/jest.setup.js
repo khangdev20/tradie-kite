@@ -182,6 +182,7 @@ jest.mock('react-native-mmkv', () => ({
     return {
       set: jest.fn((key, value) => values.set(key, value)),
       getString: jest.fn((key) => values.get(key)),
+      getAllKeys: jest.fn(() => [...values.keys()]),
       getBoolean: jest.fn((key) => values.get(key)),
       delete: jest.fn((key) => values.delete(key)),
       clearAll: jest.fn(() => values.clear()),

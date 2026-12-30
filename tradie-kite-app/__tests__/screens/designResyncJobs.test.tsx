@@ -505,7 +505,8 @@ describe('New job follows NewJob.dc.html', () => {
     }
     expect(pressable(r, 'Save')).toBeUndefined()
     await press(r, 'Save job')
-    expect(mockApi.post).toHaveBeenCalledWith('/jobs', expect.objectContaining({ title: 'Leak', customerName: 'Sam' }))
+    expect(mockApi.post).toHaveBeenCalledWith('/jobs', expect.objectContaining({ title: 'Leak', customerName: 'Sam' }),
+      expect.objectContaining({ headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) }))
   })
 })
 

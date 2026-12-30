@@ -6,6 +6,7 @@ import { addMinutes, format, isSameDay, parseISO } from 'date-fns'
 import { JobCustomerPicker, checkJobPhone, type JobCustomer } from '../../components/jobs/JobCustomerPicker'
 import { useSheetFocus } from '../../components/shared/useSheetFocus'
 import { useEntitlements } from '../../hooks/useEntitlements'
+import { useCreateRetry } from '../../hooks/useCreateRetry'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import { useAuthStore } from '../../store/auth.store'
 import { useNetworkState } from '../../hooks/useNetworkState'
@@ -42,6 +43,7 @@ export function NewJobScreen({ navigation, route }: any) {
   const { t, isChinese, language } = useAppTranslation()
   const { isLimitReached } = useEntitlements()
   const { addToQueue } = useOfflineQueue()
+  const create = useCreateRetry<Record<string, unknown>>('job')
   const { isConnected } = useNetworkState()
   const { width, fontScale } = useWindowDimensions()
   const form = useJobFormScroll()
@@ -109,21 +111,32 @@ export function NewJobScreen({ navigation, route }: any) {
     Alert.alert(t('jobForm.failed'), (!isChinese && error?.message) || t('jobForm.retry'), [{ text: t('jobForm.ok') }])
   }
 
-  const submitJob = async (jobPayload: Record<string, unknown>) => {
+  const submitJob = async (jobPayload: Record<string, unknown>, retryKey?: string) => {
     if (!sameProfile() || saved) return
+    if (!isConnected) {
+      const queued = retryKey ? addToQueue('CREATE_JOB', jobPayload, retryKey) : addToQueue('CREATE_JOB', jobPayload)
+      if (!queued) {
+        Alert.alert(t('jobForm.notSaved'), t('jobForm.needProfile'), [{ text: t('jobForm.ok') }])
+        return
+      }
+      if (retryKey) create.clear({ payload: jobPayload, key: retryKey })
+      saving.current = true
+      setSaved(true)
+      Alert.alert(t('jobForm.offline'), t('jobForm.queued'), [
+        { text: t('jobForm.ok'), onPress: () => navigation.goBack() },
+      ])
+      return
+    }
     try {
       saving.current = true
       setLoading(true)
-      const res = profileId
-        ? await api.post<unknown, { success: boolean }>('/jobs', jobPayload, { headers: { 'X-Expected-Profile-Id': profileId } })
-        : await api.post<unknown, { success: boolean }>('/jobs', jobPayload)
-      if (!sameProfile()) return
-      if (!res?.success) return showFailure()
+      await create.post(jobPayload, retryKey)
+      if (!create.current()) return
       setSaved(true)
       trackEvent('job_created', { source: 'manual' })
       Alert.alert(t('jobForm.success'), t('jobForm.scheduled'), [{ text: t('jobForm.ok'), onPress: () => navigation.goBack() }])
     } catch (error: any) {
-      showFailure(error)
+      if (create.current()) showFailure(error)
     } finally {
       saving.current = false
       setLoading(false)
@@ -133,6 +146,9 @@ export function NewJobScreen({ navigation, route }: any) {
   const handleSave = async (confirmedUnchecked = false) => {
     if (loading || saving.current || saved) return
     if (!sameProfile()) return showFailure()
+    // The first save may have used the last Free slot or created the contact.
+    // Retrying that exact request must reach Core before any new-job checks.
+    if (create.reviewLabel) return create.review(({ payload, key }) => submitJob(payload, key))
 
     const nextErrors: FieldErrors = {}
     if (!customerId && !customerName.trim()) nextErrors.customer = true
@@ -210,19 +226,7 @@ export function NewJobScreen({ navigation, route }: any) {
       }
     }
 
-    // 2. Offline Mode Save
-    if (!isConnected) {
-      if (!addToQueue('CREATE_JOB', payload)) {
-        Alert.alert(t('jobForm.notSaved'), t('jobForm.needProfile'), [{ text: t('jobForm.ok') }])
-        return
-      }
-      saving.current = true
-      setSaved(true)
-      Alert.alert(t('jobForm.offline'), t('jobForm.queued'), [
-        { text: t('jobForm.ok'), onPress: () => navigation.goBack() },
-      ])
-      return
-    }
+    if (!isConnected) return submitJob(payload)
 
     try {
       saving.current = true
@@ -293,7 +297,7 @@ export function NewJobScreen({ navigation, route }: any) {
               {windowLabel}
             </AppText>
             <Button
-              label={t(loading ? 'jobForm.saving' : 'jobForm.save')}
+              label={loading ? t('jobForm.saving') : create.reviewLabel ?? t('jobForm.save')}
               onPress={() => handleSave()}
               variant="primary"
               size="sm"
