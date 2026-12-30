@@ -1,25 +1,26 @@
-# ADR-0155 · Đăng ký Solo qua Stripe trên web và mua trong ứng dụng trên iOS, Android
+# ADR-0155 · Đăng ký Solo qua Stripe · Hoãn IAP đến khi có tài khoản Apple Developer
 
 **Status:** `STATUS: PENDING_HUMAN_APPROVAL`
 
 ## Decisions for review
 
-- [ ] Website dùng Stripe Checkout và Customer Portal với đường về HTTPS. App iOS dùng StoreKit 2, app Android phát hành qua Google Play dùng Play Billing. Thay nút mua và quản lý Stripe trong app. Giữ Stripe Connect cho khoản khách trả thợ.
-- [ ] Một tài khoản thợ có một quyền Solo dùng trên cả ba nền tảng. Core xác minh giao dịch, chặn mua lại và chỉ dẫn quản lý ở nơi đã mua. Hỗ trợ khôi phục sau khi đổi máy.
-- [ ] Giữ hai mức giá mục tiêu tại Úc là A$19/tháng cho người đăng ký sớm và A$29/tháng giá chuẩn. Giữ giá sáng lập khi thuê bao liên tục. Đề xuất thu ngay theo ADR-0127 và sửa nội dung còn hứa dùng thử 7 ngày trước khi mở bán.
-- [ ] Duyệt ngoại lệ [ADR-0015 B2/B3](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) cho hai tích hợp cửa hàng, thông báo máy chủ và một bảng giao dịch thuê bao cửa hàng. Dùng các nhóm route `billing`, `webhooks` hiện có. Phạm vi triển khai và thử nghiệm chỉ gồm môi trường thử. Phát hành, kích hoạt Live và chi phí ngoài dự toán cần quyết định riêng.
+**Chỉ đạo ngày 30/12/2026.** Tiếp tục dùng Stripe Checkout và Customer Portal hiện có trên bản app thử nội bộ. Hoãn IAP trên cả iOS và Android đến khi chủ dự án có tài khoản Apple Developer. Khi đó mới xem xét lại thiết kế IAP. Việc có tài khoản không tự phê duyệt triển khai.
+
+**Phạm vi chờ duyệt cho website**
+
+- [ ] Bổ sung Stripe Checkout và Customer Portal trên web với đường về HTTPS. Giữ đường về app hiện tại. Dùng chung khách hàng Stripe và quyền Solo tại Core để tránh đăng ký hai lần.
+- [ ] Giữ giá mục tiêu tại Úc là A$19/tháng cho người đăng ký sớm và A$29/tháng giá chuẩn. Giữ giá sáng lập khi thuê bao liên tục. Chốt khác biệt về dùng thử giữa ADR-0127 và điều khoản trước khi mở bán.
 
 ## Serious impacts
 
-- [ ] Thợ có thể trả tiền hai lần nếu mua đồng thời trên hai thiết bị. Kiểm tra quyền và phiên đang chờ dưới khóa tài khoản trước mỗi lần mua. Nếu hai kênh cùng ghi nhận thanh toán, bảo toàn cả hai bằng chứng, cấp quyền một lần và cảnh báo để xử lý.
-- [ ] Khôi phục nhầm tài khoản hoặc webhook đến trễ có thể làm lộ hoặc mất quyền. Xác minh danh tính, ứng dụng, môi trường, sản phẩm và chủ giao dịch ở Core. Đối chiếu lại nhà cung cấp, không tự chuyển giao dịch theo email hay theo tài khoản đang mở trên máy.
-- [ ] Thợ có thể hiểu nhầm ngày thu tiền, nơi hủy hoặc hiệu lực sau khi xóa tài khoản. Hiển thị giá thực tế, chu kỳ, tự gia hạn, nơi quản lý và ngày hết quyền trước khi xác nhận. Làm rõ xóa tài khoản không tự hủy thuê bao tại cửa hàng.
-- [ ] Người mua hiện tại có thể mất cách quản lý nếu bỏ cổng Stripe trong app quá sớm. Mở và kiểm chứng trang quản lý web trước. Giữ tương thích sự kiện, lịch sử và các phiên Checkout đã mở.
+- [ ] Một thợ có thể mở Checkout từ web và app cùng lúc. Kiểm tra quyền và phiên đang chờ trước khi tạo phiên mới. Giữ quyền theo kết quả Core xác minh kể cả khi người dùng đóng trình duyệt.
+- [ ] Đường về sai có thể khiến người dùng tưởng thanh toán thất bại và thử mua lại. Core chọn đường về theo kênh. Hiển thị trạng thái chờ và cho kiểm tra lại nếu webhook đến muộn.
+- [ ] Bản app thử nội bộ đang mở Stripe qua trình duyệt. Trước khi phân phối qua cửa hàng, rà soát quy định thanh toán của từng cửa hàng và cách người đã mua quản lý thuê bao.
 
 ## Metadata
 
 - **Date created:** 2026-12-30
-- **Scope of impact:** TRAD-176 · `tradie-kite-web`, `tradie-kite-app`, `tradie-kite-api`, hợp đồng dùng chung, cấu hình thử Apple và Google, nội dung giá và điều khoản.
+- **Scope of impact:** TRAD-176 · Stripe Sandbox cho web và Core, giữ tương thích với bản app nội bộ. Chưa thay đổi điều khoản, bật Live hoặc phát hành lên cửa hàng.
 - **Related spec:** [Quyền chủ tài khoản](../specs/2026-11-30-auth-flow.md), [mô hình dữ liệu](../specs/2026-11-29-database-schema-review.md), [màn BillingPlan](../specs/2026-12-25-mobile-construction-style.md), [đặc tả sản phẩm](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md).
 - **Related decisions:** [ADR-0016](2026-11-30-auth-step-3-business-panel-sign-in.md), [ADR-0056](complete/2026-12-13-web-tradie-join-wiring.md), [ADR-0097](2026-12-26-account-controls-and-reauthentication.md), [ADR-0127](complete/2026-12-29-offline-subscription-and-review.md), [ADR-0145](2026-12-30-mobile-option-b-app-wide.md), [ADR-0154](complete/2026-12-30-stripe-sandbox-solo-plan-provisioning-script.md).
 
@@ -27,11 +28,24 @@
 
 [TRAD-175](../qa/2026-12-30-solo-checkout-sandbox.md) đã kiểm chứng chuyển Free → Solo → Free với Stripe Sandbox. Sau khi thanh toán thành công, Safari trên macOS không mở được `tradiemate://billing/success`. [Core](../../tradie-kite-api/src/routes/billing/index.ts) hiện chỉ chấp nhận đường về app. [Trang giá](../../tradie-kite-web/app/%28landing%29/Pricing.tsx) dẫn tới đăng ký tài khoản. [BillingPlan](../../tradie-kite-app/src/screens/profile/ProfileScreen.tsx) mở Stripe bằng trình duyệt ngoài.
 
-Chủ dự án yêu cầu mua trên website bằng Stripe và trong app bằng IAP. Solo mở quyền sử dụng phần mềm. Hóa đơn khách trả thợ cho dịch vụ tại công trình và tiện ích website Business nằm ngoài thay đổi này. Đối chiếu [Apple, mục 3.1.1 và 3.1.3(b)](https://developer.apple.com/app-store/review/guidelines/) và [chính sách thanh toán Google Play](https://support.google.com/googleplay/android-developer/answer/9858738?hl=en) cho thị trường Úc.
+Stripe vẫn là kênh đăng ký Solo duy nhất trong giai đoạn thử nội bộ theo ADR-0127 và ADR-0154. Chưa có luồng Checkout riêng trên website. Có thể xét phần web độc lập với IAP. Giữ nguyên Stripe Connect cho hóa đơn khách trả thợ và phạm vi website Business.
 
 ## 2. Proposed Options & Trade-offs
 
-### Phương án A đề xuất · Mua tại từng nền tảng, dùng chung quyền ở Core
+### Giai đoạn hiện tại · Stripe Sandbox
+
+Bản app nội bộ tiếp tục mở Checkout và Customer Portal trong trình duyệt. Core nhận webhook và xác định quyền Free hoặc Solo. Giữ nguyên cách thu tiền hiện tại và chưa sửa nội dung dùng thử. Không thêm SDK, sản phẩm cửa hàng, webhook Apple/Google hoặc bảng dữ liệu IAP.
+
+### Đề xuất tiếp theo · Stripe trên website
+
+1. Nút Solo vào trang tài khoản `/billing`. Nếu chưa đăng nhập, giữ ý định mua Solo qua đăng nhập và `/join` bằng một giá trị cố định. Sau khi hoàn tất, quay lại trang xem giá, không tự thu tiền. Giữ nguyên [danh sách đường về Business Panel](../../tradie-kite-web/app/sign-in/config.ts).
+2. Core xác nhận phiên Better Auth, chủ tài khoản, hồ sơ và điều kiện onboarding. Bổ sung đúng đường cần thiết vào [chính sách CORS](../../tradie-kite-api/src/utils/cors-policy.ts), kiểm tra nguồn và chống CSRF cho thao tác dùng cookie. Core chọn giá và tự tạo URL HTTPS trên tên miền cấu hình cho thành công, hủy và Portal. Không nhận URL đích tùy ý hoặc giá tiền từ trình duyệt.
+3. Tái sử dụng Checkout đang mở cho cùng tài khoản và giá khi hợp lệ. Sau từ chối, cho tiếp tục đúng phiên còn hiệu lực kể cả khi Stripe đã tạo thuê bao `incomplete`. Nếu phiên hết hạn, đối soát trạng thái trước khi tạo phiên khác. Tách trạng thái đang chờ khỏi `canManageBilling`.
+4. Trang trở về đọc lại quyền từ Core, báo đang xác nhận, cho kiểm tra lại và cho thoát an toàn. Không dùng kết quả trên URL để mở khóa. Giữ [webhook Stripe và xử lý lặp](../../tradie-kite-api/src/services/stripe-webhook.service.ts). Giữ đường về `tradiemate://billing/…` cho các phiên mở từ app nội bộ.
+
+### Thiết kế IAP tạm hoãn · Chỉ xem xét khi có tài khoản Apple Developer
+
+Phần này lưu thiết kế dài hạn. Trước khi triển khai, cần duyệt riêng ngoại lệ [ADR-0015 B2/B3](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) cho hai tích hợp cửa hàng, thông báo máy chủ và một bảng giao dịch. Đối chiếu [Apple, mục 3.1.1 và 3.1.3(b)](https://developer.apple.com/app-store/review/guidelines/) và [chính sách thanh toán Google Play](https://support.google.com/googleplay/android-developer/answer/9858738?hl=en) cho thị trường Úc. Xét rủi ro thu trùng, khôi phục sai tài khoản và mất cách quản lý thuê bao cũ trước khi thay nút Stripe trong app.
 
 | Nơi bắt đầu | Khi đang Free | Khi đã có Solo |
 | --- | --- | --- |
@@ -40,13 +54,6 @@ Chủ dự án yêu cầu mua trên website bằng Stripe và trong app bằng I
 | Android | Mua bằng Google Play Billing | Mua trên Play thì mở quản lý thuê bao Play. Có hành động khôi phục giao dịch. |
 
 Dùng được quyền đã mua trên nền tảng khác khi đăng nhập cùng tài khoản. Trong app, nếu đã mua ở nơi khác, chỉ hiển thị nguồn, trạng thái và thời hạn. Không chào mua qua Stripe, so sánh giá giữa các kênh hay chuyển khách sang trình duyệt để thanh toán. Đổi kênh khi quyền cũ đã hết và không còn giao dịch chờ xử lý. Không tự chuyển thuê bao hoặc hứa giữ giá khi đổi kênh.
-
-#### Website và Stripe
-
-1. Nút Solo vào trang tài khoản `/billing`. Nếu chưa đăng nhập, giữ ý định mua Solo qua đăng nhập và `/join` bằng một giá trị cố định. Sau khi hoàn tất, quay lại trang xem giá, không tự thu tiền. Giữ nguyên [danh sách đường về Business Panel](../../tradie-kite-web/app/sign-in/config.ts).
-2. Core xác nhận phiên Better Auth, chủ tài khoản, hồ sơ và điều kiện onboarding. Bổ sung đúng đường cần thiết vào [chính sách CORS](../../tradie-kite-api/src/utils/cors-policy.ts), kiểm tra nguồn và chống CSRF cho thao tác dùng cookie. Core chọn giá và tự tạo URL HTTPS trên tên miền cấu hình cho thành công, hủy và Portal. Không nhận URL đích tùy ý hoặc giá tiền từ trình duyệt.
-3. Tái sử dụng Checkout đang mở cho cùng tài khoản và giá khi hợp lệ. Sau từ chối, cho tiếp tục đúng phiên còn hiệu lực kể cả khi Stripe đã tạo thuê bao `incomplete`. Nếu phiên hết hạn, đối soát trạng thái trước khi tạo phiên khác. Tách trạng thái đang chờ khỏi `canManageBilling`.
-4. Trang trở về đọc lại quyền từ Core, báo đang xác nhận, cho kiểm tra lại và cho thoát an toàn. Không dùng kết quả trên URL để mở khóa. Giữ [webhook Stripe và xử lý lặp](../../tradie-kite-api/src/services/stripe-webhook.service.ts). Sau khi app mới và web đã sẵn sàng, ngừng khởi tạo Checkout từ app cũ có kiểm soát. Duy trì đường về cho phiên cũ.
 
 #### Mua và khôi phục trong app
 
@@ -62,7 +69,7 @@ Dùng được quyền đã mua trên nền tảng khác khi đăng nhập cùng
 - Mua chờ duyệt, bị từ chối hoặc chưa xác minh không cấp quyền mới. Khi hủy gia hạn, người dùng vẫn giữ quyền đến hết kỳ. Tôn trọng trạng thái gia hạn, ân hạn, tạm giữ, hết hạn, hoàn tiền và thu hồi của từng nguồn. Không áp dụng máy móc thời hạn ân hạn Stripe cho cửa hàng. Hết quyền một nguồn không được xóa quyền còn hiệu lực từ nguồn khác.
 - Giữ lịch sử và mã chống lặp tối thiểu theo chính sách dữ liệu. Khi xóa tài khoản theo ADR-0097, giải thích nơi hủy, ngăn webhook cũ khôi phục tài khoản hoặc tái gắn giao dịch theo email. Khi tắt triển khai, chỉ tắt mua mới theo từng kênh, giữ nhận sự kiện, khôi phục và quản lý thuê bao đã có.
 
-#### Giá và chi phí dự kiến
+### Giá và chi phí dự kiến · Stripe hiện tại và IAP sau này
 
 [Trang giá](../../tradie-kite-web/app/%28landing%29/Pricing.tsx) dành giá sáng lập cho ba tháng đầu sau phát hành. Đặt mức giá theo từng cửa hàng, kiểm tra giá thực tế tại Úc và cách giữ giá cũ cho người còn thuê bao trước khi đổi giá cho người mua mới. Không dùng ưu đãi tự hết sau ba tháng cho lời hứa giữ giá khi còn đăng ký. Nếu cửa hàng không có đúng mức giá dự kiến, chờ duyệt mức thay thế trước khi mở bán.
 
@@ -78,9 +85,9 @@ Dùng được quyền đã mua trên nền tảng khác khi đăng nhập cùng
 
 Xác nhận mức áp dụng cho tài khoản và thị trường Úc trước phát hành. Quản lý trực tiếp ba nguồn thanh toán đòi hỏi đội phát triển duy trì hai SDK, xác minh máy chủ, cấu hình sản phẩm, luồng thông báo và kiểm thử trên thiết bị. Không thêm phí nền tảng cho khoản khách trả thợ.
 
-### Phương án B · Chỉ mở Stripe trên web
+### Phương án khác · Chỉ mở Stripe trên web
 
-Ít tích hợp và vận hành hơn. Người dùng app chưa có cách đăng ký tại cửa hàng hoặc khôi phục giao dịch tại đó, nên chưa đáp ứng yêu cầu. Một dịch vụ quản lý IAP trung gian có thể giảm công việc xác minh nhưng thêm nhà cung cấp, chi phí và dữ liệu cần chia sẻ. Chưa đề xuất dùng dịch vụ này.
+Bỏ nút Stripe ngay sẽ khiến bản app thử mất đường mua và quản lý khi trang web còn chưa sẵn sàng. Giữ luồng hiện có để tiếp tục kiểm thử. Khi xét lại IAP, có thể cân nhắc dịch vụ trung gian nếu lợi ích giảm công việc xác minh bù được chi phí và dữ liệu cần chia sẻ.
 
 ## 3. Pre-Decision Human Accessibility & UX Audit
 
@@ -98,8 +105,15 @@ Tab theo thứ tự gói hiện tại, giá, mua hoặc quản lý, khôi phục
 
 ## 4. Verification Plan
 
-- [ ] **Core.** `npm run type-check`, `npm test`, kiểm tra migration, quyền DB và khả năng đọc dữ liệu cũ. Thử hai tài khoản, hai hồ sơ, mua đồng thời, sai chủ, sai môi trường, giả mạo, thông báo tới muộn, trùng, thiếu và đối soát lại. Mỗi thay đổi quyền chỉ phát một lần.
+### Stripe
+
+- [ ] **App nội bộ.** Thử Checkout và Portal trên máy thật, kiểm tra khi hủy, quay về từ trình duyệt, mở lại app và đổi hồ sơ. Quyền phải do Core xác nhận.
+- [ ] **Core.** `npm run type-check`, `npm test`. Thử hai tài khoản, hai hồ sơ, mua đồng thời trên web và app, sai chủ, sai môi trường, thông báo tới muộn, trùng, thiếu và đối soát lại. Mỗi thay đổi quyền chỉ phát một lần.
 - [ ] **Web.** `npm run type-check`, `npm run lint`, `npm run build`. Dùng Stripe Sandbox từ trang giá qua đăng nhập hoặc đăng ký, kiểm tra trang HTTPS thành công, hủy, thẻ bị từ chối, thử lại, mất mạng, webhook trước/sau redirect và Portal. Kiểm tra endpoint staging riêng. Dùng `browser_snapshot` với Playwright MCP nếu có, thử bàn phím và trình đọc màn hình.
+
+### IAP · Hoãn đến khi có tài khoản Apple Developer
+
+- [ ] **Core.** Kiểm tra migration, quyền DB, khả năng đọc dữ liệu cũ và xác minh giao dịch từ từng cửa hàng.
 - [ ] **App.** `npm run type-check`, `npm run lint` không lỗi, `npm test -- --runInBand`. Thử Apple Sandbox và Play license tester trên bản cài thử. Kiểm tra thanh toán chờ, gia hạn, từ chối, khôi phục trên máy khác, gỡ và cài lại, chuyển tài khoản, hủy cuối kỳ, hoàn tiền, thu hồi, mất mạng và gián đoạn xác nhận. Kiểm tra VoiceOver, TalkBack, chữ lớn và giảm chuyển động.
 - [ ] **Liên nền tảng.** Mua ở mỗi kênh, kiểm tra quyền trên cả ba. Đăng nhập tài khoản khác không có quyền. Không mở luồng mua thứ hai cho cùng tài khoản. Kiểm tra người dùng Stripe cũ và trường hợp hai nguồn cùng hiệu lực. Xác nhận đường thu hóa đơn qua Stripe Connect và quyền Free vẫn giữ nguyên.
 - [ ] Ghi bằng chứng đã che dữ liệu theo từng môi trường. Chỉ mở từng kênh khi thông tin giá, điều khoản, quản lý và khôi phục đã được xác minh. Giữ tắt kênh thiếu cấu hình hoặc bằng chứng thử nghiệm.
@@ -109,4 +123,4 @@ Tab theo thứ tự gói hiện tại, giá, mua hoặc quản lý, khôi phục
 - **Decision:** `PENDING_HUMAN_APPROVAL`
 - **Approver:** Chờ chủ dự án
 - **Date approved:** Chưa duyệt
-- **Notes / Attached conditions:** Chủ dự án yêu cầu Stripe trên website và IAP trong app. Chờ duyệt thiết kế, ngoại lệ phạm vi và phương án thu ngay trước khi triển khai.
+- **Notes / Attached conditions:** Ngày 30/12/2026, chủ dự án yêu cầu giữ Stripe tạm thời và hoãn IAP iOS, Android đến khi có tài khoản Apple Developer. Luồng web mới và thay đổi chính sách dùng thử chưa được duyệt.
