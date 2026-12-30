@@ -1,17 +1,17 @@
 # ADR-0159 · F09 và F10 khi hai máy cùng sửa một công việc
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] **F09** · Chỉ dời ca đã có lịch, còn `UPCOMING` và đúng phiên bản vừa xem. Nếu người khác đã dời, hiển thị lịch mới và giữ giờ đang chọn để thợ quyết định lại.
-- [ ] **F10** · Lưu ghi chú khi bản gốc còn khớp. Nếu hai bản khác nhau, giữ cả hai và cho thợ chọn ngay trong **Job Detail**. Nội dung giống nhau được tính là đã lưu.
+- [x] **F09** · Chỉ dời ca đã có lịch, còn `UPCOMING` và đúng phiên bản vừa xem. Nếu người khác đã dời, hiển thị lịch mới và giữ giờ đang chọn để thợ quyết định lại.
+- [x] **F10** · Lưu ghi chú khi bản gốc còn khớp. Nếu hai bản khác nhau, giữ cả hai và cho thợ chọn ngay trong **Job Detail**. Nội dung giống nhau được tính là đã lưu.
 
 ## Serious impacts
 
-- [ ] Thợ có thể đi nhầm giờ hoặc dời một ca đã bắt đầu. Core kiểm tra trạng thái và phiên bản ngay trong lệnh ghi. App chỉ báo thành công sau khi xác minh, không tự gửi lại giờ mới.
-- [ ] Ghi chú tại công trình có thể bị mất hoặc lộ sang hồ sơ khác. Giữ bản trên máy theo hồ sơ, ẩn nội dung trong danh sách đồng bộ và xác nhận trước khi bỏ hoặc thay thế một bản.
-- [ ] App cũ thiếu điều kiện ghi sẽ phải cập nhật để dời lịch hoặc giải quyết ghi chú khác nhau. Triển khai Core trước, giữ lại các mục chưa xử lý.
+- [x] Thợ có thể đi nhầm giờ hoặc dời một ca đã bắt đầu. Core kiểm tra trạng thái và phiên bản ngay trong lệnh ghi. App chỉ báo thành công sau khi xác minh, không tự gửi lại giờ mới.
+- [x] Ghi chú tại công trình có thể bị mất hoặc lộ sang hồ sơ khác. Giữ bản trên máy theo hồ sơ, ẩn nội dung trong danh sách đồng bộ và xác nhận trước khi bỏ hoặc thay thế một bản.
+- [x] App cũ thiếu điều kiện ghi sẽ phải cập nhật để dời lịch hoặc giải quyết ghi chú khác nhau. Triển khai Core trước, giữ lại các mục chưa xử lý.
 
 ## Metadata
 
@@ -53,6 +53,7 @@ Hai lần dời cùng ca đều trả 200. Một lệnh cũ còn dời được 
 
 ## 5. Human Sign-off
 
-- **Decision** · `PENDING_HUMAN_APPROVAL`
-- **Approver** · Chờ chủ dự án
-- **Date approved** · Chưa duyệt
+- **Decision** · `APPROVED`
+- **Approver** · Chủ dự án
+- **Date approved** · 30/12/2026
+- **Phạm vi** · “Duyệt A, sửa cả F09 và F10” sau khi xem đề xuất tại `89e34f9`. Triển khai tại TRAD-185.
