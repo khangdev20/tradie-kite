@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI cho TradieKite · Ưu tiên tiếp theo</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #f5f6f2; color: #18343a; font: 17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif }
+main { max-width: 932px; margin: auto; padding: 38px 28px }
+header, section { border-bottom: 1px solid #b7ceca; padding-bottom: 20px }
+h1,h2,h3 { line-height: 1.22; text-wrap: balance; letter-spacing: -.02em }
+h1 { font-size: clamp(32px,5.2vw,44px); margin: 12px 0 16px }
+h2 { font-size: 1.5em; margin: 28px 0 12px }
+h3 { font-size: 1.13em; margin: 18px 0 8px }
+p { margin: 8px 0 12px }
+a, small, dt { color: #075c4f; font-weight: 680 }
+a { display: inline-flex; min-height: 44px; align-items: center; text-underline-offset: 4px }
+:focus-visible { outline: 3px solid #137e77; outline-offset: 3px }
+nav { display: flex; gap: 0 20px; flex-wrap: wrap }
+dl { margin: 14px 0 } dt { margin-top: 14px } dd { margin: 3px 0 }
+code { font-size: .92em; overflow-wrap: anywhere }
+figure { margin: 18px 0 8px }
+img { max-width: 100%; height: auto; display: block; border-radius: 8px }
+figcaption, footer { color: #39545b; font-size: .95em; margin-top: 10px }
+details { border-top: 1px solid #cfddd9; margin: 16px 0 0 }
+summary { cursor: pointer; font-weight: 670; padding: 12px 0 }
+li { margin-bottom: 8px }
+ol { padding-left: 24px }
+@media (max-width: 540px) { main { padding: 24px 16px } body { font-size: 16px } }
+</style>
+</head>
+<body>
+<main>
+<header id="top">
+<small>TRAD-217 · Quyết định sản phẩm · 31/12/2026</small>
+<h1>Chọn tính năng AI tiếp theo</h1>
+<p><strong>Ưu tiên Voice-to-Job cho tính năng mới.</strong> Thợ có thể đọc lại yêu cầu sau cuộc gọi rồi duyệt nháp ngay trong New Job. Có thể thử từ việc đầu tiên, không cần dữ liệu lịch sử hoặc số điện thoại riêng.</p>
+<p><strong>Việc có thể hoàn tất sớm nhất là kiểm chứng AI Invoice.</strong> Đã có luồng thử. Cần đo lại đủ 30 ca trước khi quyết định mời thợ. Trong lúc đánh giá, Telnyx đã kích hoạt số nên có thể tiếp tục chuẩn bị AI Missed Call theo ADR-0152.</p>
+<nav aria-label="Xem từng đề xuất">
+<a href="#choice">Thứ tự</a><a href="#job">Tạo việc</a><a href="#invoice">Hóa đơn</a><a href="#line">Telnyx</a><a href="#evidence">Kiểm chứng</a>
+</nav>
+</header>
+<section id="choice">
+<h2>Bốn ví dụ còn lại trên trang chủ</h2>
+<p>Trang chủ giới thiệu năm khả năng theo ADR-0158. Cả năm đều là ví dụ. Việc thử nội bộ và phát hành cho Free hoặc Solo có điều kiện riêng.</p>
+<dl>
+<dt>1 · AI-01 · Hoàn tất thử nghiệm nháp hóa đơn</dt>
+<dd>Giảm nhập lại giờ công và vật tư sau khi hoàn thành việc. Có thể so sánh trực tiếp thời gian nhập tay với thời gian chờ, xem và sửa gợi ý. Đợt thử đã có Core, giao diện mobile và bộ đáp án.</dd>
+<dt>2 · AI-02 · Xây tính năng mới để đọc thông tin tạo việc</dt>
+<dd>Đỡ phải nhập nhiều trường sau mỗi cuộc gọi. Thử trên dữ liệu giả bằng tiếng Việt và tiếng Anh trước khi đề nghị quyền dùng micro hoặc xử lý thông tin khách thật. Cần ADR riêng trước khi triển khai và xác nhận phạm vi so với B8.</dd>
+<dt>3 · AI-04 · Quét biên lai chi phí</dt>
+<dd>Giảm nhập lại chứng từ Solo. ADR-0167 chặn gửi ảnh thật ở Core và worker. Cần kiểm chứng cách che hoặc từ chối dữ liệu nhạy cảm trước khi gửi, phạm vi đồng ý từng ảnh, lưu giữ và cách đối chiếu thuế. Giữ nhập tay và tải chứng từ.</dd>
+<dt>4 · Đọc thông tin giấy phép theo ADR-0129</dt>
+<dd>Hỗ trợ người xét duyệt đối chiếu số giấy phép và ngày hết hạn. Tần suất thấp hơn tạo việc và lập hóa đơn. Chịu cùng giới hạn ảnh của ADR-0167, cần bộ mẫu riêng và người duyệt cuối.</dd>
+</dl>
+<details><summary>Các lựa chọn khác trong danh sách 18 ý tưởng</summary>
+<p><strong>AI-03 · Nháp báo giá</strong> là phương án dự phòng nếu OCR vẫn bị chặn và nhu cầu báo giá rõ hơn. Trước tiên xác minh báo giá được duyệt đúng một lần trên staging, giữ nguyên hạng mục sang việc và hóa đơn. Chỉ đề xuất phạm vi và câu hỏi thiếu, thợ duyệt giá và gửi.</p>
+<p><strong>AI-06, AI-07, AI-08, AI-10</strong> hỗ trợ nhắc thanh toán, nhắn khách, tóm tắt việc và xem lịch ngày. Đo khó khăn khi dùng chức năng thủ công trước khi đầu tư thêm. Với nhắc nợ, phải kiểm tra lại số dư tại thời điểm gửi.</p>
+<p><strong>AI-09, AI-15, AI-17</strong> cần bằng chứng về tìm sai nghề, dữ liệu vật tư đủ tốt hoặc đánh giá thật cần trả lời. <strong>AI-11 đến AI-14 và AI-18</strong> cần lịch sử giá, lịch hẹn, khách quay lại hoặc sổ thu chi đủ tin cậy. <strong>AI-16</strong> thuộc gói website riêng, ADR-0078 còn chờ duyệt.</p>
+</details>
+</section>
+<section id="job">
+<h2>AI-02 · Một bài thử hữu ích ngay</h2>
+<p>Thợ chủ động đọc tối đa 30 giây khi đã dừng xe. Trợ lý điền dữ kiện nghe rõ, cho xem lại bản chép và đánh dấu phần cần xác nhận. Chỉ khi thợ chọn lưu mới đi qua quy trình tạo việc hiện có.</p>
+<ol>
+<li><strong>“Mai 9 giờ sáng sửa vòi cho Minh, làm một tiếng.”</strong> Gợi ý sửa vòi, 09:00 ngày mai theo múi giờ nơi làm việc, 60 phút. Chờ thợ chọn đúng Minh và bổ sung địa chỉ hoặc số điện thoại nếu thiếu.</li>
+<li><strong>“Chiều mai ghé nhà Minh.”</strong> Khi có hai khách trùng tên, để thợ chọn. Giờ chính xác, thời lượng và nội dung việc còn thiếu. Mốc tự điền trên biểu mẫu không thể dùng làm bằng chứng đặt lịch.</li>
+<li><strong>Hủy, mất mạng hoặc từ chối micro.</strong> Giữ nội dung đã gõ và cho nhập tay, bỏ kết quả muộn. Không tự gửi lại âm thanh, tạo khách, trừ lượt hoặc gửi SMS.</li>
+</ol>
+<figure>
+<img src="job.png" alt="NewJobScreen khởi tạo giờ và 60 phút, kiểm tra trường bắt buộc, giới hạn theo gói và đối chiếu khách theo số điện thoại.">
+<figcaption>Đọc mã New Job để tìm phần dùng lại và rủi ro nhầm trường. Đã có kiểm tra khách, thời lượng và hạn mức. Cần phân biệt giá trị do người nói cung cấp với hai giá trị mặc định trên biểu mẫu.</figcaption>
+</figure>
+<p>Bài thử Realtime hiện trả âm thanh và tắt chép lời đầu vào. AI-02 cần kiểm chứng trích xuất từng trường, quyền riêng tư và độ chính xác riêng. Đề xuất bắt đầu bằng 30 mẫu giả có đáp án, đo đúng khách, thời gian và tỷ lệ phải sửa. Chưa triển khai AI-02.</p>
+</section>
+<section id="invoice">
+<h2>AI-01 · Điều kiện thử lại</h2>
+<p>ADR-0125 và ADR-0130 đã duyệt thử nội bộ. Dùng trạng thái đã ký thay cho dòng “đang chờ duyệt” cũ ở mục 2 của đặc tả. Bốn ca rõ từng sai giá hoặc tổng, hai ca cần thận trọng từng lệch số dòng. Đã sửa và thử lại sáu ca này.</p>
+<figure>
+<img src="invoice.png" alt="Đối chiếu 36 kết quả lưu ngày 29 tháng 12. Đợt đầu đạt 16 trên 20 và 8 trên 10. Sáu ca chạy lại đạt, 24 ca còn lại chưa được đo lại.">
+<figcaption>Đối chiếu từng mã với bộ 30 mẫu để kiểm tra độ phủ sau sửa. Chỉ sáu mẫu được chạy lại. Số lượt dựa trên biên bản cũ, chưa đọc bộ đếm hiện hành. Không cộng hai lần chạy thành kết quả 30/30.</figcaption>
+</figure>
+<p>Đối soát sổ thử trước khi đề xuất đợt mới. Theo biên bản, 36/40 lượt đã được giữ, còn tối đa 4 lượt. Đợt độc lập 30 mẫu cần dự phòng 0,075 USD theo mức cũ, chưa được cấp. Giữ lịch sử sổ, không tự đặt lại hoặc dùng ngân sách Voice.</p>
+<p>Chạy một phiên bản trên hai tổ chức giả có và không có GST. Yêu cầu ít nhất 18/20 ca rõ, 10/10 ca cần thận trọng trong cùng đợt, qua các ca B01–B08 và INV-1–8, không có lỗi an toàn. Kiểm tra cả thiết bị, trợ năng, PDF và trang khách. Chỉ sau khi đủ điều kiện mới xét thử với 10 thợ và 30 cặp tác vụ. Mục tiêu đề xuất là tiết kiệm trung vị ít nhất 30% thời gian, giữ tỷ lệ hoàn tất.</p>
+</section>
+<section id="line">
+<h2>AI-05 · Số đã hoạt động</h2>
+<p>Đã kiểm tra chỉ đọc ứng dụng và số nhận trên Telnyx. Đúng một số Úc đang hoạt động trên ứng dụng Dev, khớp với cấu hình riêng. Webhook v2 khớp địa chỉ Dev. Core hiện xác minh và bỏ sự kiện. Chưa có bộ điều khiển cuộc gọi thật.</p>
+<figure>
+<img src="line.png" alt="Telnyx trả về một số Úc hoạt động khớp mục lưu riêng. Hai ca mô phỏng bận và không trả lời đạt. Dev từ chối webhook thiếu chữ ký với HTTP 401.">
+<figcaption>Đối chiếu ứng dụng, số và webhook, sau đó diễn tập hai kiểu chuyển hướng bằng mô phỏng. Cấu hình phía nhà cung cấp khớp và webhook từ chối mẫu thiếu chữ ký. Chưa kiểm tra chuyển hướng từ SIM, âm thanh, SIP hay ngắt cuộc gọi thật.</figcaption>
+</figure>
+<p>Ưu tiên kỹ thuật tiếp theo là kiểm tra điều khiển cuộc gọi trong chế độ tắt, bao gồm từ chối gọi thẳng đến số, chống lặp và ngắt đủ hai chặng. Trước cuộc gọi thật cần xác minh hồ sơ thử, quyền SIM, hai đích khôi phục, khung giờ, giới hạn cuộc gọi, chi phí và ngân sách. Mã thử hiện tại chưa đủ điều kiện để gọi.</p>
+</section>
+<section id="evidence">
+<h2>Kiểm chứng tại máy</h2>
+<figure>
+<img src="tests.png" alt="Kết quả chạy chọn lọc đạt 14 kiểm thử Core và 46 kiểm thử mobile cho hóa đơn, bảo vệ ảnh và tạo việc thủ công.">
+<figcaption>Chạy các bộ kiểm thử liên quan để kiểm tra chức năng sẵn có. Đạt 60/60 với dữ liệu thử. Các kiểm thử này không đo độ chính xác của mô hình, không gọi OpenAI trả phí và không chứng minh AI-02 đã chạy.</figcaption>
+</figure>
+<details><summary>Nguồn trong kho mã</summary>
+<p>Đã kiểm tra các cây mã đến <code>12097b1</code>. API <code>3353dbe</code>, triển khai Dev <code>954c488</code>, biểu mẫu New Job <code>60cb2f2</code> và bằng chứng chặn OCR <code>c96642c</code>.</p>
+<p><code>docs/specs/2026-12-28-ai-features-first-launch.md</code>, mục 1–5. Đối chiếu <code>docs/decisions/PRIORITIES.md</code> cùng ADR-0015, ADR-0125, ADR-0129, ADR-0130, ADR-0152, ADR-0158 và ADR-0167.</p>
+<p><code>docs/qa/2026-12-29-ai-openai-verification.md</code> và <code>docs/qa/2026-12-29-ai-invoice-live-test-plan.md</code>. Kiểm tra cấu hình theo <code>docs/ai-missed-call-pilot.md</code>. Ảnh là đầu ra chọn lọc và đoạn mã trong kho. Không lưu khóa, số điện thoại hoặc thông tin khách.</p>
+</details>
+</section>
+<footer><a href="#top">Về đầu báo cáo</a></footer>
+</main>
+</body>
+</html>
