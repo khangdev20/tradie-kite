@@ -25,6 +25,7 @@ export function pilotEvents() {
     return { raw, headers }
   }
   const controls = new Map<string, string>()
+  const transfers = new Set<string>()
   const telnyx = (sessionId: string) => {
     const call_leg_id = randomUUID()
     const call_control_id = 'v3:' + randomUUID()
@@ -37,6 +38,10 @@ export function pilotEvents() {
   }
   function transfer(sessionId: string, token: string, legId: string = randomUUID()) {
     const { data } = telnyx(sessionId)
+    if (!controls.has(legId)) {
+      controls.set(legId, data.payload.call_control_id)
+      transfers.add(legId)
+    }
     return request({ data: { ...data, payload: {
       ...data.payload, direction: 'outgoing', to: sipDestination, call_leg_id: legId,
       client_state: Buffer.from(token).toString('base64'),
@@ -48,6 +53,13 @@ export function pilotEvents() {
   })
   return {
     webhooks, request, telnyx, openai, transfer,
+    hangup(sessionId: string, legId: string, controlId = controls.get(legId)) {
+      return request({ data: {
+        event_type: 'call.hangup', record_type: 'event', id: randomUUID(), occurred_at: new Date().toISOString(),
+        payload: { call_session_id: sessionId, call_leg_id: legId, call_control_id: controlId,
+          connection_id: connectionId, to: transfers.has(legId) ? sipDestination : destination, hangup_cause: 'normal_clearing' },
+      } }, 'telnyx')
+    },
     gather(sessionId: string, legId: string, digit: string | null, controlId = controls.get(legId)) {
       return request({ data: {
         event_type: 'call.gather.ended', record_type: 'event', id: randomUUID(), occurred_at: new Date().toISOString(),

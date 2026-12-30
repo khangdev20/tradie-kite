@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { FastifyInstance, RawServerBase } from 'fastify'
-import type { ForwardingEvidence, PilotWebhooks, VerifiedGather, VerifiedInbound, VerifiedOutgoing, VerifiedSip } from './webhooks'
+import type { ForwardingEvidence, PilotWebhooks, VerifiedGather, VerifiedHangup, VerifiedInbound, VerifiedOutgoing, VerifiedSip } from './webhooks'
 
 type PilotIngress = {
   webhooks: PilotWebhooks
@@ -8,6 +8,7 @@ type PilotIngress = {
   inbound: (event: VerifiedInbound) => void
   outgoing: (event: VerifiedOutgoing) => void
   gather?: (event: VerifiedGather) => void
+  hangup?: (event: VerifiedHangup) => void
   sip: (event: VerifiedSip) => void
 }
 
@@ -40,8 +41,13 @@ export async function voiceIngress<Server extends RawServerBase>(app: FastifyIns
         if ('callId' in event) await opts.sip(event)
         else if ('reason' in event) await opts.inbound(event)
         else if ('token' in event) await opts.outgoing(event)
-        else if (opts.gather) await opts.gather(event)
-        else return reply.code(401).send()
+        else if ('digit' in event) {
+          if (!opts.gather) return reply.code(401).send()
+          await opts.gather(event)
+        } else {
+          if (!opts.hangup) return reply.code(401).send()
+          await opts.hangup(event)
+        }
         receipts.add(receipt)
         return reply.code(204).send()
       })

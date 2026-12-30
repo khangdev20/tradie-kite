@@ -8,7 +8,7 @@ function harness() {
   const webhook = {
     webhooks: events.webhooks,
     forwarding: vi.fn(() => ({ sessionId: 'root', reason: 'no-answer' as const })),
-    inbound: vi.fn(), outgoing: vi.fn(), gather: vi.fn(), sip: vi.fn(),
+    inbound: vi.fn(), outgoing: vi.fn(), gather: vi.fn(), sip: vi.fn(), hangup: vi.fn(),
   }
   const logs: string[] = []
   const app = Fastify({ logger: { stream: { write: (line: string) => { logs.push(line) } } } })
@@ -62,6 +62,42 @@ describe('ADR-0152 pilot ingress', () => {
     expect(webhook.gather.mock.calls.map(([event]) => event.digit)).toEqual([null, null, '2', '0'])
     await post('telnyx', events.transfer('root', 'synthetic-session-token-01'))
     expect((await post('telnyx', events.gather('root', leg, '1'))).statusCode).toBe(401)
+  })
+
+  it.each(['a-first', 'b-first'])('authenticates each hangup independently and only once, %s', async order => {
+    run = harness()
+    const { events, webhook, post } = run
+    const inbound = events.telnyx('root')
+    const { call_leg_id: a, call_control_id: controlA } = inbound.data.payload
+    const b = 'leg-b'
+    await post('telnyx', events.request(inbound, 'telnyx'))
+    await post('telnyx', events.transfer('root', 'synthetic-session-token-01', b))
+    for (const bad of [events.hangup('root', b, controlA), events.hangup('other', a), events.hangup('root', 'other', controlA)]) {
+      expect((await post('telnyx', bad)).statusCode).toBe(401)
+    }
+    const legs = order === 'a-first' ? [a, b] : [b, a]
+    for (const legId of legs) {
+      const closed = events.hangup('root', legId)
+      expect((await post('telnyx', { ...closed, headers: {} })).statusCode).toBe(401)
+      expect((await post('telnyx', closed)).statusCode).toBe(204)
+      expect((await post('telnyx', closed)).statusCode).toBe(204)
+      expect((await post('telnyx', events.hangup('root', legId))).statusCode).toBe(401)
+    }
+    expect(webhook.hangup.mock.calls).toEqual(legs.map(legId => [{ kind: 'hangup', eventId: expect.any(String), sessionId: 'root', legId }]))
+    expect(webhook.gather).not.toHaveBeenCalled()
+  })
+
+  it('closes the original leg before a late consent or transfer can dispatch', async () => {
+    run = harness()
+    const { events, webhook, post } = run
+    const inbound = events.telnyx('root')
+    const legId = inbound.data.payload.call_leg_id
+    await post('telnyx', events.request(inbound, 'telnyx'))
+    await post('telnyx', events.hangup('root', legId))
+    expect((await post('telnyx', events.gather('root', legId, '1'))).statusCode).toBe(401)
+    expect((await post('telnyx', events.transfer('root', 'synthetic-session-token-01'))).statusCode).toBe(401)
+    expect(webhook.outgoing).not.toHaveBeenCalled()
+    expect(webhook.gather).not.toHaveBeenCalled()
   })
 
   it('rejects oversized, unsigned, malformed, wrong media and tampered bodies without dispatch or reflection', async () => {

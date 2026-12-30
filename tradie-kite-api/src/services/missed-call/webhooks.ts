@@ -6,6 +6,8 @@ type VerifiedLeg = { eventId: string; sessionId: string; legId: string; controlI
 export type VerifiedInbound = VerifiedLeg & ForwardingEvidence
 export type VerifiedOutgoing = VerifiedLeg & { token: string }
 export type VerifiedGather = { eventId: string; sessionId: string; legId: string; digit: string | null }
+export type VerifiedHangup = Pick<VerifiedLeg, 'eventId' | 'sessionId' | 'legId'> & { kind: 'hangup' }
+type RegisteredLeg = { legId: string; controlId: string; started: number; ended: boolean }
 export type VerifiedSip = { eventId: string; callId: string; token: string }
 
 // Node HTTP header names are lower case. Do not re-serialise JSON before verification.
@@ -15,7 +17,7 @@ const sessionToken = /^[A-Za-z0-9_-]{22,128}$/
 const telnyxPayload = z.object({ connection_id: id, to: z.string(), call_session_id: id, call_leg_id: id, call_control_id: id })
 const telnyxEvent = z.object({ data: z.object({
   record_type: z.literal('event'), id, occurred_at: z.string().datetime({ offset: true }),
-  event_type: z.enum(['call.initiated', 'call.gather.ended']),
+  event_type: z.enum(['call.initiated', 'call.gather.ended', 'call.hangup']),
   payload: telnyxPayload.extend({
     direction: z.enum(['incoming', 'outgoing']).optional(), client_state: z.string().nullish(),
     digits: z.string().optional(), status: z.string().optional(),
@@ -58,7 +60,7 @@ export class PilotWebhooks {
   readonly #destination: string
   readonly #sipDestination?: string
   readonly #seen = new Set<string>()
-  readonly #roots = new Map<string, { legId: string; controlId: string; started: number }>()
+  readonly #roots = new Map<string, RegisteredLeg & { transfer?: RegisteredLeg }>()
 
   constructor(config: { telnyxPublicKey: string; openaiSecret: string; connectionId: string; destination: string; sipDestination?: string }) {
     const key = decode(config.telnyxPublicKey)
@@ -76,14 +78,14 @@ export class PilotWebhooks {
 
   private claim(...ids: string[]) {
     // Bound memory without evicting a replay marker during the five-call trial.
-    if (this.#seen.size + ids.length > 64 || ids.some(key => this.#seen.has(key))) return false
+    if (this.#seen.size + ids.length > 80 || ids.some(key => this.#seen.has(key))) return false
     for (const key of ids) this.#seen.add(key)
     return true
   }
 
   // https://developers.telnyx.com/api-reference/callbacks/call-initiated
   receiveTelnyx(raw: Buffer, headers: Headers, forwarding: () => ForwardingEvidence | undefined):
-    VerifiedInbound | VerifiedOutgoing | VerifiedGather | null {
+    VerifiedInbound | VerifiedOutgoing | VerifiedGather | VerifiedHangup | null {
     const at = headers['telnyx-timestamp']
     const signature = headers['telnyx-signature-ed25519']
     if (!validDelivery(raw, at) || typeof signature !== 'string' || signature.length !== 88) return null
@@ -96,19 +98,29 @@ export class PilotWebhooks {
     if (!fresh(time / 1000) || p.connection_id !== this.#connection) return null
     const root = this.#roots.get(sessionId)
     if (root && time < root.started) return null
+    if (event.data.data.event_type === 'call.hangup') {
+      // B may end first on a failed transfer. Neither leg proves the other has ended.
+      const leg = root?.legId === legId ? root : root?.transfer
+      if (!leg || leg.ended || leg.legId !== legId || leg.controlId !== controlId ||
+          time < leg.started || !this.claim('event:' + eventId)) return null
+      leg.ended = true
+      return { kind: 'hangup', eventId, sessionId, legId }
+    }
+    if (root?.ended) return null
     if (event.data.data.event_type === 'call.gather.ended') {
       if (!root || root.legId !== legId || root.controlId !== controlId || p.to !== this.#destination ||
-          p.direction === 'outgoing' || this.#seen.has('transfer:' + sessionId) ||
+          p.direction === 'outgoing' || root.transfer ||
           !p.status || !['valid', 'invalid', 'timeout'].includes(p.status) || !this.claim('event:' + eventId)) return null
       const digit = p.status === 'valid' && p.digits && /^[012]$/.test(p.digits) ? p.digits : null
       return { eventId, sessionId, legId, digit }
     }
     if (p.direction === 'outgoing') {
       // Telnyx transfer.target_leg_client_state is echoed only on the new leg.
-      if (!root || !p.client_state || p.to !== this.#sipDestination ||
+      if (!root || root.transfer || !p.client_state || p.to !== this.#sipDestination ||
           !/^sip:proj_[a-zA-Z0-9_-]+@sip\.api\.openai\.com;transport=tls$/.test(p.to)) return null
       const token = decode(p.client_state).toString('utf8')
-      if (!sessionToken.test(token) || !this.claim('event:' + eventId, 'leg:' + legId, 'control:' + controlId, 'transfer:' + sessionId)) return null
+      if (!sessionToken.test(token) || !this.claim('event:' + eventId, 'leg:' + legId, 'control:' + controlId)) return null
+      root.transfer = { legId, controlId, started: time, ended: false }
       return { eventId, sessionId, legId, controlId, token }
     }
     if (root || p.direction !== 'incoming' || p.to !== this.#destination || !/^\+61\d{9}$/.test(p.to) ||
@@ -118,7 +130,7 @@ export class PilotWebhooks {
     const evidence = forwarding()
     if (!evidence || evidence.sessionId !== sessionId ||
         (evidence.reason !== 'busy' && evidence.reason !== 'no-answer')) return null
-    this.#roots.set(sessionId, { legId, controlId, started: time })
+    this.#roots.set(sessionId, { legId, controlId, started: time, ended: false })
     return { eventId, sessionId, legId, controlId, reason: evidence.reason }
   }
 
