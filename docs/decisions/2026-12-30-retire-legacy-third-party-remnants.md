@@ -16,6 +16,7 @@
 
 ## Metadata
 - **Date created:** 2026-12-30
+- **Ưu tiên xét duyệt trong nhóm ADR-0152–0154:** **2/3 · Trung bình**. Trước khi dùng ảnh thật cho [OCR](2026-12-29-openai-ocr.md), cần sửa thông tin nhà cung cấp và đồng bộ phiên bản điều khoản giữa Core, web và app. Ưu tiên phần này trước việc đổi tên module và dọn lockfile.
 - **Scope of impact:** `tradie-kite-api`, `tradie-kite-app`, `tradie-kite-web`, `docs/legal/`, `docs/`, `scripts/`, `.github/workflows/ci.yml`, `AGENTS.md`, `README.md`
 - **Related spec:** [`docs/TradieMate — Feature Guide and Product Specification.md`](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md), [`docs/legal/privacy-policy.md`](../legal/privacy-policy.md), [`docs/legal/terms-and-conditions.md`](../legal/terms-and-conditions.md)
 - **Related decisions:** [ADR-0015 · Scope Freeze](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0020 · Email & Mobile Sign-in](2026-12-01-mobile-sign-in-flow-completion.md), [ADR-0046 · CI Safety Guards](2026-12-05-ci-database-safety-guards.md), [ADR-0054 · Private Cloudflare R2](2026-12-11-r2-private-media-and-short-lived-invoice-pdf.md), [ADR-0129 · OpenAI OCR](2026-12-29-openai-ocr.md)

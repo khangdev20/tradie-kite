@@ -19,6 +19,7 @@
 ## Metadata
 
 - **Date created:** 2026-12-30
+- **Ưu tiên xét duyệt trong nhóm ADR-0152–0154:** **3/3 · Thấp**. [AI-05](../specs/2026-12-28-ai-features-first-launch.md) nằm ngoài phạm vi phát hành Free/Solo. Thử nghiệm cần phê duyệt ngoại lệ phạm vi. Trước khi gọi thử cần xác nhận ngân sách, SIM và đường dây Telnyx.
 - **Scope of impact:** TRAD-166 · `tradie-kite-api`, `tradie-kite-app`, cấu hình điện thoại thử nghiệm. Không thay đổi web, Business Panel hay giá Free/Solo.
 - **Related spec:** [AI-05, mục 4–5](../specs/2026-12-28-ai-features-first-launch.md), [hồ sơ](../specs/2026-11-30-auth-flow.md), [sản phẩm, nhóm B/G](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md), [mobile](../specs/2026-12-25-mobile-construction-style.md).
 - **Related decisions:** [ADR-0041](2026-12-04-phase-2-organisation-tenancy-and-storefront-sync.md), [ADR-0070](complete/2026-12-21-profile-tools-and-subscreens-upgrade.md), [ADR-0118](2026-12-28-free-activation-and-job-start.md), [ADR-0123](2026-12-28-calendar-offline-xero-and-release.md), [ADR-0145](2026-12-30-mobile-option-b-app-wide.md), [ADR-0149](2026-12-30-mobile-field-ux.md).

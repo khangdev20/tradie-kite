@@ -14,6 +14,7 @@
 
 ## Metadata
 - **Date created:** 2026-12-30
+- **Ưu tiên xét duyệt trong nhóm ADR-0152–0154:** **1/3 · Cao**. Dữ liệu mặc định ẩn gói Solo. Cần cấu hình giá trên Stripe Sandbox để kiểm thử luồng nâng cấp qua Checkout và webhook sau [đợt kiểm thử mô phỏng](../qa/2026-12-29-offline-subscription-review.md).
 - **Scope of impact:** `tradie-kite-api/scripts/setup-stripe-solo.ts`, `tradie-kite-api/package.json` (Backend/DevOps provisioning script only — không đổi schema DB, không thêm route hay phụ thuộc ngoài).
 - **Related spec:** [`docs/TradieMate — Feature Guide and Product Specification.md`](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md#group-h-website-and-pricing), [`docs/first-launch.md`](../first-launch.md)
 - **Related decisions:** [ADR-0015 · Scope Freeze](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0044 · Pricing SSoT](complete/2026-12-05-phase-3-pricing-contracts-partner-foundation.md), [ADR-0127 · Offline & Subscription Verification](complete/2026-12-29-offline-subscription-and-review.md)
