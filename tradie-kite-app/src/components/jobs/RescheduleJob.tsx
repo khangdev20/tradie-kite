@@ -165,7 +165,9 @@ export function RescheduleJob({ job, form, online, onRefresh, onUpdated, transit
       {failure === 'moveChanged' || !unchanged(draft.original, job) ? (
         <AppText accessibilityRole="alert" accessibilityLiveRegion="polite" tone="warning">{t('fieldJob.moveChanged')}</AppText>
       ) : null}
-      <AppText variant="bodySm" tone="muted">{t('fieldJob.from')} · {formatWhen(previous, new Date(), language)}</AppText>
+      <AppText>
+        {t('fieldJob.from')} · <AppText weight="600">{formatWhen(previous, new Date(), language)}</AppText>
+      </AppText>
       <AppText variant="bodyStrong" accessibilityRole="header">{t('fieldJob.to')}</AppText>
       <View pointerEvents={saving ? 'none' : 'auto'} accessibilityElementsHidden={saving}
         importantForAccessibility={saving ? 'no-hide-descendants' : 'auto'}>
@@ -175,7 +177,7 @@ export function RescheduleJob({ job, form, online, onRefresh, onUpdated, transit
       {next.getTime() <= Date.now() ? <AppText tone="warning">{t('fieldJob.movePast')}</AppText> : null}
       <AppText variant="bodySm" tone="muted">{t('fieldJob.moveHelp')}</AppText>
       <Button label={t('fieldJob.moveConfirm')} size="sm" wrapLabel disabled={!valid || saving} loading={saving} onPress={save} />
-      <Button label={t('jobForm.cancel')} variant="text" size="sm" wrapLabel disabled={saving}
+      <Button label={t('jobForm.cancel')} variant="secondary" size="sm" wrapLabel disabled={saving}
         onPress={() => setDraft(undefined)} />
     </View>
   )

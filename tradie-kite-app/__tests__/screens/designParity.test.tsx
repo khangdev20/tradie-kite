@@ -519,7 +519,9 @@ describe('job detail follows the board', () => {
 
   it('leads with status, time, title, address and customer', async () => {
     const r = await open()
-    for (const shown of ['Confirmed', 'Today 8:00 AM · 1 hr 30 min', 'Blocked drain, Kitchen', '14 Cleveland St', 'Sarah K.']) {
+    // Keep the duration together when the time wraps at larger text sizes.
+    expect(hasText(r, 'Today 8:00 AM · 1\u00a0hr\u00a030\u00a0min')).toBe(true)
+    for (const shown of ['Confirmed', 'Blocked drain, Kitchen', '14 Cleveland St', 'Sarah K.']) {
       expect(hasText(r, shown)).toBe(true)
     }
     expect(texts(r)).toContain('Job')

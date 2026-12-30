@@ -504,7 +504,7 @@ export function JobDetailScreen({ route, navigation }: any) {
   const status = jobStatusDisplay(awaitingSchedule ? 'UNSCHEDULED' : job.status)
   const timing = [
     job.scheduledAt ? formatJobTime(new Date(job.scheduledAt)) : '',
-    job.estimatedDurationMin ? formatDuration(job.estimatedDurationMin) : '',
+    job.estimatedDurationMin ? formatDuration(job.estimatedDurationMin).replace(/ /g, '\u00a0') : '',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -590,7 +590,7 @@ export function JobDetailScreen({ route, navigation }: any) {
         statusLine={
           <View key={`status-${fontScale}`} style={styles.statusRow}>
             <StatusText {...status} emphasis={job.status === 'IN_PROGRESS' ? 'strong' : status.emphasis} />
-            {timing ? <AppText variant="label" tone="muted" tabular>{timing}</AppText> : null}
+            {timing ? <AppText variant="bodySm" weight="600" tabular>{timing}</AppText> : null}
           </View>
         }
         afterTitle={<>
