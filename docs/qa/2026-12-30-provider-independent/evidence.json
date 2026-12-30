@@ -1,0 +1,704 @@
+{
+  "meta": {
+    "asOf": "2026-12-30 12:21 Australia/Brisbane",
+    "branch": "dev",
+    "base": "4002086",
+    "uncommittedChangesIncluded": true,
+    "scope": "Free/Solo. Synthetic activated accounts, local Fastify, PostgreSQL 17, Redis 8. No real payments, customer data, deliveries or live integrations.",
+    "units": "AUD cents for monetary values. Times are UTC unless qualified. Time injection for midnight and week. Timings in ms are local and synthetic.",
+    "coverage": "20 diagnostic scenarios plus boot checks and isolated date calculation. Observed results include defects. No native device run.",
+    "baseline": {
+      "core": {
+        "testsPassed": 440,
+        "testsTotal": 440,
+        "suites": 78,
+        "typeCheck": "pass",
+        "freshDatabase": true
+      },
+      "app": {
+        "testsPassed": 873,
+        "testsTotal": 873,
+        "suites": 76,
+        "typeCheck": "pass",
+        "lintErrors": 0,
+        "lintWarnings": 11
+      }
+    },
+    "uniqueRoutesByDependency": {
+      "core": 46,
+      "mixed": 23,
+      "provider": 29,
+      "core-web": 2,
+      "outside-launch": 5
+    },
+    "sourceDigestMethod": "SHA-256 over sorted lines of lowercase file SHA-256, two spaces, POSIX path from repo root and LF. Includes regular ts/tsx/json files under each project src, tests and __tests__ in the audited copy.",
+    "sourceDigest": "c3cd3a32eb40d4eca45d7e1dbc9d354fcd815067b0da0efbc3c0f93a30b6884d",
+    "routeCheck": "Direct api.get/post/put/patch/delete in app/src. Fastify findRoute checked root and /api/v1 paths. Does not check payloads, grants, device behaviour, SDKs or result quality.",
+    "scenarioMap": {
+      "F01": [
+        "cancel",
+        "appCore.cancellation",
+        "appCore.droppedReply"
+      ],
+      "F02": [
+        "signature",
+        "appCore.signature",
+        "appCore.threeBatches",
+        "appCore.normal"
+      ],
+      "F03": [
+        "phoneReuse"
+      ],
+      "F04": [
+        "partial",
+        "appCore.display"
+      ],
+      "F05": [
+        "retry",
+        "appCore.droppedReply"
+      ],
+      "F06": [
+        "midnight",
+        "offlineTime"
+      ],
+      "F07": [
+        "due",
+        "recent",
+        "appCore.display"
+      ],
+      "F08": [
+        "pagination",
+        "realPages"
+      ],
+      "F09": [
+        "schedule"
+      ],
+      "F10": [
+        "notes"
+      ],
+      "F11": [
+        "inbox"
+      ],
+      "F12": [
+        "todayEnd",
+        "week"
+      ],
+      "F13": [
+        "recent",
+        "realPages"
+      ],
+      "D1": [
+        "boot"
+      ],
+      "D2": [
+        "optionalWait",
+        "manual"
+      ]
+    }
+  },
+  "retry": {
+    "onlineJobHttp": [
+      201,
+      201
+    ],
+    "distinctJobIds": true,
+    "freeUsageAfter2": 2,
+    "customerHttp": [
+      201,
+      201
+    ],
+    "distinctCustomerIds": true,
+    "sameOfflineJobId": true
+  },
+  "signature": {
+    "textProofHttp": [
+      201,
+      200
+    ],
+    "invoiceTotal": 11000,
+    "result": [
+      {
+        "action": "SAVE_SIGNATURE",
+        "status": "FAILED",
+        "error": "STORAGE_UNAVAILABLE"
+      },
+      {
+        "action": "RECORD_CASH_PAYMENT",
+        "status": "SUCCESS"
+      }
+    ],
+    "retrySignature": {
+      "action": "SAVE_SIGNATURE",
+      "status": "FAILED",
+      "error": "INVOICE_LOCKED"
+    },
+    "uploadAttempts": 1,
+    "finalStatus": "PAID",
+    "signed": false,
+    "ledgerCount": 1
+  },
+  "cancel": {
+    "results": [
+      {
+        "action": "UPDATE_STATUS",
+        "status": "FAILED",
+        "error": "INVALID_JOB_TRANSITION"
+      },
+      {
+        "action": "CREATE_INVOICE",
+        "status": "SUCCESS"
+      },
+      {
+        "action": "RECORD_CASH_PAYMENT",
+        "status": "SUCCESS"
+      }
+    ],
+    "job": "CANCELLED",
+    "jobShowsInvoice": false,
+    "invoice": "PAID",
+    "ledgerCents": [
+      11000
+    ]
+  },
+  "due": {
+    "pastDueOnFirstIssue": true,
+    "list": "SENT",
+    "detail": "SENT",
+    "customer": "SENT",
+    "overdueCount": 0,
+    "customerOwedCents": 11000
+  },
+  "partial": {
+    "original": 11000,
+    "alreadyReceived": 3000,
+    "listTotal": 11000,
+    "listHasPaidCents": false,
+    "detailTotal": 11000,
+    "detailHasPaidCents": false,
+    "customerOwed": 8000,
+    "todayOwed": 11000,
+    "earningsPending": 11000,
+    "paymentHttp": 200,
+    "actualIncrement": 8000
+  },
+  "offlineTime": {
+    "queuedAt": "2026-06-30T13:59:00.000Z",
+    "paidAt": "2026-12-30T02:22:51.002Z",
+    "status": "SUCCESS",
+    "reportFrom": "2026-07-01",
+    "reportIncomeCents": 11000
+  },
+  "todayEnd": {
+    "today": 0,
+    "earnings": 11000
+  },
+  "inbox": {
+    "homeUnread": 1,
+    "received": 30,
+    "unreadVisible": 0,
+    "olderUnread": 1
+  },
+  "pagination": {
+    "customers": {
+      "direct": 2,
+      "first": 1,
+      "hasNext": true,
+      "second": 0
+    },
+    "jobs": {
+      "direct": 2,
+      "first": 1,
+      "hasNext": true,
+      "second": 1
+    },
+    "invoices": {
+      "direct": 2,
+      "first": 1,
+      "hasNext": true,
+      "second": 0
+    },
+    "expenses": {
+      "direct": 2,
+      "first": 1,
+      "hasNext": true,
+      "second": 0
+    }
+  },
+  "schedule": {
+    "before": 1,
+    "concurrentHttp": [
+      200,
+      200
+    ],
+    "after": 1,
+    "staleHttp": 200,
+    "status": "IN_PROGRESS",
+    "updatedAfterStart": true
+  },
+  "phoneReuse": {
+    "sameCustomer": true,
+    "nameMatchesEntered": false,
+    "blankAddressInitially": true,
+    "customerAddressBecameJobSite": true
+  },
+  "appCore": {
+    "normal": {
+      "batches": [
+        [
+          "CREATE_INVOICE",
+          "SAVE_SIGNATURE",
+          "RECORD_CASH_PAYMENT"
+        ]
+      ],
+      "first": {
+        "success": true,
+        "syncedCount": 3
+      },
+      "pending1": [],
+      "retry": {
+        "success": true,
+        "syncedCount": 0
+      },
+      "pending2": [],
+      "httpResults": [
+        [
+          {
+            "action": "CREATE_INVOICE",
+            "status": "SUCCESS"
+          },
+          {
+            "action": "SAVE_SIGNATURE",
+            "status": "SUCCESS"
+          },
+          {
+            "action": "RECORD_CASH_PAYMENT",
+            "status": "SUCCESS"
+          }
+        ]
+      ],
+      "jobStatus": "INVOICED",
+      "billStatus": "PAID",
+      "signed": true,
+      "ledgerCount": 1
+    },
+    "cancellation": {
+      "batches": [
+        [
+          "UPDATE_STATUS",
+          "CREATE_INVOICE",
+          "RECORD_CASH_PAYMENT"
+        ],
+        [
+          "UPDATE_STATUS"
+        ]
+      ],
+      "first": {
+        "success": false,
+        "syncedCount": 2
+      },
+      "pending1": [
+        "UPDATE_STATUS"
+      ],
+      "retry": {
+        "success": false,
+        "syncedCount": 0
+      },
+      "pending2": [
+        "UPDATE_STATUS"
+      ],
+      "httpResults": [
+        [
+          {
+            "action": "UPDATE_STATUS",
+            "status": "FAILED",
+            "error": "INVALID_JOB_TRANSITION"
+          },
+          {
+            "action": "CREATE_INVOICE",
+            "status": "SUCCESS"
+          },
+          {
+            "action": "RECORD_CASH_PAYMENT",
+            "status": "SUCCESS"
+          }
+        ],
+        [
+          {
+            "action": "UPDATE_STATUS",
+            "status": "FAILED",
+            "error": "INVALID_JOB_TRANSITION"
+          }
+        ]
+      ],
+      "jobStatus": "CANCELLED",
+      "billStatus": "PAID",
+      "signed": false,
+      "ledgerCount": 1
+    },
+    "signature": {
+      "batches": [
+        [
+          "CREATE_INVOICE",
+          "SAVE_SIGNATURE",
+          "RECORD_CASH_PAYMENT"
+        ],
+        [
+          "SAVE_SIGNATURE"
+        ]
+      ],
+      "first": {
+        "success": false,
+        "syncedCount": 2
+      },
+      "pending1": [
+        "SAVE_SIGNATURE"
+      ],
+      "retry": {
+        "success": false,
+        "syncedCount": 0
+      },
+      "pending2": [
+        "SAVE_SIGNATURE"
+      ],
+      "httpResults": [
+        [
+          {
+            "action": "CREATE_INVOICE",
+            "status": "SUCCESS"
+          },
+          {
+            "action": "SAVE_SIGNATURE",
+            "status": "FAILED",
+            "error": "STORAGE_UNAVAILABLE"
+          },
+          {
+            "action": "RECORD_CASH_PAYMENT",
+            "status": "SUCCESS"
+          }
+        ],
+        [
+          {
+            "action": "SAVE_SIGNATURE",
+            "status": "FAILED",
+            "error": "INVOICE_LOCKED"
+          }
+        ]
+      ],
+      "jobStatus": "INVOICED",
+      "billStatus": "PAID",
+      "signed": false,
+      "ledgerCount": 1
+    },
+    "threeBatches": {
+      "batches": [
+        [
+          "CREATE_INVOICE"
+        ],
+        [
+          "SAVE_SIGNATURE"
+        ],
+        [
+          "RECORD_CASH_PAYMENT"
+        ],
+        [
+          "SAVE_SIGNATURE"
+        ]
+      ],
+      "first": {
+        "success": false,
+        "syncedCount": 2
+      },
+      "pending1": [
+        "SAVE_SIGNATURE"
+      ],
+      "retry": {
+        "success": false,
+        "syncedCount": 0
+      },
+      "pending2": [
+        "SAVE_SIGNATURE"
+      ],
+      "httpResults": [
+        [
+          {
+            "action": "CREATE_INVOICE",
+            "status": "SUCCESS"
+          }
+        ],
+        [
+          {
+            "action": "SAVE_SIGNATURE",
+            "status": "FAILED",
+            "error": "STORAGE_UNAVAILABLE"
+          }
+        ],
+        [
+          {
+            "action": "RECORD_CASH_PAYMENT",
+            "status": "SUCCESS"
+          }
+        ],
+        [
+          {
+            "action": "SAVE_SIGNATURE",
+            "status": "FAILED",
+            "error": "INVOICE_LOCKED"
+          }
+        ]
+      ],
+      "jobStatus": "INVOICED",
+      "billStatus": "PAID",
+      "signed": false,
+      "ledgerCount": 1
+    },
+    "droppedReply": {
+      "batches": [
+        [
+          "CREATE_JOB",
+          "UPDATE_STATUS",
+          "UPDATE_NOTES",
+          "UPDATE_STATUS",
+          "CREATE_INVOICE",
+          "RECORD_CASH_PAYMENT"
+        ],
+        [
+          "CREATE_JOB",
+          "UPDATE_STATUS",
+          "UPDATE_NOTES",
+          "UPDATE_STATUS",
+          "CREATE_INVOICE",
+          "RECORD_CASH_PAYMENT"
+        ]
+      ],
+      "first": {
+        "success": false,
+        "syncedCount": 0
+      },
+      "pending1": [
+        "CREATE_JOB",
+        "UPDATE_STATUS",
+        "UPDATE_NOTES",
+        "UPDATE_STATUS",
+        "CREATE_INVOICE",
+        "RECORD_CASH_PAYMENT"
+      ],
+      "retry": {
+        "success": true,
+        "syncedCount": 6
+      },
+      "pending2": [],
+      "httpResults": [
+        [
+          {
+            "action": "CREATE_JOB",
+            "status": "SUCCESS"
+          },
+          {
+            "action": "UPDATE_STATUS",
+            "status": "SUCCESS"
+          },
+          {
+            "action": "UPDATE_NOTES",
+            "status": "SUCCESS"
+          },
+          {
+            "action": "UPDATE_STATUS",
+            "status": "SUCCESS"
+          },
+          {
+            "action": "CREATE_INVOICE",
+            "status": "SUCCESS"
+          },
+          {
+            "action": "RECORD_CASH_PAYMENT",
+            "status": "SUCCESS"
+          }
+        ],
+        [
+          {
+            "action": "CREATE_JOB",
+            "status": "SUCCESS"
+          },
+          {
+            "action": "UPDATE_STATUS",
+            "status": "SKIPPED",
+            "error": "Already processed"
+          },
+          {
+            "action": "UPDATE_NOTES",
+            "status": "SKIPPED",
+            "error": "Already processed"
+          },
+          {
+            "action": "UPDATE_STATUS",
+            "status": "SKIPPED",
+            "error": "Already processed"
+          },
+          {
+            "action": "CREATE_INVOICE",
+            "status": "SUCCESS"
+          },
+          {
+            "action": "RECORD_CASH_PAYMENT",
+            "status": "SKIPPED",
+            "error": "Already processed"
+          }
+        ]
+      ],
+      "jobStatus": "INVOICED",
+      "notesStored": true,
+      "jobCount": 1,
+      "billCount": 1,
+      "billStatus": "PAID",
+      "ledgerCount": 1,
+      "freeUsage": 1
+    },
+    "display": {
+      "amountInConfirm": 11000,
+      "pastDueLabel": "invoices.awaiting"
+    }
+  },
+  "routes": {
+    "calls": 147,
+    "files": 55,
+    "unique": 105,
+    "gaps": []
+  },
+  "manual": {
+    "quote": "accepted",
+    "job": "INVOICED",
+    "hasCoordinates": false,
+    "textProof": 201,
+    "invoice": 201,
+    "issue": "SENT",
+    "pdf": 503,
+    "canPayOnline": false,
+    "cash": 200,
+    "receipt": "PAID",
+    "amountCents": 11000,
+    "expense": 201,
+    "report": {
+      "incomeCents": 11000,
+      "expensesCents": 1100,
+      "gstCollectedCents": 1000,
+      "gstOnExpensesCents": 100,
+      "gstBalanceCents": 900
+    },
+    "export": 503,
+    "freeExpense": 403,
+    "freeTax": 403,
+    "freeCanWriteExpenses": false
+  },
+  "midnight": {
+    "queuedAt": "2026-06-30T13:59:00.000Z",
+    "recordedAt": "2026-06-30T14:01:00.000Z",
+    "post": "SUCCESS",
+    "from": "2026-07-01",
+    "to": "2026-07-01",
+    "incomeCents": 11000
+  },
+  "realPages": {
+    "customers": {
+      "stored": 26,
+      "first": 25,
+      "second": 0
+    },
+    "expenses": {
+      "stored": 26,
+      "first": 25,
+      "second": 0
+    },
+    "invoices": {
+      "stored": 101,
+      "first": 100,
+      "second": 0
+    },
+    "totals": {
+      "fromListCents": 110000,
+      "fromCustomerCents": 111100,
+      "customerHistory": 50,
+      "fromTodayCents": 111100,
+      "taxExpensesCents": 28600
+    }
+  },
+  "recent": {
+    "previousStatus": "SENT",
+    "filteredCount": 0,
+    "eligibleRecent": 0,
+    "includesPayment": false,
+    "earningsCents": 11000
+  },
+  "optionalWait": {
+    "injectedMs": 300,
+    "geoProviderBoundaryCalls": 2,
+    "geoStatus": 404,
+    "createdStatus": "UPCOMING",
+    "formAndJobMs": 618,
+    "billExistsAt125ms": 1,
+    "invoiceResponseMs": 315,
+    "billSaved": true
+  },
+  "notes": {
+    "priorVersion": 1,
+    "updatedVersion": 1,
+    "serverHadSecond": true,
+    "sync": "SUCCESS",
+    "oldTextReplacedSecond": true
+  },
+  "freeManual": {
+    "textHTTP": [
+      201,
+      200,
+      409,
+      200
+    ],
+    "voidHTTP": 200,
+    "newId": true,
+    "settle": [
+      200,
+      200
+    ],
+    "voidAfterSettled": 409,
+    "ledgerCount": 1,
+    "cents": 11000
+  },
+  "week": {
+    "device": "Australia/Brisbane",
+    "now": "2026-12-30T02:00:00.000Z",
+    "paidAt": "2026-12-27T13:30:00.000Z",
+    "deviceStart": "2026-12-27T14:00:00.000Z",
+    "sydneyStart": "2026-12-27T13:00:00.000Z",
+    "appWeekIncludes": false,
+    "apiWeekIncludes": true
+  },
+  "boot": {
+    "development": {
+      "exit": 1,
+      "missingFieldNames": [
+        "FIREBASE_PROJECT_ID",
+        "FIREBASE_CLIENT_EMAIL",
+        "FIREBASE_PRIVATE_KEY",
+        "STRIPE_SECRET_KEY",
+        "STRIPE_WEBHOOK_SECRET",
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN",
+        "TWILIO_FROM_NUMBER",
+        "ATO_ABN_API_GUID"
+      ]
+    },
+    "production": {
+      "exit": 1,
+      "missingFieldNames": [
+        "FIREBASE_PROJECT_ID",
+        "FIREBASE_CLIENT_EMAIL",
+        "FIREBASE_PRIVATE_KEY",
+        "STRIPE_SECRET_KEY",
+        "STRIPE_WEBHOOK_SECRET",
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN",
+        "TWILIO_FROM_NUMBER",
+        "ATO_ABN_API_GUID"
+      ]
+    }
+  }
+}

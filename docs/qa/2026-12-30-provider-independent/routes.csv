@@ -1,0 +1,148 @@
+method,path,registered_direct,registered_api_v1,dependency,scope_note,app_source,line
+DELETE,/account,1,1,mixed,"Core write, optional geocode, file or cleanup paths",tradie-kite-app/src/screens/profile/useAccountControls.ts,85
+GET,/admin/members,1,1,outside-launch,"Team, voice or nearby suppliers",tradie-kite-app/src/screens/team/TeamScreen.tsx,68
+POST,/admin/members/invite,1,1,outside-launch,"Team, voice or nearby suppliers",tradie-kite-app/src/screens/team/TeamScreen.tsx,103
+POST,/analytics/events,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/services/analytics.ts,40
+POST,/auth/email/forgot-password,1,1,provider,"OTP, identity or email delivery",tradie-kite-app/src/store/auth.store.ts,306
+POST,/auth/email/login,1,1,core,Local session or profile state,tradie-kite-app/src/store/auth.store.ts,264
+POST,/auth/email/register,1,1,core,Local session or profile state,tradie-kite-app/src/store/auth.store.ts,292
+POST,/auth/email/reset-password,1,1,mixed,Needs a reset message from email flow,tradie-kite-app/src/store/auth.store.ts,315
+POST,/auth/logout,1,1,core,Local session or profile state,tradie-kite-app/src/store/auth.store.ts,472
+POST,/auth/logout-all,1,1,core,Local session or profile state,tradie-kite-app/src/screens/profile/useAccountControls.ts,86
+GET,/auth/me,1,1,core,Local session or profile state,tradie-kite-app/src/store/auth.store.ts,172
+POST,/auth/otp/send,1,1,provider,"OTP, identity or email delivery",tradie-kite-app/src/store/auth.store.ts,211
+POST,/auth/otp/verify,1,1,provider,"OTP, identity or email delivery",tradie-kite-app/src/store/auth.store.ts,222
+POST,/auth/profile,1,1,core,Local session or profile state,tradie-kite-app/src/screens/profile/AccountScreen.tsx,182
+POST,/auth/social,1,1,provider,"OTP, identity or email delivery",tradie-kite-app/src/store/auth.store.ts,235
+POST,/auth/social,1,1,provider,"OTP, identity or email delivery",tradie-kite-app/src/store/auth.store.ts,250
+POST,/billing/checkout-session,1,1,provider,Stripe Billing,tradie-kite-app/src/screens/profile/ProfileScreen.tsx,102
+GET,/billing/plans,1,1,core,Stored plans or entitlements,tradie-kite-app/src/screens/profile/ProfileScreen.tsx,83
+POST,/billing/portal-session,1,1,provider,Stripe Billing,tradie-kite-app/src/screens/profile/ProfileScreen.tsx,123
+GET,/billing/subscription,1,1,core,Stored plans or entitlements,tradie-kite-app/src/hooks/useEntitlements.ts,52
+GET,/customers,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/components/jobs/JobCustomerPicker.tsx,25
+GET,/customers,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/customers/CustomersScreen.tsx,49
+GET,/customers,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/quotes.ts,92
+GET,/customers,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/profile/AccountScreen.tsx,143
+POST,/customers,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/customers/CustomerDetailScreen.tsx,258
+GET,/customers/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/customers/CustomerDetailScreen.tsx,244
+GET,/customers/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/quotes.ts,102
+PATCH,/customers/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/customers/CustomerDetailScreen.tsx,257
+DELETE,/devices/fcm-token,1,1,mixed,"Local registration, real push requires FCM",tradie-kite-app/src/services/notifications.ts,88
+DELETE,/devices/fcm-token,1,1,mixed,"Local registration, real push requires FCM",tradie-kite-app/src/services/notifications.ts,124
+POST,/devices/fcm-token,1,1,mixed,"Local registration, real push requires FCM",tradie-kite-app/src/services/notifications.ts,83
+GET,/documents,1,1,core,Existing document metadata,tradie-kite-app/src/screens/documents/DocumentsScreen.tsx,134
+GET,/documents,1,1,core,Existing document metadata,tradie-kite-app/src/screens/profile/AccountScreen.tsx,142
+GET,/documents,1,1,core,Existing document metadata,tradie-kite-app/src/screens/profile/ReadinessScreen.tsx,46
+POST,/documents/:id/complete,1,1,mixed,Remote documents and verification,tradie-kite-app/src/store/auth.store.ts,383
+GET,/documents/ocr-settings,1,1,core,Read capability or settings only,tradie-kite-app/src/services/documentConsent.ts,10
+POST,/documents/presign,1,1,mixed,Remote documents and verification,tradie-kite-app/src/store/auth.store.ts,365
+POST,/documents/upload,1,1,mixed,Remote documents and verification,tradie-kite-app/src/screens/documents/DocumentsScreen.tsx,191
+POST,/earnings/connect-onboarding,1,1,provider,Stripe Connect,tradie-kite-app/src/screens/profile/PayoutSetupScreen.tsx,220
+POST,/earnings/connect-session,1,1,provider,Stripe Connect,tradie-kite-app/src/screens/profile/PayoutSetupScreen.tsx,247
+POST,/earnings/connect-session,1,1,provider,Stripe Connect,tradie-kite-app/src/screens/profile/PayoutSetupScreen.tsx,250
+GET,/earnings/connect-status,1,1,provider,Stripe Connect,tradie-kite-app/src/screens/profile/PayoutSetupScreen.tsx,182
+GET,/earnings/connect-status,1,1,provider,Stripe Connect,tradie-kite-app/src/screens/profile/PayoutSetupScreen.tsx,203
+GET,/earnings/expenses,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/expenses/ExpensesScreen.tsx,217
+GET,/earnings/expenses,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/expenses/ExpensesScreen.tsx,283
+POST,/earnings/expenses,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/offline/replayExpense.ts,8
+DELETE,/earnings/expenses/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/expenses/ExpensesScreen.tsx,306
+GET,/earnings/expenses/:id/receipt,1,1,provider,"Remote file lifecycle, R2",tradie-kite-app/src/screens/expenses/ExpensesScreen.tsx,325
+PUT,/earnings/expenses/:id/receipt,1,1,provider,"Remote file lifecycle, R2",tradie-kite-app/src/screens/expenses/receipts.ts,31
+GET,/earnings/expenses/receipt-scan,1,1,core,Read capability or settings only,tradie-kite-app/src/screens/expenses/ReceiptScan.tsx,48
+POST,/earnings/expenses/receipt-scan,1,1,provider,AI suggestion or extraction,tradie-kite-app/src/screens/expenses/ReceiptScan.tsx,77
+PATCH,/earnings/payout-schedule,1,1,provider,Stripe Connect,tradie-kite-app/src/screens/profile/PayoutSetupScreen.tsx,341
+GET,/earnings/payouts,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/earnings/EarningsScreen.tsx,191
+POST,/earnings/payouts,1,1,provider,Stripe Connect,tradie-kite-app/src/screens/earnings/EarningsScreen.tsx,251
+GET,/earnings/stats,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/earnings/EarningsScreen.tsx,165
+GET,/earnings/tax-report,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/expenses/ExpensesScreen.tsx,243
+GET,/earnings/tax-report,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/expenses/TaxReportScreen.tsx,78
+POST,/earnings/tax-report/export,1,1,provider,"Remote file lifecycle, R2",tradie-kite-app/src/screens/expenses/TaxReportScreen.tsx,107
+DELETE,/integrations/xero,1,1,mixed,Integration state or Xero operation,tradie-kite-app/src/screens/integrations/IntegrationsScreen.tsx,116
+GET,/integrations/xero/connect,1,1,mixed,Integration state or Xero operation,tradie-kite-app/src/screens/integrations/IntegrationsScreen.tsx,100
+POST,/integrations/xero/retry,1,1,mixed,Integration state or Xero operation,tradie-kite-app/src/screens/integrations/IntegrationsScreen.tsx,78
+GET,/integrations/xero/status,1,1,mixed,Integration state or Xero operation,tradie-kite-app/src/screens/integrations/IntegrationsScreen.tsx,47
+GET,/integrations/xero/status,1,1,mixed,Integration state or Xero operation,tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx,267
+GET,/integrations/xero/status,1,1,mixed,Integration state or Xero operation,tradie-kite-app/src/screens/settings/SettingsScreen.tsx,44
+GET,/invoices,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/earnings/EarningsScreen.tsx,210
+GET,/invoices,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx,237
+GET,/invoices,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/services/invoiceListRead.ts,12
+POST,/invoices,1,1,mixed,"Core write, optional geocode, file or cleanup paths",tradie-kite-app/src/screens/invoices/InvoiceScreen.tsx,434
+GET,/invoices/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx,204
+GET,/invoices/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/cashPayment.ts,42
+GET,/invoices/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/notifications/NotificationsScreen.tsx,348
+PATCH,/invoices/:id/paid,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx,283
+PATCH,/invoices/:id/paid,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/cashPayment.ts,151
+GET,/invoices/:id/pdf,1,1,provider,"Remote file lifecycle, R2",tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx,431
+PATCH,/invoices/:id/send,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx,352
+PATCH,/invoices/:id/send,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/PaymentScreen.tsx,229
+PATCH,/invoices/:id/signature,1,1,provider,"Remote file lifecycle, R2",tradie-kite-app/src/screens/invoices/SignatureScreen.tsx,107
+PATCH,/invoices/:id/void,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx,403
+POST,/invoices/line-suggestions,1,1,provider,AI suggestion or extraction,tradie-kite-app/src/screens/invoices/InvoiceNoteDraft.tsx,136
+GET,/invoices/quotes,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/quotes.ts,47
+POST,/invoices/quotes,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/quotes.ts,75
+GET,/invoices/quotes/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/quotes.ts,61
+PATCH,/invoices/quotes/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/quotes.ts,74
+POST,/invoices/quotes/:id/share,1,1,core-web,"First-party URL, online checkout separate",tradie-kite-app/src/screens/invoices/quotes.ts,81
+GET,/invoices/settings,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/hooks/useAutoSync.ts,38
+GET,/invoices/settings,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/InvoiceNoteDraft.tsx,152
+GET,/invoices/settings,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/InvoiceScreen.tsx,191
+GET,/jobs,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/expenses/ExpenseDetails.tsx,94
+GET,/jobs,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/services/jobListRead.ts,39
+POST,/jobs,1,1,mixed,"Core write, optional geocode, file or cleanup paths",tradie-kite-app/src/screens/jobs/NewJobScreen.tsx,118
+POST,/jobs,1,1,mixed,"Core write, optional geocode, file or cleanup paths",tradie-kite-app/src/screens/jobs/NewJobScreen.tsx,119
+POST,/jobs,1,1,mixed,"Core write, optional geocode, file or cleanup paths",tradie-kite-app/src/screens/jobs/QuickJobScreen.tsx,86
+GET,/jobs/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/components/jobs/RescheduleJob.tsx,82
+GET,/jobs/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/InvoiceNoteDraft.tsx,151
+GET,/jobs/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/debug/AIInvoiceScreen.tsx,87
+GET,/jobs/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx,166
+GET,/jobs/:id,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx,328
+POST,/jobs/:id/customer-link,1,1,mixed,"First-party URL, live tracking uses provider",tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx,219
+POST,/jobs/:id/end-commute,1,1,mixed,"Location lifecycle, provider for live tracking or SMS",tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx,353
+PATCH,/jobs/:id/notes,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/jobs/useJobNotes.ts,110
+PUT,/jobs/:id/photos,1,1,provider,"Remote file lifecycle, R2",tradie-kite-app/src/offline/jobPhotos.ts,38
+DELETE,/jobs/:id/photos/:id,1,1,provider,"Remote file lifecycle, R2",tradie-kite-app/src/offline/jobPhotos.ts,96
+GET,/jobs/:id/photos/:id,1,1,provider,"Remote file lifecycle, R2",tradie-kite-app/src/offline/jobPhotos.ts,53
+PATCH,/jobs/:id/request-decision,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/components/jobs/RequestActions.tsx,23
+PATCH,/jobs/:id/reschedule,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/components/jobs/RescheduleJob.tsx,95
+PATCH,/jobs/:id/schedule,1,1,mixed,"Core write, optional geocode, file or cleanup paths",tradie-kite-app/src/components/jobs/RequestSchedule.tsx,40
+POST,/jobs/:id/start-commute,1,1,mixed,"Location lifecycle, provider for live tracking or SMS",tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx,340
+PATCH,/jobs/:id/status,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx,357
+PATCH,/jobs/:id/status,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/notifications/NotificationsScreen.tsx,396
+POST,/maps/geocode,1,1,provider,Mapbox for a usable result,tradie-kite-app/src/screens/jobs/NewJobScreen.tsx,234
+POST,/maps/location-batch,1,1,mixed,"Location lifecycle, provider for live tracking or SMS",tradie-kite-app/src/services/location.ts,101
+POST,/maps/location-event,1,1,mixed,"Location lifecycle, provider for live tracking or SMS",tradie-kite-app/src/services/location.ts,56
+POST,/maps/location-event,1,1,mixed,"Location lifecycle, provider for live tracking or SMS",tradie-kite-app/src/services/location.ts,73
+POST,/maps/location-event,1,1,mixed,"Location lifecycle, provider for live tracking or SMS",tradie-kite-app/src/services/location.ts,149
+POST,/maps/location-event,1,1,mixed,"Location lifecycle, provider for live tracking or SMS",tradie-kite-app/src/services/location.ts,157
+POST,/maps/location-event,1,1,mixed,"Location lifecycle, provider for live tracking or SMS",tradie-kite-app/src/services/location.ts,184
+POST,/maps/route,1,1,provider,Mapbox for a usable result,tradie-kite-app/src/components/maps/useDayRoutes.ts,16
+POST,/maps/route,1,1,provider,Mapbox for a usable result,tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx,276
+GET,/notifications,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/dashboard/DashboardScreen.tsx,95
+GET,/notifications,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/notifications/NotificationsScreen.tsx,268
+PATCH,/notifications/:id/read,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/notifications/NotificationsScreen.tsx,303
+PATCH,/notifications/read-all,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/notifications/NotificationsScreen.tsx,318
+POST,/onboarding/abn/validate,1,1,mixed,Verified phone and ABN workflow,tradie-kite-app/src/screens/auth/ABNScreen.tsx,123
+POST,/onboarding/profile,1,1,mixed,Verified phone and ABN workflow,tradie-kite-app/src/store/auth.store.ts,339
+GET,/onboarding/status,1,1,core,Local session or profile state,tradie-kite-app/src/screens/auth/ABNScreen.tsx,89
+GET,/onboarding/status,1,1,core,Local session or profile state,tradie-kite-app/src/screens/profile/AccountScreen.tsx,141
+GET,/onboarding/status,1,1,core,Local session or profile state,tradie-kite-app/src/screens/profile/PayoutSetupScreen.tsx,181
+GET,/onboarding/status,1,1,core,Local session or profile state,tradie-kite-app/src/screens/profile/PayoutSetupScreen.tsx,202
+GET,/onboarding/status,1,1,core,Local session or profile state,tradie-kite-app/src/screens/profile/ReadinessScreen.tsx,45
+GET,/onboarding/status,1,1,core,Local session or profile state,tradie-kite-app/src/store/auth.store.ts,400
+POST,/payments/close-checkout,1,1,provider,Stripe for active card or checkout operation,tradie-kite-app/src/screens/invoices/PaymentScreen.tsx,254
+POST,/payments/confirm,1,1,provider,Stripe for active card or checkout operation,tradie-kite-app/src/services/stripeTerminal.ts,126
+POST,/payments/connection-token,1,1,provider,Stripe for active card or checkout operation,tradie-kite-app/src/services/stripeTerminal.ts,16
+POST,/payments/invoice-link,1,1,core-web,"First-party URL, online checkout separate",tradie-kite-app/src/screens/invoices/InvoiceLink.tsx,9
+POST,/payments/reconcile,1,1,provider,Stripe for active card or checkout operation,tradie-kite-app/src/services/stripeTerminal.ts,26
+POST,/payments/reconcile,1,1,provider,Stripe for active card or checkout operation,tradie-kite-app/src/services/stripeTerminal.ts,40
+POST,/payments/record-cash,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/invoices/cashPayment.ts,152
+POST,/payments/tap-to-pay,1,1,provider,Stripe for active card or checkout operation,tradie-kite-app/src/services/stripeTerminal.ts,85
+POST,/payments/tap-to-pay/cancel,1,1,provider,Stripe for active card or checkout operation,tradie-kite-app/src/services/stripeTerminal.ts,113
+GET,/reviews,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/reviews/ReviewsScreen.tsx,130
+PATCH,/reviews/:id/reply,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/reviews/ReviewsScreen.tsx,153
+GET,/supplies/search,1,1,outside-launch,"Team, voice or nearby suppliers",tradie-kite-app/src/screens/supplies/SuppliesScreen.tsx,69
+POST,/sync,1,1,mixed,"Core write, optional geocode, file or cleanup paths",tradie-kite-app/src/hooks/useOfflineQueue.ts,210
+GET,/tradies/dashboard,1,1,core,Core read or manual operation within current entitlements,tradie-kite-app/src/screens/dashboard/DashboardScreen.tsx,78
+PATCH,/tradies/profile/public,1,1,mixed,"Public profile, may involve location data",tradie-kite-app/src/screens/profile/PublicProfileScreen.tsx,161
+GET,/voice-agent/config,1,1,outside-launch,"Team, voice or nearby suppliers",tradie-kite-app/src/screens/voice-agent/VoiceAgentScreen.tsx,39
+PUT,/voice-agent/config,1,1,outside-launch,"Team, voice or nearby suppliers",tradie-kite-app/src/screens/voice-agent/VoiceAgentScreen.tsx,62

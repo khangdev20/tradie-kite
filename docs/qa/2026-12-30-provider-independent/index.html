@@ -1,0 +1,1025 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TradieKite · Rà soát API và app · 30/12/2026</title>
+<style>
+:root{color-scheme:light;--ink:#10223d;--muted:#485f79;--line:#d9e2ed;--blue:#164bcb;--soft:#f2f6fe;--red:#a22a18;--green:#126052;--teal:#104b38;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;line-height:1.55;-webkit-text-size-adjust:100%;font-synthesis:none}
+*{box-sizing:border-box}
+body,p,h1,h2,h3,h4,ul,ol,figure,dl,dd{margin:0}
+body{background:#fff;overflow-wrap:anywhere}
+button,input,summary{font:inherit;color:inherit}
+summary,button{cursor:pointer}
+button{background:none;border:0}
+input{border:1px solid #97a7ba;border-radius:8px;background:#fff}
+a{color:var(--blue);text-underline-offset:4px}
+a:hover{text-decoration-thickness:2px}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #164bcb;outline-offset:4px}
+.wrap{max-width:1200px;padding:0 40px;margin:auto}
+.skip{position:absolute;top:-100vh;background:#fff;padding:12px;z-index:1}
+.skip:focus{top:12px;left:12px}
+header{border-bottom:1px solid var(--line)}
+header .wrap,nav,.brand,.row,.filters,.tools,.trace,.id,.caption{display:flex;align-items:center}
+header .wrap,.row,.tools,.caption{justify-content:space-between;gap:24px}
+header .wrap{min-height:76px}
+.brand,.doc{font-weight:720;text-decoration:none;min-height:46px;display:inline-flex;align-items:center}
+.brand{font-size:1.28rem;color:var(--teal);letter-spacing:-.04em}
+.brand svg{margin-left:-4px;margin-right:4px;flex:none}
+.doc{font-size:.9rem;gap:6px}
+nav{gap:26px}
+nav a{font-size:.9rem;font-weight:550;color:var(--muted);text-decoration:none;display:flex;align-items:center;min-height:44px}
+nav a:hover,.doc:hover{text-decoration:underline;color:var(--blue)}
+.hero{display:grid;grid-template-columns:minmax(0,1.26fr) minmax(0,1fr);align-items:center;gap:7%;padding:60px 0 55px}
+.kicker{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;font-weight:670;letter-spacing:.03em;color:var(--muted)}
+.kicker span:first-child{color:var(--blue)}
+h1,h2,h3,h4{line-height:1.24;text-wrap:balance}
+h1{font-size:clamp(2.2rem,3.55vw,3.05rem);line-height:1.12;letter-spacing:-.032em;margin:14px 0 18px}
+h2{font-size:clamp(1.6rem,2.6vw,2.05rem);letter-spacing:-.028em}
+h3{font-size:1.2rem;letter-spacing:-.015em}
+h4{font-size:1rem;margin-bottom:7px}
+.lead{font-size:1.085rem;max-width:55ch;color:var(--muted);line-height:1.62}
+.hero a{font-weight:650;display:inline-flex;align-items:center;gap:9px;min-height:44px;margin-top:10px;text-decoration:none}
+.hero a:hover{text-decoration:underline}
+figure{background:var(--soft);padding:25px 30px 24px;border-radius:16px}
+figcaption{font-size:.92rem;font-weight:650}
+.caption small{font-size:.8rem;color:var(--muted)}
+.flow{list-style:none;padding:12px 0 8px;margin:10px 0 6px;border-top:1px solid #cedbef;border-bottom:1px solid #cedbef}
+.flow li{display:grid;align-items:center;gap:12px;grid-template-columns:24px 1fr auto;position:relative;min-height:45px}
+.flow li+li:before{position:absolute;top:-10px;left:11px;width:2px;height:20px;background:#c9d9ed;content:""}
+.flow b{font-size:.88rem;color:var(--green);font-weight:650}
+.flow .fail{color:var(--red)}
+.dot{border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--green);width:24px;height:24px;font-weight:bold;z-index:1}
+.dot.bad{background:var(--red)}
+.total{padding-top:5px}
+.total span{font-size:.92rem}
+.total b{font-size:1.68rem;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+figure p{color:var(--muted);font-size:.88rem}
+section{scroll-margin-top:20px;padding-bottom:58px}
+section+section{border-top:1px solid var(--line);padding-top:46px}
+section>p{font-size:1.015rem;color:var(--muted);max-width:91ch;margin:14px 0 23px}
+#findings{border-top:1px solid var(--line);padding-top:32px}
+.row h2{flex:1}
+.tools{margin-top:18px;flex-wrap:wrap;gap:12px}
+.filters{gap:4px}
+.filters button,.subtle{min-height:44px;border-radius:8px;padding:8px 15px;font-size:.94rem;font-weight:600}
+.filters button{color:var(--muted)}
+.filters span{font-size:.85rem;margin-left:8px;font-variant-numeric:tabular-nums}
+.filters button:hover,.subtle:hover{background:#eaf1ff}
+.filters button[aria-pressed=true]{background:var(--blue);color:#fff}
+.search{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.94rem}
+.search input{min-width:0;width:260px;min-height:44px;padding:9px 12px}
+.search input::placeholder{color:#586d86}
+.subtle{color:var(--blue)}
+.count{min-height:24px;font-size:.88rem;color:var(--muted);margin:9px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.issue{border-top:1px solid var(--line);scroll-margin-top:18px}
+.issue:last-of-type{border-bottom:1px solid var(--line)}
+.issue>summary{display:grid;grid-template-columns:98px minmax(0,1fr) auto 24px;align-items:center;gap:18px;min-height:70px;list-style:none;padding:13px 3px 13px 0}
+.issue>summary::-webkit-details-marker{display:none}
+.issue>summary strong{font-size:1.075rem;letter-spacing:-.012em;line-height:1.4;font-weight:620}
+.issue>summary:hover,.issue[open]>summary{color:var(--blue)}
+.issue>summary i{display:block;width:11px;height:11px;border:2px solid currentColor;border-top:0;border-left:0;transform:rotate(45deg);margin:0 0 6px 5px}
+.issue[open]>summary i{transform:rotate(225deg);margin:5px 0 0 5px}
+.id{gap:13px;font-size:.86rem;font-weight:620}
+.key,.size,.muted{color:var(--muted)}
+.key{font-variant-numeric:tabular-nums}
+.size{font-size:.9rem}
+.severity{padding:3px 9px;border-radius:5px}
+.P0{color:#9e2a1a;background:#feede6}
+.P1{color:#7c4c03;background:#fcf1ce}
+.P2{color:#344e72;background:#e8eef6}
+.body{margin:0 30px 26px 116px;max-width:920px}
+.impact{font-weight:540;font-size:1.09rem;max-width:78ch;margin:0 0 22px}
+.explainer{display:grid;gap:19px 36px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);color:var(--muted)}
+.explainer h3{color:var(--ink);font-size:1rem;margin-bottom:7px}
+.trace{margin-top:20px;border-top:1px dotted #a4b5c9;align-items:stretch;flex-direction:column;font-size:.95rem}
+.trace summary,.trace a,summary.legend{color:var(--blue);font-weight:570;line-height:1.5;min-height:44px;padding:11px 0}
+.trace a{width:fit-content}
+.code{padding-left:1.2rem;list-style-type:disc}
+.code a{font-family:ui-monospace,Menlo,monospace;font-size:.86rem;display:inline-block}
+.json{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.json b{font-size:.85rem;color:var(--muted)}
+pre{font-size:.84rem;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);padding:14px;border-radius:8px;max-height:360px;overflow:auto;tab-size:2}
+.legend{width:fit-content}
+.guide{color:var(--muted);max-width:89ch;font-size:.94rem;margin-bottom:16px}
+.zero{padding:22px 0}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;vertical-align:top;padding:18px 22px 18px 0;border-bottom:1px solid var(--line)}
+thead th{background:var(--soft);padding:12px 12px 12px 0}
+thead th:first-child{padding-left:12px}
+tbody th{font-weight:620;width:23%}
+td{width:38.5%;color:#324961}
+tr>*:last-child{padding-right:10px}
+.state{display:block;color:var(--muted);font-weight:480;font-size:.9rem;margin-top:4px}
+#dependencies .issue>summary{grid-template-columns:44px minmax(0,1fr) 24px}
+#dependencies .body{margin-left:62px}
+ol.plan{padding:0;list-style:none;counter-reset:steps;margin:25px 0 32px}
+.plan li{counter-increment:steps;position:relative;padding:0 0 24px 54px}
+.plan li:before{content:counter(steps);position:absolute;left:0;top:-2px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--soft);color:var(--blue);font-weight:650}
+.plan p,ul.list{max-width:88ch;margin-top:9px;color:var(--muted)}
+.list b,.plan b{color:var(--ink)}
+.list{padding-left:21px}
+.list li{margin:13px 0}
+dl{margin:20px 0 36px}
+dl div{display:grid;grid-template-columns:1fr 3fr;gap:24px;border-bottom:1px solid var(--line);padding:14px 0}
+dd{color:var(--muted)}
+dt{font-weight:620}
+.links{display:flex;flex-wrap:wrap;gap:4px 24px;margin:26px 0 0}
+.links a{display:inline-flex;align-items:center;min-height:46px;font-weight:600}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:.92rem}
+footer .row{min-height:84px}
+footer a{display:inline-flex;align-items:center;min-height:48px}
+@media(max-width:980px){.wrap{padding:0 24px}.hero{gap:4%}nav{gap:16px}nav a{font-size:.85rem}figure{padding:20px}.hero h1{font-size:2.3rem}.brand{font-size:1.18rem}.lead{font-size:1rem}.body{margin-left:22px}}
+@media(max-width:850px){header .wrap{flex-wrap:wrap;justify-content:space-between;gap:0 12px;padding-top:8px;padding-bottom:8px}nav{order:3;width:100%;flex-wrap:wrap;gap:0 22px}.hero{grid-template-columns:1fr;padding:36px 0;gap:22px}.hero h1{font-size:2.35rem;max-width:24ch}.lead{max-width:70ch}.tools{gap:4px 14px}.search input{width:210px}.issue>summary{grid-template-columns:90px minmax(0,1fr) 23px;gap:8px 14px}.size{display:none}.issue>summary strong{font-size:1.03rem}.body,#dependencies .body{margin:0 0 26px}.explainer{grid-template-columns:1fr;gap:16px}.row{gap:10px}.kicker{font-size:.8rem}}
+@media(max-width:680px){.wrap{padding:0 18px}header .wrap{padding-top:9px;padding-bottom:6px}nav{gap:0 16px}nav a{min-height:44px}nav a:nth-child(4),nav a:nth-child(5){display:none}.hero{padding:28px 0 34px;gap:16px}.hero h1{font-size:clamp(1.95rem,7.5vw,2.5rem);margin:12px 0}.hero a{margin-top:6px}.hero .lead{line-height:1.52}h2{font-size:1.53rem}#findings{padding-top:24px}section{padding-bottom:36px}section+section{padding-top:30px}.filters,.search{width:100%}.search{margin-top:8px}.search input{flex:1;width:100%}.filters{justify-content:space-between;flex-wrap:wrap;gap:4px}.filters button{flex:1;white-space:nowrap;padding:8px;font-size:.88rem}.filters span{font-size:.8rem;margin-left:5px}.subtle{font-size:.86rem;padding:10px 0}figure{padding:16px 18px;border-radius:12px}.caption{gap:8px;flex-wrap:wrap}.caption small{font-size:.74rem}.flow li{gap:9px;font-size:.94rem}.flow b{font-size:.82rem}.total b{font-size:1.48rem}.issue>summary{grid-template-columns:minmax(0,1fr) 26px;gap:8px}.issue>summary strong{grid-column:1/2;grid-row:2/3}.issue>summary i{grid-column:2;grid-row:1/3}.issue .size{display:block;grid-column:1/2;grid-row:1/2;justify-self:end;font-size:.8rem;margin-left:6rem;text-align:right}.issue .id{grid-column:1;grid-row:1}.id{font-size:.8rem;align-self:start}.severity{padding:1px 7px}#dependencies .issue>summary{grid-template-columns:minmax(0,1fr) 26px}.count{font-size:.83rem;margin:6px 0}.impact{font-size:1rem}section>p{font-size:1rem}table,tbody,td,tbody th,tr{display:block}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}tbody th,td{border:0;width:100%;padding:0;margin-bottom:9px}tbody th{font-size:1.09rem}.state{display:inline-block;margin-left:12px}.state:before{content:"· " }tbody tr{border-top:1px solid var(--line);padding:16px 0 8px}td:last-child{color:var(--muted);font-size:.94rem}dl div{grid-template-columns:1fr;gap:6px}footer .row{flex-wrap:wrap;padding:12px 0}.doc{font-size:.83rem}.plan li{padding-left:43px}}
+@media(max-width:385px){.issue .size{display:none}.flow li{font-size:.87rem}.flow b{font-size:.78rem}.filters button{padding:7px 5px}.doc{font-size:.8rem}nav{gap:0 12px}nav a{font-size:.8rem}.brand{font-size:1.08rem}.caption small{display:none}.total span{font-size:.87rem}}
+@media print{body{font-size:10pt}.wrap{max-width:none;padding:0}.hero{display:block;padding:18px 0}figure{margin:12px 0}nav,.doc,.tools,.count,.trace,.hero a,.subtle,.guide,footer,.skip{display:none!important}header .wrap{min-height:40px}h1{font-size:22pt}h2{font-size:17pt}section,section+section{padding:16px 0}.issue{break-inside:avoid}.issue>summary strong{font-size:12pt}.issue>summary{min-height:auto;padding:14px 0}.issue>summary i{display:none}.body,#dependencies .body{margin:0 0 14px}.impact{font-size:10.5pt}.explainer{gap:8px 20px}tr,dl div,figure,.plan li{break-inside:avoid}a{color:inherit}*{print-color-adjust:exact}}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#findings">Đi tới danh sách phát hiện</a>
+<header><div class="wrap">
+<a href="#top" class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="36" height="36" aria-hidden="true"><path d="M42 69 C39 79 24 68 19 81" fill="none" stroke="#104B38" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round"/><path fill="#104B38" d="M14 37 L84 13 L44 51 L35 42 L29 48 L45.5 64.5 L40 70 Z"/><path fill="#EFAE22" d="M40 70 L77 32 L68 74 Z"/></svg>TradieKite</a>
+<nav aria-label="Mục lục"><a href="#findings">Phát hiện</a><a href="#features">Tính năng</a><a href="#dependencies">Dịch vụ ngoài</a><a href="#plan">Thứ tự sửa</a><a href="#checks">Kiểm thử</a></nav>
+<a class="doc" href="README.md">Bản Markdown <span aria-hidden="true">↗</span></a>
+</div></header>
+<main class="wrap">
+<div class="hero">
+<div>
+<p class="kicker"><span>API và app · Free &amp; Solo</span><span>30/12/2026</span></p>
+<h1>Ba lỗi cần sửa trước khi thu tiền tại công trình</h1>
+<p class="lead">Có thể tiếp tục hoàn thiện Free và Solo ngay với tài khoản thử đã kích hoạt, PostgreSQL và Redis cục bộ. Việc đầu tiên là giữ đúng khách, đúng công việc và đúng khoản thu. Ba lỗi P0 dưới đây đều tái hiện được khi không gọi dịch vụ ngoài.</p>
+<a href="#features">Xem tính năng làm được ngay <span aria-hidden="true">↓</span></a>
+</div>
+<figure>
+<figcaption class="caption">F01 · Job đã hủy <small>Đồng bộ thử trên Free</small></figcaption>
+<ol class="flow">
+<li><span class="dot bad" aria-hidden="true">×</span><span>Hoàn tất job</span><b class="fail">Bị từ chối</b></li>
+<li><span class="dot" aria-hidden="true">✓</span><span>Lập hóa đơn</span><b>Thành công</b></li>
+<li><span class="dot" aria-hidden="true">✓</span><span>Ghi tiền mặt</span><b>Thành công</b></li>
+</ol>
+<div class="caption total"><span>Khoản thu đã vào sổ</span><b>A$110</b></div>
+<p>Chi tiết job vẫn ghi đã hủy và không hiện hóa đơn.</p>
+</figure>
+</div>
+<section aria-labelledby="heading-findings" id="findings">
+<div class="row"><h2 id="heading-findings">13 phát hiện</h2><button id="expand" type="button" hidden class="subtle">Mở tất cả</button></div>
+<div id="controls" hidden class="tools">
+<div class="filters" role="group" aria-label="Lọc theo mức ưu tiên"><button type="button" data-p="" aria-label="Tất cả, 13 tình huống" aria-pressed="true">Tất cả<span>13</span></button><button type="button" data-p="P0" aria-label="P0, 3 tình huống" aria-pressed="false">P0<span>3</span></button><button type="button" data-p="P1" aria-label="P1, 8 tình huống" aria-pressed="false">P1<span>8</span></button><button type="button" data-p="P2" aria-label="P2, 2 tình huống" aria-pressed="false">P2<span>2</span></button></div>
+<label class="search">Tìm kiếm<input type="search" id="query" placeholder="Chữ ký, khách, F03…"></label>
+</div>
+<div class="count"><span aria-live="polite" id="result">13 tình huống</span><span>Chọn một dòng để xem</span></div>
+<p id="empty" class="zero" hidden>Không tìm thấy tình huống phù hợp. <button type="button" id="reset" class="subtle">Xóa bộ lọc</button></p>
+<div id="cases"><details class="issue" id="F01" data-rank="P0">
+ <summary><span class="id"><span class="severity P0">P0</span><span class="key">F01</span></span><strong>Job đã hủy vẫn có thể phát sinh hóa đơn đã thu tiền</strong><span class="size">Đồng bộ · L</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Job Detail không hiện hóa đơn, trong khi sổ thu đã ghi A$110. Sau khi mở lại hàng đợi, thợ chỉ thấy lỗi đổi trạng thái.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Mô phỏng máy A đang xem job IN_PROGRESS rồi mất sóng. Máy B hủy việc. A hoàn tất, lập hóa đơn và ghi nhận tiền mặt. Khi kết nối lại, API trả INVALID_JOB_TRANSITION ở bước đầu. Hai bước sau đều thành công. Kết quả là CANCELLED, PAID và một dòng thu 11.000 cent.</p></div><div><h3>Vì sao xảy ra</h3><p>Core xử lý tiếp từng mục dù bước trước thất bại. Khi lập hóa đơn, Core kiểm tra khách của job nhưng chưa chặn trạng thái đã hủy. App xóa từng mục được xác nhận riêng. Job Detail chỉ trả hóa đơn cho một số trạng thái.</p></div><div><h3>Hướng xử lý</h3><p>Kiểm tra trạng thái job trong giao dịch và từ chối lập hóa đơn mới nếu job đã hủy. Theo dõi quan hệ giữa các bước của cùng job và hóa đơn qua nhiều lần gửi. Giữ thông tin tiền đã nhận để đối soát, đồng thời tiếp tục đồng bộ job độc lập.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Lặp lại ca trên trong một lô, nhiều lô và sau khi khôi phục hàng đợi. Không có hóa đơn hay dòng thu mới từ job đã hủy. Khoản thợ đã khai vẫn xem được và không thể thu hoặc nhắc lại. Job khác vẫn lưu. Gửi lại ca hợp lệ chỉ ghi thu một lần.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F01</summary><div class="json"><div><b>cancel</b><pre tabindex="0">{
+  &quot;results&quot;: [
+    {
+      &quot;action&quot;: &quot;UPDATE_STATUS&quot;,
+      &quot;status&quot;: &quot;FAILED&quot;,
+      &quot;error&quot;: &quot;INVALID_JOB_TRANSITION&quot;
+    },
+    {
+      &quot;action&quot;: &quot;CREATE_INVOICE&quot;,
+      &quot;status&quot;: &quot;SUCCESS&quot;
+    },
+    {
+      &quot;action&quot;: &quot;RECORD_CASH_PAYMENT&quot;,
+      &quot;status&quot;: &quot;SUCCESS&quot;
+    }
+  ],
+  &quot;job&quot;: &quot;CANCELLED&quot;,
+  &quot;jobShowsInvoice&quot;: false,
+  &quot;invoice&quot;: &quot;PAID&quot;,
+  &quot;ledgerCents&quot;: [
+    11000
+  ]
+}</pre></div><div><b>appCore.cancellation</b><pre tabindex="0">{
+  &quot;batches&quot;: [
+    [
+      &quot;UPDATE_STATUS&quot;,
+      &quot;CREATE_INVOICE&quot;,
+      &quot;RECORD_CASH_PAYMENT&quot;
+    ],
+    [
+      &quot;UPDATE_STATUS&quot;
+    ]
+  ],
+  &quot;first&quot;: {
+    &quot;success&quot;: false,
+    &quot;syncedCount&quot;: 2
+  },
+  &quot;pending1&quot;: [
+    &quot;UPDATE_STATUS&quot;
+  ],
+  &quot;retry&quot;: {
+    &quot;success&quot;: false,
+    &quot;syncedCount&quot;: 0
+  },
+  &quot;pending2&quot;: [
+    &quot;UPDATE_STATUS&quot;
+  ],
+  &quot;httpResults&quot;: [
+    [
+      {
+        &quot;action&quot;: &quot;UPDATE_STATUS&quot;,
+        &quot;status&quot;: &quot;FAILED&quot;,
+        &quot;error&quot;: &quot;INVALID_JOB_TRANSITION&quot;
+      },
+      {
+        &quot;action&quot;: &quot;CREATE_INVOICE&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;RECORD_CASH_PAYMENT&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      }
+    ],
+    [
+      {
+        &quot;action&quot;: &quot;UPDATE_STATUS&quot;,
+        &quot;status&quot;: &quot;FAILED&quot;,
+        &quot;error&quot;: &quot;INVALID_JOB_TRANSITION&quot;
+      }
+    ]
+  ],
+  &quot;jobStatus&quot;: &quot;CANCELLED&quot;,
+  &quot;billStatus&quot;: &quot;PAID&quot;,
+  &quot;signed&quot;: false,
+  &quot;ledgerCount&quot;: 1
+}</pre></div><div><b>appCore.droppedReply</b><pre tabindex="0">{
+  &quot;batches&quot;: [
+    [
+      &quot;CREATE_JOB&quot;,
+      &quot;UPDATE_STATUS&quot;,
+      &quot;UPDATE_NOTES&quot;,
+      &quot;UPDATE_STATUS&quot;,
+      &quot;CREATE_INVOICE&quot;,
+      &quot;RECORD_CASH_PAYMENT&quot;
+    ],
+    [
+      &quot;CREATE_JOB&quot;,
+      &quot;UPDATE_STATUS&quot;,
+      &quot;UPDATE_NOTES&quot;,
+      &quot;UPDATE_STATUS&quot;,
+      &quot;CREATE_INVOICE&quot;,
+      &quot;RECORD_CASH_PAYMENT&quot;
+    ]
+  ],
+  &quot;first&quot;: {
+    &quot;success&quot;: false,
+    &quot;syncedCount&quot;: 0
+  },
+  &quot;pending1&quot;: [
+    &quot;CREATE_JOB&quot;,
+    &quot;UPDATE_STATUS&quot;,
+    &quot;UPDATE_NOTES&quot;,
+    &quot;UPDATE_STATUS&quot;,
+    &quot;CREATE_INVOICE&quot;,
+    &quot;RECORD_CASH_PAYMENT&quot;
+  ],
+  &quot;retry&quot;: {
+    &quot;success&quot;: true,
+    &quot;syncedCount&quot;: 6
+  },
+  &quot;pending2&quot;: [],
+  &quot;httpResults&quot;: [
+    [
+      {
+        &quot;action&quot;: &quot;CREATE_JOB&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;UPDATE_STATUS&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;UPDATE_NOTES&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;UPDATE_STATUS&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;CREATE_INVOICE&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;RECORD_CASH_PAYMENT&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      }
+    ],
+    [
+      {
+        &quot;action&quot;: &quot;CREATE_JOB&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;UPDATE_STATUS&quot;,
+        &quot;status&quot;: &quot;SKIPPED&quot;,
+        &quot;error&quot;: &quot;Already processed&quot;
+      },
+      {
+        &quot;action&quot;: &quot;UPDATE_NOTES&quot;,
+        &quot;status&quot;: &quot;SKIPPED&quot;,
+        &quot;error&quot;: &quot;Already processed&quot;
+      },
+      {
+        &quot;action&quot;: &quot;UPDATE_STATUS&quot;,
+        &quot;status&quot;: &quot;SKIPPED&quot;,
+        &quot;error&quot;: &quot;Already processed&quot;
+      },
+      {
+        &quot;action&quot;: &quot;CREATE_INVOICE&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;RECORD_CASH_PAYMENT&quot;,
+        &quot;status&quot;: &quot;SKIPPED&quot;,
+        &quot;error&quot;: &quot;Already processed&quot;
+      }
+    ]
+  ],
+  &quot;jobStatus&quot;: &quot;INVOICED&quot;,
+  &quot;notesStored&quot;: true,
+  &quot;jobCount&quot;: 1,
+  &quot;billCount&quot;: 1,
+  &quot;billStatus&quot;: &quot;PAID&quot;,
+  &quot;ledgerCount&quot;: 1,
+  &quot;freeUsage&quot;: 1
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-app/src/hooks/useOfflineQueue.ts#L206">App · hooks/useOfflineQueue.ts:206</a></li><li><a href="../../../tradie-kite-app/src/hooks/useOfflineQueue.ts#L264">App · hooks/useOfflineQueue.ts:264</a></li><li><a href="../../../tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx#L306">App · screens/jobs/JobDetailScreen.tsx:306</a></li><li><a href="../../../tradie-kite-app/src/screens/invoices/InvoiceScreen.tsx#L389">App · screens/invoices/InvoiceScreen.tsx:389</a></li><li><a href="../../../tradie-kite-api/src/routes/sync/index.ts#L77">API · routes/sync/index.ts:77</a></li><li><a href="../../../tradie-kite-api/src/routes/sync/index.ts#L146">API · routes/sync/index.ts:146</a></li><li><a href="../../../tradie-kite-api/src/services/invoice-write.service.ts#L40">API · services/invoice-write.service.ts:40</a></li><li><a href="../../../tradie-kite-api/src/routes/jobs/index.ts#L104">API · routes/jobs/index.ts:104</a></li><li><a href="../../../tradie-kite-api/src/services/invoice-lifecycle.service.ts#L27">API · services/invoice-lifecycle.service.ts:27</a></li></ul></details>
+ <a href="#F01">Liên kết tới F01</a></div></div></details>
+<details class="issue" id="F02" data-rank="P0">
+ <summary><span class="id"><span class="severity P0">P0</span><span class="key">F02</span></span><strong>Thu tiền khóa hóa đơn trước khi lưu xong chữ ký</strong><span class="size">Đồng bộ · L</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Khách đã ký trên máy. Nếu lần tải lên đầu tiên thất bại, hóa đơn có thể chuyển sang PAID mà thiếu chữ ký. Thử lại vẫn bị khóa.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Tạo hóa đơn ngoại tuyến, ký rồi thu tiền mặt. Mô phỏng lưu tệp trả 503 một lần. SAVE_SIGNATURE báo STORAGE_UNAVAILABLE, RECORD_CASH_PAYMENT thành công. Khôi phục lưu trữ và hàng đợi, lần sau báo INVOICE_LOCKED trước khi tải tệp. Lỗi xảy ra cả trong một yêu cầu và khi app chia ba yêu cầu.</p></div><div><h3>Vì sao xảy ra</h3><p>App gửi bước lưu chữ ký và bước thu riêng. API tiếp tục thu sau khi bước lưu lỗi, rồi khóa hóa đơn. Trường signedAt vẫn trống. Hàng đợi giữ chữ ký nhưng chưa có cách hoàn tất.</p></div><div><h3>Hướng xử lý</h3><p>Khi có chữ ký chờ lưu, xử lý chữ ký trước khi khóa hóa đơn hoặc ghép cùng lệnh đồng bộ đã hỗ trợ signatureData. Giữ xác nhận tiền mặt ở trạng thái chờ và có cách đối soát hóa đơn đã khóa. Giữ luồng thu hợp lệ khi khách không ký.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Cho kho tệp lỗi một lần rồi phục hồi. Sau khi khởi động lại và thử lại, có đúng một chữ ký, một khoản thu, không còn mục kẹt. Kiểm tra cả khi chia lô, không ký, đổi hồ sơ và gửi lặp.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F02</summary><div class="json"><div><b>signature</b><pre tabindex="0">{
+  &quot;textProofHttp&quot;: [
+    201,
+    200
+  ],
+  &quot;invoiceTotal&quot;: 11000,
+  &quot;result&quot;: [
+    {
+      &quot;action&quot;: &quot;SAVE_SIGNATURE&quot;,
+      &quot;status&quot;: &quot;FAILED&quot;,
+      &quot;error&quot;: &quot;STORAGE_UNAVAILABLE&quot;
+    },
+    {
+      &quot;action&quot;: &quot;RECORD_CASH_PAYMENT&quot;,
+      &quot;status&quot;: &quot;SUCCESS&quot;
+    }
+  ],
+  &quot;retrySignature&quot;: {
+    &quot;action&quot;: &quot;SAVE_SIGNATURE&quot;,
+    &quot;status&quot;: &quot;FAILED&quot;,
+    &quot;error&quot;: &quot;INVOICE_LOCKED&quot;
+  },
+  &quot;uploadAttempts&quot;: 1,
+  &quot;finalStatus&quot;: &quot;PAID&quot;,
+  &quot;signed&quot;: false,
+  &quot;ledgerCount&quot;: 1
+}</pre></div><div><b>appCore.signature</b><pre tabindex="0">{
+  &quot;batches&quot;: [
+    [
+      &quot;CREATE_INVOICE&quot;,
+      &quot;SAVE_SIGNATURE&quot;,
+      &quot;RECORD_CASH_PAYMENT&quot;
+    ],
+    [
+      &quot;SAVE_SIGNATURE&quot;
+    ]
+  ],
+  &quot;first&quot;: {
+    &quot;success&quot;: false,
+    &quot;syncedCount&quot;: 2
+  },
+  &quot;pending1&quot;: [
+    &quot;SAVE_SIGNATURE&quot;
+  ],
+  &quot;retry&quot;: {
+    &quot;success&quot;: false,
+    &quot;syncedCount&quot;: 0
+  },
+  &quot;pending2&quot;: [
+    &quot;SAVE_SIGNATURE&quot;
+  ],
+  &quot;httpResults&quot;: [
+    [
+      {
+        &quot;action&quot;: &quot;CREATE_INVOICE&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;SAVE_SIGNATURE&quot;,
+        &quot;status&quot;: &quot;FAILED&quot;,
+        &quot;error&quot;: &quot;STORAGE_UNAVAILABLE&quot;
+      },
+      {
+        &quot;action&quot;: &quot;RECORD_CASH_PAYMENT&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      }
+    ],
+    [
+      {
+        &quot;action&quot;: &quot;SAVE_SIGNATURE&quot;,
+        &quot;status&quot;: &quot;FAILED&quot;,
+        &quot;error&quot;: &quot;INVOICE_LOCKED&quot;
+      }
+    ]
+  ],
+  &quot;jobStatus&quot;: &quot;INVOICED&quot;,
+  &quot;billStatus&quot;: &quot;PAID&quot;,
+  &quot;signed&quot;: false,
+  &quot;ledgerCount&quot;: 1
+}</pre></div><div><b>appCore.threeBatches</b><pre tabindex="0">{
+  &quot;batches&quot;: [
+    [
+      &quot;CREATE_INVOICE&quot;
+    ],
+    [
+      &quot;SAVE_SIGNATURE&quot;
+    ],
+    [
+      &quot;RECORD_CASH_PAYMENT&quot;
+    ],
+    [
+      &quot;SAVE_SIGNATURE&quot;
+    ]
+  ],
+  &quot;first&quot;: {
+    &quot;success&quot;: false,
+    &quot;syncedCount&quot;: 2
+  },
+  &quot;pending1&quot;: [
+    &quot;SAVE_SIGNATURE&quot;
+  ],
+  &quot;retry&quot;: {
+    &quot;success&quot;: false,
+    &quot;syncedCount&quot;: 0
+  },
+  &quot;pending2&quot;: [
+    &quot;SAVE_SIGNATURE&quot;
+  ],
+  &quot;httpResults&quot;: [
+    [
+      {
+        &quot;action&quot;: &quot;CREATE_INVOICE&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      }
+    ],
+    [
+      {
+        &quot;action&quot;: &quot;SAVE_SIGNATURE&quot;,
+        &quot;status&quot;: &quot;FAILED&quot;,
+        &quot;error&quot;: &quot;STORAGE_UNAVAILABLE&quot;
+      }
+    ],
+    [
+      {
+        &quot;action&quot;: &quot;RECORD_CASH_PAYMENT&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      }
+    ],
+    [
+      {
+        &quot;action&quot;: &quot;SAVE_SIGNATURE&quot;,
+        &quot;status&quot;: &quot;FAILED&quot;,
+        &quot;error&quot;: &quot;INVOICE_LOCKED&quot;
+      }
+    ]
+  ],
+  &quot;jobStatus&quot;: &quot;INVOICED&quot;,
+  &quot;billStatus&quot;: &quot;PAID&quot;,
+  &quot;signed&quot;: false,
+  &quot;ledgerCount&quot;: 1
+}</pre></div><div><b>appCore.normal</b><pre tabindex="0">{
+  &quot;batches&quot;: [
+    [
+      &quot;CREATE_INVOICE&quot;,
+      &quot;SAVE_SIGNATURE&quot;,
+      &quot;RECORD_CASH_PAYMENT&quot;
+    ]
+  ],
+  &quot;first&quot;: {
+    &quot;success&quot;: true,
+    &quot;syncedCount&quot;: 3
+  },
+  &quot;pending1&quot;: [],
+  &quot;retry&quot;: {
+    &quot;success&quot;: true,
+    &quot;syncedCount&quot;: 0
+  },
+  &quot;pending2&quot;: [],
+  &quot;httpResults&quot;: [
+    [
+      {
+        &quot;action&quot;: &quot;CREATE_INVOICE&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;SAVE_SIGNATURE&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;RECORD_CASH_PAYMENT&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      }
+    ]
+  ],
+  &quot;jobStatus&quot;: &quot;INVOICED&quot;,
+  &quot;billStatus&quot;: &quot;PAID&quot;,
+  &quot;signed&quot;: true,
+  &quot;ledgerCount&quot;: 1
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-app/src/screens/invoices/SignatureScreen.tsx#L92">App · screens/invoices/SignatureScreen.tsx:92</a></li><li><a href="../../../tradie-kite-app/src/screens/invoices/cashPayment.ts#L133">App · screens/invoices/cashPayment.ts:133</a></li><li><a href="../../../tradie-kite-app/src/hooks/useOfflineQueue.ts#L228">App · hooks/useOfflineQueue.ts:228</a></li><li><a href="../../../tradie-kite-api/src/routes/sync/index.ts#L171">API · routes/sync/index.ts:171</a></li><li><a href="../../../tradie-kite-api/src/services/invoice-write.service.ts#L170">API · services/invoice-write.service.ts:170</a></li><li><a href="../../../tradie-kite-api/src/services/payment.service.ts#L371">API · services/payment.service.ts:371</a></li></ul></details>
+ <a href="#F02">Liên kết tới F02</a></div></div></details>
+<details class="issue" id="F03" data-rank="P0">
+ <summary><span class="id"><span class="severity P0">P0</span><span class="key">F03</span></span><strong>Quick Job có thể gắn nhầm khách và đổi địa chỉ hồ sơ</strong><span class="size">Khách hàng · M</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Hai người cùng dùng một số điện thoại. Người thợ nhập tên mới nhưng việc được gắn cho người cũ. Địa chỉ công trình còn có thể đi vào hồ sơ khách.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Tạo khách A có điện thoại và để trống địa chỉ. Nhập tên B, cùng số và địa chỉ thi công khác qua cấu trúc dữ liệu Quick Job. API trả ID và tên A. Địa chỉ trống của A trở thành địa chỉ thi công.</p></div><div><h3>Vì sao xảy ra</h3><p>Quick Job gửi thẳng tên, số và địa chỉ. Core bỏ khoảng trắng rồi lấy khách đầu tiên trùng số. Nếu hồ sơ thiếu địa chỉ, Core tự điền từ job. Màn New Job có bước kiểm tra riêng nên cần đối chiếu cả hai lối vào.</p></div><div><h3>Hướng xử lý</h3><p>Khi có nhiều cách hiểu, yêu cầu chọn khách đã lưu hoặc tạo người riêng. Chuẩn hóa số Úc để gợi ý. Chỉ cập nhật địa chỉ khách từ thao tác sửa hồ sơ có chủ ý. Dùng cùng quy tắc cho CREATE_JOB khi đồng bộ.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Thử số dùng chung, 04…, +61…, số có dấu cách, trường địa chỉ rỗng và khác địa chỉ thi công. Cả online và offline đều giữ đúng khách, đúng địa chỉ. Không thay đổi hồ sơ khi chưa xác nhận. Kiểm tra tên trên hóa đơn tiếp theo.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F03</summary><div class="json"><div><b>phoneReuse</b><pre tabindex="0">{
+  &quot;sameCustomer&quot;: true,
+  &quot;nameMatchesEntered&quot;: false,
+  &quot;blankAddressInitially&quot;: true,
+  &quot;customerAddressBecameJobSite&quot;: true
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-app/src/screens/dashboard/DashboardScreen.tsx#L490">App · screens/dashboard/DashboardScreen.tsx:490</a></li><li><a href="../../../tradie-kite-app/src/screens/jobs/QuickJobScreen.tsx#L61">App · screens/jobs/QuickJobScreen.tsx:61</a></li><li><a href="../../../tradie-kite-app/src/screens/jobs/QuickJobScreen.tsx#L86">App · screens/jobs/QuickJobScreen.tsx:86</a></li><li><a href="../../../tradie-kite-app/src/screens/jobs/NewJobScreen.tsx#L193">App · screens/jobs/NewJobScreen.tsx:193</a></li><li><a href="../../../tradie-kite-app/src/components/jobs/JobCustomerPicker.tsx#L36">App · components/jobs/JobCustomerPicker.tsx:36</a></li><li><a href="../../../tradie-kite-api/src/services/job.service.ts#L72">API · services/job.service.ts:72</a></li><li><a href="../../../tradie-kite-api/src/services/job.service.ts#L163">API · services/job.service.ts:163</a></li></ul></details>
+ <a href="#F03">Liên kết tới F03</a></div></div></details>
+<details class="issue" id="F04" data-rank="P1">
+ <summary><span class="id"><span class="severity P1">P1</span><span class="key">F04</span></span><strong>Hóa đơn đã thu một phần vẫn đề nghị thu đủ tổng gốc</strong><span class="size">Công nợ · M</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Với dữ liệu cũ có khoản thu một phần, xác nhận trên app có thể cao hơn số còn nợ. Ưu tiên ngang P0 nếu có loại dữ liệu này khi phát hành.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Dựng hóa đơn A$110 với trường paidCents là 3.000 (A$30). Hồ sơ khách còn nợ A$80. Today và chỉ số chờ thu của Earnings trả A$110. Hàm tạo dữ liệu xác nhận của app cũng trả A$110. Khi ghi nhận, sổ chỉ tăng đúng A$80.</p></div><div><h3>Vì sao xảy ra</h3><p>Danh sách và chi tiết hóa đơn thiếu paidCents. Một số tổng dùng nguyên totalCents. Hàm ghi thu và tổng ở Customers trừ số đã nhận. Đây là mô phỏng dữ liệu lịch sử, chưa xác định có bản ghi tương tự hay trường hợp thu dư thực tế.</p></div><div><h3>Hướng xử lý</h3><p>Tách tổng gốc, số đã nhận và số còn thu trên API. Dùng cùng số còn thu cho Today, Invoices, Earnings và hộp xác nhận. Kiểm tra lại số dư khi ghi và yêu cầu xác nhận mới nếu đã thay đổi.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Với 110/30, mọi nơi cần thu đều ghi A$80. Tổng gốc vẫn A$110. Nếu số dư thay đổi giữa lúc mở và xác nhận, dừng để người dùng xem lại. Thử cả hóa đơn đã trả đủ và hóa đơn không còn hiệu lực.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F04</summary><div class="json"><div><b>partial</b><pre tabindex="0">{
+  &quot;original&quot;: 11000,
+  &quot;alreadyReceived&quot;: 3000,
+  &quot;listTotal&quot;: 11000,
+  &quot;listHasPaidCents&quot;: false,
+  &quot;detailTotal&quot;: 11000,
+  &quot;detailHasPaidCents&quot;: false,
+  &quot;customerOwed&quot;: 8000,
+  &quot;todayOwed&quot;: 11000,
+  &quot;earningsPending&quot;: 11000,
+  &quot;paymentHttp&quot;: 200,
+  &quot;actualIncrement&quot;: 8000
+}</pre></div><div><b>appCore.display</b><pre tabindex="0">{
+  &quot;amountInConfirm&quot;: 11000,
+  &quot;pastDueLabel&quot;: &quot;invoices.awaiting&quot;
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-api/src/services/customer-invoice-totals.ts#L13">API · services/customer-invoice-totals.ts:13</a></li><li><a href="../../../tradie-kite-api/src/routes/tradies/handler.ts#L34">API · routes/tradies/handler.ts:34</a></li><li><a href="../../../tradie-kite-api/src/routes/earnings/index.ts#L173">API · routes/earnings/index.ts:173</a></li><li><a href="../../../tradie-kite-api/src/routes/invoices/index.ts#L141">API · routes/invoices/index.ts:141</a></li><li><a href="../../../tradie-kite-api/src/routes/invoices/index.ts#L212">API · routes/invoices/index.ts:212</a></li><li><a href="../../../tradie-kite-api/src/services/payment.service.ts#L344">API · services/payment.service.ts:344</a></li><li><a href="../../../tradie-kite-app/src/screens/invoices/InvoiceListScreen.tsx#L278">App · screens/invoices/InvoiceListScreen.tsx:278</a></li><li><a href="../../../tradie-kite-app/src/screens/invoices/cashPayment.ts#L26">App · screens/invoices/cashPayment.ts:26</a></li><li><a href="../../../tradie-kite-app/src/screens/invoices/cashPayment.ts#L139">App · screens/invoices/cashPayment.ts:139</a></li><li><a href="../../../tradie-kite-app/src/screens/invoices/cashPayment.ts#L169">App · screens/invoices/cashPayment.ts:169</a></li></ul></details>
+ <a href="#F04">Liên kết tới F04</a></div></div></details>
+<details class="issue" id="F05" data-rank="P1">
+ <summary><span class="id"><span class="severity P1">P1</span><span class="key">F05</span></span><strong>Thử lại sau khi mất phản hồi có thể tạo trùng job hoặc khách</strong><span class="size">Lưu dữ liệu · M</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Hai lần gửi cùng một thao tác tạo job qua mạng đã dùng hai lượt trong hạn mức Free. Gửi lại CREATE_JOB từ hàng đợi giữ nguyên một job.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Gửi hai POST /jobs với cùng nội dung và cùng Idempotency-Key, sau đó thử tương tự với POST /customers. Mỗi cặp cho hai phản hồi 201 với hai ID khác nhau. Đây là mô phỏng gửi lại yêu cầu, chưa đo tần suất xảy ra trên thiết bị.</p></div><div><h3>Vì sao xảy ra</h3><p>New Job, Quick Job và tạo khách chưa duy trì khóa cho mỗi lần bấm lưu qua mọi lần thử. Đường tạo job trực tiếp cũng chưa dùng cơ chế nhận diện yêu cầu gửi lại như khi đồng bộ.</p></div><div><h3>Hướng xử lý</h3><p>Tạo khóa cho mỗi ý định lưu. Giữ nguyên qua mất phản hồi, mở lại và chuyển sang hàng đợi. Core lưu kết quả theo phạm vi hồ sơ, kiểm tra nội dung thay đổi và tính hạn mức một lần.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Cùng khóa, cùng nội dung chỉ có một dòng và một lượt sử dụng dù gửi đồng thời. Cùng khóa khác nội dung trả xung đột. Hai lần tạo có chủ ý với khóa khác nhau vẫn thành công. Kiểm tra cả chuyển hồ sơ.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F05</summary><div class="json"><div><b>retry</b><pre tabindex="0">{
+  &quot;onlineJobHttp&quot;: [
+    201,
+    201
+  ],
+  &quot;distinctJobIds&quot;: true,
+  &quot;freeUsageAfter2&quot;: 2,
+  &quot;customerHttp&quot;: [
+    201,
+    201
+  ],
+  &quot;distinctCustomerIds&quot;: true,
+  &quot;sameOfflineJobId&quot;: true
+}</pre></div><div><b>appCore.droppedReply</b><pre tabindex="0">{
+  &quot;batches&quot;: [
+    [
+      &quot;CREATE_JOB&quot;,
+      &quot;UPDATE_STATUS&quot;,
+      &quot;UPDATE_NOTES&quot;,
+      &quot;UPDATE_STATUS&quot;,
+      &quot;CREATE_INVOICE&quot;,
+      &quot;RECORD_CASH_PAYMENT&quot;
+    ],
+    [
+      &quot;CREATE_JOB&quot;,
+      &quot;UPDATE_STATUS&quot;,
+      &quot;UPDATE_NOTES&quot;,
+      &quot;UPDATE_STATUS&quot;,
+      &quot;CREATE_INVOICE&quot;,
+      &quot;RECORD_CASH_PAYMENT&quot;
+    ]
+  ],
+  &quot;first&quot;: {
+    &quot;success&quot;: false,
+    &quot;syncedCount&quot;: 0
+  },
+  &quot;pending1&quot;: [
+    &quot;CREATE_JOB&quot;,
+    &quot;UPDATE_STATUS&quot;,
+    &quot;UPDATE_NOTES&quot;,
+    &quot;UPDATE_STATUS&quot;,
+    &quot;CREATE_INVOICE&quot;,
+    &quot;RECORD_CASH_PAYMENT&quot;
+  ],
+  &quot;retry&quot;: {
+    &quot;success&quot;: true,
+    &quot;syncedCount&quot;: 6
+  },
+  &quot;pending2&quot;: [],
+  &quot;httpResults&quot;: [
+    [
+      {
+        &quot;action&quot;: &quot;CREATE_JOB&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;UPDATE_STATUS&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;UPDATE_NOTES&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;UPDATE_STATUS&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;CREATE_INVOICE&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;RECORD_CASH_PAYMENT&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      }
+    ],
+    [
+      {
+        &quot;action&quot;: &quot;CREATE_JOB&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;UPDATE_STATUS&quot;,
+        &quot;status&quot;: &quot;SKIPPED&quot;,
+        &quot;error&quot;: &quot;Already processed&quot;
+      },
+      {
+        &quot;action&quot;: &quot;UPDATE_NOTES&quot;,
+        &quot;status&quot;: &quot;SKIPPED&quot;,
+        &quot;error&quot;: &quot;Already processed&quot;
+      },
+      {
+        &quot;action&quot;: &quot;UPDATE_STATUS&quot;,
+        &quot;status&quot;: &quot;SKIPPED&quot;,
+        &quot;error&quot;: &quot;Already processed&quot;
+      },
+      {
+        &quot;action&quot;: &quot;CREATE_INVOICE&quot;,
+        &quot;status&quot;: &quot;SUCCESS&quot;
+      },
+      {
+        &quot;action&quot;: &quot;RECORD_CASH_PAYMENT&quot;,
+        &quot;status&quot;: &quot;SKIPPED&quot;,
+        &quot;error&quot;: &quot;Already processed&quot;
+      }
+    ]
+  ],
+  &quot;jobStatus&quot;: &quot;INVOICED&quot;,
+  &quot;notesStored&quot;: true,
+  &quot;jobCount&quot;: 1,
+  &quot;billCount&quot;: 1,
+  &quot;billStatus&quot;: &quot;PAID&quot;,
+  &quot;ledgerCount&quot;: 1,
+  &quot;freeUsage&quot;: 1
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-app/src/screens/jobs/NewJobScreen.tsx#L112">App · screens/jobs/NewJobScreen.tsx:112</a></li><li><a href="../../../tradie-kite-app/src/screens/jobs/QuickJobScreen.tsx#L86">App · screens/jobs/QuickJobScreen.tsx:86</a></li><li><a href="../../../tradie-kite-app/src/screens/customers/CustomerDetailScreen.tsx#L255">App · screens/customers/CustomerDetailScreen.tsx:255</a></li><li><a href="../../../tradie-kite-api/src/routes/jobs/index.ts#L125">API · routes/jobs/index.ts:125</a></li><li><a href="../../../tradie-kite-api/src/routes/customers/index.ts#L169">API · routes/customers/index.ts:169</a></li><li><a href="../../../tradie-kite-api/src/services/job.service.ts#L135">API · services/job.service.ts:135</a></li></ul></details>
+ <a href="#F05">Liên kết tới F05</a></div></div></details>
+<details class="issue" id="F06" data-rank="P1">
+ <summary><span class="id"><span class="severity P1">P1</span><span class="key">F06</span></span><strong>Tiền mặt nhận trước nửa đêm có thể sang kỳ sau</strong><span class="size">Báo cáo · L</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Thợ xác nhận lúc 23:59 ngày 30/06, có mạng lại lúc 00:01 ngày 01/07. Theo cách xử lý hiện tại, A$110 vào kỳ bắt đầu ngày 01/07.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Chạy đồng hồ thử tại thời điểm qua năm tài chính của tổ chức dùng Australia/Sydney. Hàng đợi mang thời điểm 13:59 UTC. Máy chủ lưu 14:01 UTC và báo cáo kỳ mới có A$110. Thời gian được mô phỏng.</p></div><div><h3>Vì sao xảy ra</h3><p>App đã gửi timestamp. Nhánh thu tiền trong /sync không truyền ngày nhận vào dịch vụ thanh toán. Dịch vụ gán paidAt khi ghi. Tax report dựa vào paidAt theo múi giờ tổ chức.</p></div><div><h3>Hướng xử lý</h3><p>Cần chốt ngày sử dụng cho báo cáo theo quy tắc sản phẩm. Tách thời điểm người dùng khai đã nhận tiền khỏi thời điểm máy chủ ghi sổ. Xử lý đồng hồ máy sai, ngày quá cũ hoặc tương lai và giữ lịch sử đối soát.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Kiểm tra qua ngày, quý, 30/06 và lúc đổi giờ mùa hè. Gửi lại không đổi ngày đã xác nhận. Thử đồng hồ sai và giữ một dòng thu. Đối chiếu báo cáo với quy tắc đã duyệt.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F06</summary><div class="json"><div><b>midnight</b><pre tabindex="0">{
+  &quot;queuedAt&quot;: &quot;2026-06-30T13:59:00.000Z&quot;,
+  &quot;recordedAt&quot;: &quot;2026-06-30T14:01:00.000Z&quot;,
+  &quot;post&quot;: &quot;SUCCESS&quot;,
+  &quot;from&quot;: &quot;2026-07-01&quot;,
+  &quot;to&quot;: &quot;2026-07-01&quot;,
+  &quot;incomeCents&quot;: 11000
+}</pre></div><div><b>offlineTime</b><pre tabindex="0">{
+  &quot;queuedAt&quot;: &quot;2026-06-30T13:59:00.000Z&quot;,
+  &quot;paidAt&quot;: &quot;2026-12-30T02:22:51.002Z&quot;,
+  &quot;status&quot;: &quot;SUCCESS&quot;,
+  &quot;reportFrom&quot;: &quot;2026-07-01&quot;,
+  &quot;reportIncomeCents&quot;: 11000
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-app/src/hooks/useOfflineQueue.ts#L217">App · hooks/useOfflineQueue.ts:217</a></li><li><a href="../../../tradie-kite-app/src/screens/invoices/cashPayment.ts#L133">App · screens/invoices/cashPayment.ts:133</a></li><li><a href="../../../tradie-kite-api/src/routes/sync/index.ts#L176">API · routes/sync/index.ts:176</a></li><li><a href="../../../tradie-kite-api/src/services/payment.service.ts#L371">API · services/payment.service.ts:371</a></li><li><a href="../../../tradie-kite-api/src/services/tax-report.service.ts#L11">API · services/tax-report.service.ts:11</a></li></ul></details>
+ <a href="#F06">Liên kết tới F06</a></div></div></details>
+<details class="issue" id="F07" data-rank="P1">
+ <summary><span class="id"><span class="severity P1">P1</span><span class="key">F07</span></span><strong>Hóa đơn đã quá hạn vẫn nằm trong nhóm chờ thanh toán</strong><span class="size">Công nợ · M</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Người thợ mở danh sách quá hạn có thể không nhìn thấy khoản cần xử lý. Bản nháp để lâu còn có thể hết hạn ngay khi phát hành.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Dựng nháp 10 ngày tuổi với hạn trả đã qua 3 ngày rồi phát hành. Kiểm tra thêm một hóa đơn đã phát hành 20 ngày, quá hạn 13 ngày. Cả hai vẫn SENT, lọc OVERDUE không có dòng. Hàm hiển thị chi tiết trả nhãn invoices.awaiting cho SENT đã qua hạn.</p></div><div><h3>Vì sao xảy ra</h3><p>Hạn mặc định được tính từ lúc tạo nháp. Lệnh phát hành giữ hạn đã có. Danh sách lọc theo trạng thái lưu và app dựa vào trạng thái đó. Trong các ca thử không có bước chuyển trạng thái tự động.</p></div><div><h3>Hướng xử lý</h3><p>Chốt mốc tính hạn, ví dụ 7 ngày từ lần phát hành đầu nếu chưa đặt hạn riêng. Tính trạng thái quá hạn thống nhất khi đọc, lọc và tổng hợp. Giữ đúng hạn trên liên kết khách và tệp PDF đã tạo lại.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Thử nháp cũ, ngày đến hạn và ngày sau hạn. Lọc, nhãn, tổng và hồ sơ khách phải đồng nhất. Phát hành lại không gia hạn ngoài ý muốn. Loại DRAFT, VOID, PAID khỏi nhóm quá hạn. Không tự gửi nhắc.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F07</summary><div class="json"><div><b>due</b><pre tabindex="0">{
+  &quot;pastDueOnFirstIssue&quot;: true,
+  &quot;list&quot;: &quot;SENT&quot;,
+  &quot;detail&quot;: &quot;SENT&quot;,
+  &quot;customer&quot;: &quot;SENT&quot;,
+  &quot;overdueCount&quot;: 0,
+  &quot;customerOwedCents&quot;: 11000
+}</pre></div><div><b>recent</b><pre tabindex="0">{
+  &quot;previousStatus&quot;: &quot;SENT&quot;,
+  &quot;filteredCount&quot;: 0,
+  &quot;eligibleRecent&quot;: 0,
+  &quot;includesPayment&quot;: false,
+  &quot;earningsCents&quot;: 11000
+}</pre></div><div><b>appCore.display</b><pre tabindex="0">{
+  &quot;amountInConfirm&quot;: 11000,
+  &quot;pastDueLabel&quot;: &quot;invoices.awaiting&quot;
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-api/src/services/invoice-write.service.ts#L146">API · services/invoice-write.service.ts:146</a></li><li><a href="../../../tradie-kite-api/src/routes/invoices/index.ts#L127">API · routes/invoices/index.ts:127</a></li><li><a href="../../../tradie-kite-api/src/routes/invoices/index.ts#L304">API · routes/invoices/index.ts:304</a></li><li><a href="../../../tradie-kite-api/src/routes/public/invoice.ts#L34">API · routes/public/invoice.ts:34</a></li><li><a href="../../../tradie-kite-app/src/screens/invoices/InvoiceListScreen.tsx#L303">App · screens/invoices/InvoiceListScreen.tsx:303</a></li><li><a href="../../../tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx#L88">App · screens/invoices/InvoiceDetailScreen.tsx:88</a></li></ul></details>
+ <a href="#F07">Liên kết tới F07</a></div></div></details>
+<details class="issue" id="F08" data-rank="P1">
+ <summary><span class="id"><span class="severity P1">P1</span><span class="key">F08</span></span><strong>Phân trang làm rơi bản ghi tạo trong cùng mili giây</strong><span class="size">Danh sách · M</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Với 101 hóa đơn cùng thời điểm, Invoices cộng được A$1.100, trong khi Today và hồ sơ khách cùng ghi A$1.111. Dữ liệu vẫn nằm trong cơ sở dữ liệu.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Dùng PostgreSQL với created_at có đuôi .123456Z. Với giới hạn thực của app, Invoices trả 100 rồi 0 trên 101 dòng. Customers và Expenses trả 25 rồi 0 trên 26. Đối chứng giới hạn 1 cho hai dòng cùng thời điểm, Jobs trả đủ 1 rồi 1.</p></div><div><h3>Vì sao xảy ra</h3><p>Con trỏ trang sau đi qua Date của JavaScript, mất phần nhỏ hơn mili giây trước khi so sánh thời điểm và ID. ID chỉ phân biệt đúng nếu phần thời gian vẫn bằng nhau. Dễ gặp hơn với dữ liệu tạo theo lô.</p></div><div><h3>Hướng xử lý</h3><p>Giữ dấu thời gian chính xác của PostgreSQL và ID theo cùng thứ tự ở cả hai trang, tham khảo Jobs. Xử lý chuyển đổi con trỏ cũ. Dùng tổng từ toàn bộ dữ liệu cho các số tiền quan trọng.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Tạo 2, 26 và 101 dòng, gồm trùng thời gian và khác phần triệu giây. Duyệt tới hết phải đủ ID duy nhất, đúng thứ tự. Thử thêm trang rỗng, trang cuối vừa đầy và đối chiếu tổng với Today.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F08</summary><div class="json"><div><b>pagination</b><pre tabindex="0">{
+  &quot;customers&quot;: {
+    &quot;direct&quot;: 2,
+    &quot;first&quot;: 1,
+    &quot;hasNext&quot;: true,
+    &quot;second&quot;: 0
+  },
+  &quot;jobs&quot;: {
+    &quot;direct&quot;: 2,
+    &quot;first&quot;: 1,
+    &quot;hasNext&quot;: true,
+    &quot;second&quot;: 1
+  },
+  &quot;invoices&quot;: {
+    &quot;direct&quot;: 2,
+    &quot;first&quot;: 1,
+    &quot;hasNext&quot;: true,
+    &quot;second&quot;: 0
+  },
+  &quot;expenses&quot;: {
+    &quot;direct&quot;: 2,
+    &quot;first&quot;: 1,
+    &quot;hasNext&quot;: true,
+    &quot;second&quot;: 0
+  }
+}</pre></div><div><b>realPages</b><pre tabindex="0">{
+  &quot;customers&quot;: {
+    &quot;stored&quot;: 26,
+    &quot;first&quot;: 25,
+    &quot;second&quot;: 0
+  },
+  &quot;expenses&quot;: {
+    &quot;stored&quot;: 26,
+    &quot;first&quot;: 25,
+    &quot;second&quot;: 0
+  },
+  &quot;invoices&quot;: {
+    &quot;stored&quot;: 101,
+    &quot;first&quot;: 100,
+    &quot;second&quot;: 0
+  },
+  &quot;totals&quot;: {
+    &quot;fromListCents&quot;: 110000,
+    &quot;fromCustomerCents&quot;: 111100,
+    &quot;customerHistory&quot;: 50,
+    &quot;fromTodayCents&quot;: 111100,
+    &quot;taxExpensesCents&quot;: 28600
+  }
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-api/src/utils/cursor.ts#L22">API · utils/cursor.ts:22</a></li><li><a href="../../../tradie-kite-api/src/routes/customers/index.ts#L53">API · routes/customers/index.ts:53</a></li><li><a href="../../../tradie-kite-api/src/routes/invoices/index.ts#L131">API · routes/invoices/index.ts:131</a></li><li><a href="../../../tradie-kite-api/src/services/expense.service.ts#L52">API · services/expense.service.ts:52</a></li><li><a href="../../../tradie-kite-api/src/services/expense.service.ts#L76">API · services/expense.service.ts:76</a></li><li><a href="../../../tradie-kite-api/src/routes/jobs/index.ts#L54">API · routes/jobs/index.ts:54</a></li><li><a href="../../../tradie-kite-app/src/services/invoiceListRead.ts#L11">App · services/invoiceListRead.ts:11</a></li><li><a href="../../../tradie-kite-app/src/screens/expenses/ExpensesScreen.tsx#L59">App · screens/expenses/ExpensesScreen.tsx:59</a></li></ul></details>
+ <a href="#F08">Liên kết tới F08</a></div></div></details>
+<details class="issue" id="F09" data-rank="P1">
+ <summary><span class="id"><span class="severity P1">P1</span><span class="key">F09</span></span><strong>Hai người cùng dời lịch đều nhận báo lưu thành công</strong><span class="size">Lịch · M</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Lịch của người lưu trước có thể bị thay thế. Một yêu cầu dời giờ cũ vẫn được chấp nhận sau khi job đã bắt đầu.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Gửi đồng thời hai PATCH /jobs/:id/reschedule cho cùng phiên bản. Cả hai trả 200 và version vẫn bằng 1. Chuyển sang IN_PROGRESS rồi gửi yêu cầu cũ, API tiếp tục trả 200 và giờ đã thay đổi.</p></div><div><h3>Vì sao xảy ra</h3><p>App đọc lại trước khi gửi nhưng dữ liệu có thể đổi giữa hai bước. Lệnh ghi chỉ xét job và tổ chức. Đường /schedule đã có điều kiện về phiên bản và trạng thái. ADR-0149 ghi nhận giới hạn này.</p></div><div><h3>Hướng xử lý</h3><p>Truyền expectedVersion, kiểm tra UPCOMING và tăng phiên bản ngay trong cùng câu lệnh ghi. Khi có xung đột, trả lịch mới nhất và giữ lựa chọn đang nhập.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Hai máy dùng cùng phiên bản thì chỉ một máy ghi được. Máy còn lại thấy lịch mới và có thể chọn lại. Job đã bắt đầu, hủy hoặc hoàn tất giữ nguyên. Ngày lịch vẫn theo thiết bị.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F09</summary><div class="json"><div><b>schedule</b><pre tabindex="0">{
+  &quot;before&quot;: 1,
+  &quot;concurrentHttp&quot;: [
+    200,
+    200
+  ],
+  &quot;after&quot;: 1,
+  &quot;staleHttp&quot;: 200,
+  &quot;status&quot;: &quot;IN_PROGRESS&quot;,
+  &quot;updatedAfterStart&quot;: true
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-app/src/components/jobs/RescheduleJob.tsx#L87">App · components/jobs/RescheduleJob.tsx:87</a></li><li><a href="../../../tradie-kite-api/src/routes/jobs/index.ts#L378">API · routes/jobs/index.ts:378</a></li><li><a href="../../../tradie-kite-api/src/routes/jobs/index.ts#L388">API · routes/jobs/index.ts:388</a></li><li><a href="../../../tradie-kite-api/src/services/job.service.ts#L288">API · services/job.service.ts:288</a></li></ul></details>
+ <a href="#F09">Liên kết tới F09</a></div></div></details>
+<details class="issue" id="F10" data-rank="P1">
+ <summary><span class="id"><span class="severity P1">P1</span><span class="key">F10</span></span><strong>Ghi chú cũ khi mất sóng ghi đè nội dung vừa lưu</strong><span class="size">Ghi chú · M</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Một lần đồng bộ thành công có thể làm biến mất ghi chú mới của người khác mà cả hai không nhận được cảnh báo.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Lưu ghi chú ban đầu. Máy A sửa khi mất mạng. Máy B lưu nội dung khác. Gửi UPDATE_NOTES từ A với thời điểm cũ hơn một phút. Máy chủ xác nhận SUCCESS và nội dung trên B bị thay thế. Phiên bản trước và sau khi B lưu cùng bằng 1.</p></div><div><h3>Vì sao xảy ra</h3><p>Hàng đợi gộp các bản ghi chú cục bộ. Core cập nhật theo job và tổ chức mà không kiểm tra bản gốc. Chính sách hiện tại ưu tiên lần ghi tới máy chủ sau cùng. Bảo vệ nháp khi rời màn hình chưa xử lý sửa đồng thời.</p></div><div><h3>Hướng xử lý</h3><p>Chọn cơ chế phát hiện ghi chú đã đổi, chẳng hạn so sánh phiên bản ghi chú gốc. Giữ cả bản trên máy và bản mới trên máy chủ cho tới khi người dùng chọn. Tránh làm sai thứ tự các lệnh chuyển trạng thái đang chờ.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Nếu hai bản khác nhau, không mất bản nào trước khi người dùng quyết định. Nếu giống nhau, đồng bộ gọn một lần. Thử thay đổi khi đang gửi, thoát app và đổi hồ sơ.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F10</summary><div class="json"><div><b>notes</b><pre tabindex="0">{
+  &quot;priorVersion&quot;: 1,
+  &quot;updatedVersion&quot;: 1,
+  &quot;serverHadSecond&quot;: true,
+  &quot;sync&quot;: &quot;SUCCESS&quot;,
+  &quot;oldTextReplacedSecond&quot;: true
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-app/src/hooks/useOfflineQueue.ts#L121">App · hooks/useOfflineQueue.ts:121</a></li><li><a href="../../../tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx#L125">App · screens/jobs/JobDetailScreen.tsx:125</a></li><li><a href="../../../tradie-kite-api/src/routes/jobs/index.ts#L419">API · routes/jobs/index.ts:419</a></li><li><a href="../../../tradie-kite-api/src/routes/sync/index.ts#L89">API · routes/sync/index.ts:89</a></li><li><a href="../../../tradie-kite-api/src/services/job.service.ts#L237">API · services/job.service.ts:237</a></li></ul></details>
+ <a href="#F10">Liên kết tới F10</a></div></div></details>
+<details class="issue" id="F11" data-rank="P1">
+ <summary><span class="id"><span class="severity P1">P1</span><span class="key">F11</span></span><strong>Today báo còn thông báo nhưng hộp thư không hiển thị</strong><span class="size">Thông báo · S</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Một thông báo cũ chưa đọc có thể bị khuất dù Today vẫn hiện số 1. Lỗi xảy ra ngay cả khi tắt push.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Tạo 31 thông báo. Đánh dấu 30 mục mới nhất đã đọc. Truy vấn đếm trả 1, trang mặc định trả 30 mục đã đọc. Gọi tiếp với offset=30 thấy đúng một mục chưa đọc.</p></div><div><h3>Vì sao xảy ra</h3><p>Core hỗ trợ offset và đếm độc lập. Màn Notifications lấy một trang rồi tính số chưa đọc từ trang đó. Thao tác đánh dấu tất cả phụ thuộc số hiện trên màn hình.</p></div><div><h3>Hướng xử lý</h3><p>Lấy số chưa đọc từ máy chủ và cho truy cập mục cũ bằng tải thêm hoặc xem mục chưa đọc. Dùng thứ tự ổn định khi nhiều thông báo cùng thời điểm.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Thử 0, 30, 31 và 61 mục. Từ Today mở được thông báo cũ, đi đến đúng chứng từ và quay về. Sau khi đọc, số trên Today trở về 0. Mục đã đọc vẫn truy cập được.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F11</summary><div class="json"><div><b>inbox</b><pre tabindex="0">{
+  &quot;homeUnread&quot;: 1,
+  &quot;received&quot;: 30,
+  &quot;unreadVisible&quot;: 0,
+  &quot;olderUnread&quot;: 1
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-api/src/routes/notifications/index.ts#L15">API · routes/notifications/index.ts:15</a></li><li><a href="../../../tradie-kite-api/src/routes/notifications/index.ts#L27">API · routes/notifications/index.ts:27</a></li><li><a href="../../../tradie-kite-app/src/screens/notifications/NotificationsScreen.tsx#L268">App · screens/notifications/NotificationsScreen.tsx:268</a></li><li><a href="../../../tradie-kite-app/src/screens/notifications/NotificationsScreen.tsx#L495">App · screens/notifications/NotificationsScreen.tsx:495</a></li><li><a href="../../../tradie-kite-app/src/screens/notifications/NotificationsScreen.tsx#L538">App · screens/notifications/NotificationsScreen.tsx:538</a></li></ul></details>
+ <a href="#F11">Liên kết tới F11</a></div></div></details>
+<details class="issue" id="F12" data-rank="P2">
+ <summary><span class="id"><span class="severity P2">P2</span><span class="key">F12</span></span><strong>Today và Invoices dùng mốc ngày, tuần khác Earnings</strong><span class="size">Báo cáo · S</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Một khoản vào cuối ngày có thể thiếu trên Today. Trong mùa hè, đầu tuần tại Brisbane và Sydney còn lệch nhau một giờ.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Dựng A$110 lúc 23:59:59.999 tại Sydney. Today trả 0, Earnings tháng trả A$110. Tính riêng bằng date-fns với máy Brisbane vào 30/12/2026, khoản lúc 13:30 UTC ngày 27/12 đã sang thứ Hai ở Sydney nhưng vẫn là Chủ nhật ở Brisbane.</p></div><div><h3>Vì sao xảy ra</h3><p>Today so sánh nhỏ hơn endOfDay nên loại chính mili giây cuối. Invoices bắt đầu tuần theo thiết bị. Earnings đã dùng khoảng từ đầu kỳ đến trước đầu kỳ sau tại Sydney. Ca tuần là phép tính tách riêng từ mã, chưa chạy UI thật.</p></div><div><h3>Hướng xử lý</h3><p>Dùng chung khoảng ngày và tuần cho doanh thu ở Sydney. Giữ ngày thiết bị cho lịch công việc và múi giờ tổ chức cho báo cáo thuế.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Thử ngay trước, đúng và sau 00:00, đầu tuần, chuyển mùa. Mỗi khoản nằm trong đúng một kỳ. So sánh Today, Invoices và Earnings với thiết bị ở Brisbane và Perth.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F12</summary><div class="json"><div><b>todayEnd</b><pre tabindex="0">{
+  &quot;today&quot;: 0,
+  &quot;earnings&quot;: 11000
+}</pre></div><div><b>week</b><pre tabindex="0">{
+  &quot;device&quot;: &quot;Australia/Brisbane&quot;,
+  &quot;now&quot;: &quot;2026-12-30T02:00:00.000Z&quot;,
+  &quot;paidAt&quot;: &quot;2026-12-27T13:30:00.000Z&quot;,
+  &quot;deviceStart&quot;: &quot;2026-12-27T14:00:00.000Z&quot;,
+  &quot;sydneyStart&quot;: &quot;2026-12-27T13:00:00.000Z&quot;,
+  &quot;appWeekIncludes&quot;: false,
+  &quot;apiWeekIncludes&quot;: true
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-api/src/routes/tradies/handler.ts#L19">API · routes/tradies/handler.ts:19</a></li><li><a href="../../../tradie-kite-api/src/routes/tradies/handler.ts#L35">API · routes/tradies/handler.ts:35</a></li><li><a href="../../../tradie-kite-api/src/routes/earnings/index.ts#L96">API · routes/earnings/index.ts:96</a></li><li><a href="../../../tradie-kite-app/src/screens/invoices/InvoiceListScreen.tsx#L284">App · screens/invoices/InvoiceListScreen.tsx:284</a></li></ul></details>
+ <a href="#F12">Liên kết tới F12</a></div></div></details>
+<details class="issue" id="F13" data-rank="P2">
+ <summary><span class="id"><span class="severity P2">P2</span><span class="key">F13</span></span><strong>Earnings có doanh thu nhưng mục Recent có thể trống</strong><span class="size">Lịch sử · M</span><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Khách vừa trả một hóa đơn cũ. Nếu có đủ nháp mới, người thợ không thấy khoản vừa nhận trong ba hoạt động gần nhất.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Phát hành hóa đơn cũ, tạo 25 nháp mới hơn rồi thu A$110 hôm nay. Earnings tuần có A$110. Trang /invoices?limit=25 chỉ chứa nháp, không còn dòng đủ điều kiện sau khi lọc.</p></div><div><h3>Vì sao xảy ra</h3><p>App lấy 25 hóa đơn theo ngày tạo, sau đó mới loại nháp và sắp xếp theo ngày thanh toán. Riêng hồ sơ khách cũng chỉ lấy 50 hóa đơn gần đây dù tổng công nợ tính trên tất cả.</p></div><div><h3>Hướng xử lý</h3><p>Lọc và sắp xếp theo thời điểm hoạt động trước khi lấy ba mục gần nhất. Làm rõ giới hạn lịch sử trong hồ sơ khách hoặc cho xem tiếp mà vẫn giữ tổng toàn bộ.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Với 25 nháp mới và một khoản vừa thu, khoản này phải hiện đầu tiên. Không hiển thị nháp hay hóa đơn hủy. Ở hồ sơ có 51 hóa đơn trở lên, cho biết rõ phạm vi danh sách.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của F13</summary><div class="json"><div><b>recent</b><pre tabindex="0">{
+  &quot;previousStatus&quot;: &quot;SENT&quot;,
+  &quot;filteredCount&quot;: 0,
+  &quot;eligibleRecent&quot;: 0,
+  &quot;includesPayment&quot;: false,
+  &quot;earningsCents&quot;: 11000
+}</pre></div><div><b>realPages</b><pre tabindex="0">{
+  &quot;customers&quot;: {
+    &quot;stored&quot;: 26,
+    &quot;first&quot;: 25,
+    &quot;second&quot;: 0
+  },
+  &quot;expenses&quot;: {
+    &quot;stored&quot;: 26,
+    &quot;first&quot;: 25,
+    &quot;second&quot;: 0
+  },
+  &quot;invoices&quot;: {
+    &quot;stored&quot;: 101,
+    &quot;first&quot;: 100,
+    &quot;second&quot;: 0
+  },
+  &quot;totals&quot;: {
+    &quot;fromListCents&quot;: 110000,
+    &quot;fromCustomerCents&quot;: 111100,
+    &quot;customerHistory&quot;: 50,
+    &quot;fromTodayCents&quot;: 111100,
+    &quot;taxExpensesCents&quot;: 28600
+  }
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-app/src/screens/earnings/EarningsScreen.tsx#L82">App · screens/earnings/EarningsScreen.tsx:82</a></li><li><a href="../../../tradie-kite-app/src/screens/earnings/EarningsScreen.tsx#L210">App · screens/earnings/EarningsScreen.tsx:210</a></li><li><a href="../../../tradie-kite-api/src/routes/invoices/index.ts#L165">API · routes/invoices/index.ts:165</a></li><li><a href="../../../tradie-kite-api/src/routes/customers/index.ts#L132">API · routes/customers/index.ts:132</a></li><li><a href="../../../tradie-kite-app/src/screens/customers/CustomerDetailScreen.tsx#L522">App · screens/customers/CustomerDetailScreen.tsx:522</a></li></ul></details>
+ <a href="#F13">Liên kết tới F13</a></div></div></details></div>
+<details><summary class="legend">Cách xếp ưu tiên và ước lượng</summary><p class="guide">P0 cần xử lý trước khi tin cậy luồng thu tại công trình. P1 có thể làm sai số liệu, mất bản sửa hoặc che mất việc cần làm. P2 ảnh hưởng ca biên và lịch sử. S, M, L là ước lượng tương đối về phạm vi thay đổi, từ một màn hoặc truy vấn tới nhiều thao tác cần phối hợp. Mức ưu tiên dựa trên hậu quả và khả năng tái hiện, chưa có tần suất từ production.</p></details>
+</section>
+<section id="features" aria-labelledby="heading-features">
+<h2 id="heading-features">Tính năng nào có thể hoàn thiện ngay?</h2>
+<p>Phạm vi gồm Core API và app React Native. “Làm được ngay” nghĩa là có thể phát triển và kiểm thử logic khi dịch vụ ngoài tắt hoặc được mô phỏng tại biên. Một số thao tác vẫn cần kết nối tới Core. Việc chạy toàn bộ API với cấu hình tối thiểu là mục tiêu riêng ở D1.</p>
+<table aria-label="Khả năng kiểm thử từng tính năng khi dịch vụ ngoài chưa sẵn sàng">
+<thead><tr><th scope="col">Tính năng</th><th scope="col">Phần có thể làm</th><th scope="col">Điều kiện còn lại</th></tr></thead>
+<tbody><tr><th scope="row">Phiên và hồ sơ<span class="state">Một phần</span></th><td>Better Auth đăng ký email và cấp phiên cục bộ. Có thể kiểm thử đăng nhập, đổi hồ sơ và quyền bằng tài khoản thử.</td><td>OTP qua SMS, đăng nhập Google/Apple và gửi email khôi phục cần kênh thật.</td></tr><tr><th scope="row">Kích hoạt tài khoản mới<span class="state">Cần dịch vụ</span></th><td>Có thể kiểm tra logic điều kiện, thông báo còn thiếu và trạng thái duyệt.</td><td>Điện thoại, tra cứu ABN, tài liệu bắt buộc và duyệt hồ sơ cần xác minh riêng. Bản development mô phỏng tra ABN.</td></tr><tr><th scope="row">Customers và Quick Job<span class="state">Có thể làm ngay</span></th><td>Tạo, tìm, sửa khách, xem công nợ và chọn khách cho job. Xử lý F03, F05 và F08.</td><td>Nhập địa chỉ thủ công được. Tạo và sửa hồ sơ khách riêng vẫn cần liên lạc với Core.</td></tr><tr><th scope="row">Today, Jobs và Calendar<span class="state">Có thể làm ngay</span></th><td>Tạo, đặt lịch, bắt đầu tại công trình, ghi chú, hoàn tất và xem lịch. Tập trung F01, F09 và F10.</td><td>Tọa độ, ETA, tuyến đường, SMS và theo dõi trực tiếp phụ thuộc dịch vụ riêng. Kiểm tra thao tác thực trên máy sau.</td></tr><tr><th scope="row">Quotes và quyết định của khách<span class="state">Có thể làm ngay</span></th><td>Tạo, sửa, cấp liên kết riêng, nhận quyết định và chuyển sang job. Đã chạy nhánh chấp nhận qua API.</td><td>Khách thực cần truy cập trang web của TradieKite. Việc chia sẻ qua hệ điều hành và giao tin cần kiểm tra riêng.</td></tr><tr><th scope="row">Bằng chứng hoàn thành<span class="state">Core đã có</span></th><td>Mô tả bằng chữ có thể gửi, đọc lại và thử lại. Hợp đồng API đã duyệt. App chưa có luồng nhập riêng.</td><td>Tệp ảnh hoặc chữ ký lưu từ xa phụ thuộc kho tệp. Mô tả của thợ tách khỏi xác nhận của khách.</td></tr><tr><th scope="row">Invoices và biên nhận<span class="state">Có thể làm ngay</span></th><td>Lập, phát hành, hủy khi hợp lệ, tạo lại, xem công nợ, liên kết hóa đơn và biên nhận. Xử lý F04, F07 và F08.</td><td>Phát hành không tự gửi tin. Đã thấy PDF trả 503 khi kho tệp lỗi. Thanh toán trực tuyến cần Stripe.</td></tr><tr><th scope="row">Tiền mặt và chuyển khoản<span class="state">Có thể làm ngay</span></th><td>Ghi nhận thủ công tiền thực nhận. Đã thử thu tiền mặt và xác nhận chuyển khoản lặp trên Free. F01, F02, F04, F06.</td><td>Xác nhận thủ công không tra ngân hàng. Chuyển khoản cần Core khi ghi từ app. Thẻ, Tap to Pay, Checkout và payout cần Stripe.</td></tr><tr><th scope="row">Offline &amp; sync<span class="state">Một phần</span></th><td>Có hàng đợi cho job, trạng thái, ghi chú, hóa đơn, chữ ký, tiền mặt, chi phí và ảnh. Luồng gửi lại khi mất phản hồi đã qua.</td><td>Tác vụ kẹt cần chỉ rõ nguyên nhân và cách xử lý. Đồng bộ cần kết nối lại Core. Cần kiểm tra lưu trữ native và đổi hồ sơ.</td></tr><tr><th scope="row">Expenses<span class="state">Có thể làm ngay</span></th><td>Solo có thể nhập tay và gắn chi phí vào job. Free thử ghi trả 403 và canWrite=false. Kiểm tra F08.</td><td>Quét biên lai, tải ảnh lên hoặc mở tệp riêng cần OCR hoặc kho tệp tùy thao tác.</td></tr><tr><th scope="row">Earnings và Tax report<span class="state">Có thể làm ngay</span></th><td>Tổng thu, chi và GST của chủ tài khoản Solo tính trong Core. Free thử mở báo cáo trả 403. Đối chiếu F04, F06, F12 và F13.</td><td>Xuất PDF cần lưu tệp. Đối soát với Xero và chuyển tiền ra ngân hàng tách riêng.</td></tr><tr><th scope="row">Hộp thư và đánh giá<span class="state">Một phần</span></th><td>Đọc và đánh dấu thông báo trong Core, kiểm tra F11. Có thể kiểm tra đọc và trả lời đánh giá với dữ liệu thử.</td><td>Nhận push trên thiết bị cần FCM và quyền hệ điều hành. Khách mở liên kết đánh giá cần web.</td></tr><tr><th scope="row">Cài đặt và quyền theo gói<span class="state">Một phần</span></th><td>Kiểm tra hiển thị, màu, dữ liệu theo hồ sơ, hạn mức, quyền Free và Solo từ dữ liệu thử.</td><td>Mua gói, quản lý thanh toán và thay đổi do webhook cần kiểm thử Stripe riêng.</td></tr><tr><th scope="row">Kết nối và tự động hóa<span class="state">Cần dịch vụ</span></th><td>Có thể kiểm tra trạng thái tắt, lỗi mạng, thao tác thủ công thay thế và thử lại có kiểm soát.</td><td>Chưa xác minh Xero, OpenAI, OCR, Maps, tracking, SMS, push, email, R2 và Stripe với nhà cung cấp thật.</td></tr></tbody>
+</table>
+</section>
+<section id="dependencies" aria-labelledby="heading-deps">
+<h2 id="heading-deps">Hai điểm phụ thuộc dịch vụ ngoài</h2>
+<p>Trong môi trường thử, nhiều thao tác nghiệp vụ chạy độc lập. Muốn chạy API khi chưa có cấu hình dịch vụ, cần xem lại D1. Muốn giảm thời gian chờ lúc lưu, xem D2.</p>
+<details class="issue" id="D1" data-rank="">
+ <summary><span class="id"><span class="key">D1</span></span><strong>Core vẫn cần cấu hình dịch vụ ngoài khi khởi động</strong><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Không thể chỉ cung cấp PostgreSQL, Redis và khóa phiên rồi chạy Core như hiện tại.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Trong thư mục cách ly không có .env, chỉ cung cấp cấu hình kết nối dữ liệu, Redis, khóa phiên và chế độ chạy. Cả development và production đều dừng ở bước xác thực cấu hình với mã thoát 1. Có 9 trường bắt buộc thuộc Firebase (3), Stripe (2), Twilio (3) và tra cứu ABN (1).</p></div><div><h3>Vì sao xảy ra</h3><p>Chế độ test tự cấp giá trị thử. Firebase, Stripe và Twilio còn được khởi tạo khi nạp mô-đun. Production có thêm điều kiện cho email. Chín trường là kết quả lần kiểm tra đầu, chưa đại diện toàn bộ yêu cầu vận hành.</p></div><div><h3>Hướng xử lý</h3><p>Nếu mục tiêu là khởi động khi chưa có tài khoản dịch vụ, tách cấu hình theo chức năng và khởi tạo khi dùng. Giữ kiểm tra nghiêm cho chức năng bật, chặn rõ chức năng chưa cấu hình. Không vô hiệu xác thực, phê duyệt hồ sơ hoặc kiểm tra quyền. Cần ADR riêng nếu thay đổi cách khởi động.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Chạy thử cấu hình tối thiểu đã duyệt trong môi trường cô lập. Health, đăng nhập tài khoản hợp lệ, tạo việc và thu thủ công hoạt động. Chức năng tắt trả trạng thái không khả dụng. Cấu hình thiếu của chức năng bắt buộc vẫn phải bị phát hiện.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của D1</summary><div class="json"><div><b>boot</b><pre tabindex="0">{
+  &quot;development&quot;: {
+    &quot;exit&quot;: 1,
+    &quot;missingFieldNames&quot;: [
+      &quot;FIREBASE_PROJECT_ID&quot;,
+      &quot;FIREBASE_CLIENT_EMAIL&quot;,
+      &quot;FIREBASE_PRIVATE_KEY&quot;,
+      &quot;STRIPE_SECRET_KEY&quot;,
+      &quot;STRIPE_WEBHOOK_SECRET&quot;,
+      &quot;TWILIO_ACCOUNT_SID&quot;,
+      &quot;TWILIO_AUTH_TOKEN&quot;,
+      &quot;TWILIO_FROM_NUMBER&quot;,
+      &quot;ATO_ABN_API_GUID&quot;
+    ]
+  },
+  &quot;production&quot;: {
+    &quot;exit&quot;: 1,
+    &quot;missingFieldNames&quot;: [
+      &quot;FIREBASE_PROJECT_ID&quot;,
+      &quot;FIREBASE_CLIENT_EMAIL&quot;,
+      &quot;FIREBASE_PRIVATE_KEY&quot;,
+      &quot;STRIPE_SECRET_KEY&quot;,
+      &quot;STRIPE_WEBHOOK_SECRET&quot;,
+      &quot;TWILIO_ACCOUNT_SID&quot;,
+      &quot;TWILIO_AUTH_TOKEN&quot;,
+      &quot;TWILIO_FROM_NUMBER&quot;,
+      &quot;ATO_ABN_API_GUID&quot;
+    ]
+  }
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-api/src/config/env.ts#L8">API · config/env.ts:8</a></li><li><a href="../../../tradie-kite-api/src/config/env.ts#L56">API · config/env.ts:56</a></li><li><a href="../../../tradie-kite-api/src/config/env.ts#L94">API · config/env.ts:94</a></li><li><a href="../../../tradie-kite-api/src/config/env.ts#L156">API · config/env.ts:156</a></li><li><a href="../../../tradie-kite-api/src/config/firebase.ts#L5">API · config/firebase.ts:5</a></li><li><a href="../../../tradie-kite-api/src/config/stripe.ts#L4">API · config/stripe.ts:4</a></li><li><a href="../../../tradie-kite-api/src/routes/jobs/index.ts#L26">API · routes/jobs/index.ts:26</a></li><li><a href="../../../tradie-kite-app/src/app/App.tsx#L71">App · app/App.tsx:71</a></li></ul></details>
+ <a href="#D1">Liên kết tới D1</a></div></div></details>
+<details class="issue" id="D2" data-rank="">
+ <summary><span class="id"><span class="key">D2</span></span><strong>Lưu job và hóa đơn còn chờ bản đồ hoặc tệp PDF</strong><i aria-hidden="true"></i></summary>
+ <div class="body"><p class="impact">Thao tác chính có thể hoàn thành mà vẫn phải chờ một dịch vụ phụ trả lời.</p><div class="explainer"><div><h3>Cách tái hiện</h3><p>Giả lập mỗi lần tra địa chỉ chờ 300 ms rồi không có kết quả. Bước kiểm tra địa chỉ trả 404, bước tạo job tra lại, tổng hai yêu cầu là 618 ms. Khi lưu PDF chờ 300 ms rồi lỗi, hóa đơn đã có trong DB ở mốc 125 ms nhưng phản hồi tạo mất 315 ms.</p></div><div><h3>Vì sao xảy ra</h3><p>New Job có thể gọi geocode rồi Core gọi lại khi vẫn thiếu tọa độ. API tạo hóa đơn đợi nhánh tạo và lưu PDF dù có xử lý lỗi. Đây là phép đo có chèn độ trễ, chưa đo tốc độ thật của Mapbox, R2 hay giao diện.</p></div><div><h3>Hướng xử lý</h3><p>Dùng một lần tra với giới hạn chờ rõ ràng và cho giữ địa chỉ văn bản khi không định vị được. Chỉ tạo PDF khi cần hoặc sau xác nhận lưu theo cơ chế đã duyệt. Cho biết tình trạng tệp và cho thử lại.</p></div><div><h3>Kiểm tra sau khi sửa</h3><p>Thử tắt, phản hồi chậm, không có kết quả và lỗi lưu. Job giữ nguyên địa chỉ, không sinh tọa độ giả. Hóa đơn được lưu một lần và có thể mở ngay. Khi kho tệp phục hồi, yêu cầu PDF tạo đúng phiên bản.</p></div></div>
+ <div class="trace"><details><summary>Kết quả thử của D2</summary><div class="json"><div><b>optionalWait</b><pre tabindex="0">{
+  &quot;injectedMs&quot;: 300,
+  &quot;geoProviderBoundaryCalls&quot;: 2,
+  &quot;geoStatus&quot;: 404,
+  &quot;createdStatus&quot;: &quot;UPCOMING&quot;,
+  &quot;formAndJobMs&quot;: 618,
+  &quot;billExistsAt125ms&quot;: 1,
+  &quot;invoiceResponseMs&quot;: 315,
+  &quot;billSaved&quot;: true
+}</pre></div><div><b>manual</b><pre tabindex="0">{
+  &quot;quote&quot;: &quot;accepted&quot;,
+  &quot;job&quot;: &quot;INVOICED&quot;,
+  &quot;hasCoordinates&quot;: false,
+  &quot;textProof&quot;: 201,
+  &quot;invoice&quot;: 201,
+  &quot;issue&quot;: &quot;SENT&quot;,
+  &quot;pdf&quot;: 503,
+  &quot;canPayOnline&quot;: false,
+  &quot;cash&quot;: 200,
+  &quot;receipt&quot;: &quot;PAID&quot;,
+  &quot;amountCents&quot;: 11000,
+  &quot;expense&quot;: 201,
+  &quot;report&quot;: {
+    &quot;incomeCents&quot;: 11000,
+    &quot;expensesCents&quot;: 1100,
+    &quot;gstCollectedCents&quot;: 1000,
+    &quot;gstOnExpensesCents&quot;: 100,
+    &quot;gstBalanceCents&quot;: 900
+  },
+  &quot;export&quot;: 503,
+  &quot;freeExpense&quot;: 403,
+  &quot;freeTax&quot;: 403,
+  &quot;freeCanWriteExpenses&quot;: false
+}</pre></div></div></details>
+ <details><summary>Vị trí trong mã nguồn</summary><ul class="code"><li><a href="../../../tradie-kite-app/src/screens/jobs/NewJobScreen.tsx#L229">App · screens/jobs/NewJobScreen.tsx:229</a></li><li><a href="../../../tradie-kite-api/src/routes/maps/index.ts#L15">API · routes/maps/index.ts:15</a></li><li><a href="../../../tradie-kite-api/src/services/job.service.ts#L251">API · services/job.service.ts:251</a></li><li><a href="../../../tradie-kite-api/src/services/mapbox.service.ts#L51">API · services/mapbox.service.ts:51</a></li><li><a href="../../../tradie-kite-api/src/routes/invoices/index.ts#L190">API · routes/invoices/index.ts:190</a></li><li><a href="../../../tradie-kite-api/src/routes/invoices/index.ts#L366">API · routes/invoices/index.ts:366</a></li></ul></details>
+ <a href="#D2">Liên kết tới D2</a></div></div></details>
+</section>
+<section id="plan" aria-labelledby="heading-plan">
+<h2 id="heading-plan">Thứ tự sửa đề xuất</h2>
+<ol class="plan"><li><h3>Giữ đúng khách và khoản thu</h3><p><b>F01–F03</b> · Chặn nhầm job, nhầm khách và khóa mất chữ ký. Giữ đối soát tiền mặt, tách hồ sơ và các thao tác độc lập. Nếu phát hiện dữ liệu đã trả một phần, đưa F04 vào cùng đợt.</p></li><li><h3>Khớp sổ và kỳ báo cáo</h3><p><b>F04–F08</b> · Thống nhất số còn nợ, gửi lại an toàn, thời điểm thu, hạn trả và tổng toàn bộ danh sách. Chốt quy tắc ngày trước khi đổi hợp đồng API.</p></li><li><h3>Giữ bản sửa và tìm lại hoạt động</h3><p><b>F09–F13</b> · Đối chiếu hai thiết bị, hiển thị thông báo cũ, thống nhất thời gian và lịch sử gần đây. Chạy lại các ca tổng và quyền trước khi nghiệm thu.</p></li></ol>
+<h3>Sau khi dữ liệu đã ổn định</h3>
+<ul class="list"><li><b>Offline &amp; sync giải thích được lỗi</b> · Đã có danh sách chờ và tạm dừng. Lưu mã lỗi an toàn, nêu đúng mục cần xử lý và cho thử lại theo nhóm liên quan. Giữ khóa chống thu hoặc nhắc lại khi tiền mặt đang chờ.</li><li><b>Biên bản hoàn thành bằng chữ trên app</b> · PUT cùng nội dung trả 201 rồi 200, nội dung khác trả 409, GET trả 200. Có thể thêm ghi chú hoàn thành tùy chọn cho job đã xong. ADR-0147 duyệt phần API. Luồng app cần được duyệt riêng.</li><li><b>Nháp khách và báo giá khi mất mạng</b> · Đường lưu khách và báo giá hiện gọi trực tiếp Core. Nếu ưu tiên làm ngoại tuyến, bảo vệ nháp theo hồ sơ, liên kết khách tạm, xử lý xung đột và chỉ cấp liên kết cho khách khi Core xác nhận.</li></ul>
+</section>
+<section id="checks" aria-labelledby="heading-checks">
+<h2 id="heading-checks">Phạm vi đã kiểm tra</h2>
+<dl><div><dt>Bản mã</dt><dd>Nhánh dev, HEAD 4002086 kèm thay đổi chưa commit. Bản sao lúc 12:21 ngày 30/12/2026 theo giờ Brisbane, tách khỏi các chỉnh sửa song song. Dấu nhận diện bản mã nằm trong evidence.json.</dd></div><div><dt>Kiểm tra nền</dt><dd>Core đạt type-check và 440/440 test thuộc 78 bộ trên cơ sở dữ liệu mới. App đạt type-check và 873/873 test thuộc 76 bộ. Lint app có 0 lỗi và 11 cảnh báo.</dd></div><div><dt>Đối chiếu tuyến API</dt><dd>147 vị trí gọi trực tiếp trong 55 tệp TypeScript của app, gộp thành 105 cặp phương thức và đường dẫn. Fastify đăng ký đủ 105 ở cả đường dẫn gốc lẫn /api/v1. Đây chỉ là kiểm tra định tuyến.</dd></div><div><dt>Đo hành vi</dt><dd>20 kịch bản chẩn đoán riêng bằng Vitest và Fastify, gồm một kịch bản nối hàng đợi Zustand trong Jest với Core qua loopback. Thêm kiểm tra nạp cấu hình và phép tính ranh giới tuần. Kết quả chẩn đoán ghi cả hành vi sai.</dd></div><div><dt>Dữ liệu thử</dt><dd>Cụm PostgreSQL 17 với 25 migration và Redis 8 tách riêng. Tài khoản tổng hợp dùng phiên Better Auth, hồ sơ chủ, tổ chức giả lập đã kích hoạt và bật GST. Trạng thái Solo được tạo bằng dữ liệu thử. Core chạy với vai trò giới hạn.</dd></div><div><dt>Giới hạn</dt><dd>Không chạy app trên iPhone, Android hoặc simulator. Chưa thử quy trình đăng ký công khai từ đầu, hệ điều hành lưu dữ liệu khi tắt cưỡng bức, web hiển thị thật, tốc độ mạng thực hay nhà cung cấp thật. Không gửi tin, chuyển tiền hoặc tác động công việc thật.</dd></div></dl>
+<h3>Những luồng đã chạy đúng trong môi trường thử</h3>
+<ul class="list"><li><b>Free · mất phản hồi</b><p>Tạo job, bắt đầu, ghi chú, hoàn tất, lập hóa đơn rồi ghi tiền mặt. Bỏ phản hồi đầu sau khi máy chủ đã xử lý, khôi phục hàng đợi và gửi lại cả sáu mục. Còn đúng một job, một hóa đơn PAID, một dòng thu, một lượt hạn mức và không còn mục chờ.</p></li><li><b>Free · chuyển khoản thủ công</b><p>Hủy hóa đơn chưa thu, lập lại cho cùng job và xác nhận chuyển khoản hai lần. Hai lần trả 200, sổ có đúng một dòng A$110. Thử hủy sau khi thu trả 409.</p></li><li><b>Solo · từ báo giá đến báo cáo</b><p>Khách chấp nhận liên kết thử qua Core. Job được xếp lịch, bắt đầu tại chỗ và hoàn tất dù không có tọa độ. Ghi mô tả, lập và phát hành hóa đơn, thu A$110, liên kết riêng hiện PAID. Chi phí A$11. Dữ liệu thử cho GST đầu ra A$10, đầu vào A$1 và chênh lệch A$9.</p></li><li><b>Quyền và tệp</b><p>Free không ghi được chi phí và không xem được báo cáo thuế trong ca thử. Khi giả lập kho tệp lỗi, xuất PDF hóa đơn và PDF báo cáo cùng trả 503. Chức năng ghi dữ liệu thủ công vẫn hoạt động.</p></li><li><b>Ký rồi thu khi kho tệp sẵn sàng</b><p>Đối chứng trên dịch vụ lưu trữ giả lập thành công. Ba bước đồng bộ xong, có chữ ký, hóa đơn PAID và đúng một dòng thu.</p></li></ul>
+<div class="links">
+<a href="checks.md">Cách tái hiện</a><a href="evidence.json">Dữ liệu thử (JSON)</a><a href="routes.csv" download>147 vị trí gọi API (CSV)</a><a href="README.md">Báo cáo đầy đủ</a>
+</div>
+</section>
+</main>
+<footer><div class="wrap row"><span>TradieKite · TRAD-165 · Chỉ rà soát, chưa sửa mã sản phẩm</span><a href="#top">Về đầu trang ↑</a></div></footer>
+<script>
+(()=>{
+ const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s))
+ const q=$('#query'), toggle=$('#expand'), rows=all('#cases>.issue'), buttons=all('[data-p]'), visible=()=>rows.filter(row=>!row.hidden)
+ const fold=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim()
+ const words=rows.map(row=>fold(Array.from(row.querySelectorAll(':scope>summary,.impact,.explainer,.code')).map(x=>x.textContent).join(' ')))
+ let p=''
+ const state=()=>{let open=visible();toggle.hidden=!open.length;toggle.setAttribute('aria-controls','cases');toggle.textContent=open.every(r=>r.open)?'Thu gọn tất cả':'Mở tất cả'}
+ function filter(){
+  const s=fold(q.value).split(' ').filter(Boolean)
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===p)))
+  rows.forEach((r,i)=>r.hidden=(p!==''&&r.dataset.rank!==p)||!s.every(w=>words[i].includes(w)))
+  const n=visible().length
+  $('#result').textContent=n+' / '+rows.length+' tình huống'
+  $('#empty').hidden=n>0
+  state()
+ }
+ const reset=()=>{p='';q.value='';filter()}
+ buttons.forEach(b=>b.addEventListener('click',()=>{p=b.dataset.p;filter()}))
+ q.addEventListener('input',filter)
+ $('#reset').addEventListener('click',()=>{reset();q.focus()})
+ toggle.addEventListener('click',()=>{const next=!visible().every(r=>r.open);visible().forEach(r=>r.open=next);state()})
+ rows.forEach(r=>r.addEventListener('toggle',state))
+ $('#controls').hidden=false
+ filter()
+ function jump(){
+   const target=document.getElementById(location.hash.slice(1))
+   if(target?.classList.contains('issue')){
+     if(target.hidden)reset()
+     target.open=true
+     target.scrollIntoView({block:'start'})
+   }
+ }
+ addEventListener('hashchange',jump)
+ jump()
+ let saved=[]
+ addEventListener('beforeprint',()=>{saved=all('.issue').map(r=>[r,r.hidden,r.open]);saved.forEach(([r])=>{r.hidden=false;r.open=true})})
+ addEventListener('afterprint',()=>{saved.forEach(([r,h,o])=>{r.open=o;r.hidden=h});state()})
+})()
+</script>
+</body>
+</html>
