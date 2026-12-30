@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from '
 import { join } from 'node:path'
 import { parseArgs, parseEnv } from 'node:util'
 import { runDirectRealtime } from '../src/services/missed-call/direct-realtime'
+import { directGreeting } from '../src/services/missed-call/voice-copy'
 
 const sampleRate = 24_000
 const byteRate = 2 * sampleRate
@@ -97,6 +98,7 @@ export async function direct(args: string[]) {
     return
   }
   if ([values.text, values.wav !== undefined, values.mic].filter(Boolean).length > 1) throw Error(usage)
+  console.log(directGreeting)
   let input: { pcm: Buffer } | { text: string }
   if (values.wav !== undefined) {
     const info = lstatSync(values.wav)

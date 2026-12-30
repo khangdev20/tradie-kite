@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { fallback } from '../../src/services/missed-call/session'
+import { replyStyle } from '../../src/services/missed-call/voice-copy'
 import { sampleMessage, simulation } from '../fixtures/missed-call-flow'
 
 type Run = ReturnType<typeof simulation>
@@ -22,6 +23,37 @@ async function played(run: Run) {
   run.advance(10)
   return call
 }
+
+describe('ADR-0152 | caller guidance', () => {
+  it('guides ordinary replies, privacy warnings and early exits separately', () => {
+    expect(replyStyle).toMatch(/Skip greetings and introductions.*answer honestly/)
+    expect(replyStyle).toMatch(/apologise or correct.*No worries/)
+    expect(replyStyle).toContain('at most one short question')
+    expect(replyStyle).toMatch(/refusal of AI.*take care/)
+    expect(replyStyle).toMatch(/access codes.*never request or repeat/)
+    expect(replyStyle).toMatch(/privacy.*over the phone or in chat.*request a time with the tradie/)
+  })
+
+  it('discloses AI once before consent, supports replay and uses the reply style only after handoff', async () => {
+    const call = simulation().forward('busy')
+    if (call.action.kind !== 'greet') throw Error('Expected the disclosure')
+    const greeting = call.action.text
+    expect(greeting.match(/\bAI\b/g)).toHaveLength(1)
+    expect(greeting).toContain('Example Plumbing')
+    expect(greeting).toMatch(/Press 1.*AI assistant.*processed overseas.*check the summary.*send it to the tradie.*Press 2.*0 to decline/)
+    expect(call.press('2')).toMatchObject({ kind: 'greet', text: greeting })
+    const action = transfer(call)
+    expect(call.connect(action.token)).toMatchObject({ kind: 'accept-sip', createResponse: false })
+    const first = await call.send({ kind: 'socket.ready' })
+    expect(first).toMatchObject({ kind: 'collect', text: expect.stringContaining(replyStyle) })
+    if (first.kind !== 'collect') throw Error('Expected the first collection prompt')
+    const next = await call.send({ kind: 'response.done', turn: first.turn, status: 'completed', costMicros: 500 })
+    expect(next).toMatchObject({ kind: 'collect', text: first.text })
+    expect(first.text).not.toContain(greeting)
+    expect(first.text).toContain('callback number explicitly')
+    expect(first.text).toContain('confirm after the read-back')
+  })
+})
 
 describe('ADR-0152 | admission and independent deadlines', () => {
   it('never answers without a phone budget and never transfers without AI credit', () => {

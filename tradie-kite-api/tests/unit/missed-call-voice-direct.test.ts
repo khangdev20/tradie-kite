@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { direct, readWave, writeWave } from '../../scripts/voice-direct'
 import { runDirectRealtime } from '../../src/services/missed-call/direct-realtime'
+import { directGreeting } from '../../src/services/missed-call/voice-copy'
 
 vi.mock('../../src/services/missed-call/direct-realtime', () => ({ runDirectRealtime: vi.fn() }))
 vi.mock('node:child_process', () => ({ execFileSync: () => { throw Error('Unexpected subprocess') } }))
@@ -40,6 +41,8 @@ describe('Direct voice input', () => {
     try {
       writeFileSync(path, writeWave(audio))
       await direct([])
+      expect(log.mock.calls.flat().filter(line => line === directGreeting)).toHaveLength(1)
+      expect(directGreeting.match(/\bAI\b/g)).toHaveLength(1)
       await direct(['--wav', path])
       await expect(direct(['--wav', path, '--mic', '--live'])).rejects.toThrow('voice:direct')
       await expect(direct(['--live', '--wav', path])).rejects.toThrow('dedicated Voice')

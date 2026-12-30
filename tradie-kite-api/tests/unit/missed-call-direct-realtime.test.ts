@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runDirectRealtime } from '../../src/services/missed-call/direct-realtime'
+import { directGreeting, replyStyle } from '../../src/services/missed-call/voice-copy'
 
 const options = {
   projectId: 'proj_synthetic',
@@ -59,9 +60,13 @@ describe('AI-05 direct Realtime voice check, synthetic data and mock sockets onl
         output: { format: { type: 'audio/pcm', rate: 24000 }, voice: 'marin' },
       },
     }) }])
-    expect(socket.messages[0].session?.instructions).toContain('Never ask for a street address')
-    expect(socket.messages[0].session?.instructions).toContain('which suburb')
-    expect(socket.messages[0].session?.instructions).toContain('tradie must confirm')
+    const instructions = socket.messages[0].session?.instructions
+    expect(instructions).toContain(replyStyle)
+    expect(instructions).not.toContain(directGreeting)
+    expect(instructions).toContain('Never ask for a street address')
+    expect(instructions).toContain('which suburb')
+    expect(instructions).toContain('tradie must confirm')
+    expect(instructions).not.toContain('callback number')
     socket.receive('session.updated', { session: { model, ...socket.messages[0].session } })
     expect(socket.messages.slice(1)).toEqual([
       { type: 'conversation.item.create', item: {

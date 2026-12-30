@@ -20,6 +20,10 @@ Bộ kiểm thử [lưu và duyệt](../tradie-kite-api/tests/integration/missed
 
 Khi số Úc đang chờ duyệt, có thể kiểm tra một lượt hỏi đáp độc lập bằng [WebSocket Realtime](https://developers.openai.com/api/docs/guides/realtime-websocket). Dùng Node 24 trên máy thử. Nhập dữ liệu giả, không đưa nội dung của khách thật vào bài thử. Lệnh này không cần số điện thoại, SIP, webhook hay quyền truy cập DB.
 
+Mỗi lần chạy, terminal hiện lời giới thiệu AI một lần trước khi nhận đầu vào. Tệp WAV chỉ chứa câu trả lời tiếp theo. Trên đường gọi mô phỏng, lời chào xin phép vẫn có phím nghe lại và từ chối. Khi khách hỏi trực tiếp, trợ lý vẫn nói rõ mình là AI.
+
+Khi nghe thử, kiểm tra trợ lý đáp “No worries” nếu khách xin lỗi, dùng thông tin vừa sửa và chỉ hỏi một điều còn thiếu. Nếu khách đề nghị gửi mã cửa hoặc thông tin thẻ, trợ lý cần nhắc khách giữ kín qua cả điện thoại và chat, rồi đề nghị giúp xin khung giờ với thợ. Thợ xác nhận lịch. Chỉ dùng câu giả định, không đọc mã hay số thẻ thật.
+
 Chạy trong `tradie-kite-api`. Không có `--live`, lệnh chỉ kiểm tra đầu vào trên máy, không đọc khóa hoặc gửi dữ liệu. Dùng một trong các cách sau.
 
 ```sh
