@@ -10,6 +10,7 @@
     "test": "vitest run",
     "voice:preflight": "tsx scripts/voice-preflight.ts",
     "voice:rehearse": "tsx scripts/voice-rehearsal.ts",
+    "voice:direct": "tsx scripts/voice-direct.ts",
     "type-check": "tsc --noEmit -p tsconfig.check.json",
     "db:generate": "node ../scripts/with-1password.mjs -- drizzle-kit generate",
     "db:migrate": "node ../scripts/with-1password.mjs -- drizzle-kit migrate",
