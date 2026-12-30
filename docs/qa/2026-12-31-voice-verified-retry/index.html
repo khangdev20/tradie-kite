@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-221 · Mở lượt sau khi xác minh số gọi</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f8f4;color:#153437;font:17px/1.55 -apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:970px;margin:auto;padding:38px 25px}
+section,header{border-bottom:1px solid #b6cdca;padding:12px 0 18px}
+h1,h2{line-height:1.2;letter-spacing:-.02em;margin:12px 0}h1{font-size:clamp(32px,4.7vw,45px)}
+a,small{color:#065c52;font-weight:670}a{display:inline-flex;min-height:48px;align-items:center;margin-right:18px;text-underline-offset:4px}
+a:focus-visible{outline:3px solid #157a72;outline-offset:2px}
+p,figure{margin:12px 0}figcaption{margin:10px 0;color:#335359}
+img{width:100%;height:auto;display:block;border-radius:7px}
+@media(max-width:500px){main{padding:18px 16px}body{font-size:16px}}
+</style>
+</head>
+<body><main>
+<header id="top">
+<small>TRAD-221 · GCP DEV · 31/12/2026 · BRISBANE</small>
+<h1>Cuộc gọi đã đến Dev và dừng ở bước PIN</h1>
+<p>Chủ dự án duyệt một lượt mới theo ADR-0170. Lượt cũ đã hết hạn mà chưa kết nối. Đã mở lúc <strong>03:19:19</strong> giờ Brisbane. Dev nhận cuộc lúc <strong>03:19:29</strong>. Lượt đã dùng và đóng sau 31 giây.</p>
+<nav aria-label="Nội dung"><a href="#outcome">Kết quả</a><a href="#caller">Số gọi</a><a href="#dev">Phiên thử</a></nav>
+</header>
+<section id="outcome">
+<h2>Cuộc gọi thật đầu tiên sau khi xác minh</h2>
+<figure><img src="result.png" alt="Telnyx ghi nhận lệnh trả lời, một sự kiện phím bấm, kết quả thu phím không hợp lệ và kết thúc. Không còn cuộc nào hoạt động.">
+<figcaption>Đối chiếu chuỗi sự kiện Telnyx với trạng thái phiên. Mong đợi nhận đủ sáu phím hợp lệ rồi mới nối AI. Có một sự kiện phím bấm và kết quả <code>invalid</code>. Dữ liệu phím đã được che nên không kết luận người gọi nhập sai mã. Phiên đóng trước khi chặng âm thanh OpenAI bắt đầu.</figcaption></figure>
+<p>Hai bản ghi cước cùng cuộc gọi có chi phí 0,0012 USD và 0,003 USD. Chưa đối chiếu hóa đơn cuối cùng hoặc phí từ nhà mạng di động.</p>
+<p>Webhook phụ <code>call.answered</code> giao không thành công. Dev vẫn chạy lệnh thu phím. Các sự kiện nhận và kết thúc cuộc gọi đã tới Dev. Chưa có bằng chứng cho thấy lỗi giao sự kiện phụ gây ra kết quả thu phím không hợp lệ.</p>
+</section>
+<section id="caller">
+<h2>Số di động đã khớp</h2>
+<figure><img src="caller.png" alt="Số từng nhận D61 có trong danh sách xác minh. PIN mới được lưu ẩn.">
+<figcaption>Đối chiếu danh sách Telnyx với số bị từ chối trước đó. Mong đợi đúng SIM và đúng số nhận. Đã tìm thấy một số khớp, số nhận vẫn gắn với Dev. Đã thay riêng PIN trong 1Password.</figcaption></figure>
+</section>
+<section id="dev"><h2>Kiểm tra trước khi cấp lượt</h2>
+<figure><img src="dev.png" alt="Kết quả kiểm tra Cloud Run Dev và xác nhận tiến trình giám sát đã chờ một cuộc gọi.">
+<figcaption>Kiểm tra khi chưa chuyển lưu lượng và sau khi chuyển. Mong đợi API hoạt động, từ chối yêu cầu trái phép và chỉ mở một lượt có giám sát. Các bước đều đạt. Giờ trong log là UTC.</figcaption></figure>
+<p>Giữ bản API <code>9e461d9</code> và tiến trình <code>7663efb</code>. Đã đối chiếu kết quả của báo cáo <code>52dd0db</code>. Không thay đổi SIM hay tăng ngân sách. Ảnh chụp kết quả lệnh đã lọc dữ liệu riêng tư.</p>
+<p>Không tự gia hạn hoặc cấp thêm lượt. Chưa kiểm chứng trò chuyện hai chiều qua điện thoại.</p>
+</section>
+<a href="#top">Về đầu trang</a>
+</main></body></html>
