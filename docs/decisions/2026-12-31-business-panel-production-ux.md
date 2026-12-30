@@ -1,18 +1,18 @@
 # ADR-0169 · Bố cục và nội dung Business Panel cho vận hành hằng ngày
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Ưu tiên xử lý thông báo sai, đường dẫn sang dữ liệu mẫu và thao tác thử lại ở nhóm Website. Giữ nguyên các đường dẫn hiện có và luồng xác nhận trước khi xuất bản.
-- [ ] Thống nhất điều hướng, vị trí tài khoản và thứ bậc tiêu đề giữa các mục chính. Trên Overview, đưa lịch và việc cần xử lý lên trước các chỉ số. Giữ shadcn/ui, Inter và bảng màu hiện tại.
-- [ ] Áp dụng cùng nguyên tắc cho tám màn Work và Money. Viết lại nội dung tiếng Anh Úc cho từng trạng thái và kiểm tra đích đến của mỗi thao tác.
+- [x] Ưu tiên xử lý thông báo sai, đường dẫn sang dữ liệu mẫu và thao tác thử lại ở nhóm Website. Giữ nguyên các đường dẫn hiện có và luồng xác nhận trước khi xuất bản.
+- [x] Thống nhất điều hướng, vị trí tài khoản và thứ bậc tiêu đề giữa các mục chính. Trên Overview, đưa lịch và việc cần xử lý lên trước các chỉ số. Giữ shadcn/ui, Inter và bảng màu hiện tại.
+- [x] Áp dụng cùng nguyên tắc cho tám màn Work và Money. Viết lại nội dung tiếng Anh Úc cho từng trạng thái và kiểm tra đích đến của mỗi thao tác.
 
 ## Serious impacts
 
-- [ ] Chủ doanh nghiệp có thể hiểu nhầm tình trạng xuất bản hoặc gói đang trả tiền. Chỉ hiện kết luận khi có dữ liệu xác thực. Tách màn mẫu khỏi luồng thật và cho phép thử lại đúng yêu cầu đọc.
-- [ ] Thay đổi thứ tự có thể làm người dùng bỏ sót nợ quá hạn, gửi nhắc nhầm hoặc lộ số liệu cho quản lý. Giữ việc quá hạn trong nhóm cần xử lý, duy trì phân quyền từ máy chủ và bước xác nhận. Không tự gửi, tự xuất bản hay tự thử lại thao tác ghi.
-- [ ] Khi đổi màn hình, người dùng bàn phím có thể mất tiêu điểm hoặc nội dung đang nhập. Giữ cảnh báo bỏ nháp, điều hướng đúng hồ sơ và kiểm tra bàn phím ở mọi kích thước.
+- [x] Chủ doanh nghiệp có thể hiểu nhầm tình trạng xuất bản hoặc gói đang trả tiền. Chỉ hiện kết luận khi có dữ liệu xác thực. Tách màn mẫu khỏi luồng thật và cho phép thử lại đúng yêu cầu đọc.
+- [x] Thay đổi thứ tự có thể làm người dùng bỏ sót nợ quá hạn, gửi nhắc nhầm hoặc lộ số liệu cho quản lý. Giữ việc quá hạn trong nhóm cần xử lý, duy trì phân quyền từ máy chủ và bước xác nhận. Không tự gửi, tự xuất bản hay tự thử lại thao tác ghi.
+- [x] Khi đổi màn hình, người dùng bàn phím có thể mất tiêu điểm hoặc nội dung đang nhập. Giữ cảnh báo bỏ nháp, điều hướng đúng hồ sơ và kiểm tra bàn phím ở mọi kích thước.
 
 ## Metadata
 
@@ -88,7 +88,7 @@ Tương phản chữ thường từ 4,5:1, chữ lớn và chỉ báo từ 3:1. 
 
 ## 5. Human Sign-off
 
-- **Decision** `PENDING_HUMAN_APPROVAL`
-- **Approver** Chờ chủ dự án xác nhận.
-- **Date approved** Chưa duyệt.
-- **Notes** Phê duyệt ADR-0168 trước đó chỉ áp dụng cho việc chuyển component và chỉnh tương phản ba nhãn.
+- **Decision** `APPROVED`
+- **Approver** Chủ dự án xác nhận trong cuộc trò chuyện.
+- **Date approved** 2026-12-31.
+- **Notes** “Duyệt ADR-0169, làm cả ba đợt”. Giữ shadcn/ui và bảng màu hiện tại.
