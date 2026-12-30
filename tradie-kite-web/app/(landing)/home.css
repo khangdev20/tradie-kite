@@ -51,6 +51,11 @@
     top: calc(100% + 0.15em);
   }
 
+  .tk-home .text-link .home-mark svg {
+    top: calc(100% - 0.15em);
+    height: 0.375em;
+  }
+
   .tk-home #walkthrough [role="tab"]::before {
     content: "";
     position: absolute;

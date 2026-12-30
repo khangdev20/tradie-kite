@@ -67,25 +67,33 @@ function Hero() {
               <HomeActions />
             </div>
           </div>
-          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium text-muted-green max-sm:contents">
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 min-[23rem]:gap-x-6 min-[26rem]:justify-start sm:contents">
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm font-medium text-muted-green max-sm:contents xl:gap-x-6">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 min-[23rem]:gap-x-6 min-[26rem]:justify-start sm:contents">
               <p className="max-[26rem]:contents sm:w-full">
                 <span>Up to 30 jobs a month on Free.</span>{" "}
                 <span className="max-[26rem]:order-last max-[26rem]:w-full max-[26rem]:text-center">
                   No credit card required.
                 </span>
               </p>
-              <a className="text-link max-[26rem]:-my-2.5" href="#pricing" data-home-action="plans">
+              <a
+                className="text-link font-bold decoration-forest-green/70 max-[26rem]:-my-2.5"
+                href="#pricing"
+                data-home-action="plans"
+              >
                 See plans
               </a>
             </div>
             <a
               href="#ai-preview"
               data-home-action="ai-preview"
-              className="text-link justify-self-center max-sm:mt-1"
+              className="text-link group justify-self-center text-center text-[1rem]/6 font-bold tracking-tight no-underline hover:text-deep-forest max-sm:mt-1 forced-colors:underline"
             >
-              See 5 ways AI could help
-              <StitchIcon name="arrow-right" size={18} className="rotate-90" />
+              <PenMark>See 5 ways AI could help</PenMark>
+              <StitchIcon
+                name="arrow-right"
+                size={20}
+                className="rotate-90 motion-safe:transition-transform duration-500 ease-(--home-ease) motion-safe:group-hover:translate-y-0.5"
+              />
             </a>
             <Link
               href="/find"
@@ -93,7 +101,7 @@ function Hero() {
               className="group inline-flex min-h-11 w-fit items-center gap-1 max-sm:z-10 max-sm:max-w-1/2 max-sm:flex-col max-sm:items-start max-sm:gap-2 max-sm:self-end max-sm:[grid-area:4/1]"
             >
               <span>Need a local tradie?</span>
-              <span className="inline-flex items-center gap-2 font-semibold text-forest-green underline decoration-forest-green/50 underline-offset-4 group-hover:decoration-current">
+              <span className="inline-flex items-center gap-2 font-bold text-forest-green underline decoration-forest-green/70 underline-offset-4 group-hover:decoration-current">
                 Find one <StitchIcon name="arrow-right" size={18} />
               </span>
             </Link>
