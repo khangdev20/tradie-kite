@@ -82,9 +82,15 @@ Tương phản chữ thường từ 4,5:1, chữ lớn và chỉ báo từ 3:1. 
 
 ## 4. Verification Plan
 
-- [ ] Chạy type-check, lint, build, test UI và test HTTP Panel với PostgreSQL và Redis tạm. Thêm ca kiểm thử cho từng lỗi tái hiện và thao tác thử lại.
-- [ ] So ảnh 320, 390, 768 và 1440 px cho chủ và quản lý, ngày trống, sáu việc, chữ dài, không có gói, bản dựng lỗi và đổi hồ sơ. Kiểm tra tám màn nghiệp vụ và các điểm vào Website.
-- [ ] Thử bàn phím, cây truy cập, trình đọc màn hình, vùng bấm, tương phản, zoom và giảm chuyển động. Kiểm tra không mất nháp, không gửi lặp, không lộ tiền cho quản lý, không viết dữ liệu khi chỉ điều hướng.
+- [x] Chạy type-check, lint, build, test UI và test HTTP Panel với PostgreSQL và Redis tạm. Thêm ca kiểm thử cho từng lỗi tái hiện và thao tác thử lại.
+- [x] So ảnh 320, 390, 768 và 1440 px cho chủ và quản lý, ngày trống, sáu việc, chữ dài, không có gói, bản dựng lỗi và đổi hồ sơ. Kiểm tra tám màn nghiệp vụ và các điểm vào Website.
+- [x] Thử bàn phím, cây truy cập, trình đọc màn hình mô phỏng, vùng bấm, tương phản, dàn trang tương đương zoom 200% và giảm chuyển động. Kiểm tra không mất nháp, không gửi lặp, không lộ tiền cho quản lý, không viết dữ liệu khi chỉ điều hướng.
+
+### Kết quả ngày 31/12/2026
+
+- Website `b0a1501`, Overview `ffbdd12`, Work và Money `d9bc8df`. Bộ kiểm thử UI lần lượt đạt 196, 199 và 212 ca. Kiểm thử HTTP đạt 102/102. Type-check và build đạt. Lint còn một cảnh báo cũ trong `server/routes/sites.ts`.
+- [Báo cáo TRAD-211 và 48 ảnh trước, sau](../qa/2026-12-31-business-panel-production-ux/index.html) ghi lại phạm vi 144 lượt kiểm tra Chrome. Đã dùng phiên và API giả lập, cây truy cập Chrome và Guidepup Virtual Screen Reader.
+- Chưa thử với VoiceOver hoặc NVDA thật, phím zoom trên trình duyệt, thiết bị vật lý hay dịch vụ production. Kết quả cục bộ không phải chứng nhận WCAG.
 
 ## 5. Human Sign-off
 
