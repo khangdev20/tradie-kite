@@ -1,15 +1,15 @@
-# TradieMate — Community Standards
+# TradieKite — Community Standards
 
 **Version:** 2026-11-29
 **Effective date:** 29 November 2026
 
-> **Draft — pending Australian legal review.** This document is a working draft written to match how TradieMate actually works. It is not final legal advice and must be reviewed by an Australian lawyer before launch. These Standards form part of the [Terms & Conditions](./terms-and-conditions.md).
+> **Draft — pending Australian legal review.** This document is a working draft written to match how TradieKite actually works. It is not final legal advice and must be reviewed by an Australian lawyer before launch. These Standards form part of the [Terms & Conditions](./terms-and-conditions.md).
 
 ---
 
 ## 1. Why we have these Standards
 
-TradieMate is software that helps tradies manage jobs, invoices and payments, and that shows some information to their customers (such as live tracking and pay pages). These Community Standards set the basic rules for using TradieMate fairly, honestly and safely. They apply to every tradie, and to everyone who opens a TradieMate page as a customer.
+TradieKite is software that helps tradies manage jobs, invoices and payments, and that shows some information to their customers (such as live tracking, quote and pay pages). These Community Standards set the basic rules for using TradieKite fairly, honestly and safely. They apply to every tradie, and to everyone who opens a TradieKite page as a customer.
 
 Breaking these Standards can lead to a warning, suspension, or closure of an account, as set out in the Terms.
 
@@ -18,27 +18,27 @@ Breaking these Standards can lead to a warning, suspension, or closure of an acc
 - Give true account details: your real name, mobile number, email and ABN.
 - Only upload licences, insurance, White Card or other documents that are genuine and yours. Do not upload fake, altered or someone else's documents.
 - Keep invoices and records honest. Do not create fake invoices, fake payments or misleading tax records. Cash is income and must be recorded like any other payment — there is no off-the-books mode.
-- Do not claim or imply that TradieMate endorses, vets or guarantees you. TradieMate shows only what you upload, labelled as supplied by you.
+- Do not claim or imply that TradieKite endorses, vets or guarantees you. TradieKite shows only what you upload, labelled as supplied by you.
 
 ## 3. Treat people fairly
 
 - Deal with your customers honestly and fairly, and do the work you agree to.
-- Communicate respectfully. No harassment, threats, abuse, discrimination or hate toward customers, other tradies, or TradieMate staff.
-- Do not use TradieMate to scam, defraud, pressure or mislead anyone.
+- Communicate respectfully. No harassment, threats, abuse, discrimination or hate toward customers, other tradies, or TradieKite staff.
+- Do not use TradieKite to scam, defraud, pressure or mislead anyone.
 
 ## 4. Respect privacy and customer data
 
 - Only add a customer's details if you have the right to, and use them only to do the job and manage the invoice and payment.
 - Do not share, sell or misuse customer information, photos or contact details.
-- Use arrival alerts and messages for their real purpose. Respect opt-outs — a customer can reply **STOP** to stop promotional SMS.
+- Use arrival alerts and messages for their real purpose. Respect opt-outs and do not send unsolicited promotional SMS.
 - Do not misuse live tracking. Tracking is for showing a customer your arrival for their own job, only while it is on.
 
 ## 5. Follow the law
 
-- Use TradieMate only for lawful trade work and business.
-- Hold the licences, insurance and registrations your work legally requires. TradieMate storing a document does not make it valid or you compliant.
-- Meet your own tax and GST obligations. TradieMate's tax figures are estimates, not advice.
-- Do not use TradieMate for any illegal activity, including fraud, money laundering, or avoiding tax.
+- Use TradieKite only for lawful trade work and business.
+- Hold the licences, insurance and registrations your work legally requires. TradieKite storing a document does not make it valid or you compliant.
+- Meet your own tax and GST obligations. TradieKite's tax figures are estimates, not advice.
+- Do not use TradieKite for any illegal activity, including fraud, money laundering, or avoiding tax.
 
 ## 6. Keep the Service safe
 
@@ -49,7 +49,7 @@ Breaking these Standards can lead to a warning, suspension, or closure of an acc
 
 ## 7. Payments and fairness
 
-- Collect payments honestly through the tools provided. TradieMate never holds the money — customers pay you directly through Stripe.
+- Collect payments honestly through the tools provided. TradieKite never holds the money — customers pay you directly through Stripe.
 - Do not use the payment features to launder money, take payment for work you will not do, or hide income.
 - Handle refunds and disputes with your customer fairly and promptly.
 

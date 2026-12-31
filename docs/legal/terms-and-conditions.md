@@ -9,9 +9,9 @@
 
 ## 1. Who we are and what these terms cover
 
-TradieMate ("TradieMate", "we", "us", "our") provides job, invoice and payment **software** for independent Australian tradespeople ("you", "the tradie", "your business").
+TradieKite ("TradieKite", "we", "us", "our") provides job, invoice and payment **software** for independent Australian tradespeople ("you", "the tradie", "your business").
 
-These Terms & Conditions ("Terms") are a legal agreement between you and TradieMate. They cover your use of the TradieKite mobile app, the TradieKite API, and the web pages we provide for you and your customers (together, the "Service").
+These Terms & Conditions ("Terms") are a legal agreement between you and TradieKite. They cover your use of the TradieKite mobile app, the TradieKite API, and the web pages we provide for you and your customers (together, the "Service").
 
 By creating an account, ticking the box to accept these Terms, or using the Service, you agree to these Terms. If you do not agree, do not use the Service.
 
@@ -27,35 +27,35 @@ TradieKite is a software tool. **We do not perform trade work, and we are not a 
 
 ## 3. Money, payments and payouts
 
-**TradieMate never holds your money.** Customers pay you directly through Stripe, into your own connected Stripe account, and the money settles to your own bank account.
+**TradieKite never holds your money.** Customers pay you directly through Stripe, into your own connected Stripe account, and the money settles to your own bank account.
 
 - **Stripe** handles card and bank details for payments and payouts. Check the files you upload separately for any financial details visible in them (see clause 7).
 - Stripe charges a processing fee on card payments. That fee is Stripe's, not ours; we show it as an estimate before you collect. The estimate ("about") is based on Stripe's published Australian rates and is not exact until the payment settles.
-- **TradieMate takes no cut of your payments.** The TradieMate fee on a customer payment is $0.00. Our revenue comes only from your subscription (see clause 4).
-- You are responsible for refunds. Refunds are made from the invoice, return to the customer's card, and create a credit note.
+- **TradieKite takes no cut of your payments.** The TradieKite fee on a customer payment is $0.00. Our revenue comes only from your subscription (see clause 4).
+- You are responsible for handling refunds and disputes with your customer. Card refunds are processed through your connected Stripe account under Stripe's terms.
 - Your use of Stripe is also governed by Stripe's own terms. You must keep your Stripe/payout details accurate; changing bank details requires re-verification.
 
 ## 4. Plans, subscription and billing
 
 TradieKite offers a Free plan and a paid Solo plan (a Team plan is planned for later).
 
-- **Free:** up to 30 jobs a month, invoices with GST, card payments through Stripe by link or QR, offline mode, the Ready-for-jobs checklist and Deadline dates.
-- **Solo:** unlimited jobs and invoices, tap to pay on site, live arrival tracking, Xero sync, expenses and receipts, the tax report with BAS estimate, licence and insurance reminders, Knock-off and Money-owed. A 7-day free trial is offered with no card required.
-- **Solo price:** $19 a month for founding members (kept for as long as the subscription stays active), then $29 a month for new customers. All plan prices include GST unless stated otherwise.
+- **Free:** up to 30 jobs a month, invoices with GST support, card payments through Stripe by link or QR, offline mode, the Ready-for-jobs checklist and Deadline dates.
+- **Solo:** unlimited jobs and invoices, tap to pay on eligible devices, live arrival tracking, Xero sync, expenses and receipts, the tax report with BAS estimate, licence and insurance reminders, Knock-off and Money-owed.
+- **Solo price:** $19 a month for founding members (kept for as long as the subscription stays active), then $29 a month for new customers. All plan prices include GST unless stated otherwise. Billing starts when you subscribe; there is no automatic free trial unless expressly offered at checkout.
 
-Subscriptions renew automatically until cancelled. You can cancel at any time in the app; cancellation takes effect at the end of the current billing period, and we do not refund part-months unless required by Australian Consumer Law. We may change prices or plan contents with reasonable notice; your founding price is honoured while your subscription stays active.
+Subscriptions renew automatically until cancelled. You can cancel or manage your subscription through the Stripe Customer Portal (accessible from the app or website); cancellation takes effect at the end of the current billing period, and we do not refund part-months unless required by Australian Consumer Law. We may change prices or plan contents with reasonable notice; your founding price is honoured while your subscription stays active.
 
 ## 5. Your account and security
 
 You must give accurate account details: name, mobile number, email and ABN. Your mobile number is verified by SMS code, and your ABN is checked on entry.
 
-You are responsible for activity on your account and for keeping your device and sign-in secure. Tell us promptly if you suspect unauthorised use. Sign-in codes expire after 10 minutes and are rate limited.
+You are responsible for activity on your account and for keeping your device and sign-in secure. Tell us promptly if you suspect unauthorised use. Sign-in codes expire after 5 minutes and are rate limited.
 
 ## 6. GST, tax invoices and the tax report
 
-The Service adds GST at 10% automatically and produces tax invoices intended to meet Australian tax-invoice requirements (ABN, date, description, GST amount and total). All amounts are stored in integer cents, in AUD.
+When your organisation is registered for GST, the Service calculates GST at 10% and labels issued PDFs as Tax Invoices. When your organisation is not registered for GST, no GST is added and issued PDFs are labelled as Invoices. All amounts are stored in integer cents, in AUD. You remain responsible for checking that each invoice meets all Australian Taxation Office (ATO) requirements for your business, including buyer details on tax invoices of $1,000 or more.
 
-The tax report, BAS figures and deadline estimates are **estimates built from your own data. They are not tax, accounting or legal advice.** We do not lodge your BAS or pay anything on your behalf. Check your figures with a registered tax agent. Cash is income and carries GST; the Service records cash like any other payment and there is no off-the-books mode.
+The tax report, BAS figures and deadline estimates are **estimates built from your own data. They are not tax, accounting or legal advice.** We do not lodge your BAS or pay anything on your behalf. Check your figures with a registered tax agent. Cash is income and carries GST if you are registered for GST; the Service records cash like any other payment and there is no off-the-books mode.
 
 ## 7. Your content and documents
 
@@ -71,7 +71,7 @@ You must use the Service lawfully and in line with our **Community Standards**, 
 
 ## 9. Third-party services
 
-The Service relies on third parties to work, including Stripe (payments), Cloudflare R2 (file storage), Twilio (SMS), Firebase (push notifications), Google Maps (navigation and tracking) and Xero (optional accounting sync). Your use of those features may be subject to the third party's own terms, and we are not responsible for their services or outages.
+The Service relies on third parties to work, including Stripe (payments), Cloudflare R2 (file storage), managed PostgreSQL database hosting (such as Neon), Twilio (SMS), Firebase (push notifications and live tracking sync), Mapbox (maps, address geocoding, routing and live tracking) and Xero (optional accounting sync). Choosing external navigation may open Google Maps outside the Service. Your use of those features may be subject to the third party's own terms, and we are not responsible for their services or outages.
 
 We test receipt and document scanning with sample images and simulated OpenAI responses. We do not send your receipts or documents to OpenAI for scanning.
 
@@ -89,7 +89,7 @@ To the extent permitted by law, we are not liable for indirect or consequential 
 
 ## 12. Suspension and termination
 
-You can stop using the Service and delete your account at any time in the app. We may suspend or end your access if you breach these Terms or the Community Standards, or where we must for legal or security reasons. On termination you can export your data for a reasonable period; see the [Privacy Policy](./privacy-policy.md) for what happens to your data.
+You can stop using the Service and delete your account in the app (after re-authenticating, provided you are not the owner of an organisation with other active members). Deleting your account does not automatically cancel an active paid subscription; cancel your subscription through your billing provider before deleting your account. We may suspend or end your access if you breach these Terms or the Community Standards, or where we must for legal or security reasons. Download any PDFs or tax reports you need before closing your account; see the [Privacy Policy](./privacy-policy.md) for what happens to your data.
 
 ## 13. Governing law
 
@@ -101,4 +101,4 @@ We may update these Terms. When we do, we change the version and effective date 
 
 ## 15. Contact
 
-Questions about these Terms: _[contact email / company name and address to be added before launch]_.
+Questions about these Terms: _[contact email / company name, ABN and address to be added before launch]_.
