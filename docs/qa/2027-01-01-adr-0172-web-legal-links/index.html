@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TradieKite · ADR-0172 Gắn lối vào văn bản pháp lý trên Website</title>
+<title>TradieKite · ADR-0172 Lối vào văn bản pháp lý trên Website và /book</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f8faf7;color:#163234;font:17px/1.55 -apple-system,BlinkMacSystemFont,sans-serif}
@@ -16,25 +16,28 @@ a{display:inline-flex;min-height:44px;align-items:center;margin-right:18px;text-
 a:focus-visible{outline:3px solid #157a72;outline-offset:2px}
 figcaption,footer{margin:12px 0;color:#335359;font-size:.95em}
 img{width:100%;height:auto;display:block;border-radius:7px;border:1px solid #c9d7d2}
+img.narrow{max-width:340px}
+pre{background:#101d1c;color:#e7f3ef;padding:16px 18px;border-radius:7px;overflow-x:auto;font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
 table{width:100%;border-collapse:collapse;font-size:16px}
 td,th{text-align:left;vertical-align:top;border-bottom:1px solid #c9d7d2;padding:12px 8px}
 th[scope=row]{width:28%}
 code{background:#e9f1ee;color:#0c473e;padding:2px 6px;border-radius:4px;font-size:.9em}
-.badge{display:inline-block;background:#fff4d6;color:#6c4700;border:1px solid #e2c574;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:650}
+.badge{display:inline-block;background:#dcf5ea;color:#0c4d39;border:1px solid #8bd0b3;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:650}
 @media(max-width:600px){main{padding:16px}body{font-size:16px}th[scope=row]{width:38%}td,th{padding:10px 5px;overflow-wrap:anywhere}}
 </style>
 </head>
 <body><main>
 <header id="top">
 <small>ADR-0172 · TRADIEKITE WEB · 01/01/2027</small>
-<h1>Đề xuất ADR-0172 · Gắn lối vào văn bản pháp lý trên Website và thông báo riêng tư ở /book</h1>
-<p><span class="badge">STATUS: PENDING_HUMAN_APPROVAL</span></p>
-<p>Tài liệu đề xuất bổ sung 3 liên kết <code>/legal/terms</code>, <code>/legal/privacy</code>, <code>/legal/community</code> vào Footer chính (<code>StitchFooter.tsx</code>), gỡ chữ <code>Pty Ltd</code> chưa đăng ký khỏi dòng bản quyền, thêm APP 5 Collection Notice mở tab mới trên <code>/book</code> và thêm thanh điều hướng gọn cho trang <code>/legal/[doc]</code>. Chưa chỉnh sửa bất kỳ mã nguồn nào theo Stage 2 Pre-Decision Gate.</p>
+<h1>Hoàn tất ADR-0172 · Lối vào văn bản pháp lý trên Website và thông báo riêng tư ở /book</h1>
+<p><span class="badge">STATUS: APPROVED · IMPLEMENTED &amp; VERIFIED</span></p>
+<p>Đã triển khai đầy đủ Option A của ADR-0172: thêm 3 liên kết <code>/legal/terms</code>, <code>/legal/privacy</code>, <code>/legal/community</code> vào Footer chính (<code>StitchFooter.tsx</code>), gỡ chữ <code>Pty Ltd</code> chưa đăng ký khỏi dòng bản quyền, thêm thông báo thu thập dữ liệu APP 5 mở tab mới trên cả form thật (<code>JobRequest.tsx</code>) và form mẫu (<code>BookScreen.tsx</code>) của <code>/book</code>, và bổ sung thanh điều hướng gọn cho <code>/legal/[doc]</code>.</p>
 <nav aria-label="Điều hướng báo cáo">
   <a href="#summary">Thay đổi &amp; Commit</a>
-  <a href="#checks">Kiểm tra</a>
+  <a href="#checks">Kết quả kiểm tra</a>
+  <a href="#aria">Cây trợ năng ARIA</a>
   <a href="#proof">Ảnh kiểm chứng</a>
-  <a href="../../decisions/2027-01-01-web-legal-links-and-book-privacy-notice.md">Mở file ADR-0172</a>
+  <a href="../../decisions/2027-01-01-web-legal-links-and-book-privacy-notice.md">Mở ADR-0172</a>
 </nav>
 </header>
 
@@ -42,41 +45,70 @@ code{background:#e9f1ee;color:#0c473e;padding:2px 6px;border-radius:4px;font-siz
 <h2>Thay đổi và mã commit</h2>
 <table aria-label="Tóm tắt thay đổi và commit">
 <tbody>
-<tr><th scope="row">Tài liệu đã tạo</th><td><a href="../../decisions/2027-01-01-web-legal-links-and-book-privacy-notice.md">docs/decisions/2027-01-01-web-legal-links-and-book-privacy-notice.md</a></td></tr>
-<tr><th scope="row">Commit đã xác minh</th><td><code>5641e54</code> — <code>docs(adr): propose ADR-0172 for website legal entry points and /book privacy notice</code></td></tr>
-<tr><th scope="row">Phạm vi dự kiến (chờ duyệt)</th><td><code>tradie-kite-web</code> (<code>StitchFooter.tsx</code>, <code>BookScreen.tsx</code>, <code>app/legal/[doc]/page.tsx</code> và bài kiểm thử UX/legal).</td></tr>
-<tr><th scope="row">Phần chưa kiểm chứng / chờ bước sau</th><td>Cần chủ dự án duyệt phương án (Option A, B hay C) để chuyển sang <code>STATUS: APPROVED</code> trước khi sửa giao diện và chạy type-check, lint, build cùng Playwright accessibility snapshot.</td></tr>
+<tr><th scope="row">Commit đề xuất ADR</th><td><code>5641e54</code> — <code>docs(adr): propose ADR-0172 for website legal entry points and /book privacy notice</code> (báo cáo Stage 2: <code>349513c</code>)</td></tr>
+<tr><th scope="row">Commit triển khai &amp; test</th><td><code>87d0485</code> — <code>feat(web): add footer legal links, /book privacy notice, and /legal nav (ADR-0172)</code></td></tr>
+<tr><th scope="row">Tệp đã sửa</th><td><a href="../../decisions/2027-01-01-web-legal-links-and-book-privacy-notice.md">docs/decisions/2027-01-01-web-legal-links-and-book-privacy-notice.md</a><br><a href="../../../tradie-kite-web/components/stitch/StitchFooter.tsx">tradie-kite-web/components/stitch/StitchFooter.tsx</a><br><a href="../../../tradie-kite-web/app/book/JobRequest.tsx">tradie-kite-web/app/book/JobRequest.tsx</a><br><a href="../../../tradie-kite-web/app/book/BookScreen.tsx">tradie-kite-web/app/book/BookScreen.tsx</a><br><a href="../../../tradie-kite-web/app/legal/%5Bdoc%5D/page.tsx">tradie-kite-web/app/legal/[doc]/page.tsx</a><br><a href="../../../tradie-kite-web/scripts/check-join-legal.mjs">tradie-kite-web/scripts/check-join-legal.mjs</a><br><a href="../../../tradie-kite-web/scripts/check-web-ux.mjs">tradie-kite-web/scripts/check-web-ux.mjs</a></td></tr>
+<tr><th scope="row">Dữ liệu mô phỏng &amp; chưa kiểm chứng</th><td>Kiểm thử luồng <code>/book?tradie=creek-plumbing</code> dùng dữ liệu hồ sơ giả lập (<code>Creek Plumbing</code>, <code>Sam Example</code>, <code>0400 000 000</code>) qua Playwright route mock trên máy cục bộ. Chưa kiểm tra trực tiếp bằng VoiceOver/NVDA trên môi trường staging triển khai.</td></tr>
 </tbody>
 </table>
 </section>
 
 <section id="checks">
-<h2>Kết quả kiểm tra tài liệu</h2>
+<h2>Kết quả kiểm tra kỹ thuật và trợ năng</h2>
 <table aria-label="Danh mục kiểm tra ADR-0172">
-<thead><tr><th scope="col">Hạng mục</th><th scope="col">Kết quả</th></tr></thead>
+<thead><tr><th scope="col">Kiểm tra</th><th scope="col">Kết quả</th></tr></thead>
 <tbody>
-<tr><th scope="row">Định dạng Review &amp; Stage 2 Gate</th><td>Đạt — Đặt <code>STATUS: PENDING_HUMAN_APPROVAL</code> ngay dưới tiêu đề, tiếp theo là <code>Decisions for review</code> và <code>Serious impacts</code> trước <code>Metadata</code>, kèm đầy đủ Pre-Decision Human Accessibility &amp; UX Audit và Verification Plan.</td></tr>
-<tr><th scope="row">Liên kết tương đối trong ADR</th><td>Đạt — 16/16 liên kết tới spec, ADR trước và mã nguồn tồn tại hợp lệ (0 liên kết hỏng).</td></tr>
-<tr><th scope="row">Chặn chỉnh sửa mã sớm</th><td>Đạt — Commit <code>5641e54</code> chỉ thêm đúng 1 tệp ADR, 0 tệp mã nguồn bị sửa.</td></tr>
-<tr><th scope="row">Kiểm tra bản HTML này</th><td>Đạt — Đã kiểm tra đường dẫn tương đối, tải đủ 2 ảnh và hiển thị thực tế qua trình duyệt cục bộ.</td></tr>
+<tr><th scope="row"><code>npm run type-check</code> · <code>lint</code> · <code>build</code></th><td>Đạt — 0 lỗi TypeScript, 0 lỗi ESLint, kết xuất tĩnh thành công 30/30 trang (gồm <code>/legal/terms</code>, <code>/legal/privacy</code>, <code>/legal/community</code>).</td></tr>
+<tr><th scope="row"><code>scripts/check-join-legal.mjs</code></th><td>Đạt — 4/4 ca kiểm thử (light &amp; dark mode, tắt JS cho <code>/legal/*</code>, kiểm tra <code>nav</code>, <code>aria-current="page"</code>, chiều cao link ≥ 44 px, tương phản ≥ 4,5:1, không tràn ngang ở 320 px / chữ 200%, và luồng đồng ý <code>/join</code>).</td></tr>
+<tr><th scope="row"><code>scripts/check-web-ux.mjs</code> (ca Footer)</th><td>Đạt — Xác nhận đủ 3 link <code>/legal/*</code> trong Footer, chiều cao mọi link Footer ≥ 44 px, không chứa <code>/design</code> và không còn <code>Pty Ltd</code>.</td></tr>
+<tr><th scope="row">Luồng <code>/book</code> (thật + bản mẫu) &amp; bàn phím</th><td>Đạt — Cả <code>JobRequest</code> (<code>/book?tradie=creek-plumbing</code>) và <code>SampleBooking</code> hiển thị APP 5 notice, link ≥ 44 px mở tab mới sang <code>/legal/privacy</code> và giữ nguyên dữ liệu <code>Sam Example</code> ở tab gốc. Thứ tự <code>Tab</code> trên <code>/legal/privacy</code> đi đúng <code>#main → / → /legal/terms → /legal/privacy → /legal/community</code>.</td></tr>
 </tbody>
 </table>
 </section>
 
+<section id="aria">
+<h2>Cây trợ năng Playwright (ARIA Snapshot)</h2>
+<pre>=== Legal navigation (/legal/privacy) ===
+- navigation "Legal navigation":
+  - link "← Back to TradieKite": /
+  - link "Terms &amp; Conditions": /legal/terms
+  - link "Privacy Policy": /legal/privacy  [aria-current="page"]
+  - link "Community Standards": /legal/community
+
+=== Live /book Review Form (JobRequest.tsx — dữ liệu thử mô phỏng) ===
+- checkbox "I agree to share my contact and job details with Creek Plumbing"
+- paragraph:
+  - text: Your details are shared with Creek Plumbing to respond to your request. Read our
+  - link "Privacy Policy (opens in a new tab)": /legal/privacy
+  - text: and
+  - link "Terms &amp; Conditions (opens in a new tab)": /legal/terms
+  - text: .
+- button "Edit details"
+- button "Send request" [disabled]</pre>
+</section>
+
 <section id="proof">
-<h2>Ảnh kiểm chứng</h2>
+<h2>Ảnh kiểm chứng thực tế</h2>
 <figure>
-  <img src="adr-rendered.png" alt="Bản hiển thị tài liệu ADR-0172 gồm tiêu đề, trạng thái PENDING_HUMAN_APPROVAL, Decisions for review, Serious impacts, Metadata và Context.">
-  <figcaption><strong>Thao tác:</strong> Kết xuất nội dung thực tế của <code>docs/decisions/2027-01-01-web-legal-links-and-book-privacy-notice.md</code> bằng trình duyệt cục bộ. <strong>Kỳ vọng:</strong> Đủ cấu trúc ADR chuẩn, rõ ràng danh mục duyệt và tác động nghiêm trọng. <strong>Quan sát thực tế:</strong> Toàn bộ tiêu đề, trạng thái <code>PENDING_HUMAN_APPROVAL</code>, checkbox rà soát và nội dung hiển thị rõ nét, không lỗi bố cục.</figcaption>
+  <img src="footer-desktop.png" alt="Footer trang chủ TradieKite ở màn hình rộng hiển thị 3 liên kết Terms & Conditions, Privacy Policy, Community Standards dưới cột Resources và dòng bản quyền © TradieKite · tradiekite.com.au không còn chữ Pty Ltd.">
+  <figcaption><strong>Thao tác:</strong> Mở <code>/</code> ở độ rộng 1280 px trên bản build production cục bộ và cuộn tới Footer. <strong>Kỳ vọng:</strong> Cột <code>Resources</code> có đủ 3 liên kết pháp lý (vùng chạm ≥ 44 px) và dòng bản quyền không còn <code>Pty Ltd</code>. <strong>Quan sát thực tế:</strong> Lưới 6 cột cân đối, 3 liên kết pháp lý hiển thị rõ nét dưới <code>FAQs</code> và dòng bản quyền ghi <code>© TradieKite · tradiekite.com.au</code>.</figcaption>
 </figure>
 <figure>
-  <img src="verification.png" alt="Kết quả git show commit 5641e54, git status và kiểm tra 16 trên 16 liên kết tương đối hợp lệ, 0 tệp mã nguồn bị sửa.">
-  <figcaption><strong>Thao tác:</strong> Chạy <code>git show --stat HEAD</code>, <code>git status --short --branch</code> và kiểm tra toàn bộ liên kết tương đối sau khi commit ADR-0172. <strong>Kỳ vọng:</strong> Chỉ có 1 tệp ADR mới, 0 liên kết hỏng, không chỉnh sửa mã nguồn. <strong>Quan sát thực tế:</strong> Commit <code>5641e54</code> chứa đúng 1 tệp ADR (118 dòng), 16/16 liên kết hợp lệ và 0 tệp mã nguồn bị thay đổi.</figcaption>
+  <img src="legal-privacy-desktop.png" alt="Trang /legal/privacy trên màn hình desktop hiển thị thanh điều hướng gồm ← Back to TradieKite, Terms & Conditions, Privacy Policy được in đậm gạch chân và Community Standards ở phía trên tiêu đề h1.">
+  <figcaption><strong>Thao tác:</strong> Mở <code>/legal/privacy</code> trên màn hình 1180 px (chế độ sáng) và kiểm tra thứ tự phím <code>Tab</code>. <strong>Kỳ vọng:</strong> Thanh điều hướng gọn phía trên <code>&lt;article&gt;</code>, đánh dấu rõ mục đang xem và giữ nguyên duy nhất 1 tiêu đề <code>h1</code>. <strong>Quan sát thực tế:</strong> Thanh điều hướng hiển thị sạch sẽ, <code>Privacy Policy</code> nổi bật đúng trang hiện tại và thứ tự bàn phím đi tuần tự qua toàn bộ liên kết.</figcaption>
+</figure>
+<figure>
+  <img class="narrow" src="legal-privacy-mobile-200.png" alt="Trang /legal/privacy ở màn hình điện thoại 320 px, cỡ chữ 200%, chế độ tối và tắt JavaScript hiển thị các liên kết điều hướng xuống dòng gọn gàng, không tràn ngang.">
+  <figcaption><strong>Thao tác:</strong> Mở <code>/legal/privacy</code> ở màn hình 320×640 px, chế độ tối, tắt JavaScript và phóng cỡ chữ gốc lên 200% (32 px). <strong>Kỳ vọng:</strong> Liên kết xuống dòng tự nhiên, không tràn ngang và đạt tương phản WCAG AA ≥ 4,5:1. <strong>Quan sát thực tế:</strong> Mọi liên kết điều hướng xuống dòng gọn, <code>scrollWidth &lt;= clientWidth</code>, tương phản sáng/tối đạt yêu cầu kiểm thử tự động.</figcaption>
+</figure>
+<figure>
+  <img src="book-confirm.png" alt="Bước Review your request trên /book với dữ liệu mô phỏng Creek Plumbing và Sam Example, hiển thị dòng thông báo riêng tư cùng 2 liên kết Privacy Policy và Terms & Conditions ngay dưới ô đồng ý.">
+  <figcaption><strong>Thao tác:</strong> Điền biểu mẫu <code>/book?tradie=creek-plumbing</code> bằng dữ liệu giả lập (<code>Sam Example</code>, <code>0400 000 000</code>), chuyển sang bước <code>Review your request</code> rồi bấm <code>Privacy Policy</code> mở sang tab mới. <strong>Kỳ vọng:</strong> Hiển thị thông báo APP 5 với 2 liên kết ≥ 44 px mở tab mới và giữ nguyên dữ liệu biểu mẫu ở tab gốc. <strong>Quan sát thực tế:</strong> Giao diện hiển thị gọn, tab mới mở đúng <code>TradieKite — Privacy Policy</code> và tab gốc vẫn giữ nguyên <code>Sam Example</code>.</figcaption>
 </figure>
 </section>
 
 <footer>
-Báo cáo kiểm chứng tài liệu Stage 2 cho <code>ADR-0172</code> · Commit ADR: <code>5641e54</code> · Dữ liệu an toàn, không chứa bí mật hay thông tin cá nhân.<br>
+Báo cáo kiểm chứng hoàn tất <code>ADR-0172</code> · Commits: <code>5641e54</code> (ADR), <code>87d0485</code> (triển khai &amp; test) · Dữ liệu thử an toàn, không chứa bí mật hay thông tin cá nhân thật.<br>
 <a href="#top">Về đầu trang</a>
 </footer>
 </main></body>
