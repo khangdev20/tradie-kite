@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA Report · ADR-0173 Independent Business Panel (No Website Add-on)</title>
+  <style>
+    :root {
+      --bg: #f8f7f2;
+      --surface: #ffffff;
+      --ink: #13251e;
+      --muted: #4b5d55;
+      --accent: #104b38;
+      --accent-soft: #e9f2ee;
+      --border: #d9dfd9;
+      --ok-bg: #e6f4ec;
+      --ok-ink: #0f5132;
+      --warn-bg: #fff5e5;
+      --warn-ink: #7a4900;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+    }
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 0 0 6px;
+    }
+    h1 { font-size: 28px; margin: 0 0 10px; line-height: 1.25; }
+    h2 { font-size: 20px; margin: 32px 0 12px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    h3 { font-size: 16px; margin: 20px 0 8px; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 13px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .pill-ok { background: var(--ok-bg); color: var(--ok-ink); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn-ink); }
+    .notice {
+      background: var(--warn-bg);
+      color: var(--warn-ink);
+      border: 1px solid #f0d7ad;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin: 16px 0;
+      font-size: 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { background: #f2f4f1; font-weight: 600; color: var(--ink); }
+    tr:last-child td { border-bottom: none; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      background: #eef1ed;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+    pre {
+      background: #14221c;
+      color: #e9f2ee;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+      margin-top: 16px;
+    }
+    figure {
+      margin: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-bottom: 1px solid var(--border);
+      background: #fff;
+    }
+    figure.mobile img {
+      max-height: 540px;
+      width: auto;
+      max-width: 100%;
+      margin: 0 auto;
+    }
+    figcaption {
+      padding: 12px 14px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    figcaption strong { color: var(--ink); }
+    ul { padding-left: 20px; color: var(--muted); }
+    li { margin-bottom: 6px; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">TradieKite QA Verification Report · 2027-01-01</p>
+      <h1>ADR-0173 · Independent Business Panel (Decoupled from Website Add-on)</h1>
+      <p>
+        Approval of ADRs 0173–0176 and Stage 3 implementation of the standalone Business Panel foundation &amp;
+        organisation-scoped Enquiries / TradieKite Request Link flow, operating with zero Website Add-on
+        dependencies, storage, queues, or entitlements.
+      </p>
+      <div class="meta">
+        <span class="pill pill-ok">ADRs 0173–0176 Approved: <code>363ecc4</code></span>
+        <span class="pill pill-ok">Implementation Verified: <code>16b9a1c</code></span>
+        <span class="pill">Mode: <code>ENABLE_WEBSITE_ADDON=false</code></span>
+        <span class="pill">Worker: <code>BUSINESS_WORKER_MODE=panel</code></span>
+      </div>
+    </header>
+
+    <div class="notice">
+      <strong>Test Environment &amp; Simulated Services Disclosure:</strong>
+      Live browser screenshots were captured against a real local production build of <code>tradie-kite-business/panel</code>
+      (<code>ENABLE_WEBSITE_ADDON=false</code>, zero R2/Redis/storefront environment variables) connected to a real local
+      PostgreSQL 15 database with <code>FORCE ROW LEVEL SECURITY</code> and a restricted <code>tm_business_runtime</code> role,
+      paired with a local <strong>simulated Core API HTTP stub</strong> serving synthetic data for
+      <em>Harbour Plumbing (Demo)</em>. No real customer data, credentials, private links, or production services were used.
+    </div>
+
+    <section aria-labelledby="sec-changes">
+      <h2 id="sec-changes">1. Scope &amp; Verified Changes</h2>
+      <ul>
+        <li><strong>ADR Approvals (<code>363ecc4</code>):</strong> Marked <a href="../../decisions/2027-01-01-business-panel-growth-and-dispatch-features.md">ADR-0173</a>, <a href="../../decisions/2027-01-01-business-panel-money-and-accounting.md">ADR-0174</a>, <a href="../../decisions/2027-01-01-business-panel-team-and-membership.md">ADR-0175</a>, and <a href="../../decisions/2027-01-01-business-panel-security-settings-and-calendar.md">ADR-0176</a> as <code>STATUS: APPROVED</code> with human sign-off and updated <code>docs/decisions/README.md</code> &amp; <code>PRIORITIES.md</code>.</li>
+        <li><strong>Business DB &amp; Core DB Migrations (<code>16b9a1c</code>):</strong>
+          <ul>
+            <li><code>tradie-kite-business/db/drizzle/0004_independent_panel_enquiries.sql</code>: made <code>enquiries.site_id</code> nullable, replaced cascade FK with Postgres 15 <code>ON DELETE SET NULL (site_id)</code> to preserve enquiries and <code>enquiry_photos</code> when a site is deleted, added <code>intake_channel</code> (<code>website</code>, <code>panel_manual</code>, <code>panel_link</code>, <code>missed_call</code>), <code>suburb</code>, <code>address</code>, and <code>quote_id</code>.</li>
+            <li><code>tradie-kite-api/drizzle/0025_panel_intake_links.sql</code>: added <code>PANEL</code> to <code>job_source</code> enum and <code>intake_enabled</code>, <code>intake_key</code> (partial unique index), <code>intake_key_version</code>, <code>intake_key_rotated_at</code> on <code>organisations</code>.</li>
+          </ul>
+        </li>
+        <li><strong>Core Internal API &amp; TRAD-214 Fixes:</strong>
+          <ul>
+            <li>Added <code>OrgIntakeLinkService</code> and internal routes <code>GET/POST /internal/orgs/:orgId/intake-link(/rotate|/revoke)</code> + <code>POST /internal/intake-links/resolve</code>.</li>
+            <li>Fixed <strong>F01</strong> duplicate-phone collision in <code>JobFromEnquiryService</code> (returns <code>409 CUSTOMER_AMBIGUOUS</code> with candidates when phone matches a different customer name) and <strong>F05</strong> (leaves <code>scheduled_at = NULL</code> instead of auto-booking at button click).</li>
+          </ul>
+        </li>
+        <li><strong>Standalone Panel Server, Contracts &amp; Worker:</strong>
+          <ul>
+            <li>Removed <code>requirePlan(..., 'website')</code> from all 6 <code>/v1/enquiries</code> routes; added manual intake (<code>POST /v1/enquiries</code>), owner request link management (<code>/v1/intake-link*</code>), and public org-scoped submission (<code>GET/POST /public/panel/enquiries/:key</code> with APP 5 notice, rate limiting, deduplication, and zero leaked IDs).</li>
+            <li>Decoupled <code>/v1/overview</code> (<strong>F03</strong>: counts monthly enquiries directly from <code>enquiries</code> in org timezone; skips <code>sites</code>/<code>traffic_daily</code> queries when Website Add-on is off) and wired real Core quote draft creation on <code>POST /v1/enquiries/:id/quote</code> (<strong>F04</strong>).</li>
+            <li>Updated OpenAPI &amp; Zod contracts for <strong>A01</strong> (<code>X-Expected-Profile-Id</code> / <code>Idempotency-Key</code>), <strong>A02</strong> (required <code>from</code>/<code>to</code> on <code>/v1/schedule</code>), and <strong>A04</strong> (20-char max phone).</li>
+            <li>Decoupled <code>server/config/schema.ts</code>, <code>runtime.ts</code>, <code>worker-runtime.ts</code>, and <code>tradie-kite-business/worker</code> (<code>BUSINESS_WORKER_MODE=panel</code>) so standalone Panel &amp; worker boot without R2, Redis (for Panel sync HTTP), storefront secrets, <code>SITE_BASE_DOMAIN</code>, <code>build-site</code> queue, or Astro.</li>
+          </ul>
+        </li>
+        <li><strong>Panel UI &amp; Public Request Form:</strong>
+          <ul>
+            <li>Removed the Website navigation group from <code>DashboardShell</code> and the <em>Your website</em> stats card from <code>OverviewPage</code>; added <em>New enquiries</em> to <em>Needs attention</em>.</li>
+            <li>Upgraded <code>EnquiryInbox</code> with <em>New enquiry</em> dialog, owner <em>Share request link</em> dialog (enable/copy/rotate/disable), <em>Reply by SMS</em>, <em>Create quote</em>, <em>Close</em>, and F01 customer conflict picker.</li>
+            <li>Added unauthenticated <code>/request/[key]</code> form with APP 5 Privacy Collection Notice and new-tab <code>/legal/privacy</code> &amp; <code>/legal/terms</code> links, plus legacy Website Add-on route guard on <code>/dashboard/domain</code>, <code>/sites</code>, <code>/edit-site</code>, <code>/dashboard/templates</code>, <code>/dashboard/traffic</code> (<strong>F02</strong> guard).</li>
+          </ul>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="sec-checks">
+      <h2 id="sec-checks">2. Automated Verification Matrix</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Check</th>
+            <th>Workspace / Scope</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>npm --prefix packages/contracts run build</code> &amp; <code>tradie-kite-business/db run build</code></td>
+            <td>Shared Zod contracts, OpenAPI, Business DB schema</td>
+            <td><span class="pill pill-ok">PASS</span> (0 errors)</td>
+          </tr>
+          <tr>
+            <td><code>npm run check:migrations</code> &amp; <code>check:migration-immutability</code> &amp; <code>check:loopback-db-urls</code></td>
+            <td>Root migration safety &amp; DB guards</td>
+            <td><span class="pill pill-ok">PASS</span> (3 changed migration files verified)</td>
+          </tr>
+          <tr>
+            <td>Core migrations <code>0000</code>–<code>0025_panel_intake_links.sql</code> on disposable Postgres 15</td>
+            <td><code>tradie-kite-api/drizzle</code></td>
+            <td><span class="pill pill-ok">PASS</span> (4 <code>intake_*</code> columns + <code>PANEL</code> enum verified)</td>
+          </tr>
+          <tr>
+            <td><code>npm --prefix tradie-kite-api run type-check</code> &amp; <code>npm test</code></td>
+            <td>Core API (Vitest unit suite)</td>
+            <td><span class="pill pill-ok">PASS</span> (76 files, 567 tests passed; 25 DB-gated integration files skipped)</td>
+          </tr>
+          <tr>
+            <td><code>npm --prefix tradie-kite-business/worker run type-check</code> &amp; <code>npm test</code></td>
+            <td>Business Worker (incl. <code>BUSINESS_WORKER_MODE=panel</code> env guard)</td>
+            <td><span class="pill pill-ok">PASS</span> (11 tests passed; 3 publish-gated skipped)</td>
+          </tr>
+          <tr>
+            <td><code>npm --prefix tradie-kite-business/panel run type-check</code> &amp; <code>lint</code></td>
+            <td>Business Panel TS &amp; ESLint</td>
+            <td><span class="pill pill-ok">PASS</span> (0 TS errors, 0 ESLint errors)</td>
+          </tr>
+          <tr>
+            <td><code>npm --prefix tradie-kite-business/panel test</code></td>
+            <td>Panel UI Vitest + Testing Library (incl. <code>request-form.test.tsx</code>)</td>
+            <td><span class="pill pill-ok">PASS</span> (25 files, 216 tests passed)</td>
+          </tr>
+          <tr>
+            <td><code>npm --prefix tradie-kite-business/panel run test:server</code></td>
+            <td>Panel Fastify + real Postgres 15 (incl. <code>independent-panel.test.ts</code>)</td>
+            <td><span class="pill pill-ok">PASS</span> (11 files, 101 tests passed; 6 storefront-role gated skipped)</td>
+          </tr>
+          <tr>
+            <td><code>npm --prefix tradie-kite-business/panel run build</code></td>
+            <td>Next.js 16 production build (35 routes incl. <code>/request/[key]</code>)</td>
+            <td><span class="pill pill-ok">PASS</span> (Compiled &amp; prerendered cleanly)</td>
+          </tr>
+          <tr>
+            <td>Live Chromium QA against standalone Panel (<code>ENABLE_WEBSITE_ADDON=false</code>, Postgres 15 RLS)</td>
+            <td><code>/health</code>, <code>/v1/sites</code> (404), <code>/dashboard</code>, <code>/dashboard/enquiries</code>, <code>/dashboard/domain</code>, <code>/request/[key]</code></td>
+            <td><span class="pill pill-ok">PASS</span> (Desktop 1440×900 &amp; Mobile 390×844, 0 horizontal overflow)</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="sec-screenshots">
+      <h2 id="sec-screenshots">3. Live Browser Screenshots (Standalone Mode · No Website Add-on)</h2>
+      <div class="gallery">
+        <figure>
+          <img src="overview-desktop.png" alt="Standalone Business Panel Overview at 1440 by 900 showing Work and Money sidebar groups with no Website group and 1 new enquiry in Needs attention" />
+          <figcaption>
+            <strong>Overview (1440×900)</strong><br />
+            <strong>Action:</strong> Loaded <code>/dashboard</code> as Owner of an organisation with no website plan and zero site records.<br />
+            <strong>Expected:</strong> Sidebar omits Website group; Overview omits <em>Your website</em> card and surfaces new enquiries from <code>enquiries</code>.<br />
+            <strong>Observed:</strong> Sidebar shows only <em>Work</em> and <em>Money</em>; <em>Needs attention</em> displays <em>1 new enquiry · 1 received this month</em>; no Website card rendered.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="enquiries-desktop.png" alt="Business Panel Enquiries inbox showing an org-scoped TradieKite link enquiry without any site record, plus Share request link and New enquiry actions" />
+          <figcaption>
+            <strong>Enquiries Inbox (1440×900)</strong><br />
+            <strong>Action:</strong> Opened <code>/dashboard/enquiries</code> with <code>site_id = NULL</code> row in Postgres.<br />
+            <strong>Expected:</strong> Inbox loads without Website entitlement, showing channel badge, suburb/address, manual entry &amp; link controls, and reply/quote/close actions.<br />
+            <strong>Observed:</strong> Displays <em>Casey Example</em> (<em>Newstead · TradieKite link</em>) with <em>Add to my jobs</em>, <em>Reply by SMS</em>, <em>Create quote</em>, <em>Close</em>, <em>Share request link</em>, and <em>New enquiry</em>.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="enquiries-new-dialog.png" alt="New enquiry modal dialog filled with synthetic manual enquiry Jordan Sample in Paddington" />
+          <figcaption>
+            <strong>Manual Enquiry Dialog (1440×900)</strong><br />
+            <strong>Action:</strong> Clicked <em>New enquiry</em> and entered synthetic call/counter details (<em>Jordan Sample · 0400 000 123 · Paddington</em>).<br />
+            <strong>Expected:</strong> Accessible dialog with 20-char phone limit saves org-scoped enquiry via <code>POST /v1/enquiries</code>.<br />
+            <strong>Observed:</strong> Saved cleanly to Postgres with <code>site_id = NULL</code> and <code>intake_channel = 'panel_manual'</code>.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="enquiries-after-intake.png" alt="Enquiries inbox after saving a manual entry and receiving a public TradieKite request form submission from Morgan Test in Teneriffe" />
+          <figcaption>
+            <strong>Inbox After Manual + Public Link Intake (1440×900)</strong><br />
+            <strong>Action:</strong> Reloaded <code>/dashboard/enquiries</code> after manual save and public <code>/request/[key]</code> submission.<br />
+            <strong>Expected:</strong> Both new enquiries appear immediately under the active organisation with distinct channel labels.<br />
+            <strong>Observed:</strong> Shows <em>Morgan Test · Teneriffe · TradieKite link</em>, <em>Jordan Sample · Paddington · Manual entry</em>, and <em>Casey Example · Newstead · TradieKite link</em>.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="domain-deferred-desktop.png" alt="Direct visit to /dashboard/domain showing Website Add-on is not enabled message and Back to overview link with no sample DNS records" />
+          <figcaption>
+            <strong>Legacy Website Route Guard — <code>/dashboard/domain</code> (1440×900, F02 Guard)</strong><br />
+            <strong>Action:</strong> Navigated directly to <code>/dashboard/domain</code> in standalone mode.<br />
+            <strong>Expected:</strong> Blocks legacy domain screen, shows no sample DNS <code>A</code> records, and offers a direct path back to Overview.<br />
+            <strong>Observed:</strong> Displays focused heading <em>Website Add-on is not enabled</em> and <em>Back to overview</em> link to <code>/dashboard</code>.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="request-form-desktop.png" alt="Public unauthenticated TradieKite Request Form at 1440 by 900 showing APP 5 Privacy collection notice with Privacy Policy and Terms links above the form" />
+          <figcaption>
+            <strong>Public Request Form — <code>/request/[key]</code> (1440×900)</strong><br />
+            <strong>Action:</strong> Opened the shareable request URL in an unauthenticated browser context.<br />
+            <strong>Expected:</strong> Displays business name, APP 5 collection notice with new-tab legal links, text-only notice when R2 is absent, and consent checkbox.<br />
+            <strong>Observed:</strong> Renders <em>Send a request to Harbour Plumbing (Demo)</em> with APP 5 notice, <code>target="_blank"</code> links to <code>/legal/privacy</code> &amp; <code>/legal/terms</code>, and accessible inputs.
+          </figcaption>
+        </figure>
+
+        <figure class="mobile">
+          <img src="request-form-mobile.png" alt="Public TradieKite Request Form on 390 by 844 mobile viewport filled out with no horizontal overflow" />
+          <figcaption>
+            <strong>Public Request Form — Mobile (390×844)</strong><br />
+            <strong>Action:</strong> Filled the public form on a 390px mobile viewport.<br />
+            <strong>Expected:</strong> Zero horizontal overflow, readable APP 5 notice, touch targets ≥ 44px.<br />
+            <strong>Observed:</strong> Verified <code>scrollWidth &lt;= innerWidth</code> (0px overflow), full-width 48px <em>Send request</em> button.
+          </figcaption>
+        </figure>
+
+        <figure class="mobile">
+          <img src="request-form-sent-mobile.png" alt="Confirmation screen reading Request sent to Harbour Plumbing (Demo) without exposing internal IDs" />
+          <figcaption>
+            <strong>Public Request Confirmation — Mobile (390×844)</strong><br />
+            <strong>Action:</strong> Submitted <code>POST /public/panel/enquiries/[key]</code> with consent checked.<br />
+            <strong>Expected:</strong> Clean confirmation naming the business without exposing internal enquiry, org, or site IDs.<br />
+            <strong>Observed:</strong> Focused heading <em>Request sent to Harbour Plumbing (Demo)</em> and polite status message.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="sec-aria">
+      <h2 id="sec-aria">4. Captured Accessibility Tree Snapshots (Playwright <code>ariaSnapshot</code>)</h2>
+      <h3>Standalone Control Panel Navigation</h3>
+      <pre>- navigation "Control panel":
+  - paragraph: Work
+  - list:
+    - listitem: link "Overview" (/dashboard)
+    - listitem: link "Enquiries" (/dashboard/enquiries)
+    - listitem: link "Customers" (/dashboard/customers)
+    - listitem: link "Schedule" (/dashboard/schedule)
+    - listitem: link "Quotes" (/dashboard/quotes)
+    - listitem: link "Reviews" (/dashboard/reviews)
+  - paragraph: Money
+  - list:
+    - listitem: link "Payments" (/dashboard/payments)
+    - listitem: link "Reports" (/dashboard/reports)</pre>
+
+      <h3>Public <code>/request/[key]</code> Form Landmark &amp; APP 5 Region</h3>
+      <pre>- main:
+  - paragraph: TradieKite Request Form
+  - heading "Send a request to Harbour Plumbing (Demo)" [level=1]
+  - region "Privacy collection notice":
+    - heading "Privacy collection notice" [level=2]
+    - link "Privacy Policy (opens in a new tab)"
+    - link "Terms &amp; Conditions (opens in a new tab)"
+  - combobox "What do you need?"
+  - textbox "Your name"
+  - textbox "Phone number"
+  - textbox "Suburb (optional)"
+  - textbox "Email (optional)"
+  - textbox "Street address (optional)"
+  - textbox "How can we help?"
+  - checkbox "I understand my details will be shared with Harbour Plumbing (Demo)..."
+  - button "Send request"</pre>
+    </section>
+
+    <section aria-labelledby="sec-remaining">
+      <h2 id="sec-remaining">5. Remaining Work / Not Yet Verified in This Milestone</h2>
+      <ul>
+        <li><strong>ADR-0173 remaining feature slices (ready to proceed next):</strong>
+          <ul>
+            <li>Wave 1 remainder: Enquiry photo upload flow (signed private R2 upload/view), Missed-call inbox &amp; missed-call SMS text-back, Price Book &amp; Kits (<code>parts_library_items</code>), Quote optional lines / Deposit Stripe Connect Direct Charge / per-quote Nudge (F09, F10) &amp; <em>Fast replies win</em>.</li>
+            <li>Wave 2: Schedule <em>Waiting to schedule</em> panel (F06), overlap conflict checks (F07), <code>09:00</code> assignment guard, travel time chips, reschedule SMS prompt, Shareable Compliance Profile link/QR/PDF.</li>
+            <li>Wave 3: Local-date overdue fix (F08), Manager Accounts Receivable view, Google Review auto-ask, Repeat Work, CSV Import preview &amp; commit.</li>
+            <li>Wave 4: Insights profitability &amp; suburb views, Monday Morning Digest worker.</li>
+          </ul>
+        </li>
+        <li><strong>Core integration DB suite (<code>npm run ci:db-tests</code>) &amp; Cloudflare Worker smoke (<code>test:worker</code>):</strong> Not run against staging yet; Core unit tests (567) and standalone Panel DB tests (101) + Core migration 0025 passed locally against PostgreSQL 15.</li>
+        <li><strong>Screen readers (NVDA / VoiceOver):</strong> Programmatic ARIA trees and keyboard dialogs verified in Chromium/jsdom; manual VoiceOver/NVDA walkthrough remains for staging UAT.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
