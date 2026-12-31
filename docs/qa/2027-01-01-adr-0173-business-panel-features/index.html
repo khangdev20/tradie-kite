@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ADR-0173 · Đề xuất mở rộng nghiệp vụ Business Panel</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #142d46; background: #f6f8fa; font: 1rem/1.6 system-ui, -apple-system, sans-serif }
+    main { width: min(92%, 66rem); margin: clamp(1.2rem, 5vw, 3.5rem) auto }
+    h1, h2, h3 { line-height: 1.25; margin: .45em 0 }
+    h1 { font-size: clamp(1.75rem, 4vw, 2.4rem); letter-spacing: -.02em }
+    h2 { font-size: 1.3rem }
+    h3 { font-size: 1.08rem }
+    p { max-width: 80ch }
+    .meta, a { color: #104b38; font-weight: 600 }
+    a { text-underline-offset: .2em }
+    .badge { display: inline-block; background: #fff4d6; color: #7a4f01; border: 1px solid #e6c26e; padding: .15rem .65rem; border-radius: 999px; font-size: .85rem; font-weight: 700 }
+    section { border-top: 1px solid #bfcdd9; padding-top: 1rem; margin-top: 1.6rem }
+    table { width: 100%; border-collapse: collapse; margin: .8rem 0; background: #fff; border: 1px solid #c9d4df }
+    th, td { text-align: left; padding: .6rem .75rem; border-bottom: 1px solid #dce5ee; vertical-align: top }
+    th { background: #eef3f8; font-weight: 650 }
+    code { background: #e7eff6; padding: .1rem .35rem; border-radius: .25rem; font-size: .9em; overflow-wrap: anywhere }
+    figure { margin: 1rem 0 }
+    img { display: block; width: 100%; height: auto; border: 1px solid #c9d4df; border-radius: .55rem; background: #fff }
+    figcaption { color: #3c5368; margin-top: .7rem; font-size: .95rem }
+    ul { padding-left: 1.25rem }
+    li { margin: .35rem 0 }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="meta">TradieKite · 01/01/2027 · Stage 2 Pre-Decision Gate · ADR-0173</div>
+    <h1>Mở rộng nghiệp vụ chốt đơn, điều phối và kiểm soát lợi nhuận trên Business Panel</h1>
+    <p><span class="badge">STATUS: PENDING_HUMAN_APPROVAL</span> Đã hoàn tất Stage 1 (đối chiếu schema Core/Business DB, đặc tả 8 module Panel, các phát hiện <code>TRAD-214</code> và trần phạm vi <code>ADR-0015</code>) và tạo đề xuất <a href="../../decisions/2027-01-01-business-panel-growth-and-dispatch-features.md">ADR-0173</a> tại commit <code>9b5be15</code>. Tuân thủ nghiêm ngặt cổng phê duyệt Stage 2: chưa chỉnh sửa bất kỳ tệp mã nguồn hay migration nào trước khi chủ dự án duyệt.</p>
+  </header>
+
+  <section>
+    <h2>Thay đổi trong đợt này</h2>
+    <ul>
+      <li>Tạo hồ sơ quyết định kiến trúc <a href="../../decisions/2027-01-01-business-panel-growth-and-dispatch-features.md"><code>docs/decisions/2027-01-01-business-panel-growth-and-dispatch-features.md</code></a> (commit <code>9b5be15</code>) cho lộ trình 4 đợt nâng cấp <code>tradie-kite-business/panel</code>, <code>tradie-kite-api</code> và <code>packages/contracts</code>:
+        <ul>
+          <li><strong>Điều kiện tiên quyết đi kèm từng đợt:</strong> khóa dứt điểm 10 phát hiện nghiệp vụ (<code>F01</code>, <code>F03–F10</code>) và 4 lệch lạc hợp đồng OpenAPI (<code>A01–A04</code>) từ báo cáo <a href="../2026-12-31-business-panel-utility/index.html"><code>TRAD-214</code></a>.</li>
+          <li><strong>Đợt 1 (Kéo việc &amp; Chốt đơn nhanh):</strong> hộp thư <code>Enquiries</code> kèm <code>suburb</code> + ảnh hiện trường trên R2 + nối <code>enquiryId ↔ quoteId</code>; hiển thị lời nhắn cuộc gọi nhỡ (<code>ADR-0152</code>) và tùy chọn SMS <em>missed-call text-back</em>; mở <strong>Price Book</strong> dùng chung trên bảng <code>parts_library_items</code>; gói tùy chọn nâng cấp + thu <strong>tiền cọc (Deposit)</strong> trực tiếp qua Stripe Connect khi khách duyệt báo giá (0% phí nền tảng); nhắc báo giá chọn lọc/tự động và thẻ <em>"Fast replies win"</em>.</li>
+          <li><strong>Đợt 2 (Điều phối mượt trên Desktop &amp; Hồ sơ tuân thủ):</strong> ngăn <strong>Waiting to schedule</strong> cho việc chưa chốt giờ; kiểm tra trùng khung giờ theo thời lượng + ước lượng <strong>Travel Time</strong> giữa hai ca liên tiếp; hộp thoại hỏi gửi SMS khi dời lịch/đổi thợ; và xuất <strong>Shareable Compliance Profile</strong> (Link có thời hạn / QR / PDF) từ <code>trade_documents</code> + <code>customer_link_tokens</code>.</li>
+          <li><strong>Đợt 3 (Nhắc nợ bởi Manager, Chăm sóc khách cũ &amp; Nhập CSV chuyển nhà):</strong> tách quyền xem/nhắc công nợ (Accounts Receivable) cho <code>manager</code> mà vẫn ẩn doanh thu tổng/Payouts/BAS/lợi nhuận; tự gửi SMS xin đánh giá 48h sau khi hóa đơn <code>PAID</code> kèm link Google Review; mở khối <strong>Repeat Work</strong> từ <code>job_types.repeat_every_days</code> + lọc khách im lặng ≥ 12 tháng; và trình nhập CSV (ServiceM8 / Tradify) có bước <em>Dry-run Preview</em>.</li>
+          <li><strong>Đợt 4 (Nhìn thấy lãi thật &amp; Bản tin sáng Thứ Hai):</strong> 2 góc nhìn lợi nhuận thực dụng trên <code>Insights</code> (<em>Biên lợi nhuận theo loại việc</em> và <em>Doanh thu &amp; thời gian lái xe theo Suburb</em> từ <code>org_daily_facts</code>, đánh dấu rõ khi thiếu dữ liệu chi phí) kết hợp <strong>Monday Morning Digest</strong>.</li>
+        </ul>
+      </li>
+      <li>Tạo báo cáo kiểm chứng Stage 2 tại trang này kèm ảnh chụp bản render thực tế của <code>ADR-0173</code>. Toàn bộ nội dung dùng dữ liệu kỹ thuật an toàn, không chứa bí mật hay thông tin cá nhân.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Kiểm tra hiện trạng đã thực hiện (chỉ đọc)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Hạng mục kiểm tra</th>
+          <th>Kết quả quan sát</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Đối chiếu trần phạm vi <a href="../../decisions/2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md"><code>ADR-0015</code></a> (<code>B1–B8</code>)</td>
+          <td>Đạt — Thiết kế giữ nguyên <code>0</code> workspace/package mới (<code>B1</code>), <code>0</code> nhà cung cấp ngoài mới (<code>B2</code>), <code>0</code> bảng DB logic mới (<code>B3</code> — tái sử dụng <code>parts_library_items</code>, <code>job_types</code>, <code>trade_documents</code>, <code>customer_link_tokens</code>, <code>enquiries</code>, <code>org_daily_facts</code>) và <code>0%</code> phí nền tảng trên tiền cọc (<code>B7</code>). Các ngoại lệ <code>B4/B5/B8</code> được liệt kê rõ trong mục <em>Decisions for review</em>.</td>
+        </tr>
+        <tr>
+          <td>Đối chiếu báo cáo độ hữu dụng <a href="../2026-12-31-business-panel-utility/index.html"><code>TRAD-214</code></a> &amp; <a href="../2026-12-31-business-panel-utility-review/index.html">bản phân tích điều kiện dùng thử</a></td>
+          <td>Đạt — Toàn bộ các điểm nghẽn liên quan (<code>F01</code>, <code>F03–F10</code> và <code>A01–A04</code>) đã được ánh xạ vào đúng đợt triển khai tương ứng để xử lý trước khi bật tự động hóa.</td>
+        </tr>
+        <tr>
+          <td>Kiểm tra liên kết nội bộ trong <code>ADR-0173</code></td>
+          <td>Đạt — <code>66/66</code> liên kết tương đối trỏ tới các tệp spec, ADR, báo cáo QA và schema hiện hữu trong kho mã (<code>0</code> liên kết gãy).</td>
+        </tr>
+        <tr>
+          <td>Ranh giới cổng phê duyệt Stage 2 (<code>git diff</code>)</td>
+          <td>Đạt — Commit <code>9b5be15</code> chỉ tạo duy nhất tệp <code>docs/decisions/2027-01-01-business-panel-growth-and-dispatch-features.md</code>, không sửa mã nguồn sản phẩm.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Ảnh chụp tài liệu đề xuất đã render</h2>
+    <figure>
+      <img src="./adr-0173-proposal.png" alt="Bản hiển thị tài liệu ADR-0173 với nhãn STATUS: PENDING_HUMAN_APPROVAL, 6 mục Decisions for review, 4 mục Serious impacts và Metadata">
+      <figcaption><strong>Thao tác:</strong> Render trực tiếp tài liệu <code>docs/decisions/2027-01-01-business-panel-growth-and-dispatch-features.md</code> (commit <code>9b5be15</code>) và chụp qua Chromium headless ở chiều rộng 1280 px. <strong>Kỳ vọng:</strong> Hiển thị rõ trạng thái <code>STATUS: PENDING_HUMAN_APPROVAL</code>, đầy đủ danh sách <em>Decisions for review</em>, <em>Serious impacts</em>, <em>Metadata</em> và phần bối cảnh mà không lỗi bố cục hay lộ thông tin nhạy cảm. <strong>Quan sát:</strong> Tài liệu hiển thị sắc nét, đủ 6 quyết định cần duyệt cho 4 đợt triển khai và 4 nhóm rủi ro nghiêm trọng kèm biện pháp giảm thiểu.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Hạng mục chưa kiểm chứng (chờ duyệt Stage 2)</h2>
+    <ul>
+      <li>Chưa viết migration mở rộng cột hay chỉnh sửa mã nguồn tại <code>tradie-kite-api</code>, <code>tradie-kite-business</code> và <code>packages/contracts</code>; chưa chạy bộ kiểm thử thay đổi mã nguồn.</li>
+      <li>Chưa kiểm thử giao diện thực tế và chụp cây trợ năng (<code>browser_snapshot</code> / <code>ariaSnapshot</code>) cho các màn hình tính năng mới (sẽ thực hiện ở Stage 3 cho từng đợt sau khi chủ dự án phê duyệt <code>ADR-0173</code>).</li>
+      <li>Trong phiên làm việc hiện tại chưa kết nối máy chủ MCP <code>coship</code> nên chưa đính kèm trực tiếp tệp báo cáo này lên ticket Coship từ phiên agent.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
