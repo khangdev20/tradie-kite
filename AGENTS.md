@@ -2,6 +2,13 @@
 
 > **Central Vendor-Agnostic Agent Constitution** — Applies to every AI coding agent (Claude Code, Cursor, Antigravity, Windsurf, Cline, Codex...) working on this repository.
 
+## Business Panel and mobile app first
+
+- Defer all Website Add-on work until **both** the Business Panel (`tradie-kite-business/panel`) and the mobile app (`tradie-kite-app`) are complete. This includes the site builder, templates, publishing, storefront, custom domains, DNS and website analytics. Earlier approvals and design boards do not move this work ahead of either product.
+- Keep the Panel usable by an organisation that has never bought the add-on, has no site or has cancelled it. Never require website entitlements, a published site, a custom domain, site traffic, site builds or the storefront for Panel workflows, tests or deployment. Never create a placeholder site to satisfy a dependency.
+- Shared Core services, the Panel's own intake form and first-party customer links for quotes, payments, tracking and documents remain in scope under their respective decisions. Preserve existing site records and contracts while separating the Panel. Do not extend or activate the add-on as part of that separation.
+- Check the completion evidence for both products before resuming add-on work. If either is incomplete, record the deferred work and continue with the Panel or app. The normal ADR approval gate still applies. See [Panel decisions](docs/decisions/README.md#business-panel) and [release priorities](docs/decisions/PRIORITIES.md).
+
 ## Commit each completed task
 
 - As soon as a coherent piece of work is complete and verified, create a local Git commit without waiting for a reminder or further approval. This applies to code, tests, documentation, ADRs and agent rules.

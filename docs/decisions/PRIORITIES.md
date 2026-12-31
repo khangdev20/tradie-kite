@@ -1,6 +1,8 @@
 # Thứ tự hoàn thiện ADR cho Free và Solo
 
-31/12/2026 · [Điều kiện phát hành](../first-launch.md) · [Hồ sơ đã hoàn tất](complete/README.md) · [Quy trình duyệt](README.md#review-format)
+01/01/2027 · [Điều kiện phát hành](../first-launch.md) · [Hồ sơ đã hoàn tất](complete/README.md) · [Quy trình duyệt](README.md#review-format)
+
+**Hoàn thành cả Business Panel và ứng dụng di động trước khi làm Website Add-on.** [Quy tắc cho agent](../../AGENTS.md#business-panel-and-mobile-app-first) áp dụng ngay. Panel phải hoạt động khi chưa có website hoặc đã hủy gói. [ADR-0173 đến ADR-0176](README.md#business-panel) vẫn chờ duyệt riêng. Giữ lịch nghiệm thu P0 của Free và Solo.
 
 - **Việc tiếp theo trên API và app** — F01–F13 đã sửa local. Ưu tiên nghiệm thu các luồng P0 trên thiết bị và staging trước phát hành.
 - **Cần chuẩn bị ngay trên iOS** — Profile trong hai bản iPhone Debug và Release của `build-device` hết hạn lúc **01:29 ngày 01/01/2027 theo giờ Brisbane**. Cấp lại profile và kiểm tra quyền theo ADR-0126 và ADR-0131.
@@ -59,8 +61,8 @@ Cả năm ADR dưới đây còn `PENDING_HUMAN_APPROVAL`. Thứ tự này ưu t
 | 1 | [ADR-0134 · Web khách hàng](2026-12-29-web-ux-reaudit-fixes.md) | Xem trước mục 04 khi chưa rõ kết quả thu tiền, 08 dừng theo dõi khi link trả 404/410, 01 và 05 khi bản đồ hoặc định vị mất tín hiệu. |
 | 2 | [ADR-0153 · Tích hợp cũ](2026-12-30-retire-legacy-third-party-remnants.md) · TRAD-172 | Xét phần dọn tích hợp, lockfile và kiểm tra CI còn lại. Quyền riêng tư OCR đã tách sang [ADR-0167](2026-12-31-ocr-image-privacy.md). |
 | 3 | [ADR-0005 · Mời khách](2026-11-28-mobile-invite-screen.md) · TRAD-15 | Xét cùng luồng Customers thuộc B8. Chốt cách ghi nhận đồng ý trước khi gửi SMS. |
-| 4 | [ADR-0018 · Mẫu website](2026-12-01-site-template-presets-import.md) | Để sau khi ra mắt Free và Solo. Xét lại nhu cầu nhập mẫu cho Business. |
-| 5 | [ADR-0078 · AI soạn website](2026-12-22-ai-assisted-website-drafts.md) | Để cùng nhóm Business. Xác nhận nhu cầu và phạm vi trước khi mở thử nghiệm. |
+| 4 | [ADR-0018 · Mẫu website](2026-12-01-site-template-presets-import.md) | Hoãn đến khi cả Panel và app hoàn thành. |
+| 5 | [ADR-0078 · AI soạn website](2026-12-22-ai-assisted-website-drafts.md) | Hoãn đến khi cả Panel và app hoàn thành. |
 
 **Đã sửa local · TRAD-204** — [ADR-0167](2026-12-31-ocr-image-privacy.md) khóa gửi biên lai và giấy tờ đi quét từ Core và worker. Chỉ mô phỏng trong test. Khi phát hành, cập nhật đồng bộ Core, worker, web và app để dùng bản điều khoản `2026-12-31`. [Kiểm thử và ảnh](../qa/2026-12-31-ocr-image-privacy/index.html).
 
