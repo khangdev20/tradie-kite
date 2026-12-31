@@ -2,7 +2,7 @@
 
 01/01/2027 · [Điều kiện phát hành](../first-launch.md) · [Hồ sơ đã hoàn tất](complete/README.md) · [Quy trình duyệt](README.md#review-format)
 
-**Hoàn thành cả Business Panel và ứng dụng di động trước khi làm Website Add-on.** [Quy tắc cho agent](../../AGENTS.md#business-panel-and-mobile-app-first) áp dụng ngay. Panel phải hoạt động khi chưa có website hoặc đã hủy gói. [ADR-0173 đến ADR-0176](README.md#business-panel) vẫn chờ duyệt riêng. Giữ lịch nghiệm thu P0 của Free và Solo.
+**Hoàn thành cả Business Panel và ứng dụng di động trước khi làm Website Add-on.** [Quy tắc cho agent](../../AGENTS.md#business-panel-and-mobile-app-first) áp dụng ngay. Panel phải hoạt động khi chưa có website hoặc đã hủy gói. [ADR-0173 đến ADR-0176](README.md#business-panel) đã được phê duyệt ngày 01/01/2027, ưu tiên triển khai ADR-0173 trước. Giữ lịch nghiệm thu P0 của Free và Solo.
 
 - **Việc tiếp theo trên API và app** — F01–F13 đã sửa local. Ưu tiên nghiệm thu các luồng P0 trên thiết bị và staging trước phát hành.
 - **Cần chuẩn bị ngay trên iOS** — Profile trong hai bản iPhone Debug và Release của `build-device` hết hạn lúc **01:29 ngày 01/01/2027 theo giờ Brisbane**. Cấp lại profile và kiểm tra quyền theo ADR-0126 và ADR-0131.

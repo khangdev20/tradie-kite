@@ -1,21 +1,21 @@
 # ADR-0175 · Quản lý đội thợ, lời mời và quyền truy cập theo tổ chức trên Business Panel
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Xin mở có giới hạn phần Team đang đóng băng theo ADR-0015. Dùng hồ sơ tổ chức của Core để quản lý đội ở `/dashboard/team`, độc lập Website Add-on. Không mở bán Team hoặc tính phí theo số ghế.
-- [ ] Cho Owner mời bằng SMS có liên kết dùng một lần trong 7 ngày hoặc tạo mã tham gia 6 ký tự trong 24 giờ. Người dùng mã chỉ được gửi yêu cầu chờ Owner duyệt.
-- [ ] Cho một tài khoản làm việc ở nhiều tổ chức. Phân quyền theo từng hồ sơ và kiểm tra giấy phép, bảo hiểm, lịch bận trước khi phân công.
-- [ ] Khi thành viên rời đội, thu hồi ngay quyền của hồ sơ đó và trả việc mở về Unassigned. Giữ lịch sử, tài khoản cá nhân và công việc tại tổ chức khác.
-- [ ] Yêu cầu xác thực tăng cường cho thao tác quản trị, nhật ký và cơ chế thu hồi quyền xuyên Core, Panel và app, phối hợp với ADR-0176.
+- [x] Xin mở có giới hạn phần Team đang đóng băng theo ADR-0015. Dùng hồ sơ tổ chức của Core để quản lý đội ở `/dashboard/team`, độc lập Website Add-on. Không mở bán Team hoặc tính phí theo số ghế.
+- [x] Cho Owner mời bằng SMS có liên kết dùng một lần trong 7 ngày hoặc tạo mã tham gia 6 ký tự trong 24 giờ. Người dùng mã chỉ được gửi yêu cầu chờ Owner duyệt.
+- [x] Cho một tài khoản làm việc ở nhiều tổ chức. Phân quyền theo từng hồ sơ và kiểm tra giấy phép, bảo hiểm, lịch bận trước khi phân công.
+- [x] Khi thành viên rời đội, thu hồi ngay quyền của hồ sơ đó và trả việc mở về Unassigned. Giữ lịch sử, tài khoản cá nhân và công việc tại tổ chức khác.
+- [x] Yêu cầu xác thực tăng cường cho thao tác quản trị, nhật ký và cơ chế thu hồi quyền xuyên Core, Panel và app, phối hợp với ADR-0176.
 
 ## Serious impacts
 
-- [ ] **Lộ thông tin khi mời sai người.** Ràng buộc liên kết với liên hệ đã xác minh. Mã ngắn không cấp quyền trực tiếp. Giới hạn lượt thử, cho thu hồi và không ghi mã hoặc số điện thoại vào log.
-- [ ] **Lộ danh bạ, giấy phép hoặc việc của đội khác.** Cô lập dữ liệu theo hồ sơ, chỉ tổng hợp khoảng bận và trạng thái hợp lệ cần thiết. Kiểm tra quyền cả khi đọc trực tiếp theo ID.
-- [ ] **Người đã rời đội vẫn xem dữ liệu hoặc nhận việc.** Khóa thay đổi thành viên và phân công cùng giao dịch. Từ chối hồ sơ đã thu hồi kể cả phiên lưu đệm, lệnh ngoại tuyến hoặc tác vụ đang chờ.
-- [ ] **Bỏ ca tại công trình hoặc mất quyền quản trị.** Hiển thị công việc bị ảnh hưởng, chuyển việc đang làm sang danh sách cần bàn giao ngay, giữ giờ hẹn và ngăn xóa Owner cuối cùng.
+- [x] **Lộ thông tin khi mời sai người.** Ràng buộc liên kết với liên hệ đã xác minh. Mã ngắn không cấp quyền trực tiếp. Giới hạn lượt thử, cho thu hồi và không ghi mã hoặc số điện thoại vào log.
+- [x] **Lộ danh bạ, giấy phép hoặc việc của đội khác.** Cô lập dữ liệu theo hồ sơ, chỉ tổng hợp khoảng bận và trạng thái hợp lệ cần thiết. Kiểm tra quyền cả khi đọc trực tiếp theo ID.
+- [x] **Người đã rời đội vẫn xem dữ liệu hoặc nhận việc.** Khóa thay đổi thành viên và phân công cùng giao dịch. Từ chối hồ sơ đã thu hồi kể cả phiên lưu đệm, lệnh ngoại tuyến hoặc tác vụ đang chờ.
+- [x] **Bỏ ca tại công trình hoặc mất quyền quản trị.** Hiển thị công việc bị ảnh hưởng, chuyển việc đang làm sang danh sách cần bàn giao ngay, giữ giờ hẹn và ngăn xóa Owner cuối cùng.
 
 ## Metadata
 
@@ -91,7 +91,7 @@ Chữ thường đạt 4.5:1, chữ lớn và điều khiển 3:1 theo WCAG AA. 
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** Chưa có.
-- **Date approved:** Chưa có.
-- **Notes / Attached conditions:** Chỉ ghi nhận phê duyệt sau khi người có thẩm quyền xác nhận rõ phạm vi. Không tự động duyệt các ADR liên quan.
+- **Decision:** `APPROVED`
+- **Approver:** Chủ dự án (xác nhận trong cuộc trò chuyện: "ok duyệt cả 4 ADR nhé, bắt đầu triển khai ADR-0173 trước giúp tôi để Business Panel hoạt động độc lập hoàn toàn với Website Add-on")
+- **Date approved:** `2027-01-01`
+- **Notes / Attached conditions:** Duyệt Option A của ADR-0175. Triển khai sau khi hoàn tất phần nền tảng độc lập của ADR-0173 và phối hợp cơ chế xác thực tăng cường với ADR-0176.

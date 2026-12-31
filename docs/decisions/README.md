@@ -6,14 +6,14 @@ Start with [Free and Solo priorities](./PRIORITIES.md) for the next local checks
 
 ## Business Panel
 
-Build the Panel independently of the Website Add-on. [The repository priority](../../AGENTS.md#business-panel-and-mobile-app-first) defers the add-on until both the Panel and mobile app are complete. This order applies now. The following four proposals each require separate human approval before implementation.
+Build the Panel independently of the Website Add-on. [The repository priority](../../AGENTS.md#business-panel-and-mobile-app-first) defers the add-on until both the Panel and mobile app are complete. This order applies now. The following four proposals were approved on 2027-01-01 (starting implementation with ADR-0173).
 
-| Proposal | Review scope |
-| --- | --- |
-| [ADR-0173](./2027-01-01-business-panel-growth-and-dispatch-features.md) | Independent Panel, Inbox, quotes, deposits, dispatch, receivables, compliance and growth |
-| [ADR-0174](./2027-01-01-business-panel-money-and-accounting.md) | Payouts, fees, cash, refunds, expenses, exports and accounting |
-| [ADR-0175](./2027-01-01-business-panel-team-and-membership.md) | Crew invitations, membership, licence checks and removal |
-| [ADR-0176](./2027-01-01-business-panel-security-settings-and-calendar.md) | Two-factor authentication, activity history, payment terms and calendar sync |
+| Proposal | Status | Review scope |
+| --- | --- | --- |
+| [ADR-0173](./2027-01-01-business-panel-growth-and-dispatch-features.md) | `APPROVED` | Independent Panel, Inbox, quotes, deposits, dispatch, receivables, compliance and growth |
+| [ADR-0174](./2027-01-01-business-panel-money-and-accounting.md) | `APPROVED` | Payouts, fees, cash, refunds, expenses, exports and accounting |
+| [ADR-0175](./2027-01-01-business-panel-team-and-membership.md) | `APPROVED` | Crew invitations, membership, licence checks and removal |
+| [ADR-0176](./2027-01-01-business-panel-security-settings-and-calendar.md) | `APPROVED` | Two-factor authentication, activity history, payment terms and calendar sync |
 
 ## Purpose
 - Apply the **Pre-Decision Gate**: Prevent an agent or developer from writing code hastily before there is agreement on the architecture, trade-offs, and accessibility (A11y) experience.

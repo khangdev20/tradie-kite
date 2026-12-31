@@ -1,25 +1,25 @@
 # ADR-0173 · Business Panel độc lập với Website Add-on, từ nhận yêu cầu đến điều phối và lợi nhuận
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Cho phép một tổ chức chưa từng có website dùng toàn bộ nghiệp vụ Panel theo vai trò và quyền sản phẩm. Tách quyền, điều hướng, dữ liệu, cấu hình triển khai và hàng đợi khỏi Website Add-on.
-- [ ] Đợt 1 mở Inbox theo tổ chức, nhận việc thủ công và qua liên kết TradieKite, kể cả ảnh và lời nhắn cuộc gọi nhỡ. Nối trả lời, đóng yêu cầu, báo giá, Price Book & Kits, tùy chọn nâng cấp, thu cọc và nhắc báo giá.
-- [ ] Đợt 2 mở hàng chờ xếp lịch, bảo vệ giờ hẹn khi giao việc, kiểm tra trùng lịch và thời gian đi lại, hỏi trước khi nhắn khách. Cho phép chia sẻ hồ sơ giấy phép có thời hạn.
-- [ ] Đợt 3 tách quyền xem và nhắc công nợ của Manager khỏi báo cáo Owner. Mở xin đánh giá, Repeat Work và nhập CSV có bước xem trước.
-- [ ] Đợt 4 mở Insights theo loại việc và suburb, cùng bản tin thứ Hai của Owner. Chỉ bật tự động hóa sau khi xác minh quyền, dữ liệu và worker vận hành độc lập.
-- [ ] Xử lý các lỗi Panel của [TRAD-214](../qa/2026-12-31-business-panel-utility/index.html) trước tính năng tương ứng. Xin ngoại lệ giới hạn B4, B5 và B8 của [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) cho bốn đợt, giữ P0 Free/Solo. Hoãn phần Website Add-on cho đến khi **cả Business Panel và ứng dụng di động hoàn thành**.
+- [x] Cho phép một tổ chức chưa từng có website dùng toàn bộ nghiệp vụ Panel theo vai trò và quyền sản phẩm. Tách quyền, điều hướng, dữ liệu, cấu hình triển khai và hàng đợi khỏi Website Add-on.
+- [x] Đợt 1 mở Inbox theo tổ chức, nhận việc thủ công và qua liên kết TradieKite, kể cả ảnh và lời nhắn cuộc gọi nhỡ. Nối trả lời, đóng yêu cầu, báo giá, Price Book & Kits, tùy chọn nâng cấp, thu cọc và nhắc báo giá.
+- [x] Đợt 2 mở hàng chờ xếp lịch, bảo vệ giờ hẹn khi giao việc, kiểm tra trùng lịch và thời gian đi lại, hỏi trước khi nhắn khách. Cho phép chia sẻ hồ sơ giấy phép có thời hạn.
+- [x] Đợt 3 tách quyền xem và nhắc công nợ của Manager khỏi báo cáo Owner. Mở xin đánh giá, Repeat Work và nhập CSV có bước xem trước.
+- [x] Đợt 4 mở Insights theo loại việc và suburb, cùng bản tin thứ Hai của Owner. Chỉ bật tự động hóa sau khi xác minh quyền, dữ liệu và worker vận hành độc lập.
+- [x] Xử lý các lỗi Panel của [TRAD-214](../qa/2026-12-31-business-panel-utility/index.html) trước tính năng tương ứng. Xin ngoại lệ giới hạn B4, B5 và B8 của [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) cho bốn đợt, giữ P0 Free/Solo. Hoãn phần Website Add-on cho đến khi **cả Business Panel và ứng dụng di động hoàn thành**.
 
 ## Serious impacts
 
-- [ ] **Sai tổ chức hoặc mất lịch sử.** Nếu bỏ kiểm tra gói mà thiếu kiểm tra hồ sơ, người ngoài có thể xem yêu cầu, ảnh hoặc báo giá. Xác minh chủ thể trên máy chủ, giữ ràng buộc cùng tổ chức và loại bỏ xóa dây chuyền từ website. Khi khóa hoặc hủy website, giữ lịch sử nghiệp vụ theo chính sách lưu giữ dữ liệu.
-- [ ] **Nhận dữ liệu công khai.** Khách có thể gửi nhầm địa chỉ hoặc ảnh nhạy cảm. Chỉ cho gửi vào một tổ chức đã bật nhận tin, kiểm soát lạm dụng, thông báo trước thu thập, kiểm tra tệp và cấm đọc dữ liệu cũ qua liên kết gửi.
-- [ ] **Gửi SMS sai mục đích hoặc sai người.** Tắt tự động hóa mặc định, lưu bằng chứng đồng ý theo mục đích, kiểm tra lại quyền gửi, danh sách từ chối, giờ địa phương và tần suất ngay trước mỗi lần gửi. Thiếu bằng chứng hoặc không đọc được trạng thái thì dừng gửi.
-- [ ] **Mất việc hoặc nhắn trùng khi hàng đợi gặp sự cố.** Lưu ý định gửi bền vững, chống lặp và đối chiếu trước khi thử lại. Thiếu worker hoặc Redis bền vững thì khóa tác vụ tự động, vẫn dùng được nghiệp vụ đồng bộ. Không phụ thuộc worker dựng website.
-- [ ] **Thu tiền cọc (Deposit) khi duyệt báo giá có thể gây lệch sổ cái công nợ hoặc thu trùng khi khách tải lại trang / thanh toán phần còn lại.** Giảm thiểu: tính toán toàn bộ số tiền bằng số nguyên cent tại Core (`0 <= depositCents <= totalCents`); dùng Stripe Connect Direct Charge chuyển thẳng về tài khoản thợ (giữ đúng [ADR-0015 B7](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md)); chỉ ghi nhận cọc sau khi Core/webhook xác thực thanh toán và trừ trực tiếp vào `paidCents` của hóa đơn gắn với công việc đó để số còn nợ (`totalCents - paidCents`) nhất quán trên App, Panel và trang thanh toán khách ([ADR-0119](2026-12-28-invoice-correctness-and-customer-ledger.md), [ADR-0157](2026-12-30-mobile-invoice-balance-and-create-retries.md)).
-- [ ] **Mở quyền nhắc nợ cho `manager` hoặc chia sẻ link Hồ sơ giấy phép (Compliance Profile) có thể làm lộ dữ liệu tài chính nhạy cảm của chủ doanh nghiệp hoặc tài liệu gốc riêng tư.** Giảm thiểu: tách endpoint/projection riêng cho Accounts Receivable ở máy chủ (chỉ trả các hóa đơn chưa tất toán và `owedCents`, tuyệt đối không trả tổng doanh thu kỳ, biên lợi nhuận, BAS hay thông tin Payouts cho `manager`); link/PDF Compliance Profile dùng token băm SHA-256 có thời hạn và thu hồi được trong `customer_link_tokens` ([ADR-0096](2026-12-26-customer-link-purpose-and-expiry.md)), chỉ hiển thị siêu dữ liệu chứng chỉ đã xác minh và còn hạn (`status = 'VERIFIED' AND expiresAt > now()`), không bao giờ phơi bày URL tệp gốc trên R2 ([ADR-0054](2026-12-11-r2-private-media-and-short-lived-invoice-pdf.md)).
-- [ ] **Nhập CSV từ ServiceM8 / Tradify hoặc nhận Enquiry trùng số điện thoại có thể ghi đè nhầm khách hàng / tạo bản ghi rác hàng loạt.** Giảm thiểu: sửa `F01` bắt buộc chọn hồ sơ khách khi SĐT trùng nhưng khác tên; trình nhập CSV bắt buộc chạy bước *Dry-run Preview* (kiểm tra định dạng, chuẩn hóa SĐT Úc, liệt kê từng dòng trùng để người dùng chọn *Bỏ qua / Cập nhật / Tạo mới*), giới hạn tối đa 2.000 dòng mỗi lượt, chạy trong transaction theo `orgId` kèm `Idempotency-Key` và ghi nhật ký audit người thao tác.
+- [x] **Sai tổ chức hoặc mất lịch sử.** Nếu bỏ kiểm tra gói mà thiếu kiểm tra hồ sơ, người ngoài có thể xem yêu cầu, ảnh hoặc báo giá. Xác minh chủ thể trên máy chủ, giữ ràng buộc cùng tổ chức và loại bỏ xóa dây chuyền từ website. Khi khóa hoặc hủy website, giữ lịch sử nghiệp vụ theo chính sách lưu giữ dữ liệu.
+- [x] **Nhận dữ liệu công khai.** Khách có thể gửi nhầm địa chỉ hoặc ảnh nhạy cảm. Chỉ cho gửi vào một tổ chức đã bật nhận tin, kiểm soát lạm dụng, thông báo trước thu thập, kiểm tra tệp và cấm đọc dữ liệu cũ qua liên kết gửi.
+- [x] **Gửi SMS sai mục đích hoặc sai người.** Tắt tự động hóa mặc định, lưu bằng chứng đồng ý theo mục đích, kiểm tra lại quyền gửi, danh sách từ chối, giờ địa phương và tần suất ngay trước mỗi lần gửi. Thiếu bằng chứng hoặc không đọc được trạng thái thì dừng gửi.
+- [x] **Mất việc hoặc nhắn trùng khi hàng đợi gặp sự cố.** Lưu ý định gửi bền vững, chống lặp và đối chiếu trước khi thử lại. Thiếu worker hoặc Redis bền vững thì khóa tác vụ tự động, vẫn dùng được nghiệp vụ đồng bộ. Không phụ thuộc worker dựng website.
+- [x] **Thu tiền cọc (Deposit) khi duyệt báo giá có thể gây lệch sổ cái công nợ hoặc thu trùng khi khách tải lại trang / thanh toán phần còn lại.** Giảm thiểu: tính toán toàn bộ số tiền bằng số nguyên cent tại Core (`0 <= depositCents <= totalCents`); dùng Stripe Connect Direct Charge chuyển thẳng về tài khoản thợ (giữ đúng [ADR-0015 B7](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md)); chỉ ghi nhận cọc sau khi Core/webhook xác thực thanh toán và trừ trực tiếp vào `paidCents` của hóa đơn gắn với công việc đó để số còn nợ (`totalCents - paidCents`) nhất quán trên App, Panel và trang thanh toán khách ([ADR-0119](2026-12-28-invoice-correctness-and-customer-ledger.md), [ADR-0157](2026-12-30-mobile-invoice-balance-and-create-retries.md)).
+- [x] **Mở quyền nhắc nợ cho `manager` hoặc chia sẻ link Hồ sơ giấy phép (Compliance Profile) có thể làm lộ dữ liệu tài chính nhạy cảm của chủ doanh nghiệp hoặc tài liệu gốc riêng tư.** Giảm thiểu: tách endpoint/projection riêng cho Accounts Receivable ở máy chủ (chỉ trả các hóa đơn chưa tất toán và `owedCents`, tuyệt đối không trả tổng doanh thu kỳ, biên lợi nhuận, BAS hay thông tin Payouts cho `manager`); link/PDF Compliance Profile dùng token băm SHA-256 có thời hạn và thu hồi được trong `customer_link_tokens` ([ADR-0096](2026-12-26-customer-link-purpose-and-expiry.md)), chỉ hiển thị siêu dữ liệu chứng chỉ đã xác minh và còn hạn (`status = 'VERIFIED' AND expiresAt > now()`), không bao giờ phơi bày URL tệp gốc trên R2 ([ADR-0054](2026-12-11-r2-private-media-and-short-lived-invoice-pdf.md)).
+- [x] **Nhập CSV từ ServiceM8 / Tradify hoặc nhận Enquiry trùng số điện thoại có thể ghi đè nhầm khách hàng / tạo bản ghi rác hàng loạt.** Giảm thiểu: sửa `F01` bắt buộc chọn hồ sơ khách khi SĐT trùng nhưng khác tên; trình nhập CSV bắt buộc chạy bước *Dry-run Preview* (kiểm tra định dạng, chuẩn hóa SĐT Úc, liệt kê từng dòng trùng để người dùng chọn *Bỏ qua / Cập nhật / Tạo mới*), giới hạn tối đa 2.000 dòng mỗi lượt, chạy trong transaction theo `orgId` kèm `Idempotency-Key` và ghi nhật ký audit người thao tác.
 
 ## Metadata
 
@@ -235,7 +235,7 @@ Tạo một site mặc định tiết kiệm công chuyển dữ liệu nhưng v
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** Chưa có.
-- **Date approved:** Chưa có.
-- **Notes / Attached conditions:** Chờ chủ dự án duyệt toàn bộ hoặc từng đợt trước khi sửa mã nguồn hay migration. Chưa duyệt ADR-0174, ADR-0175 hoặc ADR-0176 qua quyết định này.
+- **Decision:** `APPROVED`
+- **Approver:** Chủ dự án (xác nhận trong cuộc trò chuyện: "ok duyệt cả 4 ADR nhé, bắt đầu triển khai ADR-0173 trước giúp tôi để Business Panel hoạt động độc lập hoàn toàn với Website Add-on")
+- **Date approved:** `2027-01-01`
+- **Notes / Attached conditions:** Duyệt toàn bộ Option A của ADR-0173 và ưu tiên triển khai trước phần tách độc lập hoàn toàn Business Panel khỏi Website Add-on cùng các đợt tiếp theo. Giữ nguyên lệnh hoãn Website Add-on tới khi cả Business Panel và ứng dụng di động hoàn thành.

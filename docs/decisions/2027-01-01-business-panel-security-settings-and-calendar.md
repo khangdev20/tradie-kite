@@ -1,20 +1,20 @@
 # ADR-0176 · Xác thực hai yếu tố, nhật ký hoạt động, cài đặt và đồng bộ lịch cá nhân
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Bắt buộc xác thực hai yếu tố (2FA) cho Owner và Manager trước khi truy cập Panel. Dùng danh tính Core, có khôi phục, quản lý phiên và xác thực lại cho thao tác nhạy cảm.
-- [ ] Cho Owner xem Activity Log bất biến theo tổ chức trong 12 tháng. Cho phép đặt hạn thanh toán mặc định áp dụng cho hóa đơn phát hành mới.
-- [ ] Xin duyệt riêng tích hợp Google Calendar và Apple Calendar hai chiều theo từng hồ sơ. Chỉ đồng bộ khung giờ và suburb. Người dùng xác nhận trong TradieKite trước khi thay đổi lịch khách.
-- [ ] Tách chặng bảo mật và cài đặt khỏi chặng lịch. Xin ngoại lệ ADR-0015 cho B2, B3, B4, B5 và B8 theo giới hạn dưới đây. Không triển khai Website Add-on, không mở gói giá mới.
+- [x] Bắt buộc xác thực hai yếu tố (2FA) cho Owner và Manager trước khi truy cập Panel. Dùng danh tính Core, có khôi phục, quản lý phiên và xác thực lại cho thao tác nhạy cảm.
+- [x] Cho Owner xem Activity Log bất biến theo tổ chức trong 12 tháng. Cho phép đặt hạn thanh toán mặc định áp dụng cho hóa đơn phát hành mới.
+- [x] Xin duyệt riêng tích hợp Google Calendar và Apple Calendar hai chiều theo từng hồ sơ. Chỉ đồng bộ khung giờ và suburb. Người dùng xác nhận trong TradieKite trước khi thay đổi lịch khách.
+- [x] Tách chặng bảo mật và cài đặt khỏi chặng lịch. Xin ngoại lệ ADR-0015 cho B2, B3, B4, B5 và B8 theo giới hạn dưới đây. Không triển khai Website Add-on, không mở gói giá mới.
 
 ## Serious impacts
 
-- [ ] **Khóa nhầm chủ doanh nghiệp hoặc cho phép bỏ qua 2FA.** Kiểm tra tại máy chủ trên mọi đường vào dữ liệu Panel, cho đăng ký và thử khôi phục trước khi áp dụng. Không dùng hai mã cùng loại làm hai yếu tố.
-- [ ] **Lộ thông tin cá nhân qua nhật ký hoặc lịch ngoài.** Thu thập tối thiểu, giới hạn quyền và thời hạn, không ghi bí mật, thông tin khách hoặc nội dung lịch riêng. Cho ngắt kết nối, xử lý bản sao còn lại và báo trạng thái rõ.
-- [ ] **Thay đổi kỳ hạn làm nhắc sai khách.** Chụp kỳ hạn tại lần phát hành đầu, giữ nguyên hạn của hóa đơn đã phát hành. Dùng ngày địa phương nhất quán ở Core, app và Panel.
-- [ ] **Lịch đồng bộ vòng lặp, hủy nhầm ca hoặc trùng thợ.** Core giữ lịch công việc chính thức. So phiên bản, kiểm tra quyền và xung đột lại trước khi lưu. Không tự hủy việc hoặc tự nhắn khách từ sự kiện ngoài.
+- [x] **Khóa nhầm chủ doanh nghiệp hoặc cho phép bỏ qua 2FA.** Kiểm tra tại máy chủ trên mọi đường vào dữ liệu Panel, cho đăng ký và thử khôi phục trước khi áp dụng. Không dùng hai mã cùng loại làm hai yếu tố.
+- [x] **Lộ thông tin cá nhân qua nhật ký hoặc lịch ngoài.** Thu thập tối thiểu, giới hạn quyền và thời hạn, không ghi bí mật, thông tin khách hoặc nội dung lịch riêng. Cho ngắt kết nối, xử lý bản sao còn lại và báo trạng thái rõ.
+- [x] **Thay đổi kỳ hạn làm nhắc sai khách.** Chụp kỳ hạn tại lần phát hành đầu, giữ nguyên hạn của hóa đơn đã phát hành. Dùng ngày địa phương nhất quán ở Core, app và Panel.
+- [x] **Lịch đồng bộ vòng lặp, hủy nhầm ca hoặc trùng thợ.** Core giữ lịch công việc chính thức. So phiên bản, kiểm tra quyền và xung đột lại trước khi lưu. Không tự hủy việc hoặc tự nhắn khách từ sự kiện ngoài.
 
 ## Metadata
 
@@ -91,7 +91,7 @@ Theo WCAG AA, chữ thường 4.5:1, chữ lớn và điều khiển 3:1. Vùng 
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** Chưa có.
-- **Date approved:** Chưa có.
-- **Notes / Attached conditions:** Chỉ ghi nhận phê duyệt sau khi người có thẩm quyền xác nhận rõ phạm vi. Không tự động duyệt các ADR liên quan.
+- **Decision:** `APPROVED`
+- **Approver:** Chủ dự án (xác nhận trong cuộc trò chuyện: "ok duyệt cả 4 ADR nhé, bắt đầu triển khai ADR-0173 trước giúp tôi để Business Panel hoạt động độc lập hoàn toàn với Website Add-on")
+- **Date approved:** `2027-01-01`
+- **Notes / Attached conditions:** Duyệt Option A của ADR-0176 (gồm chặng bảo mật, cài đặt và đồng bộ lịch cá nhân theo phạm vi đã nêu). Triển khai sau phần nền tảng độc lập của ADR-0173.

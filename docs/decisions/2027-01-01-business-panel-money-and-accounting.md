@@ -1,21 +1,21 @@
 # ADR-0174 · Sổ thu chi, đối soát Stripe và đồng bộ kế toán trên Business Panel
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Cho Owner xem các đợt Stripe chuyển tiền về ngân hàng, phí thực và khoản chưa đối soát. Core là nguồn số liệu cho Panel, app và báo cáo.
-- [ ] Cho Owner ghi tiền mặt và hoàn tiền một phần hoặc toàn bộ theo giao dịch gốc. Yêu cầu xác nhận lại trước khi ghi. Giữ tiền đi trực tiếp giữa khách và thợ, phí nền tảng 0%.
-- [ ] Cho Owner và Manager nhập chi phí trên Panel. Owner duyệt hoặc trả lại bản nháp. Chỉ chi phí đã ghi sổ mới đi vào BAS và kế toán.
-- [ ] Cho Owner xuất khách hàng, hóa đơn và báo cáo thuế dạng CSV hoặc PDF. Mở kết nối Xero trước, các nhà cung cấp khác phụ thuộc phê duyệt riêng của ADR-0163.
-- [ ] Xin ngoại lệ B4, B5, B8 cho màn Expenses và các thao tác tài chính dưới đây. Giữ nguyên quyền xem công nợ hiện tại tới khi phần tương ứng của ADR-0173 được duyệt và hoạt động.
+- [x] Cho Owner xem các đợt Stripe chuyển tiền về ngân hàng, phí thực và khoản chưa đối soát. Core là nguồn số liệu cho Panel, app và báo cáo.
+- [x] Cho Owner ghi tiền mặt và hoàn tiền một phần hoặc toàn bộ theo giao dịch gốc. Yêu cầu xác nhận lại trước khi ghi. Giữ tiền đi trực tiếp giữa khách và thợ, phí nền tảng 0%.
+- [x] Cho Owner và Manager nhập chi phí trên Panel. Owner duyệt hoặc trả lại bản nháp. Chỉ chi phí đã ghi sổ mới đi vào BAS và kế toán.
+- [x] Cho Owner xuất khách hàng, hóa đơn và báo cáo thuế dạng CSV hoặc PDF. Mở kết nối Xero trước, các nhà cung cấp khác phụ thuộc phê duyệt riêng của ADR-0163.
+- [x] Xin ngoại lệ B4, B5, B8 cho màn Expenses và các thao tác tài chính dưới đây. Giữ nguyên quyền xem công nợ hiện tại tới khi phần tương ứng của ADR-0173 được duyệt và hoạt động.
 
 ## Serious impacts
 
-- [ ] **Khách bị thu hoặc hoàn tiền hai lần.** Khóa số dư khi ghi, gắn mã yêu cầu xuyên suốt Core và nhà cung cấp, xử lý kết quả chưa rõ bằng đối soát. Không thử lại bằng một giao dịch mới.
-- [ ] **Chủ doanh nghiệp báo sai GST hoặc doanh thu.** Tách khoản thu, phí, tiền hoàn và tiền ngân hàng chuyển về. Hiển thị dữ liệu thiếu và thời điểm chốt kỳ. Không tính payout thành doanh thu lần thứ hai.
-- [ ] **Rò rỉ danh bạ hoặc sổ tài chính.** Kiểm tra quyền lúc tạo và tải tệp, giới hạn thời hạn, che thông tin ngân hàng và ghi nhật ký. Chặn công thức trong ô CSV.
-- [ ] **Ghi sai sổ kế toán.** Khóa theo tổ chức, kết nối và sổ đích. Khi đổi sổ phải dừng hàng đợi, đối chiếu và yêu cầu Owner xác nhận.
+- [x] **Khách bị thu hoặc hoàn tiền hai lần.** Khóa số dư khi ghi, gắn mã yêu cầu xuyên suốt Core và nhà cung cấp, xử lý kết quả chưa rõ bằng đối soát. Không thử lại bằng một giao dịch mới.
+- [x] **Chủ doanh nghiệp báo sai GST hoặc doanh thu.** Tách khoản thu, phí, tiền hoàn và tiền ngân hàng chuyển về. Hiển thị dữ liệu thiếu và thời điểm chốt kỳ. Không tính payout thành doanh thu lần thứ hai.
+- [x] **Rò rỉ danh bạ hoặc sổ tài chính.** Kiểm tra quyền lúc tạo và tải tệp, giới hạn thời hạn, che thông tin ngân hàng và ghi nhật ký. Chặn công thức trong ô CSV.
+- [x] **Ghi sai sổ kế toán.** Khóa theo tổ chức, kết nối và sổ đích. Khi đổi sổ phải dừng hàng đợi, đối chiếu và yêu cầu Owner xác nhận.
 
 ## Metadata
 
@@ -87,7 +87,7 @@ Theo WCAG AA, tương phản chữ thường 4.5:1, chữ lớn và điều khi�
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** Chưa có.
-- **Date approved:** Chưa có.
-- **Notes / Attached conditions:** Chỉ ghi nhận phê duyệt sau khi người có thẩm quyền xác nhận rõ phạm vi. Không tự động duyệt các ADR liên quan.
+- **Decision:** `APPROVED`
+- **Approver:** Chủ dự án (xác nhận trong cuộc trò chuyện: "ok duyệt cả 4 ADR nhé, bắt đầu triển khai ADR-0173 trước giúp tôi để Business Panel hoạt động độc lập hoàn toàn với Website Add-on")
+- **Date approved:** `2027-01-01`
+- **Notes / Attached conditions:** Duyệt Option A của ADR-0174. Triển khai sau khi hoàn tất phần nền tảng độc lập của ADR-0173; các nhà cung cấp kế toán ngoài Xero vẫn giữ phụ thuộc phê duyệt riêng của ADR-0163.
