@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradieKite · Đồng bộ 3 văn bản pháp lý với hành vi mã nguồn</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8faf7;color:#163234;font:17px/1.55 -apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:1000px;margin:auto;padding:38px 26px}
+section,header{border-bottom:1px solid #c3d1cc;padding:14px 0 22px}
+h1,h2{letter-spacing:-.025em;line-height:1.2;margin:12px 0}
+h1{font-size:clamp(30px,4.6vw,42px)}h2{font-size:24px}p,figure{margin:12px 0}
+a,small,th{color:#075c4f;font-weight:670}
+a{display:inline-flex;min-height:44px;align-items:center;margin-right:18px;text-underline-offset:4px}
+a:focus-visible{outline:3px solid #157a72;outline-offset:2px}
+figcaption,footer{margin:12px 0;color:#335359;font-size:.95em}
+img{width:100%;height:auto;display:block;border-radius:7px;border:1px solid #c9d7d2}
+table{width:100%;border-collapse:collapse;font-size:16px}
+td,th{text-align:left;vertical-align:top;border-bottom:1px solid #c9d7d2;padding:12px 8px}
+th[scope=row]{width:28%}
+code{background:#e9f1ee;color:#0c473e;padding:2px 6px;border-radius:4px;font-size:.9em}
+.badge{display:inline-block;background:#dcf5ea;color:#0c4d39;border:1px solid #8bd0b3;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:650}
+@media(max-width:600px){main{padding:16px}body{font-size:16px}th[scope=row]{width:38%}td,th{padding:10px 5px;overflow-wrap:anywhere}}
+</style>
+</head>
+<body><main>
+<header id="top">
+<small>DOCS · LEGAL SYNC · 31/12/2026</small>
+<h1>Đồng bộ 3 văn bản pháp lý với hành vi thực tế của mã nguồn</h1>
+<p><span class="badge">VERIFIED LOCAL</span></p>
+<p>Chỉnh sửa 3 bản nháp pháp lý dùng chung giữa web, mobile và Core để loại bỏ các điểm sai lệch so với mã nguồn hiện tại: thống nhất tên thương hiệu <strong>TradieKite</strong>, bỏ lời hứa dùng thử 7 ngày / credit note / export dữ liệu / tự xoá GPS 30 ngày chưa triển khai, chỉnh thời hạn OTP về 5 phút, mô tả đúng cơ chế GST theo tổ chức, làm rõ lưu ý tự huỷ thuê bao trước khi xoá tài khoản, và bổ sung đầy đủ nhà cung cấp <strong>Mapbox</strong>, <strong>Neon</strong>, <strong>OpenAI</strong> (tắt mặc định).</p>
+<nav aria-label="Điều hướng báo cáo">
+  <a href="#summary">Thay đổi &amp; Commit</a>
+  <a href="#checks">Kiểm tra</a>
+  <a href="#proof">Ảnh kiểm chứng</a>
+</nav>
+</header>
+
+<section id="summary">
+<h2>Thay đổi và mã commit</h2>
+<table aria-label="Tóm tắt thay đổi và commit">
+<tbody>
+<tr><th scope="row">Commit đã xác minh</th><td><code>faad2d8</code> — <code>docs(legal): align Terms, Privacy and Community Standards with implemented behavior</code></td></tr>
+<tr><th scope="row">Tệp đã cập nhật</th><td><a href="../../legal/terms-and-conditions.md">docs/legal/terms-and-conditions.md</a> (giữ version <code>2026-12-31</code>)<br><a href="../../legal/privacy-policy.md">docs/legal/privacy-policy.md</a> (giữ version <code>2026-12-31</code>)<br><a href="../../legal/community-standards.md">docs/legal/community-standards.md</a> (giữ version <code>2026-11-29</code>)</td></tr>
+<tr><th scope="row">Bảo toàn bất biến</th><td>Giữ nguyên cảnh báo bản nháp chờ luật sư Úc, giữ nguyên phiên bản đồng ý của Core/Web/App và câu chặn OCR theo ADR-0167 (<code>We do not send your receipts or documents to OpenAI for scanning.</code>).</td></tr>
+<tr><th scope="row">Phần còn chờ trước Public Launch</th><td>Vẫn giữ placeholder tên pháp nhân, ABN/ACN, địa chỉ, tiểu bang tài phán và Privacy Officer cho đến khi hoàn tất đăng ký doanh nghiệp và rà soát pháp lý tại Úc.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="checks">
+<h2>Kết quả kiểm tra liên workspace</h2>
+<table aria-label="Kết quả kiểm tra">
+<thead><tr><th scope="col">Workspace / Kiểm tra</th><th scope="col">Kết quả</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>tradie-kite-api</code> · <code>tests/unit/legal-consent.test.ts</code></th><td>Đạt — 4/4 ca kiểm thử phiên bản và ràng buộc ADR-0167.</td></tr>
+<tr><th scope="row"><code>tradie-kite-app</code> · <code>designParity.test.tsx</code> &amp; <code>onboardingUpgrade.test.tsx</code></th><td>Đạt — 2/2 bộ, 72/72 ca kiểm thử (bao gồm hiển thị ngoại tuyến cả 3 văn bản và luồng đồng ý).</td></tr>
+<tr><th scope="row"><code>tradie-kite-web</code> · <code>type-check</code>, <code>lint</code>, <code>build</code></th><td>Đạt — 0 lỗi kiểu, 0 lỗi lint, kết xuất tĩnh thành công cả 3 trang <code>/legal/terms</code>, <code>/legal/privacy</code>, <code>/legal/community</code>.</td></tr>
+<tr><th scope="row">Kiểm tra bất biến Markdown</th><td>Đạt — 0 tham chiếu <code>TradieMate</code> cũ, 0 tham chiếu <code>Textract</code>, 0 lời hứa sai lệch (7-day trial, credit note, OTP 10 phút, tự xoá GPS 30 ngày), 0 liên kết hỏng.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="proof">
+<h2>Ảnh kiểm chứng</h2>
+<figure>
+  <img src="terms-rendered.png" alt="Bản hiển thị Terms & Conditions sau khi đồng bộ: dùng tên TradieKite, bỏ 7-day free trial, sửa OTP 5 phút, mô tả đúng GST theo tổ chức và lưu ý huỷ thuê bao.">
+  <figcaption><strong>Thao tác:</strong> Kết xuất nội dung <code>docs/legal/terms-and-conditions.md</code> sau commit <code>faad2d8</code>. <strong>Kỳ vọng:</strong> Khớp hành vi thực tế của Stripe, OTP 5 phút, GST theo tổ chức, danh sách bên thứ 3 gồm Mapbox/Neon và giữ nguyên câu ADR-0167. <strong>Quan sát thực tế:</strong> Toàn bộ điều khoản hiển thị rõ, đúng tên TradieKite và khớp mã nguồn.</figcaption>
+</figure>
+<figure>
+  <img src="privacy-rendered.png" alt="Bản hiển thị Privacy Policy sau khi đồng bộ: liệt kê Mapbox, Neon, OpenAI tắt mặc định, làm rõ lưu trữ dữ liệu vị trí và quy trình xoá tài khoản.">
+  <figcaption><strong>Thao tác:</strong> Kết xuất nội dung <code>docs/legal/privacy-policy.md</code> sau commit <code>faad2d8</code>. <strong>Kỳ vọng:</strong> Liệt kê đủ bên thứ 3 (Stripe, Cloudflare R2, Neon/Postgres, Twilio, Firebase, Mapbox, Xero, OpenAI tắt mặc định), phản ánh đúng thực tế lưu GPS và xoá tài khoản. <strong>Quan sát thực tế:</strong> Đầy đủ mục §1–§16, giữ đúng phiên bản <code>2026-12-31</code> và câu chặn OCR.</figcaption>
+</figure>
+<figure>
+  <img src="verification.png" alt="Kết quả git show faad2d8, 4/4 test API, 72/72 test Mobile, và build thành công 3 trang tĩnh /legal/terms, /legal/privacy, /legal/community trên Web.">
+  <figcaption><strong>Thao tác:</strong> Chạy kiểm thử đồng bộ trên Core API, Mobile và build production trên Web sau khi cập nhật 3 văn bản pháp lý. <strong>Kỳ vọng:</strong> Mọi bộ test và quá trình kết xuất trang tĩnh <code>/legal/*</code> đều đạt. <strong>Quan sát thực tế:</strong> API 4/4 đạt, Mobile 72/72 đạt, Web type-check/lint/build đạt với đủ 3 trang tĩnh <code>/legal/terms</code>, <code>/legal/privacy</code>, <code>/legal/community</code>.</figcaption>
+</figure>
+</section>
+
+<footer>
+Báo cáo kiểm chứng đồng bộ văn bản pháp lý · Commit: <code>faad2d8</code> · Dữ liệu an toàn, không chứa bí mật hay thông tin cá nhân.<br>
+<a href="#top">Về đầu trang</a>
+</footer>
+</main></body>
+</html>
