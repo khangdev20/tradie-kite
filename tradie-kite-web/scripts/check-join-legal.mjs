@@ -66,6 +66,13 @@ async function staticPages(t, colorScheme) {
   for (const key of Object.keys(documents)) {
     assert.equal((await page.goto(`${origin}/legal/${key}`)).status(), 200);
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    const nav = page.getByRole("navigation", { name: "Legal navigation" });
+    assert.equal(await nav.locator('a[href="/"]').count(), 1);
+    assert.equal(await nav.locator(`a[href="/legal/${key}"][aria-current="page"]`).count(), 1);
+    assert(
+      await nav.locator("a").evaluateAll((els) => els.every((el) => el.getBoundingClientRect().height >= 44)),
+      `${key} legal nav links must be at least 44px tall`,
+    );
     assert.equal(await page.locator("main article h1").count(), 1);
     await checkArticle(page.locator("main article"), key);
   }

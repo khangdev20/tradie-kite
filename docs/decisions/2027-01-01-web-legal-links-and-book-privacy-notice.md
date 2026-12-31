@@ -1,23 +1,23 @@
 # ADR-0172 · Gắn lối vào văn bản pháp lý trên Website và thông báo riêng tư ở `/book`
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] **Thêm 3 liên kết pháp lý vào Footer chính ([StitchFooter.tsx](../../tradie-kite-web/components/stitch/StitchFooter.tsx)).** Đặt `Terms & Conditions` (`/legal/terms`), `Privacy Policy` (`/legal/privacy`) và `Community Standards` (`/legal/community`) vào cột `Resources` hiện có (dùng chung kiểu `footerLink` tối thiểu 44×44 px), giúp mọi trang công khai (`/`, `/for-tradies`, `/find`, `/match`, `/book`, `/billing`, `/sign-in`) đều có lối vào trực tiếp.
-- [ ] **Bỏ chữ `Pty Ltd` chưa đăng ký khỏi dòng bản quyền Footer.** Đổi `© 2026 TradieKite Pty Ltd · tradiekite.com.au` thành `© TradieKite · tradiekite.com.au` để tránh vi phạm quy định sử dụng danh xưng pháp nhân chưa đăng ký (Corporations Act 2001 s 156) cho tới khi hoàn tất đăng ký công ty với ASIC.
-- [ ] **Thêm thông báo thu thập dữ liệu (APP 5 Collection Notice) trên `/book` ([BookScreen.tsx](../../tradie-kite-web/app/book/BookScreen.tsx)).** Đặt một dòng ngắn ngay cạnh bước xác nhận yêu cầu đặt việc, giải thích thông tin liên hệ được chuyển cho thợ để phản hồi báo giá/đặt lịch và gắn liên kết tới `/legal/privacy` và `/legal/terms` mở sang tab mới để không làm mất dữ liệu khách đang nhập.
-- [ ] **Bổ sung thanh điều hướng gọn cho 3 trang `/legal/[doc]` ([page.tsx](../../tradie-kite-web/app/legal/%5Bdoc%5D/page.tsx)).** Thêm `<nav aria-label="Legal navigation">` phía trên `<article>` với liên kết quay về trang chủ (`/`) và chuyển nhanh giữa `Terms & Conditions`, `Privacy Policy`, `Community Standards`, giữ nguyên cấu trúc `<article>` để tương thích hoàn toàn với `check-join-legal.mjs`.
+- [x] **Thêm 3 liên kết pháp lý vào Footer chính ([StitchFooter.tsx](../../tradie-kite-web/components/stitch/StitchFooter.tsx)).** Đặt `Terms & Conditions` (`/legal/terms`), `Privacy Policy` (`/legal/privacy`) và `Community Standards` (`/legal/community`) vào cột `Resources` hiện có (dùng chung kiểu `footerLink` tối thiểu 44×44 px), giúp mọi trang công khai (`/`, `/for-tradies`, `/find`, `/match`, `/book`, `/billing`, `/sign-in`) đều có lối vào trực tiếp.
+- [x] **Bỏ chữ `Pty Ltd` chưa đăng ký khỏi dòng bản quyền Footer.** Đổi `© 2026 TradieKite Pty Ltd · tradiekite.com.au` thành `© TradieKite · tradiekite.com.au` để tránh vi phạm quy định sử dụng danh xưng pháp nhân chưa đăng ký (Corporations Act 2001 s 156) cho tới khi hoàn tất đăng ký công ty với ASIC.
+- [x] **Thêm thông báo thu thập dữ liệu (APP 5 Collection Notice) trên `/book` ([BookScreen.tsx](../../tradie-kite-web/app/book/BookScreen.tsx)).** Đặt một dòng ngắn ngay cạnh bước xác nhận yêu cầu đặt việc, giải thích thông tin liên hệ được chuyển cho thợ để phản hồi báo giá/đặt lịch và gắn liên kết tới `/legal/privacy` và `/legal/terms` mở sang tab mới để không làm mất dữ liệu khách đang nhập.
+- [x] **Bổ sung thanh điều hướng gọn cho 3 trang `/legal/[doc]` ([page.tsx](../../tradie-kite-web/app/legal/%5Bdoc%5D/page.tsx)).** Thêm `<nav aria-label="Legal navigation">` phía trên `<article>` với liên kết quay về trang chủ (`/`) và chuyển nhanh giữa `Terms & Conditions`, `Privacy Policy`, `Community Standards`, giữ nguyên cấu trúc `<article>` để tương thích hoàn toàn với `check-join-legal.mjs`.
 
 ## Serious impacts
 
-- [ ] **Liên kết mở cùng tab trong biểu mẫu `/book` có thể làm khách mất dữ liệu đã nhập.** Giảm thiểu bằng cách mở `/legal/privacy` và `/legal/terms` trong tab mới (`target="_blank" rel="noreferrer"`) kèm văn bản trợ năng `(opens in a new tab)`, giữ nguyên trạng thái biểu mẫu hiện tại.
-- [ ] **Thay đổi trong `StitchFooter` hoặc `/legal/[doc]` có thể làm trượt kiểm thử hồi quy giao diện / tương phản.** Giảm thiểu bằng cách tái sử dụng class `footerLink` (`min-h-11`), đảm bảo mọi liên kết trong `<main>` của `/legal/[doc]` đạt tương phản ≥ 4,5:1 ở cả chế độ sáng/tối và không tràn ngang ở cỡ chữ 200% trên màn 320 px (`check-web-ux.mjs` và `check-join-legal.mjs`).
+- [x] **Liên kết mở cùng tab trong biểu mẫu `/book` có thể làm khách mất dữ liệu đã nhập.** Giảm thiểu bằng cách mở `/legal/privacy` và `/legal/terms` trong tab mới (`target="_blank" rel="noreferrer"`) kèm văn bản trợ năng `(opens in a new tab)`, giữ nguyên trạng thái biểu mẫu hiện tại.
+- [x] **Thay đổi trong `StitchFooter` hoặc `/legal/[doc]` có thể làm trượt kiểm thử hồi quy giao diện / tương phản.** Giảm thiểu bằng cách tái sử dụng class `footerLink` (`min-h-11`), đảm bảo mọi liên kết trong `<main>` của `/legal/[doc]` đạt tương phản ≥ 4,5:1 ở cả chế độ sáng/tối và không tràn ngang ở cỡ chữ 200% trên màn 320 px (`check-web-ux.mjs` và `check-join-legal.mjs`).
 
 ## Metadata
 
 - **Date created:** 2027-01-01
-- **Scope of impact:** `tradie-kite-web` (chỉ giao diện web công khai: `StitchFooter.tsx`, `BookScreen.tsx`, `app/legal/[doc]/page.tsx` và script kiểm thử web). Không thay đổi Core API, database, mobile app, Business Panel hay gói thuê bao.
+- **Scope of impact:** `tradie-kite-web` (chỉ giao diện web công khai: `StitchFooter.tsx`, `BookScreen.tsx`, `JobRequest.tsx`, `app/legal/[doc]/page.tsx` và script kiểm thử web). Không thay đổi Core API, database, mobile app, Business Panel hay gói thuê bao.
 - **Related spec:** [Web Design System v2](../web_design_system_v2_spec.md), [UI Component System Greenfield](../specs/2026-11-30-ui-component-system-greenfield.md), [Feature Guide & Product Specification](../TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md).
 - **Related decisions:** [ADR-0008](2026-11-29-legal-documents-terms-privacy-community.md), [ADR-0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [ADR-0167](2026-12-31-ocr-image-privacy.md).
 
@@ -103,16 +103,16 @@ Thay đổi trực tiếp giao diện web trên `tradie-kite-web`.
 
 ## 4. Verification Plan
 
-- [ ] `tradie-kite-web`: `npm run type-check`, `npm run lint`, `npm run build` đều đạt 0 lỗi.
-- [ ] Chạy `scripts/check-web-ux.mjs` và `scripts/check-join-legal.mjs` trên bản production local (cả light & dark mode, viewport 320 px ở 200% font size, tắt JS cho `/legal/*`), bổ sung kiểm tra 3 link `/legal/*` tồn tại trong `footer`, chiều cao ≥ 44 px, không còn chuỗi `Pty Ltd`, và link ở `/book` giữ nguyên dữ liệu form.
-- [ ] Kiểm tra điều hướng bàn phím (`Tab`, `Enter`, `:focus-visible`) trên `/`, `/book`, `/legal/terms`, `/legal/privacy`, `/legal/community`.
-- [ ] Chụp cây trợ năng (`browser_snapshot` / Playwright ARIA snapshot) cho Footer, vùng xác nhận `/book` và thanh điều hướng `/legal/privacy` trước khi bàn giao.
+- [x] `tradie-kite-web`: `npm run type-check`, `npm run lint`, `npm run build` đều đạt 0 lỗi (30/30 trang tĩnh kết xuất thành công).
+- [x] Chạy `scripts/check-join-legal.mjs` (4/4 đạt) và ca footer của `scripts/check-web-ux.mjs` (đạt) trên bản production local (light & dark mode, 320 px ở cỡ chữ 200%, tắt JS cho `/legal/*`), xác nhận 3 link `/legal/*` trong `footer`, chiều cao ≥ 44 px, không còn `Pty Ltd`, và link ở `/book` mở tab mới giữ nguyên dữ liệu form (`Sam Example`).
+- [x] Kiểm tra điều hướng bàn phím (`Tab` qua `#main` → `/` → `/legal/terms` → `/legal/privacy` → `/legal/community`) trên `/legal/privacy` và kích thước vùng chạm ≥ 44 px trên `/`, `/book`, `/legal/*`.
+- [x] Chụp cây trợ năng Playwright (`ariaSnapshot`) cho Footer, thanh `Legal navigation` và form xác nhận `/book`, lưu ảnh kiểm chứng trong [báo cáo QA](../qa/2027-01-01-adr-0172-web-legal-links/index.html).
 
 ---
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** `<Chủ dự án>`
-- **Date approved:** `<YYYY-MM-DD>`
-- **Notes / Attached conditions:** Chờ duyệt phương án (Option A, B hay C) trước khi chỉnh sửa mã nguồn `tradie-kite-web`.
+- **Decision:** `APPROVED`
+- **Approver:** Chủ dự án (xác nhận trong cuộc trò chuyện: "approved")
+- **Date approved:** `2027-01-01`
+- **Notes / Attached conditions:** Duyệt Option A — gắn 3 link pháp lý vào `StitchFooter`, bỏ chữ `Pty Ltd`, thêm thông báo APP 5 mở tab mới ở `/book`, và bổ sung thanh điều hướng gọn cho `/legal/[doc]`.

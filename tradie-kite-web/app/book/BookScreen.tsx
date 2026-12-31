@@ -323,6 +323,28 @@ function SampleBooking() {
                   </span>
                 </label>
 
+                <p className="text-[13px] leading-[1.55] text-muted-green">
+                  Your details are shared with {tradie.businessName} to respond to your request. Read our{" "}
+                  <a
+                    href="/legal/privacy"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-11 items-center font-semibold text-forest-green underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-green"
+                  >
+                    Privacy Policy<span className="sr-only"> (opens in a new tab)</span>
+                  </a>{" "}
+                  and{" "}
+                  <a
+                    href="/legal/terms"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-11 items-center font-semibold text-forest-green underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-green"
+                  >
+                    Terms &amp; Conditions<span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                  .
+                </p>
+
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
                   <button
                     type="button"

@@ -32,6 +32,9 @@ const groups = {
   ]),
   Resources: [
     ["FAQs", "/#faq"],
+    ["Terms & Conditions", "/legal/terms"],
+    ["Privacy Policy", "/legal/privacy"],
+    ["Community Standards", "/legal/community"],
     ...(process.env.NODE_ENV === "development" ? [["Design tokens", "/design"]] : []),
   ],
 };
@@ -65,7 +68,7 @@ export function StitchFooter() {
         </div>
 
         <div className="flex flex-col items-center justify-between gap-4 pt-8 text-[14px] text-warm-ivory/75 sm:flex-row">
-          <p>© 2026 TradieKite Pty Ltd · tradiekite.com.au</p>
+          <p>© TradieKite · tradiekite.com.au</p>
           <p>Australia (English · AUD $ · 0% customer payment cut)</p>
         </div>
       </div>

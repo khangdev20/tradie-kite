@@ -149,6 +149,10 @@ test("mobile dialog traps focus, the footer omits development links, and pricing
   await dialog.waitFor({ state: "hidden" });
   assert(await trigger.evaluate((el) => el === document.activeElement));
   assert.equal(await page.locator('footer a[href="/design"]').count(), 0);
+  for (const legalHref of ["/legal/terms", "/legal/privacy", "/legal/community"]) {
+    assert.equal(await page.locator(`footer a[href="${legalHref}"]`).count(), 1);
+  }
+  assert.ok(!(await page.locator("footer").textContent()).includes("Pty Ltd"));
   assert(
     await page
       .locator("footer a")
