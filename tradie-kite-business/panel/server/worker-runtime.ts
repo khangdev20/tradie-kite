@@ -72,15 +72,16 @@ export async function createWorkerRuntime(bindings: BusinessWorkerEnv) {
   })
 
   const hasR2 = Boolean(env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET)
-  const rateSecret = env.PANEL_INTAKE_RATE_SECRET ?? env.STOREFRONT_RATE_SECRET ?? env.INTERNAL_SERVICE_TOKEN
+  const rateSecret = env.PANEL_INTAKE_RATE_SECRET ?? (websiteAddon ? env.STOREFRONT_RATE_SECRET : undefined)
   const options: BuildAppOptions = {
     db: requestDb,
     websiteAddon,
     platformSuffix: env.BUSINESS_PLATFORM_SUFFIX,
     publicClientIp: () => resources().clientIp,
-    publicLimit: env.BUSINESS_REDIS_URL
+    publicLimit: env.BUSINESS_REDIS_URL && rateSecret
       ? createStorefrontLimit({ eval: (...args) => redis().eval(...args) }, rateSecret)
       : undefined,
+    publicIntakeEnabled: local || Boolean(env.PANEL_INTAKE_RATE_SECRET),
     photosEnabled: hasR2,
     readPublishedObject: websiteAddon && publishedSites
       ? async (key) => {

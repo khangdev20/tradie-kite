@@ -24,7 +24,11 @@ export const viewport: Viewport = {
   themeColor: '#104B38',
 }
 
+export const dynamic = 'force-dynamic'
+
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const panelBase = env.PANEL_URL ?? (process.env.NODE_ENV !== 'production' ? 'http://localhost:4200' : '')
+  if (!panelBase) throw new Error('PANEL_URL is required in production')
   return (
     <html lang="en">
       <body>
@@ -32,7 +36,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <PanelSessionGate urls={{
             coreAuthUrl: env.CORE_AUTH_URL.replace(/\/$/, ''),
             webOrigin: new URL(webAppUrl).origin,
-            panelOrigin: new URL(env.PANEL_URL ?? 'http://localhost:4200').origin,
+            panelOrigin: new URL(panelBase).origin,
           }}>
             {children}
           </PanelSessionGate>

@@ -22,6 +22,7 @@ export type IntakeRouteOptions = {
   panelOrigin?: string
   webOrigin?: string
   photosEnabled?: boolean
+  publicIntakeEnabled?: boolean
   publicLimit?: PublicLimit
   publicClientIp?: () => string | undefined
 }
@@ -78,7 +79,7 @@ function intentKey(request: FastifyRequest): string {
  * Completely independent of Website Add-on: no `sites`, no custom domains, no storefront host lookup.
  */
 export const intakeRoutes: FastifyPluginAsync<IntakeRouteOptions> = async (app, opts) => {
-  const { db, core, panelOrigin, webOrigin, photosEnabled = false, publicClientIp } = opts
+  const { db, core, panelOrigin, webOrigin, photosEnabled = false, publicIntakeEnabled = true, publicClientIp } = opts
   const fallbackLimit = createMemoryIntakeLimit()
   const limiter = opts.publicLimit ?? fallbackLimit
 
@@ -189,6 +190,9 @@ export const intakeRoutes: FastifyPluginAsync<IntakeRouteOptions> = async (app, 
 
   app.get('/public/panel/enquiries/:key', async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store, max-age=0')
+    if (!publicIntakeEnabled) {
+      throw new ApiError('TEMPORARILY_UNAVAILABLE', 'Public request intake is currently disabled')
+    }
     const { key } = request.params as { key: string }
     const resolved = await resolveKey(key)
     return publicPanelIntakeInfoResponseSchema.parse({
@@ -202,6 +206,9 @@ export const intakeRoutes: FastifyPluginAsync<IntakeRouteOptions> = async (app, 
 
   app.post('/public/panel/enquiries/:key', async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store, max-age=0')
+    if (!publicIntakeEnabled) {
+      throw new ApiError('TEMPORARILY_UNAVAILABLE', 'Public request intake is currently disabled')
+    }
     const { key } = request.params as { key: string }
     const body = publicPanelEnquiryBodySchema.safeParse(request.body)
     if (!body.success) throw validation('Invalid enquiry', body.error.issues)

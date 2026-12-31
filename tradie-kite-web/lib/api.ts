@@ -1,6 +1,12 @@
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || (
-  process.env.NODE_ENV === 'production' ? 'http://localhost:3000' : 'http://localhost:3032'
-)
+function resolveApiBase(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL?.trim()
+  if (configured) return configured.replace(/\/$/, '')
+  if (process.env.NODE_ENV !== 'production') return 'http://localhost:3032'
+  // Never default to localhost in production builds (ADR-0177).
+  return ''
+}
+
+export const API_BASE = resolveApiBase()
 
 /** A non-2xx API answer; `status` lets callers tell "not found" from "try again". */
 export class ApiError extends Error {

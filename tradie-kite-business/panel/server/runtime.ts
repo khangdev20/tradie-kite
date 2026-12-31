@@ -34,13 +34,18 @@ export async function createBusinessRuntime() {
     : undefined
 
   const panelOrigin = new URL(env.PANEL_URL)
-  const rateSecret = env.PANEL_INTAKE_RATE_SECRET ?? env.STOREFRONT_RATE_SECRET ?? env.INTERNAL_SERVICE_TOKEN
+  const isProd = process.env.NODE_ENV === 'production'
+  // ADR-0177: never fall back to INTERNAL_SERVICE_TOKEN for public intake rate limiting.
+  // In production, public intake remains disabled until a dedicated PANEL_INTAKE_RATE_SECRET is set.
+  const rateSecret = env.PANEL_INTAKE_RATE_SECRET ?? (websiteAddon ? env.STOREFRONT_RATE_SECRET : undefined)
+  const publicIntakeEnabled = !isProd || Boolean(env.PANEL_INTAKE_RATE_SECRET)
   const options: BuildAppOptions = {
     db: database,
     websiteAddon,
     trustedProxies: env.BUSINESS_TRUSTED_PROXIES,
     platformSuffix: env.BUSINESS_PLATFORM_SUFFIX,
-    publicLimit: limiterRedis ? createStorefrontLimit(limiterRedis, rateSecret) : undefined,
+    publicLimit: limiterRedis && rateSecret ? createStorefrontLimit(limiterRedis, rateSecret) : undefined,
+    publicIntakeEnabled,
     photosEnabled: hasR2,
     readPublishedObject: websiteAddon && storage && env.R2_BUCKET
       ? async (key) => {
@@ -103,6 +108,8 @@ export async function createBusinessRuntime() {
     storefront,
     panelHostname: panelOrigin.hostname,
     trustedProxies: env.BUSINESS_TRUSTED_PROXIES,
+    originSecret: env.PANEL_ORIGIN_SECRET,
+    websiteAddon,
     close,
   }
 }

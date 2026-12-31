@@ -18,7 +18,32 @@ const manrope = Manrope({
   display: "swap",
 });
 
+function resolveMetadataBase(): URL {
+  const raw = process.env.WEB_APP_URL ?? process.env.NEXT_PUBLIC_WEB_URL
+  if (raw) {
+    try {
+      const parsed = new URL(raw)
+      const isProd = process.env.NODE_ENV === "production"
+      const badHost =
+        parsed.hostname === "localhost"
+        || parsed.hostname.startsWith("127.")
+        || parsed.hostname === "::1"
+        || parsed.hostname === "[::1]"
+        || parsed.hostname.endsWith(".run.app")
+        || parsed.hostname === "tradiemate.com.au"
+        || parsed.hostname.endsWith(".tradiemate.com.au")
+      if (!isProd || (parsed.protocol === "https:" && !badHost)) {
+        return new URL(parsed.origin)
+      }
+    } catch {
+      // fall through to safe default
+    }
+  }
+  return new URL(process.env.NODE_ENV === "production" ? "https://tradiekite.com.au" : "http://localhost:3001")
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveMetadataBase(),
   title: "TradieKite — Less admin. More life.",
   description:
     "Manage jobs, send GST invoices, and get paid from your phone — or find verified local Australian tradies with upfront availability.",

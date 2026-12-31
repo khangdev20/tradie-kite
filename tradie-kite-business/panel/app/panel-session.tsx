@@ -35,9 +35,17 @@ type GateStatus = 'loading' | 'ready' | 'unavailable' | 'forbidden'
 
 function signInUrl(urls: AuthUrls) {
   const url = new URL('/sign-in', urls.webOrigin)
-  const target = new URL(urls.panelOrigin)
-  target.pathname = window.location.pathname
-  target.search = window.location.search
+  const rawPath = window.location.pathname
+  const isDeferredWebsitePath = websiteAddonRoutes.some((route) => rawPath === route || rawPath.startsWith(`${route}/`))
+    || rawPath === '/site-preview'
+  const safePath = !isDeferredWebsitePath && /^\/dashboard(?:\/[a-z0-9-]+)*\/?$/.test(rawPath)
+    ? rawPath
+    : '/dashboard'
+  const target = new URL(safePath, urls.panelOrigin)
+  const incoming = new URLSearchParams(window.location.search)
+  incoming.delete('return_to')
+  const qs = incoming.toString()
+  if (qs && safePath === rawPath) target.search = `?${qs}`
   url.searchParams.set('return_to', target.href)
   return url.href
 }

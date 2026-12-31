@@ -36,6 +36,7 @@ export type BuildAppOptions = {
   webhookSecret?: string
   assetSigner?: AssetSigner
   photosEnabled?: boolean
+  publicIntakeEnabled?: boolean
   trustedProxies?: string[]
   platformSuffix?: string
   publicLimit?: PublicLimit
@@ -80,6 +81,7 @@ export function registerPanelCoreRoutes(app: Pick<FastifyInstance, 'register' | 
     panelOrigin: opts.panelOrigin,
     webOrigin: opts.webOrigin,
     photosEnabled: opts.photosEnabled ?? false,
+    publicIntakeEnabled: opts.publicIntakeEnabled ?? true,
     publicLimit: opts.publicLimit,
     publicClientIp: opts.publicClientIp,
   })

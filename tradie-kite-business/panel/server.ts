@@ -18,6 +18,8 @@ async function start() {
   server.on('request', createRequestHandler({
     panelHostname: business.panelHostname,
     trustedProxies: business.trustedProxies,
+    originSecret: business.originSecret,
+    websiteAddon: business.websiteAddon,
     panelApi: business.panelApi.routing,
     storefront: business.storefront?.routing,
     renderPanel: panel.getRequestHandler(),
