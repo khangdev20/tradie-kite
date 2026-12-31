@@ -4,6 +4,7 @@
 
 **Hoàn thành cả Business Panel và ứng dụng di động trước khi làm Website Add-on.** [Quy tắc cho agent](../../AGENTS.md#business-panel-and-mobile-app-first) áp dụng ngay. Panel phải hoạt động khi chưa có website hoặc đã hủy gói. [ADR-0173 đến ADR-0176](README.md#business-panel) đã được phê duyệt ngày 01/01/2027, ưu tiên triển khai ADR-0173 trước. Giữ lịch nghiệm thu P0 của Free và Solo.
 
+- **Triển khai Panel Dev trước màn hình đăng nhập riêng** — [ADR-0177](2027-01-01-business-panel-cloud-run-and-web-sign-in.md) chờ duyệt. Giữ đăng nhập qua Web. Chỉ map `dev-sites.tradiekite.com.au` qua Cloudflare Worker sau khi xác minh dịch vụ GCP thành công.
 - **Việc tiếp theo trên API và app** — F01–F13 đã sửa local. Ưu tiên nghiệm thu các luồng P0 trên thiết bị và staging trước phát hành.
 - **Cần chuẩn bị ngay trên iOS** — Profile trong hai bản iPhone Debug và Release của `build-device` hết hạn lúc **01:29 ngày 01/01/2027 theo giờ Brisbane**. Cấp lại profile và kiểm tra quyền theo ADR-0126 và ADR-0131.
 - **Cần quyết định** — Ưu tiên an toàn thanh toán và theo dõi trên web (ADR-0134). Hoãn IAP trên iOS và Android đến khi có tài khoản Apple Developer.

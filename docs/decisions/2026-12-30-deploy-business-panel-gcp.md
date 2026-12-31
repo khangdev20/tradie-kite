@@ -17,6 +17,8 @@
 - [ ] **Redis sidecar không bền vững và chưa có `business-worker`:** Redis `127.0.0.1:6379` mất dữ liệu khi đổi instance; các job BullMQ (`apply-event`, `build-site`) được xếp hàng từ `/events/core` hoặc nút Publish sẽ không có consumer xử lý trong đợt dev này. Giảm rủi ro: phù hợp với [ADR-0156](2026-12-30-business-panel-operations.md) (hoãn phần website/worker, ưu tiên vận hành Panel gọi trực tiếp Core), không thêm nhà cung cấp Redis trả phí mới theo [ADR-0015 B2](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), và ghi rõ giới hạn này trong runbook dev.
 - [ ] **Dùng chung DB Business Neon dev và R2 bucket dev:** Tránh chạy seed/test phá dữ liệu lên DB Neon dev; chỉ chạy container runtime bằng role hạn chế `tradiemate_business_api` (được kiểm tra bởi `assertBusinessRole('tm_business_runtime')`) và kiểm tra trạng thái migration `0000`–`0003` trước khi chuyển traffic.
 
+> **Cập nhật 01/01/2027.** [ADR-0177](2027-01-01-business-panel-cloud-run-and-web-sign-in.md) đang chờ duyệt để thay thế kế hoạch này theo ADR-0173. Không triển khai hai phương án song song. Chỉ gắn domain qua Worker sau khi dịch vụ Panel vượt kiểm tra trên GCP.
+
 ## Metadata
 
 - **Date created:** 2026-12-30
