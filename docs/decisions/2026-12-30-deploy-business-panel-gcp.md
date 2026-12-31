@@ -1,6 +1,6 @@
 # ADR-0160 · Triển khai tạm Business Panel lên Google Cloud Run (dev)
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: REJECTED` *(Superseded by [ADR-0177](2027-01-01-business-panel-cloud-run-and-web-sign-in.md))*
 
 ## Decisions for review
 
@@ -111,7 +111,7 @@ Tuy nhiên vì triển khai mở truy cập trình duyệt thực tế cho `http
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** `<Name / Handle>`
-- **Date approved:** `<YYYY-MM-DD>`
-- **Notes / Attached conditions:** `<None / Details of requested changes>`
+- **Decision:** `REJECTED` (Superseded by [ADR-0177](2027-01-01-business-panel-cloud-run-and-web-sign-in.md))
+- **Approver:** Chủ dự án
+- **Date approved:** `2027-01-01`
+- **Notes / Attached conditions:** Đã được thay thế bởi ADR-0177 (triển khai Business Panel độc lập không dùng Redis sidecar, bảo vệ `PANEL_ORIGIN_SECRET` và kiểm tra GCP xong trước khi map Cloudflare Worker).

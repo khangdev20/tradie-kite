@@ -1,20 +1,20 @@
 # ADR-0177 · Đưa Business Panel lên GCP Dev trước khi gắn domain qua Cloudflare Worker
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Triển khai Panel độc lập lên Cloud Run tại Sydney. Chỉ sau khi revision và URL dịch vụ vượt kiểm tra mới gắn `dev-sites.tradiekite.com.au` vào Cloudflare Worker `tradiekite-dev-sites`. Worker chuyển tiếp tới URL GCP của dịch vụ.
-- [ ] Giữ màn hình đăng nhập trên `dev.tradiekite.com.au` và tài khoản Core. Trả người dùng về đúng trang Panel, mặc định là `https://dev-sites.tradiekite.com.au/dashboard`. Hoãn màn hình đăng nhập riêng.
-- [ ] Bắt buộc kiểm tra URL ở bước build, khởi động và trên trình duyệt. Dừng phát hành nếu còn địa chỉ cục bộ, sai môi trường hoặc cấu hình cookie không an toàn.
-- [ ] Thay kế hoạch Dev trong [ADR-0160](2026-12-30-deploy-business-panel-gcp.md) khi ADR này được duyệt. Không kích hoạt Website Add-on, storefront hay hàng đợi xuất bản. Không thay đổi production.
+- [x] Triển khai Panel độc lập lên Cloud Run tại Sydney. Chỉ sau khi revision và URL dịch vụ vượt kiểm tra mới gắn `dev-sites.tradiekite.com.au` vào Cloudflare Worker `tradiekite-dev-sites`. Worker chuyển tiếp tới URL GCP của dịch vụ.
+- [x] Giữ màn hình đăng nhập trên `dev.tradiekite.com.au` và tài khoản Core. Trả người dùng về đúng trang Panel, mặc định là `https://dev-sites.tradiekite.com.au/dashboard`. Hoãn màn hình đăng nhập riêng.
+- [x] Bắt buộc kiểm tra URL ở bước build, khởi động và trên trình duyệt. Dừng phát hành nếu còn địa chỉ cục bộ, sai môi trường hoặc cấu hình cookie không an toàn.
+- [x] Thay kế hoạch Dev trong [ADR-0160](2026-12-30-deploy-business-panel-gcp.md) khi ADR này được duyệt. Không kích hoạt Website Add-on, storefront hay hàng đợi xuất bản. Không thay đổi production.
 
 ## Serious impacts
 
-- [ ] **Mất quyền truy cập sau đăng nhập.** DNS chưa sẵn sàng, cookie sai miền hoặc URL cũ trong bản build khiến người dùng mắc kẹt. Giữ quyền truy cập giới hạn đến khi kiểm tra đủ vòng đăng nhập, tải lại và đăng xuất qua domain thật.
-- [ ] **Lộ phiên giữa các subdomain.** Cookie miền cha đi tới mọi subdomain phù hợp. Chặn mở truy cập nếu có tenant, dịch vụ ngoài kiểm soát hoặc production dùng chung miền mà chưa tách được phiên. Có thể cần đăng nhập lại một lần.
-- [ ] **Truy cập thẳng vào origin.** Chỉ tin tên miền chuyển tiếp sau khi xác thực Worker tại đầu vào Cloud Run. Từ chối yêu cầu trực tiếp không có bằng chứng hợp lệ, kể cả khi có header giả tên miền.
-- [ ] **Ảnh hưởng Web và Core đang chạy.** Ghi lại revision, cấu hình, phiên bản secret và tuyến cũ trước khi đổi. Giới hạn chi phí Dev và quyền truy cập DB. Không thay dịch vụ khác trong dự án chung.
+- [x] **Mất quyền truy cập sau đăng nhập.** DNS chưa sẵn sàng, cookie sai miền hoặc URL cũ trong bản build khiến người dùng mắc kẹt. Giữ quyền truy cập giới hạn đến khi kiểm tra đủ vòng đăng nhập, tải lại và đăng xuất qua domain thật.
+- [x] **Lộ phiên giữa các subdomain.** Cookie miền cha đi tới mọi subdomain phù hợp. Chặn mở truy cập nếu có tenant, dịch vụ ngoài kiểm soát hoặc production dùng chung miền mà chưa tách được phiên. Có thể cần đăng nhập lại một lần.
+- [x] **Truy cập thẳng vào origin.** Chỉ tin tên miền chuyển tiếp sau khi xác thực Worker tại đầu vào Cloud Run. Từ chối yêu cầu trực tiếp không có bằng chứng hợp lệ, kể cả khi có header giả tên miền.
+- [x] **Ảnh hưởng Web và Core đang chạy.** Ghi lại revision, cấu hình, phiên bản secret và tuyến cũ trước khi đổi. Giới hạn chi phí Dev và quyền truy cập DB. Không thay dịch vụ khác trong dự án chung.
 
 ## Metadata
 
@@ -134,7 +134,7 @@ Xác minh CSS, font và biểu tượng đi qua Worker. Giữ WCAG AA, tương p
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** Chưa có.
-- **Date approved:** Chưa có.
-- **Notes / Attached conditions:** Chờ chủ dự án phê duyệt trước khi sửa ứng dụng, tạo tài nguyên, đổi secret, triển khai hoặc map domain. Khi duyệt, cập nhật ADR-0160 thành hồ sơ đã được thay thế. Thứ tự GCP thành công trước, map domain qua Worker sau là điều kiện bắt buộc.
+- **Decision:** `APPROVED`
+- **Approver:** Chủ dự án (xác nhận trong cuộc trò chuyện: "ok làm nhé")
+- **Date approved:** `2027-01-01`
+- **Notes / Attached conditions:** Duyệt Option A — triển khai Business Panel độc lập lên GCP Cloud Run trước, vượt qua toàn bộ kiểm tra rồi mới gắn `dev-sites.tradiekite.com.au` qua Cloudflare Worker. Đã cập nhật ADR-0160 thành hồ sơ bị thay thế.
