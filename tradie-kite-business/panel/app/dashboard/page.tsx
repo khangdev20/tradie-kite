@@ -95,8 +95,22 @@ export default function OverviewPage() {
   const native = overview.data?.native
   // Also guard the view while a previously cached profile is being replaced.
   const data = core && session.role !== 'owner' ? { ...core, money: null } : core
-  const tasks = data ? overviewTasks(data) : []
-  const website = native?.sitesLive ? overviewWebsite(native, timeZone) : null
+  const enquiryTask: OverviewTask[] = native && native.enquiriesNew > 0
+    ? [{
+        id: 'enquiries:new',
+        title: `${native.enquiriesNew} new ${native.enquiriesNew === 1 ? 'enquiry' : 'enquiries'}`,
+        detail: native.enquiriesThisMonth != null
+          ? `${native.enquiriesThisMonth} received this month`
+          : null,
+        href: '/dashboard/enquiries',
+        action: 'View enquiries',
+        icon: 'message',
+        chip: 'amber',
+      }]
+    : []
+  const tasks = data ? [...enquiryTask, ...overviewTasks(data)] : []
+  const showWebsite = session.websiteAddonEnabled === true && native?.websiteEnabled === true && Boolean(native?.sitesLive)
+  const website = showWebsite && native ? overviewWebsite(native, timeZone) : null
   const now = new Date()
   const date = new Intl.DateTimeFormat('en-AU', { timeZone, weekday: 'long', day: 'numeric', month: 'long' }).format(now)
   const shortDate = new Intl.DateTimeFormat('en-AU', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(now)

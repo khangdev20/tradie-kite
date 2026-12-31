@@ -1,11 +1,11 @@
 import { sql } from 'drizzle-orm'
 import type { FastifyPluginAsync } from 'fastify'
 import type { DB } from '@tradiemate/business-db'
-export type HealthRouteOptions = { db: DB; redis: { ping(): Promise<string> } }
+export type HealthRouteOptions = { db: DB; redis?: { ping(): Promise<string> } }
 
 /**
- * GET /health (ADR-0009 / spec): check PostgreSQL and Redis for the host's health probe.
- * Return 200 if both are healthy, or 503 if either fails, with details for each.
+ * GET /health (ADR-0009 / ADR-0173): check PostgreSQL (and Redis when configured).
+ * Standalone Panel without Redis only requires PostgreSQL to be healthy.
  */
 export const healthRoutes: FastifyPluginAsync<HealthRouteOptions> = async (app, { db, redis }) => {
   // A slow component must never stall the host's health check.
@@ -16,7 +16,9 @@ export const healthRoutes: FastifyPluginAsync<HealthRouteOptions> = async (app, 
     ])
 
   app.get('/health', async (_request, reply) => {
-    const checks: Record<string, 'ok' | 'down'> = { postgres: 'down', redis: 'down' }
+    const checks: Record<string, 'ok' | 'down'> = redis
+      ? { postgres: 'down', redis: 'down' }
+      : { postgres: 'down' }
 
     try {
       await withTimeout(db.execute(sql`select 1`), 3000)
@@ -24,14 +26,16 @@ export const healthRoutes: FastifyPluginAsync<HealthRouteOptions> = async (app, 
     } catch {
       checks.postgres = 'down'
     }
-    try {
-      const pong = await withTimeout(redis.ping(), 3000)
-      checks.redis = pong === 'PONG' ? 'ok' : 'down'
-    } catch {
-      checks.redis = 'down'
+    if (redis) {
+      try {
+        const pong = await withTimeout(redis.ping(), 3000)
+        checks.redis = pong === 'PONG' ? 'ok' : 'down'
+      } catch {
+        checks.redis = 'down'
+      }
     }
 
-    const healthy = checks.postgres === 'ok' && checks.redis === 'ok'
+    const healthy = checks.postgres === 'ok' && (!redis || checks.redis === 'ok')
     return reply.code(healthy ? 200 : 503).send({ status: healthy ? 'ok' : 'degraded', checks })
   })
 }

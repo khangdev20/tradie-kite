@@ -11,11 +11,14 @@ import {
   createAssetBodySchema,
   createAssetResponseSchema,
   createDomainBodySchema,
+  createEnquiryBodySchema,
+  createEnquiryResponseSchema,
   createSiteBodySchema,
   createSiteResponseSchema,
   domainSchema,
   domainsListResponseSchema,
   enquiriesListResponseSchema,
+  enquiryAcceptBodySchema,
   enquiryAcceptResponseSchema,
   enquiryCloseBodySchema,
   enquiryCloseResponseSchema,
@@ -24,8 +27,12 @@ import {
   enquiryReplyBodySchema,
   enquiryReplyResponseSchema,
   meResponseSchema,
+  panelIntakeLinkResponseSchema,
   publicEnquiryBodySchema,
   publicEnquiryResponseSchema,
+  publicPanelEnquiryBodySchema,
+  publicPanelEnquiryResponseSchema,
+  publicPanelIntakeInfoResponseSchema,
   publicTrackBodySchema,
   publicTrackResponseSchema,
   publishSiteResponseSchema,
@@ -120,12 +127,19 @@ const schemas: Record<string, JsonSchema> = {
   CreateDomainBody: toSchema(createDomainBodySchema),
   EnquiriesListResponse: toSchema(enquiriesListResponseSchema),
   EnquiryDetail: toSchema(enquiryDetailSchema),
+  CreateEnquiryBody: toSchema(createEnquiryBodySchema),
+  CreateEnquiryResponse: toSchema(createEnquiryResponseSchema),
+  EnquiryAcceptBody: toSchema(enquiryAcceptBodySchema),
   EnquiryReplyBody: toSchema(enquiryReplyBodySchema),
   EnquiryReplyResponse: toSchema(enquiryReplyResponseSchema),
   EnquiryCloseBody: toSchema(enquiryCloseBodySchema),
   EnquiryCloseResponse: toSchema(enquiryCloseResponseSchema),
   EnquiryAcceptResponse: toSchema(enquiryAcceptResponseSchema),
   EnquiryQuoteResponse: toSchema(enquiryQuoteResponseSchema),
+  PanelIntakeLinkResponse: toSchema(panelIntakeLinkResponseSchema),
+  PublicPanelIntakeInfoResponse: toSchema(publicPanelIntakeInfoResponseSchema),
+  PublicPanelEnquiryBody: toSchema(publicPanelEnquiryBodySchema),
+  PublicPanelEnquiryResponse: toSchema(publicPanelEnquiryResponseSchema),
   TrafficSummaryResponse: toSchema(trafficSummaryResponseSchema),
   TemplatesListResponse: toSchema(templatesListResponseSchema),
   TrafficBreakdownResponse: toSchema(trafficBreakdownResponseSchema),
@@ -197,6 +211,7 @@ function op(
     expectedProfile?: boolean
     params?: Record<string, JsonSchema>
     query?: Record<string, JsonSchema>
+    requiredQuery?: Record<string, JsonSchema>
   },
 ) {
   const operation: Record<string, unknown> = {
@@ -230,6 +245,11 @@ function op(
   if (opts.params) {
     for (const [name, schema] of Object.entries(opts.params)) {
       parameters.push({ name, in: 'path', required: true, schema })
+    }
+  }
+  if (opts.requiredQuery) {
+    for (const [name, schema] of Object.entries(opts.requiredQuery)) {
+      parameters.push({ name, in: 'query', required: true, schema })
     }
   }
   if (opts.query) {
@@ -383,10 +403,18 @@ export const panelOpenApiDocument = {
         query: {
           status: { type: 'string' },
           siteId: { type: 'string', format: 'uuid' },
+          intakeChannel: { type: 'string', enum: ['website', 'panel_manual', 'panel_link', 'missed_call'] },
           q: { type: 'string' },
           limit: { type: 'integer' },
           cursor: { type: 'string' },
         },
+      }),
+      post: op('Create manual enquiry from call or counter', {
+        tag: 'Enquiries',
+        intent: true,
+        status: '201',
+        body: 'CreateEnquiryBody',
+        response: 'CreateEnquiryResponse',
       }),
     },
     '/v1/enquiries/{id}': {
@@ -399,6 +427,7 @@ export const panelOpenApiDocument = {
     '/v1/enquiries/{id}/reply': {
       post: op('Reply by text', {
         tag: 'Enquiries',
+        expectedProfile: true,
         body: 'EnquiryReplyBody',
         response: 'EnquiryReplyResponse',
         params: { id: idParam },
@@ -407,13 +436,16 @@ export const panelOpenApiDocument = {
     '/v1/enquiries/{id}/accept': {
       post: op('Accept enquiry → job', {
         tag: 'Enquiries',
+        intent: true,
+        body: 'EnquiryAcceptBody',
         response: 'EnquiryAcceptResponse',
         params: { id: idParam },
       }),
     },
     '/v1/enquiries/{id}/quote': {
-      post: op('Mark quoted', {
+      post: op('Create quote draft or mark quoted', {
         tag: 'Enquiries',
+        expectedProfile: true,
         response: 'EnquiryQuoteResponse',
         params: { id: idParam },
       }),
@@ -421,9 +453,30 @@ export const panelOpenApiDocument = {
     '/v1/enquiries/{id}/close': {
       post: op('Close or mark spam', {
         tag: 'Enquiries',
+        expectedProfile: true,
         body: 'EnquiryCloseBody',
         response: 'EnquiryCloseResponse',
         params: { id: idParam },
+      }),
+    },
+    '/v1/intake-link': {
+      get: op('Get organisation TradieKite request link status (owner)', {
+        tag: 'Enquiries',
+        response: 'PanelIntakeLinkResponse',
+      }),
+    },
+    '/v1/intake-link/rotate': {
+      post: op('Enable or rotate organisation TradieKite request link (owner)', {
+        tag: 'Enquiries',
+        intent: true,
+        response: 'PanelIntakeLinkResponse',
+      }),
+    },
+    '/v1/intake-link/revoke': {
+      post: op('Revoke organisation TradieKite request link (owner)', {
+        tag: 'Enquiries',
+        intent: true,
+        response: 'PanelIntakeLinkResponse',
       }),
     },
     '/v1/traffic': {
@@ -450,6 +503,7 @@ export const panelOpenApiDocument = {
     '/v1/me/profile': {
       post: op('Switch active profile', {
         tag: 'Session',
+        expectedProfile: true,
         body: 'SwitchProfileBody',
         response: 'SwitchProfileResponse',
       }),
@@ -504,6 +558,7 @@ export const panelOpenApiDocument = {
     '/v1/customers/{id}/notes': {
       put: op('Save customer notes', {
         tag: 'Facade',
+        expectedProfile: true,
         body: 'UpdateCustomerNotesBody',
         response: 'Ok',
         params: { id: idParam },
@@ -615,6 +670,7 @@ export const panelOpenApiDocument = {
     '/v1/reviews/{id}/reply': {
       put: op('Reply to a review', {
         tag: 'Facade',
+        expectedProfile: true,
         body: 'ReplyToReviewBody',
         response: 'Ok',
         params: { id: idParam },
@@ -624,15 +680,32 @@ export const panelOpenApiDocument = {
       get: op('Schedule board', {
         tag: 'Facade',
         response: 'ScheduleResponse',
-        query: { from: { type: 'string', format: 'date' }, to: { type: 'string', format: 'date' } },
+        requiredQuery: { from: { type: 'string', format: 'date' }, to: { type: 'string', format: 'date' } },
       }),
     },
     '/v1/jobs/{id}/assignment': {
       put: op('Assign a job to a person and day', {
         tag: 'Facade',
+        expectedProfile: true,
         body: 'AssignJobBody',
         response: 'Ok',
         params: { id: idParam },
+      }),
+    },
+    '/public/panel/enquiries/{key}': {
+      get: op('Public TradieKite request link metadata (APP 5 notice, no private data)', {
+        tag: 'Public',
+        security: false,
+        params: { key: { type: 'string', minLength: 16, maxLength: 128 } },
+        response: 'PublicPanelIntakeInfoResponse',
+      }),
+      post: op('Public TradieKite request form submission (org-scoped, no website required)', {
+        tag: 'Public',
+        security: false,
+        params: { key: { type: 'string', minLength: 16, maxLength: 128 } },
+        body: 'PublicPanelEnquiryBody',
+        response: 'PublicPanelEnquiryResponse',
+        status: '201',
       }),
     },
     '/public/enquiries': {
@@ -653,3 +726,24 @@ export const panelOpenApiDocument = {
     },
   },
 } as const
+
+const WEBSITE_ADDON_PATH_PREFIXES = [
+  '/v1/sites',
+  '/v1/templates',
+  '/v1/traffic',
+  '/public/enquiries',
+  '/public/track',
+] as const
+
+export function createPanelOpenApiDocument(opts?: { websiteAddon?: boolean }) {
+  if (opts?.websiteAddon !== false) return panelOpenApiDocument
+  const paths = Object.fromEntries(
+    Object.entries(panelOpenApiDocument.paths).filter(
+      ([path]) => !WEBSITE_ADDON_PATH_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)),
+    ),
+  )
+  return {
+    ...panelOpenApiDocument,
+    paths,
+  }
+}

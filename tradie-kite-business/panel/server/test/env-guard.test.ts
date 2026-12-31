@@ -56,4 +56,24 @@ describe('test database guard (api env)', () => {
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('BUSINESS_REDIS_URL')
   })
+
+  it('boots standalone Panel config without Website Add-on, R2, Redis, or storefront secrets (ADR-0173)', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'business-api-env-standalone-'))
+    dirs.push(cwd)
+    const script = `const m = await import(${JSON.stringify(envModule)}); console.log('ADDON=' + m.env.ENABLE_WEBSITE_ADDON)`
+    const result = spawnSync(process.execPath, ['--import', tsx, '--input-type=module', '-e', script], {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH ?? '',
+        NODE_ENV: 'test',
+        BUSINESS_DATABASE_URL: 'postgres://u:p@127.0.0.1:55432/business',
+        CORE_API_URL: 'http://localhost:3000',
+        INTERNAL_SERVICE_TOKEN: 'internal-service-token-at-least-32-chars',
+        PANEL_URL: 'http://localhost:3002',
+      },
+    })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('ADDON=false')
+  })
 })

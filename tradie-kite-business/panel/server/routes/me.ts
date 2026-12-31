@@ -2,7 +2,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { switchProfileBodySchema, type CoreApiClient } from '@tradiemate/contracts'
 import { ApiError, forbiddenRole, mapCoreFailure, notFound, unauthorized, validation } from '../errors'
 
-export type MeRouteOptions = { core: CoreApiClient }
+export type MeRouteOptions = { core: CoreApiClient; websiteAddon?: boolean }
 
 /** Same credential selection as the session plugin: a bearer token wins over a cookie. */
 function credentialOf(request: FastifyRequest): { kind: 'cookie' | 'bearer'; credential: string } {
@@ -18,13 +18,13 @@ function credentialOf(request: FastifyRequest): { kind: 'cookie' | 'bearer'; cre
  * Core being slow must not lock the user out of the shell: enrichment degrades to empty values.
  * POST /v1/me/profile — switch the active profile; core owns the session pointer (ADR-0009 profile model).
  */
-export const meRoutes: FastifyPluginAsync<MeRouteOptions> = async (app, { core }) => {
+export const meRoutes: FastifyPluginAsync<MeRouteOptions> = async (app, { core, websiteAddon = true }) => {
   app.get('/v1/me', async (request) => {
     const session = await app.requireSession(request, true)
 
     const [context, flags] = await Promise.allSettled([
       core.getPanelContext(session.accountId, { profileId: session.profileId }),
-      app.getFreshFlags(session.orgId),
+      websiteAddon ? app.getFreshFlags(session.orgId) : Promise.resolve({}),
     ])
 
     const profiles = context.status === 'fulfilled' ? context.value.profiles : []
@@ -39,7 +39,8 @@ export const meRoutes: FastifyPluginAsync<MeRouteOptions> = async (app, { core }
       orgName,
       timezone: context.status === 'fulfilled' ? context.value.timezone ?? null : null,
       plan: {
-        website: app.planFlagOn(flagMap, 'website'),
+        website: websiteAddon && app.planFlagOn(flagMap, 'website'),
+        websiteAddonEnabled: websiteAddon,
         flags: flagMap as Record<string, boolean | number>,
       },
       profiles,

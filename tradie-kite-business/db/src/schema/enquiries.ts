@@ -9,13 +9,16 @@ export const enquiryKind = pgEnum('enquiry_kind', ['booking', 'quote'])
 export const enquiries = pgTable('enquiries', {
   id: uuid('id').defaultRandom().primaryKey(),
   ...orgColumns(),
-  siteId: uuid('site_id').notNull(),
+  siteId: uuid('site_id'),
+  intakeChannel: text('intake_channel').default('panel_manual').notNull(),
   name: text('name').notNull(),
   phone: text('phone').notNull(),
   message: text('message').notNull(),
   status: enquiryStatus('status').default('new').notNull(),
   kind: enquiryKind('kind').default('quote').notNull(),
   email: text('email'),
+  suburb: text('suburb'),
+  address: text('address'),
   preferredTime: timestamp('preferred_time', { withTimezone: true }),
   source: text('source'),
   pagePath: text('page_path'),
@@ -24,13 +27,18 @@ export const enquiries = pgTable('enquiries', {
   closedReason: text('closed_reason'),
   redactedAt: timestamp('redacted_at', { withTimezone: true }),
   jobId: uuid('job_id'),
+  quoteId: uuid('quote_id'),
 }, (table) => [
   foreignKey({
     name: 'enquiries_site_fk',
     columns: [table.orgId, table.siteId],
     foreignColumns: [sites.orgId, sites.id],
-  }).onDelete('cascade'),
+  }).onDelete('set null'),
   unique('enquiries_org_id_id_key').on(table.orgId, table.id),
+  check(
+    'enquiries_intake_channel_check',
+    sql`${table.intakeChannel} in ('website', 'panel_manual', 'panel_link', 'missed_call')`,
+  ),
   check('enquiries_source_check', sql`${table.source} in ('search', 'direct', 'social', 'tradiemate', 'referral', 'other')`),
   check(
     'enquiries_closed_reason_check',

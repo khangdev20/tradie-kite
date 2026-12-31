@@ -7,6 +7,9 @@ import { env } from './config/env'
 
 /** R2 is S3-compatible. Point @aws-sdk/client-s3 at the Cloudflare endpoint. */
 export function r2Client(): S3Client {
+  if (!env.R2_ACCOUNT_ID || !env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY || !env.R2_BUCKET) {
+    throw new Error('R2 storage credentials are required when website builds are enabled')
+  }
   return new S3Client({
     region: 'auto',
     endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,

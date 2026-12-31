@@ -3,6 +3,8 @@ import type { EntitlementKey } from '@tradiemate/domain'
 import type {
   CreateJobFromEnquiryBody,
   CreateJobFromEnquiryResponse,
+  OrgIntakeLink,
+  ResolveIntakeLinkResponse,
   SendSmsBody,
   SendSmsResponse,
   StartPaymentBody,
@@ -90,6 +92,12 @@ export interface CoreApiClient {
 
   /** POST /internal/orgs/:orgId/jobs/from-enquiry */
   createJobFromEnquiry(input: CreateJobFromEnquiryInput): Promise<CreateJobFromEnquiryResponse>
+
+  /** Panel-independent org intake link management & resolution (ADR-0173). */
+  getIntakeLink?(orgId: string, ctx?: CoreCallContext): Promise<OrgIntakeLink>
+  rotateIntakeLink?(orgId: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<OrgIntakeLink>
+  revokeIntakeLink?(orgId: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<OrgIntakeLink>
+  resolveIntakeLink?(key: string): Promise<ResolveIntakeLinkResponse>
 
   /** POST /internal/orgs/:orgId/payments/start */
   startPayment(input: StartPaymentInput): Promise<StartPaymentResponse>

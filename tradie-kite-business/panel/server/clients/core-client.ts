@@ -172,6 +172,13 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
       return post(`/internal/orgs/${encodeURIComponent(orgId)}/jobs/from-enquiry`, body, { idempotencyKey })
     },
 
+    getIntakeLink: (orgId, ctx) => get(`${org(orgId)}/intake-link`, undefined, ctx),
+    rotateIntakeLink: (orgId, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/intake-link/rotate`, {}, { idempotencyKey, ...ctx }),
+    revokeIntakeLink: (orgId, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/intake-link/revoke`, {}, { idempotencyKey, ...ctx }),
+    resolveIntakeLink: (key) => post('/internal/intake-links/resolve', { key }, undefined, 2_000),
+
     async startPayment(input: StartPaymentInput) {
       const { orgId, idempotencyKey, ...body } = input
       return post(`/internal/orgs/${encodeURIComponent(orgId)}/payments/start`, body, { idempotencyKey })

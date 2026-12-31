@@ -4,13 +4,17 @@
  */
 import { z } from 'zod'
 import { apiErrorSchema } from './api-error'
-import { overviewSchema } from './core-internal'
+import { customerCandidateSchema, intakeChannelSchema, overviewSchema } from './core-internal'
 
-export { apiErrorSchema }
+export { apiErrorSchema, customerCandidateSchema, intakeChannelSchema }
 
 const uuid = z.string().uuid()
 const isoDateTime = z.string().datetime({ offset: true })
 const cursorLimit = z.coerce.number().int().min(1).max(100).default(50)
+const panelPhoneSchema = z.string().trim().max(20).refine(
+  (value) => /^\+?[\d(). -]+$/.test(value) && value.replace(/\D/g, '').length >= 5,
+  'Enter a phone number with at least five digits (maximum 20 characters).',
+)
 
 export const panelErrorCodes = [
   'UNAUTHORIZED',
@@ -39,8 +43,10 @@ export const DOCUMENTED_PLAN_FLAG_INSIGHTS = 'insights' as const
 
 // —— Session ——
 export const planFlagsSummarySchema = z.object({
-  /** True when the `website` entitlement is on (Native routes gate on this). */
+  /** True when the `website` entitlement is on (Website Add-on routes gate on this). */
   website: z.boolean(),
+  /** False when the Panel deployment runs independently without Website Add-on mounted (ADR-0173). */
+  websiteAddonEnabled: z.boolean().optional(),
   /** Raw entitlement flags as cached from core (booleans or numeric limits). */
   flags: z.record(z.string(), z.union([z.boolean(), z.number()])),
 })
@@ -91,6 +97,10 @@ export const overviewResponseSchema = z.object({
   native: z.object({
     enquiriesNew: z.number().int().nonnegative(),
     enquiriesTotal: z.number().int().nonnegative(),
+    /** Enquiries received this month in the organisation's local time zone, counted directly from `enquiries` (ADR-0173 F03). */
+    enquiriesThisMonth: z.number().int().nonnegative().optional(),
+    /** False when Website Add-on is disabled or not entitled — distinguishes off from zero activity (ADR-0173). */
+    websiteEnabled: z.boolean().optional(),
     viewsLast7Days: z.number().int().nonnegative(),
     sitesLive: z.number().int().nonnegative(),
     /** Month to date by UTC traffic day, and the latest publish (ADR-0042 B3). Optional: older Business omits them. */
@@ -262,10 +272,13 @@ export const enquiryClosedReasonSchema = z.enum([
 
 export const enquiryListItemSchema = z.object({
   id: uuid,
-  siteId: uuid,
+  siteId: uuid.nullable(),
+  intakeChannel: intakeChannelSchema.optional(),
   kind: enquiryKindSchema,
   name: z.string().nullable(),
   phone: z.string().nullable(),
+  suburb: z.string().nullable().optional(),
+  address: z.string().nullable().optional(),
   status: enquiryStatusSchema,
   source: z.string().nullable(),
   pagePath: z.string().nullable(),
@@ -280,6 +293,7 @@ export const enquiryListItemSchema = z.object({
 export const enquiriesListQuerySchema = z.object({
   status: enquiryStatusSchema.optional(),
   siteId: uuid.optional(),
+  intakeChannel: intakeChannelSchema.optional(),
   q: z.string().max(200).optional(),
   limit: cursorLimit,
   cursor: z.string().optional(),
@@ -295,6 +309,7 @@ export const enquiryDetailSchema = enquiryListItemSchema.extend({
   email: z.string().nullable(),
   customerId: uuid.nullable(),
   jobId: uuid.nullable(),
+  quoteId: uuid.nullable().optional(),
   closedReason: enquiryClosedReasonSchema.nullable(),
   photos: z.array(
     z.object({
@@ -304,6 +319,30 @@ export const enquiryDetailSchema = enquiryListItemSchema.extend({
     }),
   ),
 })
+
+export const createEnquiryBodySchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  phone: panelPhoneSchema,
+  message: z.string().trim().min(1).max(4000),
+  email: z.string().trim().email().max(255).optional(),
+  suburb: z.string().trim().min(1).max(100).optional(),
+  address: z.string().trim().min(1).max(500).optional(),
+  kind: enquiryKindSchema.default('quote'),
+  preferredTime: isoDateTime.optional(),
+  source: z.enum(['search', 'direct', 'social', 'tradiemate', 'referral', 'other']).optional(),
+})
+
+export const createEnquiryResponseSchema = z.object({
+  id: uuid,
+  status: z.literal('new'),
+  intakeChannel: z.literal('panel_manual'),
+  createdAt: isoDateTime,
+})
+
+export const enquiryAcceptBodySchema = z.object({
+  customerId: uuid.optional(),
+  createNewCustomer: z.boolean().optional(),
+}).optional()
 
 export const enquiryReplyBodySchema = z.object({
   text: z.string().min(1).max(480),
@@ -321,6 +360,41 @@ export const enquiryAcceptResponseSchema = z.object({
 
 export const enquiryQuoteResponseSchema = z.object({
   status: z.literal('quoted'),
+  quoteId: uuid.optional(),
+  customerId: uuid.optional(),
+})
+
+export const panelIntakeLinkResponseSchema = z.object({
+  enabled: z.boolean(),
+  key: z.string().min(16).max(128).nullable(),
+  version: z.number().int().nonnegative(),
+  url: z.string().url().nullable(),
+  rotatedAt: isoDateTime.nullable(),
+})
+
+export const publicPanelIntakeInfoResponseSchema = z.object({
+  orgName: z.string().min(1),
+  version: z.number().int().positive(),
+  privacyUrl: z.string().min(1),
+  termsUrl: z.string().min(1),
+  photosEnabled: z.boolean(),
+})
+
+export const publicPanelEnquiryBodySchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  phone: panelPhoneSchema,
+  message: z.string().trim().min(1).max(4000),
+  email: z.string().trim().email().max(255).optional(),
+  suburb: z.string().trim().min(1).max(100).optional(),
+  address: z.string().trim().min(1).max(500).optional(),
+  kind: enquiryKindSchema.default('quote'),
+  preferredTime: isoDateTime.optional(),
+  privacyAccepted: z.literal(true),
+  idempotencyKey: z.string().trim().min(8).max(128).optional(),
+})
+
+export const publicPanelEnquiryResponseSchema = z.object({
+  status: z.literal('received'),
 })
 
 export const enquiryReplyResponseSchema = z.object({
@@ -436,3 +510,10 @@ export type TemplateListItem = z.infer<typeof templateListItemSchema>
 export type TemplatesListResponse = z.infer<typeof templatesListResponseSchema>
 export type PublicEnquiryBody = z.infer<typeof publicEnquiryBodySchema>
 export type PublicTrackBody = z.infer<typeof publicTrackBodySchema>
+export type CreateEnquiryBody = z.infer<typeof createEnquiryBodySchema>
+export type CreateEnquiryResponse = z.infer<typeof createEnquiryResponseSchema>
+export type EnquiryAcceptBody = z.infer<typeof enquiryAcceptBodySchema>
+export type PanelIntakeLinkResponse = z.infer<typeof panelIntakeLinkResponseSchema>
+export type PublicPanelIntakeInfoResponse = z.infer<typeof publicPanelIntakeInfoResponseSchema>
+export type PublicPanelEnquiryBody = z.infer<typeof publicPanelEnquiryBodySchema>
+export type PublicPanelEnquiryResponse = z.infer<typeof publicPanelEnquiryResponseSchema>

@@ -5,8 +5,13 @@ import { expectRetryRecovery } from './retry-test-helper'
 import OverviewPage from './page'
 
 let role: 'owner' | 'manager' = 'owner'
+let websiteAddonEnabled = false
 vi.mock('../panel-session', () => ({
-  usePanelSession: () => ({ accountId: 'a', profileId: 'p', orgId: 'o', role, expiresAt: '2026-12-04T00:00:00Z' }),
+  usePanelSession: () => ({
+    accountId: 'a', profileId: 'p', orgId: 'o', role,
+    websiteAddonEnabled,
+    expiresAt: '2026-12-04T00:00:00Z',
+  }),
 }))
 
 const uuid = (n: string) => `${n.repeat(8)}-${n.repeat(4)}-4${n.repeat(3)}-8${n.repeat(3)}-${n.repeat(12)}`
@@ -22,7 +27,14 @@ const core = {
   needsAttention: [{ kind: 'invoice_overdue', id: uuid('3'), label: 'Invoice INV-1 is overdue', detail: 'Hamilton Cafe · $640 owing' }],
   recentPayments: [{ invoiceId: uuid('4'), amountCents: 28600, paidAt: '2026-12-03T00:00:00Z', customerName: 'Sarah K.', invoiceNumber: 'INV 1042', method: 'card' }],
 }
-const native = { enquiriesNew: 1, enquiriesTotal: 9, viewsLast7Days: 40, sitesLive: 1, viewsThisMonth: 320, requestsThisMonth: 12, lastPublishedAt: '2026-12-02T00:00:00Z' }
+const native = {
+  enquiriesNew: 1, enquiriesTotal: 9, enquiriesThisMonth: 4,
+  websiteEnabled: false, viewsLast7Days: 0, sitesLive: 0, viewsThisMonth: 0, requestsThisMonth: 0, lastPublishedAt: null,
+}
+const nativeWithWebsite = {
+  enquiriesNew: 1, enquiriesTotal: 9, enquiriesThisMonth: 4,
+  websiteEnabled: true, viewsLast7Days: 40, sitesLive: 1, viewsThisMonth: 320, requestsThisMonth: 12, lastPublishedAt: '2026-12-02T00:00:00Z',
+}
 const overview = { core, native }
 
 function mockFetch(handler: (url: string) => { body?: unknown; status?: number }) {
@@ -38,30 +50,32 @@ function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(<QueryClientProvider client={qc}><OverviewPage /></QueryClientProvider>)
 }
-beforeEach(() => { role = 'owner' })
+beforeEach(() => { role = 'owner'; websiteAddonEnabled = false })
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Overview', () => {
-  it('filled: tiles, comparison note, forecast, task detail, payment meta, website group', async () => {
+  it('standalone Panel: shows tiles, comparison note, forecast, task detail, new enquiries, and omits website card', async () => {
     mockFetch(() => ({ body: overview }))
     renderPage()
     await waitFor(() => expect(screen.getByText('Paid this month')).toBeTruthy())
-    // Period comparison worded, not an arrow (ADR-0042 B4, §3.1). 1248000 vs 1095000 = +14%.
     expect(screen.getByText('Up 14% on the same period last month')).toBeTruthy()
-    // Forecast, money in only (ADR-0042 B2, decision 5).
     expect(screen.getByText('Expected next 30 days')).toBeTruthy()
     expect(screen.getByText('Includes overdue invoices')).toBeTruthy()
-    // Task detail second line (ADR-0042 B1).
     expect(screen.getByText('Hamilton Cafe · $640 owing')).toBeTruthy()
-    // Payment meta: invoice number + method (ADR-0042 B1).
     expect(screen.getByText(/INV 1042 · Card/)).toBeTruthy()
-    // Website group (ADR-0042 B3).
-    expect(screen.getByText('Your website')).toBeTruthy()
-    expect(screen.getByText('Visits this month')).toBeTruthy()
+    expect(screen.getByText('1 new enquiry')).toBeTruthy()
+    expect(screen.getByText('4 received this month')).toBeTruthy()
+    expect(screen.queryByText('Your website')).toBeNull()
+    expect(screen.queryByText('Visits this month')).toBeNull()
   })
 
-  it('empty: no jobs, no tasks, no payments', async () => {
-    mockFetch(() => ({ body: { core: { money, today: [], needsAttention: [], recentPayments: [] }, native } }))
+  it('empty: no jobs, no tasks, no payments, no new enquiries', async () => {
+    mockFetch(() => ({
+      body: {
+        core: { money, today: [], needsAttention: [], recentPayments: [] },
+        native: { ...native, enquiriesNew: 0 },
+      },
+    }))
     renderPage()
     await waitFor(() => expect(screen.getByText('No jobs scheduled today.')).toBeTruthy())
     expect(screen.getByText('No follow-ups pending.')).toBeTruthy()
@@ -76,7 +90,7 @@ describe('Overview', () => {
     const link = await screen.findByRole('link', { name: /Hot water.*Paddington.*Unassigned/ })
     expect(link.getAttribute('href')).toBe(`/dashboard/schedule?day=2026-12-04#job-${job.jobId}`)
     const headings = screen.getAllByRole('heading', { level: 2 }).map(el => el.textContent)
-    expect(headings).toEqual(['Today', 'Needs attention', 'Money (AUD)', 'Your website'])
+    expect(headings).toEqual(['Today', 'Needs attention', 'Money (AUD)'])
     const destination = screen.getByRole('region', { name: 'Needs attention' })
     expect(screen.getByRole('link', { name: 'Needs attention' }).getAttribute('href')).toBe('#' + destination.id)
     expect(destination.tabIndex).toBe(-1)
@@ -118,13 +132,15 @@ describe('Overview', () => {
     })
   })
 
-  it('manager: money is null, no money tiles, no recent payments, website group still shows', async () => {
+  it('shows website group only when Website Add-on is explicitly enabled and live', async () => {
     role = 'manager'
-    mockFetch(() => ({ body: { core: { ...core, money: null, recentPayments: [] }, native } }))
+    websiteAddonEnabled = true
+    mockFetch(() => ({ body: { core: { ...core, money: null, recentPayments: [] }, native: nativeWithWebsite } }))
     renderPage()
     await waitFor(() => expect(screen.getByText('Hot water')).toBeTruthy())
     expect(screen.queryByText('Paid this month')).toBeNull()
     expect(screen.queryByText('Recent payments')).toBeNull()
     expect(screen.getByText('Your website')).toBeTruthy()
+    expect(screen.getByText('Visits this month')).toBeTruthy()
   })
 })

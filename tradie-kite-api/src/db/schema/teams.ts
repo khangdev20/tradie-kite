@@ -28,9 +28,14 @@ export const organisations = pgTable('organisations', {
   showPublicAbn: boolean('show_public_abn').notNull().default(false),
   gstRegistered:   boolean('gst_registered').default(false),
   seatLimit:       integer('seat_limit'),
+  intakeEnabled:   boolean('intake_enabled').notNull().default(false),
+  intakeKey:       text('intake_key'),
+  intakeKeyVersion: integer('intake_key_version').notNull().default(0),
+  intakeKeyRotatedAt: timestamp('intake_key_rotated_at', { withTimezone: true }),
 }, (table) => [
   index('groups_owner_idx').on(table.ownerId),
   uniqueIndex('organisations_personal_owner_key').on(table.ownerId).where(sql`${table.kind} = 'personal'`),
+  uniqueIndex('organisations_intake_key_unique_idx').on(table.intakeKey).where(sql`${table.intakeKey} IS NOT NULL`),
   check('organisations_abn_check', sql`${table.abn} ~ '^[0-9]{11}$'`),
   foreignKey({
     name: 'tradie_groups_owner_id_tradies_id_fk',

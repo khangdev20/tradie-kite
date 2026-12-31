@@ -21,6 +21,7 @@ import {
   nudgeQuotesResponseSchema,
   nudgeQuotesBodySchema,
   okResponseSchema,
+  orgIntakeLinkSchema,
   overviewSchema,
   panelContextResponseSchema,
   panelCustomerCreateBodySchema,
@@ -39,6 +40,8 @@ import {
   replyToReviewBodySchema,
   reportsQuerySchema,
   reportsSummarySchema,
+  resolveIntakeLinkBodySchema,
+  resolveIntakeLinkResponseSchema,
   reviewListItemSchema,
   reviewsSummarySchema,
   scheduleQuerySchema,
@@ -64,6 +67,7 @@ import {
 } from '../../services/panel-invoice.service'
 import { InternalAuditService, InternalIdempotency } from '../../services/internal-audit.service'
 import { JobFromEnquiryService } from '../../services/job-from-enquiry.service'
+import { OrgIntakeLinkService } from '../../services/org-intake-link.service'
 import { sendTransactionalSms } from '../../services/sms.service'
 import { InternalPaymentService } from '../../services/internal-payment.service'
 import { AppError } from '../../utils/errors'
@@ -681,6 +685,51 @@ export async function internalRoutes(fastify: FastifyInstance) {
       },
       audit: { action: 'invoice.reminded', entity: 'invoice', changes: (d) => ({ messageId: d.messageId }) },
     })
+    return reply.send({ success: true, data })
+  })
+
+  // —— Panel-independent organisation intake links (ADR-0173) ——
+
+  fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/intake-link', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    await requireFinanceOwner(request, org)
+    const data = orgIntakeLinkSchema.parse(await OrgIntakeLinkService.get(org))
+    return reply.send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/intake-link/rotate', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    const profileId = await requireFinanceOwner(request, org)
+    const data = await idempotentWrite(request, org, {
+      name: 'intake-link.rotate',
+      entityId: org.orgId,
+      hashPayload: { action: 'rotate', profileId },
+      matchRequest: true,
+      schema: orgIntakeLinkSchema,
+      run: () => OrgIntakeLinkService.rotate(org),
+      audit: { action: 'intake_link.rotated', entity: 'organisation', changes: (d) => ({ version: d.version, enabled: d.enabled }) },
+    })
+    return reply.send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/intake-link/revoke', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    const profileId = await requireFinanceOwner(request, org)
+    const data = await idempotentWrite(request, org, {
+      name: 'intake-link.revoke',
+      entityId: org.orgId,
+      hashPayload: { action: 'revoke', profileId },
+      matchRequest: true,
+      schema: orgIntakeLinkSchema,
+      run: () => OrgIntakeLinkService.revoke(org),
+      audit: { action: 'intake_link.revoked', entity: 'organisation', changes: (d) => ({ version: d.version, enabled: d.enabled }) },
+    })
+    return reply.send({ success: true, data })
+  })
+
+  fastify.post('/intake-links/resolve', async (request, reply) => {
+    const body = parseOrThrow(resolveIntakeLinkBodySchema, request.body, 'intake link key')
+    const data = resolveIntakeLinkResponseSchema.parse(await OrgIntakeLinkService.resolve(body.key))
     return reply.send({ success: true, data })
   })
 }

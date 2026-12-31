@@ -1,17 +1,20 @@
 import type { EnquiryListItem, TemplateListItem, TrafficSummaryResponse } from '../api/website'
 import { formatAUD, relativeTime } from '../format'
 
-// —— Enquiries (ADR-0042 B3) ——
+// —— Enquiries (ADR-0042 B3 / ADR-0173) ——
 export type EnquiryRow = {
   id: string
   name: string
   kind: 'booking' | 'quote'
   kindLabel: string
+  intakeChannel: 'website' | 'panel_manual' | 'panel_link' | 'missed_call'
+  channelLabel: string
   status: 'new' | 'replied' | 'quoted' | 'booked' | 'closed' | 'spam'
   statusLabel: string
   statusTone: 'positive' | 'neutral' | 'warning' | 'danger'
   phone: string | null
-  /** First 120 chars of the message; null when redacted. No suburb (deferred, ADR-0042 §6). */
+  suburb: string | null
+  /** First 120 chars of the message; null when redacted. */
   preview: string | null
   received: string
   photoCount: number
@@ -26,17 +29,28 @@ const ENQUIRY_STATUS: Record<EnquiryRow['status'], { label: string; tone: Enquir
   spam: { label: 'Spam', tone: 'danger' },
 }
 
+const CHANNEL_LABEL: Record<EnquiryRow['intakeChannel'], string> = {
+  panel_manual: 'Manual entry',
+  panel_link: 'TradieKite link',
+  missed_call: 'Missed call',
+  website: 'Website',
+}
+
 export function toEnquiryRow(e: EnquiryListItem): EnquiryRow {
   const s = ENQUIRY_STATUS[e.status]
+  const intakeChannel = e.intakeChannel ?? (e.siteId ? 'website' : 'panel_manual')
   return {
     id: e.id,
     name: e.name ?? 'Someone',
     kind: e.kind,
     kindLabel: e.kind === 'booking' ? 'Booking request' : 'Quote request',
+    intakeChannel,
+    channelLabel: CHANNEL_LABEL[intakeChannel],
     status: e.status,
     statusLabel: s.label,
     statusTone: s.tone,
     phone: e.phone,
+    suburb: e.suburb ?? null,
     preview: e.messagePreview ?? null,
     received: relativeTime(e.createdAt),
     photoCount: e.photoCount,

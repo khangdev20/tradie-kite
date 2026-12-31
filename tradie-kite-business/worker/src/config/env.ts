@@ -15,18 +15,52 @@ const redisUrl = z.string().url().regex(
   'Expected TLS Redis or a local development URL',
 )
 
+const optionalNonEmpty = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().trim().min(1).optional(),
+)
+
+/**
+ * Worker configuration (ADR-0173).
+ * `BUSINESS_WORKER_MODE=panel` (default) runs only Panel operational queues
+ * without requiring R2 credentials, `SITE_BASE_DOMAIN`, or the Astro site builder.
+ * `BUSINESS_WORKER_MODE=all` enables legacy Website Add-on site builds too.
+ */
 const envSchema = z.object({
+  BUSINESS_WORKER_MODE: z.enum(['panel', 'all']).default('panel'),
   BUSINESS_DATABASE_URL: z.string().url().regex(/^postgres(?:ql)?:\/\//),
   BUSINESS_REDIS_URL: redisUrl,
   CORE_API_URL: httpUrl,
   INTERNAL_SERVICE_TOKEN: z.string().min(32),
-  R2_ACCOUNT_ID: z.string().trim().min(1),
-  R2_ACCESS_KEY_ID: z.string().trim().min(1),
-  R2_SECRET_ACCESS_KEY: z.string().trim().min(1),
-  R2_BUCKET: z.string().trim().min(1),
-  SITE_BASE_DOMAIN: z.string().max(253).regex(
-    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i,
+  R2_ACCOUNT_ID: optionalNonEmpty,
+  R2_ACCESS_KEY_ID: optionalNonEmpty,
+  R2_SECRET_ACCESS_KEY: optionalNonEmpty,
+  R2_BUCKET: optionalNonEmpty,
+  SITE_BASE_DOMAIN: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().max(253).regex(
+      /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i,
+    ).optional(),
   ),
+}).superRefine((value, ctx) => {
+  if (value.BUSINESS_WORKER_MODE === 'all') {
+    const requiredForSiteBuilds: Array<keyof typeof value> = [
+      'R2_ACCOUNT_ID',
+      'R2_ACCESS_KEY_ID',
+      'R2_SECRET_ACCESS_KEY',
+      'R2_BUCKET',
+      'SITE_BASE_DOMAIN',
+    ]
+    for (const field of requiredForSiteBuilds) {
+      if (!value[field]) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} is required when BUSINESS_WORKER_MODE=all`,
+        })
+      }
+    }
+  }
 })
 
 const result = envSchema.safeParse(process.env)

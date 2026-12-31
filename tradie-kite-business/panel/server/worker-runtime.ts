@@ -26,13 +26,17 @@ type RequestResources = {
 
 export async function createWorkerRuntime(bindings: BusinessWorkerEnv) {
   const local = bindings.BUSINESS_LOCAL_PREVIEW === '1'
-  const parsed = businessEnvSchema(local).safeParse(bindings)
+  const websiteAddon = bindings.ENABLE_WEBSITE_ADDON !== 'false'
+  const parsed = businessEnvSchema(local).safeParse({
+    ...bindings,
+    ENABLE_WEBSITE_ADDON: websiteAddon ? 'true' : 'false',
+  })
   const publishedSites = bindings.PUBLISHED_SITES
   if (!parsed.success) {
     const names = parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')
     throw new Error(`Invalid Business Worker variables: ${names}`)
   }
-  if (!publishedSites || typeof publishedSites.get !== 'function') {
+  if (websiteAddon && (!publishedSites || typeof publishedSites.get !== 'function')) {
     throw new Error('Missing PUBLISHED_SITES R2 binding')
   }
   const assets = bindings.ASSETS
@@ -48,6 +52,7 @@ export async function createWorkerRuntime(bindings: BusinessWorkerEnv) {
   }
 
   function redis() {
+    if (!env.BUSINESS_REDIS_URL) throw new Error('Redis is not configured')
     return (resources().redis ??= new Redis(env.BUSINESS_REDIS_URL, {
       maxRetriesPerRequest: 0, retryStrategy: () => null, connectTimeout: 1_500, commandTimeout: 1_500,
     }))
@@ -65,34 +70,50 @@ export async function createWorkerRuntime(bindings: BusinessWorkerEnv) {
       return typeof value === 'function' ? value.bind(db) : value
     },
   })
+
+  const hasR2 = Boolean(env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET)
+  const rateSecret = env.PANEL_INTAKE_RATE_SECRET ?? env.STOREFRONT_RATE_SECRET ?? env.INTERNAL_SERVICE_TOKEN
   const options: BuildAppOptions = {
     db: requestDb,
+    websiteAddon,
     platformSuffix: env.BUSINESS_PLATFORM_SUFFIX,
     publicClientIp: () => resources().clientIp,
-    publicLimit: createStorefrontLimit({ eval: (...args) => redis().eval(...args) }, env.STOREFRONT_RATE_SECRET),
-    async readPublishedObject(key) {
-      const object = await publishedSites.get(key)
-      if (!object) return null
-      return {
-        body: object.body as unknown as ReadableStream<Uint8Array>,
-        contentType: object.httpMetadata?.contentType ?? 'application/octet-stream',
-      }
-    },
+    publicLimit: env.BUSINESS_REDIS_URL
+      ? createStorefrontLimit({ eval: (...args) => redis().eval(...args) }, rateSecret)
+      : undefined,
+    photosEnabled: hasR2,
+    readPublishedObject: websiteAddon && publishedSites
+      ? async (key) => {
+          const object = await publishedSites.get(key)
+          if (!object) return null
+          return {
+            body: object.body as unknown as ReadableStream<Uint8Array>,
+            contentType: object.httpMetadata?.contentType ?? 'application/octet-stream',
+          }
+        }
+      : undefined,
     core: createCoreClient(env.CORE_API_URL, env.INTERNAL_SERVICE_TOKEN),
     verifier: createSessionVerifier(env.CORE_API_URL, env.INTERNAL_SERVICE_TOKEN),
     panelOrigin: panelOrigin.origin,
-    redis: { ping: () => redis().ping() },
-    queueApplyEvent: (job) => queues().queueApplyEvent(job),
-    queueBuildSite: (job) => queues().queueBuildSite(job),
-    applyEventQueue: { add: (...args) => queues().applyEvent.add(...args) },
+    webOrigin: env.NEXT_PUBLIC_WEB_URL,
+    redis: env.BUSINESS_REDIS_URL ? { ping: () => redis().ping() } : undefined,
+    queueApplyEvent: env.BUSINESS_REDIS_URL ? (job) => queues().queueApplyEvent(job) : undefined,
+    queueBuildSite: websiteAddon && env.BUSINESS_REDIS_URL ? (job) => queues().queueBuildSite(job) : undefined,
+    applyEventQueue: env.BUSINESS_REDIS_URL ? { add: (...args) => queues().applyEvent.add(...args) } : undefined,
     webhookSecret: env.OUTBOX_WEBHOOK_SECRET,
-    assetSigner: createWorkerAssetSigner(env),
+    assetSigner: websiteAddon && hasR2
+      ? createWorkerAssetSigner({
+          R2_ACCOUNT_ID: env.R2_ACCOUNT_ID!,
+          R2_ACCESS_KEY_ID: env.R2_ACCESS_KEY_ID!,
+          R2_SECRET_ACCESS_KEY: env.R2_SECRET_ACCESS_KEY!,
+          R2_BUCKET: env.R2_BUCKET!,
+        })
+      : undefined,
     logger: false,
   }
 
-  const [panelApi, storefront] = await Promise.all([
-    createFetchApp({ ...options, surface: 'panel' }), createFetchApp({ ...options, surface: 'storefront' }),
-  ])
+  const panelApi = await createFetchApp({ ...options, surface: 'panel' })
+  const storefront = websiteAddon ? await createFetchApp({ ...options, surface: 'storefront' }) : undefined
 
   let roleVerified = false
 
@@ -100,6 +121,11 @@ export async function createWorkerRuntime(bindings: BusinessWorkerEnv) {
     panelHostname: panelOrigin.hostname,
     assets,
     async fetch(request: Request, surface: 'panel' | 'storefront', ctx: ExecutionContext) {
+      if (surface === 'storefront' && !storefront) {
+        return Response.json({ error: 'Not found', code: 'NOT_FOUND' }, {
+          status: 404, headers: { 'Cache-Control': 'no-store' },
+        })
+      }
       // Workers closes TCP sockets at the end of their invocation. A connection is never reused by another request.
       const database = createBusinessDatabase(env.BUSINESS_DATABASE_URL, {
         max: 1, connect_timeout: 2, ...(local ? {} : { ssl: 'verify-full' }),
@@ -111,7 +137,7 @@ export async function createWorkerRuntime(bindings: BusinessWorkerEnv) {
           await assertBusinessRole(database, 'tm_business_runtime')
           roleVerified = true
         }
-        const app = surface === 'panel' ? panelApi : storefront
+        const app = surface === 'panel' ? panelApi : storefront!
         return await scope.run(current, () => app.fetch(request))
       } finally {
         ctx.waitUntil((async () => {

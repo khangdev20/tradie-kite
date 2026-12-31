@@ -19,7 +19,7 @@ async function start() {
     panelHostname: business.panelHostname,
     trustedProxies: business.trustedProxies,
     panelApi: business.panelApi.routing,
-    storefront: business.storefront.routing,
+    storefront: business.storefront?.routing,
     renderPanel: panel.getRequestHandler(),
   }))
 

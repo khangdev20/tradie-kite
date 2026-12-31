@@ -1,10 +1,14 @@
 import type { FastifyPluginAsync } from 'fastify'
-import { panelOpenApiDocument } from '@tradiemate/contracts'
+import { createPanelOpenApiDocument } from '@tradiemate/contracts'
 
-export const docsRoutes: FastifyPluginAsync = async (app) => {
+export type DocsRouteOptions = { websiteAddon?: boolean }
+
+export const docsRoutes: FastifyPluginAsync<DocsRouteOptions> = async (app, opts) => {
+  const document = createPanelOpenApiDocument({ websiteAddon: opts.websiteAddon })
+
   app.get('/docs/openapi.json', async (_request, reply) => {
     reply.header('Cache-Control', 'no-store')
-    return panelOpenApiDocument
+    return document
   })
 
   app.get('/docs', async (_request, reply) => {

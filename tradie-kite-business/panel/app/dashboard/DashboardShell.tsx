@@ -15,7 +15,9 @@ import { panelWorkspace } from '../../lib/workspace'
 import { editorHref, webHomeHref } from './_links'
 
 // Only offer actions backed by business data. The server independently enforces access.
-function panelNavigation(owner: boolean): SidebarGroup[] {
+// Per ADR-0173, the standalone Business Panel omits the Website Add-on group unless
+// the add-on is explicitly enabled for this deployment and entitled for the organisation.
+function panelNavigation(owner: boolean, showWebsite: boolean): SidebarGroup[] {
   const groups: SidebarGroup[] = [
     { label: 'Work', items: [
       { label: 'Overview', href: '/dashboard', icon: 'home' },
@@ -30,13 +32,15 @@ function panelNavigation(owner: boolean): SidebarGroup[] {
     { label: 'Payments', href: '/dashboard/payments', icon: 'receipt' },
     { label: 'Reports', href: '/dashboard/reports', icon: 'chart' },
   ] })
-  groups.push({ label: 'Website', items: [
-    { label: 'Sites', href: '/sites', icon: 'globe' },
-    { label: 'Edit site', href: editorHref, icon: 'pen' },
-    { label: 'Templates', href: '/dashboard/templates/store', icon: 'window' },
-    ...(owner ? [{ label: 'Domain', href: '/dashboard/domain', icon: 'globe' as const }] : []),
-    { label: 'Traffic', href: '/dashboard/traffic', icon: 'chart' },
-  ] })
+  if (showWebsite) {
+    groups.push({ label: 'Website', items: [
+      { label: 'Sites', href: '/sites', icon: 'globe' },
+      { label: 'Edit site', href: editorHref, icon: 'pen' },
+      { label: 'Templates', href: '/dashboard/templates/store', icon: 'window' },
+      ...(owner ? [{ label: 'Domain', href: '/dashboard/domain', icon: 'globe' as const }] : []),
+      { label: 'Traffic', href: '/dashboard/traffic', icon: 'chart' },
+    ] })
+  }
   return groups
 }
 
@@ -45,7 +49,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const { signOut, signingOut, notice } = usePanelSessionActions()
   const pathname = usePathname()
   const [portalHost, setPortalHost] = useState<HTMLDivElement | null>(null)
-  const groups = panelNavigation(session.role === 'owner')
+  const showWebsite = session.websiteAddonEnabled === true && session.hasWebsitePlan === true
+  const groups = panelNavigation(session.role === 'owner', showWebsite)
   // Every administrative destination in the sidebar shares one shell.
   // Keep the comfortable density for standalone samples and template previews.
   const inNavigation = groups.some(group => group.items.some(item => item.href === pathname))

@@ -52,7 +52,7 @@ import { ApiError, conflict, coreAuth, coreUnavailable, forbiddenRole, mapCoreFa
 import { CoreHttpError } from '../clients/core-client'
 import { canSeeMoney, redactCustomer, redactCustomerJob, redactOverview } from '../lib/role-redaction'
 
-export type FacadeRouteOptions = { db: DB; core: CoreApiClient }
+export type FacadeRouteOptions = { db: DB; core: CoreApiClient; websiteAddon?: boolean }
 
 const WRITE_ROLES = ['owner', 'manager'] as const
 const idSchema = z.string().uuid()
@@ -168,7 +168,7 @@ async function viaCore<T>(call: () => Promise<T>): Promise<T> {
  * Facade routes (ADR-0035 §6 / ADR-0036): Core owns the data, the Panel reads and writes through CoreApiClient only.
  * Business never touches core tables. Core errors surface through mapCoreFailure.
  */
-export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, { db, core }) => {
+export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, { db, core, websiteAddon = true }) => {
   const ctxOf = (request: FastifyRequest, profileId: string): CoreCallContext => ({
     actorProfileId: profileId,
     requestId: request.id,
@@ -179,48 +179,81 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
   app.get('/v1/overview', async (request) => {
     const session = await app.requireSession(request, true)
 
-    const since = new Date(Date.now() - 6 * 24 * 60 * 60_000).toISOString().slice(0, 10)
-    // Traffic days are UTC days, so "this month" is the UTC month to date (ADR-0042 B3 known limit).
-    const monthStart = `${new Date().toISOString().slice(0, 8)}01`
-    const [coreOverview, newEnquiries, totalEnquiries, views, live, month, published] = await Promise.all([
+    const [coreOverview, panelContextResult, flagsResult, newEnquiries, totalEnquiries] = await Promise.all([
       viaCore(() => core.getOverview(session.orgId)),
+      core.getPanelContext(session.accountId, { profileId: session.profileId }).catch(() => null),
+      websiteAddon ? app.getFreshFlags(session.orgId).catch(() => ({})) : Promise.resolve({}),
       db
         .select({ n: sql<number>`count(*)::int` })
         .from(enquiries)
         .where(and(eq(enquiries.orgId, session.orgId), eq(enquiries.status, 'new'))),
       db.select({ n: sql<number>`count(*)::int` }).from(enquiries).where(eq(enquiries.orgId, session.orgId)),
-      db
-        .select({ n: sql<number>`coalesce(sum(${trafficDaily.visits}), 0)::int` })
-        .from(trafficDaily)
-        .where(and(eq(trafficDaily.orgId, session.orgId), gte(trafficDaily.day, since))),
-      db
-        .select({ n: sql<number>`count(*)::int` })
-        .from(sites)
-        .where(and(eq(sites.orgId, session.orgId), eq(sites.status, 'live'))),
-      db
-        .select({
-          views: sql<number>`coalesce(sum(${trafficDaily.visits}), 0)::int`,
-          requests: sql<number>`coalesce(sum(${trafficDaily.requests}), 0)::int`,
-        })
-        .from(trafficDaily)
-        .where(and(eq(trafficDaily.orgId, session.orgId), gte(trafficDaily.day, monthStart))),
-      db
-        .select({ at: sql<Date | null>`max(${siteVersions.publishedAt})` })
-        .from(siteVersions)
-        .where(eq(siteVersions.orgId, session.orgId)),
     ])
-    const lastPublished = published[0]?.at
+
+    // F03 (ADR-0173): count monthly enquiries directly from `enquiries` in the organisation's time zone,
+    // never from website `traffic_daily.requests`.
+    const tz = panelContextResult?.timezone || 'Australia/Brisbane'
+    const [monthEnquiries] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(enquiries)
+      .where(
+        and(
+          eq(enquiries.orgId, session.orgId),
+          sql`${enquiries.createdAt} >= (date_trunc('month', now() AT TIME ZONE ${tz}) AT TIME ZONE ${tz})`,
+        ),
+      )
+
+    const websiteEnabled = websiteAddon && app.planFlagOn(flagsResult, 'website')
+    let viewsLast7Days = 0
+    let sitesLive = 0
+    let viewsThisMonth = 0
+    let requestsThisMonth = 0
+    let lastPublishedAt: string | null = null
+
+    // Never query `sites`, `site_versions`, or `traffic_daily` when Website Add-on is off or unentitled.
+    if (websiteEnabled) {
+      const since = new Date(Date.now() - 6 * 24 * 60 * 60_000).toISOString().slice(0, 10)
+      const monthStart = `${new Date().toISOString().slice(0, 8)}01`
+      const [views, live, month, published] = await Promise.all([
+        db
+          .select({ n: sql<number>`coalesce(sum(${trafficDaily.visits}), 0)::int` })
+          .from(trafficDaily)
+          .where(and(eq(trafficDaily.orgId, session.orgId), gte(trafficDaily.day, since))),
+        db
+          .select({ n: sql<number>`count(*)::int` })
+          .from(sites)
+          .where(and(eq(sites.orgId, session.orgId), eq(sites.status, 'live'))),
+        db
+          .select({
+            views: sql<number>`coalesce(sum(${trafficDaily.visits}), 0)::int`,
+            requests: sql<number>`coalesce(sum(${trafficDaily.requests}), 0)::int`,
+          })
+          .from(trafficDaily)
+          .where(and(eq(trafficDaily.orgId, session.orgId), gte(trafficDaily.day, monthStart))),
+        db
+          .select({ at: sql<Date | null>`max(${siteVersions.publishedAt})` })
+          .from(siteVersions)
+          .where(eq(siteVersions.orgId, session.orgId)),
+      ])
+      viewsLast7Days = Number(views[0]?.n ?? 0)
+      sitesLive = Number(live[0]?.n ?? 0)
+      viewsThisMonth = Number(month[0]?.views ?? 0)
+      requestsThisMonth = Number(month[0]?.requests ?? 0)
+      lastPublishedAt = published[0]?.at ? new Date(published[0].at).toISOString() : null
+    }
 
     return {
       core: redactOverview(session.role, coreOverview),
       native: {
         enquiriesNew: Number(newEnquiries[0]?.n ?? 0),
         enquiriesTotal: Number(totalEnquiries[0]?.n ?? 0),
-        viewsLast7Days: Number(views[0]?.n ?? 0),
-        sitesLive: Number(live[0]?.n ?? 0),
-        viewsThisMonth: Number(month[0]?.views ?? 0),
-        requestsThisMonth: Number(month[0]?.requests ?? 0),
-        lastPublishedAt: lastPublished ? new Date(lastPublished).toISOString() : null,
+        enquiriesThisMonth: Number(monthEnquiries?.n ?? 0),
+        websiteEnabled,
+        viewsLast7Days,
+        sitesLive,
+        viewsThisMonth,
+        requestsThisMonth,
+        lastPublishedAt,
       },
     }
   })

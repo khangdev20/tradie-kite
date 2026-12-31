@@ -17,15 +17,46 @@ export const smsPurposeSchema = z.enum([
 ])
 export type SmsPurpose = z.infer<typeof smsPurposeSchema>
 
+export const intakeChannelSchema = z.enum(['website', 'panel_manual', 'panel_link', 'missed_call'])
+export type IntakeChannel = z.infer<typeof intakeChannelSchema>
+
 export const createJobFromEnquiryBodySchema = z.object({
   enquiryId: uuid,
   customerName: z.string().min(1).max(200),
   customerPhone: z.string().min(5).max(20),
   customerEmail: z.string().email().optional(),
   suburb: z.string().max(100).optional(),
+  address: z.string().max(500).optional(),
   message: z.string().min(1).max(5000),
   sourceChannel: z.string().max(50).optional(),
+  intakeChannel: intakeChannelSchema.optional(),
+  customerId: uuid.optional(),
+  createNewCustomer: z.boolean().optional(),
   photoKeys: z.array(z.string().min(1).max(512)).max(20).optional(),
+})
+
+export const customerCandidateSchema = z.object({
+  id: uuid,
+  name: z.string(),
+  phone: z.string(),
+  suburb: z.string().nullable(),
+})
+
+export const orgIntakeLinkSchema = z.object({
+  enabled: z.boolean(),
+  key: z.string().min(16).max(128).nullable(),
+  version: z.number().int().nonnegative(),
+  rotatedAt: isoDateTime.nullable(),
+})
+
+export const resolveIntakeLinkBodySchema = z.object({
+  key: z.string().min(16).max(128),
+})
+
+export const resolveIntakeLinkResponseSchema = z.object({
+  orgId: uuid,
+  orgName: z.string().min(1),
+  version: z.number().int().positive(),
 })
 
 export const createJobFromEnquiryResponseSchema = z.object({
@@ -640,6 +671,10 @@ export const cursorPageSchema = <T extends z.ZodTypeAny>(item: T) =>
 
 export type CreateJobFromEnquiryBody = z.infer<typeof createJobFromEnquiryBodySchema>
 export type CreateJobFromEnquiryResponse = z.infer<typeof createJobFromEnquiryResponseSchema>
+export type CustomerCandidate = z.infer<typeof customerCandidateSchema>
+export type OrgIntakeLink = z.infer<typeof orgIntakeLinkSchema>
+export type ResolveIntakeLinkBody = z.infer<typeof resolveIntakeLinkBodySchema>
+export type ResolveIntakeLinkResponse = z.infer<typeof resolveIntakeLinkResponseSchema>
 export type SendSmsBody = z.infer<typeof sendSmsBodySchema>
 export type SendSmsResponse = z.infer<typeof sendSmsResponseSchema>
 export type StartPaymentBody = z.infer<typeof startPaymentBodySchema>

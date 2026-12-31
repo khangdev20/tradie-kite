@@ -20,28 +20,32 @@ export class JobFromEnquiryService {
     const scope = `internal.jobs.from-enquiry:${orgId}`
     const keyWhere = audit && and(eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, audit.key))
     const sourceWhere = and(eq(jobs.orgId, orgId), eq(jobs.enquiryId, input.enquiryId))
-    const address = input.suburb?.trim() || 'Address TBC'
+    const address = input.address?.trim() || input.suburb?.trim() || 'Address TBC'
     const phone = input.customerPhone.replace(/\s/g, '')
+    const isWebsite = input.intakeChannel === 'website'
+    const jobSource = isWebsite ? 'WEBSITE' as const : 'PANEL' as const
+    const requestHash = [input.enquiryId, input.customerId ?? '', input.createNewCustomer ? 'new' : ''].join(':')
 
     return withTenant(orgId, async () => {
       const [known] = await db.select({ id: jobs.id }).from(jobs).where(sourceWhere).limit(1)
-      const point = known || !input.suburb ? null : await MapboxService.geocodeAddress(address).catch(() => null)
+      const geocodeTarget = input.address?.trim() || input.suburb?.trim()
+      const point = known || !geocodeTarget ? null : await MapboxService.geocodeAddress(geocodeTarget).catch(() => null)
 
       return db.transaction(async (tx) => {
         if (audit) {
           const [claim] = await tx.insert(idempotencyKeys).values({
-            orgId, scope, key: audit.key, requestHash: input.enquiryId,
+            orgId, scope, key: audit.key, requestHash,
             expiresAt: new Date(Date.now() + 24 * 60 * 60_000),
           }).onConflictDoNothing({ target: [idempotencyKeys.scope, idempotencyKeys.key] }).returning({ id: idempotencyKeys.id })
           if (!claim) {
             const [previous] = await tx.select({ hash: idempotencyKeys.requestHash }).from(idempotencyKeys).where(keyWhere)
-            if (previous?.hash !== input.enquiryId) {
+            if (previous?.hash !== requestHash) {
               throw new AppError('This key belongs to a different enquiry.', 409, 'IDEMPOTENCY_CONFLICT')
             }
           }
         }
 
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`website-enquiry:${orgId}:${input.enquiryId}`}, 0))`)
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`panel-enquiry:${orgId}:${input.enquiryId}`}, 0))`)
         const [existing] = await tx.select({ id: jobs.id, customerId: jobs.customerId }).from(jobs).where(sourceWhere).limit(1)
         if (existing?.customerId) {
           const result = { jobId: existing.id, customerId: existing.customerId }
@@ -49,20 +53,55 @@ export class JobFromEnquiryService {
           return result
         }
 
-        let [customer] = await tx.select({ id: customers.id }).from(customers)
-          .where(and(eq(customers.orgId, orgId), eq(customers.phone, phone))).orderBy(customers.id).limit(1)
+        let customer: { id: string } | undefined
+        if (input.customerId) {
+          ;[customer] = await tx.select({ id: customers.id }).from(customers)
+            .where(and(eq(customers.orgId, orgId), eq(customers.id, input.customerId))).limit(1)
+          if (!customer) {
+            throw new AppError('Selected customer was not found.', 404, 'CUSTOMER_NOT_FOUND')
+          }
+        } else if (!input.createNewCustomer) {
+          // F01 (ADR-0173): never silently attach an enquiry to a different customer sharing a phone number.
+          const matches = await tx.select({
+            id: customers.id,
+            name: customers.name,
+            phone: customers.phone,
+            suburb: customers.suburb,
+          }).from(customers)
+            .where(and(eq(customers.orgId, orgId), eq(customers.phone, phone)))
+            .orderBy(customers.id)
+            .limit(10)
+
+          if (matches.length > 0) {
+            const targetName = input.customerName.trim().toLowerCase()
+            const exact = matches.filter((m) => m.name.trim().toLowerCase() === targetName)
+            if (exact.length === 1 && matches.length === 1) {
+              customer = { id: exact[0].id }
+            } else {
+              throw new AppError(
+                'An existing customer uses this phone number. Select the customer or confirm creating a new one.',
+                409,
+                'CUSTOMER_AMBIGUOUS',
+                { candidates: matches },
+              )
+            }
+          }
+        }
+
         if (!customer) {
           ;[customer] = await tx.insert(customers).values({
-            orgId, tradieId: ownerId, name: input.customerName, phone, email: input.customerEmail,
-            address, suburb: input.suburb, source: 'WEBSITE',
+            orgId, tradieId: ownerId, name: input.customerName.trim(), phone, email: input.customerEmail,
+            address, suburb: input.suburb?.trim() || null, source: jobSource,
           }).returning({ id: customers.id })
         }
+
+        // F05 (ADR-0173): do not invent an appointment time at button-click. Leave scheduledAt null until confirmed.
         const [job] = await tx.insert(jobs).values({
           orgId, tradieId: ownerId, customerId: customer.id, enquiryId: input.enquiryId,
-          title: input.message.slice(0, 100) || `Website enquiry from ${input.customerName}`,
-          description: input.message, address, suburb: input.suburb, photos: input.photoKeys,
-          source: 'WEBSITE', urgency: 'FLEXIBLE', jobType: 'Website', status: 'UPCOMING',
-          scheduledAt: new Date(), estimatedDurationMin: 60,
+          title: input.message.slice(0, 100) || `Enquiry from ${input.customerName}`,
+          description: input.message, address, suburb: input.suburb?.trim() || null, photos: input.photoKeys,
+          source: jobSource, urgency: 'FLEXIBLE', jobType: isWebsite ? 'Website' : 'Panel enquiry', status: 'UPCOMING',
+          scheduledAt: null, estimatedDurationMin: 60,
           lat: point ? String(point.latitude) : null, lng: point ? String(point.longitude) : null,
         }).returning({ id: jobs.id })
         await tx.update(customers).set({
@@ -73,7 +112,12 @@ export class JobFromEnquiryService {
         if (audit && keyWhere) {
           await InternalAuditService.write({
             orgId, requestId: audit.requestId, profileId: audit.profileId, action: 'job.from_enquiry',
-            entity: 'job', entityId: job.id, changes: { customerId: customer.id, enquiryId: input.enquiryId, sourceChannel: input.sourceChannel },
+            entity: 'job', entityId: job.id, changes: {
+              customerId: customer.id,
+              enquiryId: input.enquiryId,
+              sourceChannel: input.sourceChannel,
+              intakeChannel: input.intakeChannel ?? (isWebsite ? 'website' : 'panel_manual'),
+            },
           }, tx)
           await tx.update(idempotencyKeys).set({ response: result, status: 'completed' }).where(keyWhere)
         }

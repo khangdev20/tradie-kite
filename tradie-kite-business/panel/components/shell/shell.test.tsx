@@ -3,18 +3,46 @@ import { describe, expect, it, vi } from 'vitest'
 import { DashboardShell } from '../../app/dashboard/DashboardShell'
 import { AccountMenu } from './AccountMenu'
 
-const state = vi.hoisted(() => ({ pathname: '/dashboard', role: 'manager', signOut: vi.fn() }))
+const state = vi.hoisted(() => ({
+  pathname: '/dashboard',
+  role: 'manager',
+  websiteAddonEnabled: false,
+  hasWebsitePlan: false,
+  signOut: vi.fn(),
+}))
 
 vi.mock('next/navigation', () => ({ usePathname: () => state.pathname }))
 vi.mock('../../app/panel-session', () => ({
-  usePanelSession: () => ({ orgName: 'Panel Demo', role: state.role }),
+  usePanelSession: () => ({
+    orgName: 'Panel Demo',
+    role: state.role,
+    websiteAddonEnabled: state.websiteAddonEnabled,
+    hasWebsitePlan: state.hasWebsitePlan,
+  }),
   usePanelSessionActions: () => ({ signOut: state.signOut, signingOut: false, notice: 'Try again.' }),
 }))
 
 describe('Business Panel shell', () => {
+  it('omits Website Add-on navigation in standalone Panel mode (ADR-0173)', () => {
+    state.pathname = '/dashboard'
+    state.role = 'owner'
+    state.websiteAddonEnabled = false
+    state.hasWebsitePlan = false
+    render(<DashboardShell>Overview</DashboardShell>)
+    const nav = screen.getByRole('navigation', { name: 'Control panel' })
+    expect(within(nav).getByRole('link', { name: 'Enquiries' })).toBeTruthy()
+    expect(within(nav).getByRole('link', { name: 'Payments' })).toBeTruthy()
+    expect(within(nav).queryByRole('link', { name: 'Sites' })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: 'Domain' })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: 'Traffic' })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: 'Templates' })).toBeNull()
+  })
+
   it('opens the compact mobile sheet under the current theme and closes the account menu first', async () => {
     state.pathname = '/dashboard'
     state.role = 'manager'
+    state.websiteAddonEnabled = false
+    state.hasWebsitePlan = false
     render(<DashboardShell>Jobs</DashboardShell>)
     const trigger = screen.getByRole('button', { name: 'Menu' })
     fireEvent.click(trigger)
@@ -22,6 +50,7 @@ describe('Business Panel shell', () => {
     expect(sheet.closest('.panel-work .tm-os')).toBeTruthy()
     expect(within(sheet).getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page')
     expect(within(sheet).queryByRole('link', { name: 'Payments' })).toBeNull()
+    expect(within(sheet).queryByRole('link', { name: 'Sites' })).toBeNull()
     const account = within(sheet).getByRole('button', { name: /Panel Demo/ })
     fireEvent.keyDown(account, { key: 'ArrowDown' })
     const menu = within(sheet).getByRole('menu', { name: 'Team and account' })
@@ -43,9 +72,11 @@ describe('Business Panel shell', () => {
     ['/edit-site', 'Edit site'],
     ['/dashboard/domain', 'Domain'],
     ['/dashboard/traffic', 'Traffic'],
-  ])('keeps navigation and a single account menu in the sidebar for %s', (path, label) => {
+  ])('keeps navigation and a single account menu in the sidebar for %s when Website Add-on is enabled', (path, label) => {
     state.pathname = path
     state.role = 'owner'
+    state.websiteAddonEnabled = true
+    state.hasWebsitePlan = true
     render(<DashboardShell>Content</DashboardShell>)
     const nav = screen.getByRole('navigation', { name: 'Control panel' })
     expect(nav.closest('.panel-work .tm-os')).toBeTruthy()
@@ -56,6 +87,8 @@ describe('Business Panel shell', () => {
 
   it('keeps the comfortable header on the standalone template preview', () => {
     state.pathname = '/dashboard/templates/preview'
+    state.websiteAddonEnabled = false
+    state.hasWebsitePlan = false
     render(<DashboardShell>Templates</DashboardShell>)
     const nav = screen.getByRole('navigation', { name: 'Business' })
     expect(nav.closest('.tm-os')).toBeNull()

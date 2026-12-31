@@ -12,6 +12,7 @@ import { sitesRoutes, type QueueBuildSite } from './routes/sites'
 import { assetsRoutes } from './routes/assets'
 import { domainsRoutes } from './routes/domains'
 import { enquiriesRoutes } from './routes/enquiries'
+import { intakeRoutes } from './routes/intake'
 import { trafficRoutes } from './routes/traffic'
 import type { PublicLimit } from './lib/storefront-rate-limit'
 import { publicRoutes, type ReadPublishedObject } from './routes/public'
@@ -26,6 +27,7 @@ export type BuildAppOptions = {
   core: CoreApiClient
   verifier: SessionVerifier
   panelOrigin?: string
+  webOrigin?: string
   redis?: HealthRouteOptions['redis']
   queueApplyEvent?: QueueApplyEvent
   queueBuildSite?: QueueBuildSite
@@ -33,6 +35,7 @@ export type BuildAppOptions = {
   applyEventQueue?: Pick<ApplyEventQueue, 'add'>
   webhookSecret?: string
   assetSigner?: AssetSigner
+  photosEnabled?: boolean
   trustedProxies?: string[]
   platformSuffix?: string
   publicLimit?: PublicLimit
@@ -40,42 +43,79 @@ export type BuildAppOptions = {
   readPublishedObject?: ReadPublishedObject
   logger?: boolean
   surface?: 'panel' | 'storefront'
+  /**
+   * When false, runs the Business Panel completely independently without mounting
+   * Website Add-on routes (sites, templates, assets, domains, traffic, storefront).
+   * Defaults to true when omitted so legacy combined-surface callers remain compatible.
+   */
+  websiteAddon?: boolean
+}
+
+/**
+ * Core Business Panel routes (ADR-0173).
+ * Operates with zero Website Add-on routes, queues, storage, or storefront config.
+ */
+export function registerPanelCoreRoutes(app: Pick<FastifyInstance, 'register' | 'get'>, opts: BuildAppOptions) {
+  const websiteAddon = opts.websiteAddon !== false
+  if (opts.redis) {
+    app.register(healthRoutes, { db: opts.db, redis: opts.redis })
+  } else {
+    app.register(healthRoutes, { db: opts.db })
+  }
+
+  app.register(docsRoutes, { websiteAddon })
+
+  // The webhook's raw-body parser leaves the other JSON routes unaffected.
+  if (opts.applyEventQueue && opts.webhookSecret) {
+    app.register(eventsRoutes, { applyEvent: opts.applyEventQueue, webhookSecret: opts.webhookSecret })
+  }
+
+  app.register(sessionPlugin, { verifier: opts.verifier, panelOrigin: opts.panelOrigin })
+  app.register(planPlugin, { db: opts.db, core: opts.core, queueApplyEvent: opts.queueApplyEvent })
+  app.register(meRoutes, { core: opts.core, websiteAddon })
+  app.register(enquiriesRoutes, { db: opts.db, core: opts.core })
+  app.register(intakeRoutes, {
+    db: opts.db,
+    core: opts.core,
+    panelOrigin: opts.panelOrigin,
+    webOrigin: opts.webOrigin,
+    photosEnabled: opts.photosEnabled ?? false,
+    publicLimit: opts.publicLimit,
+    publicClientIp: opts.publicClientIp,
+  })
+  app.register(facadeRoutes, { db: opts.db, core: opts.core, websiteAddon })
+}
+
+/** Legacy Website Add-on routes — deferred until both Business Panel and mobile app are complete. */
+export function registerWebsiteAddonRoutes(app: Pick<FastifyInstance, 'register' | 'get'>, opts: BuildAppOptions) {
+  app.register(templatesRoutes, { db: opts.db, core: opts.core, panelOrigin: opts.panelOrigin })
+  app.register(sitesRoutes, { db: opts.db, core: opts.core, queueBuildSite: opts.queueBuildSite })
+  app.register(assetsRoutes, {
+    db: opts.db,
+    assetSigner: opts.assetSigner ?? createStubAssetSigner(),
+  })
+  app.register(domainsRoutes, { db: opts.db })
+  app.register(trafficRoutes, { db: opts.db })
 }
 
 export function registerBusinessRoutes(app: Pick<FastifyInstance, 'register' | 'get'>, opts: BuildAppOptions) {
+  const websiteAddon = opts.websiteAddon !== false
+
   if (opts.surface !== 'storefront') {
-    if (opts.redis) {
-      app.register(healthRoutes, { db: opts.db, redis: opts.redis })
-    } else {
-      app.get('/health', async () => ({ status: 'ok' }))
+    registerPanelCoreRoutes(app, opts)
+    if (websiteAddon) {
+      registerWebsiteAddonRoutes(app, opts)
     }
-
-    app.register(docsRoutes)
-
-    // The webhook's raw-body parser leaves the other JSON routes unaffected.
-    if (opts.applyEventQueue && opts.webhookSecret) {
-      app.register(eventsRoutes, { applyEvent: opts.applyEventQueue, webhookSecret: opts.webhookSecret })
-    }
-
-    app.register(sessionPlugin, { verifier: opts.verifier, panelOrigin: opts.panelOrigin })
-    app.register(planPlugin, { db: opts.db, core: opts.core, queueApplyEvent: opts.queueApplyEvent })
-    app.register(meRoutes, { core: opts.core })
-    app.register(templatesRoutes, { db: opts.db, core: opts.core, panelOrigin: opts.panelOrigin })
-    app.register(sitesRoutes, { db: opts.db, core: opts.core, queueBuildSite: opts.queueBuildSite })
-    app.register(assetsRoutes, {
-      db: opts.db,
-      assetSigner: opts.assetSigner ?? createStubAssetSigner(),
-    })
-    app.register(domainsRoutes, { db: opts.db })
-    app.register(enquiriesRoutes, { db: opts.db, core: opts.core })
-    app.register(trafficRoutes, { db: opts.db })
-    app.register(facadeRoutes, { db: opts.db, core: opts.core })
   }
 
-  if (opts.surface !== 'panel') {
+  if (opts.surface !== 'panel' && websiteAddon) {
     app.register(publicRoutes, {
-      db: opts.db, core: opts.core, platformSuffix: opts.platformSuffix ?? 'tradiemate.site',
-      limit: opts.publicLimit, clientIp: opts.publicClientIp, readPublishedObject: opts.readPublishedObject,
+      db: opts.db,
+      core: opts.core,
+      platformSuffix: opts.platformSuffix ?? 'tradiemate.site',
+      limit: opts.publicLimit,
+      clientIp: opts.publicClientIp,
+      readPublishedObject: opts.readPublishedObject,
     })
   }
 }

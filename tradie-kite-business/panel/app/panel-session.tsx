@@ -16,6 +16,7 @@ const SessionActionsContext = createContext<{
 } | null>(null)
 
 const ownerRoutes = ['/dashboard/payments', '/dashboard/reports', '/dashboard/plan', '/dashboard/templates/buy']
+const websiteAddonRoutes = ['/sites', '/edit-site', '/dashboard/domain', '/dashboard/templates', '/dashboard/traffic']
 
 export function usePanelSession() {
   const session = useContext(SessionContext)
@@ -43,7 +44,7 @@ function signInUrl(urls: AuthUrls) {
 
 export function PanelSessionGate({ children, urls }: { children: ReactNode; urls: AuthUrls }) {
   const path = usePathname()
-  if (!path || path === '/' || path === '/sign-in') return children
+  if (!path || path === '/' || path === '/sign-in' || path === '/request' || path.startsWith('/request/')) return children
   return <ProtectedPanel path={path} urls={urls}>{children}</ProtectedPanel>
 }
 
@@ -118,11 +119,13 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
 
   const restricted = !!session && session.role === 'manager'
     && ownerRoutes.some((route) => path === route || path.startsWith(`${route}/`))
+  const websiteDeferred = !!session && session.websiteAddonEnabled === false
+    && websiteAddonRoutes.some((route) => path === route || path.startsWith(`${route}/`))
   const identityKey = session && `${session.accountId}:${session.orgId}:${session.profileId}:${session.role}`
 
   useEffect(() => {
-    if (!identityKey || restricted || status !== 'ready') {
-      if (status !== 'loading' || restricted) stateHeading.current?.focus()
+    if (!identityKey || restricted || websiteDeferred || status !== 'ready') {
+      if (status !== 'loading' || restricted || websiteDeferred) stateHeading.current?.focus()
       return
     }
     const heading = container.current?.querySelector('h1')
@@ -130,7 +133,7 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
       heading.tabIndex = -1
       heading.focus()
     }
-  }, [identityKey, path, restricted, status])
+  }, [identityKey, path, restricted, status, websiteDeferred])
 
   const signOut = useCallback(async () => {
     setSigningOut(true)
@@ -163,26 +166,42 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
       onClick={() => void signOut()}>{signingOut ? 'Signing out…' : 'Sign out'}</Button>
   )
 
-  if (!session || status !== 'ready' || restricted) {
+  if (!session || status !== 'ready' || restricted || websiteDeferred) {
     const forbidden = status === 'forbidden' || restricted
     return (
       <main className="panel-main panel-auth-state">
         <h1 ref={stateHeading} tabIndex={-1} className="panel-h1">
-          {forbidden ? 'You don’t have access' : status === 'unavailable' ? 'Can’t check your session' : 'Checking your session'}
+          {websiteDeferred
+            ? 'Website Add-on is not enabled'
+            : forbidden
+              ? 'You don’t have access'
+              : status === 'unavailable'
+                ? 'Can’t check your session'
+                : 'Checking your session'}
         </h1>
-        {forbidden && (
+        {websiteDeferred && (
+          <>
+            <p className="panel-sub">
+              Your Business Panel runs independently without a website. Use Enquiries, Customers, Schedule, Quotes, and Payments from your dashboard.
+            </p>
+            <Button variant="panelSecondary" className="panel-auth-link" asChild>
+              <a href="/dashboard">Back to overview</a>
+            </Button>
+          </>
+        )}
+        {!websiteDeferred && forbidden && (
           <>
             <p className="panel-sub">{restricted ? 'Only the business owner can open this page.' : 'Ask your business owner for manager access.'}</p>
             {restricted ? <Button variant="panelSecondary" className="panel-auth-link" asChild><a href="/dashboard">Back to overview</a></Button> : signOutButton}
           </>
         )}
-        {status === 'unavailable' && (
+        {!websiteDeferred && status === 'unavailable' && (
           <>
             <p className="panel-sub">TradieKite couldn’t confirm your access. Check your connection and try again.</p>
             <Button variant="panel" type="button" onClick={() => void refresh(true)}>Try again</Button>
           </>
         )}
-        {status === 'loading' && !restricted && <p role="status" className="panel-sub">Checking whether you can open the Business panel…</p>}
+        {!websiteDeferred && status === 'loading' && !restricted && <p role="status" className="panel-sub">Checking whether you can open the Business panel…</p>}
         {notice && <p role="alert" className="panel-sub">{notice}</p>}
       </main>
     )

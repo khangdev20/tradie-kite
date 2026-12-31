@@ -14,68 +14,95 @@ export async function createBusinessRuntime() {
   const database = db()
   await assertBusinessRole(database, 'tm_business_runtime')
 
-  const redis = new Redis(env.BUSINESS_REDIS_URL, { maxRetriesPerRequest: null })
-  const queues = createQueues(redis)
-  const limiterRedis = new Redis(env.BUSINESS_REDIS_URL, {
-    enableOfflineQueue: false, maxRetriesPerRequest: 0, commandTimeout: 1_500,
-  })
-  limiterRedis.on('error', (error) => console.warn('Storefront Redis unavailable', { error: error.name }))
+  const websiteAddon = env.ENABLE_WEBSITE_ADDON === 'true'
+  const redis = env.BUSINESS_REDIS_URL ? new Redis(env.BUSINESS_REDIS_URL, { maxRetriesPerRequest: null }) : undefined
+  const queues = redis ? createQueues(redis) : undefined
+  const limiterRedis = env.BUSINESS_REDIS_URL
+    ? new Redis(env.BUSINESS_REDIS_URL, {
+        enableOfflineQueue: false, maxRetriesPerRequest: 0, commandTimeout: 1_500,
+      })
+    : undefined
+  limiterRedis?.on('error', (error) => console.warn('Panel rate-limit Redis unavailable', { error: error.name }))
 
-  const storage = new S3Client({
-    region: 'auto',
-    endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-    credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY },
-  })
+  const hasR2 = Boolean(env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET)
+  const storage = hasR2
+    ? new S3Client({
+        region: 'auto',
+        endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+        credentials: { accessKeyId: env.R2_ACCESS_KEY_ID!, secretAccessKey: env.R2_SECRET_ACCESS_KEY! },
+      })
+    : undefined
 
   const panelOrigin = new URL(env.PANEL_URL)
+  const rateSecret = env.PANEL_INTAKE_RATE_SECRET ?? env.STOREFRONT_RATE_SECRET ?? env.INTERNAL_SERVICE_TOKEN
   const options: BuildAppOptions = {
     db: database,
+    websiteAddon,
     trustedProxies: env.BUSINESS_TRUSTED_PROXIES,
     platformSuffix: env.BUSINESS_PLATFORM_SUFFIX,
-    publicLimit: createStorefrontLimit(limiterRedis, env.STOREFRONT_RATE_SECRET),
-    async readPublishedObject(key) {
-      try {
-        const object = await storage.send(new GetObjectCommand({ Bucket: env.R2_BUCKET, Key: key }), {
-          abortSignal: AbortSignal.timeout(5_000),
-        })
-        if (!object.Body) return null
-        return { body: object.Body as Readable, contentType: object.ContentType ?? 'application/octet-stream' }
-      } catch (error) {
-        if (error instanceof Error && error.name === 'NoSuchKey') return null
-        throw error
-      }
-    },
+    publicLimit: limiterRedis ? createStorefrontLimit(limiterRedis, rateSecret) : undefined,
+    photosEnabled: hasR2,
+    readPublishedObject: websiteAddon && storage && env.R2_BUCKET
+      ? async (key) => {
+          try {
+            const object = await storage.send(new GetObjectCommand({ Bucket: env.R2_BUCKET!, Key: key }), {
+              abortSignal: AbortSignal.timeout(5_000),
+            })
+            if (!object.Body) return null
+            return { body: object.Body as Readable, contentType: object.ContentType ?? 'application/octet-stream' }
+          } catch (error) {
+            if (error instanceof Error && error.name === 'NoSuchKey') return null
+            throw error
+          }
+        }
+      : undefined,
     core: createCoreClient(env.CORE_API_URL, env.INTERNAL_SERVICE_TOKEN),
     verifier: createSessionVerifier(env.CORE_API_URL, env.INTERNAL_SERVICE_TOKEN),
     panelOrigin: panelOrigin.origin,
+    webOrigin: env.NEXT_PUBLIC_WEB_URL,
     redis,
-    queueApplyEvent: queues.queueApplyEvent,
-    queueBuildSite: queues.queueBuildSite,
-    applyEventQueue: queues.applyEvent,
+    queueApplyEvent: queues?.queueApplyEvent,
+    queueBuildSite: websiteAddon ? queues?.queueBuildSite : undefined,
+    applyEventQueue: queues?.applyEvent,
     webhookSecret: env.OUTBOX_WEBHOOK_SECRET,
-    assetSigner: createR2AssetSigner(env),
+    assetSigner: websiteAddon && hasR2
+      ? createR2AssetSigner({
+          R2_ACCOUNT_ID: env.R2_ACCOUNT_ID!,
+          R2_ACCESS_KEY_ID: env.R2_ACCESS_KEY_ID!,
+          R2_SECRET_ACCESS_KEY: env.R2_SECRET_ACCESS_KEY!,
+          R2_BUCKET: env.R2_BUCKET!,
+        })
+      : undefined,
   }
 
   const panelApi = buildApp({ ...options, surface: 'panel' })
-  const storefront = buildApp({ ...options, surface: 'storefront' })
+  const storefront = websiteAddon ? buildApp({ ...options, surface: 'storefront' }) : undefined
 
   async function close() {
     try {
-      await Promise.all([panelApi.close(), storefront.close()])
+      await Promise.all([panelApi.close(), ...(storefront ? [storefront.close()] : [])])
     } finally {
-      await Promise.allSettled([queues.applyEvent.close(), queues.buildSite.close()])
-      redis.disconnect()
-      limiterRedis.disconnect()
-      storage.destroy()
+      if (queues) {
+        await Promise.allSettled([queues.applyEvent.close(), queues.buildSite.close()])
+      }
+      redis?.disconnect()
+      limiterRedis?.disconnect()
+      storage?.destroy()
     }
   }
 
   try {
-    await Promise.all([panelApi.ready(), storefront.ready()])
+    await Promise.all([panelApi.ready(), ...(storefront ? [storefront.ready()] : [])])
   } catch (error) {
     await close()
     throw error
   }
 
-  return { panelApi, storefront, panelHostname: panelOrigin.hostname, trustedProxies: env.BUSINESS_TRUSTED_PROXIES, close }
+  return {
+    panelApi,
+    storefront,
+    panelHostname: panelOrigin.hostname,
+    trustedProxies: env.BUSINESS_TRUSTED_PROXIES,
+    close,
+  }
 }

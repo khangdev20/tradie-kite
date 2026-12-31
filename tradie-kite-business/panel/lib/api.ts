@@ -10,6 +10,10 @@ export type PanelSession = {
   /** Active organisation name from `/v1/me`; null when Core could not be reached. */
   orgName: string | null
   timezone?: string | null
+  /** False when the Panel runs independently without Website Add-on mounted (ADR-0173). */
+  websiteAddonEnabled?: boolean
+  /** True only when Website Add-on is mounted AND this organisation has the `website` entitlement. */
+  hasWebsitePlan?: boolean
 }
 
 export class PanelApiError extends Error {
@@ -87,6 +91,8 @@ export async function getPanelSession(): Promise<PanelSession> {
     expiresAt: me.expiresAt,
     orgName: me.orgName,
     timezone: me.timezone,
+    websiteAddonEnabled: me.plan.websiteAddonEnabled ?? false,
+    hasWebsitePlan: me.plan.website,
   }
 }
 

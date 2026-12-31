@@ -248,14 +248,17 @@ describe('D12: no invented workspace data', () => {
     expect(within(nav).queryByText('needs attention')).toBeNull()
   })
 
-  it.each(['owner', 'manager'] as const)('shows only operational destinations for %s', (role) => {
+  it.each(['owner', 'manager'] as const)('shows only operational destinations for %s (standalone Panel, no Website Add-on)', (role) => {
     session.current = { ...session.current, role }
     renderPage(<DashboardShell><p>Body</p></DashboardShell>)
     const nav = within(screen.getByRole('navigation', { name: 'Control panel' }))
-    for (const name of ['Payments', 'Reports', 'Domain']) {
+    for (const name of ['Payments', 'Reports']) {
       expect(!!nav.queryByRole('link', { name })).toBe(role === 'owner')
     }
-    expect(nav.getByRole('link', { name: 'Sites' }).getAttribute('href')).toBe('/sites')
+    for (const name of ['Sites', 'Edit site', 'Templates', 'Domain', 'Traffic']) {
+      expect(nav.queryByRole('link', { name })).toBeNull()
+    }
+    expect(nav.getByRole('link', { name: 'Enquiries' }).getAttribute('href')).toBe('/dashboard/enquiries')
     expect(nav.queryByRole('link', { name: /Team|Settings|Insights|Integrations/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Kai Electrical/ }))
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeTruthy()

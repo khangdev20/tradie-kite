@@ -54,4 +54,24 @@ describe('test database guard (worker env)', () => {
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('BUSINESS_REDIS_URL')
   })
+
+  it('boots worker in panel mode without R2 or SITE_BASE_DOMAIN (ADR-0173)', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'business-worker-panel-mode-'))
+    dirs.push(cwd)
+    const script = `const m = await import(${JSON.stringify(envModule)}); console.log('MODE=' + m.env.BUSINESS_WORKER_MODE)`
+    const result = spawnSync(process.execPath, ['--import', tsx, '--input-type=module', '-e', script], {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH ?? '',
+        NODE_ENV: 'test',
+        BUSINESS_DATABASE_URL: 'postgres://u:p@127.0.0.1:55432/business',
+        BUSINESS_REDIS_URL: 'redis://127.0.0.1:6390',
+        CORE_API_URL: 'http://localhost:3000',
+        INTERNAL_SERVICE_TOKEN: 'internal-service-token-at-least-32-chars',
+      },
+    })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('MODE=panel')
+  })
 })

@@ -176,6 +176,13 @@
       "when": 1798588800000,
       "tag": "0024_job_completion_proofs",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798761600000,
+      "tag": "0025_panel_intake_links",
+      "breakpoints": true
     }
   ]
 }

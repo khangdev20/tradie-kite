@@ -110,7 +110,38 @@ describe('Enquiries', () => {
     expect(screen.queryByText('No enquiries yet')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Show all enquiries' }))
     await screen.findByText('No enquiries yet')
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'All' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add first enquiry' }))
+  })
+
+  it('supports manual enquiry creation, reply, quote draft, and owner share link without a website', async () => {
+    const manualEnquiry = { ...enquiry, siteId: null, intakeChannel: 'panel_link', suburb: 'Newstead' }
+    const manualDetail = { ...detail, siteId: null, intakeChannel: 'panel_link', suburb: 'Newstead', quoteId: null }
+    mockFetch((url, init) => {
+      if (url === '/v1/intake-link') {
+        return ok({ enabled: true, key: 'k'.repeat(24), version: 1, url: 'https://panel.example.test/request/' + 'k'.repeat(24), rotatedAt: '2027-01-01T00:00:00Z' })
+      }
+      if (url.endsWith('/quote') && init?.method === 'POST') {
+        return ok({ status: 'quoted', quoteId: uuid('9') })
+      }
+      if (url === '/v1/enquiries' && init?.method === 'POST') {
+        return { status: 201, body: { id: uuid('8'), status: 'new', intakeChannel: 'panel_manual', createdAt: '2027-01-01T00:00:00Z' } }
+      }
+      if (/\/v1\/enquiries\/[0-9a-f-]+$/.test(url)) return ok(manualDetail)
+      return ok({ items: [manualEnquiry], nextCursor: null })
+    })
+    renderPage()
+    expect((await screen.findAllByText(/TradieKite link/)).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Newstead/).length).toBeGreaterThan(0)
+
+    // Create quote draft button wired (F04).
+    fireEvent.click(await screen.findByRole('button', { name: 'Create quote' }))
+    await screen.findByText('Quote draft created from enquiry.')
+    expect(screen.getByRole('link', { name: 'Open linked quote draft' }).getAttribute('href')).toContain(uuid('9'))
+
+    // Owner share link dialog loads without Website Add-on.
+    fireEvent.click(screen.getByRole('button', { name: 'Share request link' }))
+    await screen.findByText(/Active · Version 1/)
+    expect(screen.getByText(/https:\/\/panel\.example\.test\/request\//)).toBeTruthy()
   })
 
   it('does not offer a booking from an unavailable or redacted enquiry', async () => {

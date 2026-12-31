@@ -1,0 +1,553 @@
+import { execFileSync } from 'node:child_process'
+import path from 'node:path'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import { migrate } from 'drizzle-orm/postgres-js/migrator'
+import postgres from 'postgres'
+import type { SessionVerifier, BusinessSession } from '@tradiemate/auth'
+import { unsupportedCoreFacade, type CoreApiClient, type OrgIntakeLink } from '@tradiemate/contracts'
+import * as schema from '@tradiemate/business-db/schema'
+import { buildApp } from '../app'
+
+const DB_URL =
+  process.env.TEST_DATABASE_URL ??
+  `postgresql://${process.env.USER ?? 'postgres'}@127.0.0.1:5432/tmbiz_api_test`
+const MIGRATIONS = path.resolve(process.cwd(), '../db/drizzle')
+
+const ORG_NO_SITE = '00000000-0000-0000-0000-0000000001aa'
+const ORG_OTHER = '00000000-0000-0000-0000-0000000001bb'
+const PROFILE_OWNER = '00000000-0000-0000-0000-0000000001a1'
+const PROFILE_MANAGER = '00000000-0000-0000-0000-0000000001a2'
+const PROFILE_OTHER = '00000000-0000-0000-0000-0000000001b1'
+const PANEL_ORIGIN = 'https://panel.example.test'
+const WEB_ORIGIN = 'https://tradiekite.com.au'
+
+const ownerHeaders = {
+  cookie: 'fixture=1',
+  origin: PANEL_ORIGIN,
+  'x-expected-profile-id': PROFILE_OWNER,
+}
+const managerHeaders = {
+  cookie: 'fixture=1',
+  origin: PANEL_ORIGIN,
+  'x-expected-profile-id': PROFILE_MANAGER,
+}
+const otherHeaders = {
+  cookie: 'fixture=1',
+  origin: PANEL_ORIGIN,
+  'x-expected-profile-id': PROFILE_OTHER,
+}
+
+let sql: ReturnType<typeof postgres>
+let db: PostgresJsDatabase<typeof schema>
+
+function verifierFor(orgId: string, profileId: string, role: BusinessSession['role'] = 'owner'): SessionVerifier {
+  return {
+    async verify() {
+      return {
+        outcome: 'verified',
+        session: {
+          accountId: '00000000-0000-0000-0000-000000000901',
+          profileId,
+          orgId,
+          role,
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        },
+        profileChanged: false,
+      }
+    },
+  }
+}
+
+function createMockCore(overrides?: Partial<CoreApiClient>): CoreApiClient {
+  let link: OrgIntakeLink = { enabled: false, key: null, version: 0, rotatedAt: null }
+  const existingCustomerId = '00000000-0000-0000-0000-000000000c11'
+  const quoteId = '00000000-0000-0000-0000-000000000d22'
+  const jobId = '00000000-0000-0000-0000-000000000e33'
+
+  return {
+    ...unsupportedCoreFacade(),
+    async getOrgEntitlements(orgId) {
+      // Never bought Website Add-on: empty entitlement flags.
+      return { orgId, version: 1, flags: {} }
+    },
+    async getPanelContext(_accountId, query) {
+      return {
+        orgName: 'Independent Plumbing Co',
+        timezone: 'Australia/Brisbane',
+        profiles: [
+          {
+            id: query?.profileId ?? PROFILE_OWNER,
+            orgId: ORG_NO_SITE,
+            orgName: 'Independent Plumbing Co',
+            role: 'owner',
+            displayName: 'Dave',
+          },
+        ],
+      }
+    },
+    async getOverview() {
+      return {
+        money: {
+          owedCents: 0, overdueCents: 0, paidThisMonthCents: 0, gstCents: 0,
+          nextPayoutCents: null, nextPayoutAt: null, keepForBasCents: 0, afterBasCents: 0,
+        },
+        today: [],
+        needsAttention: [],
+        recentPayments: [],
+      }
+    },
+    async sendSms() {
+      return { messageId: 'sms_ind_1' }
+    },
+    async createCustomer() {
+      return { id: existingCustomerId }
+    },
+    async createQuote() {
+      return { id: quoteId, updatedAt: new Date().toISOString() }
+    },
+    async createJobFromEnquiry(input) {
+      if (!input.customerId && !input.createNewCustomer && input.customerName === 'Ambiguous Caller') {
+        const { CoreHttpError } = await import('../clients/core-client')
+        throw new CoreHttpError(409, 'Ambiguous phone', 'CUSTOMER_AMBIGUOUS', {
+          candidates: [{ id: existingCustomerId, name: 'Existing Caller', phone: input.customerPhone, suburb: 'Newstead' }],
+        })
+      }
+      return { jobId, customerId: input.customerId ?? existingCustomerId }
+    },
+    async startPayment() {
+      throw new Error('unused')
+    },
+    async getIntakeLink() {
+      return link
+    },
+    async rotateIntakeLink() {
+      link = {
+        enabled: true,
+        key: `intake-key-v${link.version + 1}-0123456789abcdef`,
+        version: link.version + 1,
+        rotatedAt: new Date().toISOString(),
+      }
+      return link
+    },
+    async revokeIntakeLink() {
+      link = {
+        enabled: false,
+        key: null,
+        version: link.version + 1,
+        rotatedAt: new Date().toISOString(),
+      }
+      return link
+    },
+    async resolveIntakeLink(key) {
+      if (link.enabled && link.key === key) {
+        return { orgId: ORG_NO_SITE, orgName: 'Independent Plumbing Co', version: link.version }
+      }
+      const { CoreHttpError } = await import('../clients/core-client')
+      throw new CoreHttpError(404, 'Not found', 'INTAKE_LINK_UNAVAILABLE')
+    },
+    ...overrides,
+  }
+}
+
+beforeAll(async () => {
+  if (!process.env.TEST_DATABASE_URL) {
+    const dbName = new URL(DB_URL).pathname.slice(1)
+    try {
+      execFileSync('createdb', ['--no-password', '-h', '127.0.0.1', dbName], { stdio: 'ignore' })
+    } catch {
+      // May already exist.
+    }
+  }
+  sql = postgres(DB_URL, { prepare: false })
+  db = drizzle(sql, { schema })
+  await migrate(db, { migrationsFolder: MIGRATIONS })
+})
+
+beforeEach(async () => {
+  await db.delete(schema.enquiryPhotos)
+  await db.delete(schema.enquiries)
+  await db.delete(schema.idempotencyKeys)
+})
+
+afterAll(async () => {
+  await sql?.end()
+})
+
+describe('ADR-0173 · Independent Business Panel (websiteAddon: false)', () => {
+  it('serves health without Redis, trims Website Add-on from OpenAPI, and enforces A01/A02/A04 contracts', async () => {
+    const core = createMockCore()
+    const app = buildApp({
+      db,
+      core,
+      verifier: verifierFor(ORG_NO_SITE, PROFILE_OWNER, 'owner'),
+      panelOrigin: PANEL_ORIGIN,
+      webOrigin: WEB_ORIGIN,
+      websiteAddon: false,
+      logger: false,
+    })
+    try {
+      const health = await app.inject('/health')
+      expect(health.statusCode).toBe(200)
+      expect(health.json()).toEqual({ status: 'ok', checks: { postgres: 'ok' } })
+
+      // Legacy Website Add-on endpoints are not mounted in standalone mode.
+      expect((await app.inject({ url: '/v1/sites', headers: ownerHeaders })).statusCode).toBe(404)
+      expect((await app.inject({ url: '/v1/templates', headers: ownerHeaders })).statusCode).toBe(404)
+      expect((await app.inject({ url: '/v1/traffic', headers: ownerHeaders })).statusCode).toBe(404)
+      expect((await app.inject({ method: 'POST', url: '/public/enquiries', payload: {} })).statusCode).toBe(404)
+
+      // OpenAPI reflects standalone Panel surface + A01/A02/A04 fixes.
+      const openapi = (await app.inject('/docs/openapi.json')).json()
+      expect(openapi.paths['/v1/sites']).toBeUndefined()
+      expect(openapi.paths['/v1/traffic']).toBeUndefined()
+      expect(openapi.paths['/public/enquiries']).toBeUndefined()
+      expect(openapi.paths['/v1/enquiries'].post).toBeTruthy()
+      expect(openapi.paths['/v1/intake-link'].get).toBeTruthy()
+      expect(openapi.paths['/public/panel/enquiries/{key}'].post).toBeTruthy()
+
+      // A02: schedule from/to query parameters are required.
+      const scheduleParams = openapi.paths['/v1/schedule'].get.parameters as Array<{ name: string; required: boolean }>
+      expect(scheduleParams.find((p) => p.name === 'from')?.required).toBe(true)
+      expect(scheduleParams.find((p) => p.name === 'to')?.required).toBe(true)
+
+      // A01: Panel write endpoints document X-Expected-Profile-Id.
+      const replyParams = openapi.paths['/v1/enquiries/{id}/reply'].post.parameters as Array<{ name: string; required: boolean }>
+      expect(replyParams.some((p) => p.name === 'X-Expected-Profile-Id' && p.required)).toBe(true)
+
+      // A04: phone maxLength is 20 on Panel intake schemas.
+      expect(openapi.components.schemas.CreateEnquiryBody.properties.phone.maxLength).toBe(20)
+      expect(openapi.components.schemas.PublicPanelEnquiryBody.properties.phone.maxLength).toBe(20)
+
+      // /v1/me confirms independent Panel mode with no website entitlement.
+      const me = await app.inject({ url: '/v1/me', headers: ownerHeaders })
+      expect(me.statusCode).toBe(200)
+      expect(me.json().plan).toMatchObject({ website: false, websiteAddonEnabled: false })
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('allows manual enquiry creation, F03 overview counting, F04 quote draft, and F01 customer disambiguation without any site', async () => {
+    const core = createMockCore()
+    const app = buildApp({
+      db,
+      core,
+      verifier: verifierFor(ORG_NO_SITE, PROFILE_OWNER, 'owner'),
+      panelOrigin: PANEL_ORIGIN,
+      webOrigin: WEB_ORIGIN,
+      websiteAddon: false,
+      logger: false,
+    })
+    try {
+      // Phone > 20 chars is rejected (A04).
+      const tooLongPhone = await app.inject({
+        method: 'POST',
+        url: '/v1/enquiries',
+        headers: { ...ownerHeaders, 'idempotency-key': 'manual-bad-phone' },
+        payload: {
+          name: 'Sam',
+          phone: '+61 400 123 456 789 012',
+          message: 'Leaking tap',
+          kind: 'quote',
+        },
+      })
+      expect(tooLongPhone.statusCode).toBe(422)
+
+      // Manual enquiry works with no site record and no website entitlement.
+      const created = await app.inject({
+        method: 'POST',
+        url: '/v1/enquiries',
+        headers: { ...ownerHeaders, 'idempotency-key': 'manual-1' },
+        payload: {
+          name: 'Ambiguous Caller',
+          phone: '0412 345 678',
+          suburb: 'Paddington',
+          address: '14 Given Terrace',
+          message: 'Burst pipe under kitchen sink',
+          kind: 'quote',
+        },
+      })
+      expect(created.statusCode, created.body).toBe(201)
+      const enquiryId = created.json().id as string
+      expect(created.json().intakeChannel).toBe('panel_manual')
+
+      // Idempotent replay returns same record without duplicating.
+      const replay = await app.inject({
+        method: 'POST',
+        url: '/v1/enquiries',
+        headers: { ...ownerHeaders, 'idempotency-key': 'manual-1' },
+        payload: {
+          name: 'Ambiguous Caller',
+          phone: '0412 345 678',
+          suburb: 'Paddington',
+          address: '14 Given Terrace',
+          message: 'Burst pipe under kitchen sink',
+          kind: 'quote',
+        },
+      })
+      expect(replay.statusCode).toBe(201)
+      expect(replay.json().id).toBe(enquiryId)
+
+      // Overview counts new & monthly enquiries directly from `enquiries` with websiteEnabled: false (F03).
+      const overview = await app.inject({ url: '/v1/overview', headers: ownerHeaders })
+      expect(overview.statusCode).toBe(200)
+      expect(overview.json().native).toMatchObject({
+        enquiriesNew: 1,
+        enquiriesTotal: 1,
+        enquiriesThisMonth: 1,
+        websiteEnabled: false,
+        sitesLive: 0,
+      })
+
+      // List + detail return siteId: null, intakeChannel, suburb, address.
+      const list = await app.inject({ url: '/v1/enquiries', headers: ownerHeaders })
+      expect(list.statusCode).toBe(200)
+      expect(list.json().items).toHaveLength(1)
+      expect(list.json().items[0]).toMatchObject({
+        id: enquiryId,
+        siteId: null,
+        intakeChannel: 'panel_manual',
+        suburb: 'Paddington',
+        address: '14 Given Terrace',
+      })
+
+      // F04: Create real Core quote draft from enquiry and store quoteId.
+      const quoted = await app.inject({
+        method: 'POST',
+        url: `/v1/enquiries/${enquiryId}/quote`,
+        headers: { ...ownerHeaders, 'idempotency-key': 'quote-1' },
+      })
+      expect(quoted.statusCode, quoted.body).toBe(200)
+      expect(quoted.json()).toMatchObject({
+        status: 'quoted',
+        quoteId: '00000000-0000-0000-0000-000000000d22',
+      })
+
+      // F01: Accepting enquiry with ambiguous phone returns 409 + candidates; retrying with explicit customerId succeeds.
+      const ambiguous = await app.inject({
+        method: 'POST',
+        url: `/v1/enquiries/${enquiryId}/accept`,
+        headers: { ...ownerHeaders, 'idempotency-key': 'accept-1' },
+      })
+      expect(ambiguous.statusCode).toBe(409)
+      expect(ambiguous.json().details.code).toBe('CUSTOMER_AMBIGUOUS')
+      expect(ambiguous.json().details.candidates).toHaveLength(1)
+
+      const accepted = await app.inject({
+        method: 'POST',
+        url: `/v1/enquiries/${enquiryId}/accept`,
+        headers: { ...ownerHeaders, 'idempotency-key': 'accept-2' },
+        payload: { customerId: '00000000-0000-0000-0000-000000000c11' },
+      })
+      expect(accepted.statusCode, accepted.body).toBe(200)
+      expect(accepted.json()).toMatchObject({
+        status: 'booked',
+        customerId: '00000000-0000-0000-0000-000000000c11',
+        jobId: '00000000-0000-0000-0000-000000000e33',
+      })
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('manages shareable TradieKite intake links, accepts public requests without leaking IDs, and invalidates rotated/revoked keys', async () => {
+    const core = createMockCore()
+    const ownerApp = buildApp({
+      db,
+      core,
+      verifier: verifierFor(ORG_NO_SITE, PROFILE_OWNER, 'owner'),
+      panelOrigin: PANEL_ORIGIN,
+      webOrigin: WEB_ORIGIN,
+      websiteAddon: false,
+      logger: false,
+    })
+    const managerApp = buildApp({
+      db,
+      core,
+      verifier: verifierFor(ORG_NO_SITE, PROFILE_MANAGER, 'manager'),
+      panelOrigin: PANEL_ORIGIN,
+      webOrigin: WEB_ORIGIN,
+      websiteAddon: false,
+      logger: false,
+    })
+    const otherApp = buildApp({
+      db,
+      core,
+      verifier: verifierFor(ORG_OTHER, PROFILE_OTHER, 'owner'),
+      panelOrigin: PANEL_ORIGIN,
+      webOrigin: WEB_ORIGIN,
+      websiteAddon: false,
+      logger: false,
+    })
+
+    try {
+      // Manager cannot manage intake link (owner-only).
+      expect((await managerApp.inject({ url: '/v1/intake-link', headers: managerHeaders })).statusCode).toBe(403)
+
+      // Owner rotates to enable link v1.
+      const enabled = await ownerApp.inject({
+        method: 'POST',
+        url: '/v1/intake-link/rotate',
+        headers: { ...ownerHeaders, 'idempotency-key': 'rot-1' },
+      })
+      expect(enabled.statusCode, enabled.body).toBe(200)
+      const keyV1 = enabled.json().key as string
+      expect(enabled.json().enabled).toBe(true)
+      expect(enabled.json().url).toBe(`${PANEL_ORIGIN}/request/${keyV1}`)
+
+      // Public GET returns orgName + legal URLs without orgId/siteId.
+      const info = await ownerApp.inject({ url: `/public/panel/enquiries/${keyV1}` })
+      expect(info.statusCode).toBe(200)
+      expect(info.json()).toEqual({
+        orgName: 'Independent Plumbing Co',
+        version: 1,
+        privacyUrl: `${WEB_ORIGIN}/legal/privacy`,
+        termsUrl: `${WEB_ORIGIN}/legal/terms`,
+        photosEnabled: false,
+      })
+      expect(info.json().orgId).toBeUndefined()
+
+      // Public POST without privacyAccepted fails validation.
+      const missingConsent = await ownerApp.inject({
+        method: 'POST',
+        url: `/public/panel/enquiries/${keyV1}`,
+        payload: { name: 'Casey', phone: '0411 222 333', message: 'Quote please', kind: 'quote' },
+      })
+      expect(missingConsent.statusCode).toBe(422)
+
+      // Public POST succeeds without session, ignores attacker orgId/siteId, returns no record IDs.
+      const submitted = await ownerApp.inject({
+        method: 'POST',
+        url: `/public/panel/enquiries/${keyV1}`,
+        payload: {
+          orgId: ORG_OTHER,
+          siteId: '00000000-0000-0000-0000-000000000999',
+          name: 'Casey',
+          phone: '0411 222 333',
+          suburb: 'Newstead',
+          message: 'Need hot water system checked',
+          kind: 'quote',
+          privacyAccepted: true,
+          idempotencyKey: 'pub-req-0001',
+        },
+      })
+      expect(submitted.statusCode, submitted.body).toBe(201)
+      expect(submitted.json()).toEqual({ status: 'received' })
+
+      // Duplicate submission with same idempotencyKey does not create a second enquiry.
+      const duplicate = await ownerApp.inject({
+        method: 'POST',
+        url: `/public/panel/enquiries/${keyV1}`,
+        payload: {
+          name: 'Casey',
+          phone: '0411 222 333',
+          suburb: 'Newstead',
+          message: 'Need hot water system checked',
+          kind: 'quote',
+          privacyAccepted: true,
+          idempotencyKey: 'pub-req-0001',
+        },
+      })
+      expect(duplicate.statusCode).toBe(201)
+
+      // Enquiry lands strictly in ORG_NO_SITE (not ORG_OTHER).
+      const ownerList = await ownerApp.inject({ url: '/v1/enquiries', headers: ownerHeaders })
+      expect(ownerList.json().items).toHaveLength(1)
+      expect(ownerList.json().items[0]).toMatchObject({
+        name: 'Casey',
+        suburb: 'Newstead',
+        siteId: null,
+        intakeChannel: 'panel_link',
+      })
+      const otherList = await otherApp.inject({ url: '/v1/enquiries', headers: otherHeaders })
+      expect(otherList.json().items).toHaveLength(0)
+
+      // Rotating invalidates keyV1 immediately.
+      const rotated = await ownerApp.inject({
+        method: 'POST',
+        url: '/v1/intake-link/rotate',
+        headers: { ...ownerHeaders, 'idempotency-key': 'rot-2' },
+      })
+      const keyV2 = rotated.json().key as string
+      expect(keyV2).not.toBe(keyV1)
+      expect((await ownerApp.inject({ url: `/public/panel/enquiries/${keyV1}` })).statusCode).toBe(404)
+      expect((await ownerApp.inject({ url: `/public/panel/enquiries/${keyV2}` })).statusCode).toBe(200)
+
+      // Revoking disables keyV2 immediately while preserving existing enquiries.
+      const revoked = await ownerApp.inject({
+        method: 'POST',
+        url: '/v1/intake-link/revoke',
+        headers: { ...ownerHeaders, 'idempotency-key': 'rev-1' },
+      })
+      expect(revoked.statusCode).toBe(200)
+      expect(revoked.json().enabled).toBe(false)
+      expect(revoked.json().url).toBeNull()
+      expect((await ownerApp.inject({ url: `/public/panel/enquiries/${keyV2}` })).statusCode).toBe(404)
+      expect((await ownerApp.inject({ url: '/v1/enquiries', headers: ownerHeaders })).json().items).toHaveLength(1)
+    } finally {
+      await Promise.all([ownerApp.close(), managerApp.close(), otherApp.close()])
+    }
+  })
+
+  it('preserves enquiries and enquiry_photos with site_id = NULL when a legacy site is deleted', async () => {
+    await db.insert(schema.templates).values({
+      id: 'clean-ind',
+      name: 'Clean',
+      tier: 'free',
+      status: 'live',
+      trades: [],
+      priceCents: 0,
+      presetVersion: 1,
+      preset: {
+        templateId: 'clean-ind',
+        sections: [{ id: 'hero', type: 'hero', variant: 'clean', hidden: false }],
+        theme: { brandColor: '#1f6feb', buttonShape: 'rounded', stickyCallBar: true },
+      },
+    }).onConflictDoNothing()
+
+    const [site] = await db.insert(schema.sites).values({
+      orgId: ORG_NO_SITE,
+      slug: `legacy-del-${Date.now().toString(36).slice(-6)}`,
+      templateId: 'clean-ind',
+      draft: {
+        schemaVersion: 2,
+        slug: 'legacy-del',
+        templateId: 'clean-ind',
+        layout: [{ id: 'hero', type: 'hero', variant: 'clean', hidden: false }],
+        themeOverrides: {},
+        content: {},
+      },
+    }).returning({ id: schema.sites.id })
+
+    const [enq] = await db.insert(schema.enquiries).values({
+      orgId: ORG_NO_SITE,
+      siteId: site.id,
+      intakeChannel: 'website',
+      name: 'Legacy Customer',
+      phone: '0400 111 222',
+      message: 'Keep my history when site is removed',
+      kind: 'quote',
+    }).returning({ id: schema.enquiries.id })
+
+    await db.insert(schema.enquiryPhotos).values({
+      orgId: ORG_NO_SITE,
+      enquiryId: enq.id,
+      r2Key: `enquiries/${ORG_NO_SITE}/${enq.id}/photo1.jpg`,
+      bytes: 2048n,
+    })
+
+    // Delete the site: ON DELETE SET NULL (site_id) must preserve both enquiry and its photos.
+    await db.delete(schema.sites).where(eq(schema.sites.id, site.id))
+
+    const [preserved] = await db.select().from(schema.enquiries).where(eq(schema.enquiries.id, enq.id))
+    expect(preserved).toBeTruthy()
+    expect(preserved.orgId).toBe(ORG_NO_SITE)
+    expect(preserved.siteId).toBeNull()
+    expect(preserved.intakeChannel).toBe('website')
+
+    const photos = await db.select().from(schema.enquiryPhotos).where(eq(schema.enquiryPhotos.enquiryId, enq.id))
+    expect(photos).toHaveLength(1)
+  })
+})

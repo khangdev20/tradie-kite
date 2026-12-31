@@ -5,14 +5,14 @@ type RequestHandlerOptions = {
   panelHostname: string
   trustedProxies: string[]
   panelApi: RequestListener
-  storefront: RequestListener
+  storefront?: RequestListener
   renderPanel: (request: IncomingMessage, response: ServerResponse) => Promise<void>
 }
 
 export function businessSurface(path: string, hostname: string | undefined, panelHostname: string) {
   if (path === '/health' || path === '/events/core') return 'panel'
   if (hostname !== panelHostname) return 'storefront'
-  if (/^\/(?:v1|docs)(?:\/|$)/.test(path)) return 'panel'
+  if (/^\/(?:v1|docs|public\/panel)(?:\/|$)/.test(path)) return 'panel'
   return 'ui'
 }
 
@@ -31,7 +31,12 @@ export function createRequestHandler({
     const hostname = host?.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '')
     const surface = businessSurface(path, hostname, panelHostname)
     if (surface === 'storefront') {
-      storefront(request, response)
+      if (storefront) {
+        storefront(request, response)
+      } else {
+        response.writeHead(404, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+          .end(JSON.stringify({ error: 'Not found', code: 'NOT_FOUND' }))
+      }
       return
     }
     if (surface === 'panel') {
