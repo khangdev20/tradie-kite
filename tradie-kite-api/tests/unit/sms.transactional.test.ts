@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const twilioCreate = vi.hoisted(() => vi.fn(async () => ({ sid: 'SM_TEST_123' })))
+
+vi.mock('twilio', () => ({
+  default: vi.fn(() => ({
+    messages: { create: twilioCreate },
+  })),
+}))
+
 vi.mock('../../src/utils/redis', () => {
   const store = new Map<string, string>()
   return {
@@ -67,5 +75,30 @@ describe('sendTransactionalSms', () => {
         timezone: 'Australia/Brisbane',
       }),
     ).rejects.toMatchObject({ code: 'SMS_OPTED_OUT', statusCode: 409 })
+  })
+})
+
+describe('sendOtpSms', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    twilioCreate.mockClear()
+    process.env.TWILIO_ACCOUNT_SID = 'AC_test_account'
+    process.env.TWILIO_AUTH_TOKEN = 'test_auth_token'
+    process.env.TWILIO_FROM_NUMBER = '+61400000000'
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('sends the OTP message in Australian English with a 5-minute expiry', async () => {
+    const { sendOtpSms } = await import('../../src/services/sms.service')
+    await sendOtpSms('+61412345678', '123456')
+
+    expect(twilioCreate).toHaveBeenCalledExactlyOnceWith({
+      to: '+61412345678',
+      from: '+61400000000',
+      body: 'Your TradieKite verification code is 123456. It expires in 5 minutes.',
+    })
   })
 })
