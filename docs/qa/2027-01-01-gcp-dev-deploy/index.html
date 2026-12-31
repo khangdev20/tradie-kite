@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GCP Dev Deploy · Website &amp; Core API (fa0c093)</title>
+<style>
+* {box-sizing:border-box}
+body {color:#142d24;background:#fafaf7;font:16px/1.6 system-ui,-apple-system,sans-serif;margin:auto;padding:3rem 4vw;max-width:1140px}
+header {padding-bottom:1.25rem;border-bottom:2px solid #104b38}
+h1,h2,h3,strong {color:#104b38;line-height:1.25}
+h1 {text-wrap:balance;font-size:clamp(1.85rem,4vw,2.85rem);letter-spacing:-.035em;margin:.35em 0}
+h2 {margin:2rem 0 .8rem;font-size:1.4rem;border-bottom:1px solid #d7e3da;padding-bottom:.35rem}
+small {color:#52675e;font-weight:600;display:block}
+p,ul {max-width:82ch}
+figure {margin:0 0 2rem}
+figure a {display:block;width:fit-content;max-width:100%;margin:0 auto;color:#104b38}
+a {color:#104b38}
+a:focus-visible,summary:focus-visible {outline:3px solid #104b38;outline-offset:3px}
+img {max-width:100%;display:block;height:auto;border-radius:10px;border:1px solid #ccdcd0;background:#fff}
+figcaption {margin:.75rem auto 0;max-width:82ch;font-size:.95rem;color:#274036}
+figcaption strong {display:block;margin-bottom:.25rem;font-size:1rem}
+.status {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1.25rem}
+.status-card {padding:1rem 1.15rem;background:#e8f1e9;border:1px solid #c5dacb;border-radius:12px}
+.status-card p {margin:.25rem 0}
+.badge {display:inline-block;padding:.15rem .55rem;border-radius:999px;background:#104b38;color:#fff;font-size:.78rem;font-weight:700;letter-spacing:.02em;margin-top:.35rem}
+.pair {display:grid;grid-template-columns:1.35fr .65fr;gap:1.5rem;align-items:start}
+.pair figure {min-width:0}
+table {border-collapse:collapse;width:100%;font-size:.93rem;margin:.75rem 0 1.25rem;background:#fff;border:1px solid #d7e3da;border-radius:8px;overflow:hidden}
+th,td {padding:.65rem .8rem;text-align:left;border-bottom:1px solid #e1ebe4;vertical-align:top}
+th {background:#eef5f0;color:#104b38;font-weight:700}
+tr:last-child td {border-bottom:none}
+code {background:#eef4ef;padding:.1rem .32rem;border-radius:4px;font-size:.88em;overflow-wrap:anywhere}
+.nowrap {white-space:nowrap}
+.nowrap code {overflow-wrap:normal}
+li {margin-top:.5rem}
+.note {border-left:4px solid #eab933;background:#fdf8e7;padding:.85rem 1rem;border-radius:0 8px 8px 0;margin:1.25rem 0}
+.ok {color:#0f5c3a;font-weight:700}
+.meta-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin:1rem 0}
+.meta-box {background:#fff;border:1px solid #d7e3da;border-radius:10px;padding:.9rem 1rem}
+.meta-box h3 {margin:0 0 .4rem;font-size:1rem}
+.meta-box p {margin:.25rem 0;font-size:.92rem}
+@media(max-width:760px){
+  body{padding-top:1.5rem}
+  .status,.pair{grid-template-columns:1fr}
+  th,td{padding:.5rem .45rem;font-size:.86rem}
+}
+@media print{figure{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <small>GCP Cloud Run (dev) · Sydney (australia-southeast1) · 01/01/2027 · 01:22 AEST</small>
+  <h1>Triển khai Website và Core API lên GCP dev</h1>
+  <p>Đã đóng gói từ commit <code>fa0c093</code>, kiểm thử trên revision tạm 0% lưu lượng, sau đó chuyển 100% lưu lượng trên cả hai dịch vụ dev và xác minh trực tiếp qua tên miền công khai. Toàn bộ tài nguyên build tạm đã được dọn sạch.</p>
+  <div class="status">
+    <div class="status-card">
+      <strong>Website · <a href="https://dev.tradiekite.com.au">dev.tradiekite.com.au</a></strong>
+      <p>Revision mới: <code>tm-web-temp-00005-fon</code></p>
+      <p>Rollback: <code>tm-web-temp-00002-sok</code></p>
+      <span class="badge">100% TRAFFIC · PASS</span>
+    </div>
+    <div class="status-card">
+      <strong>Core API · <a href="https://dev-api.tradiekite.com.au/health">dev-api.tradiekite.com.au</a></strong>
+      <p>Revision mới: <code>tm-core-temp-00034-jiv</code></p>
+      <p>Rollback: <code>tm-core-temp-00031-viz</code></p>
+      <span class="badge">100% TRAFFIC · PASS</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <h2>1. Phạm vi thay đổi đã triển khai (HEAD <code>fa0c093</code>)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th class="nowrap">Commit</th>
+        <th class="nowrap">Dịch vụ</th>
+        <th>Nội dung thay đổi</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="nowrap"><code>870d3a9</code></td>
+        <td class="nowrap">Core API (<code>tm-core-temp</code>)</td>
+        <td>Hotfix nội dung tin nhắn OTP SMS sang tiếng Anh Úc (<code>Your TradieKite verification code is ... It expires in 5 minutes.</code>) kèm unit test.</td>
+      </tr>
+      <tr>
+        <td class="nowrap"><code>faad2d8</code></td>
+        <td class="nowrap">Website (<code>tm-web-temp</code>)</td>
+        <td>Đồng bộ 3 tài liệu pháp lý (<code>docs/legal/terms-and-conditions.md</code>, <code>privacy-policy.md</code>, <code>community-standards.md</code>) khớp 100% hành vi hiện tại (thương hiệu TradieKite, OTP 5 phút, nhà cung cấp bên thứ ba Mapbox/OpenAI, bỏ tuyên bố 7-day free trial cũ).</td>
+      </tr>
+      <tr>
+        <td class="nowrap"><code>87d0485</code></td>
+        <td class="nowrap">Website (<code>tm-web-temp</code>)</td>
+        <td>Triển khai ADR-0172: thêm 3 liên kết pháp lý ở footer, đổi bản quyền thành <code>© TradieKite · tradiekite.com.au</code> (bỏ <code>Pty Ltd</code>), thêm thông báo quyền riêng tư APP 5 trên <code>/book</code> (cả <code>JobRequest.tsx</code> và <code>BookScreen.tsx</code>), thêm thanh điều hướng <code>Legal navigation</code> trên <code>/legal/[doc]</code>.</td>
+      </tr>
+      <tr>
+        <td class="nowrap"><code>fa0c093</code></td>
+        <td class="nowrap">QA Docs</td>
+        <td>Báo cáo kiểm thử giao diện và cây trợ năng ARIA cho ADR-0172. Không thay đổi mã nguồn runtime hay migration DB.</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note"><strong>Lưu ý phạm vi:</strong> <code>ADR-0171</code> (<code>733a0f9</code>, ATO Tax Invoice PDF) vẫn đang ở trạng thái <code>PENDING_HUMAN_APPROVAL</code> nên chưa triển khai mã nguồn. Không có migration cơ sở dữ liệu mới; bí mật <code>tm-core-temp-env:7</code>, sidecar <code>redis</code>, tài khoản runtime và Cloudflare Workers được giữ nguyên.</p>
+
+  <h2>2. Bằng chứng xác minh trực tiếp sau khi chuyển lưu lượng</h2>
+
+  <figure>
+    <a href="live-home-footer.png"><img src="live-home-footer.png" alt="Footer trực tiếp trên dev.tradiekite.com.au hiển thị cột Resources với FAQs, Terms &amp; Conditions, Privacy Policy, Community Standards và dòng bản quyền © TradieKite · tradiekite.com.au."></a>
+    <figcaption>
+      <strong>Website · Footer trang chủ trực tiếp (Chromium 1440×900)</strong>
+      <b>Thao tác:</b> Mở <code>https://dev.tradiekite.com.au/</code> và cuộn xuống chân trang.
+      <b>Kỳ vọng:</b> Hiển thị đủ 3 liên kết pháp lý (Terms &amp; Conditions, Privacy Policy, Community Standards) và bỏ hậu tố <code>Pty Ltd</code>.
+      <b>Quan sát:</b> Cả 3 liên kết hiển thị rõ ràng dưới cột <code>RESOURCES</code>, trỏ đúng tới <code>/legal/terms</code>, <code>/legal/privacy</code>, <code>/legal/community</code>; dòng bản quyền hiển thị <code>© TradieKite · tradiekite.com.au</code>, không còn <code>Pty Ltd</code>.
+    </figcaption>
+  </figure>
+
+  <div class="pair">
+    <figure>
+      <a href="live-legal-privacy.png"><img src="live-legal-privacy.png" alt="Trang Privacy Policy trực tiếp trên dev.tradiekite.com.au với thanh Legal navigation ở trên cùng, tiêu đề TradieKite — Privacy Policy, phiên bản 2026-12-31 và cảnh báo bản nháp."></a>
+      <figcaption>
+        <strong>Website · Trang Privacy Policy trực tiếp (Chromium 1440×900)</strong>
+        <b>Thao tác:</b> Truy cập <code>https://dev.tradiekite.com.au/legal/privacy</code> sau khi chuyển lưu lượng.
+        <b>Kỳ vọng:</b> Hiển thị thanh <code>Legal navigation</code> với trạng thái đang chọn ở <code>Privacy Policy</code> và nội dung đã đồng bộ phiên bản <code>2026-12-31</code> (có Mapbox, OpenAI, không còn TradieMate).
+        <b>Quan sát:</b> Thanh điều hướng 4 liên kết hiển thị trên đầu trang với gạch chân ở <code>Privacy Policy</code>; H1 hiển thị <code>TradieKite — Privacy Policy</code>, <code>Version: 2026-12-31</code>; kiểm tra nội dung xác nhận có <code>Mapbox</code>, <code>OpenAI</code> và không còn <code>TradieMate</code>.
+      </figcaption>
+    </figure>
+
+    <figure>
+      <a href="live-mobile-legal-terms.png"><img src="live-mobile-legal-terms.png" alt="Trang Terms &amp; Conditions trên màn hình di động 390×844 cho thấy thanh điều hướng pháp lý xuống dòng gọn gàng, không tràn ngang, tiêu đề TradieKite — Terms &amp; Conditions phiên bản 2026-12-31."></a>
+      <figcaption>
+        <strong>Website · Terms &amp; Conditions trên di động (390×844)</strong>
+        <b>Thao tác:</b> Mở <code>https://dev.tradiekite.com.au/legal/terms</code> ở viewport di động 390×844 và đo kích thước vùng chạm.
+        <b>Kỳ vọng:</b> Không tràn ngang, cả 4 liên kết trong <code>Legal navigation</code> đạt tối thiểu 44 px chiều cao, nội dung cập nhật OTP 5 phút và bỏ 7-day free trial.
+        <b>Quan sát:</b> <code>overflow: false</code>; cả 4 liên kết đạt chiều cao đúng <code>44px</code>; nội dung hiển thị <code>Version: 2026-12-31</code>, có <code>5 minutes</code> và không còn <code>7-day free trial</code>.
+      </figcaption>
+    </figure>
+  </div>
+
+  <figure>
+    <a href="live-book-privacy-notice.png"><img src="live-book-privacy-notice.png" alt="Bước Review của luồng đặt lịch mẫu trên dev.tradiekite.com.au hiển thị thông báo APP 5 với hai liên kết Privacy Policy và Terms &amp; Conditions ngay phía trên nút Confirm booking request."></a>
+    <figcaption>
+      <strong>Website · Thông báo quyền riêng tư APP 5 trên <code>/book</code> (Chế độ xem mẫu client-side · Dữ liệu giả lập)</strong>
+      <b>Thao tác:</b> Mở <code>https://dev.tradiekite.com.au/book?tradie=daves-plumbing-co&amp;preview=sample</code> (chế độ mẫu, không gửi API), điền thông tin giả lập (<code>Sample Customer</code> / <code>0400 000 000</code>) và chuyển sang bước <code>Review &amp; estimate</code>; không bấm nút gửi cuối.
+      <b>Kỳ vọng:</b> Hiển thị thông báo APP 5 ngay dưới ô đồng ý cùng liên kết mở tab mới tới <code>/legal/privacy</code> và <code>/legal/terms</code>, không phát sinh ghi dữ liệu về API.
+      <b>Quan sát:</b> Hiển thị đúng câu <em>"Your details are shared with Dave's Plumbing Co. to respond to your request. Read our Privacy Policy and Terms &amp; Conditions."</em> với ARIA <code>(opens in a new tab)</code> và 0 yêu cầu ghi về API ứng dụng.
+    </figcaption>
+  </figure>
+
+  <figure>
+    <a href="live-api-health.png"><img src="live-api-health.png" alt="Phản hồi JSON trực tiếp từ https://dev-api.tradiekite.com.au/health hiển thị success true, status ok, version 1.0.0."></a>
+    <figcaption>
+      <strong>Core API · Điểm cuối <code>/health</code> trực tiếp trên <code>dev-api.tradiekite.com.au</code></strong>
+      <b>Thao tác:</b> Mở <code>https://dev-api.tradiekite.com.au/health</code> sau khi chuyển 100% lưu lượng sang <code>tm-core-temp-00034-jiv</code>.
+      <b>Kỳ vọng:</b> HTTP 200, JSON trả <code>"success": true</code> và <code>"status": "ok"</code>.
+      <b>Quan sát:</b> Trả đúng <code>{"success":true,"data":{"status":"ok","version":"1.0.0","uptime":388.13833838}}</code>; đồng thời <code>/docs/json</code> trả 292 đường dẫn OpenAPI và <code>GET /api/v1/jobs</code> chưa đăng nhập trả HTTP <code>401</code>.
+    </figcaption>
+  </figure>
+
+  <h2>3. Kết quả kiểm thử, đóng gói và dọn tài nguyên</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Hạng mục kiểm tra</th>
+        <th class="nowrap">Kết quả</th>
+        <th>Chi tiết quan sát</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Kiểm tra migration &amp; build sạch từ <code>git archive HEAD</code></td>
+        <td class="ok">PASS</td>
+        <td><code>npm run check:migrations</code> đạt (0 migration mới). Core API: type-check, build và unit tests (20/20 test SMS &amp; transactional pass). Website: type-check, lint và build (30/30 trang tĩnh).</td>
+      </tr>
+      <tr>
+        <td>Cloud Build &amp; Artifact Registry</td>
+        <td class="ok">PASS</td>
+        <td>Đóng gói bằng service account build tạm quyền tối thiểu, <code>logging: NONE</code>. Không đưa <code>.env</code>, bí mật hay mã nguồn mobile vào context tải lên.</td>
+      </tr>
+      <tr>
+        <td>Kiểm thử revision thử nghiệm (0% lưu lượng, tag <code>check-1798729975</code>)</td>
+        <td class="ok">PASS</td>
+        <td>Cả <code>tm-core-temp-00034-jiv</code> và <code>tm-web-temp-00005-fon</code> vượt qua toàn bộ smoke check HTTP và kiểm tra nội dung trước khi chuyển lưu lượng.</td>
+      </tr>
+      <tr>
+        <td>Chuyển lưu lượng 100% &amp; kiểm tra trực tiếp tên miền dev</td>
+        <td class="ok">PASS</td>
+        <td>Chuyển API trước, Web sau. Toàn bộ 9 đường dẫn Web (<code>/</code>, <code>/legal/terms</code>, <code>/legal/privacy</code>, <code>/legal/community</code>, <code>/find</code>, <code>/match</code>, <code>/book</code>, <code>/join</code>, <code>/sign-in</code>) trả HTTP 200; API <code>/health</code> 200, <code>/docs/json</code> 292 paths, <code>/api/v1/jobs</code> 401.</td>
+      </tr>
+      <tr>
+        <td>Playwright ARIA, Console &amp; Network trên live Web</td>
+        <td class="ok">PASS</td>
+        <td>0 lỗi console và 0 lỗi request trên <code>dev.tradiekite.com.au</code>; cây ARIA xác nhận đúng cấu trúc footer, <code>navigation "Legal navigation"</code> và thông báo APP 5 trên <code>/book</code>. (Trên <code>dev-api.tradiekite.com.au/health</code> trình duyệt chỉ tự gọi <code>/favicon.ico</code> trả 404 như mặc định của API JSON.)</td>
+      </tr>
+      <tr>
+        <td>Nhật ký Cloud Run sau cutover</td>
+        <td class="ok">PASS</td>
+        <td>Truy vấn <code>severity&gt;=ERROR OR httpRequest.status&gt;=500</code> trên cả <code>tm-core-temp-00034-jiv</code> và <code>tm-web-temp-00005-fon</code> ghi nhận 0 lỗi.</td>
+      </tr>
+      <tr>
+        <td>Dọn tài nguyên tạm GCP &amp; thư mục build cục bộ</td>
+        <td class="ok">PASS</td>
+        <td>Đã gỡ tag <code>check-1798729975</code> trên cả 2 dịch vụ, xóa IAM bucket có điều kiện, xóa 2 gói <code>.tgz</code> trong staging bucket, gỡ quyền Artifact Registry trên cả 2 repo, xóa service account build tạm và xóa thư mục tạm cục bộ.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>4. Định danh image và hướng dẫn quay lui (Rollback)</h2>
+  <div class="meta-grid">
+    <div class="meta-box">
+      <h3>Core API (<code>tm-core-temp</code>)</h3>
+      <p><b>Revision hiện tại (100%):</b> <code>tm-core-temp-00034-jiv</code></p>
+      <p><b>Image tag:</b> <code>tm-core-temp:fa0c093-20261231150833</code></p>
+      <p><b>Digest:</b> <code>sha256:896cf419a99c625a73e212a4c696a813e4b6f311ab9a45b140c3461935437d1d</code></p>
+      <p><b>Quay lui nhanh:</b> <code>gcloud run services update-traffic tm-core-temp --region=australia-southeast1 --to-revisions=tm-core-temp-00031-viz=100</code></p>
+    </div>
+    <div class="meta-box">
+      <h3>Website (<code>tm-web-temp</code>)</h3>
+      <p><b>Revision hiện tại (100%):</b> <code>tm-web-temp-00005-fon</code></p>
+      <p><b>Image tag:</b> <code>tm-web-temp:fa0c093-20261231150833</code></p>
+      <p><b>Digest:</b> <code>sha256:7cbb5abd6fb6407dce0ebbcecd470edaa02aecb1ca1723ae8167d70983ab9aef</code></p>
+      <p><b>Quay lui nhanh:</b> <code>gcloud run services update-traffic tm-web-temp --region=australia-southeast1 --to-revisions=tm-web-temp-00002-sok=100</code></p>
+    </div>
+  </div>
+
+  <h2>5. Các mục chưa kiểm tra / nằm ngoài phạm vi lần triển khai này</h2>
+  <ul>
+    <li>Chỉ triển khai môi trường <strong>dev</strong> trên GCP Cloud Run; không thay đổi production, ứng dụng di động (<code>tradie-kite-app</code>) hay Business Panel.</li>
+    <li>Không gửi tin nhắn OTP thật qua Twilio và không tạo dữ liệu thử nghiệm ghi vào cơ sở dữ liệu Neon dev; nội dung OTP tiếng Anh Úc đã được kiểm chứng bằng unit test ở bước build (<code>870d3a9</code>).</li>
+    <li>Ảnh chụp trang <code>/book</code> sử dụng chế độ xem mẫu giả lập (<code>?tradie=daves-plumbing-co&amp;preview=sample</code>, tên <code>Sample Customer</code>, số <code>0400 000 000</code>) để bảo đảm an toàn dữ liệu và không ghi DB dev.</li>
+    <li>Hiển thị di động được kiểm tra qua viewport mô phỏng <code>390×844</code> trên Chromium, chưa kiểm tra trên thiết bị iOS/Android vật lý.</li>
+  </ul>
+</main>
+</body>
+</html>
