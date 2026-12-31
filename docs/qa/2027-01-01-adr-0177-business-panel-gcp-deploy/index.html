@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA Report — ADR-0177 Business Panel GCP Dev Deploy &amp; Web Sign-in Alignment</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --navy: #0f2942;
+      --accent: #0d9488;
+      --pass-bg: #ecfdf5;
+      --pass-ink: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-ink: #92400e;
+      --code-bg: #f1f5f9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    header {
+      background: var(--navy);
+      color: #f8fafc;
+      border-radius: 14px;
+      padding: 28px 32px;
+      margin-bottom: 24px;
+    }
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 1.65rem;
+      line-height: 1.25;
+    }
+    header p {
+      margin: 0;
+      color: #cbd5e1;
+      font-size: 0.96rem;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .meta-card {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .meta-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .meta-value {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #ffffff;
+      word-break: break-word;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px 24px;
+      margin-bottom: 20px;
+    }
+    h2 {
+      margin: 0 0 14px;
+      font-size: 1.18rem;
+      color: var(--navy);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    h3 {
+      margin: 18px 0 8px;
+      font-size: 1rem;
+      color: var(--ink);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      vertical-align: middle;
+    }
+    .badge-pass { background: var(--pass-bg); color: var(--pass-ink); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-ink); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.83rem;
+      background: var(--code-bg);
+      padding: 1px 5px;
+      border-radius: 4px;
+      word-break: break-word;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+    .shot-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    figure {
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fcfdff;
+    }
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-bottom: 1px solid var(--border);
+      background: #ffffff;
+    }
+    figure.mobile-shot img {
+      max-width: 420px;
+      margin: 16px auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+    figcaption {
+      padding: 14px 16px;
+      font-size: 0.88rem;
+      color: var(--ink);
+    }
+    figcaption strong { color: var(--navy); }
+    figcaption dl {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 6px 12px;
+      margin: 8px 0 0;
+    }
+    figcaption dt {
+      font-weight: 600;
+      color: var(--muted);
+    }
+    figcaption dd { margin: 0; }
+    ul { margin: 8px 0; padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    .callout {
+      background: var(--warn-bg);
+      border: 1px solid #fde68a;
+      color: var(--warn-ink);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 0.9rem;
+    }
+    a { color: #0369a1; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>ADR-0177: Business Panel GCP Dev Deploy &amp; Web Sign-in Alignment</h1>
+      <p>Standalone Business Panel deployed to Cloud Run Sydney behind Cloudflare Worker Custom Domain <code>dev-sites.tradiekite.com.au</code>, with Core API and Web Dev aligned for cross-subdomain session &amp; redirect safety.</p>
+      <div class="meta-grid">
+        <div class="meta-card">
+          <div class="meta-label">Decision / Ticket</div>
+          <div class="meta-value">ADR-0177 · TRAD-226 (supersedes ADR-0160)</div>
+        </div>
+        <div class="meta-card">
+          <div class="meta-label">Date &amp; Branch</div>
+          <div class="meta-value">2027-01-01 · <code>dev</code></div>
+        </div>
+        <div class="meta-card">
+          <div class="meta-label">Verified Code Commits</div>
+          <div class="meta-value"><code>373cb34</code> (ADR) · <code>7cfe566</code> (Code)</div>
+        </div>
+        <div class="meta-card">
+          <div class="meta-label">Website Add-on Status</div>
+          <div class="meta-value">Disabled (<code>ENABLE_WEBSITE_ADDON=false</code>)</div>
+        </div>
+      </div>
+    </header>
+
+    <section>
+      <h2>1. Live Dev Deployment Inventory</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Deployed Target &amp; Revision / Version</th>
+              <th>Configuration Highlights</th>
+              <th>Rollback Baseline</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Business Panel Cloud Run</strong><br /><code>tm-business-temp</code></td>
+              <td>Revision <code>tm-business-temp-00001-cbr</code> (100%)<br />Secret <code>tm-business-temp-env:1</code><br />Image <code>7cfe566-20261231172248</code></td>
+              <td>Sydney <code>australia-southeast1</code>, <code>0–1</code> instance, <code>1 vCPU / 1 GiB</code>, <code>NODE_ENV=production</code>, <code>ENABLE_WEBSITE_ADDON=false</code>, no Redis sidecar. Direct <code>*.run.app</code> blocked via constant-time <code>x-panel-origin-secret</code>.</td>
+              <td><code>tm-business-temp-00001-cbr</code></td>
+            </tr>
+            <tr>
+              <td><strong>Cloudflare Worker</strong><br /><code>tradiekite-dev-sites</code></td>
+              <td>Version <code>53c340fb-dbde-4f41-b23d-7eee9acf1c91</code><br />Custom Domain <code>https://dev-sites.tradiekite.com.au</code></td>
+              <td><code>workers_dev=false</code>, <code>preview_urls=false</code>, validates host, strips spoofed headers, injects <code>PANEL_ORIGIN_SECRET</code>, guards redirect targets, forces <code>private, no-store</code> on HTML/API/redirects/cookies.</td>
+              <td><code>wrangler rollback</code></td>
+            </tr>
+            <tr>
+              <td><strong>Business Dev DB (Neon)</strong><br /><code>tradiekite-business</code></td>
+              <td><code>ep-plain-dawn-bkr83fbh-pooler</code> (Sydney)<br />Migrations <code>0000</code>–<code>0004</code> applied</td>
+              <td>Restricted runtime login role <code>tradiemate_business_api</code> (<code>NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS</code>, member of <code>tm_business_runtime</code>) verified via <code>assertBusinessRole</code>.</td>
+              <td>DB snapshot / backup</td>
+            </tr>
+            <tr>
+              <td><strong>Core API Cloud Run</strong><br /><code>tm-core-temp</code></td>
+              <td>Revision <code>tm-core-temp-00037-zeg</code> (100%)<br />Secret <code>tm-core-temp-env:8</code></td>
+              <td><code>BUSINESS_PANEL_URL=https://dev-sites.tradiekite.com.au</code>, <code>AUTH_COOKIE_DOMAIN=tradiekite.com.au</code>, removed localhost <code>BUSINESS_WEBHOOK_URL</code>.</td>
+              <td><code>tm-core-temp-00034-jiv</code> (secret v7)</td>
+            </tr>
+            <tr>
+              <td><strong>Web Dev Cloud Run</strong><br /><code>tm-web-temp</code></td>
+              <td>Revision <code>tm-web-temp-00009-mej</code> (100%)<br />Image <code>7cfe566-20261231174156</code></td>
+              <td><code>metadataBase</code> uses <code>https://dev.tradiekite.com.au</code>; <code>/sign-in/complete</code> strictly validates Panel host, blocks deferred Website paths, strips fragments and nested <code>return_to</code>.</td>
+              <td><code>tm-web-temp-00005-fon</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Operational runbook: <a href="../../deploy-business-gcp.md"><code>docs/deploy-business-gcp.md</code></a> · Decision record: <a href="../../decisions/2027-01-01-business-panel-cloud-run-and-web-sign-in.md"><code>ADR-0177</code></a></p>
+    </section>
+
+    <section>
+      <h2>2. Automated Code &amp; Build Checks (Commit <code>7cfe566</code>)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Workspace</th>
+              <th>Checks Executed</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>tradie-kite-business/panel</code></td>
+              <td><code>npm run type-check</code>, <code>npm test</code> (25 UI test files / 216 tests), <code>npm run test:server</code> (12 server test files / 117 tests, including 16 new tests in <code>origin-and-url-guard.test.ts</code>), production <code>next build</code></td>
+              <td><span class="badge badge-pass">PASS · 333/333 tests</span></td>
+            </tr>
+            <tr>
+              <td><code>tradie-kite-web</code></td>
+              <td><code>npm run type-check</code>, <code>npm run lint</code> (0 errors), <code>panelDestination</code> &amp; redirect guard unit tests, production <code>next build</code> (30/30 routes)</td>
+              <td><span class="badge badge-pass">PASS · 0 errors</span></td>
+            </tr>
+            <tr>
+              <td>Temporary GCP Artifacts</td>
+              <td>Deleted temporary Cloud Build SAs, removed IAM bindings on Artifact Registry &amp; Cloud Build bucket, removed temporary candidate tags (<code>check-*</code>), shredded local secret scratch files</td>
+              <td><span class="badge badge-pass">CLEAN</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Live Endpoint &amp; Security Verification (10/10 Passed)</h2>
+      <p>Executed directly against live Dev URLs (<code>https://dev-sites.tradiekite.com.au</code>, <code>https://dev.tradiekite.com.au</code>, <code>https://dev-api.tradiekite.com.au</code>, and direct origin <code>https://tm-business-temp-i6xrytjl7q-ts.a.run.app</code>) using safe synthetic query parameters only.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Check</th>
+              <th>Observed Result</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td><code>GET https://dev-sites.tradiekite.com.au/health</code></td>
+              <td><code>200 {"status":"ok","checks":{"postgres":"ok"}}</code>, <code>cache-control: private, no-store, max-age=0</code></td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>2</td>
+              <td><code>GET /v1/me</code> &amp; <code>GET /v1/sites</code></td>
+              <td><code>/v1/me = 401</code>, <code>/v1/sites = 404</code> (Website Add-on disabled)</td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>3</td>
+              <td>Direct Cloud Run origin without secret</td>
+              <td><code>403 FORBIDDEN_ORIGIN</code> on <code>tm-business-temp-i6xrytjl7q-ts.a.run.app</code></td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>4</td>
+              <td>Core API <code>/health</code> &amp; CORS for <code>dev-sites</code></td>
+              <td><code>200</code>, <code>Access-Control-Allow-Origin: https://dev-sites.tradiekite.com.au</code>, <code>Access-Control-Allow-Credentials: true</code></td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>5</td>
+              <td>Web <code>/sign-in/complete</code> (missing <code>return_to</code>)</td>
+              <td><code>307 → https://dev-sites.tradiekite.com.au/dashboard</code></td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>6</td>
+              <td>Web <code>/sign-in/complete</code> (valid <code>/dashboard/schedule?day=2027-01-01</code>)</td>
+              <td><code>307 → https://dev-sites.tradiekite.com.au/dashboard/schedule?day=2027-01-01</code></td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>7</td>
+              <td>Web <code>/sign-in/complete</code> (deferred <code>/sites</code>)</td>
+              <td><code>307 → https://dev-sites.tradiekite.com.au/dashboard</code> (blocked)</td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>8</td>
+              <td>Web <code>/sign-in/complete</code> (deferred <code>/dashboard/domain</code>)</td>
+              <td><code>307 → https://dev-sites.tradiekite.com.au/dashboard</code> (blocked)</td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>9</td>
+              <td>Web <code>/sign-in/complete</code> (untrusted host)</td>
+              <td><code>307 → https://dev-sites.tradiekite.com.au/dashboard</code> (blocked)</td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>10</td>
+              <td>Web <code>/sign-in/complete</code> (nested <code>return_to</code>)</td>
+              <td><code>307 → https://dev-sites.tradiekite.com.au/dashboard/enquiries</code> (stripped)</td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. Live Chromium Screenshots &amp; Accessibility Snapshot</h2>
+      <p>Verified in headless Google Chrome via Playwright against live HTTPS endpoints with 0 failed asset requests, 0 console errors, 0 <code>localhost</code> / <code>*.run.app</code> leaks, and <code>og:image = https://dev.tradiekite.com.au/og-image.png</code>. Deferred route <code>https://dev-sites.tradiekite.com.au/sites</code> was also verified to redirect to Web sign-in with sanitized <code>return_to=https://dev-sites.tradiekite.com.au/dashboard</code>.</p>
+
+      <div class="shot-grid">
+        <figure>
+          <img src="live-panel-to-web-signin-desktop.png" alt="Desktop 1440x900 screenshot of https://dev.tradiekite.com.au/sign-in after navigating from https://dev-sites.tradiekite.com.au/dashboard/schedule?day=2027-01-01, displaying the Sign in card with Mobile number and Email radio controls, phone input, Send code button, and Apple and Google buttons." />
+          <figcaption>
+            <strong>Figure 1 — Desktop (1440×900): Live Panel → Web Sign-in Redirect</strong>
+            <dl>
+              <dt>Action</dt>
+              <dd>Navigated in Chromium to <code>https://dev-sites.tradiekite.com.au/dashboard/schedule?day=2027-01-01</code> without an active session.</dd>
+              <dt>Expected</dt>
+              <dd>Panel redirects to <code>https://dev.tradiekite.com.au/sign-in</code> preserving the safe deep-link <code>return_to</code>, with production metadata (<code>og:image</code> on <code>dev.tradiekite.com.au</code>) and no broken assets.</dd>
+              <dt>Observed</dt>
+              <dd><span class="badge badge-pass">PASS</span> Landed on <code>https://dev.tradiekite.com.au/sign-in?return_to=https%3A%2F%2Fdev-sites.tradiekite.com.au%2Fdashboard%2Fschedule%3Fday%3D2027-01-01</code>; clean layout, 0 failed assets, 0 local/<code>*.run.app</code> URL leaks.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure class="mobile-shot">
+          <img src="live-panel-to-web-signin-mobile.png" alt="Mobile 390x844 screenshot of https://dev.tradiekite.com.au/sign-in after navigating from https://dev-sites.tradiekite.com.au/dashboard, showing single-column responsive layout with no horizontal overflow." />
+          <figcaption>
+            <strong>Figure 2 — Mobile (390×844): Responsive Sign-in Flow &amp; Zero Overflow</strong>
+            <dl>
+              <dt>Action</dt>
+              <dd>Navigated in mobile viewport (390×844) to <code>https://dev-sites.tradiekite.com.au/dashboard</code> without an active session.</dd>
+              <dt>Expected</dt>
+              <dd>Clean redirect to Web Dev sign-in with single-column touch-friendly controls and <code>0px</code> horizontal overflow.</dd>
+              <dt>Observed</dt>
+              <dd><span class="badge badge-pass">PASS</span> Redirected to Web Dev sign-in with <code>0px</code> horizontal overflow, full-width primary CTA and OAuth buttons.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="live-dev-sites-openapi-desktop.png" alt="Desktop 1440x900 screenshot of Swagger UI served at https://dev-sites.tradiekite.com.au/docs displaying the TradieMate Business Panel OpenAPI specification with no Website Add-on endpoints." />
+          <figcaption>
+            <strong>Figure 3 — Desktop (1440×900): Live Standalone Panel OpenAPI at <code>dev-sites.tradiekite.com.au/docs</code></strong>
+            <dl>
+              <dt>Action</dt>
+              <dd>Opened <code>https://dev-sites.tradiekite.com.au/docs</code> directly over HTTPS through the Cloudflare Worker.</dd>
+              <dt>Expected</dt>
+              <dd>Swagger UI loads all assets cleanly from <code>dev-sites.tradiekite.com.au</code> and exposes only standalone Business Panel endpoints (no Website Add-on routes).</dd>
+              <dt>Observed</dt>
+              <dd><span class="badge badge-pass">PASS</span> Standalone Business Panel OpenAPI rendered cleanly over HTTPS; <code>/v1/sites</code> remains 404.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+      </div>
+
+      <h3>Captured Accessibility Tree Snapshot (<code>dev.tradiekite.com.au/sign-in</code>)</h3>
+      <pre>- main "Sign in":
+  - heading "Sign in" [level=1]
+  - paragraph: Use the same account as the TradieKite app.
+  - radiogroup "Sign-in method":
+    - radio "Mobile number" [checked]
+    - radio "Email"
+  - text: Australian mobile number
+  - textbox "Australian mobile number":
+    - /placeholder: 0412 345 678
+  - button "Send code"
+  - group "Sign in with a provider":
+    - button "Apple"
+    - button "Google"
+  - paragraph:
+    - text: New to TradieKite?
+    - link "Start free here":
+      - /url: /join
+    - text: .</pre>
+    </section>
+
+    <section>
+      <h2>5. Still Unverified / Remaining Manual UAT</h2>
+      <div class="callout">
+        <strong>Authenticated Dev Session UAT Pending:</strong> Unauthenticated Panel → Web → <code>return_to</code> routing, cross-subdomain CORS, origin-secret blocking, and metadata alignment are verified live. Full authenticated session checks require a live Dev test account and remain to be executed in manual UAT:
+        <ul>
+          <li>Sign in on <code>https://dev.tradiekite.com.au/sign-in</code> via Email/OTP, SMS, Google, or Apple and confirm cookie sharing across <code>tradiekite.com.au</code> sets an active session on <code>https://dev-sites.tradiekite.com.au/dashboard</code>.</li>
+          <li>Verify hard reload persistence on <code>dev-sites.tradiekite.com.au/dashboard</code> and clean sign-out invalidation across both <code>dev</code> and <code>dev-sites</code>.</li>
+          <li>Verify Owner, Manager, and Tradie permission behaviour in the live Business Panel.</li>
+          <li>Run manual screen-reader pass (VoiceOver / NVDA) for sign-in error announcements and redirect focus management.</li>
+          <li>Website Add-on (<code>/sites</code>, templates, publishing, custom domains, storefront) remains intentionally deferred and disabled (<code>ENABLE_WEBSITE_ADDON=false</code>).</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
