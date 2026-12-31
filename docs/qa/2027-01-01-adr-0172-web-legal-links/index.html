@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradieKite · ADR-0172 Gắn lối vào văn bản pháp lý trên Website</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8faf7;color:#163234;font:17px/1.55 -apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:1000px;margin:auto;padding:38px 26px}
+section,header{border-bottom:1px solid #c3d1cc;padding:14px 0 22px}
+h1,h2{letter-spacing:-.025em;line-height:1.2;margin:12px 0}
+h1{font-size:clamp(30px,4.6vw,42px)}h2{font-size:24px}p,figure{margin:12px 0}
+a,small,th{color:#075c4f;font-weight:670}
+a{display:inline-flex;min-height:44px;align-items:center;margin-right:18px;text-underline-offset:4px}
+a:focus-visible{outline:3px solid #157a72;outline-offset:2px}
+figcaption,footer{margin:12px 0;color:#335359;font-size:.95em}
+img{width:100%;height:auto;display:block;border-radius:7px;border:1px solid #c9d7d2}
+table{width:100%;border-collapse:collapse;font-size:16px}
+td,th{text-align:left;vertical-align:top;border-bottom:1px solid #c9d7d2;padding:12px 8px}
+th[scope=row]{width:28%}
+code{background:#e9f1ee;color:#0c473e;padding:2px 6px;border-radius:4px;font-size:.9em}
+.badge{display:inline-block;background:#fff4d6;color:#6c4700;border:1px solid #e2c574;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:650}
+@media(max-width:600px){main{padding:16px}body{font-size:16px}th[scope=row]{width:38%}td,th{padding:10px 5px;overflow-wrap:anywhere}}
+</style>
+</head>
+<body><main>
+<header id="top">
+<small>ADR-0172 · TRADIEKITE WEB · 01/01/2027</small>
+<h1>Đề xuất ADR-0172 · Gắn lối vào văn bản pháp lý trên Website và thông báo riêng tư ở /book</h1>
+<p><span class="badge">STATUS: PENDING_HUMAN_APPROVAL</span></p>
+<p>Tài liệu đề xuất bổ sung 3 liên kết <code>/legal/terms</code>, <code>/legal/privacy</code>, <code>/legal/community</code> vào Footer chính (<code>StitchFooter.tsx</code>), gỡ chữ <code>Pty Ltd</code> chưa đăng ký khỏi dòng bản quyền, thêm APP 5 Collection Notice mở tab mới trên <code>/book</code> và thêm thanh điều hướng gọn cho trang <code>/legal/[doc]</code>. Chưa chỉnh sửa bất kỳ mã nguồn nào theo Stage 2 Pre-Decision Gate.</p>
+<nav aria-label="Điều hướng báo cáo">
+  <a href="#summary">Thay đổi &amp; Commit</a>
+  <a href="#checks">Kiểm tra</a>
+  <a href="#proof">Ảnh kiểm chứng</a>
+  <a href="../../decisions/2027-01-01-web-legal-links-and-book-privacy-notice.md">Mở file ADR-0172</a>
+</nav>
+</header>
+
+<section id="summary">
+<h2>Thay đổi và mã commit</h2>
+<table aria-label="Tóm tắt thay đổi và commit">
+<tbody>
+<tr><th scope="row">Tài liệu đã tạo</th><td><a href="../../decisions/2027-01-01-web-legal-links-and-book-privacy-notice.md">docs/decisions/2027-01-01-web-legal-links-and-book-privacy-notice.md</a></td></tr>
+<tr><th scope="row">Commit đã xác minh</th><td><code>5641e54</code> — <code>docs(adr): propose ADR-0172 for website legal entry points and /book privacy notice</code></td></tr>
+<tr><th scope="row">Phạm vi dự kiến (chờ duyệt)</th><td><code>tradie-kite-web</code> (<code>StitchFooter.tsx</code>, <code>BookScreen.tsx</code>, <code>app/legal/[doc]/page.tsx</code> và bài kiểm thử UX/legal).</td></tr>
+<tr><th scope="row">Phần chưa kiểm chứng / chờ bước sau</th><td>Cần chủ dự án duyệt phương án (Option A, B hay C) để chuyển sang <code>STATUS: APPROVED</code> trước khi sửa giao diện và chạy type-check, lint, build cùng Playwright accessibility snapshot.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="checks">
+<h2>Kết quả kiểm tra tài liệu</h2>
+<table aria-label="Danh mục kiểm tra ADR-0172">
+<thead><tr><th scope="col">Hạng mục</th><th scope="col">Kết quả</th></tr></thead>
+<tbody>
+<tr><th scope="row">Định dạng Review &amp; Stage 2 Gate</th><td>Đạt — Đặt <code>STATUS: PENDING_HUMAN_APPROVAL</code> ngay dưới tiêu đề, tiếp theo là <code>Decisions for review</code> và <code>Serious impacts</code> trước <code>Metadata</code>, kèm đầy đủ Pre-Decision Human Accessibility &amp; UX Audit và Verification Plan.</td></tr>
+<tr><th scope="row">Liên kết tương đối trong ADR</th><td>Đạt — 16/16 liên kết tới spec, ADR trước và mã nguồn tồn tại hợp lệ (0 liên kết hỏng).</td></tr>
+<tr><th scope="row">Chặn chỉnh sửa mã sớm</th><td>Đạt — Commit <code>5641e54</code> chỉ thêm đúng 1 tệp ADR, 0 tệp mã nguồn bị sửa.</td></tr>
+<tr><th scope="row">Kiểm tra bản HTML này</th><td>Đạt — Đã kiểm tra đường dẫn tương đối, tải đủ 2 ảnh và hiển thị thực tế qua trình duyệt cục bộ.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="proof">
+<h2>Ảnh kiểm chứng</h2>
+<figure>
+  <img src="adr-rendered.png" alt="Bản hiển thị tài liệu ADR-0172 gồm tiêu đề, trạng thái PENDING_HUMAN_APPROVAL, Decisions for review, Serious impacts, Metadata và Context.">
+  <figcaption><strong>Thao tác:</strong> Kết xuất nội dung thực tế của <code>docs/decisions/2027-01-01-web-legal-links-and-book-privacy-notice.md</code> bằng trình duyệt cục bộ. <strong>Kỳ vọng:</strong> Đủ cấu trúc ADR chuẩn, rõ ràng danh mục duyệt và tác động nghiêm trọng. <strong>Quan sát thực tế:</strong> Toàn bộ tiêu đề, trạng thái <code>PENDING_HUMAN_APPROVAL</code>, checkbox rà soát và nội dung hiển thị rõ nét, không lỗi bố cục.</figcaption>
+</figure>
+<figure>
+  <img src="verification.png" alt="Kết quả git show commit 5641e54, git status và kiểm tra 16 trên 16 liên kết tương đối hợp lệ, 0 tệp mã nguồn bị sửa.">
+  <figcaption><strong>Thao tác:</strong> Chạy <code>git show --stat HEAD</code>, <code>git status --short --branch</code> và kiểm tra toàn bộ liên kết tương đối sau khi commit ADR-0172. <strong>Kỳ vọng:</strong> Chỉ có 1 tệp ADR mới, 0 liên kết hỏng, không chỉnh sửa mã nguồn. <strong>Quan sát thực tế:</strong> Commit <code>5641e54</code> chứa đúng 1 tệp ADR (118 dòng), 16/16 liên kết hợp lệ và 0 tệp mã nguồn bị thay đổi.</figcaption>
+</figure>
+</section>
+
+<footer>
+Báo cáo kiểm chứng tài liệu Stage 2 cho <code>ADR-0172</code> · Commit ADR: <code>5641e54</code> · Dữ liệu an toàn, không chứa bí mật hay thông tin cá nhân.<br>
+<a href="#top">Về đầu trang</a>
+</footer>
+</main></body>
+</html>
