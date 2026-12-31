@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradieKite · 18 tính năng AI và việc cần làm tiếp</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8faf7;color:#163234;font:17px/1.55 -apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:1000px;margin:auto;padding:38px 26px}
+section,header{border-bottom:1px solid #c3d1cc;padding:14px 0 22px}
+h1,h2{letter-spacing:-.025em;line-height:1.2;margin:12px 0}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:26px}p,figure{margin:12px 0}
+a,small,th{color:#075c4f;font-weight:670}a{display:inline-flex;min-height:48px;align-items:center;margin-right:18px;text-underline-offset:4px}
+a:focus-visible{outline:3px solid #157a72;outline-offset:2px}
+figcaption,footer{margin:12px 0;color:#335359;font-size:.95em}
+img{width:100%;height:auto;display:block;border-radius:7px}
+table{width:100%;border-collapse:collapse;font-size:16px}td,th{text-align:left;vertical-align:top;border-bottom:1px solid #c9d7d2;padding:12px 8px}th[scope=row]{width:30%}span{display:block;font-size:14px;color:#436461;font-weight:500}
+@media(max-width:600px){main{padding:16px}body{font-size:16px}th[scope=row]{width:38%}td,th{padding:10px 5px;overflow-wrap:anywhere}}
+</style>
+</head>
+<body><main>
+<header id="top">
+<small>TRAD-222 · TRADIEKITE · 31/12/2026</small>
+<h1>18 tính năng AI và việc cần làm tiếp</h1>
+<p><strong>Nếu bắt đầu tính năng mới, chọn Voice-to-Job.</strong> Thợ có thể tạo nháp việc ngay sau cuộc gọi. Nếu muốn hoàn tất phần đã xây, ưu tiên chạy lại trọn bộ kiểm thử hóa đơn.</p>
+<p>Trang chủ giới thiệu năm ví dụ. Ngoài trợ lý cuộc gọi nhỡ còn có nháp hóa đơn, tạo việc bằng giọng nói, quét biên lai và đọc giấy phép. Cả năm chưa mở công khai. Đọc giấy phép dùng chung phần OCR với biên lai và không có mã riêng trong danh sách 18 tính năng.</p>
+<nav aria-label="Nội dung"><a href="#list">Danh sách</a><a href="#trial">Cách thử</a><a href="#proof">Bằng chứng</a></nav>
+</header>
+<section id="list"><h2>Trạng thái và điều kiện để đi tiếp</h2>
+<p>Bảng đặt hai thử nghiệm đang làm lên đầu. Thứ tự bên dưới là đề xuất, chưa cam kết thời điểm phát hành.</p>
+<table aria-label="Danh sách tính năng AI">
+<thead><tr><th scope="col">Tính năng</th><th scope="col">Tình trạng và bước tiếp theo</th></tr></thead>
+<tbody>
+<tr><th scope="row"><span>AI-05</span>Missed Call Assistant</th><td>Đã nhận cuộc gọi trực tiếp 31 giây. Kết quả thu phím không hợp lệ. Chưa nối AI qua điện thoại. Cần kiểm tra nhận đủ sáu phím, thử hội thoại rồi mới đánh giá chuyển hướng cuộc gọi nhỡ.</td></tr>
+<tr><th scope="row"><span>AI-01</span>Invoice Generator</th><td>Đã có bản nội bộ. Lần chạy đầy đủ đạt 16/20 ca rõ và 8/10 ca cần thận trọng. Sáu ca đã sửa đều đạt khi thử riêng. Cần đủ ngân sách chạy lại 30 ca, đạt 18/20 và 10/10 trong cùng đợt.</td></tr>
+<tr><th scope="row"><span>AI-02</span>Voice-to-Job</th><td>Đề xuất xây tiếp. Đọc nội dung để điền nháp việc cho thợ duyệt. Chưa triển khai, cần ADR trước khi viết mã.</td></tr>
+<tr><th scope="row"><span>AI-04</span>Receipt Scanner</th><td>Chỉ mô phỏng. Core và worker chặn gửi ảnh thật. Cần xử lý dữ liệu nhạy cảm hiển thị trực tiếp trên ảnh và đối soát GST.</td></tr>
+<tr><th scope="row"><span>AI-03</span>Quote Generator</th><td>Đề xuất nháp hạng mục, thợ chốt giá. Kiểm tra chuyển báo giá đã duyệt sang việc và hóa đơn trước.</td></tr>
+<tr><th scope="row"><span>AI-06</span>Payment Follow-up</th><td>Soạn nhắc thanh toán. Cần đọc lại số dư trước khi thợ gửi.</td></tr>
+<tr><th scope="row"><span>AI-07</span>Customer Assistant</th><td>Viết lại hoặc dịch lời nhắn. Thợ duyệt nội dung và gửi.</td></tr>
+<tr><th scope="row"><span>AI-08</span>Job Summary</th><td>Tóm tắt công việc để bàn giao. Xác nhận nhu cầu ngoài hóa đơn và tách ghi chú riêng.</td></tr>
+<tr><th scope="row"><span>AI-10</span>Daily Briefing</th><td>Tóm tắt việc và nợ đến hạn. So sánh giá trị với màn Today.</td></tr>
+<tr><th scope="row"><span>AI-15</span>Materials Assistant</th><td>Gợi ý vật tư khi có dữ liệu đủ tin cậy để thợ kiểm tra.</td></tr>
+<tr><th scope="row"><span>AI-09</span>Smart Match</th><td>Đo các trường hợp quy tắc hiện tại nhận sai nghề rồi mới cân nhắc dùng AI.</td></tr>
+<tr><th scope="row"><span>AI-17</span>Review Assistant</th><td>Nháp trả lời đánh giá khi có đủ phản hồi thật. Chủ doanh nghiệp duyệt.</td></tr>
+<tr><th scope="row"><span>AI-13</span>Customer Memory</th><td>Gợi lại công việc cho khách quay lại. Cần lịch sử và quyền truy cập phù hợp.</td></tr>
+<tr><th scope="row"><span>AI-11</span>Pricing Assistant</th><td>Đối chiếu đơn giá khi có đủ việc tương tự của cùng doanh nghiệp.</td></tr>
+<tr><th scope="row"><span>AI-12</span>Schedule Optimizer</th><td>Gợi ý xử lý trùng lịch khi đã có địa chỉ và thời lượng đáng tin cậy.</td></tr>
+<tr><th scope="row"><span>AI-14</span>Profit Insights</th><td>Giải thích thu chi khi chi phí được ghi đủ theo từng việc.</td></tr>
+<tr><th scope="row"><span>AI-18</span>Business Coach</th><td>Cần nhiều kỳ kinh doanh có thể so sánh và báo cáo gốc.</td></tr>
+<tr><th scope="row"><span>AI-16</span>Website Builder</th><td>Thuộc gói website riêng. ADR-0078 đang chờ duyệt.</td></tr>
+</tbody></table>
+</section>
+<section id="trial"><h2>Bài thử đầu tiên cho Voice-to-Job</h2>
+<p>Thợ nói “Mai 9 giờ sáng sửa vòi cho Minh, làm một tiếng.” Nháp đề xuất sửa vòi, 9 giờ sáng mai theo giờ địa phương và thời lượng 60 phút. Nếu có hai khách tên Minh, để thợ chọn đúng người. Để trống địa chỉ còn thiếu.</p>
+<p>Đề xuất thử 30 mẫu giả, đo độ chính xác từng trường và thời gian sửa so với nhập tay. Thợ xác nhận trước khi lưu. Không tự gửi SMS hoặc đặt lịch.</p>
+</section>
+<section id="proof"><h2>Đối chiếu với hồ sơ dự án</h2>
+<figure><img src="inventory.png" alt="Kết quả đếm 18 mã AI duy nhất và năm ví dụ trên trang chủ.">
+<figcaption>Đọc danh sách sản phẩm và ADR-0158, kiểm tra mỗi mã xuất hiện đúng một lần. Kết quả khớp 18 mã và năm ví dụ. Nhãn trên trang chủ mô tả phạm vi giới thiệu.</figcaption></figure>
+<figure><img src="inbound.png" alt="Biên bản TRAD-221 xác nhận cuộc gọi dừng khi kết quả thu phím không hợp lệ.">
+<figcaption>Đọc báo cáo của cuộc gọi thật để xác định đã nối âm thanh hai chiều chưa. Bản ghi xác nhận đã nhấc máy và dừng trước OpenAI. Nội dung phím được ẩn.</figcaption></figure>
+</section>
+<footer>Rà soát tại <code>d75dabb</code>. Đối chiếu đặc tả AI <code>2dd73d9</code>, kiểm thử hóa đơn <code>4002086</code>, bảo vệ ảnh <code>c96642c</code>, thứ tự ưu tiên <code>1a4b094</code> và ADR-0125, 0129, 0130, 0152, 0158, 0167, 0170. Ưu tiên quyết định đã ký khi đặc tả còn ghi trạng thái cũ. Không gọi nhà cung cấp, mở lượt hoặc chạy lại thử nghiệm trong lần rà soát này.<br><a href="#top">Về đầu trang</a></footer>
+</main></body></html>
