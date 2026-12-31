@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradieKite · Sửa tin nhắn OTP SMS sang tiếng Anh Úc</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8faf7;color:#163234;font:17px/1.55 -apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:1000px;margin:auto;padding:38px 26px}
+section,header{border-bottom:1px solid #c3d1cc;padding:14px 0 22px}
+h1,h2{letter-spacing:-.025em;line-height:1.2;margin:12px 0}
+h1{font-size:clamp(30px,4.6vw,42px)}h2{font-size:24px}p,figure{margin:12px 0}
+a,small,th{color:#075c4f;font-weight:670}
+a{display:inline-flex;min-height:44px;align-items:center;margin-right:18px;text-underline-offset:4px}
+a:focus-visible{outline:3px solid #157a72;outline-offset:2px}
+figcaption,footer{margin:12px 0;color:#335359;font-size:.95em}
+img{width:100%;height:auto;display:block;border-radius:7px;border:1px solid #c9d7d2}
+table{width:100%;border-collapse:collapse;font-size:16px}
+td,th{text-align:left;vertical-align:top;border-bottom:1px solid #c9d7d2;padding:12px 8px}
+th[scope=row]{width:28%}
+code{background:#e9f1ee;color:#0c473e;padding:2px 6px;border-radius:4px;font-size:.9em}
+.badge{display:inline-block;background:#dcf5ea;color:#0c4d39;border:1px solid #8bd0b3;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:650}
+@media(max-width:600px){main{padding:16px}body{font-size:16px}th[scope=row]{width:38%}td,th{padding:10px 5px;overflow-wrap:anywhere}}
+</style>
+</head>
+<body><main>
+<header id="top">
+<small>HOTFIX · TRADIEKITE API · 31/12/2026</small>
+<h1>Sửa tin nhắn OTP SMS sang tiếng Anh Úc</h1>
+<p><span class="badge">VERIFIED LOCAL</span></p>
+<p>Chuyển nội dung tin nhắn OTP trong <code>sendOtpSms</code> từ tiếng Việt sang tiếng Anh Úc chuẩn GSM-7 (75 ký tự, 1 phân đoạn SMS, đúng thời hạn <code>OTP_EXPIRY_SECONDS = 300</code> tức 5 phút) và bổ sung unit test xác minh payload gửi tới Twilio. Không thay đổi kiến trúc hay hợp đồng API.</p>
+<nav aria-label="Điều hướng báo cáo">
+  <a href="#summary">Thay đổi &amp; Commit</a>
+  <a href="#checks">Kiểm tra</a>
+  <a href="#proof">Ảnh kiểm chứng</a>
+</nav>
+</header>
+
+<section id="summary">
+<h2>Thay đổi và mã commit</h2>
+<table aria-label="Tóm tắt thay đổi và commit">
+<tbody>
+<tr><th scope="row">Commit đã xác minh</th><td><code>870d3a9</code> — <code>fix(api): send OTP SMS in Australian English</code></td></tr>
+<tr><th scope="row">Tệp đã sửa</th><td><a href="../../../tradie-kite-api/src/services/sms.service.ts">tradie-kite-api/src/services/sms.service.ts</a><br><a href="../../../tradie-kite-api/tests/unit/sms.transactional.test.ts">tradie-kite-api/tests/unit/sms.transactional.test.ts</a></td></tr>
+<tr><th scope="row">Nội dung mới</th><td><code>Your TradieKite verification code is ${code}. It expires in 5 minutes.</code></td></tr>
+<tr><th scope="row">Dịch vụ mô phỏng &amp; phần chưa kiểm chứng</th><td>Unit test dùng Twilio SDK và Redis mô phỏng, dùng số thử giả lập <code>+61412345678</code> / mã <code>123456</code> (không gửi SMS thật). 25 tệp integration test phụ thuộc PostgreSQL/Redis loopback bị bỏ qua do không nạp môi trường DB thử trong đợt chạy này; gửi SMS thật qua Twilio Live cần kiểm tra trên staging.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="checks">
+<h2>Kết quả kiểm tra</h2>
+<table aria-label="Kết quả kiểm tra kỹ thuật">
+<thead><tr><th scope="col">Lệnh kiểm tra</th><th scope="col">Kết quả</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>npm run type-check</code> (Core API)</th><td>Đạt — 0 lỗi kiểu TypeScript.</td></tr>
+<tr><th scope="row"><code>npx vitest run tests/unit/sms.transactional.test.ts tests/unit/auth.otp.test.ts tests/unit/auth.dev-otp.test.ts</code></th><td>Đạt — 3/3 tệp, 19/19 ca kiểm thử (gồm ca mới xác minh đúng chuỗi tiếng Anh Úc và thời hạn 5 phút).</td></tr>
+<tr><th scope="row"><code>npm test</code> (Core API)</th><td>Đạt — 76 tệp đạt (567 ca đạt, 0 thất bại); 25 tệp integration phụ thuộc DB loopback tự bỏ qua (183 ca skipped).</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="proof">
+<h2>Ảnh kiểm chứng</h2>
+<figure>
+  <img src="diff.png" alt="Diff của commit 870d3a9 thay chuỗi tiếng Việt trong sendOtpSms bằng tiếng Anh Úc và thêm unit test cho sendOtpSms.">
+  <figcaption><strong>Thao tác:</strong> Chạy <code>git show</code> trên commit <code>870d3a9</code> sau khi sửa <code>sms.service.ts</code> và thêm test vào <code>sms.transactional.test.ts</code>. <strong>Kỳ vọng:</strong> Chỉ đổi đúng 1 dòng nội dung SMS sang tiếng Anh Úc (5 phút) và thêm unit test xác minh payload gửi Twilio. <strong>Quan sát thực tế:</strong> Diff gọn 2 tệp (+34/-1 dòng), nội dung SMS mới là <code>Your TradieKite verification code is ${code}. It expires in 5 minutes.</code>, không sửa tệp ngoài phạm vi.</figcaption>
+</figure>
+<figure>
+  <img src="test-results.png" alt="Kết quả chạy npm run type-check không lỗi, 19 trên 19 test OTP và SMS đạt, và tổng bộ npm test đạt 567 ca, 0 ca lỗi.">
+  <figcaption><strong>Thao tác:</strong> Chạy <code>npm run type-check</code>, bộ unit test OTP/SMS và toàn bộ <code>npm test</code> trong <code>tradie-kite-api</code> với Twilio/Redis mô phỏng. <strong>Kỳ vọng:</strong> Không lỗi kiểu và toàn bộ ca unit test đều đạt. <strong>Quan sát thực tế:</strong> Type-check đạt, 19/19 test OTP &amp; SMS đạt, toàn bộ suite đạt 567/567 ca thực chạy (0 thất bại; 25 tệp integration phụ thuộc DB loopback tự bỏ qua).</figcaption>
+</figure>
+</section>
+
+<footer>
+Báo cáo kiểm chứng hotfix OTP SMS · Commit mã nguồn: <code>870d3a9</code> · Dữ liệu thử an toàn, không gửi SMS thật.<br>
+<a href="#top">Về đầu trang</a>
+</footer>
+</main></body>
+</html>
