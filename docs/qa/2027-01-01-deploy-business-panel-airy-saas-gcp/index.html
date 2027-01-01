@@ -75,7 +75,7 @@
         <span class="pill">Revision: <code>tm-business-temp-00010-qim</code></span>
         <span class="pill">Rollback Baseline: <code>tm-business-temp-00007-vox</code></span>
         <span class="pill">Deployed Commit: <code>e72a293</code></span>
-        <span class="pill warn">Core API deploy held pending DB migrations 0036 &amp; 0037</span>
+        <span class="pill ok">CORE API LIVE: <code>tm-core-temp-00045-xal</code> (38/38 migrations)</span>
       </div>
     </header>
 
@@ -177,9 +177,10 @@
       </figure>
     </div>
 
-    <h2>4. Pending Follow-up: Core API (<code>tm-core-temp</code>)</h2>
+    <h2>4. Live Core API (<code>tm-core-temp</code>) &amp; Neon Core Dev Migrations</h2>
     <ul>
-      <li><strong>Core API intentionally held at <code>tm-core-temp-00042-ted</code>:</strong> Deploying the updated Core API code requires applying Drizzle migrations <code>0036_org_invoice_due_days.sql</code> and <code>0037_team_invites_and_join_code.sql</code> to the Core Dev Neon database first using the owner connection string in 1Password (<code>op</code> CLI was not signed in during this session). Once applied, run <code>docs/deploy-api-gcp.md</code> so the live <code>/v1/insights/*</code>, <code>/v1/digest/latest</code>, <code>/v1/settings*</code>, and <code>/v1/team*</code> Panel screens connect end-to-end against Core Dev API.</li>
+      <li><strong>Neon Core Dev DB migrated (`36 → 38`):</strong> Applied <code>0036_org_invoice_due_days.sql</code> and <code>0037_team_invites_and_join_code.sql</code> via 1Password owner credentials; verified all 8 new columns on <code>organisations</code> and <code>group_invitations</code> and confirmed read access for restricted runtime role <code>tm_core_runtime</code>.</li>
+      <li><strong>Core API deployed to <code>tm-core-temp-00045-xal</code> (100% traffic):</strong> Built from commit <code>723e794</code> (digest <code>sha256:3383b114d43d195319adf42d73ae3560ee8feba4144ae603dc8b9f710950b1ee</code>, rollback baseline <code>tm-core-temp-00042-ted</code>). Live smoke checks passed on <code>https://dev-api.tradiekite.com.au/health</code> (<code>200 ok</code>), <code>/docs/json</code> (<code>334 paths</code>), and <code>/api/v1/jobs</code> (<code>401</code>). Ephemeral build SA <code>tm-build-1798813155</code> and staging files removed.</li>
     </ul>
   </div>
 </body>
