@@ -1,52 +1,75 @@
-# TradieKite • Lần phát hành đầu tiên
+# TradieKite · Baseline ra mắt Free và Solo
 
-**Chưa sẵn sàng mở công khai · 30/12/2026 · TRAD-55**
+**Chưa mở công khai** · 02/01/2027 · TRAD-247 · Đối chiếu từ `35a1a45`
 
-**Bắt đầu từ [thứ tự hoàn thiện ADR](decisions/PRIORITIES.md).** TRAD-168 đã sửa ba lỗi P0 về đồng bộ, chữ ký và chọn khách. TRAD-170 đã kiểm tra mã tại `7e14e4d` trong môi trường tách biệt. Còn cần xác minh staging và thiết bị thật.
+**Việc tiếp theo là TRAD-13.** Ghi phiên bản ứng viên ở bước 0, sau đó xác minh danh tính trên staging. Bắt đầu bằng một số điện thoại thử mới. Kiểm tra đúng một tổ chức, một hồ sơ Owner và Web vào đúng Panel. Lưu kết quả trước khi sửa code.
 
-Đối chiếu các lần kiểm thử trước về [Free và Solo](qa/2026-12-28-completeness-verification.md), [chữ ký ứng dụng, push, liên kết và worker](qa/2026-12-29-delivery.md) và [đồng bộ ngoại tuyến, thuê bao, duyệt hồ sơ](qa/2026-12-29-offline-subscription-review.md).
+[7 đề xuất chờ duyệt và phần Panel còn thiếu](decisions/PRIORITIES.md) · [Tra cứu 188 hồ sơ ADR](decisions/LAUNCH-AUDIT.md) · [Phạm vi ADR-0015](decisions/2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) · [Trình tự ADR-0017](decisions/2026-12-01-launch-delivery-sequence.md)
 
-Mục tiêu cho thợ làm độc lập là mở Today, biết việc tiếp theo, hoàn tất công việc và biết chính xác khách còn nợ bao nhiêu. Khách mở liên kết trên web để theo dõi việc, duyệt báo giá và kiểm tra hoá đơn. Core giữ trạng thái dùng chung cho cả hai bên.
+## Lần đầu phải làm được gì?
 
-Áp dụng [phạm vi Free và Solo](decisions/2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) và [thứ tự phát hành](decisions/2026-12-01-launch-delivery-sequence.md) cho app, web và API Core. Đây là checklist thực thi. Các thay đổi luồng vẫn cần ADR được duyệt.
+Một thợ độc lập mở Today, biết việc tiếp theo, làm xong, lập hóa đơn và biết khách còn nợ bao nhiêu. Khách có thể đặt việc, theo dõi, duyệt báo giá và thanh toán qua link. Core giữ trạng thái dùng chung.
+
+- **Free** có tối đa 30 việc/tháng. Thử ở mốc 29, 30 và 31, cả hai lần tạo đồng thời. Giữ hóa đơn, GST, thu tiền qua link hoặc QR, offline, checklist và hạn việc theo [điều khoản hiện hành](legal/terms-and-conditions.md).
+- **Solo** là gói Core trả phí duy nhất. A$19/tháng cho thành viên sáng lập khi duy trì thuê bao, A$29/tháng giá chuẩn. Không hứa tự động dùng thử 7 ngày theo bản đặc tả cũ. Kiểm tra giá, quyền, hủy và hết hạn. Thanh toán của khách đi thẳng tới tài khoản thợ qua Stripe Connect, phí nền tảng 0%.
+- **Business Panel và app** tiếp tục theo phạm vi đã duyệt. Với Free/Solo, xác minh phần giao nhau như danh tính, dữ liệu tổ chức, liên kết khách và tiền. Kiểm tra Panel với tổ chức chưa từng mua website và đã hủy. Việc mở riêng các tính năng Panel phải có bằng chứng của từng ADR.
+- **Giữ ngoài đợt này** việc mở Team/Enterprise, Website Add-on, IAP, AI/OCR/thoại mới, tự động gửi SMS và nhà cung cấp kế toán mới. Không dùng mẫu, dữ liệu giả hay tài khoản có website để thay bằng chứng bắt buộc. Tap to Pay và Xero cần kiểm chứng riêng trước khi bật hoặc quảng bá. Nếu thiếu quyền lợi đã cam kết, xin quyết định phạm vi trước khi bán.
+
+## Cách chọn đúng một việc
+
+Chọn bước đầu chưa đạt. Ghi **luồng → điều kiện chưa đạt → cách thử → bằng chứng để đóng**. Nếu đã có code, chạy lại ca còn thiếu. Chỉ sửa lỗi tái hiện được trong ca đó. Không nhân tiện đổi giao diện, thay thư viện hay dọn toàn bộ dự án. Thay đổi luồng, hợp đồng hoặc kiến trúc vẫn theo [quy trình duyệt](../AGENTS.md#2-mandatory-3-stage-workflow).
+
+Nếu chưa có staging, chuẩn bị số liệu đối chiếu C1 bằng [test danh tính](../tradie-kite-api/tests/integration/c1-identity.test.ts) và [test phiên](../tradie-kite-api/tests/integration/session-profile.test.ts) trên DB tạm. Ghi điều kiện còn thiếu. Không đánh dấu đạt bằng mock. Khi nghiệm thu, ghi ngày, SHA từng dịch vụ, bản app, môi trường, kết quả và đường dẫn bằng chứng an toàn tại dòng tương ứng. Giữ mỗi thay đổi trong một phạm vi, tối đa một migration mỗi PR theo ADR-0017.
 
 ## P0 · Điều kiện phát hành
 
-| Việc | Bằng chứng hiện tại | Điều kiện để đóng |
+| Thứ tự | Bằng chứng hiện có | Cần đạt trên bản ứng viên |
 | --- | --- | --- |
-| 1. Chốt bản kiểm thử | Mã nguồn tại `7e14e4d` đã qua kiểm thử local. [Migration 0024](../tradie-kite-api/drizzle/0024_job_completion_proofs.sql) bổ sung bằng chứng hoàn tất việc. | Ghi SHA thực tế trên staging và xác nhận đủ migration theo thứ tự trước khi triển khai Core. Nếu cần lùi, tắt hai thao tác mới, giữ bảng, dữ liệu và khả năng xoá tài khoản theo [ADR-0147](decisions/complete/2026-12-30-job-completion-proof-api.md). Kiểm tra [cách quay lui Core](deploy-api-gcp.md). |
-| 2. Xác minh danh tính · TRAD-13, TRAD-11 | [ADR-0097](decisions/2026-12-26-account-controls-and-reauthentication.md) đã qua kiểm thử local. | Đối chiếu [backfill C1](decisions/complete/2026-11-30-c1-identity-backfill-personal-orgs-profiles.md) trên bản sao trước staging. Đăng ký tạo một tổ chức và một chủ sở hữu. Lần gửi OTP thứ sáu trong một giờ bị chặn. Web mở đúng tổ chức, Business API trả 401 khi Core ngừng chạy. Thử hai tổ chức, thu hồi phiên và xoá tài khoản như bên dưới. |
-| 3. Đối soát tiền và đồng bộ | [TRAD-168](qa/2026-12-30-provider-independent/README.md) đã kiểm tra F01–F03 với dữ liệu thử. Đã thử [thanh toán, thuê bao và mất phản hồi](qa/2026-12-29-offline-subscription-review.md) với dịch vụ mô phỏng. | Thử trên hai máy, gồm cả mất mạng và mở lại app. Kiểm tra đúng khách, đúng chữ ký, sổ tiền mặt và biên nhận. Dùng Stripe test mode kiểm tra đúng tài khoản thợ, phí nền tảng 0%, bấm hai lần và phát lại webhook chỉ ghi một lần. Thử cả thất bại và huỷ. [Checkout Solo A$19 và webhook Sandbox](qa/2026-12-30-solo-checkout-sandbox.md) đã qua trên Core cục bộ. Thử webhook staging và đường về từ Stripe Checkout, Portal trên bản app nội bộ. [TRAD-177](qa/2026-12-30-solo-web-checkout.md) đã qua Checkout và Portal trên web với đường về HTTPS cục bộ. Còn kiểm tra cookie và đường về trên tên miền staging. Hoãn IAP trên iOS và Android đến khi có tài khoản Apple Developer. |
-| 4. Chặn trang mẫu và bảo vệ liên kết · TRAD-57, TRAD-9 | Bốn URL mẫu trả 404 trong production build local theo [ADR-0094](decisions/2026-12-26-isolate-customer-payment-prototypes.md). Đã kiểm tra riêng link [báo giá](decisions/2026-12-28-quotes-and-customer-decisions.md) và [thanh toán](decisions/2026-12-28-invoice-payment-links-and-receipts.md) ở local. | Trước khi triển khai, kiểm tra mẫu SMS/email ngoài repo và link đã cấp. Chuyển app, web và Core theo ADR-0096 bên dưới. Thử lại trên staging với SMS gửi tới máy thử, link sai mục đích, hết hạn và đã thu hồi. Xác nhận chống bot và giới hạn gửi biểu mẫu công khai theo TRAD-10. |
-| 5. Bản cài di động | Hai gói iPhone `build-device` dùng profile development, thiếu quyền APNs, Sign in with Apple, Associated Domains, Tap to Pay và thiếu cấu hình Firebase. | Kiểm tra [quyền trên bản phân phối, push và liên kết](qa/2026-12-29-delivery.md). Chỉ bật [Tap to Pay](decisions/2026-12-29-tap-to-pay-recovery.md) khi đã có quyền, thử huỷ và khôi phục giao dịch trên thiết bị thật. |
+| 0 · Chốt bản | [GCP Dev](qa/2027-01-01-deploy-business-panel-airy-saas-gcp/index.html) có Core từ `723e794`, 38 migration đến 0037 và Panel đã lên Dev. Ảnh Panel dùng API mô phỏng. | Ghi SHA Core, worker, Web, Panel và bản iOS/Android. Kiểm tra CI cùng phiên bản, lịch sử migration từng DB, sao lưu và [quay lui](deploy-api-gcp.md). Không chạy lại migration đã áp dụng. |
+| 1 · Danh tính · TRAD-13 | [C1](decisions/complete/2026-11-30-c1-identity-backfill-personal-orgs-profiles.md) và [kiểm soát tài khoản](decisions/2026-12-26-account-controls-and-reauthentication.md) có bằng chứng local. | So số liệu backfill trên bản sao được phép trước staging. Đăng ký một lần, một Owner. Lần gửi OTP thứ sáu trong giờ bị chặn. Đăng nhập Web đúng tổ chức. Business API trả 401 khi mô phỏng Core ngừng trong môi trường cô lập. Hai tổ chức không thấy dữ liệu của nhau. Thử thu hồi và xóa như bên dưới. |
+| 2 · Thu tiền | [F01–F13](decisions/PRIORITIES.md) có bản sửa local. Có [test sổ thanh toán](../tradie-kite-api/tests/integration/phase-1-payments.test.ts). | Hai máy, offline rồi mở lại. Job hủy không thu, đúng khách, lưu chữ ký trước, A$110 đã nhận A$30 chỉ thu A$80. Stripe test đúng tài khoản, phí 0%, bấm đôi và phát lại webhook vẫn một bút toán. Thử hủy, lỗi và mất phản hồi. Kiểm chứng đối soát khi thiếu webhook. |
+| 3 · Link và biểu mẫu | [Trang mẫu](decisions/2026-12-26-isolate-customer-payment-prototypes.md), [link có hạn](decisions/2026-12-26-customer-link-purpose-and-expiry.md), [giới hạn đặt việc](../tradie-kite-api/src/routes/public/directory.ts) và [intake Panel](../tradie-kite-business/panel/server/routes/intake.ts) đã có mã. | Thử link thật qua máy thử, sai mục đích, cũ, hết hạn, thu hồi, không lộ token, mẫu trả 404. Chỉ hiện đã trả khi Core xác nhận. Thử gửi lặp, chống lạm dụng và bàn phím trên form đang mở. Tách phần website của TRAD-10 theo [phạm vi](decisions/PRIORITIES.md). |
+| 4 · Thuê bao Solo | [Stripe Sandbox](qa/2026-12-30-solo-checkout-sandbox.md) và [Checkout, Portal qua HTTPS local](qa/2026-12-30-solo-web-checkout.md) đã thử. | Hai tài khoản, đổi hồ sơ, webhook trễ hoặc lặp, cookie và đường về Web/app nội bộ. Quyền do Core xác nhận. Giữ IAP hoãn theo [0155](decisions/2026-12-30-solo-web-stripe-and-native-iap.md). |
+| 5 · Phân phối | [Profile iOS đã kiểm tra](qa/2026-12-29-delivery.md) hết hạn 01/01/2027 theo giờ Brisbane. Chưa có bằng chứng thay thế cho bản phát hành. | Kiểm tra chữ ký, APNs, Apple Sign-In, Associated Domains, Firebase, push, deep link và hàng đợi worker. Trên máy đủ quyền, thử [hủy và khôi phục Tap to Pay](decisions/2026-12-29-tap-to-pay-recovery.md) bằng chế độ test. |
 
-## P1 · Hoàn tất trước khi mở công khai
+## P1 · Nghiệm thu B8 và luồng công khai
 
-1. **Báo giá · TRAD-8.** App đã hỗ trợ [tạo và lưu báo giá](../tradie-kite-app/src/screens/invoices/QuoteScreen.tsx). [Kiểm thử local](qa/2026-12-28-completeness-verification.md) đã xác nhận hai lượt duyệt đồng thời chỉ tạo một việc. Trên staging, tạo, lưu, mở lại và chia sẻ từ app. Thử cả duyệt và từ chối trên web. Kiểm tra trạng thái sau khi tải lại và đối chiếu dòng hàng khi lập hoá đơn.
-2. **Chi phí và thuế.** Đã kiểm tra [quyền, chi phí và kỳ báo cáo](../tradie-kite-api/tests/integration/earnings-expenses.test.ts) ở local. Đối chiếu lại GST, kỳ BAS, báo cáo năm và PDF trên staging, gồm tài khoản không phải chủ sở hữu. Theo [spec B8](specs/2026-12-05-b8-launch-slices-1-2-trust-and-expenses-tax.md).
-3. **Khách hàng và hoá đơn · TRAD-12.** Tạo khách → đặt lịch → hoàn thành việc → lập hoá đơn nhiều dòng. [InvoiceDetailScreen](../tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx) đã hiển thị danh sách. Kiểm tra số lượng, đơn giá, GST, tổng và lịch sử theo khách trước khi đóng ticket. Lời mời SMS riêng chờ quyết định [ADR-0005](decisions/2026-11-28-mobile-invite-screen.md).
-4. **Web công khai.** Thử /find và /match → hồ sơ → /book → app nhận và quyết định một lần → /track đúng việc. Phân biệt preview mẫu với yêu cầu thật. Kiểm tra nhãn TradieKite, Free 30 việc/tháng, Solo A$19 sáng lập và A$29 chuẩn, liên kết tải app, nội dung mẫu và metadataBase theo domain phát hành.
+| Luồng | Ca phải qua sau P0 |
+| --- | --- |
+| Báo giá · TRAD-8 | [Tạo, lưu và cấp link](../tradie-kite-app/src/screens/invoices/quotes.ts) đã có. Mở lại, gửi, duyệt hai lần chỉ tạo một job, từ chối không có job. App đọc lại đúng trạng thái, giá và dòng hàng. Kiểm tra truy vấn B8 giới hạn theo tổ chức, không chỉ theo `tradie_id`. |
+| Chi phí | Tạo, sửa, xoá, thử đồng bộ lại, đối chiếu GST, biên nhận, giới hạn quyền và không trùng khoản chi theo [B8](specs/2026-12-05-b8-launch-slices-1-2-trust-and-expenses-tax.md). |
+| Khách và hóa đơn · TRAD-12 | [Chi tiết hóa đơn](../tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx) đã có. Tạo khách → đặt lịch → hoàn tất → lập hóa đơn. Đọc từng dòng bằng trình đọc màn hình, so số lượng, giá, GST, tổng và lịch sử đúng khách. Quyết định lời mời SMS riêng theo 0005. |
+| Báo cáo thuế | So sổ tiền mặt, ngày biên nhận, kỳ BAS, năm tài chính và PDF. Chặn tài khoản không phải Owner. Nếu bật Xero, [thử lại trên tổ chức Xero thử nghiệm](qa/2026-12-28-completeness-verification.md), mỗi giao dịch đúng một lần. |
+| Web công khai | /find hoặc /match → hồ sơ → /book → app nhận đúng một yêu cầu → /track đúng việc. Thử khi GPS mất tín hiệu. Kiểm tra liên kết tải, điều khoản, giá và nội dung mẫu trên tên miền đích. |
 
 ## Quyết định phát hành · TRAD-14
 
 - [ ] Cùng một bản staging chạy trọn hai ca trên iOS, Android và web di động. Ca đầu tạo việc từ app và thu tiền mặt. Ca sau nhận yêu cầu web, gửi báo giá, khách duyệt, lập hoá đơn và thử thanh toán thành công lẫn thất bại.
 - [ ] Lưu SHA, phiên bản app, kết quả từng ca, ảnh đã che dữ liệu và mã giao dịch test. Không còn lỗi mất dữ liệu, sai quyền, sai tiền hay xác nhận giả.
-- [ ] Kiểm tra bàn phím, VoiceOver/TalkBack, cỡ chữ 200%, giảm chuyển động, trạng thái tải/lỗi và thử lại. Xác nhận worker, webhook, cảnh báo lỗi và cách quay lui trước khi phát hành.
-- [ ] Nếu còn thiếu luồng B8, xin quyết định thay đổi phạm vi trước khi cắt. Hoãn Business, Team, Enterprise, tính năng mới và các đợt đổi giao diện chỉ vì thẩm mỹ. Với phần đã có như Smart Match, tập trung kiểm tra hồi quy.
+- [ ] Kiểm tra bàn phím, VoiceOver/TalkBack, cỡ chữ 200%, giảm chuyển động, trạng thái tải/lỗi và thử lại. Kiểm tra vùng chạm 44×44 px trên web, 44×44 pt trên iOS và 48×48 dp trên Android. Xác nhận worker, webhook, cảnh báo lỗi và cách quay lui trước khi phát hành.
+- [ ] Nếu còn thiếu luồng B8, xin quyết định thay đổi phạm vi trước khi cắt. So lời hứa trên web và điều khoản với quyền đã thử. Rà soát pháp lý, nội dung tiền mặt, thuế và bản PDF theo [hướng dẫn sản phẩm](TradieMate%20%E2%80%94%20Feature%20Guide%20and%20Product%20Specification.md). Ghi quyết định mở hoặc hoãn. Chỉ merge và phát hành khi được phép.
 
 ## Chuyển sang link khách mới · ADR-0096
 
-1. Thử migration 0018 sau 0017 trên DB staging riêng. Chuẩn bị app và web tương thích. Xác minh WEB_APP_URL và NEXT_PUBLIC_API_URL đúng môi trường. Loại header X-Customer-Link và fragment khỏi log, analytics, báo lỗi và proxy. Tắt ghi lại link qua dịch vụ rút gọn.
-2. Thông báo người dùng về việc link cũ mất hiệu lực. Tạm dừng cấp link, đợi hết chuyến cũ. Migration chặn khi còn link cũ đang di chuyển chưa hết hạn. Chạy migration và chuyển Core cùng web, chỉ mở lại sau khi app tương thích.
+1. Với DB cũ chưa có 0018, thử nâng cấp từ 0017 trên bản sao riêng. Nếu đã có 0018, chỉ xác minh kết quả và chạy các ca hồi quy. Chuẩn bị app và web tương thích. Xác minh WEB_APP_URL và NEXT_PUBLIC_API_URL đúng môi trường. Loại header X-Customer-Link và fragment khỏi log, analytics, báo lỗi và proxy. Tắt ghi lại link qua dịch vụ rút gọn.
+2. Chỉ với hệ thống đang chuyển từ link cũ, thông báo người dùng về việc link cũ mất hiệu lực. Tạm dừng cấp link, đợi hết chuyến cũ. Migration chặn khi còn link cũ đang di chuyển chưa hết hạn. Chạy migration và chuyển Core cùng web, chỉ mở lại sau khi app tương thích.
 3. Từ app dùng hai thiết bị kiểm tra SMS giữ nguyên fragment, chia sẻ lại khi mở app, đổi chuyến, huỷ, kết thúc GPS và review sau khi trả tiền. Xác minh 404 với link cũ. Nếu lỗi, ngừng cấp link và sửa tiếp, không khôi phục cột token rõ.
 
 ## Kiểm tra tài khoản trên staging · ADR-0097
 
-1. Chỉ dùng tài khoản thử. Áp dụng migration 0019 sau 0018, cập nhật Core và worker. Trước khi phát hành app, kiểm tra lịch BullMQ account-document-cleanup chạy mỗi 5 phút và quyền liệt kê, xoá tệp trong bucket R2 thử.
+1. Chỉ dùng tài khoản thử. Xác minh 0019 sau 0018 trên DB đích, cùng bản Core và worker tương thích. Trước khi phát hành app, kiểm tra lịch BullMQ account-document-cleanup chạy mỗi 5 phút và quyền liệt kê, xoá tệp trong bucket R2 thử.
 2. Đăng nhập cùng tài khoản trên hai máy. Sau 10 phút, xác thực lại rồi xác nhận thủ công trong Account → Security. Kiểm tra cả hai phiên, push và link cá nhân hết hiệu lực. Trên máy còn việc offline, thử đồng bộ lỗi rồi thử lại. Không mất hàng đợi.
 3. Thử xoá khi còn thành viên, khi mất mạng và khi huỷ. Sau đó dùng tài khoản thử không còn thành viên. Xác minh chứng từ và lịch sử org khác. Kiểm tra VoiceOver, TalkBack, cỡ chữ 200% và phím Back.
 4. DELETE /account trả 202 và cleanup_pending khi quyền truy cập đã bị thu hồi. Worker chờ ít nhất 6 phút để URL upload cũ hết hạn rồi xử lý prefix documents/{accountId}/. Mô phỏng mất kết nối với R2 thử, xác minh còn document_cleanup_due_at, khôi phục và kiểm tra mốc chỉ được xoá khi prefix rỗng. Nếu còn lỗi, giữ tính năng ngoài bản phát hành. Không khôi phục phiên đã thu hồi.
 5. Xác nhận luồng huỷ thuê bao bên nhà cung cấp trước khi mở cho người dùng trả phí. Xoá tài khoản không tự huỷ thuê bao. Xác nhận lịch xử lý chứng từ hết thời hạn lưu giữ riêng.
+
+## Bằng chứng local · 02/01/2027 · TRAD-247
+
+Đối chiếu `35a1a45` và cập nhật duy nhất bài kiểm tra Web ở `4f230af`. App qua 963/963 test. Trong các bộ được chọn, Core qua 246/246, Panel qua 114/114 giao diện và 26/26 máy chủ. Đã chạy với PostgreSQL 17 và Redis tạm, migrations Core 0000–0037, phiên, Core phía Panel và nhà cung cấp bên ngoài được mô phỏng ở các ca liên quan.
+
+Web qua type-check, lint, build, cách ly mẫu 11/11. Giao diện và điều khoản đạt 64/64 trên mỗi trình duyệt Chromium và WebKit. Dùng production build local, `ENABLE_WEBSITE_ADDON=false`, cấu hình HTTPS thử cho `WEB_APP_URL`, `BUSINESS_PANEL_URL`, `CORE_AUTH_URL` và `NEXT_PUBLIC_API_URL`. Chạy [test UX](../tradie-kite-web/scripts/check-web-ux.mjs) và [test điều khoản](../tradie-kite-web/scripts/check-join-legal.mjs) với cùng cấu hình, giữ `WEB_TEST_ORIGIN` trên loopback. Đích /sites trở về /dashboard, hướng đến lịch hoặc khách vẫn được giữ.
+
+Chưa chạy trọn CI, staging, giao dịch thật hay thiết bị thật trong lần này. Kết quả ở các mốc dưới đây chỉ áp dụng cho phiên bản ghi tại từng mốc.
 
 ## Bằng chứng local · 30/12/2026 · TRAD-170
 

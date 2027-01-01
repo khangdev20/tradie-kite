@@ -2,6 +2,13 @@
 
 > **Central Vendor-Agnostic Agent Constitution** — Applies to every AI coding agent (Claude Code, Cursor, Antigravity, Windsurf, Cline, Codex...) working on this repository.
 
+## First launch
+
+- Start launch work at [the Free and Solo baseline](docs/first-launch.md). For an open-ended request to continue, take the first unverified step there. For a specific request, stay on that task. Keep independent Panel work within its signed scope.
+- Name the user journey, the failed or unverified check and the evidence that would close it. Check [the ADR inventory](docs/decisions/LAUNCH-AUDIT.md) by filename and verify the current code before editing. An open ticket, an unchecked box or an approved design alone does not establish a missing feature.
+- If evidence is missing, reproduce or verify first. Fix only confirmed gaps in that task. Leave unrelated cleanup, redesigns, new providers and optional features out of the diff. When staging or a device is unavailable, record the missing check and work on the next verifiable part of the same journey.
+- Record the revision, environment and result against the relevant check. Keep local, simulated, Dev and staging evidence separate. Update the affected baseline or inventory entry when the decision or release evidence changes. Existing approval and release rules still apply.
+
 ## Business Panel and mobile app first
 
 - Defer all Website Add-on work until **both** the Business Panel (`tradie-kite-business/panel`) and the mobile app (`tradie-kite-app`) are complete. This includes the site builder, templates, publishing, storefront, custom domains, DNS and website analytics. Earlier approvals and design boards do not move this work ahead of either product.

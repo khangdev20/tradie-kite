@@ -2,7 +2,7 @@
 
 This directory stores records of architecture decisions, technical design, and user accessibility audits (**ADR + Human Accessibility Audit**).
 
-Start with [Free and Solo priorities](./PRIORITIES.md) for the next local checks, release blockers and proposals awaiting approval. See the [launch checklist](../first-launch.md) for verification steps.
+Start with the [Free and Solo launch baseline](../first-launch.md). See the [decision queue](./PRIORITIES.md) for unresolved choices and the [ADR inventory](./LAUNCH-AUDIT.md) for implementation evidence by filename. The dated lists below are historical selections.
 
 ## Business Panel
 
@@ -19,7 +19,8 @@ Build the Panel independently of the Website Add-on. [The repository priority](.
 | [ADR-0179](./2027-01-01-business-panel-schedule-chronokit.md) | `APPROVED` | Integrate ChronoKit (`packages/chronokit`) into the Business Panel Schedule screen with timezone adapter and keyboard fallback (theme synced to Field-Clarity by ADR-0182). |
 | [ADR-0179 (Light Dashboard)](./archive/2027-01-01-business-panel-light-dashboard.md) | `REJECTED` | Archived — superseded by ADR-0182 (Stitch `TradieKite Field-Clarity`). |
 | [ADR-0180](./2027-01-01-business-panel-missed-call-sms-preferences.md) | `APPROVED` | Persist STOP across profiles and gate missed-call SMS in Core. Automation remains off. |
-| [ADR-0182](./2027-01-01-business-panel-stitch-field-clarity.md) | `APPROVED` | Standardise the entire standalone Business Panel to Stitch `TradieKite Field-Clarity` (`16908565270069993817`) with canonical shell, `⌘K` search, Lucide icons, ChronoKit theme sync and zero old-design remnants. |
+| [ADR-0182](./2027-01-01-business-panel-stitch-field-clarity.md) | `APPROVED` | Field-Clarity, ⌘K search, Lucide icons and ChronoKit theme. ADR-0183 updates the shell and surfaces. |
+| [ADR-0183](./2027-01-01-business-panel-airy-saas-flat-surface.md) | `APPROVED` | Current flat workspace and sidebar. [Implementation evidence](../qa/2027-01-01-business-panel-airy-saas/index.html). |
 
 ## Purpose
 - Apply the **Pre-Decision Gate**: Prevent an agent or developer from writing code hastily before there is agreement on the architecture, trade-offs, and accessibility (A11y) experience.

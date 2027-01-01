@@ -20,8 +20,8 @@
 - **Date created:** 2027-01-01
 - **Ticket:** TRAD-228, TRAD-229
 - **Scope of impact:** Khung điều hướng và tám màn Work và Money của Business Panel độc lập. Mốc khảo sát `1e8b7f1`.
-- **Related specs:** [Mô-đun](../specs/2026-12-02-business-panel-modules.md), [API](../specs/2026-12-02-business-panel-api.md), [Design System v2](../web_design_system_v2_spec.md).
-- **Related decisions:** [0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [0042](2026-12-05-panel-api-gaps-v2.md), [0156](2026-12-30-business-panel-operations.md), [0169](2026-12-31-business-panel-production-ux.md), [0173](2027-01-01-business-panel-growth-and-dispatch-features.md), [0177](2027-01-01-business-panel-cloud-run-and-web-sign-in.md), [0178](2027-01-01-business-panel-default-shadcn-ui.md).
+- **Related specs:** [Mô-đun](../../specs/2026-12-02-business-panel-modules.md), [API](../../specs/2026-12-02-business-panel-api.md), [Design System v2](../../web_design_system_v2_spec.md).
+- **Related decisions:** [0015](../2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [0042](../2026-12-05-panel-api-gaps-v2.md), [0156](../2026-12-30-business-panel-operations.md), [0169](../2026-12-31-business-panel-production-ux.md), [0173](../2027-01-01-business-panel-growth-and-dispatch-features.md), [0177](../2027-01-01-business-panel-cloud-run-and-web-sign-in.md), [0178](../2027-01-01-business-panel-default-shadcn-ui.md).
 
 ---
 
@@ -29,9 +29,9 @@
 
 ADR-0178 đã duyệt giao diện trung tính, đặt lịch và việc cần xử lý lên trước chỉ số. Hai hình tham chiếu mới bổ sung màu pastel, thẻ có chiều sâu, biểu đồ vùng chuyển sắc và tìm kiếm ở thanh trên. Hình đầu gợi ý phân cấp số liệu. Hình thứ hai gợi ý sidebar và cách chia lưới. Nội dung dùng nghiệp vụ TradieKite, không dùng tên người, thương hiệu hoặc dữ liệu trong các ảnh tham chiếu.
 
-![Mockup minh họa trang Overview của Owner, với bốn chỉ số, biểu đồ doanh thu theo tuần, việc cần xử lý và lịch hôm nay](../design/business-panel-light-dashboard/desktop/overview.png)
+![Mockup minh họa trang Overview của Owner, với bốn chỉ số, biểu đồ doanh thu theo tuần, việc cần xử lý và lịch hôm nay](../../design/business-panel-light-dashboard/desktop/overview.png)
 
-*Bản thiết kế, dữ liệu mô phỏng. [Bản phác thảo ban đầu](../design/business-panel-light-dashboard/overview-owner.png) dùng để đối chiếu. Khi triển khai, số liệu và kỳ so sánh phải khớp với Reports.*
+*Bản thiết kế, dữ liệu mô phỏng. [Bản phác thảo ban đầu](../../design/business-panel-light-dashboard/overview-owner.png) dùng để đối chiếu. Khi triển khai, số liệu và kỳ so sánh phải khớp với Reports.*
 
 ---
 
@@ -39,22 +39,22 @@ ADR-0178 đã duyệt giao diện trung tính, đặt lịch và việc cần x�
 
 ### Option A (Proposed) · Giữ nền tảng shadcn/ui, thay bố cục Overview và bổ sung tìm kiếm
 
-**Phạm vi thay đổi.** Khi được duyệt, quyết định này điều chỉnh phần màu nhấn, bóng thẻ, thanh trên và thứ tự Overview của ADR-0169 và ADR-0178. Giữ luồng Web sign-in, quyền, URL, hộp thoại xác nhận và dữ liệu thật. Giữ nguyên giao diện website chính, app di động, DB và hạ tầng. [Website Add-on tiếp tục hoãn](../../AGENTS.md#business-panel-and-mobile-app-first).
+**Phạm vi thay đổi.** Khi được duyệt, quyết định này điều chỉnh phần màu nhấn, bóng thẻ, thanh trên và thứ tự Overview của ADR-0169 và ADR-0178. Giữ luồng Web sign-in, quyền, URL, hộp thoại xác nhận và dữ liệu thật. Giữ nguyên giao diện website chính, app di động, DB và hạ tầng. [Website Add-on tiếp tục hoãn](../../../AGENTS.md#business-panel-and-mobile-app-first).
 
 ### Bản desktop 1440 × 900 · TRAD-229
 
-[Xem cả tám màn và phóng to 100%](../design/business-panel-light-dashboard/desktop/index.html). Đây là các bản thiết kế tĩnh dùng dữ liệu minh họa cùng một hồ sơ Owner. Bộ này là chuẩn về tỷ lệ và bố cục khi duyệt, thay cho ảnh Overview ban đầu. Mỗi ảnh là bản chụp phẳng, không kèm khung trình duyệt.
+[Xem cả tám màn và phóng to 100%](../../design/business-panel-light-dashboard/desktop/index.html). Đây là các bản thiết kế tĩnh dùng dữ liệu minh họa cùng một hồ sơ Owner. Bộ này là chuẩn về tỷ lệ và bố cục khi duyệt, thay cho ảnh Overview ban đầu. Mỗi ảnh là bản chụp phẳng, không kèm khung trình duyệt.
 
 | Màn hình | Điểm cần giữ khi triển khai |
 | --- | --- |
-| [Overview](../design/business-panel-light-dashboard/desktop/overview.png) | Bốn KPI, doanh thu tuần, việc cần xử lý và lịch. |
-| [Enquiries](../design/business-panel-light-dashboard/desktop/enquiries.png) | Hai cột, yêu cầu đang chọn và nội dung tương ứng. Giữ bước xác nhận trước khi gửi SMS hay đóng yêu cầu. |
-| [Customers](../design/business-panel-light-dashboard/desktop/customers.png) | Danh bạ, bộ lọc, hồ sơ Harbour Cafe, ghi chú và lịch sử. Ẩn số tiền khi không đủ quyền. |
-| [Schedule](../design/business-panel-light-dashboard/desktop/schedule.png) | Lịch ngày và tuần, giờ địa phương, việc chưa phân công. Có cách giao việc không yêu cầu kéo thả. |
-| [Quotes](../design/business-panel-light-dashboard/desktop/quotes.png) | Phân biệt bản gửi và bản nháp. Kiểm tra người nhận trước khi nhắc. Chỉ dùng đường xu hướng khi nguồn có dữ liệu thật. |
-| [Reviews](../design/business-panel-light-dashboard/desktop/reviews.png) | Điểm số, phân bố sao, lọc và kiểm tra phản hồi công khai trước khi đăng. |
-| [Payments](../design/business-panel-light-dashboard/desktop/payments.png) | Chỉ Owner. Khoản quá hạn là một phần của tổng công nợ. Mở đúng hóa đơn. |
-| [Reports](../design/business-panel-light-dashboard/desktop/reports.png) | Chỉ Owner. Ghi kỳ, tiền tệ, doanh thu chưa GST và phần ước tính BAS riêng. |
+| [Overview](../../design/business-panel-light-dashboard/desktop/overview.png) | Bốn KPI, doanh thu tuần, việc cần xử lý và lịch. |
+| [Enquiries](../../design/business-panel-light-dashboard/desktop/enquiries.png) | Hai cột, yêu cầu đang chọn và nội dung tương ứng. Giữ bước xác nhận trước khi gửi SMS hay đóng yêu cầu. |
+| [Customers](../../design/business-panel-light-dashboard/desktop/customers.png) | Danh bạ, bộ lọc, hồ sơ Harbour Cafe, ghi chú và lịch sử. Ẩn số tiền khi không đủ quyền. |
+| [Schedule](../../design/business-panel-light-dashboard/desktop/schedule.png) | Lịch ngày và tuần, giờ địa phương, việc chưa phân công. Có cách giao việc không yêu cầu kéo thả. |
+| [Quotes](../../design/business-panel-light-dashboard/desktop/quotes.png) | Phân biệt bản gửi và bản nháp. Kiểm tra người nhận trước khi nhắc. Chỉ dùng đường xu hướng khi nguồn có dữ liệu thật. |
+| [Reviews](../../design/business-panel-light-dashboard/desktop/reviews.png) | Điểm số, phân bố sao, lọc và kiểm tra phản hồi công khai trước khi đăng. |
+| [Payments](../../design/business-panel-light-dashboard/desktop/payments.png) | Chỉ Owner. Khoản quá hạn là một phần của tổng công nợ. Mở đúng hóa đơn. |
+| [Reports](../../design/business-panel-light-dashboard/desktop/reports.png) | Chỉ Owner. Ghi kỳ, tiền tệ, doanh thu chưa GST và phần ước tính BAS riêng. |
 
 **Thông số desktop.** Theo lưới cơ sở 8 px, ưu tiên các kích thước cụ thể dưới đây khi có khác biệt. Bộ ảnh dùng Inter, logo chính thức và biểu tượng Lucide.
 
@@ -64,7 +64,7 @@ ADR-0178 đã duyệt giao diện trung tính, đặt lịch và việc cần x�
 
 ### Bố cục và hành vi chung
 
-**Bố cục.** Sidebar trắng rộng 230 px, có thể thu gọn. Giữ Work, Money và menu tài khoản theo [quyền hiện có](../../tradie-kite-business/panel/app/dashboard/DashboardShell.tsx). Thanh trên có tìm kiếm và nút New job khi được phép. Nền `#F6F8F9`, thẻ `#FFFFFF`, bo góc 14 px, đường viền mảnh, bóng nhẹ, khoảng cách 20 px. Dùng Inter, chữ tối, số có độ rộng cố định, icon Lucide trên nền mint, xanh nhạt, cam nhạt và tím nhạt. Đặt màu trên biến giao diện của Panel. Chỉ vùng dưới đường biểu đồ dùng gradient. Không thêm banner quảng cáo.
+**Bố cục.** Sidebar trắng rộng 230 px, có thể thu gọn. Giữ Work, Money và menu tài khoản theo [quyền hiện có](../../../tradie-kite-business/panel/app/dashboard/DashboardShell.tsx). Thanh trên có tìm kiếm và nút New job khi được phép. Nền `#F6F8F9`, thẻ `#FFFFFF`, bo góc 14 px, đường viền mảnh, bóng nhẹ, khoảng cách 20 px. Dùng Inter, chữ tối, số có độ rộng cố định, icon Lucide trên nền mint, xanh nhạt, cam nhạt và tím nhạt. Đặt màu trên biến giao diện của Panel. Chỉ vùng dưới đường biểu đồ dùng gradient. Không thêm banner quảng cáo.
 
 | Kích thước | Thứ tự và cách bố trí |
 | --- | --- |
@@ -74,7 +74,7 @@ ADR-0178 đã duyệt giao diện trung tính, đặt lịch và việc cần x�
 
 **Tìm kiếm.** Tên hiển thị `Search pages and actions…`. Mở bằng click, Ctrl+K hoặc ⌘K khi không nhập trong trường khác. Tìm trong tên trang và lệnh sẵn có cho hồ sơ hiện tại, kể cả tạo việc. Chọn lệnh mở luồng xác nhận tương ứng, không tự gửi dữ liệu. Không tìm trong thông tin cá nhân, không lộ lệnh Owner, màn mẫu hoặc chức năng website chưa bật. Có trạng thái không có kết quả.
 
-**KPI theo quyền.** Với Owner, dùng [useReports](../../tradie-kite-business/panel/lib/queries/facade.ts) theo tổ chức, hồ sơ và kỳ. Mặc định This quarter, thêm This month và Financial year như [Reports](../../tradie-kite-business/panel/app/dashboard/reports/page.tsx). Bộ chọn chỉ đổi bốn thẻ và biểu đồ. Dùng [hợp đồng Core](../../packages/contracts/src/core-internal.ts) và [bộ định dạng Panel](../../tradie-kite-business/panel/lib/adapters/wave23.ts).
+**KPI theo quyền.** Với Owner, dùng [useReports](../../../tradie-kite-business/panel/lib/queries/facade.ts) theo tổ chức, hồ sơ và kỳ. Mặc định This quarter, thêm This month và Financial year như [Reports](../../../tradie-kite-business/panel/app/dashboard/reports/page.tsx). Bộ chọn chỉ đổi bốn thẻ và biểu đồ. Dùng [hợp đồng Core](../../../packages/contracts/src/core-internal.ts) và [bộ định dạng Panel](../../../tradie-kite-business/panel/lib/adapters/wave23.ts).
 
 | Chỉ số | Nguồn và cách trình bày |
 | --- | --- |
@@ -85,9 +85,9 @@ ADR-0178 đã duyệt giao diện trung tính, đặt lịch và việc cần x�
 
 Ba chỉ số đầu so với `previous` của kỳ trước có số ngày tương ứng. Khi giá trị trước dương, tính tỷ lệ thay đổi trên số gốc rồi làm tròn. Giá trị trước bằng 0, thiếu dữ liệu hoặc không cùng cơ sở thì bỏ tỷ lệ, giải thích ngắn. Khi tỷ lệ khách quay lại bằng `null`, hiển thị chưa đủ dữ liệu. Không dùng số 0 thay dữ liệu lỗi. Hiện nhãn kỳ và khoảng ngày thực của cả hai kỳ khi xem chi tiết.
 
-**Biểu đồ.** Vẽ `weeklyRevenueCents` theo đúng thứ tự tuần bằng SVG đáp ứng kích thước. Dùng đường cong đơn điệu qua các điểm thực để không tạo đỉnh giả, tô xanh ngọc mờ dần xuống đường cơ sở. Hiển thị trục AUD, khoảng tuần, số từng điểm và bảng thay thế. Một tuần chỉ có một điểm. Xử lý dữ liệu trống, toàn số 0 và số âm. Khi tải Reports lỗi, chỉ khu vực phân tích báo lỗi và cho thử lại. Không chặn [lịch và việc cần xử lý](../../tradie-kite-business/panel/app/dashboard/page.tsx).
+**Biểu đồ.** Vẽ `weeklyRevenueCents` theo đúng thứ tự tuần bằng SVG đáp ứng kích thước. Dùng đường cong đơn điệu qua các điểm thực để không tạo đỉnh giả, tô xanh ngọc mờ dần xuống đường cơ sở. Hiển thị trục AUD, khoảng tuần, số từng điểm và bảng thay thế. Một tuần chỉ có một điểm. Xử lý dữ liệu trống, toàn số 0 và số âm. Khi tải Reports lỗi, chỉ khu vực phân tích báo lỗi và cho thử lại. Không chặn [lịch và việc cần xử lý](../../../tradie-kite-business/panel/app/dashboard/page.tsx).
 
-**Phiên và dữ liệu.** Manager không gọi Reports và không có KPI tài chính, biểu đồ doanh thu, liên kết Money hay công nợ trái quyền. Dùng [Overview](../../packages/contracts/src/panel-api.ts) để hiện lịch và việc theo quyền. Giữ lối mở từng việc, hóa đơn và yêu cầu. Chỉ hiện tổng nhóm khi nguồn có số đếm đầy đủ. Không suy ra tổng từ danh sách cắt ngắn. Giữ giờ theo múi giờ tổ chức và tên trạng thái bằng chữ.
+**Phiên và dữ liệu.** Manager không gọi Reports và không có KPI tài chính, biểu đồ doanh thu, liên kết Money hay công nợ trái quyền. Dùng [Overview](../../../packages/contracts/src/panel-api.ts) để hiện lịch và việc theo quyền. Giữ lối mở từng việc, hóa đơn và yêu cầu. Chỉ hiện tổng nhóm khi nguồn có số đếm đầy đủ. Không suy ra tổng từ danh sách cắt ngắn. Giữ giờ theo múi giờ tổ chức và tên trạng thái bằng chữ.
 
 **Đánh đổi và quay lui.** Overview của Owner có thêm truy vấn đọc và lịch nằm thấp hơn trên desktop. Dùng bộ nhớ đệm theo kỳ của Reports và liên kết nhảy đến lịch. Duy trì phần điều phối khi báo cáo lỗi. Nếu có hồi quy, khôi phục khung và Overview đã duyệt theo ADR-0178, không đổi dữ liệu.
 
