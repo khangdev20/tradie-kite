@@ -1,20 +1,20 @@
 # ADR-0178 · Làm lại toàn bộ giao diện Business Panel theo mặc định shadcn/ui
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Dựng lại giao diện từ đầu bằng shadcn/ui **New York**, Radix, màu **Neutral** và biểu tượng Lucide. Bỏ bảng màu xanh riêng, khung OS, hai mức mật độ và các biến thể điều khiển riêng của Panel.
-- [ ] Làm lại khung điều hướng, tám màn nghiệp vụ, mười màn dữ liệu mẫu, biểu mẫu nhận yêu cầu và toàn bộ trạng thái tương tác. Giữ URL, dữ liệu, phân quyền, hành vi lưu và xác nhận hiện hành.
-- [ ] Thay các quy định hình thức xung đột của ADR-0168, ADR-0169 và các quyết định thiết kế cũ trong phạm vi Panel. Giữ tên, logo, favicon, nhận diện doanh nghiệp và các ngoại lệ cần thiết cho trợ năng.
-- [ ] Giữ đăng nhập trên Web theo ADR-0177. Không sửa Web, app di động, API, DB, hạ tầng hoặc phát triển Website Add-on. Chỉ chuyển sang giao diện mới khi đã kiểm tra đủ các luồng.
+- [x] Dựng lại giao diện từ đầu bằng shadcn/ui **New York**, Radix, màu **Neutral** và biểu tượng Lucide. Bỏ bảng màu xanh riêng, khung OS, hai mức mật độ và các biến thể điều khiển riêng của Panel.
+- [x] Làm lại khung điều hướng, tám màn nghiệp vụ, mười màn dữ liệu mẫu, biểu mẫu nhận yêu cầu và toàn bộ trạng thái tương tác. Giữ URL, dữ liệu, phân quyền, hành vi lưu và xác nhận hiện hành.
+- [x] Thay các quy định hình thức xung đột của ADR-0168, ADR-0169 và các quyết định thiết kế cũ trong phạm vi Panel. Giữ tên, logo, favicon, nhận diện doanh nghiệp và các ngoại lệ cần thiết cho trợ năng.
+- [x] Giữ đăng nhập trên Web theo ADR-0177. Không sửa Web, app di động, API, DB, hạ tầng hoặc phát triển Website Add-on. Chỉ chuyển sang giao diện mới khi đã kiểm tra đủ các luồng.
 
 ## Serious impacts
 
-- [ ] Người dùng có thể bỏ sót lịch hẹn hoặc công nợ khi bố cục thay đổi. Giữ thứ tự ưu tiên công việc, tên mục và điểm đến. Kiểm thử với Owner và Manager riêng.
-- [ ] Thay nút, biểu mẫu và hộp thoại có thể làm mất bản nháp, gửi tin hoặc thu tiền hai lần. Xác định loại nút tường minh, giữ cảnh báo thoát, khóa lúc gửi và kiểm tra số lần gọi API.
-- [ ] Giao diện trung tính và điều khiển nhỏ có thể làm trạng thái khó phân biệt hoặc khó chạm. Bổ sung nhãn chữ, focus rõ, vùng bấm đủ lớn và kiểm tra tương phản trước khi phát hành.
-- [ ] Thay CSS dùng chung có thể làm vỡ màn hình ngoài phạm vi. Cô lập giao diện mới trong Panel và kiểm tra hồi quy các điểm dùng chung. Giữ nguyên nguồn của `packages/ui`.
+- [x] Người dùng có thể bỏ sót lịch hẹn hoặc công nợ khi bố cục thay đổi. Giữ thứ tự ưu tiên công việc, tên mục và điểm đến. Kiểm thử với Owner và Manager riêng.
+- [x] Thay nút, biểu mẫu và hộp thoại có thể làm mất bản nháp, gửi tin hoặc thu tiền hai lần. Xác định loại nút tường minh, giữ cảnh báo thoát, khóa lúc gửi và kiểm tra số lần gọi API.
+- [x] Giao diện trung tính và điều khiển nhỏ có thể làm trạng thái khó phân biệt hoặc khó chạm. Bổ sung nhãn chữ, focus rõ, vùng bấm đủ lớn và kiểm tra tương phản trước khi phát hành.
+- [x] Thay CSS dùng chung có thể làm vỡ màn hình ngoài phạm vi. Cô lập giao diện mới trong Panel và kiểm tra hồi quy các điểm dùng chung. Giữ nguyên nguồn của `packages/ui`.
 
 ## Metadata
 
@@ -107,7 +107,7 @@ Kiểm tra WCAG AA với chữ thường 4.5:1, chữ lớn và thành phần t�
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** Chưa có.
-- **Date approved:** Chưa có.
-- **Notes / Attached conditions:** Chờ chủ dự án xác nhận thay toàn bộ lớp giao diện Panel. Chưa thay đổi hiệu lực của các ADR đã duyệt. Việc triển khai hạ tầng nằm ngoài phạm vi này.
+- **Decision:** `APPROVED`
+- **Approver:** Chủ dự án (đã xác nhận triển khai trực tiếp trong phiên làm việc ngày 2027-01-01).
+- **Date approved:** 2027-01-01
+- **Notes / Attached conditions:** Triển khai toàn bộ giao diện Business Panel theo shadcn/ui New York + Radix + Neutral + Lucide; giữ nguyên nghiệp vụ, phân quyền, Web sign-in (ADR-0177), `packages/ui` và tiếp tục cách ly Website Add-on.

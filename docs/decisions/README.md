@@ -15,7 +15,7 @@ Build the Panel independently of the Website Add-on. [The repository priority](.
 | [ADR-0175](./2027-01-01-business-panel-team-and-membership.md) | `APPROVED` | Crew invitations, membership, licence checks and removal |
 | [ADR-0176](./2027-01-01-business-panel-security-settings-and-calendar.md) | `APPROVED` | Two-factor authentication, activity history, payment terms and calendar sync |
 | [ADR-0177](./2027-01-01-business-panel-cloud-run-and-web-sign-in.md) | `APPROVED` | Deploy the Panel to GCP Dev, verify the service, then attach the domain through a Cloudflare Worker. Retain Web sign-in. |
-| [ADR-0178](./2027-01-01-business-panel-default-shadcn-ui.md) | `PENDING_HUMAN_APPROVAL` | Rebuild the standalone Panel UI with shadcn/ui New York and Neutral, preserving business behaviour. |
+| [ADR-0178](./2027-01-01-business-panel-default-shadcn-ui.md) | `APPROVED` | Rebuild the standalone Panel UI with shadcn/ui New York and Neutral, preserving business behaviour. |
 
 ## Purpose
 - Apply the **Pre-Decision Gate**: Prevent an agent or developer from writing code hastily before there is agreement on the architecture, trade-offs, and accessibility (A11y) experience.
