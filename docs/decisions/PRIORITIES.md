@@ -4,7 +4,7 @@
 
 Ưu tiên hiện tại là **TRAD-13 trên staging**. Trong khi chuẩn bị bằng chứng, có thể đối chiếu các rủi ro dưới đây. Chỉ mở phần code liên quan sau khi xác nhận khoảng trống và có phê duyệt tương ứng. Không cần duyệt cả hàng chờ để phát hành.
 
-## Bảy đề xuất chờ duyệt
+## Tám đề xuất chờ duyệt
 
 Tất cả vẫn ở trạng thái `PENDING_HUMAN_APPROVAL`. Thứ tự dưới đây phản ánh rủi ro đối với luồng đang bán. Đề xuất chỉ được thực hiện theo phần con người xác nhận.
 
@@ -15,6 +15,7 @@ Tất cả vẫn ở trạng thái `PENDING_HUMAN_APPROVAL`. Thứ tự dưới 
 | Cùng Customers trong B8 | [0005 · SMS mời khách](2026-11-28-mobile-invite-screen.md) · TRAD-15 | Chốt có gửi ở lần đầu và ghi nhận đồng ý ở đâu. Nếu hoãn phần này, xác nhận điều chỉnh B8. Không dùng việc đã có danh bạ để kết luận đã gửi được SMS. |
 | Khi có lỗi cụ thể | [0153 · Tích hợp cũ](2026-12-30-retire-legacy-third-party-remnants.md) | TRAD-172. Hoãn dọn SDK và lockfile. [0167](2026-12-31-ocr-image-privacy.md) đã xử lý riêng việc chặn OCR. |
 | Sau luồng Xero đã cam kết | [0163 · Nhiều dịch vụ kế toán](2026-12-30-multi-provider-accounting-sync.md) | Giữ MYOB và QuickBooks ngoài phạm vi. Phê duyệt 0174 không mở hai dịch vụ này. |
+| Riêng giao diện app | [0184 · Căn hàng Today và Job](2027-01-02-mobile-row-alignment.md) | TRAD-249. Chỉ căn số, giờ và hai hàng tiêu đề. Giữ nội dung, màu và chủ đề. Không chặn phát hành. |
 | Sau cả Panel và app | [0018 · Preset website](2026-12-01-site-template-presets-import.md) · TRAD-16 | Hoãn. Chưa có đủ bằng chứng hoàn tất cả hai sản phẩm. |
 | Sau cả Panel và app | [0078 · AI soạn website](2026-12-22-ai-assisted-website-drafts.md) | Hoãn theo cùng [quy tắc](../../AGENTS.md#business-panel-and-mobile-app-first). |
 
