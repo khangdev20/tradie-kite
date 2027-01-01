@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiểm tra bảng đối chiếu vòng đời job · TRAD-256</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#183629;background:#fff;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+main{width:min(1060px,92%);margin:42px auto}
+a{color:#0e5841;font-weight:600;text-underline-offset:4px}
+nav{display:flex;gap:0 22px;flex-wrap:wrap;margin:16px 0 22px}
+nav a{padding:10px 0}
+h1,h2{line-height:1.18;letter-spacing:-.028em}
+h1{font-size:clamp(1.9rem,4vw,2.6rem);margin:14px 0}
+h2{margin:30px 0 12px}
+p{max-width:91ch;margin:.6em 0}
+.kicker{font-weight:650;color:#436258;font-size:.93rem}
+strong,b{color:#0e4a36}
+.call{padding:14px 18px;border-left:4px solid #aa6913;background:#fff5dd;margin:18px 0}
+dl{margin:0}
+dl div{display:grid;grid-template-columns:180px 1fr;gap:15px;padding:13px 0;border-top:1px solid #dbe5df}
+dt{font-weight:650}dd{margin:0}
+code{font-size:.91em;overflow-wrap:anywhere}
+figure{margin:25px 0 34px;break-inside:avoid}
+figcaption{max-width:87ch;font-size:.99rem;margin:0 auto 12px 0}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #ccdcd3}
+.small{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.small figcaption{min-height:8em}
+footer{border-top:1px solid #dbe5df;padding:24px 0}
+@media(max-width:780px){main{margin:20px auto}.small,dl div{display:block}.small figcaption{min-height:0}.small img{max-width:390px}dt{margin-bottom:5px}}
+@media print{main{width:100%}figure{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="kicker">TradieKite · TRAD-256 · Free &amp; Solo · 02/01/2027</div>
+<h1>Kiểm tra bảng đối chiếu vòng đời job</h1>
+<p>Đối chiếu app và Core tại <code>7293773</code> với 100 ca của TRAD-255. Bản <code>c8095b7</code> bổ sung bảng HTML, CSV và kế hoạch ưu tiên. Không đổi ứng dụng, API hoặc dữ liệu sản phẩm.</p>
+<nav aria-label="Tài liệu đối chiếu"><a href="../../design/2027-01-02-job-lifecycle-audit/index.html">Mở bảng 100 ca</a><a href="../../design/2027-01-02-job-lifecycle-audit/index.html#plan">Kế hoạch</a><a href="../../design/2027-01-02-job-lifecycle-audit/index.html#proof">Cách chấm</a><a href="../../design/2027-01-02-job-lifecycle-audit/audit.csv" download>Tải CSV</a><a href="../../design/2027-01-02-job-lifecycle/index.html">Sơ đồ gốc</a></nav>
+</header>
+<h2>Điều đã kiểm tra</h2>
+<dl>
+<div><dt>100 ca, 13 chặng</dt><dd>So với bản gốc từng mã, tên, hard rule, soft rule và điều kiện dừng nhắc. Không lệch. Đọc CSV độc lập, kiểm 20 cột, 100 mã duy nhất, 200 mã quy tắc, đợt xử lý và 95 vị trí mã nguồn hoặc kiểm thử tại <code>7293773</code>.</dd></div>
+<div><dt>8 đủ cả ba tiêu chí</dt><dd>21 ca có trọn thao tác chính, trong đó 13 ca còn thiếu quy tắc. Cộng thêm 54 luồng dở dang thành 67 ca xử lý một phần. 25 ca chưa thấy luồng chính. <a href="../../design/2027-01-02-job-lifecycle-audit/index.html#gap-H">80 ca thiếu hard rule</a> và <a href="../../design/2027-01-02-job-lifecycle-audit/index.html#gap-S">91 ca thiếu soft rule</a> trùng nhau ở 79 ca. Đây là mức đáp ứng bộ tình huống đề xuất.</dd></div>
+<div><dt>Thứ tự đề xuất</dt><dd>P0 có 33 ca, P1 có 48 ca, P2 có 11 ca. 8 ca còn lại dùng kiểm thử hồi quy. Mỗi mã thuộc một đợt chính. Các đợt ghi rõ phụ thuộc và điều kiện nghiệm thu. Cần duyệt quyết định sản phẩm trước khi triển khai.</dd></div>
+<div><dt>Trình duyệt</dt><dd>Chrome cục bộ qua Playwright. Kiểm tra 156 đích điều hướng trong nội dung, tìm H10.03, lọc theo tình trạng, ưu tiên và xóa lọc. Mở toàn bộ chi tiết. Không có lỗi JavaScript hay tràn ngang trang ở các độ rộng 320, 390, 768, 781, 820, 1080 và 1440 px.</dd></div>
+<div><dt>Mobile và Core</dt><dd>macOS 27.3, Node 24.14.0, PostgreSQL 15 và Redis tạm. Jest mobile đạt 967/967 trên 78 bộ. Vitest Core đạt 835/836. Sáu ca thử Fastify bổ sung đạt 6/6 theo hành vi quan sát, bao gồm cả kết quả cần thay đổi. Dùng dữ liệu giả và mô phỏng dịch vụ ngoài. Không gửi SMS hoặc thu tiền thật.</dd></div>
+</dl>
+<aside class="call"><b>Còn một lỗi kiểm thử Core.</b> Chạy riêng F09 ở <code>tests/integration/panel-gaps-b0.test.ts:248–261</code> vẫn nhận tỷ lệ duyệt bằng 0 thay vì 0,5 khi kiểm ranh giới tháng. Cần kiểm tra truy vấn, thời gian và dữ liệu mẫu riêng. Chưa kết luận nguyên nhân hoặc quy lỗi cho thao tác duyệt trong app.</aside>
+<h2>Sáu ca thử bổ sung trên Core</h2>
+<p>Dựng bản sao từ <code>7293773</code>, dùng dữ liệu thử của nhóm kiểm tra báo giá, cơ sở dữ liệu cục bộ đã chạy migration và gửi yêu cầu qua Fastify. Thử từng chuỗi sau với bản ghi mới. 32 ca trong bảng có dẫn ít nhất một quan sát V. 68 ca khác dựa trên đọc mã và kiểm thử sẵn có khi phù hợp.</p>
+<dl>
+<div><dt><a href="../../design/2027-01-02-job-lifecycle-audit/index.html#V1">V1–V3 · Lịch cũ</a></dt><dd>Tạo hai việc cách ba ngày, lần lượt bắt đầu cả hai, đọc Today rồi thử dời lịch. Việc cũ đang làm lên trước. Core cho hai việc cùng chạy, dời lịch việc đang làm trả 409.</dd></div>
+<div><dt><a href="../../design/2027-01-02-job-lifecycle-audit/index.html#V4">V4–V6 · Giá</a></dt><dd>Từ chối báo giá gắn job tạo tay, bắt đầu rồi thử thêm báo giá và quay về lịch cũ. Lần lượt nhận 200, 409 và 400 sau khi từ chối. Hủy qua Core được chấp nhận.</dd></div>
+<div><dt><a href="../../design/2027-01-02-job-lifecycle-audit/index.html#V7">V7–V8 · Chứng từ</a></dt><dd>Hoàn thành, lập nháp, thử lập tiếp bằng khóa khác, phát hành rồi hủy hiệu lực. Không tạo nháp trùng. Khi hủy hợp lệ, job trở về COMPLETED.</dd></div>
+<div><dt><a href="../../design/2027-01-02-job-lifecycle-audit/index.html#V10">V9–V10 · Hai máy</a></dt><dd>Tạo hai lịch trùng giờ, dời một lịch rồi gửi lệnh bắt đầu trên dữ liệu cũ. Cả hai lịch được tạo. Có phiên bản cũ nhận 409, bỏ phiên bản nhận 200. Hai máy được mô phỏng bằng yêu cầu API.</dd></div>
+<div><dt><a href="../../design/2027-01-02-job-lifecycle-audit/index.html#V11">V11–V12 · Nháp sớm</a></dt><dd>Gọi API lập nháp cho UPCOMING. Đọc chi tiết trước và sau hoàn thành. Lập được nháp nhưng chỉ thấy trên chi tiết sau hoàn thành.</dd></div>
+<div><dt><a href="../../design/2027-01-02-job-lifecycle-audit/index.html#V13">V13–V14 · Sửa nhầm</a></dt><dd>Bắt đầu và làm xong việc tạo tay không kèm báo giá. Thử quay lại IN_PROGRESS nhận 400. Hủy việc chưa lập hóa đơn được chấp nhận, không phục hồi lượt làm.</dd></div>
+</dl>
+<h2>Ảnh kiểm tra tài liệu trên máy</h2>
+<p>Ảnh chụp HTML đã lưu. Mở ảnh để xem kích thước gốc. Các thao tác dưới đây chỉ thay đổi cách xem tài liệu.</p>
+<figure><figcaption><strong>Tổng quan ở 1440 px.</strong> Mở bảng để kiểm tổng theo từng tiêu chí. Hiển thị 8, 67, 25 ca và ba cột mức đáp ứng khớp với CSV.</figcaption><a href="map.png"><img src="map.png" alt="Bảng tổng hợp 100 tình huống, tách luồng chính, hard rule và soft rule cùng bộ lọc." width="1440" height="960"></a></figure>
+<figure><figcaption><strong>Chi tiết ca 10.03.</strong> Mở ca 30/12 và phần bằng chứng để kiểm tra khả năng truy ngược. Thấy H10.03 đạt một phần, S10.03 chưa thấy cùng các đường dẫn mã và quan sát V1.</figcaption><a href="single.png"><img src="single.png" alt="Ca việc tồn từ 30/12 với quy tắc không tự đóng, nhắc đầu ca và vị trí mã." width="1440" height="960"></a></figure>
+<figure><figcaption><strong>Kế hoạch theo thứ tự.</strong> Chọn Kế hoạch để kiểm nhóm ưu tiên và phụ thuộc. Hiện đủ P0, P1, P2, nhóm giữ lại cùng bước A về quyền, phiên bản và đồng bộ.</figcaption><a href="plan.png"><img src="plan.png" alt="Kế hoạch với các nhóm 33, 48, 11 và 8 ca, bắt đầu bằng kiểm soát phiên bản." width="1440" height="960"></a></figure>
+<figure><figcaption><strong>Đối chiếu kết quả thử.</strong> Đi đến V10 để tìm quan sát về phiên bản. Thấy kết quả 409 và 200, kèm liên kết đến từng ca bị ảnh hưởng.</figcaption><a href="results.png"><img src="results.png" alt="Các quan sát Core gồm thay đổi lịch trên hai máy và xử lý hóa đơn trước hoàn tất." width="1440" height="960"></a></figure>
+<div class="small">
+<figure><figcaption><strong>Tổng quan 390 px.</strong> Mở bảng để xem số liệu trên màn hẹp. Ba tiêu chí và số ca còn thiếu đều đọc được.</figcaption><a href="mobileMap.png"><img src="mobileMap.png" alt="Tổng quan trên màn hẹp hiện 80 ca thiếu hard rule và 91 ca thiếu soft rule." width="390" height="844"></a></figure>
+<figure><figcaption><strong>Đọc từng quy tắc.</strong> Mở 10.03 để đọc lần lượt. H và S xếp dọc, tiếp theo là điều kiện dừng nhắc.</figcaption><a href="mobile.png"><img src="mobile.png" alt="Hai quy tắc cho việc từ 30/12 hiển thị thành một cột." width="390" height="844"></a></figure>
+<figure><figcaption><strong>Đợt E.</strong> Chọn liên kết từ ca cũ để xem cách nghiệm thu. Thấy điều kiện giữ lịch hôm nay và ngừng nhắc khi hoãn.</figcaption><a href="mobilePlan.png"><img src="mobilePlan.png" alt="Kế hoạch cho việc tồn qua ngày kê rõ phụ thuộc A và trường hợp 30/12 đến 02/01." width="390" height="844"></a></figure>
+</div>
+<footer><b>Phần chưa xác minh.</b> Chưa chạy đủ 100 ca xuyên suốt trên thiết bị, thử VoiceOver, TalkBack, staging, SMS, GPS hoặc thanh toán thật. Kết quả trên chỉ phục vụ rà soát và chọn thứ tự triển khai.</footer>
+</main>
+</body>
+</html>
