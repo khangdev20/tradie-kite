@@ -18,6 +18,7 @@ Build the Panel independently of the Website Add-on. [The repository priority](.
 | [ADR-0178](./2027-01-01-business-panel-default-shadcn-ui.md) | `APPROVED` | Rebuild the standalone Panel UI with shadcn/ui New York and Neutral, preserving business behaviour. |
 | [ADR-0179](./2027-01-01-business-panel-schedule-chronokit.md) | `APPROVED` | Integrate ChronoKit (`packages/chronokit`) into the Business Panel Schedule screen with Neutral theme, timezone adapter and keyboard fallback. |
 | [ADR-0179](./2027-01-01-business-panel-light-dashboard.md) | `PENDING_HUMAN_APPROVAL` | Light dashboard with page and action search, KPI trends and a weekly revenue chart for the owner. |
+| [ADR-0180](./2027-01-01-business-panel-missed-call-sms-preferences.md) | `PENDING_HUMAN_APPROVAL` | Persist STOP across profiles and gate missed-call SMS in Core. Automation remains off. |
 
 ## Purpose
 - Apply the **Pre-Decision Gate**: Prevent an agent or developer from writing code hastily before there is agreement on the architecture, trade-offs, and accessibility (A11y) experience.
