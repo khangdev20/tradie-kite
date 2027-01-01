@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-244 · Kiểm tra phương án trước khi ra mắt</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:30px 0;width:min(1080px,90vw);color:#142f36;background:#f6f8f7;font:17px/1.55 system-ui,sans-serif}
+h1,h2{line-height:1.18;letter-spacing:-.025em}
+h1{font-size:clamp(30px,4vw,46px);margin:12px 0}
+h2{font-size:24px;margin:30px 0 12px;padding-top:16px;border-top:1px solid #aac0bc}
+a,header{color:#056353;font-weight:650;text-underline-offset:3px}
+header{font-size:15px}
+a:focus-visible{outline:3px solid #a23f14}
+p{margin:10px 0;max-width:88ch}
+li{margin:8px 0} ul{padding-left:23px}
+code{font-size:.95em;overflow-wrap:anywhere}
+figure{margin:24px 0 32px;break-inside:avoid}
+figcaption{margin:0 auto 12px;max-width:85ch}
+img{display:block;width:100%;height:auto;border:1px solid #c9dbd9}
+.phone{display:grid;grid-template-columns:min(390px,45%) 1fr;gap:32px;align-items:start}
+.phone figcaption{grid-column:2;grid-row:1}
+.phone img{max-width:390px;margin:auto}
+@media(max-width:700px){.phone{display:block} body{font-size:16px;padding:20px 0}}
+</style>
+</head>
+<body>
+<header>TradieKite · TRAD-244 · 01/01/2027</header>
+
+<main>
+<h1>Pháp nhân, vốn và doanh thu ban đầu</h1>
+<p><a href="../../research/2027-01-01-prelaunch-sales-au.html">Mở bản nghiên cứu và ba mẫu trao đổi bằng tiếng Anh</a> · Bản đã xác minh <code>a874332</code></p>
+<p>Phạm vi gồm tư vấn pháp lý ban đầu, lựa chọn giao dịch trước khi lập công ty, dịch vụ có thể giao độc lập và bốn đầu mối đầu tư. Dự án chưa có kết quả kinh doanh hay cam kết tài trợ nào được xác minh qua nghiên cứu này.</p>
+<h2>Kết quả</h2>
+<ul>
+<li><strong>Tình trạng dự án.</strong> Đối chiếu ba bản nháp tại <code>docs/legal</code>, điều kiện trong <code>docs/first-launch.md</code> và quyết định về tên pháp nhân ở footer. Brisbane là thị trường tham khảo trong kế hoạch tiếp cận khách hàng, chưa xác nhận địa chỉ của founder.</li>
+<li><strong>Nguồn.</strong> Đối chiếu 25 URL công khai, gồm các trang chính thức về đăng ký, bán dịch vụ, kế toán, hỗ trợ pháp lý và đầu tư. 20 trang trả mã 200 khi kiểm tra trực tiếp. Bốn trang ASIC và một trang ACCC trả mã 403 cho lệnh kiểm tra tự động, nhưng đọc được qua công cụ tra cứu web.</li>
+<li><strong>Phép tính.</strong> 3 × A$250 = A$750, cao hơn lệ phí A$636 là A$114 trước chi phí. Một nhà tài trợ trả A$750 là phương án thay thế. Tất cả đều là ví dụ giả định. Phân biệt doanh thu dịch vụ, ý định dùng thử, tiền ứng trước, vốn và thuê bao.</li>
+<li><strong>Hiển thị.</strong> Chrome mở hướng dẫn và báo cáo tại 320, 390, 768, 1024 và 1440 px. Đã kiểm tra bốn mục lục, bốn mục nhà đầu tư, ba mẫu tiếng Anh và ba ảnh. Không tràn ngang. Liên kết về nghiên cứu mở đúng tệp.</li>
+<li><strong>Git.</strong> Đã xem thay đổi, kiểm tra khoảng trắng, xác minh commit <code>a874332</code> và đối chiếu tệp đã lưu. Chỉ thay đổi tài liệu, không chỉnh mã sản phẩm.</li>
+</ul>
+<h2>Giới hạn</h2>
+<p>Chưa thẩm định tư cách kinh doanh, nghĩa vụ thuế, cấu trúc công ty hoặc khả năng được tiếp nhận của cá nhân. Chưa có luật sư duyệt thỏa thuận, quỹ cam kết chi trả trước hay khách đồng ý mức giá. Không gửi lời chào, nộp hồ sơ, nhận tiền hoặc mở dịch vụ.</p>
+<h2>Ảnh chụp tài liệu cục bộ</h2>
+<figure>
+<figcaption><strong>Đề xuất ở 1440 px.</strong> Mở tài liệu để kiểm tra phạm vi giao ngay và giá thử. Ảnh thể hiện hai cách chi trả thay thế nhau, mức thu gộp và giới hạn của phép tính.</figcaption>
+<img src="offer.png" width="1440" height="1100" alt="Gói rà soát quy trình giá thử A$250 mỗi doanh nghiệp hoặc A$750 cho ba suất do một đối tác tài trợ.">
+</figure>
+<figure>
+<figcaption><strong>Quỹ đầu tư ở 1440 px.</strong> Chọn mục nhà đầu tư để so sánh các đầu mối. Bốn lựa chọn đều có liên kết và điều kiện khác nhau. Phần mở đầu nêu rõ chưa xác nhận việc ứng phí pháp lý.</figcaption>
+<img src="investors.png" width="1050" height="796" alt="Bốn đầu mối Superseed, Eastend, Startmate và Antler cùng các điều kiện cần kiểm tra trước khi nộp.">
+</figure>
+<figure class="phone">
+<figcaption><strong>Hỗ trợ pháp lý ở 390 px.</strong> Chuyển đến mục pháp lý và chi phí để so sánh trên điện thoại. Ảnh hiện lần tư vấn miễn phí có điều kiện, gói luật sư có phí và chương trình hỗ trợ có giới hạn.</figcaption>
+<img src="legal.png" width="390" height="844" alt="Màn hình điện thoại hiển thị tư vấn Bond Law Clinic, gói có phí của Bolter và Self-Employment Assistance.">
+</figure>
+</main>
+</body>
+</html>
