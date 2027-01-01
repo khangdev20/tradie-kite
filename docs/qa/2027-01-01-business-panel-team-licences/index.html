@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA Report — ADR-0175: Team &amp; Licences, Invites, 24h Join Code &amp; Safe Removal</title>
+  <style>
+    :root {
+      --bg: #FAFAF8;
+      --surface: #FFFFFF;
+      --surface-alt: #F3F2EE;
+      --ink: #1A1A1A;
+      --muted: #5C5B55;
+      --line: #E8E6E0;
+      --primary: #2D6A4F;
+      --primary-soft: #E8F3EC;
+      --warn: #9A5B13;
+      --warn-soft: #FDF3E3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+    header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+    h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+    h2 { margin: 32px 0 12px; font-size: 18px; letter-spacing: -0.01em; }
+    h3 { margin: 0 0 6px; font-size: 15px; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 13px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--ink); font-weight: 500;
+    }
+    .pill.ok { background: var(--primary-soft); border-color: #C7E2D2; color: var(--primary); }
+    .pill.warn { background: var(--warn-soft); border-color: #F2D8A7; color: var(--warn); }
+    .banner {
+      background: var(--warn-soft); border: 1px solid #F2D8A7; color: var(--warn);
+      border-radius: 8px; padding: 12px 16px; font-size: 13.5px; margin: 16px 0 24px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+      padding: 18px 20px; margin-bottom: 18px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-weight: 600; color: var(--muted); background: var(--surface-alt); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+      background: var(--surface-alt); padding: 1px 5px; border-radius: 4px;
+    }
+    .shot-grid { display: grid; gap: 22px; }
+    figure {
+      margin: 0; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 8px; overflow: hidden;
+    }
+    figure img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line); }
+    figure.mobile img { max-width: 390px; margin: 16px auto; border: 1px solid var(--line); border-radius: 6px; }
+    figcaption { padding: 14px 18px; font-size: 13.5px; color: var(--ink); }
+    figcaption dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 8px 0 0; }
+    figcaption dt { font-weight: 600; color: var(--muted); }
+    figcaption dd { margin: 0; }
+    ul { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+    li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>QA Report — ADR-0175: Team &amp; Licences, Invites, 24h Join Code &amp; Safe Removal</h1>
+      <p>
+        End-to-end implementation of live organisation crew profiles, shared licence readiness, single-use 7-day
+        invitations, 24-hour 6-character hashed join codes, role management, and atomic member removal (with session
+        revocation and open-job unassignment) across <code>@tradiemate/contracts</code>, <code>tradie-kite-api</code>,
+        and <code>tradie-kite-business/panel</code> in pure <strong>TradieKite Field-Clarity</strong> (ADR-0182).
+      </p>
+      <div class="meta">
+        <span class="pill ok">ADR-0175 · APPROVED</span>
+        <span class="pill ok">ADR-0182 Field-Clarity · 0 Remnants</span>
+        <span class="pill">Code Commit: <code>85e44fe</code></span>
+        <span class="pill">Branch: <code>dev</code></span>
+        <span class="pill warn">Screenshots use simulated local CDP stub data</span>
+      </div>
+    </header>
+
+    <div class="banner">
+      <strong>Test Data Notice:</strong> All UI screenshots below were captured from a production Next.js 16 build
+      (<code>next start</code>) in headless Chrome with simulated, synthetic fixtures served via Chrome DevTools Protocol
+      interception for <code>/v1/me</code> and <code>/v1/team</code>. No real phone numbers, invite tokens, live join
+      codes, or customer records were used.
+    </div>
+
+    <h2>1. Implemented Scope</h2>
+    <div class="card">
+      <ul>
+        <li><strong>Contracts (<code>packages/contracts</code>):</strong> Added <code>teamDirectorySchema</code>, <code>teamMemberSchema</code>, <code>teamInviteItemSchema</code>, <code>teamCreateInviteBodySchema</code>, <code>teamJoinCodeActionBodySchema</code>, <code>teamJoinCodeResultSchema</code>, <code>teamRoleChangeBodySchema</code>, and <code>teamRemoveResultSchema</code>; extended <code>CoreApiClient</code> and <code>unsupportedCoreFacade()</code>.</li>
+        <li><strong>Core API &amp; DB (<code>tradie-kite-api</code>):</strong>
+          <ul>
+            <li>Added Drizzle migration <code>0037_team_invites_and_join_code.sql</code> adding <code>join_code_hash</code>, <code>join_code_expires_at</code>, and <code>join_code_version</code> on <code>organisations</code> plus <code>display_name</code>, <code>role</code>, and <code>revoked_at</code> on <code>group_invitations</code>.</li>
+            <li>Implemented <code>src/services/team.service.ts</code> and 6 org-scoped internal routes: <code>GET /orgs/:orgId/team</code> (Owner &amp; Manager; strips <code>invites</code> and <code>joinCode</code> for Managers), plus Owner-only idempotent + audit-logged <code>POST /team/invites</code>, <code>DELETE /team/invites/:id</code>, <code>POST /team/join-code</code>, <code>PATCH /team/members/:profileId/role</code>, and <code>POST /team/members/:profileId/remove</code>.</li>
+            <li>Enforced last-owner protection, SHA-256 hashing of invite tokens &amp; join codes at rest, strict shared-document projection (no unshared personal files or storage paths), atomic session revocation on profile removal, open-job unassignment preserving schedules/history, and busy-time cleanup.</li>
+          </ul>
+        </li>
+        <li><strong>Business Panel (<code>tradie-kite-business/panel</code>):</strong> Wired all 6 <code>/v1/team*</code> routes with role &amp; <code>Idempotency-Key</code> enforcement; added <em>Team &amp; Licences</em> to sidebar navigation (<code>Workspace</code>) and <code>⌘K</code> command search; rebuilt <code>/dashboard/team</code> in pure <code>Field-Clarity</code> removing all sample data and fake actions.</li>
+      </ul>
+    </div>
+
+    <h2>2. Automated Verification Checks</h2>
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Check</th>
+            <th>Scope</th>
+            <th>Result</th>
+            <th>Evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Zero-Remnant Gate</td>
+            <td>All modified ADR-0175 Panel files</td>
+            <td><strong>PASS (0 hits)</strong></td>
+            <td><code>ZERO_REMNANTS_TEAM_OK</code> — zero legacy tokens, <code>backdrop-blur</code>, <code>oklch(</code>, <code>rounded-xl/2xl</code>, or hardcoded Tailwind colours.</td>
+          </tr>
+          <tr>
+            <td>Contracts Build &amp; Types</td>
+            <td><code>packages/contracts</code></td>
+            <td><strong>PASS</strong></td>
+            <td><code>npm run type-check &amp;&amp; npm run build</code> exited 0.</td>
+          </tr>
+          <tr>
+            <td>Core API Type-Check &amp; Unit Tests</td>
+            <td><code>tradie-kite-api</code></td>
+            <td><strong>PASS (23/23)</strong></td>
+            <td><code>tsc --noEmit</code> PASS; <code>team.test.ts</code> (3/3: unambiguous 6-char join code &amp; SHA-256 hashing, phone masking, shared-doc licence classifier) + <code>org-settings.test.ts</code> (4/4) + <code>insights-digest.test.ts</code> (4/4) + <code>internal-facade.routes.test.ts</code> (12/12).</td>
+          </tr>
+          <tr>
+            <td>Panel Type-Check &amp; Lint</td>
+            <td><code>tradie-kite-business/panel</code></td>
+            <td><strong>PASS (0 errors)</strong></td>
+            <td><code>tsc --noEmit</code> PASS; <code>eslint</code> 0 errors (1 pre-existing warning in untouched <code>server/routes/sites.ts</code>).</td>
+          </tr>
+          <tr>
+            <td>Panel UI Tests</td>
+            <td><code>tradie-kite-business/panel</code></td>
+            <td><strong>PASS (251/251)</strong></td>
+            <td>32/32 test files passed including new <code>app/dashboard/team/team.test.tsx</code> (3/3) and updated <code>b0-defects.test.tsx</code>.</td>
+          </tr>
+          <tr>
+            <td>Panel Server Tests</td>
+            <td><code>tradie-kite-business/panel</code></td>
+            <td><strong>PASS (131/131)</strong></td>
+            <td>12 passed, 1 skipped (deferred storefront). Includes Manager 200 read / 403 write isolation and Owner 200 write assertions in <code>facade-routes.test.ts</code>.</td>
+          </tr>
+          <tr>
+            <td>Production Next.js Build</td>
+            <td><code>tradie-kite-business/panel</code></td>
+            <td><strong>PASS</strong></td>
+            <td><code>next build</code> compiled cleanly in 874ms, TypeScript finished in 5.5s.</td>
+          </tr>
+          <tr>
+            <td>Responsive Overflow &amp; DOM A11y Audit</td>
+            <td>Headless Chrome on <code>next start</code></td>
+            <td><strong>PASS (0px overflow)</strong></td>
+            <td><code>320px: 0</code>, <code>390px: 0</code>, <code>768px: 0</code>, <code>1024px: 0</code>, <code>1440px: 0</code>. Single <code>&lt;main&gt;</code> &amp; <code>&lt;h1&gt;</code>; zero sample tags.</td>
+          </tr>
+          <tr>
+            <td>Manager Read-Only Isolation</td>
+            <td>Production Chrome DOM Audit</td>
+            <td><strong>PASS</strong></td>
+            <td><code>hasReadOnlyBadge: true</code>, <code>hasInviteCard: false</code>, <code>hasJoinCodeCard: false</code>, <code>hasRemoveButton: false</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>3. Visual Verification Screenshots (Production Build + Simulated Local Stub)</h2>
+    <div class="shot-grid">
+      <figure>
+        <img src="./owner-team-1440.png" alt="Owner Team and Licences desktop view at 1440px showing licence attention banner, 3-member Crew table with Verified/Expiring/Expired badges, Invite a team member card with pending invite, and On-site 24-hour join code card" />
+        <figcaption>
+          <h3>1. Owner Team &amp; Licences — Desktop (1440px full page, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Signed in as Owner (<code>Dave Mitchell</code>) and opened <em>Workspace → Team &amp; Licences</em> (<code>/dashboard/team</code>).</dd>
+            <dt>Expected</dt>
+            <dd>Display seat usage pill, licence attention alert for expiring/blocked crew, live Crew table with role/remove actions (Owner protected), Invite form with masked pending invites, and 24-hour on-site join code controls.</dd>
+            <dt>Observed</dt>
+            <dd>Rendered 3 crew rows (<code>Verified · ends 30 June 2028</code>, <code>Expiring 19 Jan 2027</code>, <code>Expired · blocked from new jobs</code>), <code>3 of 5 seats used</code>, masked pending invite <code>Luke Kelly •••• 5678</code>, and active join code status with <code>overflowPx: 0</code>, <code>hasSampleTag: false</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./owner-team-roles-1440.png" alt="Owner Team Roles and access permissions matrix at 1440px comparing Owner, Manager, and Tradie capabilities" />
+        <figcaption>
+          <h3>2. Roles &amp; Access Permissions Matrix — Desktop (1440px, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Switched segmented control to <em>Roles &amp; access</em> on <code>/dashboard/team</code>.</dd>
+            <dt>Expected</dt>
+            <dd>Show clear, accurate capability matrix across Owner, Manager, and Tradie reflecting ADR-0173/0174/0175/0176 boundaries.</dd>
+            <dt>Observed</dt>
+            <dd>Clean 7-row capability table rendered with semantic icons and accessible role labels; zero overflow.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure class="mobile">
+        <img src="./owner-team-390.png" alt="Owner Team and Licences mobile view at 390px showing stacked header, seat badge, attention alert, and crew table without page horizontal overflow" />
+        <figcaption>
+          <h3>3. Owner Team &amp; Licences — Mobile (390px viewport, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Resized <code>/dashboard/team</code> across 320px, 390px, 768px, and 1024px viewports.</dd>
+            <dt>Expected</dt>
+            <dd>Page stacks cleanly with zero document-level horizontal overflow.</dd>
+            <dt>Observed</dt>
+            <dd>Measured <code>0px</code> document horizontal overflow across 320px, 390px, 768px, and 1024px.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./manager-team-readonly-1440.png" alt="Manager read-only Team and Licences view at 1440px showing Manager view Read only badge, Crew table without action column, and no Invite or Join Code cards" />
+        <figcaption>
+          <h3>4. Manager Read-Only Crew &amp; Licences View — Desktop (1440px, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Signed in as Manager (<code>Liam O'Connor</code>) and navigated to <code>/dashboard/team</code>.</dd>
+            <dt>Expected</dt>
+            <dd>Allow reading crew names, roles, licence status, and weekly jobs for dispatch coordination while hiding Actions column, pending invites, join code controls, and Owner mutations.</dd>
+            <dt>Observed</dt>
+            <dd>Displayed <em>Manager view · Read only</em> badge and crew readiness table only; audit confirmed <code>hasInviteCard: false</code>, <code>hasJoinCodeCard: false</code>, <code>hasRemoveButton: false</code>, <code>overflowPx: 0</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+    </div>
+
+    <h2>4. Remaining Unverified / Out-of-Scope Follow-ups</h2>
+    <div class="card">
+      <ul>
+        <li><strong>Live PostgreSQL migration smoke test:</strong> Migration <code>0037_team_invites_and_join_code.sql</code> and transactional SQL queries in <code>team.service.ts</code> are verified by TypeScript compilation and unit tests; running <code>npm run db:migrate</code> against a live PostgreSQL instance was not executed in this step.</li>
+        <li><strong>Recipient invite-acceptance flow on mobile/web:</strong> This slice delivers the complete Business Panel &amp; Core API team management, invite/join-code lifecycle, role changes, and atomic removal; recipient SMS dispatch &amp; app-side join-code claim UI remain separate mobile/web follow-ups under ADR-0175.</li>
+        <li><strong>Website Add-on untouched:</strong> All 11 deferred Website Add-on routes remain isolated behind <code>ENABLE_WEBSITE_ADDON=false</code>.</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>
