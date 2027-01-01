@@ -1201,7 +1201,7 @@ export class InternalFacadeService {
       select dq.id as quote_id, c.name as customer_name, dq.total_cents,
         coalesce(j.title, (
           select qi.description from quote_items qi
-          where qi.org_id = ${org.orgId} and qi.quote_id = dq.id
+          where qi.org_id = ${org.orgId} and qi.quote_id = dq.id and qi.is_selected
           order by qi.sort_order, qi.created_at, qi.id limit 1)) as job_title
       from ${this.decidedQuotesSql(org, monthSql.start, monthSql.end)} dq
       left join customers c on c.org_id = ${org.orgId} and c.id = dq.customer_id
@@ -1270,6 +1270,7 @@ export class InternalFacadeService {
         status,
         customerName: customers.name,
         totalCents: quotes.totalCents,
+        startingPrice: sql<boolean>`${quotes.optionGstRegistered} is not null and ${quotes.status} <> 'accepted'`,
         openedCount: this.openedCountSql,
         sentAt: quotes.sentAt,
         lastOpenedAt: this.lastOpenedSql,
@@ -1280,6 +1281,7 @@ export class InternalFacadeService {
         jobTitle: sql<string | null>`coalesce(${jobs.title}, (
           select qi.description from ${quoteItems} qi
           where qi.org_id = ${quotes.orgId} and qi.quote_id = ${quotes.id}
+            and (${quotes.status} <> 'accepted' or qi.is_selected)
           order by qi.sort_order, qi.created_at, qi.id limit 1))`,
         suburb: sql<string | null>`coalesce(${jobs.suburb}, ${customers.suburb})`,
       })
@@ -1297,6 +1299,7 @@ export class InternalFacadeService {
         id: r.id,
         customerName: r.customerName,
         state,
+        ...(r.startingPrice && { startingPrice: true }),
         totalCents: r.totalCents,
         openedCount: num(r.openedCount),
         sentAt: r.sentAt ? new Date(r.sentAt).toISOString() : null,

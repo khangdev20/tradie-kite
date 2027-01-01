@@ -304,6 +304,55 @@ describe.skipIf(!fixtureUrl)('ADR-0156 Panel operations', () => {
       headers: { ...auth, 'idempotency-key': key, 'x-actor-profile-id': profileId },
     })
 
+    it('edits choices, rejects incomplete offers and invoices only the approved package, common work and extras', async () => {
+      const customerId = await makeCustomer()
+      const item = (description: string, unitPriceCents: number) => ({ kind: 'material', description, quantity: 1, unitPriceCents })
+      const common = item('Visit', 500)
+      const good = { ...item('Basic', 1000), optionGroup: 'good' }
+      const better = { ...item('Plus', 2005), optionGroup: 'better' }
+      const extra = { ...item('Hose', 105), isOptional: true }
+      const unchosen = { ...item('Unused', 999), isOptional: true }
+      for (const items of [[good], [extra], [{ ...good, isOptional: true }, better], [{ ...good, isSelected: true }, better]]) {
+        expect((await quote('POST', '', { customerId, items })).statusCode).toBe(422)
+      }
+      await sql`update organisations set gst_registered = true, abn = '10000000000' where id = ${owner.orgId}`
+      const { id, updatedAt } = (await quote('POST', '', { customerId, items: [common] })).json().data
+      const items = [common, good, better, extra, unchosen]
+      const path = '/' + id
+      const edited = await quote('PUT', path, { updatedAt, draft: { customerId, items } })
+      expect(edited.statusCode, edited.body).toBe(200)
+      const detail = (await quote('GET', path)).json().data
+      expect(detail).toMatchObject({ totalCents: 1650, gstCents: 150, items })
+      const shared = await quote('POST', path + '/share', { updatedAt: detail.updatedAt })
+      const token = new URL(shared.json().data.url).hash.slice(1)
+      const approval = await api.inject({ method: 'POST', url: '/public/quote/decision', remoteAddress: '127.0.0.90',
+        headers: { 'x-customer-link': token }, payload: { decision: 'accepted', selection: {
+          optionGroup: 'better', optionalIndexes: [3], expectedTotalCents: 2871,
+        } } })
+      expect(approval.statusCode, approval.body).toBe(200)
+      const accepted = (await quote('GET', path)).json().data
+      expect(accepted).toMatchObject({ totalCents: 2871, gstCents: 261, items: [common, better, extra] })
+      const [job] = await sql`select title from jobs where id = ${accepted.jobId}`
+      expect(job.title).toBe(better.description)
+      const stored = await sql`select is_selected, gst_cents from quote_items where quote_id = ${id} order by sort_order`
+      expect(stored.map(row => row.is_selected)).toEqual([true, false, true, true, false])
+      expect(stored.map(row => row.gst_cents)).toEqual([50, 0, 201, 10, 0])
+      await sql`update jobs set status = 'COMPLETED' where id = ${accepted.jobId}`
+      const pay = (path: string, payload?: object) => api.inject({
+        method: payload ? 'POST' : 'GET', url: `/internal/orgs/${owner.orgId}/payments/${path}`, payload,
+        remoteAddress: '127.0.0.90', headers: { ...auth, 'idempotency-key': randomUUID(), 'x-actor-profile-id': owner.profileId },
+      })
+      const bill = { customerId, jobId: accepted.jobId, quoteId: id, expectedGstRegistered: true,
+        items: [common, better, extra].map(({ description, unitPriceCents, quantity }) => ({ description, unitPriceCents, quantity })) }
+      expect((await pay('invoices/preview', { ...bill, items: bill.items.slice(0, 2) })).statusCode).toBe(409)
+      expect((await pay('invoices/preview', bill)).json().data.totalCents).toBe(2871)
+      const invoice = await pay('invoices', { ...bill, expectedTotalCents: 2871 })
+      expect(invoice.statusCode, invoice.body).toBe(201)
+      expect((await pay('invoices/' + invoice.json().data.id)).json().data)
+        .toMatchObject({ approvedLineCount: 3, items: bill.items, totalCents: 2871 })
+      await sql`update organisations set gst_registered = false, abn = null where id = ${owner.orgId}`
+    })
+
     it.each(['job first', 'quote then job', 'approval first', 'concurrent'])(
       'keeps one enquiry, customer, quota slot and job for %s', async order => {
         const n = ['job first', 'quote then job', 'approval first', 'concurrent'].indexOf(order)

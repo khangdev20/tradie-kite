@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type ComponentProps } from 'react'
 import { Archive, BookOpen, Boxes, Package, Pencil, Plus, Wrench, X } from 'lucide-react'
-import { priceBookLines, priceBookTotal, type KitLine, type PriceBookEntry } from '@tradiemate/contracts/panel'
+import { quoteGroupNames, priceBookLines, priceBookTotal, type KitLine, type PriceBookEntry } from '@tradiemate/contracts/panel'
 import { formatAUD } from '../lib/format'
 import { usePriceBook } from '../lib/queries/facade'
 import { useDebouncedSearch } from '../lib/use-debounced-search'
@@ -175,19 +175,26 @@ export function DocumentLines({ gstRegistered, onInserted, ...props }: Component
 }) {
   const { lines, max = 50, setLines } = props
   const [notice, setNotice] = useState('')
-  // Replace only the untouched starter row. Never drop a partly entered line or split a kit.
-  const starter = lines.length === 1 && !lines[0].description && !lines[0].unitPrice &&
-    lines[0].quantity === '1' && lines[0].kind === 'labour'
-  const existing = starter ? [] : lines
+  // Fill an untouched package placeholder as a unit, preserving every partially entered line.
+  const target = lines.findIndex(line => (lines.length === 1 || (props.quote && line.scope)) &&
+    !line.description && !line.unitPrice && line.quantity === '1' && line.kind === 'labour')
+  const scope = lines[target]?.scope
+  const remaining = max - lines.length + (target === -1 ? 0 : 1)
   function insert(name: string, items: KitLine[]) {
     const next = Math.max(0, ...lines.map(line => line.key + 1))
-    setLines([...existing, ...items.map((line, i) => editableLine(line, next + i))])
+    const updated = [...lines]
+    updated.splice(target === -1 ? lines.length : target, target === -1 ? 0 : 1,
+      ...items.map((item, i) => ({ ...editableLine(item, next + i), scope })))
+    setLines(updated)
     onInserted()
     setNotice(`Added ${name} · ${items.length} ${items.length === 1 ? 'line' : 'lines'}. Edits here only affect this draft.`)
   }
   return (
     <div className="space-y-3">
-      <PriceBookButton picker={{ remaining: Math.max(0, max - existing.length), gstRegistered, insert }} />
+      <div className="flex flex-wrap items-center gap-3">
+        <PriceBookButton picker={{ remaining: Math.max(0, remaining), gstRegistered, insert }} />
+        {scope && <span className="text-sm text-muted-foreground">Adding to {scope === 'optional' ? 'optional extras' : quoteGroupNames[scope]}</span>}
+      </div>
       <p role="status" className="break-words text-xs text-muted-foreground empty:hidden">{notice}</p>
       <PriceLines {...props} />
     </div>

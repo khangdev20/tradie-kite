@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  includedInQuote, quoteAlternatives, quoteGroupNames, quoteSelectionTotals,
+  type QuoteGroup, type QuoteOption, type QuoteSelection,
+} from "@tradiemate/domain/quote-options";
 import { customerRequest, useCustomerFragment } from "@/lib/use-customer-fragment";
 
 type Decision = "accepted" | "declined";
@@ -10,7 +14,8 @@ type Quote = {
   status: "sent" | Decision;
   totalCents: number;
   gstCents: number;
-  items: Array<{ description: string; quantity: number; unitPriceCents: number; lineTotalCents: number }>;
+  gstRegistered?: boolean;
+  items: Array<QuoteOption & { description: string; quantity: number; unitPriceCents: number; lineTotalCents: number }>;
 };
 
 const price = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" });
@@ -30,6 +35,98 @@ export function QuoteDecision() {
   return <Document key={token} token={token} />;
 }
 
+function Lines({ items }: Pick<Quote, "items">) {
+  return (
+    <ul aria-label="Quote items" className="divide-y divide-border">
+      {items.map((item, index) => (
+        <li key={index} className="flex flex-wrap justify-between gap-x-3 py-3">
+          <div className="min-w-0 flex-1 basis-32">
+            <p className="font-semibold wrap-anywhere">{item.description}</p>
+            <p className="mt-1 text-sm text-muted-green tabular-nums">
+              {item.isOptional && "Extra · "}{item.quantity} × {money(item.unitPriceCents)}
+            </p>
+          </div>
+          <p className="font-semibold tabular-nums">{money(item.lineTotalCents)}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Packages({ quote, selection, onChange, disabled }: {
+  quote: Quote;
+  selection: QuoteSelection;
+  onChange: (selection: QuoteSelection) => void;
+  disabled: boolean;
+}) {
+  const { items, gstRegistered } = quote;
+  const groups = quoteAlternatives(items, !!gstRegistered);
+  // Compare full totals so the displayed extra matches the actual change, including any GST rounding.
+  const base = selection.optionGroup ?? groups.slice().sort((a, b) => a.totalCents - b.totalCents)[0]?.optionGroup;
+  const priceWith = (optionalIndexes: number[]) =>
+    quoteSelectionTotals(items, !!gstRegistered, { optionGroup: base, optionalIndexes }).totalCents;
+  const current = priceWith(selection.optionalIndexes);
+  function toggleExtra(index: number) {
+    return selection.optionalIndexes.includes(index)
+      ? selection.optionalIndexes.filter(i => i !== index) : [...selection.optionalIndexes, index];
+  }
+  const common = items.filter(item => !item.optionGroup && !item.isOptional);
+  return (
+    <div className="space-y-5 py-5">
+      {common.length > 0 && <section aria-labelledby="common">
+        <h3 id="common" className="text-sm font-bold text-muted-green">
+          {groups.length ? "Included in every package" : "Required work"}{gstRegistered && " · ex GST"}
+        </h3>
+        <Lines items={common} />
+      </section>}
+      {groups.length > 0 && (
+        <fieldset disabled={disabled} className="min-w-0" aria-describedby="packages-help">
+          <legend className="font-headline text-lg font-bold">{disabled ? "Packages" : "Choose one package"}</legend>
+          <p id="packages-help" className="mb-3 mt-1 text-sm text-muted-green">
+            AUD · {gstRegistered ? "GST included" : "No GST"} · Before optional extras
+          </p>
+          <div className={groups.length === 3 ? "grid gap-3 sm:grid-cols-3" : "grid gap-3 sm:grid-cols-2"}>
+            {groups.map(({ optionGroup, totalCents }) => {
+              const checked = selection.optionGroup === optionGroup;
+              return (
+                <label key={optionGroup} className={`min-w-0 rounded-xl border p-4 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-deep-forest ${disabled ? "" : "cursor-pointer"} ${checked ? "border-forest-green bg-soft-sage ring-1 ring-forest-green" : "border-border"}`}>
+                  <span className="flex items-center justify-between gap-2 font-bold">
+                    {quoteGroupNames[optionGroup]}
+                    <input type="radio" name="package" value={optionGroup} required checked={checked}
+                      className="size-5 shrink-0 accent-forest-green"
+                      onChange={() => onChange({ ...selection, optionGroup })} />
+                  </span>
+                  <span className="mt-1 block text-2xl font-semibold tracking-tight tabular-nums wrap-anywhere">{money(totalCents)}</span>
+                  {items.filter(line => line.optionGroup === optionGroup).map((line, i) => (
+                    <span key={i} className="mt-2 block text-sm wrap-anywhere">{line.quantity} × {line.description}</span>
+                  ))}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+      {items.some(item => item.isOptional) && (
+        <fieldset disabled={disabled} className="min-w-0">
+          <legend className="font-bold">Optional extras</legend>
+          {items.map((item, index) => item.isOptional && (
+            <label key={index} className="mt-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border px-4 py-3 has-checked:border-forest-green has-checked:bg-soft-sage has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-deep-forest">
+              <input type="checkbox" checked={selection.optionalIndexes.includes(index)} className="size-5 shrink-0 accent-forest-green"
+                onChange={() => onChange({ ...selection, optionalIndexes: toggleExtra(index) })} />
+              <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3 text-sm font-semibold wrap-anywhere">
+                <span>{item.quantity} × {item.description}</span>
+                <span className="tabular-nums">
+                  + {money(Math.abs(priceWith(toggleExtra(index)) - current))} {gstRegistered ? "incl. GST" : "no GST"}
+                </span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
 function Document({ token }: { token: string }) {
   const [quote, setQuote] = useState<Quote>();
   const [unavailable, setUnavailable] = useState(false);
@@ -37,6 +134,7 @@ function Document({ token }: { token: string }) {
   const [attempt, setAttempt] = useState(0);
   const [choice, setChoice] = useState<Decision>();
   const [pending, setPending] = useState(false);
+  const [selection, setSelection] = useState<QuoteSelection>({ optionalIndexes: [] });
   const locked = useRef(false);
   const confirmation = useRef<HTMLHeadingElement>(null);
   const statusText = useRef<HTMLParagraphElement>(null);
@@ -74,6 +172,17 @@ function Document({ token }: { token: string }) {
     }
   }, [choice, quote]);
 
+  const configurable = quote?.status === "sent" && quote.items.some(line => line.optionGroup || line.isOptional);
+  const needsPackage = configurable && quote.items.some(line => line.optionGroup) && !selection.optionGroup;
+  const reviewing = choice === "accepted";
+  const selectedGroup: QuoteGroup | undefined = quote?.status === "accepted"
+    ? quote.items.find(item => item.optionGroup)?.optionGroup : selection.optionGroup;
+  const totals = quote && configurable
+    ? needsPackage
+      ? quoteAlternatives(quote.items, !!quote.gstRegistered, selection.optionalIndexes).sort((a, b) => a.totalCents - b.totalCents)[0]
+      : quoteSelectionTotals(quote.items, !!quote.gstRegistered, selection)
+    : quote;
+
   async function confirm(decision: Decision) {
     if (locked.current) return;
     locked.current = true;
@@ -83,10 +192,17 @@ function Document({ token }: { token: string }) {
       const res = await customerRequest("/public/quote/decision", token, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision }),
+        body: JSON.stringify({
+          decision,
+          ...(decision === "accepted" && configurable && { selection: { ...selection, expectedTotalCents: totals?.totalCents } }),
+        }),
       });
       if (res.status === 404) return setUnavailable(true);
       const result = await res.json();
+      if (result.error?.code === "QUOTE_TOTAL_CHANGED" || res.status === 422) {
+        setError("Check the latest prices and choose your options again.");
+        return;
+      }
       if (res.status === 409 && result.error?.code !== "QUOTE_ALREADY_DECIDED") {
         setError("This job can’t be confirmed online. Contact the business to arrange the work.");
         return;
@@ -106,29 +222,35 @@ function Document({ token }: { token: string }) {
   const accept = choice === "accepted";
   return (
     <>
-      {quote && (
+      {quote && totals && (
         <article className="overflow-hidden rounded-2xl border border-border bg-white">
           <header className="bg-deep-forest p-5 text-warm-ivory sm:p-6">
             <h2 className="font-headline text-lg font-bold wrap-anywhere">{quote.businessName}</h2>
-            <p className="mt-3 text-4xl font-semibold tracking-tight tabular-nums wrap-anywhere">{money(quote.totalCents)}</p>
+            <p className="mt-3 text-4xl font-semibold tracking-tight tabular-nums wrap-anywhere">{needsPackage || (quote.status === "declined" && quote.gstRegistered != null) ? "From " : ""}{money(totals.totalCents)}</p>
             <p className="mt-1 text-sm">AUD · Valid through <time dateTime={quote.validUntil}>{date.format(new Date(quote.validUntil))}</time></p>
           </header>
           <div className="px-5 sm:px-6">
-            <ul aria-label="Quote items" className="divide-y divide-border">
-              {quote.items.map((item, index) => (
-                <li key={index} className="flex flex-wrap justify-between gap-x-3 py-4">
-                  <div className="min-w-0 flex-1 basis-32">
-                    <p className="font-semibold wrap-anywhere">{item.description}</p>
-                    <p className="mt-1 text-sm text-muted-green tabular-nums">{Number(item.quantity)} × {money(item.unitPriceCents)}</p>
-                  </div>
-                  <p className="font-semibold tabular-nums">{money(item.lineTotalCents)}</p>
-                </li>
-              ))}
-            </ul>
-            <dl className="grid gap-2 border-t border-dashed border-muted-green py-5 text-sm tabular-nums">
-              <div className="flex flex-wrap justify-between gap-2"><dt>Subtotal</dt><dd>{money(quote.totalCents - quote.gstCents)}</dd></div>
-              <div className="flex flex-wrap justify-between gap-2"><dt>GST</dt><dd>{money(quote.gstCents)}</dd></div>
-              <div className="flex flex-wrap justify-between gap-2 text-lg font-bold"><dt>Total</dt><dd>{money(quote.totalCents)}</dd></div>
+            {configurable && !reviewing ? (
+              <Packages quote={quote} selection={selection} onChange={setSelection} disabled={!!choice || pending || !!error} />
+            ) : quote.status === "declined" && quote.gstRegistered != null ? (
+              <Packages quote={quote} selection={{ optionalIndexes: [] }} onChange={setSelection} disabled />
+            ) : (
+              <>
+                {selectedGroup && <h3 className="mt-4 font-bold">{quoteGroupNames[selectedGroup]} package</h3>}
+                <Lines items={reviewing && configurable
+                  ? quote.items.filter((line, i) => includedInQuote(line, i, selection)) : quote.items} />
+              </>
+            )}
+            <dl aria-live="polite" aria-atomic="true" className="grid gap-2 border-t border-dashed border-muted-green py-5 text-sm tabular-nums">
+              {needsPackage || (quote.status === "declined" && quote.gstRegistered != null) ? (
+                <div className="flex flex-wrap justify-between gap-2 font-bold"><dt>From (AUD)</dt><dd>{money(totals.totalCents)}</dd></div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap justify-between gap-2"><dt>Subtotal</dt><dd>{money(totals.totalCents - totals.gstCents)}</dd></div>
+                  <div className="flex flex-wrap justify-between gap-2"><dt>GST</dt><dd>{money(totals.gstCents)}</dd></div>
+                  <div className="flex flex-wrap justify-between gap-2 text-lg font-bold"><dt>Total (AUD)</dt><dd>{money(totals.totalCents)}</dd></div>
+                </>
+              )}
             </dl>
           </div>
         </article>
@@ -141,6 +263,7 @@ function Document({ token }: { token: string }) {
             <p role="alert">{error}</p>
             <button className={`${primary} mt-4`} onClick={() => {
               setQuote(undefined);
+              setSelection({ optionalIndexes: [] });
               setChoice(undefined);
               setError("");
               setAttempt(value => value + 1);
@@ -152,15 +275,18 @@ function Document({ token }: { token: string }) {
               ? "Quote accepted. Please confirm the schedule with the business. No payment has been taken."
               : "Quote declined. Your response has been recorded."}
           </p>
-        ) : quote && (
+        ) : quote && totals && (
           <>
             {choice && (
               <h2 ref={confirmation} tabIndex={-1} className="mb-2 font-headline text-xl font-bold">
-                {accept ? "Accept" : "Decline"} the {money(quote.totalCents)} quote?
+                {accept ? `Accept ${selectedGroup ? quoteGroupNames[selectedGroup] + " " : ""}for AUD ${money(totals.totalCents)}?`
+                  : "Decline this quote?"}
               </h2>
             )}
             <p className="text-sm text-muted-green">
-              {choice && !accept ? "Declining will close this quote." : "Accepting approves the work at this price. No payment is taken here."}
+              {choice && !accept ? "Declining will close this quote." : needsPackage
+                ? "Choose a package to review the total before accepting."
+                : "Accepting approves the work at this price. No payment is taken here."}
             </p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {choice ? (
@@ -172,7 +298,7 @@ function Document({ token }: { token: string }) {
                 </>
               ) : (
                 <>
-                  <button ref={acceptButton} className={primary} onClick={() => setChoice("accepted")}>Accept quote</button>
+                  <button ref={acceptButton} disabled={needsPackage} className={primary} onClick={() => setChoice("accepted")}>Accept quote</button>
                   <button ref={declineButton} className={action} onClick={() => setChoice("declined")}>Decline quote</button>
                 </>
               )}

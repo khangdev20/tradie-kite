@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { quoteReference, type PanelQuoteDetail } from '@tradiemate/contracts/panel'
+import { quoteAlternatives, quoteGroupNames, quoteReference, type PanelQuoteDetail } from '@tradiemate/contracts/panel'
 import { useQuote, useShareQuote, useMarkQuoteSent } from '../../../lib/queries/facade'
 import { usePanelSession } from '../../panel-session'
 import { formatAUD, formatDate, formatDateTime } from '../../../lib/format'
@@ -17,6 +17,47 @@ import { QuoteDraft } from './QuoteDraft'
 const decisions = {
   draft: 'Draft', sent: 'Awaiting response', accepted: 'Accepted', declined: 'Declined', expired: 'Expired',
 } as const
+
+function hasChoices(quote: PanelQuoteDetail) {
+  return quote.status !== 'accepted' && quote.items.some(item => item.isOptional || item.optionGroup)
+}
+
+function QuoteItems({ quote }: { quote: PanelQuoteDetail }) {
+  const { items, gstRegistered } = quote
+  const extras = items.filter(item => item.isOptional)
+  const common = items.filter(item => !item.isOptional && !item.optionGroup)
+  const chosen = items.find(item => item.optionGroup)?.optionGroup
+  if (!hasChoices(quote)) {
+    return (
+      <>
+        {chosen && <p className="text-sm font-semibold">Selected package · {quoteGroupNames[chosen]}</p>}
+        <SavedLines items={items} />
+      </>
+    )
+  }
+  const options = quoteAlternatives(items.map(item => ({ ...item, lineTotalCents: item.lineTotalCents ?? 0 })), !!gstRegistered)
+  return (
+    <div className="space-y-4 text-sm">
+      <p className="text-muted-foreground">AUD · {gstRegistered ? 'Package prices include GST. Line prices are ex GST.' : 'No GST.'}</p>
+      {common.length > 0 && <div className="space-y-2">
+        <h4 className="font-semibold">Required work</h4>
+        <SavedLines items={common} />
+      </div>}
+      {options.map(({ optionGroup, totalCents }) => (
+        <div key={optionGroup} className="space-y-2">
+          <h4 className="flex flex-wrap justify-between gap-1 font-semibold">
+            <span>{quoteGroupNames[optionGroup]}</span><span>{formatAUD(totalCents)}</span>
+          </h4>
+          <SavedLines items={items.filter(item => item.optionGroup === optionGroup)} />
+        </div>
+      ))}
+      {extras.length > 0 && <div className="space-y-2">
+        <h4 className="font-semibold">Optional extras</h4>
+        <SavedLines items={extras} />
+      </div>}
+    </div>
+  )
+}
 
 type Step = { name: 'view' } | { name: 'edit' | 'share' | 'mark'; snapshot: PanelQuoteDetail }
 
@@ -58,7 +99,7 @@ export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void 
         onCancel={reload}
         onSubmit={() => mark.mutate({ ...payload, idempotencyKey: intent(payload) }, { onSuccess: reload })}
       >
-        <p className="break-words text-sm">Have you sent quote <strong>{quoteReference(id)}</strong> for AUD {formatAUD(current.totalCents)} to <strong>{current.customerName}</strong>?</p>
+        <p className="break-words text-sm">Have you sent quote <strong>{quoteReference(id)}</strong> {hasChoices(current) ? 'from' : 'for'} AUD {formatAUD(current.totalCents)} to <strong>{current.customerName}</strong>?</p>
         <p className="text-sm text-muted-foreground">
           Only confirm after sharing the link with the customer. This records the first send now and starts the 72-hour wait for reminders. It won’t send a message.
         </p>
@@ -80,7 +121,7 @@ export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void 
         }}
       >
         <p className="break-words text-sm text-foreground">
-          Create a private link for <strong>{current.customerName}</strong> to review a quote for{' '}
+          Create a private link for <strong>{current.customerName}</strong> to review a quote {hasChoices(current) ? 'from' : 'for'}{' '}
           <strong>{formatAUD(current.totalCents)}</strong>?
         </p>
         <p className="text-sm text-muted-foreground">
@@ -133,14 +174,14 @@ export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void 
               </p>
             )}
           </div>
-          <SavedLines items={current.items} />
+          <QuoteItems quote={current} />
           <dl className="space-y-1.5 text-sm tabular-nums">
             <div className="flex flex-wrap justify-between gap-2 text-muted-foreground">
               <dt>GST</dt>
               <dd>{formatAUD(current.gstCents)}</dd>
             </div>
             <div className="flex flex-wrap justify-between gap-2 font-semibold text-foreground">
-              <dt>Total (AUD)</dt>
+              <dt>{hasChoices(current) ? 'Starting price (AUD)' : 'Total (AUD)'}</dt>
               <dd>{formatAUD(current.totalCents)}</dd>
             </div>
           </dl>

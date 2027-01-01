@@ -91,7 +91,10 @@ export function NudgeQuotes({ summary, hasOpenQuotes }: { summary?: QuotesSummar
                       </span>
                       <span className="mt-1 block text-xs text-muted-foreground">{item.reference} · {item.jobTitle}</span>
                       <span className="mt-1 block font-medium tabular-nums">
-                        AUD {formatAUD(item.totalCents)} <span className="text-xs font-normal">{item.gstCents ? 'incl. GST' : 'no GST'}</span>
+                        {item.startingPrice && 'From '}AUD {formatAUD(item.totalCents)}{' '}
+                        <span className="text-xs font-normal">
+                          {item.startingPrice ? `GST ${formatAUD(item.gstCents)}` : item.gstCents ? 'incl. GST' : 'no GST'}
+                        </span>
                       </span>
                     </span>
                   </label>

@@ -3,7 +3,8 @@
  * Core validates responses; business parses what it receives.
  */
 import { z } from 'zod'
-import { calculateFromTotal } from '@tradiemate/domain'
+import { calculateFromTotal, offeredGroups, quoteGroups } from '@tradiemate/domain'
+export { quoteGroups, quoteGroupNames, quoteAlternatives, type QuoteGroup } from '@tradiemate/domain'
 
 const uuid = z.string().uuid()
 const isoDateTime = z.string().datetime({ offset: true })
@@ -458,7 +459,7 @@ export const quotesSummarySchema = z.object({
   nudgeRecipients: z.array(z.object({
     quoteId: uuid, customerName: z.string(), phoneEnding: z.string().regex(/^\d{4}$/),
     reference: z.string().min(1), jobTitle: z.string().min(1), totalCents: z.number().int().nonnegative(),
-    gstCents: z.number().int().nonnegative(), message: z.string().min(1), segments: z.number().int().positive(),
+    startingPrice: z.boolean().optional(), gstCents: z.number().int().nonnegative(), message: z.string().min(1), segments: z.number().int().positive(),
   })).max(20).optional(),
   nudgeUnavailable: z.enum(['setup', 'preferences', 'hours']).optional(),
   gstRegistered: z.boolean().optional(),
@@ -554,11 +555,42 @@ export type PriceBookPage = z.infer<typeof priceBookPageSchema>
 export type PriceBookQuery = z.infer<typeof priceBookQuerySchema>
 export type PriceBookUpdate = z.infer<typeof priceBookUpdateSchema>
 
+// Choice metadata belongs to the quote only, never to invoice inputs or nested kit lines.
+const quoteOfferLineSchema = panelQuoteLineSchema.extend({
+  optionGroup: z.enum(quoteGroups).optional(),
+  isOptional: z.boolean().optional(),
+})
+
+export const publicQuoteSchema = z.object({
+  businessName: z.string(),
+  validUntil: dayString,
+  status: z.enum(['sent', 'accepted', 'declined']),
+  totalCents: z.number().int(),
+  gstCents: z.number().int(),
+  gstRegistered: z.boolean().optional(),
+  items: z.array(quoteOfferLineSchema.extend({ lineTotalCents: z.number().int() })).min(1).max(50),
+}).strict()
+
+export const quoteDecisionSchema = z.object({
+  decision: z.enum(['accepted', 'declined']),
+  selection: z.object({
+    optionGroup: z.enum(quoteGroups).optional(),
+    optionalIndexes: z.array(z.number().int().min(0).max(49)).max(50),
+    expectedTotalCents: z.number().int().positive().max(2147483647),
+  }).strict().optional(),
+}).strict()
+export type QuoteDecision = z.infer<typeof quoteDecisionSchema>
+
 export const panelQuoteDraftSchema = z.object({
   customerId: uuid,
   jobId: uuid.nullish(),
-  items: z.array(panelQuoteLineSchema).min(1).max(50),
-}).strict()
+  items: z.array(quoteOfferLineSchema).min(1).max(50),
+}).strict().superRefine(({ items }, ctx) => {
+  const groups = offeredGroups(items)
+  if (groups.length === 1 || items.every(item => item.isOptional) || items.some(item => item.isOptional && item.optionGroup)) {
+    ctx.addIssue({ code: 'custom', path: ['items'], message: 'Offer at least two packages or include required work without packages.' })
+  }
+})
 
 export const panelQuoteShareSchema = z.object({ updatedAt: isoDateTime }).strict()
 export const panelQuoteSentSchema = z.object({ id: uuid, sentAt: isoDateTime })
@@ -580,7 +612,7 @@ export const panelQuoteDetailSchema = panelQuoteSavedSchema.extend({
   totalCents: z.number().int(),
   gstCents: z.number().int(),
   gstRegistered: z.boolean().optional(),
-  items: z.array(panelQuoteLineSchema.extend({ lineTotalCents: z.number().int().optional() }).strip()).min(1).max(50),
+  items: z.array(quoteOfferLineSchema.extend({ lineTotalCents: z.number().int().optional() }).strip()).min(1).max(50),
 })
 
 // Only the explicit share action may return a document link. Keep the
@@ -609,6 +641,7 @@ export const quoteListItemSchema = z.object({
   id: uuid,
   customerName: z.string().nullable(),
   state: quoteStateSchema,
+  startingPrice: z.boolean().optional(),
   jobId: uuid.nullish(),
   validUntil: dayString.nullish(),
   totalCents: z.number().int(),

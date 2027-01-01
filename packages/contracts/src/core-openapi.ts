@@ -4,6 +4,7 @@
  */
 import type { ZodTypeAny } from 'zod'
 import { zodToJsonSchema } from 'zod-to-json-schema'
+import { publicQuoteSchema, quoteDecisionSchema } from './core-internal'
 import { apiErrorSchema } from './api-error'
 import {
   coreErrorBodySchema,
@@ -57,6 +58,8 @@ const invoiceDates = {
 }
 
 const schemas: Record<string, JsonSchema> = {
+  PublicQuote: toSchema(publicQuoteSchema),
+  QuoteDecision: toSchema(quoteDecisionSchema),
   CoreError: toSchema(coreErrorBodySchema),
   CursorMeta: toSchema(listCursorMetaSchema),
   InvoiceCreateBody: toSchema(invoiceCreateBodySchema),
@@ -188,6 +191,14 @@ const updateJobNotes = (operationId: string) => ({
   },
 })
 
+const quoteAccess = {
+  tags: ['Quotes'], servers: [{ url: '/' }], security: [{ customerLink: [] }],
+}
+const quoteResponses = {
+  ...invoiceResponse('Offered lines before acceptance, approved lines afterwards.', ref('PublicQuote')),
+  '404': { description: 'Invalid, revoked or expired quote link.' },
+}
+
 export const coreOpenApiDocument = {
   openapi: '3.1.0',
   info: {
@@ -199,6 +210,7 @@ export const coreOpenApiDocument = {
   servers: [{ url: '/api/v1' }],
   components: {
     securitySchemes: {
+      customerLink: { type: 'apiKey', in: 'header', name: 'X-Customer-Link' },
       bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
       partnerApiKey: {
         type: 'apiKey',
@@ -210,6 +222,18 @@ export const coreOpenApiDocument = {
     schemas,
   },
   paths: {
+    '/public/quote': {
+      get: { ...quoteAccess, operationId: 'readCustomerQuote', responses: quoteResponses },
+    },
+    '/public/quote/decision': {
+      post: {
+        ...quoteAccess, operationId: 'decideCustomerQuote',
+        description: 'Accepting a configurable quote requires selection, the reviewed total in cents and zero-based optional line indexes. Choose exactly one offered group when present. Omit selection on fixed quotes and declines.',
+        requestBody: jsonBody(ref('QuoteDecision')),
+        responses: { ...quoteResponses, '409': { description: 'Decision, price or booking conflict.' },
+          '422': { description: 'Invalid or incomplete selection.' } },
+      },
+    },
     '/documents/ocr-settings': { get: scanSettings('getDocumentScanSettings') },
     ...Object.fromEntries(['upload', 'presign', '{id}/complete'].map((path, index) => [
       '/documents/' + path, { post: {

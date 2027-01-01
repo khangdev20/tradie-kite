@@ -74,6 +74,83 @@ describe.skipIf(!runtime)('Quote decisions under Core RLS', () => {
     return app.inject({ method: 'POST', url: '/public/quote/decision', headers, payload: { decision } })
   }
 
+  it('allows required work with optional extras and rejects a package that was never offered', async () => {
+    const owner = await account()
+    const save = await app.inject({ method: 'POST', url: base,
+      headers: { ...owner.headers, 'idempotency-key': randomUUID() },
+      payload: { customerId: owner.customerId, items: [items[0], { ...items[1], isOptional: true }] } })
+    expect(save.statusCode, save.body).toBe(201)
+    const { id, updatedAt, totalCents } = save.json().data
+    const headers = await link(owner, id, updatedAt)
+    const accept = (optionGroup?: string) => app.inject({
+      method: 'POST', url: '/public/quote/decision', headers, remoteAddress: '127.0.0.92',
+      payload: { decision: 'accepted', selection: { optionGroup, optionalIndexes: [], expectedTotalCents: totalCents } },
+    })
+    expect((await accept('good')).statusCode).toBe(422)
+    const accepted = await accept()
+    expect(accepted.statusCode, accepted.body).toBe(200)
+    expect(accepted.json().data).toMatchObject({ status: 'accepted', totalCents, items: [items[0]] })
+    expect(accepted.json().data.items).toHaveLength(1)
+  })
+
+  it('freezes the offered GST basis and accepts exactly one package across competing private links', async () => {
+    const owner = await account()
+    const { db } = await import('../../src/config/db')
+    const registration = (gstRegistered: boolean) => withTenant(owner.orgId, () => db.update(organisations)
+      .set({ gstRegistered }).where(eq(organisations.id, owner.orgId)).execute())
+    await registration(true)
+    const offer = [
+      { ...items[0], optionGroup: 'good' },
+      { ...items[0], optionGroup: 'better', description: 'Replace tap', unitPriceCents: 8000 },
+      { ...items[1], optionGroup: 'better' },
+      { ...items[1], optionGroup: 'best', description: 'Premium tap', unitPriceCents: 10000 },
+      { ...items[1], isOptional: true, description: 'Extra seal' },
+    ]
+    const save = await app.inject({ method: 'POST', url: base,
+      headers: { ...owner.headers, 'idempotency-key': randomUUID() }, payload: { customerId: owner.customerId, items: offer } })
+    expect(save.statusCode, save.body).toBe(201)
+    const { id, updatedAt } = save.json().data
+    expect(save.json().data.totalCents).toBe(8250)
+    const path = base + '/' + id
+    const flatten = await app.inject({ method: 'PATCH', url: path, headers: owner.headers,
+      payload: { draft: { customerId: owner.customerId, items }, updatedAt } })
+    expect(flatten.statusCode).toBe(409)
+    const first = await link(owner, id, updatedAt)
+    const detail = () => app.inject({ url: path, headers: owner.headers })
+    const second = await link(owner, id, (await detail()).json().data.updatedAt)
+    await registration(false)
+    const read = () => app.inject({ url: '/public/quote', headers: first, remoteAddress: '127.0.0.91' })
+    const initial = await read()
+    expect(initial.json().data).toMatchObject({ status: 'sent', gstRegistered: true, items: offer })
+    expect(initial.body).not.toMatch(/"id"|orgId|customerId|jobId|isSelected|0400000000/)
+    const approve = (headers: Record<string, string>, selection?: object) => app.inject({
+      method: 'POST', url: '/public/quote/decision', headers, remoteAddress: '127.0.0.91',
+      payload: { decision: 'accepted', selection },
+    })
+    const better = { optionGroup: 'better', optionalIndexes: [4], expectedTotalCents: 18700 }
+    const best = { optionGroup: 'best', optionalIndexes: [], expectedTotalCents: 22000 }
+    for (const invalid of [undefined, { ...better, optionGroup: 'unknown' }, { ...better, optionalIndexes: [4, 4] },
+      { ...better, optionalIndexes: [0] }, { ...better, optionalIndexes: [8] }, { ...better, gstCents: 1 }]) {
+      expect((await approve(first, invalid)).statusCode).toBe(422)
+    }
+    expect((await approve(first, { ...better, expectedTotalCents: 1 })).statusCode).toBe(409)
+    expect((await read()).json().data.status).toBe('sent')
+    const results = await Promise.all([approve(first, better), approve(second, best)])
+    expect(results.map(r => r.statusCode).sort(), results.map(r => r.statusCode)).toEqual([200, 409])
+    const won = results[0].statusCode === 200 ? better : best
+    const chosen = won === better ? [offer[1], offer[2], offer[4]] : [offer[3]]
+    expect((await approve(first, won)).statusCode).toBe(200)
+    expect((await read()).json().data).toMatchObject({ status: 'accepted', totalCents: won.expectedTotalCents, items: chosen })
+    const accepted = (await detail()).json().data
+    expect(accepted.gstRegistered).toBe(true)
+    expect(accepted.items).toMatchObject(chosen)
+    const jobs = (await app.inject({ url: '/jobs', headers: owner.headers })).json().data.jobs
+    expect(jobs).toMatchObject([{ id: accepted.jobId, title: chosen[0].description }])
+    const settings = await app.inject({ url: '/invoices/settings?jobId=' + accepted.jobId, headers: owner.headers })
+    expect(settings.json().data.acceptedQuotes[0].items.map((line: { description: string }) => line.description))
+      .toEqual(chosen.map(line => line.description))
+  })
+
   it('edits drafts, isolates tenants and accepts exactly once across shared links and retries', async () => {
     const owner = await account()
     const other = await account()

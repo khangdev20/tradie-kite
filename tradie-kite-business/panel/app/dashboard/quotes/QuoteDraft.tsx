@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { panelQuoteDraftSchema, type PanelQuoteDetail } from '@tradiemate/contracts/panel'
+import { panelQuoteDraftSchema, quoteAlternatives, quoteGroupNames, quoteGroups, type PanelQuoteDetail } from '@tradiemate/contracts/panel'
+import { ListPlus } from 'lucide-react'
 import { CustomerPicker, type PickedCustomer } from '../../../components/customer-picker'
 import { FormDialog, useIntentKey, type FormIssues } from '../../../components/form-dialog'
 import { LoadMore } from '../../../components/load-more'
@@ -14,7 +15,7 @@ import { Label } from '../../../components/ui/label'
 import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select'
 import { useCustomerJobs, useSaveQuote } from '../../../lib/queries/facade'
 import { PanelApiError } from '../../../lib/api'
-import { formatDateTime } from '../../../lib/format'
+import { formatAUD, formatDateTime } from '../../../lib/format'
 import { usePanelSession } from '../../panel-session'
 
 function QuoteJob({ customerId, value, onChange, initial }: {
@@ -80,11 +81,36 @@ export function QuoteDraft({ initial, onSaved, onCancel, onReload, gstRegistered
   const changed = customer?.id !== initial?.customerId || jobId !== (initial?.jobId ?? '') ||
     JSON.stringify(lines) !== JSON.stringify(initial?.items.map(editableLine) ?? [editableLine()])
 
+  const items = lines.map(line => ({
+    ...priceInput(line),
+    ...(line.scope === 'optional' ? { isOptional: true } : line.scope ? { optionGroup: line.scope } : {}),
+  }))
+  const priced = items.map(item => ({
+    ...item, lineTotalCents: Math.round(Math.round(item.quantity * 1000) * item.unitPriceCents / 1000),
+  }))
+  const packages = quoteAlternatives(priced, !!gstRegistered)
+  const empty = lines.length === 1 && JSON.stringify(lines[0]) === JSON.stringify(editableLine(undefined, lines[0].key))
+  const canOffer = packages.length === 0 && (empty || lines.length <= 47)
+
+  function addPackages() {
+    const key = Math.max(...lines.map(line => line.key)) + 1
+    const additions = quoteGroups.map((scope, i) => ({ ...editableLine(undefined, key + i), scope }))
+    setLines([...(empty ? [] : lines), ...additions])
+    requestAnimationFrame(() => document.getElementById(`scope-${key}`)?.focus())
+    setIssues({})
+  }
+
   function submit() {
-    const result = panelQuoteDraftSchema.safeParse({ customerId: customer?.id, jobId: jobId || null, items: lines.map(priceInput) })
+    const result = panelQuoteDraftSchema.safeParse({ customerId: customer?.id, jobId: jobId || null, items })
     if (!result.success) {
       const errors: FormIssues = {}
       for (const issue of result.error.issues) {
+        if (issue.path.length === 1 && issue.path[0] === 'items') {
+          errors.items = packages.length === 1
+            ? 'Use at least two different packages, or change the package lines to Required work.'
+            : 'Include required work or at least two packages before offering extras.'
+          continue
+        }
         errors[issue.path.join('.')] = issue.path[0] === 'customerId' ? 'Choose a customer.' : lineIssue(String(issue.path[2]))
       }
       setIssues(errors)
@@ -99,6 +125,7 @@ export function QuoteDraft({ initial, onSaved, onCancel, onReload, gstRegistered
 
   return (
     <FormDialog
+      wide
       title={initial ? 'Edit draft' : 'New quote'}
       submitLabel="Save draft"
       pending={save.isPending}
@@ -117,7 +144,33 @@ export function QuoteDraft({ initial, onSaved, onCancel, onReload, gstRegistered
           {customer && <QuoteJob customerId={customer.id} value={jobId} onChange={setJobId} initial={initial} />}
         </>
       )}
-      <DocumentLines lines={lines} setLines={setLines} issues={issues}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold">Quote items</h3>
+          {canOffer && <Button type="button" variant="outline" onClick={addPackages}>
+            <ListPlus aria-hidden="true" />Offer Good / Better / Best
+          </Button>}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Required work is included in every price. Customers choose one package and can add optional extras.
+        </p>
+        {packages.length > 0 && <div role="status" className="space-y-2 text-sm">
+          <div className="grid gap-2 min-[420px]:grid-cols-3">
+            {packages.map(({ optionGroup, totalCents }) => (
+              <div key={optionGroup} className="rounded-lg border bg-muted/40 px-3 py-2">
+                <p className="text-xs text-muted-foreground">{quoteGroupNames[optionGroup]}</p>
+                <p className="font-semibold tabular-nums">{Number.isSafeInteger(totalCents) && gstRegistered != null
+                  ? formatAUD(totalCents) : '—'}</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            AUD · {gstRegistered == null ? 'GST status unavailable' : gstRegistered ? 'GST included' : 'No GST'} · Excludes optional extras
+          </p>
+        </div>}
+        {issues.items && <p id="quote-scope-error" role="alert" className="text-sm text-destructive">{issues.items}</p>}
+      </div>
+      <DocumentLines quote lines={lines} setLines={setLines} issues={issues}
         gstRegistered={gstRegistered} onInserted={() => setIssues({})} />
       <p className="text-xs text-muted-foreground">
         {gstRegistered ? 'Enter prices before GST. ' : ''}Saving calculates the total. You can review it before creating a link.

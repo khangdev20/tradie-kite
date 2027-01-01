@@ -12,7 +12,7 @@ import { AppError } from '../utils/errors'
 import { InternalAuditService } from './internal-audit.service'
 import type { ResolvedOrg } from './internal-org.service'
 import { panelWriteIntent, requirePanelActor, type PanelWriteContext } from './panel-create.service'
-import { issueQuoteLink, ownQuote, quoteBusiness, quoteFields, quoteLines, unavailableQuote, writeQuoteDraft } from './quote.service'
+import { issueQuoteLink, ownQuote, quoteBusiness, quoteFields, quoteDocument, unavailableQuote, writeQuoteDraft } from './quote.service'
 
 async function requireQuoteActor(tx: DbTransaction, org: ResolvedOrg, profileId: string) {
   const actor = await requirePanelActor(tx, org, profileId)
@@ -25,7 +25,7 @@ async function requireQuoteActor(tx: DbTransaction, org: ResolvedOrg, profileId:
 export function getPanelQuote(org: ResolvedOrg, profileId: string, id: string) {
   return db.transaction(async tx => {
     await requireQuoteActor(tx, org, profileId)
-    const [quote] = await tx.select({ ...quoteFields, sentAt: quotes.sentAt, nudgeCount: quotes.nudgeCount, fromEnquiry: sql<boolean>`${quotes.enquiryId} is not null`, jobScheduledAt: jobs.scheduledAt, jobStatus: jobs.status, customerName: customers.name, jobTitle: jobs.title })
+    const [quote] = await tx.select({ ...quoteFields, optionGstRegistered: quotes.optionGstRegistered, sentAt: quotes.sentAt, nudgeCount: quotes.nudgeCount, fromEnquiry: sql<boolean>`${quotes.enquiryId} is not null`, jobScheduledAt: jobs.scheduledAt, jobStatus: jobs.status, customerName: customers.name, jobTitle: jobs.title })
       .from(quotes)
       .innerJoin(customers, and(eq(customers.orgId, quotes.orgId), eq(customers.id, quotes.customerId)))
       .leftJoin(jobs, and(eq(jobs.orgId, quotes.orgId), eq(jobs.id, quotes.jobId), eq(jobs.customerId, quotes.customerId)))
@@ -33,11 +33,11 @@ export function getPanelQuote(org: ResolvedOrg, profileId: string, id: string) {
     if (!quote) throw unavailableQuote()
     const business = await quoteBusiness(tx, org.orgId)
     if (quote.status === 'sent' && quote.validUntil && quote.validUntil < business.today) quote.status = 'expired'
-    const items = await quoteLines(tx, org.orgId, id)
+    const items = await quoteDocument(tx, org.orgId, id, quote.status === 'accepted')
     if (!items.length) throw unavailableQuote()
     return panelQuoteDetailSchema.parse({
       ...quote, sentAt: quote.sentAt?.toISOString() ?? null, jobScheduledAt: quote.jobScheduledAt?.toISOString() ?? null, createdAt: quote.createdAt.toISOString(), updatedAt: quote.updatedAt.toISOString(),
-      gstRegistered: business.gstRegistered === true, items,
+      gstRegistered: quote.optionGstRegistered ?? (business.gstRegistered === true), items,
     })
   })
 }

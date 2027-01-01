@@ -78,17 +78,20 @@ type CreatedInvoice = { statusCode: 201; body: { success: true; data: Invoice } 
 // Preview and creation check the same agreement. Lock it until the resulting
 // invoice (including a replacement after voiding) has been linked.
 async function approvedLines(tx: DbTransaction, orgId: string, input: InvoiceCreateBody, jobCustomerId: string | null,
-  lines: ReturnType<typeof calculateInvoiceTotals>['lines'], panel: boolean) {
+  lines: ReturnType<typeof calculateInvoiceTotals>['lines'], panel: boolean, gstRegistered: boolean) {
   const mismatch = () => new AppError('Reopen the job to check the accepted quote.', 409, 'INVOICE_QUOTE_CHANGED')
   if (!input.quoteId && !panel) return []
   if (!jobCustomerId) throw mismatch()
-  const [accepted] = await tx.select({ id: quotes.id }).from(quotes).where(and(
+  const [accepted] = await tx.select({ id: quotes.id, optionGstRegistered: quotes.optionGstRegistered }).from(quotes).where(and(
     eq(quotes.orgId, orgId), eq(quotes.jobId, input.jobId),
     eq(quotes.customerId, jobCustomerId), eq(quotes.status, 'accepted'),
     input.quoteId ? eq(quotes.id, input.quoteId) : undefined,
   )).limit(1).for('update')
   if (!input.quoteId && !accepted) return []
   if (!input.quoteId || !accepted) throw mismatch()
+  if (accepted.optionGstRegistered != null && accepted.optionGstRegistered !== gstRegistered) {
+    throw new AppError('GST registration differs from the accepted quote.', 409, 'INVOICE_GST_CHANGED')
+  }
   const approved = await quoteLines(tx, orgId, input.quoteId)
   if (!approved.length || approved.some((item, index) => {
     const line = lines[index]
@@ -110,7 +113,7 @@ export async function prepareInvoiceDraft(
     throw new AppError('Your GST setting changed. Review the new total before creating this invoice.', 409, 'INVOICE_GST_CHANGED')
   }
   const totals = calculateInvoiceTotals(input.items, { gstRegistered })
-  const approved = await approvedLines(tx, orgId, input, jobCustomerId, totals.lines, panel)
+  const approved = await approvedLines(tx, orgId, input, jobCustomerId, totals.lines, panel, gstRegistered)
   return { orgId, input, customerId, abn, name, gstRegistered, totals, approved }
 }
 

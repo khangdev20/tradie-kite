@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, date, foreignKey, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { customers } from './customers'
 import { jobs } from './jobs'
 import { invoiceItemKind, invoices } from './invoices'
@@ -22,6 +22,8 @@ export const quotes = pgTable('quotes', {
   }>(),
   invoiceId: uuid('invoice_id'),
   status: quoteStatus('status').default('draft').notNull(),
+  // NULL for fixed quotes. Freeze GST for the lifetime of an offered choice.
+  optionGstRegistered: boolean('option_gst_registered'),
   totalCents: integer('total_cents').notNull(),
   gstCents: integer('gst_cents').notNull(),
   currency: text('currency').default('AUD').notNull(),
@@ -59,6 +61,9 @@ export const quoteItems = pgTable('quote_items', {
   unitPriceCents: integer('unit_price_cents').notNull(),
   lineTotalCents: integer('line_total_cents').notNull(),
   gstCents: integer('gst_cents').notNull(),
+  isOptional: boolean('is_optional').notNull().default(false),
+  isSelected: boolean('is_selected').notNull().default(true),
+  optionGroup: text('option_group', { enum: ['good', 'better', 'best'] }),
   sortOrder: integer('sort_order').default(0).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -70,6 +75,7 @@ export const quoteItems = pgTable('quote_items', {
     columns: [t.orgId, t.quoteId],
     foreignColumns: [quotes.orgId, quotes.id],
   }).onDelete('cascade'),
+  check('quote_items_option_check', sql`${t.optionGroup} is null or (not ${t.isOptional} and ${t.optionGroup} in ('good','better','best'))`),
   check('quote_items_qty_check', sql`${t.qty} > 0`),
   check('quote_items_unit_price_cents_check', sql`${t.unitPriceCents} >= 0`),
   check('quote_items_gst_cents_check', sql`${t.gstCents} between 0 and ${t.lineTotalCents}`),

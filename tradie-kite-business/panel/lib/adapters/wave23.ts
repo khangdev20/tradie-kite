@@ -239,7 +239,7 @@ export function toQuoteCard(q: QuoteListItem): QuoteCard {
     customerId: q.customerId ?? null,
     jobTitle: q.jobTitle ?? null,
     suburb: q.suburb ?? null,
-    amount: formatAUD(q.totalCents),
+    amount: (q.startingPrice ? 'From ' : '') + formatAUD(q.totalCents),
     age: q.sentAt ? (days === 0 ? 'Sent less than a day ago' : `Sent ${days} day${days === 1 ? '' : 's'} ago`)
       : '',
     ageTone: days > 5 && (q.state === 'opened' || q.state === 'notOpened') ? 'warning' : 'neutral',

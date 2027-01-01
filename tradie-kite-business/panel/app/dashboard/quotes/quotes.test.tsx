@@ -187,6 +187,58 @@ describe('ADR-0156 · Quote operations', () => {
     return { qc, writes: () => calls.mock.calls.filter(([, init]) => init.method === 'POST' || init.method === 'PUT') }
   }
 
+  it('keeps a whole kit in one package, previews GST and saves extras separately', async () => {
+    const item = { name: 'Repair kit', itemKind: 'KIT', gstIncluded: false, kitLines: [
+      { kind: 'labour', description: 'Fitting', quantity: 1, unitPriceCents: 10000 },
+      { kind: 'material', description: 'Valve', quantity: 2, unitPriceCents: 1000 },
+    ] }
+    const { writes } = setup((url, init) => {
+      if (url === '/v1/quotes/summary') return Response.json({ ...summary, gstRegistered: true })
+      if (url === '/v1/price-book') return Response.json({
+        items: [{ id: uuid('4'), revision: 'a'.repeat(64), item }], gstRegistered: true, nextCursor: null,
+      })
+      if (url === '/v1/quotes' && init.method === 'POST') return Response.json({ id: quote.id, updatedAt: draft.updatedAt })
+    })
+    fireEvent.click(button('New quote'))
+    fireEvent.click(await screen.findByRole('button', { name: /0412 345 678/ }))
+    fireEvent.click(button('Offer Good / Better / Best'))
+    fireEvent.click(button('Add from Price Book'))
+    fireEvent.click(await screen.findByRole('button', { name: /Repair kit/ }))
+    const scopes = () => screen.getAllByLabelText<HTMLSelectElement>('Include in').map(el => el.value)
+    expect(scopes()).toEqual(['good', 'good', 'better', 'best'])
+    expect(screen.getByText(/\$132/)).toBeTruthy()
+    fireEvent.click(button('Add line'))
+    fireEvent.change(screen.getAllByLabelText('Include in')[4], { target: { value: 'optional' } })
+    for (const i of [2, 3, 4]) {
+      fireEvent.change(screen.getAllByLabelText('Description')[i], { target: { value: 'Work ' + i } })
+      fireEvent.change(screen.getAllByLabelText('Unit price (AUD)')[i], { target: { value: String(i * 100) } })
+    }
+    fireEvent.click(button('Save draft'))
+    await waitFor(() => expect(writes()).toHaveLength(1))
+    expect(JSON.parse(writes()[0][1].body as string).items).toEqual([
+      ...item.kitLines.map(line => ({ ...line, optionGroup: 'good' })),
+      expect.objectContaining({ optionGroup: 'better', unitPriceCents: 20000 }),
+      expect.objectContaining({ optionGroup: 'best', unitPriceCents: 30000 }),
+      expect.objectContaining({ isOptional: true, unitPriceCents: 40000 }),
+    ])
+  })
+
+  it('focuses the package selector when a draft offers just one alternative or only extras', async () => {
+    const { writes } = setup()
+    fireEvent.click(button('New quote'))
+    fireEvent.click(await screen.findByRole('button', { name: /0412 345 678/ }))
+    change('Description', 'Fitting')
+    change('Unit price (AUD)', '129')
+    change('Include in', 'better')
+    fireEvent.click(button('Save draft'))
+    expect(await screen.findByText(/Use at least two different packages/)).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Include in')))
+    change('Include in', 'optional')
+    fireEvent.click(button('Save draft'))
+    expect(await screen.findByText(/Include required work/)).toBeTruthy()
+    expect(writes()).toHaveLength(0)
+  })
+
   it('searches kit lines, replaces only the blank row and saves editable copies without catalog metadata', async () => {
     const item = { name: 'Repair kit', itemKind: 'KIT', gstIncluded: true, kitLines: [
       { kind: 'labour', description: 'Fitting', quantity: 1.25, unitPriceCents: 11000 },

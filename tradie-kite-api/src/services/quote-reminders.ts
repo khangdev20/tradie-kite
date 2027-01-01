@@ -39,6 +39,7 @@ export function staleQuotesForOverview(org: ResolvedOrg) {
 function candidates(exec: typeof db | DbTransaction, org: ResolvedOrg, id?: string) {
   return exec.select({
     id: quotes.id, customerId: customers.id, customerName: customers.name, phone: customers.phone,
+    optionGstRegistered: quotes.optionGstRegistered,
     totalCents: quotes.totalCents, gstCents: quotes.gstCents, sentAt: quotes.sentAt, validUntil: quotes.validUntil,
     count: quotes.nudgeCount, business: organisations.name, zone: organisations.timezone,
     title: sql<string>`coalesce(nullif(trim(${jobs.title}), ''), (
@@ -57,10 +58,13 @@ type Row = Awaited<ReturnType<typeof candidates>>[number]
 function prepare(row: Row, phone: string, consent: string, from: string) {
   const reference = quoteReference(row.id)
   const jobTitle = row.title.replace(/\s+/g, ' ').trim() || 'Quoted work'
-  const total = 'AUD $' + (row.totalCents / 100).toFixed(2)
-  const message = `${row.business}: Any questions about quote ${reference} for ${jobTitle} (${total}${row.gstCents ? ' incl. GST' : ', no GST'})? Reply STOP to opt out.`
+  const startingPrice = row.optionGstRegistered != null
+  const includesGst = row.optionGstRegistered ?? (row.gstCents > 0)
+  const total = (startingPrice ? 'from AUD $' : 'AUD $') + (row.totalCents / 100).toFixed(2)
+  const message = `${row.business}: Any questions about quote ${reference} for ${jobTitle} (${total}${includesGst ? ' incl. GST' : ', no GST'})? Reply STOP to opt out.`
   const preview = {
     quoteId: row.id, customerName: row.customerName, phoneEnding: phone.slice(-4), reference, jobTitle,
+    ...(startingPrice && { startingPrice }),
     totalCents: row.totalCents, gstCents: row.gstCents, message, segments: smsSegments(message),
   }
   return { preview, phone, from, consent, customerId: row.customerId, sentAt: row.sentAt, zone: row.zone,

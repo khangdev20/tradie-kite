@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { db } from '../../config/db'
 import { customers } from '../../db/schema/customers'
 import { quotes } from '../../db/schema/quotes'
-import { canReadQuotes, ownQuote, quoteBusiness, quoteFields, quoteLines, saveQuote, shareQuote, unavailableQuote } from '../../services/quote.service'
+import { canReadQuotes, ownQuote, quoteBusiness, quoteFields, quoteDocument, saveQuote, shareQuote, unavailableQuote } from '../../services/quote.service'
 import { AppError } from '../../utils/errors'
 import { requireTenant } from '../../utils/tenant'
 
@@ -53,13 +53,13 @@ export function registerQuoteActions(app: FastifyInstance) {
     const orgId = business(request)
     const id = quoteId(request)
     return db.transaction(async tx => {
-      const [quote] = await tx.select({ ...quoteFields, customerName: customers.name })
+      const [quote] = await tx.select({ ...quoteFields, customerName: customers.name, gstRegistered: quotes.optionGstRegistered })
         .from(quotes).innerJoin(customers, customerJoin).where(ownQuote(orgId, id)).for('share')
       if (!quote) throw unavailableQuote()
       const org = await quoteBusiness(tx, orgId)
       if (quote.status === 'sent' && quote.validUntil && quote.validUntil < org.today) quote.status = 'expired'
-      const items = await quoteLines(tx, orgId, id)
-      return { success: true, data: { ...quote, items, gstRegistered: org.gstRegistered === true } }
+      const items = await quoteDocument(tx, orgId, id, quote.status === 'accepted')
+      return { success: true, data: { ...quote, items, gstRegistered: quote.gstRegistered ?? (org.gstRegistered === true) } }
     })
   })
 

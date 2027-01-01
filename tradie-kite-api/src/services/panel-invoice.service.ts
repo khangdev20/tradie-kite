@@ -98,7 +98,7 @@ export function getPanelInvoice(org: ResolvedOrg, profileId: string, id: string)
       paidCents: invoices.paidCents, issuedAt: invoices.issuedAt, dueAt: invoices.dueAt,
       sentAt: invoices.sentAt, paidAt: invoices.paidAt, quoteId: quotes.id,
       approvedLineCount: sql<number>`(select count(*)::int from ${quoteItems}
-        where ${quoteItems.orgId} = ${invoices.orgId} and ${quoteItems.quoteId} = ${quotes.id})`,
+        where ${quoteItems.orgId} = ${invoices.orgId} and ${quoteItems.quoteId} = ${quotes.id} and ${quoteItems.isSelected})`,
     }).from(invoices)
       .leftJoin(customers, and(eq(customers.orgId, invoices.orgId), eq(customers.id, invoices.customerId)))
       .leftJoin(jobs, and(eq(jobs.orgId, invoices.orgId), eq(jobs.id, invoices.jobId)))

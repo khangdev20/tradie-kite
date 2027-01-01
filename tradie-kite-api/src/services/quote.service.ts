@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import { panelQuoteDraftSchema, type PanelQuoteDraft } from '@tradiemate/contracts'
+import { includedInQuote, quoteAlternatives, quoteSelectionTotals, type QuoteSelection } from '@tradiemate/domain'
 import { db, type DbTransaction } from '../config/db'
 import { customerWebOrigin } from '../config/integrations'
 import { idempotencyKeys } from '../db/schema/audit'
@@ -30,8 +31,38 @@ const lineFields = {
 }
 
 export function quoteLines(tx: DbTransaction, orgId: string, id: string) {
-  return tx.select(lineFields).from(quoteItems).where(and(eq(quoteItems.orgId, orgId), eq(quoteItems.quoteId, id)))
+  return tx.select(lineFields).from(quoteItems).where(and(eq(quoteItems.orgId, orgId), eq(quoteItems.quoteId, id), eq(quoteItems.isSelected, true)))
     .orderBy(asc(quoteItems.sortOrder))
+}
+
+// IDs and selection flags stay private. Only the ordered item values cross the public boundary.
+export async function quoteOfferRows(tx: DbTransaction, orgId: string, id: string) {
+  const rows = await tx.select({
+    id: quoteItems.id, selected: quoteItems.isSelected, optionGroup: quoteItems.optionGroup,
+    isOptional: quoteItems.isOptional, line: lineFields,
+  }).from(quoteItems).where(and(eq(quoteItems.orgId, orgId), eq(quoteItems.quoteId, id)))
+    .orderBy(asc(quoteItems.sortOrder), asc(quoteItems.id))
+  return rows.map(({ id, selected, line, optionGroup, isOptional }) => ({
+    id, selected, item: { ...line, ...(optionGroup && { optionGroup }), ...(isOptional && { isOptional }) },
+  }))
+}
+
+export async function quoteDocument(tx: DbTransaction, orgId: string, id: string, accepted: boolean) {
+  const rows = await quoteOfferRows(tx, orgId, id)
+  return rows.filter(row => !accepted || row.selected).map(row => row.item)
+}
+
+// Cumulative allocation keeps line GST equal to the rounded document GST, even for tiny amounts.
+export function allocateQuoteGst(gstRegistered: boolean) {
+  let subtotal = 0
+  let allocated = 0
+  return (net: number) => {
+    subtotal += net
+    const next = gstRegistered ? Math.round(subtotal / 10) : 0
+    const gst = next - allocated
+    allocated = next
+    return gst
+  }
 }
 
 export const canReadQuotes = (role: string) => role === 'owner' || role === 'manager'
@@ -43,7 +74,7 @@ export async function acceptedJobQuotes(orgId: string, jobId: string, exec: type
     createdAt: quotes.createdAt, line: lineFields,
   }).from(quotes)
     .innerJoin(jobs, and(eq(jobs.orgId, quotes.orgId), eq(jobs.id, quotes.jobId), eq(jobs.customerId, quotes.customerId)))
-    .innerJoin(quoteItems, and(eq(quoteItems.orgId, quotes.orgId), eq(quoteItems.quoteId, quotes.id)))
+    .innerJoin(quoteItems, and(eq(quoteItems.orgId, quotes.orgId), eq(quoteItems.quoteId, quotes.id), eq(quoteItems.isSelected, true)))
     .where(and(eq(quotes.orgId, orgId), eq(quotes.jobId, jobId), eq(quotes.status, 'accepted')))
     .orderBy(desc(quotes.createdAt), desc(quotes.id), asc(quoteItems.sortOrder))
   type Row = typeof rows[number]
@@ -101,7 +132,7 @@ export async function saveQuote(orgId: string, body: unknown, action: SaveAction
       }
       claimId = claim.id
     }
-    const quote = await writeQuoteDraft(tx, orgId, parsed.data, 'id' in action ? action : undefined)
+    const quote = await writeQuoteDraft(tx, orgId, parsed.data, 'id' in action ? action : undefined, 'app')
     if (claimId) {
       await tx.update(idempotencyKeys).set({ status: 'completed', response: quote })
         .where(and(eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.id, claimId)))
@@ -112,12 +143,17 @@ export async function saveQuote(orgId: string, body: unknown, action: SaveAction
 
 /** The caller owns the transaction, audit and replay record. */
 export async function writeQuoteDraft(
-  tx: DbTransaction, orgId: string, draft: PanelQuoteDraft, edit?: { id: string; updatedAt: string },
+  tx: DbTransaction, orgId: string, draft: PanelQuoteDraft, edit?: { id: string; updatedAt: string }, source: 'panel' | 'app' = 'panel',
 ) {
   const { customerId, jobId, items } = draft
+  const configurable = items.some(item => item.optionGroup || item.isOptional)
   if (edit) {
-    const [current] = await tx.select({ ...quoteFields, enquiryId: quotes.enquiryId }).from(quotes).where(ownQuote(orgId, edit.id)).for('update')
+    const [current] = await tx.select({ ...quoteFields, optionGstRegistered: quotes.optionGstRegistered, enquiryId: quotes.enquiryId }).from(quotes).where(ownQuote(orgId, edit.id)).for('update')
     if (!current) throw unavailableQuote()
+    // Older app editors submit only fields they recognise. Never flatten an existing offer.
+    if (source === 'app' && current.optionGstRegistered != null && !configurable) {
+      throw new AppError('Open this quote in Business Panel to edit its options.', 409, 'QUOTE_OPTIONS_REQUIRED')
+    }
     if (current.enquiryId && (current.customerId !== customerId || current.jobId !== (jobId ?? null))) {
       throw new AppError('Keep the customer and job linked to this enquiry. Reopen the draft.', 409, 'ENQUIRY_LINK_CHANGED')
     }
@@ -131,27 +167,35 @@ export async function writeQuoteDraft(
   if (jobId) await requireQuotedJob(tx, orgId, customerId, jobId)
 
   const gstRegistered = org.gstRegistered === true
-  const totals = calculateInvoiceTotals(items, { gstRegistered })
-  if (totals.totalCents <= 0 || totals.totalCents > 2147483647) {
+  // Validate each line independently. Mutually exclusive packages must never be added together.
+  const lines = items.map((item, index) => ({
+    ...calculateInvoiceTotals([item], { gstRegistered }).lines[0], sortOrder: index, kind: item.kind,
+    isOptional: item.isOptional ?? false, optionGroup: item.optionGroup,
+  }))
+  const alternatives = quoteAlternatives(lines, gstRegistered)
+  const lowest = alternatives.sort((a, b) => a.totalCents - b.totalCents)[0]
+  const base: QuoteSelection = { optionGroup: lowest?.optionGroup, optionalIndexes: [] }
+  const totals = quoteSelectionTotals(lines, gstRegistered, base)
+  const maximum = quoteSelectionTotals(lines, gstRegistered, {
+    optionGroup: alternatives[alternatives.length - 1]?.optionGroup,
+    optionalIndexes: lines.flatMap((line, index) => line.isOptional ? [index] : []),
+  })
+  if (totals.totalCents <= 0 || maximum.totalCents > 2147483647) {
     throw new AppError('Check the quote total.', 422, 'INVALID_QUOTE_TOTAL')
   }
-  const values = { customerId, jobId: jobId ?? null, gstCents: totals.gstCents, totalCents: totals.totalCents }
+  const values = { customerId, jobId: jobId ?? null, ...totals, optionGstRegistered: configurable ? gstRegistered : null }
   const [quote] = !edit
     ? await tx.insert(quotes).values({ ...values, orgId }).returning(quoteFields)
     : await tx.update(quotes).set(values).where(ownQuote(orgId, edit.id)).returning(quoteFields)
   if (edit) {
     await tx.delete(quoteItems).where(and(eq(quoteItems.orgId, orgId), eq(quoteItems.quoteId, quote.id)))
   }
-  // Round cumulative amounts so the allocated line GST always sums to the header.
-  let subtotal = 0
-  let allocated = 0
-  await tx.insert(quoteItems).values(totals.lines.map((line, index) => {
-    subtotal += line.lineTotalCents
-    const next = gstRegistered ? Math.round(subtotal / 10) : 0
-    const gstCents = next - allocated
-    allocated = next
-    return { ...line, orgId, quoteId: quote.id, gstCents, kind: items[index].kind }
-  }))
+  const allocate = allocateQuoteGst(gstRegistered)
+  await tx.insert(quoteItems).values(lines.map((line, index) => ({
+    ...line, orgId, quoteId: quote.id,
+    isSelected: !line.optionGroup && !line.isOptional,
+    gstCents: includedInQuote(line, index, base) ? allocate(line.lineTotalCents) : 0,
+  })))
   return quote
 }
 

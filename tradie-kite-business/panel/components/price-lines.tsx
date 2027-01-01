@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
+import { quoteGroups, quoteGroupNames, type QuoteGroup } from '@tradiemate/contracts/panel'
 import { Plus, Trash2 } from 'lucide-react'
 import { formatAUD } from '../lib/format'
 import { EntryField, type FormIssues } from './form-dialog'
@@ -23,10 +24,12 @@ export type EditableLine = {
   quantity: string
   unitPrice: string
   kind: PriceLine['kind']
+  scope?: QuoteGroup | 'optional'
 }
 
-export function editableLine(item?: PriceLine, key = 0): EditableLine {
+export function editableLine(item?: PriceLine & { optionGroup?: QuoteGroup; isOptional?: boolean }, key = 0): EditableLine {
   return {
+    ...(item?.isOptional ? { scope: 'optional' as const } : item?.optionGroup ? { scope: item.optionGroup } : {}),
     key, description: item?.description ?? '', quantity: String(item?.quantity ?? 1),
     unitPrice: item ? (item.unitPriceCents / 100).toFixed(2) : '', kind: item?.kind ?? 'labour',
   }
@@ -54,7 +57,7 @@ export function lineIssue(field: string) {
   return 'Enter a description.'
 }
 
-export function PriceLines({ lines, setLines, issues, max = 50, min = 1, showKind = true, kit = false }: {
+export function PriceLines({ lines, setLines, issues, max = 50, min = 1, showKind = true, kit = false, quote = false }: {
   lines: EditableLine[]
   setLines: Dispatch<SetStateAction<EditableLine[]>>
   issues: FormIssues
@@ -62,6 +65,7 @@ export function PriceLines({ lines, setLines, issues, max = 50, min = 1, showKin
   min?: number
   showKind?: boolean
   kit?: boolean
+  quote?: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
   const focusIndex = useRef<number | null>(null)
@@ -79,20 +83,61 @@ export function PriceLines({ lines, setLines, issues, max = 50, min = 1, showKin
     setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line))
   }
 
+  function removeButton(line: EditableLine, index: number) {
+    if (lines.length <= min) return null
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-label={`Remove line ${index + 1}`}
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+        onClick={() => {
+          focusIndex.current = Math.max(0, Math.min(lines.length - 2, index))
+          setLines(current => current.filter(item => item.key !== line.key))
+        }}
+      >
+        <Trash2 className="size-4" aria-hidden="true" />
+        Remove line
+      </Button>
+    )
+  }
+
   return (
     <div ref={container} className="space-y-4">
       {lines.map((line, index) => (
         <fieldset key={line.key} className="min-w-0 space-y-3 border-t pt-3">
           <legend className="pr-2 text-xs font-semibold text-muted-foreground">Line {index + 1}</legend>
-          <div className={kit ? 'grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)_15rem]' : 'space-y-3'}>
+          <div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">
+            {quote && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Label htmlFor={`scope-${line.key}`}>Include in</Label>
+                <NativeSelect
+                  id={`scope-${line.key}`}
+                  aria-invalid={!!issues.items}
+                  aria-describedby={issues.items ? 'quote-scope-error' : undefined}
+                  value={line.scope ?? ''}
+                  onChange={event => edit(index, { scope: (event.target.value || undefined) as EditableLine['scope'] })}
+                >
+                  <NativeSelectOption value="">Required work</NativeSelectOption>
+                  {quoteGroups.map(group => (
+                    <NativeSelectOption key={group} value={group}>{quoteGroupNames[group]}</NativeSelectOption>
+                  ))}
+                  <NativeSelectOption value="optional">Optional extra</NativeSelectOption>
+                </NativeSelect>
+              </div>
+            )}
+            {quote && removeButton(line, index)}
+          </div>
+          <div className={kit || quote ? 'grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)_15rem]' : 'space-y-3'}>
             {showKind && (
-              <div className={kit ? 'space-y-1.5' : 'flex flex-wrap items-center justify-between gap-2'}>
+              <div className={kit || quote ? 'space-y-1.5' : 'flex flex-wrap items-center justify-between gap-2'}>
                 <Label htmlFor={`line-kind-${line.key}`} className="text-sm font-medium text-foreground">
                   Type
                 </Label>
                 <NativeSelect
                   id={`line-kind-${line.key}`}
-                  className={kit ? 'w-32' : 'w-40 max-w-full'}
+                  className={kit || quote ? 'w-32' : 'w-40 max-w-full'}
                   value={line.kind}
                   onChange={event => edit(index, { kind: event.target.value as PriceLine['kind'] })}
                 >
@@ -130,22 +175,7 @@ export function PriceLines({ lines, setLines, issues, max = 50, min = 1, showKin
               />
             </div>
           </div>
-          {lines.length > min && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={`Remove line ${index + 1}`}
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => {
-                focusIndex.current = Math.max(0, Math.min(lines.length - 2, index))
-                setLines(current => current.filter(item => item.key !== line.key))
-              }}
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-              Remove line
-            </Button>
-          )}
+          {!quote && removeButton(line, index)}
         </fieldset>
       ))}
       <Button
