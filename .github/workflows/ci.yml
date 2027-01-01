@@ -184,12 +184,14 @@ jobs:
   mobile:
     name: Mobile type-check, tests & lint
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
+      # Node 22.24 hangs in the React Native Jest suite on a clean install.
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '24.14.0'
           cache: npm
           cache-dependency-path: |
             package-lock.json
