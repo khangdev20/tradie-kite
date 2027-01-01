@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-243 · Kiểm tra nghiên cứu startup credits</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:30px 0;width:min(1080px,90vw);color:#142f36;background:#f6f8f7;font:17px/1.55 system-ui,sans-serif}
+h1,h2{line-height:1.18;letter-spacing:-.025em}
+h1{font-size:clamp(30px,4vw,46px);margin:12px 0}
+h2{font-size:24px;margin:30px 0 12px;padding-top:16px;border-top:1px solid #aac0bc}
+a,header{color:#056353;font-weight:650;text-underline-offset:3px}
+header{font-size:15px}
+a:focus-visible{outline:3px solid #a23f14}
+p{margin:10px 0;max-width:88ch}
+li{margin:8px 0} ul{padding-left:23px}
+code{font-size:.95em;overflow-wrap:anywhere}
+figure{margin:24px 0 32px;break-inside:avoid}
+figcaption{margin:0 auto 12px;max-width:85ch}
+img{display:block;width:100%;height:auto;border:1px solid #c9dbd9}
+.phone{display:grid;grid-template-columns:min(390px,45%) 1fr;gap:32px;align-items:start}
+.phone figcaption{grid-column:2;grid-row:1}
+.phone img{max-width:390px;margin:auto}
+@media(max-width:700px){.phone{display:block} body{font-size:16px;padding:20px 0}}
+</style>
+</head>
+<body>
+<header>TradieKite · TRAD-243 · 01/01/2027</header>
+<main>
+<h1>Kiểm tra hướng dẫn startup credits</h1>
+<p><a href="../../research/2027-01-01-startup-credits-au.html">Mở hướng dẫn cho Pty Ltd tại Úc</a> · Bản đã kiểm tra <code>04484a3</code></p>
+<p>Đã lọc 9 chương trình có đường nộp đơn trực tiếp. Phân biệt dịch vụ hiện có với dịch vụ chỉ nên xét khi có nhu cầu mới. Hướng dẫn kèm hồ sơ đề xuất, mẫu tiếng Anh và cảnh báo về phí sau khi hết credit.</p>
+
+<h2>Kết quả kiểm tra</h2>
+<ul>
+<li><strong>Đối chiếu dự án.</strong> Dùng hai hướng dẫn triển khai GCP của Core và Panel, danh sách thư viện app và API, đặc tả AI đợt đầu và tài liệu thử giọng nói. Chỉ xác nhận cấu hình dự án từ tài liệu và mã nguồn.</li>
+<li><strong>Liên kết.</strong> So khớp 24 URL công khai với danh sách nguồn. Kiểm tra HTTP trực tiếp nhận 22 phản hồi 200. ASIC trả 403 và Deepgram trả 429, cả hai vẫn đọc được qua công cụ tìm kiếm trên trang chính thức. Trang chương trình Cloudflare đọc được, đường dẫn phụ đến biểu mẫu trả 403 khi kiểm tra tự động.</li>
+<li><strong>Hiển thị.</strong> Chrome mở tệp cục bộ tại chiều rộng 320, 390, 768, 1024 và 1440 px. Cả 5 có đủ 9 mục, 4 liên kết mục lục đến đúng phần và không tràn ngang. Báo cáo có hai ảnh cục bộ và liên kết về hướng dẫn.</li>
+<li><strong>Git.</strong> Đã kiểm tra khoảng trắng với <code>git diff --cached --check</code>, xem nội dung commit và đối chiếu tệp với <code>04484a3</code>. Chỉ thay đổi tài liệu. Không cần chạy bộ kiểm thử ứng dụng.</li>
+</ul>
+<h2>Giới hạn xác minh</h2>
+<p>Chưa xác minh pháp nhân, lịch sử credit, quyền quản trị tài khoản, chi tiêu thực hay quyết định duyệt của từng hãng. Chưa gửi đơn, nhập thẻ, thay đổi hạ tầng hoặc sử dụng dữ liệu khách hàng. Ví dụ US$30/tháng là giả định. Câu hỏi về điều kiện vốn của Cloudflare vẫn cần hãng xác nhận.</p>
+
+<h2>Ảnh chụp tài liệu đã lưu</h2>
+<figure>
+<figcaption><strong>Máy tính · 1440 px.</strong> Mở đầu hướng dẫn để kiểm tra thứ tự ưu tiên và giới hạn từng gói. Ảnh cho thấy Neon, Sentry và Cloudflare cùng đường dẫn nguồn. Mức trần R2 nằm trong tổng credit Cloudflare.</figcaption>
+<img src="priorities.png" width="1440" height="1189" alt="Ba chương trình ưu tiên với hạn mức, điều kiện nộp và điểm chưa rõ về vốn của Cloudflare Tier 3.">
+</figure>
+<figure class="phone">
+<figcaption><strong>Điện thoại · 390 × 844 px.</strong> Chọn Google Cloud trong mục lục để đọc yêu cầu thanh toán trên màn hình nhỏ. Trang chuyển đến đúng mục, hiện hạn mức Start, điều kiện gọi vốn, bước kiểm tra tài khoản và hai liên kết mà không cần cuộn ngang.</figcaption>
+<img src="billing-mobile.png" width="390" height="844" alt="Phần Google Cloud Start ở chiều rộng 390 px với US$2,000 trong 12 tháng và lưu ý kiểm tra tài khoản thanh toán dùng chung.">
+</figure>
+</main>
+</body>
+</html>
