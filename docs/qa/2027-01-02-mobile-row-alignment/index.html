@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Căn hàng ở Today và Job · ADR-0184</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#fff;color:#101b30;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main {width:min(94%,990px);margin:auto;padding:35px 0}
+header {border-bottom:1px solid #d6dfea;padding-bottom:24px}
+.eyebrow {color:#194cbc;letter-spacing:.055em;text-transform:uppercase;font-size:14px;font-weight:650}
+h1,h2 {line-height:1.18;letter-spacing:-.026em;text-wrap:balance}
+h1 {font-size:clamp(34px,4vw,48px);margin:14px 0 12px}
+h2 {font-size:clamp(24px,3vw,30px);margin:0 0 8px}
+p {margin:0;color:#43536d;max-width:83ch}
+section {padding:30px 0;border-bottom:1px solid #dae1ed}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:18px 0}
+figure {margin:0;min-width:0}
+.draft {background:#f1f4f9;border-radius:14px;padding:16px}
+.draft figcaption {padding-bottom:12px;font-size:16px;font-weight:650}
+small {font-size:14px;font-weight:400;color:#465976}
+.proposed figcaption,.heading span {color:#124fed}
+.sheet {background:#fff;padding:10px 22px;border-radius:9px;color:#111}
+.example {display:grid;grid-template-columns:auto 1fr auto;gap:12px;padding:12px 0;align-items:center}
+.example+.example {border-top:1px solid #dce1e7}
+.pin {background:#124fed;color:white;border-radius:50%;width:24px;height:24px;font-size:13px;font-weight:600;text-align:center;line-height:24px}
+.job b,.time b {display:block;font-size:16px;font-weight:600;line-height:24px}
+.time {text-align:right;font-variant-numeric:tabular-nums}
+.time b {font-size:15px;line-height:22px}
+.job span,.time span {display:block;font-size:14px;color:#526179;line-height:20px}
+.time span {font-size:13px;line-height:18px;margin-top:2px}
+.aligned {align-items:start}
+.heading {border-top:1px solid #dce1e7;display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;padding-top:8px;gap:8px}
+.heading b {font-size:17px;font-weight:600}
+.heading span {font-size:15px;font-weight:500;min-width:44px;text-align:right;line-height:48px}
+.notes {padding-top:12px}
+.notes span {text-align:center}
+.proposed .notes {padding-top:8px}
+.proposed .notes span {text-align:right}
+.memo {padding:12px 0 32px;font-size:16px;color:#111}
+details {margin-top:25px}
+summary,a {color:#154cc9;min-height:48px;cursor:pointer}
+summary {font-weight:620;padding:12px 0}
+a {display:block}
+:focus-visible {outline:3px solid #124fed;outline-offset:4px}
+img {display:block;max-width:100%;margin:0 auto;border:1px solid #d3dce7}
+.shot img {width:100%;max-width:315px;border-radius:14px}
+.shot figcaption, .proof figcaption {color:#42546e;font-size:15px;margin:15px 0}
+.proof {margin:18px 0}
+.note {font-size:15px;color:#495d79}
+code {font-size:.94em}
+@media(max-width:790px){
+  .pair {grid-template-columns:1fr;gap:16px}
+  .draft {padding:12px}
+  .sheet {padding:10px 14px}
+  main {width:92%;padding-top:20px}
+  .example {gap:8px}
+}
+@media(max-width:365px){.draft {padding:9px}.sheet {padding:7px 9px}.job {overflow-wrap:anywhere}}
+</style>
+</head>
+<body><main>
+<header>
+  <div class="eyebrow">TradieKite · TRAD-249 · ADR-0184 · Chờ duyệt</div>
+  <h1>Hai chỗ căn lại cho dễ đọc</h1>
+  <p>Giữ nguyên nội dung, màu, theme, kiểu chữ, kích thước bản đồ và các thao tác. Từ Fieldora, chỉ tham khảo cách đặt các thông tin liên quan thẳng hàng.</p>
+</header>
+<section>
+  <h2>01 · Today — Đọc tên việc và giờ trên cùng một dòng</h2>
+  <p>Ở Later today, khi tên dài xuống dòng, số thứ tự và giờ có thể rơi vào giữa hàng. Căn lên dòng đầu giúp mắt đi thẳng từ số đến tên rồi tới giờ.</p>
+  <div class="pair">
+  <figure class="draft">
+    <figcaption>Hiện trạng <small>· sơ đồ</small></figcaption>
+    <div class="sheet">
+      <div class="example"><div class="pin">2</div><div class="job"><b>Hot water service and kitchen tap replacement</b><span>New Farm · James Green</span></div><div class="time"><b>11:00 AM</b><span>Confirmed</span></div></div>
+      <div class="example"><div class="pin">3</div><div class="job"><b>Repair burst pipe</b><span>Windsor · Alex Jones</span></div><div class="time"><b>3:30 PM</b><span>Confirmed</span></div></div>
+    </div>
+  </figure>
+  <figure class="draft proposed">
+    <figcaption>Đề xuất <small>· sơ đồ</small></figcaption>
+    <div class="sheet">
+      <div class="example aligned"><div class="pin">2</div><div class="job"><b>Hot water service and kitchen tap replacement</b><span>New Farm · James Green</span></div><div class="time"><b>11:00 AM</b><span>Confirmed</span></div></div>
+      <div class="example aligned"><div class="pin">3</div><div class="job"><b>Repair burst pipe</b><span>Windsor · Alex Jones</span></div><div class="time"><b>3:30 PM</b><span>Confirmed</span></div></div>
+    </div>
+  </figure>
+  </div>
+  <p class="note">Sơ đồ dùng tên việc mẫu dài để thấy khác biệt. Khi cần xếp dọc vì chữ lớn hoặc màn hẹp, giữ cách hiển thị hiện tại. Các sơ đồ trên trang chỉ mô tả vị trí tương đối, chưa phải ảnh app sau sửa.</p>
+</section>
+<section>
+  <h2>02 · Job — Đặt Edit và Add photo cùng mép phải</h2>
+  <p>Giảm khoảng cách từ đường kẻ đến hàng Notes từ 12 xuống 8 pt/dp cho khớp với Photos. Căn chữ Edit sang phải bên trong nút, giữ nguyên vùng chạm.</p>
+  <div class="pair">
+  <figure class="draft">
+    <figcaption>Hiện trạng <small>· sơ đồ</small></figcaption>
+    <div class="sheet">
+      <div class="heading notes"><b>Notes</b><span>Edit</span></div>
+      <p class="memo">Access through side gate.</p>
+      <div class="heading"><b>Photos</b><span>Add photo</span></div>
+    </div>
+  </figure>
+  <figure class="draft proposed">
+    <figcaption>Đề xuất <small>· sơ đồ</small></figcaption>
+    <div class="sheet">
+      <div class="heading notes"><b>Notes</b><span>Edit</span></div>
+      <p class="memo">Access through side gate.</p>
+      <div class="heading"><b>Photos</b><span>Add photo</span></div>
+    </div>
+  </figure>
+  </div>
+  <p class="note">Bản đồ, thông tin khách, ghi chú, ảnh và thanh vuốt vẫn ở thứ tự cũ. Phần trống dưới giờ có thể rộng hơn khi tên việc dài. Sau khi duyệt cần kiểm tra chữ 200%, vùng bấm, VoiceOver và TalkBack.</p>
+</section>
+<details>
+  <summary>Xem ảnh QA gốc của Today và Job</summary>
+  <p>Ảnh iOS Simulator ngày 30/12/2026, dữ liệu mẫu từ <code>409ecbb</code>. Chọn ảnh để mở lớn. Ảnh được lưu trước lần điều chỉnh màu theo ADR-0181.</p>
+  <div class="pair">
+    <figure class="shot"><a href="tk-today.webp"><img src="tk-today.webp" alt="Today hiển thị bản đồ, việc đang làm và hai ca buổi sau với số 2 và 3."></a>
+    <figcaption><b>Today.</b> Đọc hai ca tiếp theo để đối chiếu tên và giờ. Số dừng nằm giữa hai dòng thông tin. Tên việc trong ảnh gốc đều ngắn.</figcaption></figure>
+    <figure class="shot"><a href="tk-job.webp"><img src="tk-job.webp" alt="Chi tiết việc thay vòi nước, mục Notes có Edit và mục Photos có Add photo."></a>
+    <figcaption><b>Job.</b> Tìm hai thao tác bên phải để so lề. Chữ Edit lùi vào trong so với Add photo. Nút hoàn tất vẫn ở cuối màn hình.</figcaption></figure>
+  </div>
+</details>
+<section>
+  <h2>Bằng chứng và phạm vi duyệt</h2>
+  <p>02/01/2027 · macOS. Đã kiểm tra mã trong <code>e566b52</code> và đối chiếu ảnh QA. ScheduleCard căn giữa ở phần xem trước. JobDetailScreen và JobPhotos dùng khoảng trên 12 và 8. ADR <code>50e8574</code> đã được ghi vào danh mục, đủ 189 hồ sơ theo tên tệp.</p>
+  <figure class="proof"><a href="adr-review.png"><img src="adr-review.png" alt="Phần đầu ADR-0184 có trạng thái chờ người dùng duyệt, ba điều kiện và hai rủi ro."></a>
+    <figcaption>Mở ADR đã kết xuất từ Markdown và kiểm tra phạm vi. Trạng thái vẫn chờ duyệt, các ô chưa đánh dấu. Chưa sửa ứng dụng, chưa chạy lại kiểm thử app hay xác minh trên thiết bị.</figcaption></figure>
+</section>
+</main></body>
+</html>
