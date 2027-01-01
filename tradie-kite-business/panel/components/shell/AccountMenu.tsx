@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useState, type KeyboardEvent } from 'react'
-import { ChevronsUpDown, LogOut } from 'lucide-react'
+import { ChevronDown, LogOut } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { Avatar, AvatarFallback } from '../ui/avatar'
 import {
@@ -54,9 +54,9 @@ export function AccountMenu({
   options = [],
   onSignOut,
   signingOut,
-  align = 'start',
-  side = 'top',
-  fullWidth = true,
+  align = 'end',
+  side = 'bottom',
+  fullWidth = false,
 }: AccountMenuProps) {
   const [open, setOpen] = useState(false)
 
@@ -65,28 +65,31 @@ export function AccountMenu({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
+          aria-label={`${account.name} (${account.meta})`}
           onClick={(event) => { if (event.detail === 0) setOpen(value => !value) }}
           className={cn(
-            'flex min-h-11 items-center gap-2.5 rounded-lg border border-sidebar-border bg-background px-2.5 py-1.5 text-left text-sm transition-colors outline-none',
-            'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-            'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
-            fullWidth ? 'w-full' : 'max-w-full shrink-0',
+            'flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-2 py-1 text-left text-sm transition-colors duration-150 outline-none',
+            'hover:bg-surface-container',
+            'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25',
+            fullWidth ? 'w-full rounded-md px-2.5' : 'max-w-full shrink-0 pr-2.5',
           )}
         >
-          <Avatar className="size-8 rounded-md">
-            <AvatarFallback className="rounded-md bg-primary text-xs font-semibold text-primary-foreground">
+          <Avatar className="size-7 rounded-full">
+            <AvatarFallback className="rounded-full bg-primary-container text-xs font-semibold text-primary-container-foreground">
               {account.initials}
             </AvatarFallback>
           </Avatar>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium leading-tight text-foreground">
+          <span className={cn('min-w-0', fullWidth ? 'flex-1' : 'hidden sm:block')}>
+            <span className="block max-w-36 truncate text-[13px] font-medium leading-tight text-foreground">
               {account.name}
             </span>
-            <span className="block truncate text-xs leading-tight text-muted-foreground">
-              {account.meta}
-            </span>
+            {fullWidth && (
+              <span className="block truncate text-xs leading-tight text-muted-foreground">
+                {account.meta}
+              </span>
+            )}
           </span>
-          <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -94,16 +97,16 @@ export function AccountMenu({
         align={align}
         side={side}
         sideOffset={6}
-        className="min-w-56"
+        className="min-w-56 border-border bg-popover shadow-popover"
         aria-labelledby={undefined}
         aria-label="Team and account"
         onKeyDown={cycleTab}
         loop
       >
         <DropdownMenuLabel className="font-normal">
-          <div className="flex items-center gap-2">
-            <Avatar className="size-7 rounded-md">
-              <AvatarFallback className="rounded-md bg-primary text-[11px] font-semibold text-primary-foreground">
+          <div className="flex items-center gap-2.5">
+            <Avatar className="size-7 rounded-full">
+              <AvatarFallback className="rounded-full bg-primary-container text-[11px] font-semibold text-primary-container-foreground">
                 {account.initials}
               </AvatarFallback>
             </Avatar>
@@ -119,7 +122,7 @@ export function AccountMenu({
             <Link href={option.href}>
               <span
                 aria-hidden="true"
-                className="inline-flex size-5 shrink-0 items-center justify-center rounded bg-secondary text-[10px] font-semibold text-secondary-foreground"
+                className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-container text-[10px] font-semibold text-foreground"
               >
                 {option.initials}
               </span>

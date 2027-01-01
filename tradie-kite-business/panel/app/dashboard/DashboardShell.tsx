@@ -1,9 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
+import { Bell } from 'lucide-react'
+import { NewJobForm } from '../../components/new-job'
 import { AccountMenu } from '../../components/shell/AccountMenu'
+import { CommandSearch, type CommandSearchItem } from '../../components/shell/CommandSearch'
 import { PanelSidebar, type PanelNavGroup } from '../../components/shell/PanelSidebar'
 import {
   Breadcrumb,
@@ -13,45 +16,60 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '../../components/ui/breadcrumb'
-import { Separator } from '../../components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '../../components/ui/sidebar'
 import { usePanelSession, usePanelSessionActions } from '../panel-session'
 import { panelWorkspace } from '../../lib/workspace'
 import { editorHref, webHomeHref } from './_links'
 
 // Only offer actions backed by business data. The server independently enforces access.
-// Per ADR-0173, the standalone Business Panel omits the Website Add-on group unless
+// Per ADR-0173 and ADR-0182, the standalone Business Panel omits the Website Add-on group unless
 // the add-on is explicitly enabled for this deployment and entitled for the organisation.
 function panelNavigation(owner: boolean, showWebsite: boolean): PanelNavGroup[] {
   const groups: PanelNavGroup[] = [
     {
-      label: 'Work',
+      label: 'Operations',
       items: [
         { label: 'Overview', href: '/dashboard', icon: 'home' },
         { label: 'Enquiries', href: '/dashboard/enquiries', icon: 'message' },
-        { label: 'Customers', href: '/dashboard/customers', icon: 'users' },
+        {
+          label: 'Customers',
+          href: '/dashboard/customers',
+          icon: 'users',
+          children: [
+            { label: 'Directory', href: '/dashboard/customers' },
+            { label: 'Reviews', href: '/dashboard/reviews' },
+            { label: 'Repeat work', href: '/dashboard/insights/repeat' },
+          ],
+        },
         { label: 'Schedule', href: '/dashboard/schedule', icon: 'calendar' },
         { label: 'Quotes', href: '/dashboard/quotes', icon: 'document' },
-        { label: 'Repeat work', href: '/dashboard/insights/repeat', icon: 'repeat' },
         { label: 'Compliance', href: '/dashboard/compliance', icon: 'shield' },
-        { label: 'Reviews', href: '/dashboard/reviews', icon: 'star' },
       ],
     },
   ]
+
   if (owner) {
     groups.push({
-      label: 'Money',
+      label: 'Finance & Growth',
       items: [
         { label: 'Payments', href: '/dashboard/payments', icon: 'receipt' },
-        { label: 'Reports', href: '/dashboard/reports', icon: 'chart' },
+        { label: 'Reports & BAS', href: '/dashboard/reports', icon: 'chart' },
       ],
     })
   } else {
-    groups.push({ label: 'Money', items: [{ label: 'Receivables', href: '/dashboard/payments', icon: 'receipt' }] })
+    groups.push({
+      label: 'Collections',
+      items: [{ label: 'Receivables', href: '/dashboard/payments', icon: 'receipt' }],
+    })
   }
-  groups.push({ label: 'Settings', items: [
-    { label: 'SMS & Automations', href: '/dashboard/settings/sms', icon: 'message' },
-  ] })
+
+  groups.push({
+    label: 'Workspace',
+    items: [
+      { label: 'SMS & Automations', href: '/dashboard/settings/sms', icon: 'settings' },
+    ],
+  })
+
   if (showWebsite) {
     groups.push({
       label: 'Website',
@@ -67,27 +85,72 @@ function panelNavigation(owner: boolean, showWebsite: boolean): PanelNavGroup[] 
   return groups
 }
 
-const routeTitles: Record<string, { label: string; group?: string }> = {
-  '/dashboard': { label: 'Overview', group: 'Work' },
-  '/dashboard/enquiries': { label: 'Enquiries', group: 'Work' },
-  '/dashboard/customers': { label: 'Customers', group: 'Work' },
-  '/dashboard/schedule': { label: 'Schedule', group: 'Work' },
-  '/dashboard/quotes': { label: 'Quotes', group: 'Work' },
-  '/dashboard/compliance': { label: 'Compliance', group: 'Work' },
-  '/dashboard/reviews': { label: 'Reviews', group: 'Work' },
-  '/dashboard/payments': { label: 'Payments', group: 'Money' },
-  '/dashboard/reports': { label: 'Reports', group: 'Money' },
-  '/dashboard/digest': { label: 'Daily digest', group: 'Sample' },
+function commandItems(owner: boolean, showWebsite: boolean): CommandSearchItem[] {
+  const items: CommandSearchItem[] = [
+    { id: 'action-new-job', label: 'New job', group: 'Action', keywords: 'create add book job', actionId: 'new-job' },
+    { id: 'page-overview', label: 'Overview', group: 'Operations', keywords: 'home dashboard today', href: '/dashboard' },
+    { id: 'page-enquiries', label: 'Enquiries & Missed Calls', group: 'Operations', keywords: 'inbox leads calls', href: '/dashboard/enquiries' },
+    { id: 'page-customers', label: 'Customers Directory', group: 'Operations', keywords: 'clients csv import', href: '/dashboard/customers' },
+    { id: 'page-schedule', label: 'Schedule', group: 'Operations', keywords: 'calendar crew dispatch chronokit', href: '/dashboard/schedule' },
+    { id: 'page-quotes', label: 'Quotes & Price Book', group: 'Operations', keywords: 'estimates drafts kits', href: '/dashboard/quotes' },
+    { id: 'page-reviews', label: 'Reviews', group: 'Operations', keywords: 'ratings feedback reply', href: '/dashboard/reviews' },
+    { id: 'page-repeat', label: 'Repeat work', group: 'Operations', keywords: 'follow up maintenance due', href: '/dashboard/insights/repeat' },
+    { id: 'page-compliance', label: 'Compliance & Licences', group: 'Operations', keywords: 'insurance verified share qr', href: '/dashboard/compliance' },
+  ]
+
+  if (owner) {
+    items.push(
+      { id: 'page-payments', label: 'Payments & Invoices', group: 'Finance & Growth', keywords: 'invoices cash owed overdue', href: '/dashboard/payments' },
+      { id: 'page-reports', label: 'Reports & BAS', group: 'Finance & Growth', keywords: 'revenue gst tax quarterly', href: '/dashboard/reports' },
+    )
+  } else {
+    items.push(
+      { id: 'page-receivables', label: 'Field Receivables', group: 'Collections', keywords: 'unpaid overdue balances collect', href: '/dashboard/payments' },
+    )
+  }
+
+  items.push({
+    id: 'page-sms',
+    label: 'SMS & Automations',
+    group: 'Workspace',
+    keywords: 'missed call stop guardrails settings',
+    href: '/dashboard/settings/sms',
+  })
+
+  if (showWebsite) {
+    items.push(
+      { id: 'page-sites', label: 'Sites', group: 'Website', href: '/sites' },
+      { id: 'page-edit-site', label: 'Edit site', group: 'Website', href: editorHref },
+      { id: 'page-templates', label: 'Templates', group: 'Website', href: '/dashboard/templates/store' },
+      ...(owner ? [{ id: 'page-domain', label: 'Domain', group: 'Website', href: '/dashboard/domain' }] : []),
+      { id: 'page-traffic', label: 'Traffic', group: 'Website', href: '/dashboard/traffic' },
+    )
+  }
+
+  return items
+}
+
+const routeTitles: Record<string, { label: string; group: string }> = {
+  '/dashboard': { label: 'Overview', group: 'Operations' },
+  '/dashboard/enquiries': { label: 'Enquiries', group: 'Operations' },
+  '/dashboard/customers': { label: 'Customers', group: 'Operations' },
+  '/dashboard/schedule': { label: 'Schedule', group: 'Operations' },
+  '/dashboard/quotes': { label: 'Quotes', group: 'Operations' },
+  '/dashboard/compliance': { label: 'Compliance', group: 'Operations' },
+  '/dashboard/reviews': { label: 'Reviews', group: 'Operations' },
+  '/dashboard/insights/repeat': { label: 'Repeat work', group: 'Operations' },
+  '/dashboard/payments': { label: 'Payments', group: 'Finance & Growth' },
+  '/dashboard/reports': { label: 'Reports & BAS', group: 'Finance & Growth' },
+  '/dashboard/settings/sms': { label: 'SMS & Automations', group: 'Workspace' },
+  '/dashboard/digest': { label: 'Insights & Digest', group: 'Sample' },
   '/dashboard/insights': { label: 'Insights', group: 'Sample' },
   '/dashboard/insights/crew': { label: 'Crew insights', group: 'Sample' },
   '/dashboard/insights/leads': { label: 'Lead insights', group: 'Sample' },
-  '/dashboard/insights/repeat': { label: 'Repeat work', group: 'Work' },
   '/dashboard/integrations': { label: 'Integrations', group: 'Sample' },
   '/dashboard/plan': { label: 'Plan', group: 'Sample' },
-  '/dashboard/settings/sms': { label: 'SMS & Automations', group: 'Settings' },
-  '/dashboard/settings': { label: 'Settings', group: 'Sample' },
-  '/dashboard/sms': { label: 'SMS', group: 'Sample' },
-  '/dashboard/team': { label: 'Team', group: 'Sample' },
+  '/dashboard/settings': { label: 'Settings & Security', group: 'Sample' },
+  '/dashboard/sms': { label: 'SMS Templates', group: 'Sample' },
+  '/dashboard/team': { label: 'Team & Licences', group: 'Sample' },
   '/sites': { label: 'Sites', group: 'Website' },
   '/edit-site': { label: 'Edit site', group: 'Website' },
   '/dashboard/domain': { label: 'Domain', group: 'Website' },
@@ -102,25 +165,19 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const session = usePanelSession()
   const { signOut, signingOut, notice } = usePanelSessionActions()
   const pathname = usePathname()
+  const [newJobOpen, setNewJobOpen] = useState(false)
+
+  const isOwner = session.role === 'owner'
   const showWebsite = session.websiteAddonEnabled === true && session.hasWebsitePlan === true
-  const groups = panelNavigation(session.role === 'owner', showWebsite)
+  const groups = panelNavigation(isOwner, showWebsite)
+  const searchItems = commandItems(isOwner, showWebsite)
   const workspace = panelWorkspace(session)
   const current = session.role === 'manager' && pathname === '/dashboard/payments'
-    ? { label: 'Receivables', group: 'Money' }
-    : routeTitles[pathname] ?? { label: 'Business Panel' }
-
-  const accountMenu = (
-    <AccountMenu
-      account={workspace}
-      align="start"
-      side="top"
-      onSignOut={() => { void signOut() }}
-      signingOut={signingOut}
-    />
-  )
+    ? { label: 'Field Receivables', group: 'Collections' }
+    : routeTitles[pathname] ?? { label: 'Business Panel', group: 'Workspace' }
 
   return (
-    <SidebarProvider className="min-h-dvh">
+    <SidebarProvider className="min-h-dvh bg-background">
       <a
         href="#panel-main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring"
@@ -132,45 +189,72 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         groups={groups}
         pathname={pathname}
         backHref={webHomeHref}
-        accountMenu={accountMenu}
       />
 
-      <SidebarInset className="min-w-0 flex-1 overflow-x-clip">
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-          <SidebarTrigger className="-ml-1" aria-label="Menu" />
-          <Separator orientation="vertical" className="mr-1 h-4" />
-          <Breadcrumb>
-            <BreadcrumbList>
-              {pathname !== '/dashboard' && (
-                <>
-                  <BreadcrumbItem className="hidden sm:inline-flex">
-                    <BreadcrumbLink asChild>
-                      <Link href="/dashboard">Overview</Link>
-                    </BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator className="hidden sm:inline-flex" />
-                </>
-              )}
-              <BreadcrumbItem>
-                <BreadcrumbPage>{current.label}</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
+      <SidebarInset className="min-w-0 flex-1 overflow-x-clip bg-background">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <SidebarTrigger
+              className="size-11 shrink-0 rounded-md border border-border bg-card text-muted-foreground hover:bg-surface-container hover:text-foreground"
+              aria-label="Menu"
+            />
+            <Breadcrumb className="min-w-0">
+              <BreadcrumbList className="flex-nowrap">
+                <BreadcrumbItem className="hidden sm:inline-flex">
+                  <BreadcrumbLink asChild className="text-muted-foreground hover:text-foreground">
+                    <Link href="/dashboard">{current.group}</Link>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator className="hidden sm:inline-flex" />
+                <BreadcrumbItem className="min-w-0">
+                  <BreadcrumbPage className="truncate font-semibold text-foreground">
+                    {current.label}
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <CommandSearch
+              items={searchItems}
+              onAction={(actionId) => {
+                if (actionId === 'new-job') setNewJobOpen(true)
+              }}
+            />
+            <Link
+              href="/dashboard#attention"
+              aria-label="Needs attention notifications"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors duration-150 outline-none hover:bg-surface-container hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
+            >
+              <Bell className="size-4" aria-hidden="true" />
+            </Link>
+            <AccountMenu
+              account={workspace}
+              align="end"
+              side="bottom"
+              fullWidth={false}
+              onSignOut={() => { void signOut() }}
+              signingOut={signingOut}
+            />
+          </div>
         </header>
 
         {notice && (
           <div
             role="alert"
-            className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 sm:px-6"
+            className="border-b border-warning/25 bg-warning-container px-4 py-2.5 text-sm text-warning-container-foreground sm:px-6"
           >
             {notice}
           </div>
         )}
 
-        <div id="panel-main" className="flex min-w-0 flex-1 flex-col">
+        <div id="panel-main" className="flex min-w-0 flex-1 flex-col bg-background">
           {children}
         </div>
       </SidebarInset>
+
+      {newJobOpen && <NewJobForm onClose={() => setNewJobOpen(false)} />}
     </SidebarProvider>
   )
 }

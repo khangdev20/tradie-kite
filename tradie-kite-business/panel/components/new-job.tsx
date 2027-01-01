@@ -31,7 +31,7 @@ export function NewJobButton(props: JobProps) {
   )
 }
 
-function NewJobForm({ customer, day, onCreated, onClose }: JobProps & { onClose: () => void }) {
+export function NewJobForm({ customer, day, onCreated, onClose }: JobProps & { onClose: () => void }) {
   const { timezone } = usePanelSession()
   const create = useCreateJob()
   const intentKey = useIntentKey()
