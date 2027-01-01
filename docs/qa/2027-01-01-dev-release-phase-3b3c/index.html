@@ -51,9 +51,10 @@ li+li{margin-top:10px}ul,ol{padding-left:22px}code{font:600 .94em ui-monospace,m
 <section id="tests"><h2>Kiểm tra sau triển khai và kiểm thử hồi quy</h2>
 <figure><a href="results.png"><img src="results.png" alt="Kết quả Cloud Run, migration, mã HTTP, chuyển hướng Chrome và các bộ kiểm thử"></a><figcaption><strong>Đối chiếu lưu lượng và phản hồi HTTP.</strong> Ảnh chụp bản trích xuất từ kết quả lệnh và Chrome, đã lọc thông tin nhạy cảm. Các revision đạt 100%, Worker trả 200, origin trực tiếp trả 403, API riêng trả 401 và đường dẫn Website Add-on trả 404 như dự kiến. Các bộ kiểm thử chạy trên dữ liệu giả lập cục bộ.</figcaption></figure>
 <ul>
-<li>GitHub Actions đã qua kiểm tra migration, API và Web tại <code>5449001</code>. Trên cơ sở dữ liệu thử riêng, 824 bài Core, 134 bài Panel và 16 bài Worker đều đạt, không bỏ qua bài nào.</li>
+<li>Tại <code>787947c</code>, GitHub Actions đã qua kiểm tra migration, API, Web, mobile, Core và Panel. Bước kiểm thử Worker gặp lỗi nạp cấu hình nên lần chạy này chưa đạt. Trên cơ sở dữ liệu thử riêng, 824 bài Core, 134 bài Panel và 16 bài Worker đều đạt, không bỏ qua bài nào.</li>
 <li><code>426836a</code> sửa cách bài test đọc cấu hình của Panel khi Node 22 trả về module CommonJS. Đã kiểm tra trên Node 22.24 và 24.14, giữ yêu cầu Website Add-on mặc định tắt. Chạy lại toàn bộ 134 bài Panel trên Node 22 thành công.</li>
-<li><code>4b07d7f</code> cố định Node 24.14.0 riêng cho CI mobile và đặt giới hạn 25 phút sau khi tái hiện tình trạng treo trên Node 22.24. Bản cài sạch theo các bước CI đạt type-check, 963 bài Jest và lint với 11 cảnh báo, 0 lỗi. Hai commit kiểm thử không đổi mã ứng dụng.</li>
+<li><code>4b07d7f</code> cố định Node 24.14.0 riêng cho CI mobile và đặt giới hạn 25 phút sau khi tái hiện tình trạng treo trên Node 22.24. Bản cài sạch theo các bước CI đạt type-check, 963 bài Jest và lint với 11 cảnh báo, 0 lỗi. Các thay đổi CI không đổi mã ứng dụng.</li>
+<li><code>857db43</code> sửa bài kiểm thử cấu hình Worker trên Node 22, giữ kiểm tra chế độ mặc định <code>panel</code> khi thiếu R2 và tên miền Website Add-on. Type-check đạt. Cả 16 bài kiểm thử Worker đều qua trên Node 22.24 và 24.14.</li>
 </ul></section>
 <section id="scope"><h2>Phạm vi xác minh</h2>
 <p>Chỉ triển khai dev. Không thay đổi production, không bật gửi SMS tự động. Chưa đăng nhập tài khoản thật, gửi SMS hay thực hiện giao dịch. Chrome không ghi nhận yêu cầu HTTP tới địa chỉ loopback ở các trang đã kiểm tra.</p>
