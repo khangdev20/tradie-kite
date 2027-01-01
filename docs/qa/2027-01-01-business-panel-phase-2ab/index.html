@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-239 · Lịch làm việc và SMS đổi lịch · TradieKite</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f8;color:#1c3138;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1200px;margin:auto;padding:48px 32px 72px}
+header{border-top:4px solid #0b6255;padding-top:24px}
+.meta{color:#066152;font-size:14px;letter-spacing:.025em;font-weight:650}
+h1,h2{color:#133d37;line-height:1.25}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.027em;margin:16px 0}
+h2{font-size:23px;margin:0 0 18px}p{max-width:88ch;margin:12px 0}
+nav{display:flex;flex-wrap:wrap;gap:4px 22px}a{color:#065e50;text-underline-offset:4px}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+a:focus-visible{outline:3px solid #1773bc;outline-offset:3px}
+section{margin-top:34px;border-top:1px solid #cddcda;padding-top:26px}
+figure{margin:0}figure a{display:block}img{display:block;width:100%;height:auto;border:1px solid #d7e0df;border-radius:10px}
+.pair{display:grid;grid-template-columns:minmax(0,3.46fr) minmax(0,1fr);align-items:start;gap:16px}
+figcaption{margin-top:16px;max-width:92ch;color:#334e54}
+li+li{margin-top:10px}ul,ol{padding-left:22px}code{font:600 .94em ui-monospace,monospace}
+#tests img{max-width:960px}
+@media(max-width:680px){main{padding:24px 16px 40px}.pair{grid-template-columns:1fr}.pair a:nth-child(2){max-width:300px;margin:auto}nav{gap:0 16px}h2{font-size:21px}}
+@media print{body{background:white}main{padding:0}figure{break-inside:avoid}nav{display:none}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.pair{grid-template-columns:minmax(0,3.1fr) minmax(0,1fr)}figure+figure{margin-top:0}#tests figure{max-width:960px}.pair figure:nth-child(2){max-width:330px}section>figure{max-width:960px}
+@media(max-width:760px){.two,.pair{grid-template-columns:1fr}.pair figure:nth-child(2){margin:auto}}
+.frame{max-width:960px;margin-bottom:24px}.two{align-items:start}.phones{max-width:800px;margin:auto}.meta{font-variant-numeric:tabular-nums}strong{font-weight:650}#sms .pair{margin-bottom:24px}</style>
+</head><body><main>
+<header>
+<div class="meta">TradieKite · Business Panel · ADR-0173 · Phase 2A + 2B · TRAD-239</div>
+<h1>Kiểm tra lịch trước khi điều phối</h1>
+<p><strong>01/01/2027 · Commit <code>a8583cf</code> đã kiểm tra trên máy cục bộ.</strong> Trong ca thử, thợ chỉ có 10 phút để đi từ Fremantle đến South Perth trong khi hành trình dự kiến mất 22 phút. Lịch cảnh báo thiếu thời gian. Khi hai công việc trùng giờ, điều phối viên phải xác nhận trước khi lưu.</p>
+<p>Ảnh chụp trực tiếp từ Chrome với bản dựng Next.js, Panel và Core cục bộ. Tên, số điện thoại, tổ chức và công việc là dữ liệu thử. Phiên đăng nhập, kết quả Mapbox và dịch vụ SMS được mô phỏng. PostgreSQL và Redis chạy độc lập. Chọn ảnh để xem bản gốc.</p>
+<nav aria-label="Nội dung kiểm tra"><a href="#routes">Di chuyển</a><a href="#move">Đổi lịch</a><a href="#waiting">Đặt lần đầu</a><a href="#sms">SMS</a><a href="#tests">Kiểm thử</a></nav>
+</header>
+<section id="routes"><h2>2B · Khoảng trống giữa hai công việc</h2>
+<p>Core so sánh hai cuộc hẹn liên tiếp của cùng thợ trong cùng ngày địa phương. Lịch dùng thời lượng của từng Job. Job chưa có thời lượng được tính 60 phút.</p>
+<div class="frame"><figure><a href="board.png"><img src="board.png" alt="Lịch tuần có nhãn 22 phút di chuyển và cảnh báo chỉ còn 10 phút trống"></a><figcaption>Mở tuần 4–10/01 tại Perth. Việc đầu từ 08:00 kéo dài 90 phút. Việc sau bắt đầu 09:40. Lịch tính đúng 10 phút trống và đánh dấu hành trình 22 phút.</figcaption></figure></div>
+<figure><a href="agenda.png"><img src="agenda.png" alt="Agenda hiển thị ước tính từ tuyến đường và từ khoảng cách địa lý"></a><figcaption>Chuyển sang Agenda và mô phỏng thiếu tuyến đến Subiaco. Nhãn 10 phút ghi rõ đây là ước tính gần đúng. Tuyến đến South Perth vẫn có cảnh báo thiếu thời gian.</figcaption></figure>
+</section>
+<section id="move"><h2>2A · Đổi giờ và kiểm tra chồng lịch</h2>
+<div class="pair">
+<figure><a href="conflict.png"><img src="conflict.png" alt="Hộp thoại Review appointment chặn lưu khi hai Job trùng giờ"></a><figcaption>Đổi Hot water service sang 10:10. Drain inspection bắt đầu 09:40 và kéo dài 60 phút. Hộp thoại nêu đúng Job trùng và khóa Save only đến khi người dùng chọn Allow this overlap.</figcaption></figure>
+<figure><a href="conflict-narrow.png"><img src="conflict-narrow.png" alt="Hộp thoại trùng lịch rộng 320 px có hai lựa chọn riêng"></a><figcaption>Kiểm tra ở 320 px. Xác nhận trùng lịch và gửi SMS là hai lựa chọn riêng. Tab ở trong hộp thoại và Escape trả tiêu điểm về nút chọn thợ.</figcaption></figure>
+</div>
+</section>
+<section id="waiting"><h2>2A · Đặt giờ cho Job đang chờ</h2>
+<div class="pair">
+<figure><a href="waiting.png"><img src="waiting.png" alt="Thông báo trùng lần đặt hẹn đầu với Kitchen tap installation"></a><figcaption>Đặt Basin replacement lúc 08:30. Core trả 409, biểu mẫu giữ nguyên ngày, giờ và thợ. Tiêu điểm chuyển tới ô xác nhận cho phép trùng lịch.</figcaption></figure>
+<figure><a href="waiting-small.png"><img src="waiting-small.png" alt="Cảnh báo trên điện thoại với thời lượng 90 phút"></a><figcaption>Thử đổi giờ sau khi đánh dấu cho phép trùng. Lựa chọn cũ mất hiệu lực khi giờ thay đổi. Ảnh chụp trước khi đổi cho thấy nút lưu vẫn bị khóa.</figcaption></figure>
+</div>
+<div style="margin-top:24px"><figure><a href="overridden.png"><img src="overridden.png" alt="Basin replacement xuất hiện lúc 08:30 sau xác nhận chồng lịch"></a><figcaption>Xác nhận trùng cho đúng khung giờ đã kiểm tra. Cả hai Job vẫn còn trên lịch, Job lúc 08:30 rời danh sách chờ và không có SMS mới.</figcaption></figure></div>
+</section>
+<section id="sms"><h2>2B · Xem trước, lưu riêng hoặc gửi SMS</h2>
+<div class="two" style="margin-bottom:24px">
+<figure><a href="drag.png"><img src="drag.png" alt="Ngày mới và giờ 10:45 sau thao tác kéo thả trên lịch tuần"></a><figcaption>Kéo Drain inspection sang thứ Ba. Hộp thoại hiện ngày 05/01 lúc 10:45 theo giờ Perth. Hủy bằng Escape không gửi thêm SMS.</figcaption></figure>
+<figure><a href="save-only.png"><img src="save-only.png" alt="Hộp thoại lưu lịch lúc 11:40 với mục gửi SMS bỏ chọn"></a><figcaption>Đổi giờ sang 11:40 và chọn Save only. Lịch được cập nhật. Bộ đếm gửi mô phỏng vẫn bằng 0.</figcaption></figure>
+</div>
+<div class="pair">
+<figure><a href="sms.png"><img src="sms.png" alt="Nội dung chính xác của SMS đổi hẹn lúc 12:15 theo giờ AWST"></a><figcaption>Đổi sang 12:15, kiểm tra đuôi số, nội dung, số phần tin và cảnh báo chi phí. Chỉ khi chủ động chọn gửi, nút xác nhận mới chuyển sang Save and send SMS.</figcaption></figure>
+<figure><a href="sms-small.png"><img src="sms-small.png" alt="Xem trước SMS trên màn hình rộng 390 px"></a><figcaption>Thu nhỏ còn 390 px. Nội dung tin, giờ hẹn và nút lưu kèm SMS vẫn đọc được, không tràn ngang.</figcaption></figure>
+</div>
+<div style="max-width:390px"><figure><a href="submitted.png"><img src="submitted.png" alt="Thông báo lịch đã cập nhật và SMS submitted trên điện thoại"></a><figcaption>Lưu kèm SMS. Lịch hiện 12:15, nhà cung cấp mô phỏng nhận đúng một yêu cầu. Submitted chỉ xác nhận việc tiếp nhận, chưa chứng minh tin đến thiết bị.</figcaption></figure></div>
+</section>
+<section id="tests"><h2>Kiểm thử và bằng chứng</h2>
+<ul>
+<li>Core 804, Business worker 14 và Business API 131 trong lần chạy đầy đủ. Sau khi thêm ca kiểm tra quyền và yêu cầu xem trước, chạy lại riêng Business API đạt 132/132. Panel 238/238 và kiểm tra HTTP của OpenNext Worker 1/1. Tổng cuối cùng 1.189 bài kiểm thử, mỗi bộ chỉ tính một lần.</li>
+<li>Đã thử ghi đồng thời, ca qua nửa đêm, hai ca tiếp giáp, thay đổi phiên bản, từ chối khi không đủ quyền, SMS sau STOP, đổi số, gửi lại cùng yêu cầu và tình huống nhà cung cấp hết thời gian chờ. Ca chưa xác định được kết quả gửi vẫn giữ lịch đã lưu, không tự gửi lại.</li>
+<li>Đã qua kiểm tra migration, TypeScript, build Core, Next.js và OpenNext. Lint Panel không có lỗi, còn một cảnh báo cũ về <code>_flags</code> trong <code>server/routes/sites.ts</code>.</li>
+<li>Chrome và axe-core đã kiểm tra 16 trạng thái ở các chiều rộng 1440, 390 và 320 px. Không phát hiện vi phạm trong các quy tắc WCAG 2.0/2.1 A và AA đã chạy hoặc tràn ngang. Đã thử thao tác kéo, bàn phím và tiêu điểm. Chưa kiểm tra với trình đọc màn hình trên thiết bị thật.</li>
+</ul>
+<figure><a href="results.png"><img src="results.png" alt="Kết quả các bộ kiểm thử, kiểm tra migration và hai lượt chạy trình duyệt"></a><figcaption>Đối chiếu log thực tế. Các bài kiểm thử đạt, không có ca bị bỏ qua trong bộ kiểm thử cơ sở dữ liệu. Cả hai lượt kiểm tra giao diện đều có danh sách lỗi trống.</figcaption></figure>
+</section>
+<section><h2>Điều kiện triển khai</h2>
+<p>Chưa push hoặc deploy. Áp dụng migration <code>0033_schedule_sms_consent.sql</code> trước Core, sau đó đến Panel. Xác minh Mapbox, Redis, số SMS hai chiều, khóa lưu tùy chọn và webhook trên môi trường đích. Chưa gọi Mapbox hoặc nhắn khách thật.</p>
+<p>Lịch dùng bộ nhớ đệm tuyến đường hiện có trong 5 phút. Khi không có tuyến, hai tọa độ cho phép ước tính đường thẳng theo vận tốc giả định 40 km/h. Nếu thiếu vị trí thì không hiển thị số phút. Giới hạn chờ của bảng lịch là 450 ms.</p>
+<p>SMS mặc định bỏ chọn. Khách đăng ký riêng qua <code>START SCHEDULE SMS</code> trên số đã xác minh. Cần lịch hẹn trong tương lai và gửi từ 08:00 đến trước 19:00 theo múi giờ doanh nghiệp. Sự đồng ý nhận nhắc báo giá hoặc phản hồi cuộc gọi nhỡ không cấp quyền gửi tin đổi lịch.</p>
+</section>
+</main></body></html>
