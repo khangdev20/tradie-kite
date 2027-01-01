@@ -1149,3 +1149,58 @@ export type InsightsSuburbRow = z.infer<typeof insightsSuburbRowSchema>
 export type InsightsSuburbs = z.infer<typeof insightsSuburbsSchema>
 export type MondayDigestPriority = z.infer<typeof mondayDigestPrioritySchema>
 export type MondayDigest = z.infer<typeof mondayDigestSchema>
+
+// ADR-0176 Stage 2: Owner-only Org Settings (default invoice payment terms) & 12-Month Immutable Activity Log.
+export const invoiceDueDaysSchema = z.union([z.literal(7), z.literal(14), z.literal(30)])
+export type InvoiceDueDays = z.infer<typeof invoiceDueDaysSchema>
+
+export const orgSettingsSchema = z.object({
+  orgId: uuid,
+  name: z.string(),
+  abn: z.string().nullable(),
+  abnVerified: z.boolean(),
+  gstRegistered: z.boolean(),
+  timezone: z.string(),
+  publicPhone: z.string().nullable(),
+  publicAddress: z.string().nullable(),
+  defaultInvoiceDueDays: invoiceDueDaysSchema,
+  settingsRevision: z.number().int().nonnegative(),
+})
+
+export const orgSettingsUpdateSchema = z.object({
+  defaultInvoiceDueDays: invoiceDueDaysSchema,
+  revision: z.number().int().nonnegative(),
+}).strict()
+
+export const activityCursorSchema = z.string().trim().min(1).max(200)
+export const activityLogQuerySchema = z.object({
+  cursor: activityCursorSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+}).strict()
+
+export const activityLogEntrySchema = z.object({
+  id: uuid,
+  at: isoDateTime,
+  actorName: z.string(),
+  actorRole: z.enum(['owner', 'manager', 'tradie']).nullable(),
+  action: z.string(),
+  entity: z.string(),
+  entityId: uuid.nullable(),
+  summary: z.string(),
+  source: z.enum(['app', 'panel', 'website', 'webhook', 'worker']),
+  outcome: z.literal('recorded'),
+})
+
+export const activityLogPageSchema = z.object({
+  items: z.array(activityLogEntrySchema),
+  nextCursor: activityCursorSchema.nullable(),
+  retentionMonths: z.literal(12),
+  windowFrom: isoDateTime,
+  timezone: z.string(),
+})
+
+export type OrgSettings = z.infer<typeof orgSettingsSchema>
+export type OrgSettingsUpdate = z.infer<typeof orgSettingsUpdateSchema>
+export type ActivityLogQuery = z.infer<typeof activityLogQuerySchema>
+export type ActivityLogEntry = z.infer<typeof activityLogEntrySchema>
+export type ActivityLogPage = z.infer<typeof activityLogPageSchema>

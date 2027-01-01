@@ -21,7 +21,7 @@ const SessionActionsContext = createContext<{
 } | null>(null)
 
 const ownerRoutes = ['/dashboard/reports', '/dashboard/digest', '/dashboard/plan', '/dashboard/templates/buy']
-const ownerExactRoutes = ['/dashboard/insights']
+const ownerExactRoutes = ['/dashboard/insights', '/dashboard/settings']
 const websiteAddonRoutes = ['/sites', '/edit-site', '/dashboard/domain', '/dashboard/templates', '/dashboard/traffic']
 
 export function usePanelSession() {

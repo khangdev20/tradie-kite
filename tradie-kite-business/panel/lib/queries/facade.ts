@@ -214,9 +214,10 @@ export function useRemindInvoice() {
 // —— Wave 2/3 ——
 import {
   fetchOverview, fetchReports, fetchInsightsProfitability, fetchInsightsSuburbs, fetchLatestDigest,
+  fetchOrgSettings, updateOrgSettings, fetchOrgActivity,
   fetchQuotes, fetchQuotesSummary, fetchReviews, fetchReviewsSummary,
   fetchQuote, saveQuote, shareQuote, markQuoteSent, type SaveQuoteInput, type ShareQuoteInput,
-  fetchSchedule, scheduleJob, nudgeQuotes, replyToReview, assignJob, type InsightsPeriod,
+  fetchSchedule, scheduleJob, nudgeQuotes, replyToReview, assignJob, type InsightsPeriod, type OrgSettingsUpdate,
 } from '../api/facade'
 
 export function useOverview() {
@@ -253,6 +254,44 @@ export function useLatestDigest() {
     queryFn: () => fetchLatestDigest(profileId),
     enabled: role === 'owner',
   })
+}
+export function useOrgSettings() {
+  const { orgId, profileId, role } = usePanelSession()
+  return useQuery({
+    queryKey: scopedKey(orgId, profileId, 'org-settings'),
+    queryFn: () => fetchOrgSettings(profileId),
+    enabled: role === 'owner',
+  })
+}
+export function useUpdateOrgSettings() {
+  const qc = useQueryClient()
+  const { orgId, profileId } = usePanelSession()
+  return useMutation({
+    ...directWrite,
+    mutationFn: (vars: { body: OrgSettingsUpdate; idempotencyKey: string }) =>
+      updateOrgSettings(profileId, vars.body, vars.idempotencyKey),
+    onSuccess: (updated) => {
+      qc.setQueryData(scopedKey(orgId, profileId, 'org-settings'), updated)
+      void qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'org-activity') })
+    },
+  })
+}
+export function useOrgActivity() {
+  const { orgId, profileId, role } = usePanelSession()
+  const query = useInfiniteQuery({
+    queryKey: scopedKey(orgId, profileId, 'org-activity'),
+    queryFn: ({ pageParam }) => fetchOrgActivity(profileId, pageParam, 25),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled: role === 'owner',
+  })
+  return {
+    ...query,
+    items: query.data?.pages.flatMap((page) => page.items) ?? [],
+    retentionMonths: query.data?.pages[0]?.retentionMonths ?? 12,
+    timezone: query.data?.pages[0]?.timezone ?? null,
+    windowFrom: query.data?.pages[0]?.windowFrom ?? null,
+  }
 }
 export function usePriceBook(search: string) {
   const { orgId, profileId } = usePanelSession()

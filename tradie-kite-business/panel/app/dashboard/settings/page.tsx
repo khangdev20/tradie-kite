@@ -1,21 +1,22 @@
-import Link from "next/link";
-import { PanelPage } from "../../../components/panel-page";
-import { SampleDataTag } from "../../../components/states";
-import { SettingsForms } from "./SettingsForms";
+import Link from 'next/link'
+import { PanelPage } from '../../../components/panel-page'
+import { Button } from '../../../components/ui/button'
+import { SettingsForms } from './SettingsForms'
 
-export const metadata = { title: "Settings" };
+export const metadata = { title: 'Settings & Activity' }
 
 export default function SettingsPage() {
   return (
     <PanelPage
-      title="Settings"
-      description="The details behind the business, your website and who can get in."
-      badge={<SampleDataTag />}
+      title="Settings & Activity"
+      description="Business profile, default invoice payment terms, current session, and your 12-month immutable audit trail."
+      actions={
+        <Button asChild variant="outline" className="min-h-11">
+          <Link href="/dashboard/settings/sms">SMS &amp; Automations</Link>
+        </Button>
+      }
     >
-      <Link className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4" href="/dashboard/settings/sms">
-        SMS &amp; Automations
-      </Link>
       <SettingsForms />
     </PanelPage>
-  );
+  )
 }

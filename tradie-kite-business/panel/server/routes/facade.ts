@@ -6,6 +6,7 @@ import { z } from 'zod'
 import {
   repeatActionSchema, repeatBoardSchema, repeatResultSchema, repeatQuerySchema, receivablesSchema, receivablesQuerySchema,
   insightsQuerySchema, insightsProfitabilitySchema, insightsSuburbsSchema, mondayDigestSchema,
+  orgSettingsSchema, orgSettingsUpdateSchema, activityLogQuerySchema, activityLogPageSchema,
   complianceListSchema, complianceResultSchema, complianceWriteSchema, reviewSettingsSchema, reviewSettingsWriteSchema,
   importCommitBodySchema, importPreviewBodySchema, importPreviewSchema, importResultSchema,
   customerCandidateSchema,
@@ -681,6 +682,31 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
     reply.header('Cache-Control', 'private, no-store')
     return checkedCore(reviewSettingsSchema, () =>
       core.changeReviewSettings(session.orgId, body, key, ctxOf(request, session.profileId)))
+  })
+
+  // —— ADR-0176 Stage 2: Owner-only Org Settings & 12-Month Immutable Activity Log ——
+  app.get('/v1/settings', async (request, reply) => {
+    const session = await app.requireRole(request, ['owner'])
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(orgSettingsSchema, () =>
+      core.getOrgSettings(session.orgId, ctxOf(request, session.profileId)))
+  })
+
+  app.patch('/v1/settings', async (request, reply) => {
+    const session = await app.requireRole(request, ['owner'])
+    const body = parse(orgSettingsUpdateSchema, request.body, 'organisation settings')
+    const key = intentKey(request)
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(orgSettingsSchema, () =>
+      core.updateOrgSettings(session.orgId, body, key, ctxOf(request, session.profileId)))
+  })
+
+  app.get('/v1/settings/activity', async (request, reply) => {
+    const session = await app.requireRole(request, ['owner'])
+    const query = parse(activityLogQuerySchema, request.query, 'activity log query')
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(activityLogPageSchema, () =>
+      core.listOrgActivity(session.orgId, query, ctxOf(request, session.profileId)))
   })
 
   app.get('/v1/schedule', async (request) => {

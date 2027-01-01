@@ -3,8 +3,8 @@ import { addDays } from 'date-fns'
 import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 import { invoices } from '../db/schema/invoices'
 
-export function invoiceDueAt(sentAt: Date, timeZone: string) {
-  return fromZonedTime(addDays(toZonedTime(sentAt, timeZone), 7), timeZone)
+export function invoiceDueAt(sentAt: Date, timeZone: string, dueDays: 7 | 14 | 30 = 7) {
+  return fromZonedTime(addDays(toZonedTime(sentAt, timeZone), dueDays), timeZone)
 }
 
 /** ADR-0162. Compare calendar dates in the issuing organisation, before pagination.

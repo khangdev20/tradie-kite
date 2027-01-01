@@ -76,6 +76,7 @@ function panelNavigation(owner: boolean, showWebsite: boolean): PanelNavGroup[] 
     label: 'Workspace',
     items: [
       { label: 'SMS & Automations', href: '/dashboard/settings/sms', icon: 'settings' },
+      ...(owner ? [{ label: 'Settings', href: '/dashboard/settings', icon: 'settings' as const }] : []),
     ],
   })
 
@@ -124,9 +125,19 @@ function commandItems(owner: boolean, showWebsite: boolean): CommandSearchItem[]
     id: 'page-sms',
     label: 'SMS & Automations',
     group: 'Workspace',
-    keywords: 'missed call stop guardrails settings',
+    keywords: 'missed call stop guardrails sms',
     href: '/dashboard/settings/sms',
   })
+
+  if (owner) {
+    items.push({
+      id: 'page-settings',
+      label: 'Settings & Activity Log',
+      group: 'Workspace',
+      keywords: 'invoice terms due days audit activity security session abn',
+      href: '/dashboard/settings',
+    })
+  }
 
   if (showWebsite) {
     items.push(
@@ -159,7 +170,7 @@ const routeTitles: Record<string, { label: string; group: string }> = {
   '/dashboard/insights/leads': { label: 'Lead insights', group: 'Sample' },
   '/dashboard/integrations': { label: 'Integrations', group: 'Sample' },
   '/dashboard/plan': { label: 'Plan', group: 'Sample' },
-  '/dashboard/settings': { label: 'Settings & Security', group: 'Sample' },
+  '/dashboard/settings': { label: 'Settings & Activity', group: 'Workspace' },
   '/dashboard/sms': { label: 'SMS Templates', group: 'Sample' },
   '/dashboard/team': { label: 'Team & Licences', group: 'Sample' },
   '/sites': { label: 'Sites', group: 'Website' },

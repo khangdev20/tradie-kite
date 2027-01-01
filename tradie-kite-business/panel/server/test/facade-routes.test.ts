@@ -1042,6 +1042,78 @@ describe('ADR-0173 Wave 4 · Owner-only Insights & Monday Digest facade routes',
   })
 })
 
+describe('ADR-0176 Stage 2 · Owner-only Org Settings & 12-Month Activity Log facade routes', () => {
+  it('returns 200 for owner and 403 for manager without calling Core, enforcing Idempotency-Key on PATCH', async () => {
+    const settings = {
+      orgId: ORG_A,
+      name: 'Mitchell Trade Services',
+      abn: '51824753556',
+      abnVerified: true,
+      gstRegistered: true,
+      timezone: 'Australia/Brisbane',
+      publicPhone: '0412 345 678',
+      publicAddress: '12 Latrobe Tce, Paddington QLD 4064',
+      defaultInvoiceDueDays: 14 as const,
+      settingsRevision: 2,
+    }
+    const activity = {
+      items: [{
+        id: ENTITY,
+        at: '2027-01-01T00:00:00.000Z',
+        actorName: 'Dave Mitchell',
+        actorRole: 'owner' as const,
+        action: 'settings.invoice_terms_updated',
+        entity: 'organisation',
+        entityId: ORG_A,
+        summary: 'Changed default invoice payment terms from 7 days to 14 days',
+        source: 'panel' as const,
+        outcome: 'recorded' as const,
+      }],
+      nextCursor: null,
+      retentionMonths: 12 as const,
+      windowFrom: '2026-01-01T00:00:00.000Z',
+      timezone: 'Australia/Brisbane',
+    }
+    const core = makeCore({
+      getOrgSettings: vi.fn(async () => settings),
+      updateOrgSettings: vi.fn(async () => ({ ...settings, defaultInvoiceDueDays: 30 as const, settingsRevision: 3 })),
+      listOrgActivity: vi.fn(async () => activity),
+    })
+    const owner = appFor(core, 'owner')
+    const manager = appFor(core, 'manager')
+    try {
+      expect((await manager.instance.inject({ url: '/v1/settings', headers: headersA })).statusCode).toBe(403)
+      expect((await manager.instance.inject({ url: '/v1/settings/activity', headers: headersA })).statusCode).toBe(403)
+      expect((await manager.instance.inject({
+        method: 'PATCH', url: '/v1/settings', headers: { ...headersA, 'idempotency-key': 'k1' },
+        payload: { defaultInvoiceDueDays: 30, revision: 2 },
+      })).statusCode).toBe(403)
+      expect(core.getOrgSettings).not.toHaveBeenCalled()
+      expect(core.updateOrgSettings).not.toHaveBeenCalled()
+      expect(core.listOrgActivity).not.toHaveBeenCalled()
+
+      expect((await owner.instance.inject({ url: '/v1/settings', headers: headersA })).statusCode).toBe(200)
+      expect((await owner.instance.inject({ url: '/v1/settings/activity?limit=25', headers: headersA })).statusCode).toBe(200)
+      expect((await owner.instance.inject({
+        method: 'PATCH', url: '/v1/settings', headers: headersA,
+        payload: { defaultInvoiceDueDays: 30, revision: 2 },
+      })).statusCode).toBe(422)
+      const saved = await owner.instance.inject({
+        method: 'PATCH', url: '/v1/settings', headers: { ...headersA, 'idempotency-key': 'terms-30' },
+        payload: { defaultInvoiceDueDays: 30, revision: 2 },
+      })
+      expect(saved.statusCode).toBe(200)
+      expect(saved.json().defaultInvoiceDueDays).toBe(30)
+      expect(core.updateOrgSettings).toHaveBeenCalledWith(
+        ORG_A, { defaultInvoiceDueDays: 30, revision: 2 }, 'terms-30', expect.objectContaining({ actorProfileId: PROFILE_A }),
+      )
+    } finally {
+      await owner.instance.close()
+      await manager.instance.close()
+    }
+  })
+})
+
 describe('OpenAPI document', () => {
   it('uses real JSON Schemas and lists the Facade + new Native paths', async () => {
     const { instance } = appFor(makeCore())

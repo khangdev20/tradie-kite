@@ -20,8 +20,9 @@ export async function issueInvoice(tx: DbTransaction, invoice: typeof invoices.$
     throw new AppError('Verify your business ABN before sending an invoice.', 409, 'INVOICE_ABN_REQUIRED')
   }
   const sentAt = new Date()
-  // Old drafts also carried an automatic due date, calculated at creation.
-  const dueAt = invoiceDueAt(sentAt, issuer.timeZone)
+  // ADR-0176: Snapshot the organisation's default payment terms at first issue.
+  // Already-issued invoices never change due date if defaults change later.
+  const dueAt = invoiceDueAt(sentAt, issuer.timeZone, issuer.defaultInvoiceDueDays)
   await tx.update(invoices).set({
     status: 'SENT', issuedAt: sentAt, sentAt, dueAt, updatedAt: sentAt, pdfUrl: null, pdfGeneratedAt: null,
     ...(!invoice.abnAtIssue ? { abnAtIssue: issuer.abn, issuerNameAtIssue: issuer.name } : {}),

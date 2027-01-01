@@ -253,6 +253,13 @@
       "when": 1798761610000,
       "tag": "0035_repeat_work_and_receivables",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798765200000,
+      "tag": "0036_org_invoice_due_days",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import type { EntitlementKey } from '@tradiemate/domain'
 import type {
   RepeatAction, RepeatBoard, RepeatQuery, RepeatResult, ReceivablesQuery, Receivables,
   InsightsQuery, InsightsProfitability, InsightsSuburbs, MondayDigest,
+  OrgSettings, OrgSettingsUpdate, ActivityLogQuery, ActivityLogPage,
   ComplianceList, ComplianceWrite, ComplianceResult, ReviewSettings, ReviewSettingsWrite,
   SmsSettings, SmsSettingsWrite, QuoteFromEnquiry, MissedCalls, ImportPreview, ImportCommit, ImportResult,
   CreateJobFromEnquiryBody,
@@ -140,6 +141,9 @@ export interface CoreApiClient {
   getInsightsProfitability(orgId: string, query: InsightsQuery, ctx: CoreCallContext): Promise<InsightsProfitability>
   getInsightsSuburbs(orgId: string, query: InsightsQuery, ctx: CoreCallContext): Promise<InsightsSuburbs>
   getLatestDigest(orgId: string, ctx: CoreCallContext): Promise<MondayDigest>
+  getOrgSettings(orgId: string, ctx: CoreCallContext): Promise<OrgSettings>
+  updateOrgSettings(orgId: string, body: OrgSettingsUpdate, idempotencyKey: string, ctx: CoreCallContext): Promise<OrgSettings>
+  listOrgActivity(orgId: string, query: ActivityLogQuery, ctx: CoreCallContext): Promise<ActivityLogPage>
   getOverview(orgId: string): Promise<OverviewDto>
   getSchedule(orgId: string, query: { from: string; to: string }): Promise<ScheduleResponseDto>
   getQuotesSummary(orgId: string): Promise<QuotesSummaryDto>
@@ -191,6 +195,7 @@ export function unsupportedCoreFacade(): Pick<
   CoreApiClient,
   | 'listCustomers' | 'getCustomer' | 'listCustomerJobs' | 'getPaymentsSummary' | 'listInvoices' | 'getReports'
   | 'getInsightsProfitability' | 'getInsightsSuburbs' | 'getLatestDigest'
+  | 'getOrgSettings' | 'updateOrgSettings' | 'listOrgActivity'
   | 'getOverview' | 'getSchedule' | 'getQuotesSummary' | 'listQuotes' | 'getReviewsSummary'
   | 'listReceivables' | 'repeatBoard' | 'changeRepeat'
   | 'listCompliance' | 'changeCompliance' | 'reviewSettings' | 'changeReviewSettings'
@@ -218,6 +223,9 @@ export function unsupportedCoreFacade(): Pick<
     getInsightsProfitability: notWired('getInsightsProfitability'),
     getInsightsSuburbs: notWired('getInsightsSuburbs'),
     getLatestDigest: notWired('getLatestDigest'),
+    getOrgSettings: notWired('getOrgSettings'),
+    updateOrgSettings: notWired('updateOrgSettings'),
+    listOrgActivity: notWired('listOrgActivity'),
     getOverview: notWired('getOverview'),
     getSchedule: notWired('getSchedule'),
     getQuotesSummary: notWired('getQuotesSummary'),

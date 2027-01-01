@@ -230,6 +230,10 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     getInsightsProfitability: (orgId, query, ctx) => get(`${org(orgId)}/insights/profitability`, query, ctx),
     getInsightsSuburbs: (orgId, query, ctx) => get(`${org(orgId)}/insights/suburbs`, query, ctx),
     getLatestDigest: (orgId, ctx) => get(`${org(orgId)}/digest/latest`, undefined, ctx),
+    getOrgSettings: (orgId, ctx) => get(`${org(orgId)}/settings`, undefined, ctx),
+    updateOrgSettings: (orgId, body, idempotencyKey, ctx) =>
+      put(`${org(orgId)}/settings`, body, { idempotencyKey, ...ctx }, 'PATCH'),
+    listOrgActivity: (orgId, query, ctx) => get(`${org(orgId)}/settings/activity`, query, ctx),
     getOverview: (orgId) => get(`${org(orgId)}/overview`),
     getSchedule: (orgId, query) => get(`${org(orgId)}/schedule`, query),
     getQuotesSummary: (orgId) => get(`${org(orgId)}/quotes/summary`),

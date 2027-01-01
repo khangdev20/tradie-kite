@@ -4,6 +4,11 @@ import {
   getInsightsSuburbs,
   getLatestMondayDigest,
 } from '../../services/insights-digest.service'
+import {
+  listOrgActivity,
+  readOrgSettings,
+  updateOrgSettings,
+} from '../../services/org-settings.service'
 import { readReviewSettings, changeReviewSettings, dispatchReviews } from '../../services/review-requests'
 import { withTenant } from '@tradiemate/contracts/tenant-db'
 import { getStorefrontStatus, getStorefrontSnapshot, readOrgDirectory } from '../../services/storefront.service'
@@ -13,6 +18,7 @@ import type { ZodType } from 'zod'
 import {
   repeatActionSchema, repeatQuerySchema, receivablesQuerySchema,
   insightsQuerySchema, insightsProfitabilitySchema, insightsSuburbsSchema, mondayDigestSchema,
+  orgSettingsSchema, orgSettingsUpdateSchema, activityLogQuerySchema, activityLogPageSchema,
   complianceWriteSchema, reviewSettingsWriteSchema,
   assignJobBodySchema, assignmentPreviewBodySchema, scheduleJobBodySchema, enquiryJobQuerySchema, enquiryJobsSchema,
   createJobFromEnquiryBodySchema,
@@ -933,6 +939,52 @@ export async function internalRoutes(fastify: FastifyInstance) {
   fastify.post('/intake-links/resolve', async (request, reply) => {
     const body = parseOrThrow(resolveIntakeLinkBodySchema, request.body, 'intake link key')
     const data = resolveIntakeLinkResponseSchema.parse(await OrgIntakeLinkService.resolve(body.key))
+    return reply.send({ success: true, data })
+  })
+
+  // —— ADR-0176 Stage 2: Owner-only Org Settings & 12-Month Immutable Activity Log ——
+
+  fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/settings', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    await requireFinanceOwner(request, org)
+    const data = orgSettingsSchema.parse(await readOrgSettings(org))
+    return reply.send({ success: true, data })
+  })
+
+  fastify.patch<{ Params: { orgId: string } }>('/orgs/:orgId/settings', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    const profileId = await requireFinanceOwner(request, org)
+    const body = parseOrThrow(orgSettingsUpdateSchema, request.body, 'organisation settings')
+    let previousDueDays: number | undefined
+    const data = await idempotentWrite(request, org, {
+      name: 'settings.invoice-terms',
+      entityId: org.orgId,
+      hashPayload: { profileId, ...body },
+      matchRequest: true,
+      schema: orgSettingsSchema,
+      run: async () => {
+        const result = await updateOrgSettings(org, body)
+        previousDueDays = result.previousDueDays
+        return result.settings
+      },
+      audit: {
+        action: 'settings.invoice_terms_updated',
+        entity: 'organisation',
+        changes: (d) => ({
+          previousDueDays,
+          defaultInvoiceDueDays: d.defaultInvoiceDueDays,
+          settingsRevision: d.settingsRevision,
+        }),
+      },
+    })
+    return reply.send({ success: true, data })
+  })
+
+  fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/settings/activity', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    await requireFinanceOwner(request, org)
+    const query = parseOrThrow(activityLogQuerySchema, request.query, 'activity log query')
+    const data = activityLogPageSchema.parse(await listOrgActivity(org, query))
     return reply.send({ success: true, data })
   })
 }

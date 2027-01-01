@@ -23,14 +23,18 @@ export async function readInvoiceIssuer(orgId: string, executor: DB | DbTransact
     .select({
       abn: organisations.abn, name: organisations.name,
       gstRegistered: organisations.gstRegistered, timeZone: organisations.timezone,
+      defaultInvoiceDueDays: organisations.defaultInvoiceDueDays,
     })
     .from(organisations).where(eq(organisations.id, orgId)).limit(1)
   if (!org) throw new AppError('Organisation not found.', 404, 'ORG_NOT_FOUND')
+  const rawDueDays = org.defaultInvoiceDueDays
+  const defaultInvoiceDueDays: 7 | 14 | 30 = rawDueDays === 14 || rawDueDays === 30 ? rawDueDays : 7
   return {
     abn: org.abn && ABNService.validateLuhn(org.abn) ? org.abn : null,
     name: org.name,
     gstRegistered: org.gstRegistered === true,
     timeZone: org.timeZone ?? 'Australia/Brisbane',
+    defaultInvoiceDueDays,
   }
 }
 

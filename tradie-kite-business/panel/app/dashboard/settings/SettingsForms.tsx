@@ -1,221 +1,399 @@
-"use client";
+'use client'
 
-import { useState } from "react";
-import { SampleAction } from "../../../components/action-button";
-import { DashboardTable } from "../../../components/data-table";
-import { SwitchField, TextField, TextareaField } from "../../../components/form-controls";
-import { SegmentedControl } from "../../../components/segmented-control";
-import { StatusBadge } from "../../../components/status-badge";
-import { Button } from "../../../components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
-import { Separator } from "../../../components/ui/separator";
-import { usePanelSessionActions } from "../../panel-session";
+import { useState } from 'react'
+import { Building2, Clock, FileText, History, ShieldCheck } from 'lucide-react'
+import { ConfirmDialog } from '../../../components/confirm'
+import { useIntentKey } from '../../../components/form-dialog'
+import { SegmentedControl } from '../../../components/segmented-control'
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../../../components/states'
+import { StatusBadge } from '../../../components/status-badge'
+import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
+import { Button } from '../../../components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
+import { Separator } from '../../../components/ui/separator'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../../components/ui/table'
+import type { InvoiceDueDays } from '../../../lib/api/facade'
+import {
+  useOrgActivity,
+  useOrgSettings,
+  useUpdateOrgSettings,
+} from '../../../lib/queries/facade'
+import { usePanelSession, usePanelSessionActions } from '../../panel-session'
 
-const views = ["Business", "Website and Google", "Security and activity"].map((label) => ({ label, value: label }));
-const terms = ["7 days", "14 days", "30 days"].map((label) => ({ label, value: label }));
-const hours = [
-  ["Mon to Fri", "7:00 am to 5:00 pm"], ["Saturday", "8:00 am to 12:00 pm"],
-  ["Sunday", "Closed"], ["Emergency call-outs", "24 hours, extra charge"],
-];
-const activity = [
-  ["Today 9:14 am", "Dave", "Published the website"], ["Today 8:40 am", "Minh", "Created INV 1052"],
-  ["Yesterday", "Jess", "Sent quote to Tom Ridley"], ["Yesterday", "Dave", "Connected Xero"],
-  ["Mon", "Dave", "Invited Luke Kelly as Tradie"], ["Mon", "Minh", "Uploaded plumbing licence"],
-  ["Fri", "Dave", "Changed bank account"],
-];
+const SECTIONS = [
+  { label: 'Business & Invoicing', value: 'business' },
+  { label: 'Security & Activity', value: 'security' },
+]
+
+const DUE_DAY_OPTIONS = [
+  { label: '7 days', value: '7' },
+  { label: '14 days', value: '14' },
+  { label: '30 days', value: '30' },
+]
+
+const SOURCE_LABELS: Record<string, string> = {
+  panel: 'Business Panel',
+  app: 'Mobile app',
+  website: 'Website',
+  webhook: 'Webhook',
+  worker: 'Background job',
+}
+
+function formatAbn(abn: string | null): string {
+  if (!abn) return 'Not on file'
+  const digits = abn.replace(/\D/g, '')
+  if (digits.length === 11) {
+    return `${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5, 8)} ${digits.slice(8)}`
+  }
+  return abn
+}
+
+function formatActivityTime(iso: string, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-AU', {
+      timeZone,
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(new Date(iso))
+  } catch {
+    return iso.slice(0, 16).replace('T', ' ')
+  }
+}
+
+function formatEntityLabel(entity: string): string {
+  return entity.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
+}
 
 export function SettingsForms() {
-  const { signOut, signingOut } = usePanelSessionActions();
-  const [view, setView] = useState("Business");
-  const [term, setTerm] = useState("14 days");
-  const [gst, setGst] = useState(true);
-  const [google, setGoogle] = useState(true);
-  const [twoStep, setTwoStep] = useState(true);
-  const [name, setName] = useState("Dave's Plumbing");
-  const [abn, setAbn] = useState("51 824 753 556");
-  const [address, setAddress] = useState("12 Latrobe Tce, Paddington QLD 4064");
-  const [phone, setPhone] = useState("0412 345 678");
-  const [email, setEmail] = useState("dave@davesplumbing.com.au");
-  const [title, setTitle] = useState("Dave's Plumbing | Plumber in Paddington, Brisbane");
-  const [description, setDescription] = useState("Licensed plumber for hot water, blocked drains and bathrooms across the inner west. Fixed quotes before work starts. Book online.");
+  const session = usePanelSession()
+  const { signOut, signingOut } = usePanelSessionActions()
+  const [section, setSection] = useState<'business' | 'security'>('business')
+  const [pendingTerms, setPendingTerms] = useState<InvoiceDueDays | null>(null)
+  const [statusMessage, setStatusMessage] = useState<string>('')
+  const intentKey = useIntentKey()
+
+  const settingsQuery = useOrgSettings()
+  const updateTerms = useUpdateOrgSettings()
+  const activityQuery = useOrgActivity()
+
+  if (session.role !== 'owner') {
+    return <ForbiddenState message="Only the business owner can view organisation settings and the 12-month activity log." />
+  }
+
+  const settings = settingsQuery.data
+  const tz = settings?.timezone ?? session.timezone ?? 'Australia/Brisbane'
+
+  function handleSelectTerms(nextValue: string) {
+    const parsed = Number(nextValue) as InvoiceDueDays
+    if (!settings || parsed === settings.defaultInvoiceDueDays) return
+    setStatusMessage('')
+    updateTerms.reset()
+    setPendingTerms(parsed)
+  }
+
+  function handleConfirmTerms() {
+    if (!settings || !pendingTerms || updateTerms.isPending) return
+    const payload = {
+      defaultInvoiceDueDays: pendingTerms,
+      revision: settings.settingsRevision,
+    }
+    const key = intentKey(payload)
+    updateTerms.mutate(
+      { body: payload, idempotencyKey: key },
+      {
+        onSuccess: (updated) => {
+          setPendingTerms(null)
+          setStatusMessage(
+            `Default invoice payment terms updated to ${updated.defaultInvoiceDueDays} days for newly issued invoices.`,
+          )
+        },
+        onError: () => {
+          setPendingTerms(null)
+          void settingsQuery.refetch()
+        },
+      },
+    )
+  }
 
   return (
     <div className="space-y-6">
-      <SegmentedControl label="Settings sections" options={views} value={view} onChange={setView} />
+      <SegmentedControl
+        label="Settings sections"
+        options={SECTIONS}
+        value={section}
+        onChange={(value) => setSection(value as 'business' | 'security')}
+      />
 
-      {view === "Business" ? (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,480px)_minmax(0,1fr)]">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">Business details</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <TextField label="Business name" value={name} onChange={(event) => setName(event.target.value)} />
-              <TextField
-                label="ABN"
-                inputMode="numeric"
-                value={abn}
-                onChange={(event) => setAbn(event.target.value)}
-                hint="Active on the ABN register. Registered for GST."
-              />
-              <TextField label="Business address" value={address} onChange={(event) => setAddress(event.target.value)} />
-              <TextField label="Phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-              <TextField label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-            </CardContent>
-          </Card>
-
-          <div className="space-y-6">
-            <Card>
+      {section === 'business' ? (
+        settingsQuery.isPending ? (
+          <LoadingState label="Loading organisation settings" rows={5} />
+        ) : settingsQuery.isError ? (
+          <ErrorState
+            message={settingsQuery.error.message || 'Could not load organisation settings.'}
+            onRetry={() => void settingsQuery.refetch()}
+          />
+        ) : settings ? (
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <Card className="min-w-0">
               <CardHeader className="pb-3">
-                <CardTitle className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                  Opening hours
-                </CardTitle>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Building2 className="size-4 text-primary" aria-hidden="true" />
+                    Business details
+                  </CardTitle>
+                  <StatusBadge tone={settings.abnVerified ? 'positive' : 'warning'}>
+                    {settings.abnVerified ? 'ABN verified' : 'ABN required for invoices'}
+                  </StatusBadge>
+                </div>
+                <CardDescription>
+                  Managed in your Core organisation profile and used across quotes, invoices, and customer links.
+                </CardDescription>
               </CardHeader>
               <CardContent>
-                <dl className="divide-y text-sm">
-                  {hours.map(([label, value]) => (
-                    <div key={label} className="flex flex-wrap justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
-                      <dt className="text-muted-foreground">{label}</dt>
-                      <dd className="font-medium text-foreground">{value}</dd>
-                    </div>
-                  ))}
+                <dl className="divide-y divide-border text-sm">
+                  <div className="flex flex-wrap justify-between gap-2 py-3 first:pt-0">
+                    <dt className="text-muted-foreground">Business name</dt>
+                    <dd className="font-medium text-foreground">{settings.name}</dd>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 py-3">
+                    <dt className="text-muted-foreground">ABN</dt>
+                    <dd className="font-medium tabular-nums text-foreground">{formatAbn(settings.abn)}</dd>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 py-3">
+                    <dt className="text-muted-foreground">GST registration</dt>
+                    <dd>
+                      <StatusBadge tone={settings.gstRegistered ? 'positive' : 'neutral'}>
+                        {settings.gstRegistered ? 'Registered for GST (10%)' : 'Not registered for GST'}
+                      </StatusBadge>
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 py-3">
+                    <dt className="text-muted-foreground">Business time zone</dt>
+                    <dd className="font-medium text-foreground">{settings.timezone}</dd>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 py-3">
+                    <dt className="text-muted-foreground">Public phone</dt>
+                    <dd className="font-medium tabular-nums text-foreground">
+                      {settings.publicPhone ?? 'Not set'}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 py-3 last:pb-0">
+                    <dt className="text-muted-foreground">Business address</dt>
+                    <dd className="font-medium text-foreground">
+                      {settings.publicAddress ?? 'Not set'}
+                    </dd>
+                  </div>
                 </dl>
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="min-w-0">
               <CardHeader className="pb-3">
-                <CardTitle className="text-base">Invoices</CardTitle>
-                <CardDescription>Customers have to pay within</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <FileText className="size-4 text-primary" aria-hidden="true" />
+                  Default invoice payment terms
+                </CardTitle>
+                <CardDescription>
+                  Sets the due date for newly issued invoices in {settings.timezone}.
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <SegmentedControl label="Customers have to pay within" options={terms} value={term} onChange={setTerm} />
-                <Separator />
-                <SwitchField
-                  label="Prices include GST"
-                  description="GST is worked out for you on every invoice."
-                  checked={gst}
-                  onChange={setGst}
-                />
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-foreground">Customers have to pay within</p>
+                  <SegmentedControl
+                    label="Default invoice payment terms"
+                    options={DUE_DAY_OPTIONS}
+                    value={String(settings.defaultInvoiceDueDays)}
+                    onChange={handleSelectTerms}
+                  />
+                </div>
+
+                <div className="rounded-lg border border-border bg-surface-container p-3.5 text-sm text-muted-foreground">
+                  <p className="flex items-start gap-2">
+                    <Clock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                    <span>
+                      The due date is locked in your local business time zone when an invoice is first issued. Changing this default never alters already-issued invoices.
+                    </span>
+                  </p>
+                </div>
+
+                <div aria-live="polite" className="space-y-2">
+                  {statusMessage && (
+                    <p role="status" className="text-sm font-medium text-primary">
+                      {statusMessage}
+                    </p>
+                  )}
+                  {updateTerms.isError && (
+                    <Alert variant="destructive">
+                      <AlertTitle>Could not save payment terms</AlertTitle>
+                      <AlertDescription>{updateTerms.error.message}</AlertDescription>
+                    </Alert>
+                  )}
+                </div>
               </CardContent>
             </Card>
           </div>
-        </div>
-      ) : view === "Website and Google" ? (
-        <div className="grid items-start gap-6 xl:grid-cols-2">
-          <Card>
-            <CardContent className="space-y-4 pt-6">
-              <TextField
-                label="Page title"
-                value={title}
-                maxLength={60}
-                hint={`${title.length} of 60`}
-                onChange={(event) => setTitle(event.target.value)}
-              />
-              <TextareaField
-                label="Short description"
-                value={description}
-                rows={3}
-                maxLength={160}
-                hint={`${description.length} of 160`}
-                onChange={(event) => setDescription(event.target.value)}
-              />
-              <SwitchField
-                label="Let Google list my site"
-                checked={google}
-                onChange={setGoogle}
-                description="Turn off to keep the site private to people with the link."
-              />
-              <p className="text-xs text-muted-foreground">
-                We add your trade, suburbs and business details so Google can show your hours and area. Visitors are counted without cookies, so there is no banner to click.
-              </p>
-            </CardContent>
-          </Card>
-
-          <div className="space-y-6">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                  How it looks on Google
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-1">
-                <p className="text-xs text-muted-foreground">davesplumbing.com.au</p>
-                <p className="text-base font-semibold text-foreground">{title}</p>
-                <p className="text-sm text-muted-foreground">{description}</p>
-              </CardContent>
-            </Card>
-
-            <Card className="max-w-sm overflow-hidden py-0">
-              <div aria-hidden="true" className="h-28 bg-muted" />
-              <CardContent className="py-3.5">
-                <p className="text-xs text-muted-foreground">davesplumbing.com.au</p>
-                <p className="mt-0.5 text-sm font-semibold text-foreground">Dave&apos;s Plumbing</p>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
+        ) : null
       ) : (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-          <Card>
-            <CardContent className="space-y-5 pt-6">
-              <SwitchField
-                label="Two-step sign-in"
-                checked={twoStep}
-                onChange={setTwoStep}
-                description="A code from an app or text, as well as the password. Required for owners and managers."
-              />
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+          <Card className="min-w-0">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
+                Session &amp; security
+              </CardTitle>
+              <CardDescription>
+                Active Business Panel session managed by Core Auth.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-surface-container p-3.5">
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm font-medium text-foreground">Current browser session</p>
+                  <p className="text-xs text-muted-foreground">
+                    {session.orgName ?? 'Business organisation'} · Owner · {tz}
+                  </p>
+                  <p className="text-xs tabular-nums text-muted-foreground">
+                    Expires {formatActivityTime(session.expiresAt, tz)}
+                  </p>
+                </div>
+                <StatusBadge tone="positive">Active</StatusBadge>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+                disabled={signingOut}
+                onClick={() => { void signOut() }}
+              >
+                {signingOut ? 'Signing out…' : 'Sign out of this browser'}
+              </Button>
+
               <Separator />
-              <section className="space-y-3">
+
+              <div className="space-y-1.5 text-sm">
                 <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                  Where you are signed in
+                  Two-factor authentication (2FA)
                 </h2>
-                <ul className="divide-y text-sm">
-                  <li className="flex items-start justify-between gap-2 py-3 first:pt-0">
-                    <div>
-                      <p className="font-medium text-foreground">This computer, Chrome</p>
-                      <p className="text-xs text-muted-foreground">Brisbane · now</p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1.5">
-                      <StatusBadge tone="positive">This one</StatusBadge>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        aria-label="Sign out of this computer, Chrome"
-                        disabled={signingOut}
-                        onClick={() => { void signOut(); }}
-                      >
-                        {signingOut ? "Signing out…" : "Sign out"}
-                      </Button>
-                    </div>
-                  </li>
-                  <li className="flex items-center justify-between gap-2 pt-3">
-                    <div>
-                      <p className="font-medium text-foreground">iPhone, TradieKite app</p>
-                      <p className="text-xs text-muted-foreground">Brisbane · 2 hours ago</p>
-                    </div>
-                    <SampleAction label="Sign out" size="sm" variant="ghost" />
-                  </li>
-                </ul>
-              </section>
+                <p className="text-muted-foreground">
+                  TOTP authenticator setup and recovery codes are rolled out via Core Auth (ADR-0176 Stage 1) and never stored in browser settings.
+                </p>
+              </div>
             </CardContent>
           </Card>
 
-          <section className="min-w-0 space-y-3">
-            <div>
-              <h2 className="text-base font-semibold tracking-tight text-foreground">Activity</h2>
-              <p className="text-xs text-muted-foreground">Who did what, kept for 12 months</p>
-            </div>
-            <DashboardTable
-              label="Business activity"
-              columns={["When", "Who", "What"].map((header) => ({ header }))}
-              rows={activity}
-            />
+          <section aria-labelledby="activity-log-heading" className="min-w-0 space-y-3">
+            <Card className="min-w-0">
+              <CardHeader className="pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle id="activity-log-heading" className="flex items-center gap-2 text-base">
+                      <History className="size-4 text-primary" aria-hidden="true" />
+                      Activity log
+                    </CardTitle>
+                    <CardDescription>
+                      Immutable organisation audit trail retained for {activityQuery.retentionMonths} months. Sensitive values and tokens are never shown.
+                    </CardDescription>
+                  </div>
+                  <StatusBadge tone="neutral">Last {activityQuery.retentionMonths} months</StatusBadge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {activityQuery.isPending ? (
+                  <LoadingState label="Loading activity log" rows={5} />
+                ) : activityQuery.isError ? (
+                  <ErrorState
+                    message={activityQuery.error.message || 'Could not load activity log.'}
+                    onRetry={() => void activityQuery.refetch()}
+                  />
+                ) : activityQuery.items.length === 0 ? (
+                  <EmptyState
+                    title="No activity recorded yet"
+                    message="Owner and manager changes across invoices, quotes, schedule, and settings will appear here automatically."
+                  />
+                ) : (
+                  <>
+                    <div className="overflow-x-auto rounded-lg border border-border">
+                      <Table aria-label="Organisation activity log">
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>When</TableHead>
+                            <TableHead>Who</TableHead>
+                            <TableHead>Activity</TableHead>
+                            <TableHead>Area</TableHead>
+                            <TableHead>Source</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {activityQuery.items.map((entry) => (
+                            <TableRow key={entry.id}>
+                              <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
+                                {formatActivityTime(entry.at, activityQuery.timezone ?? tz)}
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap font-medium text-foreground">
+                                {entry.actorName}
+                              </TableCell>
+                              <TableCell className="text-foreground">{entry.summary}</TableCell>
+                              <TableCell className="whitespace-nowrap text-muted-foreground">
+                                {formatEntityLabel(entry.entity)}
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap text-muted-foreground">
+                                {SOURCE_LABELS[entry.source] ?? entry.source}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <p role="status" className="text-xs text-muted-foreground">
+                        Showing {activityQuery.items.length} recorded {activityQuery.items.length === 1 ? 'event' : 'events'}.
+                      </p>
+                      {activityQuery.hasNextPage && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="min-h-11"
+                          disabled={activityQuery.isFetchingNextPage}
+                          onClick={() => { void activityQuery.fetchNextPage() }}
+                        >
+                          {activityQuery.isFetchingNextPage ? 'Loading more…' : 'Load more'}
+                        </Button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
           </section>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingTerms !== null}
+        title={`Change default payment terms to ${pendingTerms ?? 7} days?`}
+        confirmLabel="Save payment terms"
+        pending={updateTerms.isPending}
+        onCancel={() => setPendingTerms(null)}
+        onConfirm={handleConfirmTerms}
+      >
+        <p>
+          New invoices issued after this change will be due in <strong>{pendingTerms} days</strong> in {tz}.
+        </p>
+        <p>Already-issued invoices keep their original due date and reminder schedule.</p>
+      </ConfirmDialog>
     </div>
-  );
+  )
 }

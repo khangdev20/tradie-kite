@@ -3,6 +3,8 @@ import {
   priceBookPageSchema, priceBookSavedSchema, type PriceBookItem, type PriceBookUpdate,
   insightsProfitabilitySchema, insightsSuburbsSchema, mondayDigestSchema,
   type InsightsPeriod, type InsightsProfitability, type InsightsSuburbs, type MondayDigest,
+  orgSettingsSchema, activityLogPageSchema,
+  type InvoiceDueDays, type OrgSettings, type OrgSettingsUpdate, type ActivityLogEntry, type ActivityLogPage,
   customerDetailSchema,
   customerJobSchema,
   customerSummarySchema,
@@ -191,6 +193,27 @@ export function fetchLatestDigest(profileId: string) {
     schema: mondayDigestSchema,
   })
 }
+export function fetchOrgSettings(profileId: string) {
+  return request('/v1/settings', forProfile(profileId), {
+    schema: orgSettingsSchema,
+  })
+}
+export function updateOrgSettings(profileId: string, body: OrgSettingsUpdate, idempotencyKey: string) {
+  return request('/v1/settings', {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+    ...forProfile(profileId),
+  }, { schema: orgSettingsSchema, idempotencyKey })
+}
+export function fetchOrgActivity(profileId: string, cursor?: string, limit = 25) {
+  const params = new URLSearchParams()
+  if (cursor) params.set('cursor', cursor)
+  params.set('limit', String(limit))
+  return request(`/v1/settings/activity?${params}`, forProfile(profileId), {
+    schema: activityLogPageSchema,
+  })
+}
+export type { InvoiceDueDays, OrgSettings, OrgSettingsUpdate, ActivityLogEntry, ActivityLogPage }
 export function fetchPriceBook(profileId: string, q: string, cursor?: string) {
   const params = new URLSearchParams()
   if (q) params.set('q', q)
