@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-242 · Triển khai TradieKite lên dev</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f8;color:#1c3138;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1200px;margin:auto;padding:48px 32px 72px}
+header{border-top:4px solid #0b6255;padding-top:24px}
+.meta{color:#066152;font-size:14px;letter-spacing:.025em;font-weight:650}
+h1,h2{color:#133d37;line-height:1.25}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.027em;margin:16px 0}
+h2{font-size:23px;margin:0 0 18px}p{max-width:88ch;margin:12px 0}
+nav{display:flex;flex-wrap:wrap;gap:4px 22px}a{color:#065e50;text-underline-offset:4px}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+a:focus-visible{outline:3px solid #1773bc;outline-offset:3px}
+section{margin-top:34px;border-top:1px solid #cddcda;padding-top:26px}
+figure{margin:0}figure a{display:block}img{display:block;width:100%;height:auto;border:1px solid #d7e0df;border-radius:10px}
+.pair{display:grid;grid-template-columns:minmax(0,3.46fr) minmax(0,1fr);align-items:start;gap:16px}
+figcaption{margin-top:16px;max-width:92ch;color:#334e54}
+li+li{margin-top:10px}ul,ol{padding-left:22px}code{font:600 .94em ui-monospace,monospace}
+#tests img{max-width:960px}
+@media(max-width:680px){main{padding:24px 16px 40px}.pair{grid-template-columns:1fr}.pair a:nth-child(2){max-width:300px;margin:auto}nav{gap:0 16px}h2{font-size:21px}}
+@media print{body{background:white}main{padding:0}figure{break-inside:avoid}nav{display:none}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.pair{grid-template-columns:minmax(0,3.1fr) minmax(0,1fr)}figure+figure{margin-top:0}#tests figure{max-width:960px}.pair figure:nth-child(2){max-width:330px}section>figure{max-width:960px}
+@media(max-width:760px){.two,.pair{grid-template-columns:1fr}.pair figure:nth-child(2){margin:auto}}
+.frame{max-width:960px;margin-bottom:24px}.two{align-items:start}.phones{max-width:800px;margin:auto}.meta{font-variant-numeric:tabular-nums}strong{font-weight:650}#sms .pair{margin-bottom:24px}</style></head>
+<body><main>
+<header>
+<div class="meta">TRADIEKITE &nbsp; / &nbsp; TRAD-242 &nbsp; · &nbsp; 01.01.2027 &nbsp; · &nbsp; Sydney, GCP dev</div>
+<h1>Triển khai Business Panel, Web và Core API</h1>
+<p>Ba dịch vụ đã chuyển 100% lưu lượng dev sang bản mới. Chrome mở đúng trang đăng nhập chung và giữ đường dẫn quay về Panel. Đã áp dụng 11 migration Core và đối chiếu đủ 36 bản ghi.</p>
+<nav aria-label="Mục lục"><a href="#release">Bản phát hành</a><a href="#login">Đăng nhập</a><a href="#web">Trang công khai</a><a href="#tests">Kết quả kiểm tra</a><a href="#scope">Phạm vi</a></nav>
+</header>
+<section id="release"><h2>Mã đã phát hành lên dev</h2>
+<ul>
+<li><strong>Business Panel và Web</strong> dùng mã tại <code>176e0ae</code>, gồm Phase 3B + 3C của ADR-0173 tại <code>9b275d1</code>. Hai revision đang chạy là <code>tm-business-temp-00007-vox</code> và <code>tm-web-temp-00014-sab</code>.</li>
+<li><strong>Core API</strong> dùng <code>5449001</code> trên <code>tm-core-temp-00042-ted</code>. Đã sửa cách lấy ngày đầu kỳ BAS theo múi giờ doanh nghiệp sau khi tái hiện lỗi trên máy chủ UTC. Kiểm thử hồi quy bao gồm thời điểm Sydney chuyển sang quý mới. Migration <code>0025</code> đến <code>0035</code> đã khớp nhật ký Core dev.</li>
+<li><strong>Đóng gói</strong> đã sửa quyền đọc tệp cho tài khoản chạy container. Hai bản thử Web và Core bị lỗi lúc khởi động ở mức 0% lưu lượng. Chỉ các bản vượt kiểm tra mới nhận lưu lượng. Đã gỡ nhãn kiểm thử và quyền tạm dùng để build.</li>
+<li><strong>Quay lại bản trước</strong> bằng cách chuyển traffic Panel về <code>00004-win</code>, Web về <code>00009-mej</code>, Core về <code>00037-zeg</code>. Thao tác này giữ nguyên migration.</li>
+</ul></section>
+<section id="login"><h2>Truy cập Panel khi chưa có phiên</h2>
+<p>Ảnh chụp Chrome thật qua tên miền dev, dùng phiên trống. Chọn ảnh để xem kích thước gốc.</p>
+<div class="pair">
+<figure><a href="signin.png"><img src="signin.png" alt="Trang đăng nhập TradieKite trên màn hình 1440 × 900 khi mở Repeat Work"></a><figcaption><strong>Repeat Work · 1440 × 900.</strong> Mở <code>/dashboard/insights/repeat</code> phải chuyển tới Web đăng nhập. Chrome hiển thị đúng màn hình. Kiểm tra URL cho thấy <code>return_to</code> trỏ về đúng trang trên dev-sites.</figcaption></figure>
+<figure><a href="payments.png"><img src="payments.png" alt="Màn hình đăng nhập Web trên khung nhìn điện thoại sau khi mở Payments"></a><figcaption><strong>Payments · 390 × 844.</strong> Mở trang thu tiền phải yêu cầu đăng nhập. Chrome chuyển về Web và giữ đúng <code>/dashboard/payments</code>.</figcaption></figure>
+</div></section>
+<section id="web"><h2>Trang công khai khi không có liên kết cá nhân</h2>
+<div class="pair">
+<figure><a href="compliance.png"><img src="compliance.png" alt="Compliance profile báo hồ sơ không khả dụng khi thiếu liên kết hợp lệ"></a><figcaption><strong>Compliance.</strong> Mở trang không kèm mã chia sẻ phải giữ hồ sơ riêng tư. Web yêu cầu xin liên kết còn hiệu lực, không hiện dữ liệu doanh nghiệp.</figcaption></figure>
+<figure><a href="return.png"><img src="return.png" alt="Web hướng dẫn quay về báo giá để kiểm tra trạng thái đặt cọc"></a><figcaption><strong>Quote return.</strong> Mở trang quay lại phải tránh xác nhận thu tiền khi chưa kiểm tra. Web hướng dẫn mở báo giá và kiểm tra trạng thái.</figcaption></figure>
+</div></section>
+<section id="tests"><h2>Kiểm tra sau triển khai và kiểm thử hồi quy</h2>
+<figure><a href="results.png"><img src="results.png" alt="Kết quả Cloud Run, migration, mã HTTP, chuyển hướng Chrome và các bộ kiểm thử"></a><figcaption><strong>Đối chiếu lưu lượng và phản hồi HTTP.</strong> Ảnh chụp bản trích xuất từ kết quả lệnh và Chrome, đã lọc thông tin nhạy cảm. Các revision đạt 100%, Worker trả 200, origin trực tiếp trả 403, API riêng trả 401 và đường dẫn Website Add-on trả 404 như dự kiến. Các bộ kiểm thử chạy trên dữ liệu giả lập cục bộ.</figcaption></figure>
+<ul>
+<li>GitHub Actions đã qua kiểm tra migration, API và Web tại <code>5449001</code>. Trên cơ sở dữ liệu thử riêng, 824 bài Core, 134 bài Panel và 16 bài Worker đều đạt, không bỏ qua bài nào.</li>
+<li><code>426836a</code> sửa cách bài test đọc cấu hình của Panel khi Node 22 trả về module CommonJS. Đã kiểm tra trên Node 22.24 và 24.14, giữ yêu cầu Website Add-on mặc định tắt. Chạy lại toàn bộ 134 bài Panel trên Node 22 thành công.</li>
+<li><code>4b07d7f</code> cố định Node 24.14.0 riêng cho CI mobile và đặt giới hạn 25 phút sau khi tái hiện tình trạng treo trên Node 22.24. Bản cài sạch theo các bước CI đạt type-check, 963 bài Jest và lint với 11 cảnh báo, 0 lỗi. Hai commit kiểm thử không đổi mã ứng dụng.</li>
+</ul></section>
+<section id="scope"><h2>Phạm vi xác minh</h2>
+<p>Chỉ triển khai dev. Không thay đổi production, không bật gửi SMS tự động. Chưa đăng nhập tài khoản thật, gửi SMS hay thực hiện giao dịch. Chrome không ghi nhận yêu cầu HTTP tới địa chỉ loopback ở các trang đã kiểm tra.</p>
+<p>Nhánh dev có thêm hai commit tài liệu ADR-0182 <code>2061fad</code> và <code>538969a</code>. Đề xuất giao diện này vẫn chờ duyệt. Kết quả CI cho lần push chứa báo cáo được theo dõi riêng trong TRAD-242.</p>
+</section></main></body></html>

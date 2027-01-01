@@ -2,16 +2,18 @@
 
 Dùng CLI để cập nhật service hiện có. Chạy từng khối trong **cùng một phiên Bash mới**, từ thư mục gốc repo. Dừng khi có lỗi. Không cần Docker local hay CI/CD. Các lệnh tạo tài nguyên tạm, build và chạy revision có thể phát sinh phí.
 
-| Thành phần | Cấu hình được kiểm tra ngày 29/12/2026 |
+| Thành phần | Cấu hình được kiểm tra ngày 01/01/2027 |
 |---|---|
 | GCP | `project-0054b952-b787-4bd8-bf5`, Sydney, dùng chung với Greenglish |
-| Cloud Run | `tm-core-temp`, container `api` và `redis`, 0–1 instance |
+| Cloud Run | `tm-core-temp`, revision `tm-core-temp-00042-ted`, container `api` và `redis`, 0–1 instance |
 | URL công khai | [Swagger](https://dev-api.tradiekite.com.au/docs/) · [Health](https://dev-api.tradiekite.com.au/health) |
 | Đường đi | Cloudflare Worker `tradiekite-dev-api` → `https://tm-core-temp-461926091537.australia-southeast1.run.app` |
-| Secret Manager | `tm-core-temp-env`, JSON mount tại `/secrets/core/env.json`, ban đầu là version 1 |
+| Secret Manager | `tm-core-temp-env`, JSON mount tại `/secrets/core/env.json`, version 8 |
 | Runtime | `NODE_ENV=development`, `AUTH_DEV_MOCK=0`, `BETTER_AUTH_URL=https://dev-api.tradiekite.com.au` |
 
 Cả hai URL đều public. Route riêng vẫn cần đăng nhập. Giữ nguyên IAM, domain và sidecar khi cập nhật. Redis ở `127.0.0.1:6379` mất dữ liệu khi thay instance. Không có queue worker riêng. Email console bị chặn trong image dev. Không dùng quy trình này cho production.
+
+[TRAD-242](qa/2027-01-01-dev-release-phase-3b3c/index.html) đã triển khai `5449001` sau khi áp dụng `0025`–`0035` trên Core dev. Cả 36 migration khớp nhật ký. Revision trước đó là `tm-core-temp-00037-zeg`.
 
 ## 1. Chọn nguồn và kiểm tra đích
 
@@ -78,10 +80,11 @@ JS
 cat > "$D/image/Dockerfile" <<'DOCKER'
 FROM node:24-bookworm-slim
 WORKDIR /app
-COPY . .
+COPY --chown=node:node . .
 RUN npm ci --omit=dev --no-audit --no-fund -w packages/domain -w packages/contracts -w tradie-kite-api
 USER node
 WORKDIR /app/tradie-kite-api
+RUN test -r /app/bootstrap.cjs && test -r dist/server.js && node -e "require.resolve('fastify')"
 CMD ["node","--require","../bootstrap.cjs","dist/server.js"]
 DOCKER
 (cd "$D/image" && gcloud meta list-files-for-upload)

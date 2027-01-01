@@ -9,13 +9,15 @@ Chạy từng khối trong **cùng một phiên Bash mới** từ thư mục g�
 | Thành phần | Trạng thái / Giá trị hiện tại | Rollback baseline |
 |---|---|---|
 | GCP Project / Region | `project-0054b952-b787-4bd8-bf5` · `australia-southeast1` (Sydney) | — |
-| Business Panel Cloud Run | `tm-business-temp`, revision `tm-business-temp-00004-win` (100% traffic, ADR-0179 ChronoKit Schedule + ADR-0178 shadcn/ui New York Neutral), 0–1 instance, `1 vCPU / 1 GiB`, không Redis | `tm-business-temp-00002-neb` |
+| Business Panel Cloud Run | `tm-business-temp`, revision `tm-business-temp-00007-vox` (100% traffic, ADR-0173 đến Phase 3B + 3C), 0–1 instance, `1 vCPU / 1 GiB`, không Redis | `tm-business-temp-00004-win` |
 | Panel Cloud Run Origin | `https://tm-business-temp-i6xrytjl7q-ts.a.run.app` (chặn truy cập trực tiếp bằng `403 FORBIDDEN_ORIGIN`) | — |
 | Panel Secret Manager | `tm-business-temp-env` version `1`, mount `/secrets/business/env.json` | Version `1` |
 | Cloudflare Worker | `tradiekite-dev-sites` (version `53c340fb-dbde-4f41-b23d-7eee9acf1c91`), Custom Domain `https://dev-sites.tradiekite.com.au`, `workers_dev: false`, `preview_urls: false` | Rollback bằng `wrangler rollback` |
 | Business Dev DB (Neon) | `ep-plain-dawn-bkr83fbh-pooler.c-2.ap-southeast-2.aws.neon.tech/tradiekite-business` (migration `0000`–`0004`), runtime role `tradiemate_business_api` (`tm_business_runtime`) | — |
-| Core API Dev Cloud Run | `tm-core-temp`, revision `tm-core-temp-00037-zeg` (`tm-core-temp-env` version `8`: `BUSINESS_PANEL_URL=https://dev-sites.tradiekite.com.au`, `AUTH_COOKIE_DOMAIN=tradiekite.com.au`) | `tm-core-temp-00034-jiv` (secret v7) |
-| Web Dev Cloud Run | `tm-web-temp`, revision `tm-web-temp-00009-mej` (`https://dev.tradiekite.com.au`, metadata & redirect guard đã đồng bộ) | `tm-web-temp-00005-fon` |
+| Core API Dev Cloud Run | `tm-core-temp`, revision `tm-core-temp-00042-ted` (`tm-core-temp-env` version `8`: `BUSINESS_PANEL_URL=https://dev-sites.tradiekite.com.au`, `AUTH_COOKIE_DOMAIN=tradiekite.com.au`) | `tm-core-temp-00037-zeg` (secret v8) |
+| Web Dev Cloud Run | `tm-web-temp`, revision `tm-web-temp-00014-sab` (`https://dev.tradiekite.com.au`, metadata & redirect guard đã đồng bộ) | `tm-web-temp-00009-mej` |
+
+[Báo cáo TRAD-242](qa/2027-01-01-dev-release-phase-3b3c/index.html) ghi nhận bản Panel và Web từ `176e0ae`, Core từ `5449001` và 36 migration Core đã đối chiếu. Chưa bật tự động gửi SMS.
 
 > **Lưu ý bảo mật:**
 > - Không mở trực tiếp `*.run.app` cho trình duyệt; mọi request tới `tm-business-temp` phải có header `x-panel-origin-secret` khớp hằng thời gian từ Cloudflare Worker `tradiekite-dev-sites`.
@@ -151,7 +153,7 @@ JS
 cat > "$D/image/Dockerfile" <<'DOCKER'
 FROM node:24-bookworm-slim
 WORKDIR /app
-COPY . .
+COPY --chown=node:node . .
 RUN npm ci --omit=dev --no-audit --no-fund \
     -w packages/domain \
     -w packages/contracts \
@@ -166,6 +168,7 @@ USER node
 WORKDIR /app/tradie-kite-business/panel
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+RUN test -r .next/BUILD_ID && test -r server.ts && test -x /app/node_modules/.bin/tsx && node -e "require.resolve('next')"
 CMD ["node", "--require", "/app/bootstrap.cjs", "/app/node_modules/.bin/tsx", "server.ts"]
 DOCKER
 
@@ -317,13 +320,13 @@ gcloud run services update-traffic tm-business-temp --to-revisions="$OLD=100"
 ```
 
 ### Rollback Core API (`tm-core-temp`) hoặc Web Dev (`tm-web-temp`)
-Baseline trước khi đồng bộ ADR-0177 đã được giữ nguyên trong GCP:
+Các revision phục vụ ngay trước lần triển khai TRAD-242 vẫn còn trên GCP. Chuyển lại lưu lượng không hoàn tác migration.
 ```bash
-# Core API về revision trước ADR-0177 (trước secret v8)
-gcloud run services update-traffic tm-core-temp --to-revisions=tm-core-temp-00034-jiv=100
+# Core API về revision trước TRAD-242 (secret v8)
+gcloud run services update-traffic tm-core-temp --to-revisions=tm-core-temp-00037-zeg=100
 
-# Web Dev về revision trước ADR-0177
-gcloud run services update-traffic tm-web-temp --to-revisions=tm-web-temp-00005-fon=100
+# Web Dev về revision trước TRAD-242
+gcloud run services update-traffic tm-web-temp --to-revisions=tm-web-temp-00009-mej=100
 
 # Cloudflare Worker (nếu cần)
 npx wrangler rollback --name tradiekite-dev-sites
