@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TRAD-247 · Nghiệm thu baseline Free và Solo</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #142e26; background: #f6f7f3; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif }
+    main { max-width: 1160px; margin: auto; padding: 28px clamp(16px,4vw,48px) 52px }
+    header { border-top: 4px solid #146443; padding-top: 15px }
+    header p:first-child, .kicker { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: #366453 }
+    h1, h2 { letter-spacing: -.035em; line-height: 1.15; text-wrap: balance }
+    h1 { font-size: clamp(2.15rem, 5vw, 3.75rem); margin: 25px 0 18px }
+    h2 { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0 0 20px }
+    p { max-width: 85ch; margin: 10px 0 }
+    .lead { font-size: 1.15rem; max-width: 74ch }
+    section { border-top: 1px solid #b6c8bf; margin-top: 32px; padding-top: 25px }
+    .next { background: #f9ebcf; color: #593b09; border-left: 4px solid #a46707; margin-top: 22px; padding: 15px 20px }
+    nav { display: flex; gap: 4px 25px; flex-wrap: wrap; margin-top: 18px }
+    a { color: #075d41; text-underline-offset: .22em; overflow-wrap: anywhere }
+    a:focus-visible { outline: 3px solid #b55300; outline-offset: 3px }
+    nav a, footer a { display: inline-flex; padding: 9px 0; min-height: 44px; align-items: center }
+    table { width:100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
+    th, td { text-align: left; padding: 11px 12px; vertical-align: top; border-bottom: 1px solid #cbd9cf }
+    thead { background: #e4ede5 }
+    tbody td:nth-child(2) { font-weight: 700; color: #11543a; white-space: nowrap }
+    code { font: .9em ui-monospace, Menlo, monospace; overflow-wrap: anywhere }
+    figure { margin: 32px 0 0; break-inside: avoid }
+    figcaption { max-width: 90ch; margin: 0 0 12px }
+    figcaption strong { display: block; letter-spacing: -.02em; margin-bottom: 5px; font-size: 1.22rem }
+    img { display: block; width: 100%; height: auto; border: 1px solid #ccdbd1; background: white }
+    li { margin: 8px 0 }
+    ul { padding-left: 1.3em }
+    footer { padding-top: 28px; font-size: .95rem }
+    @media(max-width:660px) {
+      body { font-size: 16px }
+      table, tbody, tr { display: block }
+      thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+      tr { display: grid; grid-template-columns: 1fr auto; padding: 10px 0; border-bottom: 1px solid #cbd9cf }
+      td, th { border: 0; padding: 3px 0 }
+      td:last-child { grid-column: 1/-1 }
+      figure a { display: block; overflow-x: auto; border: 1px solid #cbd9cf }
+      img { width: 890px; max-width: none; border: 0 }
+    }
+    @media print { body { background: white; font-size: 11pt } nav, footer { display: none } img { max-height: 85vh; object-fit: contain } }
+  </style>
+</head>
+<body>
+<main id="top">
+  <header>
+    <p>TradieKite · TRAD-247 · 02/01/2027 · Kiểm tra nội bộ</p>
+    <h1>Phạm vi ra mắt Free và Solo</h1>
+    <p class="lead">Đã đối chiếu 188 hồ sơ ADR. Mục tiêu của lần đầu là để một thợ hoàn tất việc và thu đúng số tiền, từ ứng dụng hoặc từ yêu cầu của khách trên web.</p>
+    <div class="next"><strong>Chưa đủ điều kiện mở công khai.</strong> Chốt phiên bản ứng viên rồi chạy TRAD-13 trên staging. Đăng ký thử phải tạo đúng một tổ chức, một Owner và mở đúng Panel qua Web.</div>
+    <nav aria-label="Mục lục">
+      <a href="#scope">Phạm vi</a><a href="#tests">Kiểm thử</a><a href="#proof">Ảnh bằng chứng</a><a href="#open">Chưa xác minh</a>
+    </nav>
+  </header>
+
+  <section id="scope">
+    <h2>Đã thay đổi gì?</h2>
+    <p><code>63bf45a</code> đặt <code>docs/first-launch.md</code> làm điểm bắt đầu cho agent. <code>PRIORITIES.md</code> tách việc cần quyết định khỏi ca hồi quy. <code>LAUNCH-AUDIT.md</code> đối chiếu từng file với mã nguồn, test hoặc báo cáo. Đã sửa 30 đường dẫn bị lệch sau khi lưu trữ Light Dashboard. Giữ nguyên nội dung quyết định, trạng thái và chữ ký.</p>
+    <p><code>4f230af</code> sửa bài kiểm tra Solo theo ADR-0177. Trước khi sửa, cả hai trình duyệt đều báo sai địa chỉ callback và đích /sites. Bài kiểm tra hiện xác nhận HTTPS đã cấu hình, chạy trình duyệt trên loopback, đưa /sites về /dashboard khi tắt Add-on và giữ đích lịch, khách hợp lệ. Hành vi sản phẩm giữ nguyên.</p>
+    <p>Kiểm kê từ <code>35a1a45</code> theo đường dẫn vì có 11 tiêu đề không có số và 6 số dùng hai lần. Trong 178 hồ sơ đã duyệt, 46 nằm trong <code>complete/</code>. Trong 132 hồ sơ còn lại, 5 có phần thiếu được ghi nhận rõ, 101 cần đối chiếu hoặc hồi quy, 24 hoãn hoặc thuộc cách làm cũ và 2 là quy tắc. Ngoài ra có 7 đề xuất chờ duyệt và 3 hồ sơ bị từ chối.</p>
+  </section>
+
+  <section id="tests">
+    <h2>Kết quả kiểm thử tại máy</h2>
+    <table>
+      <thead><tr><th scope="col">Phạm vi</th><th scope="col">Đạt</th><th scope="col">Điều kiện kiểm tra</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Kiểm kê</th><td>188/188</td><td>Mỗi hồ sơ đúng một dòng. Kiểm tra 474 liên kết cục bộ trong bộ tài liệu và 2.088 tham chiếu đường dẫn ở các ADR, không còn đích file bị thiếu.</td></tr>
+        <tr><th scope="row">Ứng dụng</th><td>963/963</td><td>Jest, 78 bộ chạy tuần tự. Dịch vụ thiết bị được mô phỏng.</td></tr>
+        <tr><th scope="row">Core</th><td>246/246</td><td>20 bộ unit và 16 bộ tích hợp được chọn. PostgreSQL 17 với 38 migration và Redis tạm. Thử danh tính, tiền, báo giá, thuế và phân quyền. Dùng dữ liệu thử và nhà cung cấp mô phỏng.</td></tr>
+        <tr><th scope="row">Panel</th><td>140/140</td><td>114 test giao diện và 26 test máy chủ được chọn. Trong đó 7 ca Panel độc lập dùng PostgreSQL tạm, phiên và Core mô phỏng.</td></tr>
+        <tr><th scope="row">Web</th><td>11/11</td><td>Type-check, lint và build đạt. Kiểm tra cách ly trang mẫu trên production build cục bộ.</td></tr>
+        <tr><th scope="row">Chromium</th><td>64/64</td><td>60 ca UX và 4 ca điều khoản. API, OAuth và thanh toán mô phỏng, Add-on tắt.</td></tr>
+        <tr><th scope="row">WebKit</th><td>64/64</td><td>Cùng cấu hình và bộ kiểm tra với Chromium.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="proof">
+    <h2>Ảnh bằng chứng</h2>
+    <p>Ảnh chụp Chromium từ tài liệu đã kết xuất và kết quả lệnh đã lọc. Chọn ảnh để mở ở kích thước gốc.</p>
+    <figure>
+      <figcaption><strong>01 · Mở baseline</strong> Cần thấy việc tiếp theo, phạm vi và lý do chưa phát hành. Tài liệu đặt TRAD-13 trước việc thêm tính năng và ghi rõ giới hạn Free, Solo và Panel.</figcaption>
+      <a href="baseline.png"><img src="baseline.png" width="1100" height="674" alt="Đầu tài liệu first-launch.md với việc tiếp theo TRAD-13 và phạm vi hai gói."></a>
+    </figure>
+    <figure>
+      <figcaption><strong>02 · Đối chiếu hồ sơ</strong> Cần phân biệt việc chưa triển khai với phần còn chờ duyệt. Bảng tách 0152, 0173–0176 khỏi bảy đề xuất đang chờ, kèm đường dẫn đối chiếu.</figcaption>
+      <a href="audit.png"><img src="audit.png" width="1100" height="1570" alt="Bảng kiểm kê nêu phần thiếu trong trợ lý thoại, bản tin, tiền, thành viên, bảo mật và lịch, tiếp đến là bảy ADR chờ duyệt."></a>
+    </figure>
+    <figure>
+      <figcaption><strong>03 · Kiểm tra hướng dẫn agent</strong> Khi được yêu cầu tiếp tục, agent cần tìm tiêu chí chưa đạt trước khi sửa. Phần First launch trong AGENTS.md đã liên kết baseline và yêu cầu lưu bằng chứng theo môi trường.</figcaption>
+      <a href="rules.png"><img src="rules.png" width="1100" height="540" alt="Bốn hướng dẫn First launch trong AGENTS.md về cách chọn việc và giới hạn thay đổi."></a>
+    </figure>
+    <figure>
+      <figcaption><strong>04 · Chạy kiểm tra và đối chiếu Git</strong> Mong đợi đủ hồ sơ, không có file đích bị thiếu và hai trình duyệt qua bài Solo. Kết quả kiểm kê, trích log và hai commit đã xác minh đều khớp.</figcaption>
+      <a href="checks.png"><img src="checks.png" width="1100" height="802" alt="Kết quả kiểm kê 188 trên 188, kết quả local từng workspace, hai commit, test Panel và hai trình duyệt."></a>
+    </figure>
+  </section>
+
+  <section id="open">
+    <h2>Chưa xác minh</h2>
+    <ul>
+      <li>Chưa chạy toàn bộ CI hoặc từng tiêu chí của 188 hồ sơ. Chưa có bằng chứng staging cùng phiên bản cho C1, OTP, tách tổ chức, thu hồi và xóa tài khoản.</li>
+      <li>Chưa thử hai thiết bị thật, chữ ký phân phối, VoiceOver, TalkBack, push, SMS, Stripe Connect, Xero và đối soát theo lịch trên hạ tầng đích.</li>
+      <li>Còn phải nghiệm thu B8 và hai hành trình đầu cuối. Ưu tiên xem 0134, 0171 và 0005 trước khi chốt các luồng liên quan. Hoãn Website Add-on. Không triển khai lên môi trường từ xa.</li>
+    </ul>
+  </section>
+  <footer><a href="#top">Về đầu báo cáo</a></footer>
+</main>
+</body>
+</html>
