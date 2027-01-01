@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-246 · Kiểm tra startup credits cho sole trader</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:30px 0;width:min(1080px,90vw);color:#142f36;background:#f6f8f7;font:17px/1.55 system-ui,sans-serif}
+h1,h2{line-height:1.18;letter-spacing:-.025em}
+h1{font-size:clamp(30px,4vw,46px);margin:12px 0}
+h2{font-size:24px;margin:30px 0 12px;padding-top:16px;border-top:1px solid #aac0bc}
+a,header{color:#056353;font-weight:650;text-underline-offset:3px}
+header{font-size:15px}
+a:focus-visible{outline:3px solid #a23f14}
+p{margin:10px 0;max-width:88ch}
+li{margin:8px 0} ul{padding-left:23px}
+code{font-size:.95em;overflow-wrap:anywhere}
+figure{margin:24px 0 32px;break-inside:avoid}
+figcaption{margin:0 auto 12px;max-width:85ch}
+img{display:block;width:100%;height:auto;border:1px solid #c9dbd9}
+.phone{display:grid;grid-template-columns:min(390px,45%) 1fr;gap:32px;align-items:start}
+.phone figcaption{grid-column:2;grid-row:1}
+.phone img{max-width:390px;margin:auto}
+@media(max-width:700px){.phone{display:block} body{font-size:16px;padding:20px 0}}
+.evidence{display:flex;flex-wrap:wrap;gap:5%;align-items:flex-start}.evidence figure{flex:1 1 340px}.evidence img{width:auto;max-width:100%;margin:0 auto}
+</style>
+</head>
+<body>
+<header>TradieKite · TRAD-246 · 01/01/2027</header>
+
+<main>
+<h1>Startup credits cho sole trader tại Úc</h1>
+<p><a href="../../research/2027-01-01-sole-trader-credits-au.html">Mở bảng đối chiếu và mẫu hỏi nhà cung cấp</a> · Bản đã kiểm tra <code>4ac5b79</code></p>
+<p>Đã phân loại 10 chương trình tự đăng ký và gói Growth của Amplitude. Hai chương trình có cách bắt đầu rõ ràng, năm chương trình có thể thử nếu đủ điều kiện khác và bốn chương trình cần xác nhận trước khi đưa vào ngân sách.</p>
+
+<h2>Kiểm tra thực tế trên form Deepgram</h2>
+<div class="evidence">
+  <figure>
+    <figcaption><strong>Trang chương trình.</strong> Mở bước đầu trên form chính để kiểm tra có khai được việc chưa thành lập công ty hay không. Chrome hiển thị cả hai lựa chọn Yes và No.</figcaption>
+    <img src="dgnew-form.png" alt="Câu hỏi về việc thành lập công ty trên form Deepgram chính có lựa chọn Yes và No chưa được chọn.">
+  </figure>
+  <figure>
+    <figcaption><strong>Form trên offers.deepgram.com.</strong> Tìm các câu hỏi liên quan tới giai đoạn trước ra mắt. Cả ba mục về thành lập công ty, người dùng và doanh thu đều cho chọn No.</figcaption>
+    <img src="dg-form.png" alt="Ba câu hỏi trên form thứ hai của Deepgram, mỗi câu đều cho chọn Yes hoặc No.">
+  </figure>
+</div>
+
+<h2>Kết quả kiểm tra</h2>
+<ul>
+  <li>Đã mở tệp nghiên cứu bằng Chrome ở các chiều rộng 1440, 1024, 768, 390 và 320 px. Cả bốn liên kết mục lục đều tới đúng đề mục. Đếm đủ 11 chương trình, một mẫu hỏi tiếng Anh và 26 liên kết nguồn riêng biệt. Không ghi nhận tràn ngang hoặc lỗi tải tệp cục bộ.</li>
+  <li>Trong 26 lần kiểm tra HTTP, 22 trả về 200. Hai trang ASIC trả về 403 và hai trang Deepgram trả về 429 với công cụ dòng lệnh. Đã đọc được nội dung bốn trang này qua kết quả mở trang trên web và xem form Deepgram trong Chrome.</li>
+  <li>Đã đối chiếu ô bắt buộc về quốc gia thành lập trong nội dung HTML nhúng của form Neon/Databricks. Trình duyệt kiểm tra chưa hiển thị được khung nhúng nên chưa kiểm tra được các bước tiếp theo.</li>
+  <li>Phạm vi chỉ gồm tài liệu và biểu mẫu công khai. Chưa đăng nhập, gửi hồ sơ, kiểm tra phê duyệt thực tế hay xác nhận riêng với nhà cung cấp. Không có dữ liệu để ước tính tỷ lệ duyệt cho sole trader ở Úc.</li>
+</ul>
+
+<h2>Ảnh chụp tài liệu đã lưu</h2>
+<figure>
+  <figcaption><strong>Máy tính, 1440 px.</strong> Mở phần đầu để phân biệt đăng ký ban đầu và xác minh sau đó. Tài liệu hiển thị điều kiện của Deepgram, mốc US$200 của Azure và điều kiện của phần US$4.800 cấp thêm.</figcaption>
+  <img src="direct.png" alt="Tóm tắt hai đường đăng ký ban đầu cho startup trước khi có Pty Ltd, cùng các giới hạn của Microsoft và Deepgram.">
+</figure>
+<figure class="phone">
+  <figcaption><strong>Điện thoại, 390 px.</strong> Chọn mục Có thể thử để kiểm tra cách hiển thị trên điện thoại. Điều kiện của Sentry và PostHog xuống dòng trong một cột, vẫn thấy cảnh báo về việc mỗi founder chỉ được cấp một lần.</figcaption>
+  <img src="try.png" alt="Mục có thể thử ở màn hình hẹp trình bày Sentry và PostHog thành từng hàng dọc.">
+</figure>
+<figure>
+  <figcaption><strong>Máy tính, mục Cần xác nhận.</strong> Mở phần các gói còn vướng tư cách đăng ký. Quan sát đủ bốn mục với lý do cần hỏi riêng đối với Neon, Google Cloud, ElevenLabs và Cloudflare.</figcaption>
+  <img src="verify.png" alt="Bốn chương trình cần hỏi lại về tư cách sole trader, trong đó Cloudflare có tiêu chí về thành lập công ty.">
+</figure>
+</main>
+</body>
+</html>
