@@ -6,7 +6,7 @@ Start with [Free and Solo priorities](./PRIORITIES.md) for the next local checks
 
 ## Business Panel
 
-Build the Panel independently of the Website Add-on. [The repository priority](../../AGENTS.md#business-panel-and-mobile-app-first) defers the add-on until both the Panel and mobile app are complete. This order applies now. The following four proposals were approved on 2027-01-01 (starting implementation with ADR-0173).
+Build the Panel independently of the Website Add-on. [The repository priority](../../AGENTS.md#business-panel-and-mobile-app-first) defers the add-on until both the Panel and mobile app are complete. This order applies now. The proposed UI rebuild in ADR-0178 keeps existing permissions, Web sign-in and the Website Add-on deferral.
 
 | Proposal | Status | Review scope |
 | --- | --- | --- |
@@ -14,7 +14,8 @@ Build the Panel independently of the Website Add-on. [The repository priority](.
 | [ADR-0174](./2027-01-01-business-panel-money-and-accounting.md) | `APPROVED` | Payouts, fees, cash, refunds, expenses, exports and accounting |
 | [ADR-0175](./2027-01-01-business-panel-team-and-membership.md) | `APPROVED` | Crew invitations, membership, licence checks and removal |
 | [ADR-0176](./2027-01-01-business-panel-security-settings-and-calendar.md) | `APPROVED` | Two-factor authentication, activity history, payment terms and calendar sync |
-| [ADR-0177](./2027-01-01-business-panel-cloud-run-and-web-sign-in.md) | `PENDING_HUMAN_APPROVAL` | Deploy the Panel to GCP Dev, verify the service, then attach the domain through a Cloudflare Worker. Retain Web sign-in. |
+| [ADR-0177](./2027-01-01-business-panel-cloud-run-and-web-sign-in.md) | `APPROVED` | Deploy the Panel to GCP Dev, verify the service, then attach the domain through a Cloudflare Worker. Retain Web sign-in. |
+| [ADR-0178](./2027-01-01-business-panel-default-shadcn-ui.md) | `PENDING_HUMAN_APPROVAL` | Rebuild the standalone Panel UI with shadcn/ui New York and Neutral, preserving business behaviour. |
 
 ## Purpose
 - Apply the **Pre-Decision Gate**: Prevent an agent or developer from writing code hastily before there is agreement on the architecture, trade-offs, and accessibility (A11y) experience.
