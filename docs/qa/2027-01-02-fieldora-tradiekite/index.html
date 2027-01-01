@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldora và TradieKite · So sánh ứng dụng cho thợ</title>
+<style>
+:root { --blue:#124fed; --ink:#101e36; --muted:#485974; --line:#d6deeb; --paper:#f5f7fb; --copper:#a8400a; }
+* { box-sizing:border-box }
+body { margin:0; font:17px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink); background:white; }
+a { color:var(--blue); text-underline-offset:.18em }
+:focus-visible { outline:3px solid #2154c8; outline-offset:4px }
+main,header,.rail,footer { width:min(1160px,92%); margin:auto }
+header { padding:26px 0 22px }
+.meta,.kicker,figcaption b { font-size:13px; line-height:1.45; font-weight:670; letter-spacing:.045em; text-transform:uppercase }
+.meta { display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; color:var(--muted) }
+.meta b { color:var(--blue) }
+h1,h2,h3,p,figure { margin:0 }
+h1,h2,h3 { line-height:1.17; text-wrap:balance }
+h1 { font-size:clamp(34px,4.6vw,62px); letter-spacing:-.035em; margin:21px 0 10px }
+h1 span { color:var(--blue) }
+header p { font-size:clamp(17px,1.6vw,21px); max-width:83ch; color:#344762 }
+nav { border-block:1px solid var(--line); background:#fff; position:sticky; top:0; z-index:2 }
+.rail { display:flex; gap:2px 22px; flex-wrap:wrap }
+.rail a, .top { padding:12px 0; display:inline-flex; align-items:center; min-height:46px; text-decoration:none; color:var(--muted); font-size:15px; font-weight:600 }
+.rail a:hover,.rail a[aria-current],.top { color:var(--blue); text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:6px }
+section { scroll-margin-top:65px }
+.case,.evidence { padding:44px 0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.32fr); align-items:center; gap:clamp(26px,5vw,82px); border-bottom:1px solid var(--line) }
+.case:first-of-type { padding-top:28px }
+.kicker { color:var(--blue); margin-bottom:14px }
+h2 { font-size:clamp(28px,3vw,41px); letter-spacing:-.024em; margin-bottom:20px }
+h3 { font-size:21px; letter-spacing:-.018em; margin-bottom:10px }
+article p+p, .evidence p+p { margin-top:14px }
+article p,.explain p,.evidence p,li { color:#384965 }
+strong { color:var(--ink) }
+.take { border-left:3px solid var(--blue); padding-left:16px; margin-top:22px; color:var(--ink) }
+.pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(10px,2vw,32px); background:var(--paper); border-radius:20px; padding:22px 20px 18px }
+figure { min-width:0 }
+figure a { display:block; cursor:zoom-in }
+.pair a { display:flex; align-items:flex-start; justify-content:center; height:clamp(402px,40vw,548px) }
+.pair img { max-width:100%; max-height:100%; border-radius:9% / 4%; box-shadow:0 3px 13px #1b335019,0 0 0 1px #1925450b }
+figcaption,.small { color:var(--muted); font-size:14px; line-height:1.43 }
+figcaption { margin-top:14px }
+figcaption b { display:block; margin-bottom:6px; color:var(--copper) }
+.tk b { color:#1548c4 }
+.compare { background:var(--paper); border-radius:16px; padding:28px; margin:12px 0 0 }
+.compare h3 { margin-bottom:16px }
+.compare-grid { display:grid; grid-template-columns:1fr 1fr 2.2fr; gap:24px; align-items:center }
+.swatch { border-top:9px solid; padding:8px 0 }
+.swatch strong { font-size:29px; font-variant-numeric:tabular-nums; display:block }
+.swatch span { color:var(--muted); font-size:14px }
+.explain { padding:44px 0 }
+.explain>p {max-width:85ch}
+ol {padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:30px;list-style:none;margin:26px 0 0}
+li {border-top:1px solid var(--line);padding-top:15px}
+li strong {display:block; margin-bottom:8px }
+details { border-top:1px solid var(--line); padding:12px 0 10px }
+summary { cursor:pointer; min-height:48px; padding:10px 0; font-weight:650 }
+details p { max-width:92ch; margin:10px 0 15px; overflow-wrap:anywhere }
+.evidence { border-top:1px solid var(--line); border-bottom:0 }
+.evidence img { width:100%; display:block; border-radius:12px }
+code { font-size:.91em; overflow-wrap:anywhere }
+footer { font-size:14px; color:var(--muted); padding:14px 0 35px; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap }
+dialog { background:#fff; border:0; color:var(--ink); border-radius:14px; max-width:96vw; max-height:96dvh; padding:12px; margin:auto }
+dialog::backdrop { background:#061128d9 }
+dialog img { display:block; max-width:100%; max-height:78dvh; margin:auto }
+dialog button { background:var(--ink); color:white; font:inherit; border:none; border-radius:7px; padding:8px 16px; min-height:48px; cursor:pointer }
+dialog form {display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;font-size:15px}
+@media(max-width:1050px) {
+ .case,.evidence {grid-template-columns:1fr 1.28fr;gap:25px}
+ .pair {padding:16px 12px}
+ .pair a {height:46vw}
+ .rail {column-gap:15px}
+ nav {position:static}
+ section {scroll-margin-top:12px}
+}
+@media(max-width:820px) {
+ .case,.evidence { grid-template-columns:1fr; padding:30px 0 }
+ .case article {display:contents}
+ .case-heading {grid-row:1}
+ .case-heading h2 {margin:0}
+ .case .pair {grid-row:2}
+ .case .analysis {grid-row:3}
+ .pair a {height:min(89vw,570px)}
+ .pair {gap:4vw}
+ .compare-grid {grid-template-columns:1fr 1fr;gap:15px}
+ .compare-grid p { grid-column:1/-1 }
+ ol {grid-template-columns:1fr;gap:18px}
+ .rail {padding:4px 0; column-gap:14px}
+ .rail a {font-size:14px; min-height:44px; padding:5px 0}
+ .compare {padding:18px}
+}
+@media(max-width:440px) {
+ body {font-size:16px}
+ .pair {padding:13px 9px;gap:12px;border-radius:13px}
+ .pair a {height:88vw}
+ figcaption b {font-size:12px;letter-spacing:0}
+ .meta {font-size:12px}
+}
+@media print {
+ nav,.top,dialog {display:none}
+ .case,.evidence {break-inside:avoid; grid-template-columns:1fr 1.4fr; gap:18px}
+ .pair a {height:390px}
+ body {font-size:13px}
+ h2 {font-size:25px}
+}
+</style>
+</head>
+<body>
+<header id="dau">
+  <div class="meta"><b>TradieKite · Mobile · Free / Solo</b><span>TRAD-248 &nbsp; / &nbsp; 02.01.2027</span></div>
+  <h1>Fieldora <span>và TradieKite</span></h1>
+  <p>Fieldora giúp kỹ thuật viên biết mình đang ở bước nào. TradieKite giúp thợ tự quản lý cả lịch và tiền. Nên giữ Today và Invoices, rồi làm nổi ảnh và ghi chú khi thợ đã tới nơi.</p>
+</header>
+<nav aria-label="Các phần so sánh"><div class="rail">
+  <a href="#dang-lam">Đang làm</a><a href="#today">Đầu ngày</a><a href="#jobs">Danh sách</a><a href="#di-duong">Di chuyển</a><a href="#ban-giao">Bàn giao</a><a href="#thu-tien">Thu tiền</a><a href="#dong-bo">Đồng bộ</a><a href="#uu-tien">Đề xuất</a><a href="#kiem-tra">Bằng chứng</a>
+</div></nav>
+<main>
+<section id="dang-lam" class="case" aria-labelledby="title-dang-lam">
+  <article>
+    <div class="case-heading"><div class="kicker">01 · Tại công trình</div>
+    <h2 id="title-dang-lam">Đã tới nơi, còn cần bản đồ lớn?</h2></div>
+    <div class="analysis">
+    <p>Ở Fieldora, phần nổi nhất là thời gian đã làm và bước <i>Installation &amp; Setup</i>. Nút cuối màn hình hoàn tất <strong>một bước</strong>.</p>
+    <p>Ở TradieKite, việc đã ở trạng thái <i>In progress</i> nhưng bản đồ vẫn chiếm gần một phần tư màn hình mẫu. Sau thông tin khách mới tới Notes và Photos. Thanh vuốt hoàn tất <strong>cả việc</strong>.</p>
+    <p class="take"><strong>Nên thử trước</strong> · Thu gọn bản đồ khi đã bắt đầu làm, giữ nút chỉ đường và đưa ghi chú, ảnh lên gần tên việc. Với việc nhỏ, giữ thao tác hoàn tất hiện có.</p>
+    <p class="small">Chọn ảnh để xem lớn. Bên trái là thiết kế tĩnh, bên phải là ảnh QA với dữ liệu mô phỏng ngày 30/12/2026.</p>
+    </div>
+  </article>
+  <div class="pair">
+    <figure>
+      <a href="fieldora-12.jpg" aria-label="Phóng to ảnh Fieldora · 12"><img src="fieldora-12.jpg" alt="Bộ đếm thời gian, bước lắp đặt đang làm và nút Mark Step as Complete."></a>
+      <figcaption><b>Fieldora · 12</b>Mở việc để xem đang làm tới đâu. Hai bước đã xong, một bước đang làm và bước kiểm tra đang chờ.</figcaption>
+    </figure>
+    <figure class="tk">
+      <a href="tk-job.webp" aria-label="Phóng to ảnh TradieKite · iOS · job"><img src="tk-job.webp" alt="Việc thay vòi nước đang làm, bản đồ phía trên Notes và Photos, bên dưới là Slide to complete job."></a>
+      <figcaption><b>TradieKite · iOS</b>Mở việc để ghi nhận hiện trường. Notes và Add photo nằm dưới bản đồ và phía trên thanh vuốt.</figcaption>
+    </figure>
+  </div>
+</section>
+<aside class="compare" aria-label="Phong cách và độ tương phản trên nút chính">
+  <p style="margin-bottom:20px">Fieldora có cảm giác ấm và nhiều lớp nhờ ảnh thiết bị, thẻ bo tròn, bóng nhẹ và sắc cam lặp lại. TradieKite dùng nền trung tính, đường phân cách và chữ đậm nên danh sách thoáng hơn. Ở màn đang làm, tiêu đề Notes và Photos lại nhỏ so với bản đồ. Tăng độ nổi của hai mục này có ích hơn việc đổi màu toàn app.</p>
+  <h3>Giữ màu xanh để chữ trắng dễ đọc hơn</h3>
+  <div class="compare-grid">
+    <div class="swatch" style="border-color:#fe6801"><strong>2,92:1</strong><span>Fieldora · mẫu cam #FE6801</span></div>
+    <div class="swatch" style="border-color:#124fed"><strong>6,24:1</strong><span>TradieKite · Blue #124FED</span></div>
+    <p class="small">Cùng so với chữ trắng. Dự án đặt mức tối thiểu 4,5:1 cho chữ thường. Màu cam lấy tại (110, 959) trong PNG gốc 12, trên nền chuyển sắc của nút Mark Step as Complete. Màu xanh lấy từ mã giao diện sáng. Đây là mẫu đo một điểm, chưa đủ để kết luận về toàn bộ giao diện Fieldora.</p>
+  </div>
+</aside>
+<section id="today" class="case" aria-labelledby="title-today">
+  <article>
+    <div class="case-heading"><div class="kicker">02 · Today</div>
+    <h2 id="title-today">Thợ tự làm cần thấy cả lịch và tiền</h2></div>
+    <div class="analysis">
+    <p>Fieldora đặt ca trực và số việc được giao, đã xong, còn lại trước thẻ <i>Next job</i>. Lịch và tuyến đường có màn riêng. Tab thứ ba là Map.</p>
+    <p>TradieKite ghép số ghim với số thứ tự công việc. Mở việc, gọi, nhắn và chỉ đường nằm cạnh nhau. Tiền còn phải thu và tiền đã thu nằm ngay dưới lịch. Tab thứ ba là Invoices.</p>
+    <p class="take"><strong>Gợi ý</strong> · Giữ bản đồ ở Today và giữ Invoices trên thanh điều hướng. Khi cần nhấn mạnh ca kế tiếp, một nhãn ngắn cạnh giờ hẹn đã đủ. App đã có tiến độ ngày ở dưới phần tiền.</p>
+    </div>
+  </article>
+  <div class="pair">
+    <figure>
+      <a href="fieldora-04.jpg" aria-label="Phóng to ảnh Fieldora · 04"><img src="fieldora-04.jpg" alt="Today của Fieldora với ba việc được giao, một hoàn tất và hai còn lại."></a>
+      <figcaption><b>Fieldora · 04</b>Mở ca để tìm việc kế tiếp. Thẻ Next job cho biết địa điểm, giờ và khoảng cách sau phần tổng quan.</figcaption>
+    </figure>
+    <figure class="tk">
+      <a href="tk-today.webp" aria-label="Phóng to ảnh TradieKite · iOS · today"><img src="tk-today.webp" alt="Today của TradieKite với ba ghim có số, Open job và hai số tiền."></a>
+      <figcaption><b>TradieKite · iOS</b>Mở Today để lên đường và xem tiền. Ảnh cho thấy ba điểm dừng, A$572 còn phải thu và A$286 đã thu trong ngày.</figcaption>
+    </figure>
+  </div>
+</section>
+<section id="jobs" class="case" aria-labelledby="title-jobs">
+  <article>
+    <div class="case-heading"><div class="kicker">03 · Jobs</div>
+    <h2 id="title-jobs">Tìm đúng giờ hay tìm đúng loại việc?</h2></div>
+    <div class="analysis">
+    <p>Fieldora gắn biểu tượng nghề và nhãn trạng thái cho từng thẻ. Số lượng nằm trên từng bộ lọc. Bảng 05 còn minh họa lọc theo loại việc, ngày và địa điểm.</p>
+    <p>TradieKite gom theo ngày, căn giờ ở cột phải và tách yêu cầu cần phản hồi. Với lịch ba ca, có thể đọc lần lượt 8:30, 11:00 và 15:30 mà không phải tìm giờ trong từng thẻ.</p>
+    <p class="take"><strong>Gợi ý</strong> · Giữ các hàng gọn và cột giờ cố định. Theo cách đánh dấu Next job ở bảng 04, có thể thử nhấn đúng một hàng sắp tới bằng chữ và đường viền mảnh. Tránh thêm một biểu tượng và nền màu cho mọi hàng.</p>
+    </div>
+  </article>
+  <div class="pair">
+    <figure>
+      <a href="fieldora-05.jpg" aria-label="Phóng to ảnh Fieldora · 05"><img src="fieldora-05.jpg" alt="Danh sách Fieldora có biểu tượng ngành nghề, số lượng và các nhãn Assigned, In Progress, Scheduled."></a>
+      <figcaption><b>Fieldora · 05</b>Tìm việc theo trạng thái. Mỗi thẻ cho biết loại việc, địa chỉ và giờ, các bộ lọc có số lượng.</figcaption>
+    </figure>
+    <figure class="tk">
+      <a href="tk-jobs.webp" aria-label="Phóng to ảnh TradieKite · iOS · jobs"><img src="tk-jobs.webp" alt="Jobs của TradieKite với giờ hẹn căn phải, ba ca và một yêu cầu cần phản hồi."></a>
+      <figcaption><b>TradieKite · iOS</b>Tìm ca kế tiếp để liên hệ khách. Ba giờ hẹn thẳng cột, ca đầu có Directions và Call.</figcaption>
+    </figure>
+  </div>
+</section>
+<section id="di-duong" class="case" aria-labelledby="title-di-duong">
+  <article>
+    <div class="case-heading"><div class="kicker">04 · Khởi hành</div>
+    <h2 id="title-di-duong">Ai nhận được vị trí của thợ?</h2></div>
+    <div class="analysis">
+    <p>Fieldora minh họa hành trình bằng bốn mốc và làm nổi giờ đến dự kiến. Hình xe chiếm nhiều diện tích, nhưng người dùng nhận ra ngay bước <i>En Route</i>.</p>
+    <p>Ảnh TradieKite chụp ở bước trước khi đi. Khi có thể chia sẻ, màn hình cho biết người nhận, bốn số cuối và cách gửi liên kết. Thợ đã ở công trình có thể chọn <i>Start work now</i> để làm ngay, không theo dõi vị trí.</p>
+    <p class="take"><strong>Gợi ý</strong> · Có thể làm nổi tên giai đoạn bằng một dòng chữ. Giữ cảnh báo trước khi gửi và đường vào làm ngay tại chỗ. Hai ảnh minh họa hai thời điểm khác nhau của chuyến đi.</p>
+    </div>
+  </article>
+  <div class="pair">
+    <figure>
+      <a href="fieldora-07.jpg" aria-label="Phóng to ảnh Fieldora · 07"><img src="fieldora-07.jpg" alt="Fieldora ở trạng thái En Route, giờ dự kiến đến 10 giờ 28 và nút Send ETA Update."></a>
+      <figcaption><b>Fieldora · 07</b>Khi đang đi, kiểm tra giờ đến. Thấy mốc hiện tại, giờ dự kiến và lựa chọn gửi cập nhật.</figcaption>
+    </figure>
+    <figure class="tk">
+      <a href="tk-trip.png" aria-label="Phóng to ảnh TradieKite · Android · trip"><img src="tk-trip.png" alt="TradieKite trước khi đi với cảnh báo chia sẻ vị trí, nút Start trip và Start work now."></a>
+      <figcaption><b>TradieKite · Android</b>Trước khi đi, kiểm tra ai sẽ nhận liên kết. Ảnh hiện tên, số rút gọn và lựa chọn làm tại chỗ.</figcaption>
+    </figure>
+  </div>
+</section>
+<section id="ban-giao" class="case" aria-labelledby="title-ban-giao">
+  <article>
+    <div class="case-heading"><div class="kicker">05 · Ảnh và chữ ký</div>
+    <h2 id="title-ban-giao">Khách đang xác nhận điều gì?</h2></div>
+    <div class="analysis">
+    <p>Ở bảng 15, khách xem công việc, vật tư, thời gian, chi phí và ảnh trước/sau rồi mới ký xác nhận dịch vụ. Bảng 08 gợi ý góc chụp cụ thể.</p>
+    <p>Trong luồng đã kiểm tra, TradieKite lưu ảnh chung theo việc, kể cả ảnh đang chờ tải. Sau khi máy chủ xác nhận hoàn tất, app hỏi có lập hóa đơn ngay hay để sau. <i>Get signature</i> nằm trên hóa đơn đủ điều kiện. Màn ký nêu rõ khách đồng ý thanh toán.</p>
+    <p class="take"><strong>Điểm nên học</strong> · Nên thử cho thợ tự phân loại ảnh Trước / Sau và xem lại cùng ghi chú nếu cần. Chữ ký trên hóa đơn và xác nhận nghiệm thu có mục đích khác nhau. Không tự suy ra khách đã nghiệm thu từ chữ ký hóa đơn.</p>
+    </div>
+  </article>
+  <div class="pair">
+    <figure>
+      <a href="fieldora-15.jpg" aria-label="Phóng to ảnh Fieldora · 15"><img src="fieldora-15.jpg" alt="Báo cáo dịch vụ Fieldora có vật tư, tổng thời gian, chi phí, ảnh Before và After."></a>
+      <figcaption><b>Fieldora · 15</b>Trước khi ký, xem lại việc đã làm. Báo cáo đặt hai ảnh cạnh nhau ngay trên Continue to Sign-Off.</figcaption>
+    </figure>
+    <figure class="tk">
+      <a href="tk-invoice.webp" aria-label="Phóng to ảnh TradieKite · iOS · invoice"><img src="tk-invoice.webp" alt="Hóa đơn TradieKite có hai dòng tiền, GST, Get signature và Collect payment."></a>
+      <figcaption><b>TradieKite · iOS</b>Mở hóa đơn chờ trả tiền để kiểm tra số tiền và ký. Nút Get signature nằm dưới các dòng chi phí và ngày.</figcaption>
+    </figure>
+  </div>
+</section>
+<section id="thu-tien" class="case" aria-labelledby="title-thu-tien">
+  <article>
+    <div class="case-heading"><div class="kicker">06 · Hóa đơn</div>
+    <h2 id="title-thu-tien">Khi khách đã trả, điều gì còn cần thấy?</h2></div>
+    <div class="analysis">
+    <p>Fieldora dùng dòng thời gian để kể lại lúc tạo, gửi và nhận tiền. Nhãn Paid, thông báo xanh và số tiền xanh cùng lặp lại kết quả.</p>
+    <p>TradieKite đặt trạng thái cạnh số tiền, liệt kê GST, ngày lập, phát hành, đến hạn, ngày thu và phương thức. Hóa đơn đã trả chuyển sang <i>View PDF</i>. Mã hiện tại còn kiểm tra số dư và khóa thu lại khi tiền mặt chờ đồng bộ.</p>
+    <p class="take"><strong>Gợi ý</strong> · Giữ số tiền cần thu và hành động hợp lệ ở vị trí chính. Nếu dùng dòng thời gian, chỉ hiện những mốc có bằng chứng. Phát hành hóa đơn không bảo đảm khách đã nhận được nó.</p>
+    </div>
+  </article>
+  <div class="pair">
+    <figure>
+      <a href="fieldora-16.jpg" aria-label="Phóng to ảnh Fieldora · 16"><img src="fieldora-16.jpg" alt="Fieldora hiển thị Paid và ba mốc từ tạo hóa đơn đến nhận tiền."></a>
+      <figcaption><b>Fieldora · 16</b>Kiểm tra thanh toán. Có số tiền đã trả, phương thức, ba mốc thời gian và View Receipt.</figcaption>
+    </figure>
+    <figure class="tk">
+      <a href="tk-paid.png" aria-label="Phóng to ảnh TradieKite · iOS · paid"><img src="tk-paid.png" alt="Hóa đơn mẫu INV-006 đã trả A$110 tiền mặt với GST và View PDF."></a>
+      <figcaption><b>TradieKite · iOS</b>Mở lại hóa đơn đã thu. Thấy Paid, Cash, ngày thu và View PDF. Không có nút thu lần nữa.</figcaption>
+    </figure>
+  </div>
+</section>
+<section id="dong-bo" class="case" aria-labelledby="title-dong-bo">
+  <article>
+    <div class="case-heading"><div class="kicker">07 · Mất mạng</div>
+    <h2 id="title-dong-bo">Mục nào cần thợ xử lý?</h2></div>
+    <div class="analysis">
+    <p>Bảng 20 tách mất mạng khỏi lỗi tải ảnh. Bản minh họa lỗi cho biết hai tệp nào gặp sự cố, có ảnh nhỏ và nút thử lại.</p>
+    <p>TradieKite hiện cả việc, ghi chú và tiền mặt trong một hàng đợi. Ảnh cho thấy máy đã có mạng nhưng một ghi chú đã ngừng tự thử. Mã hiện tại có xử lý riêng khi hai bản ghi chú khác nhau hoặc cần xem lại giờ nhận tiền.</p>
+    <p class="take"><strong>Có thể cải thiện</strong> · Đưa số mục cần can thiệp lên đầu, tách khỏi số mục đang chờ bình thường. Giữ tên việc và giờ, chỉ cho thử lại khi phù hợp. Tránh đặt thao tác xóa ngang hàng với thử lại.</p>
+    </div>
+  </article>
+  <div class="pair">
+    <figure>
+      <a href="fieldora-20.jpg" aria-label="Phóng to ảnh Fieldora · 20"><img src="fieldora-20.jpg" alt="Fieldora báo hai ảnh tải thất bại, có tên tệp và nút thử lại."></a>
+      <figcaption><b>Fieldora · 20</b>Tìm tệp tải lỗi. Thấy hai ảnh thu nhỏ, tên tệp và lựa chọn Retry All.</figcaption>
+    </figure>
+    <figure class="tk">
+      <a href="tk-sync.png" aria-label="Phóng to ảnh TradieKite · iOS · sync"><img src="tk-sync.png" alt="Offline & sync trong TradieKite liệt kê năm thay đổi và một ghi chú đã dừng tự thử."></a>
+      <figcaption><b>TradieKite · iOS</b>Xem mục cần xử lý sau khi kết nối lại. Một ghi chú có dòng Needs attention giữa năm thay đổi.</figcaption>
+    </figure>
+  </div>
+</section>
+<section class="explain" id="uu-tien">
+  <div class="kicker">Nếu chỉ thử một thay đổi</div>
+  <h2>Đưa ảnh và ghi chú lên khi bắt đầu làm</h2>
+  <p>Thử với một ca thay vòi ngắn và một ca lắp đặt có nhiều hạng mục. Mục tiêu là xem thứ tự thông tin mới có đủ giúp thợ hay họ thực sự cần thêm bước. Các gợi ý dưới đây chưa được triển khai hay thử với thợ.</p>
+  <ol>
+    <li><strong>1 · Đổi thứ tự theo trạng thái</strong>Trước khi tới nơi, ưu tiên địa chỉ và chỉ đường. Sau khi bắt đầu, ưu tiên ảnh và ghi chú. So số lần cuộn để thêm ảnh đầu tiên và kiểm tra người dùng vẫn tìm được địa chỉ.</li>
+    <li><strong>2 · Xem lại khi bàn giao</strong>Với ca lắp đặt, thử nhóm ảnh trước và sau cùng ghi chú. Xem thợ có phát hiện thiếu ảnh trước khi đóng việc không. Ca ngắn vẫn phải hoàn tất được khi không có ảnh.</li>
+    <li><strong>3 · Tách lỗi khỏi hàng chờ</strong>Cho thợ xem năm mục đồng bộ, trong đó một mục cần xử lý. Kiểm tra họ có chọn đúng mục và tránh ghi nhận lại khoản tiền đã thu không.</li>
+  </ol>
+</section>
+<details id="anh">
+  <summary>Hai chi tiết đáng xem ở bảng 08 và 14</summary>
+  <div class="pair">
+    <figure>
+      <a href="fieldora-08.jpg" aria-label="Phóng to ảnh Fieldora · 08"><img src="fieldora-08.jpg" alt="Hai ảnh đã chụp và một ô còn trống cho ảnh cận cảnh."></a>
+      <figcaption><b>Fieldora · 08</b>Kiểm tra ảnh trước khi làm. Dòng 2 of 3 added và khung trống nêu rõ còn thiếu ảnh cận cảnh. Chi tiết này có ích khi công việc cần bằng chứng.</figcaption>
+    </figure>
+    <figure>
+      <a href="fieldora-14.jpg" aria-label="Phóng to ảnh Fieldora · 14"><img src="fieldora-14.jpg" alt="Hai ô xác nhận chưa chọn nhưng màn hình vẫn hiện Inspection Passed."></a>
+      <figcaption><b>Fieldora · 14</b>Kiểm tra trước khi đóng việc. Hai ô về khách còn trống, bên dưới đã báo Inspection Passed. Nếu hai ô là tùy chọn, cần ghi rõ để tránh hiểu nhầm.</figcaption>
+    </figure>
+  </div>
+  <p>Ở màn Job của TradieKite, phần ảnh gom ảnh trên máy và ảnh đã tải. Tài liệu sản phẩm có nhắc ảnh trước/sau và danh sách vật tư. Mình chưa thấy cách phân nhóm ảnh hoặc checklist vật tư tương đương trong màn Job đã kiểm tra. Checklist ở Ready for jobs dùng cho hồ sơ của thợ.</p>
+</details>
+<details id="pham-vi">
+  <summary>Phạm vi của 20 bảng thiết kế</summary>
+  <p><strong>01–03 · Vào làm.</strong> Fieldora dùng mã mời vào doanh nghiệp, vai trò, quyền và ca trực. Với thợ tự kinh doanh, ưu tiên thông tin giúp họ bắt đầu nhận việc. Tránh đưa bước gia nhập đội vào luồng cá nhân.</p>
+  <p><strong>04–07 · Tìm việc và di chuyển.</strong> Lịch theo dòng thời gian, tìm kiếm và chỉ đường là những điểm gần nhau nhất. Bảng 06 còn có kiểu máy, bảo hành và lịch sử bảo dưỡng, hữu ích cho việc quay lại cùng một thiết bị.</p>
+  <p><strong>08–13 · Thi công.</strong> Các bảng có kiểm tra an toàn, ảnh, kiểm định thiết bị, tóm tắt AI, kho phụ tùng, báo giá, tạm dừng và báo trễ. Việc làm rõ bước hiện tại có thể đánh giá riêng, không cần đưa cả kho hàng, AI và điều phối vào Free/Solo.</p>
+  <p><strong>14–16 · Bàn giao và tiền.</strong> Phân biệt duyệt báo cáo dịch vụ, ký và thanh toán. Đối chiếu mục đích từng màn, không so mức thuế hay số tiền giữa hai bộ dữ liệu mẫu.</p>
+  <p><strong>17–20 · Sau ca và hỗ trợ.</strong> Chấm công, hiệu suất đội, chat điều phối và hồ sơ phù hợp với người được phân ca. Với thợ độc lập, điểm đáng học ở đây là cách chỉ đúng tệp gặp lỗi.</p>
+</details>
+<section class="evidence" id="kiem-tra">
+  <div>
+    <div class="kicker">TRAD-248 · Bằng chứng cục bộ</div>
+    <h2>Đã kiểm tra những gì?</h2>
+    <p>Đối chiếu mã mobile tại <code>54b5d2d</code> trên macOS, Node 24.14.0. Thay đổi gần nhất của app là <code>1ce753c</code>. Lần này chỉ thay đổi tài liệu.</p>
+    <p>Đã chạy toàn bộ Jest của app và kiểm tra tương phản của gói giao diện. Các bài thử xác minh hành vi trong phạm vi có kiểm thử. Chúng không đo tốc độ làm việc của thợ.</p>
+    <p class="small">Không chạy lại app trên thiết bị hay staging trong lần này. Chưa thử thực địa, VoiceOver, TalkBack, chữ lớn hoặc thao tác đeo găng. Không thể suy ra vùng chạm và hành vi thực tế của Fieldora từ các ảnh tĩnh.</p>
+  </div>
+    <figure class="tk">
+      <a href="checks.png" aria-label="Phóng to ảnh Jest và kiểm tra màu"><img src="checks.png" alt="Kết quả Jest 963 trên 963 bài và kiểm tra độ tương phản đạt 14 trên 14 bảng màu."></a>
+      <figcaption><b>Jest và kiểm tra màu</b>Chạy npm test -- --runInBand và npm run check:contrast để kiểm tra hồi quy. Cả 78 bộ, 963 bài và 14 bảng màu đều đạt. Ảnh chụp trích đoạn kết quả thật của hai lệnh.</figcaption>
+    </figure>
+</section>
+<details>
+  <summary>Nguồn ảnh và cách đối chiếu với mã hiện tại</summary>
+  <p><strong>Fieldora.</strong> Hitesh Tapaniya, <cite>Field Service Technician App | Independent UI/UX Design Concept</cite>, từ tệp <code>field-service-technician-app-design.zip</code> do người dùng cung cấp. Đã xem đủ 20 bảng và trích các màn cần cho việc nhận xét nội bộ. Các hình minh họa thuộc tác giả. Số cạnh tên Fieldora là số PNG gốc.</p>
+  <p><strong>TradieKite.</strong> Ảnh chụp React Native ngày 30/12/2026 trên iOS Simulator và Android Emulator, dữ liệu mẫu và API mô phỏng. Ảnh Today dùng điểm đến thử. Các màn là tình huống độc lập. Ảnh có trước thay đổi màu theo ADR-0181. Một số nhãn và độ đậm của giờ hẹn đã thay đổi.</p>
+  <p>Đã kiểm tra ảnh trong <code>409ecbb</code> tại <code>docs/design/2026-12-30-mobile-*</code> thuộc các bộ <code>option-b</code>, <code>compact-lists/after</code>, <code>today-stop-routes</code> và <code>field-ux</code>. Ảnh hóa đơn đã trả thuộc <code>3136e72</code>, bộ <code>2026-12-30-cash-and-invoice-dates</code>. Các mã này chỉ phiên bản lưu bằng chứng.</p>
+  <p><strong>Kiểm tra báo cáo.</strong> Đã mở tệp cục bộ trong Chrome ở chiều rộng 320, 390, 820, 1024 và 1440 px. Kiểm tra các liên kết trong trang, 17 ảnh, phóng to, đóng ảnh và chiều rộng nội dung.</p>
+  <p><strong>Mã nguồn.</strong> Trong <code>tradie-kite-app/src</code>, đối chiếu AppNavigator, DashboardScreen, JobListScreen, JobDetailScreen, JobPhotos, InvoiceDetailScreen, SignatureScreen và SyncHealthScreen. Màu Blue lấy từ <code>packages/ui-native/src/theme/palette.ts</code>. Tính tương phản bằng <code>packages/ui-native/scripts/contrast.js</code> với màu trắng #FFFFFF.</p>
+  <p><strong>Phạm vi.</strong> Dựa vào <code>docs/first-launch.md</code>, hướng dẫn sản phẩm và ADR-0015, 0145, 0146, 0148, 0149, 0181. Đánh giá này không thay đổi quyết định sản phẩm hay kết quả nghiệm thu phát hành.</p>
+</details>
+</main>
+<footer><span>TradieKite · Đánh giá thiết kế nội bộ · 02.01.2027</span><a class="top" href="#dau">Về đầu trang ↑</a></footer>
+<dialog aria-labelledby="ten-anh">
+  <form method="dialog"><strong id="ten-anh">Ảnh đối chiếu</strong><button type="submit">Đóng</button></form>
+  <img alt="">
+</dialog>
+<script>
+const dialog = document.querySelector('dialog')
+if (dialog.showModal) {
+  for (const link of document.querySelectorAll('figure a')) {
+    link.addEventListener('click', event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      const picture = dialog.querySelector('img')
+      picture.src = link.href
+      picture.alt = link.querySelector('img').alt
+      document.querySelector('#ten-anh').textContent = link.parentElement.querySelector('b').textContent
+      dialog.showModal()
+    })
+  }
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close() })
+}
+const links = document.querySelectorAll('nav a')
+function markSection() {
+  let active = links[0]
+  for (const link of links) {
+    if (document.querySelector(link.hash).getBoundingClientRect().top <= 130) active = link
+    link.removeAttribute('aria-current')
+  }
+  active.setAttribute('aria-current', 'location')
+}
+window.addEventListener('scroll', markSection, {passive:true})
+markSection()
+</script>
+</body>
+</html>
