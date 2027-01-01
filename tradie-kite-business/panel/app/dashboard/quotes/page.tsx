@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { quoteReference } from '@tradiemate/contracts/panel'
 import { Plus } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { LoadMore } from '../../../components/load-more'
@@ -40,6 +41,8 @@ function QuotesContent({ linked }: { linked: string | null }) {
   const data = issued && !summary.error ? summary.data : undefined
   const won = data ? quoteWon(data) : null
   const waiting = cards.filter(card => card.state === 'opened' || card.state === 'notOpened')
+  const pendingSend = waiting.filter(card => !card.sendConfirmed)
+  const awaiting = waiting.filter(card => card.sendConfirmed)
   const decided = cards.filter(card => card.state === 'accepted' || card.state === 'declined' || card.state === 'expired')
   const drafts = cards.filter(card => card.state === 'draft')
   const empty = issued ? !waiting.length && !decided.length : !drafts.length
@@ -82,7 +85,7 @@ function QuotesContent({ linked }: { linked: string | null }) {
           <div className="space-y-2">
             <SummaryMetrics label="Issued quotes in AUD" items={metrics} />
             <p className="text-xs text-muted-foreground">
-              Quote amounts in AUD. {data.periodFrom && data.periodTo
+              Expired quotes count from midnight after the last valid day, in business time. {data.periodFrom && data.periodTo
                 ? `Win rate and averages cover decisions from ${formatDate(data.periodFrom, 'UTC')} to ${formatDate(data.periodTo, 'UTC')}.`
                 : 'Win rate and averages cover all decisions.'}
             </p>
@@ -110,7 +113,8 @@ function QuotesContent({ linked }: { linked: string | null }) {
             <div className="min-w-0 space-y-6">
               {issued ? (
                 <>
-                  <QuoteList title="Awaiting response" quotes={waiting} onOpen={setOpen} />
+                  <QuoteList title="Send not confirmed" quotes={pendingSend} onOpen={setOpen} />
+                  <QuoteList title="Awaiting response" quotes={awaiting} onOpen={setOpen} />
                   <QuoteList title="Decisions and expiries" quotes={decided} onOpen={setOpen} />
                 </>
               ) : (
@@ -147,6 +151,7 @@ function QuoteList({ title, quotes, onOpen }: { title: string; quotes: QuoteCard
                 <li key={quote.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
                   <div className="min-w-0 flex-1 basis-40 break-words">
                     <h3 className="text-sm font-semibold text-foreground">{quote.name}</h3>
+                    <p className="text-xs tabular-nums text-muted-foreground">{quoteReference(quote.id)}</p>
                     {jobLine && <p className="mt-0.5 text-xs text-muted-foreground">{jobLine}</p>}
                   </div>
                   <div className="flex w-full flex-wrap items-baseline justify-between gap-x-3 sm:block sm:w-auto sm:text-right">

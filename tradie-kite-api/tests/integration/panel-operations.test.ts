@@ -497,6 +497,16 @@ describe.skipIf(!fixtureUrl)('ADR-0156 Panel operations', () => {
       expect(again.statusCode).toBe(200)
       expect(again.json().data.validUntil).toBe(link.validUntil)
       expect(new URL(again.json().data.url).hash.slice(1) === token).toBe(false)
+      expect(current.sentAt).toBeNull()
+      const [issuedOnly] = await sql`select count(*)::int n from quote_events where quote_id = ${id} and kind = 'sent'`
+      expect(issuedOnly.n).toBe(0)
+      expect((await quote('POST', path + '/sent', { updatedAt: '2020-01-01T00:00:00.000Z' })).statusCode).toBe(409)
+      const mark = () => quote('POST', path + '/sent', { updatedAt: current.updatedAt })
+      const [marked, replayed] = await Promise.all([mark(), mark()])
+      expect(marked.statusCode, marked.body).toBe(200)
+      expect(marked.json().data).toEqual({ id, sentAt: expect.any(String) })
+      expect(replayed.json().data).toEqual(marked.json().data)
+      expect((await quote('GET', path)).json().data.sentAt).toBe(marked.json().data.sentAt)
       const [count] = await sql`select count(*)::int n from quote_events where quote_id = ${id} and kind = 'sent'`
       expect(count.n).toBe(1)
       const stored = await sql`select response from idempotency_keys where org_id = ${owner.orgId} and key = ${key}`
@@ -511,6 +521,7 @@ describe.skipIf(!fixtureUrl)('ADR-0156 Panel operations', () => {
       expect((await read('quotes?state=accepted')).items)
         .toContainEqual(expect.objectContaining({ id, state: 'accepted', jobId: detail.jobId, sentAt: expect.any(String) }))
       expect((await quote('POST', path + '/share', { updatedAt: detail.updatedAt })).statusCode).toBe(409)
+      expect((await quote('POST', path + '/sent', { updatedAt: detail.updatedAt })).statusCode).toBe(409)
     })
 
     it('filters expired rows by organisation date without inventing a send time for legacy data', async () => {

@@ -127,12 +127,12 @@ describe('Quote actions', () => {
     fetcher.mockResolvedValueOnce(Response.json({ code: 'CONFLICT', details: { code: 'NUDGE_GROUP_CHANGED' } }, { status: 409 }))
     const { result } = renderHook(useNudgeQuotes, { wrapper })
     await act(async () => {
-      await expect(result.current.mutateAsync({ nudgeRevision: 'original', idempotencyKey: 'reviewed' }))
+      await expect(result.current.mutateAsync({ nudgeRevision: 'original', quoteIds: [jobId], idempotencyKey: 'reviewed' }))
         .rejects.toMatchObject({ status: 409, details: { code: 'NUDGE_GROUP_CHANGED' } })
     })
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(fetcher).toHaveBeenCalledWith('/v1/quotes/nudge', expect.objectContaining({
-      method: 'POST', body: JSON.stringify({ nudgeRevision: 'original' }),
+      method: 'POST', body: JSON.stringify({ nudgeRevision: 'original', quoteIds: [jobId] }),
     }))
     expect(client.getQueryState(key)?.isInvalidated).toBe(true)
   })

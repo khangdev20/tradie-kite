@@ -367,11 +367,11 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
       throw mapCoreFailure(err instanceof CoreHttpError || err instanceof Error ? err : new Error('SMS failed'))
     }
 
-    const repliedAt = new Date()
-    await db
-      .update(enquiries)
-      .set({ status: 'replied', repliedAt })
-      .where(and(eq(enquiries.orgId, session.orgId), eq(enquiries.id, id)))
+    const [saved] = await db.update(enquiries).set({
+      status: sql`case when ${enquiries.status} = 'new' then 'replied' else ${enquiries.status} end`,
+      repliedAt: sql`coalesce(${enquiries.repliedAt}, now())`,
+    }).where(and(eq(enquiries.orgId, session.orgId), eq(enquiries.id, id)))
+      .returning({ repliedAt: enquiries.repliedAt })
 
     await writePanelAudit(db, {
       orgId: session.orgId,
@@ -383,7 +383,7 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
       requestId: request.id,
     })
 
-    return { status: 'replied' as const, repliedAt: repliedAt.toISOString() }
+    return { status: 'replied' as const, repliedAt: saved.repliedAt!.toISOString() }
   })
 
   app.post('/v1/enquiries/:id/accept', async (request) => {

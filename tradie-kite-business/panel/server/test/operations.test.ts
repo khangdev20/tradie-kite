@@ -204,9 +204,11 @@ describe('Panel quotes (ADR-0156)', () => {
       const send = (path: string, payload: object, method: 'POST' | 'PUT' = 'POST') =>
         app.inject({ method, url: '/v1/quotes/' + path, payload, headers })
       expect((await send('nudge', {})).statusCode).toBe(422)
+      expect((await send('nudge', { nudgeRevision: 'reviewed' })).statusCode).toBe(422)
+      expect((await send('nudge', { nudgeRevision: 'reviewed', quoteIds: [id, id] })).statusCode).toBe(422)
       expect((await send('nudge', { nudgeRevision: 'reviewed', recipients: [] })).statusCode).toBe(422)
       for (const [response, code] of [
-        [await send('nudge', { nudgeRevision: 'reviewed' }), 'NUDGE_GROUP_CHANGED'],
+        [await send('nudge', { nudgeRevision: 'reviewed', quoteIds: [id] }), 'NUDGE_GROUP_CHANGED'],
         [await send(id, { updatedAt, draft }, 'PUT'), 'QUOTE_CHANGED'],
         [await send(`${id}/share`, { updatedAt }), 'LINK_ALREADY_ISSUED'],
       ] as const) {

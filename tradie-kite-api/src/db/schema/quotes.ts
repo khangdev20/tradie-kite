@@ -26,6 +26,10 @@ export const quotes = pgTable('quotes', {
   gstCents: integer('gst_cents').notNull(),
   currency: text('currency').default('AUD').notNull(),
   validUntil: date('valid_until'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  nudgeCount: integer('nudge_count').default(0).notNull(),
+  lastNudgedAt: timestamp('last_nudged_at', { withTimezone: true }),
+  nudgePending: uuid('nudge_pending'),
   linkToken: text('link_token'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -37,6 +41,9 @@ export const quotes = pgTable('quotes', {
   foreignKey({ name: 'quotes_customer_fk', columns: [t.orgId, t.customerId], foreignColumns: [customers.orgId, customers.id] }),
   foreignKey({ name: 'quotes_job_fk', columns: [t.orgId, t.jobId], foreignColumns: [jobs.orgId, jobs.id] }),
   foreignKey({ name: 'quotes_invoice_fk', columns: [t.orgId, t.invoiceId], foreignColumns: [invoices.orgId, invoices.id] }),
+  index('quotes_waiting_reminder').on(t.orgId, t.sentAt, t.id)
+    .where(sql`${t.status} = 'sent' and ${t.sentAt} is not null and ${t.nudgeCount} < 2`),
+  check('quotes_nudge_count_check', sql`${t.nudgeCount} between 0 and 2`),
   check('quotes_total_cents_check', sql`${t.totalCents} >= 0`),
   check('quotes_gst_cents_check', sql`${t.gstCents} between 0 and ${t.totalCents}`),
 ])

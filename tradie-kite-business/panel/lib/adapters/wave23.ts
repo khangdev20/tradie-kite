@@ -221,7 +221,7 @@ export function quoteWon(s: QuotesSummary): QuoteWon | null {
   }
 }
 
-export type QuoteCard = { id: string; name: string; customerId: string | null; jobTitle: string | null; suburb: string | null; amount: string; age: string; ageTone: 'warning' | 'neutral' | 'positive'; status: string; statusTone: 'warning' | 'neutral' | 'positive'; state: QuoteListItem['state'] }
+export type QuoteCard = { id: string; sendConfirmed: boolean; name: string; customerId: string | null; jobTitle: string | null; suburb: string | null; amount: string; age: string; ageTone: 'warning' | 'neutral' | 'positive'; status: string; statusTone: 'warning' | 'neutral' | 'positive'; state: QuoteListItem['state'] }
 const QUOTE_STATE: Record<QuoteListItem['state'], { status: string; tone: 'warning' | 'neutral' | 'positive' }> = {
   draft: { status: 'Draft', tone: 'neutral' },
   notOpened: { status: 'Awaiting response', tone: 'warning' },
@@ -234,13 +234,14 @@ export function toQuoteCard(q: QuoteListItem): QuoteCard {
   const s = QUOTE_STATE[q.state]
   const days = q.sentAt ? Math.max(0, Math.floor((Date.now() - new Date(q.sentAt).getTime()) / 86400000)) : 0
   return {
-    id: q.id,
+    id: q.id, sendConfirmed: !!q.sentAt,
     name: q.customerName ?? 'Customer',
     customerId: q.customerId ?? null,
     jobTitle: q.jobTitle ?? null,
     suburb: q.suburb ?? null,
     amount: formatAUD(q.totalCents),
-    age: q.sentAt ? (days === 0 ? 'Issued less than a day ago' : `Issued ${days} day${days === 1 ? '' : 's'} ago`) : '',
+    age: q.sentAt ? (days === 0 ? 'Sent less than a day ago' : `Sent ${days} day${days === 1 ? '' : 's'} ago`)
+      : '',
     ageTone: days > 5 && (q.state === 'opened' || q.state === 'notOpened') ? 'warning' : 'neutral',
     status: s.status,
     statusTone: s.tone,

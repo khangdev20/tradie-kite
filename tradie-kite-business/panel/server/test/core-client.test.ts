@@ -75,11 +75,11 @@ describe('core client facade methods', () => {
     expect(init.headers).toMatchObject({ 'idempotency-key': 'key-1', 'x-actor-profile-id': 'p1', 'x-request-id': 'r1' })
     expect(JSON.parse(init.body as string)).toEqual({ notes: 'note' })
 
-    await core.nudgeQuotes(ORG, { nudgeRevision: 'reviewed-group' }, 'key-2', { actorProfileId: 'p1' })
+    await core.nudgeQuotes(ORG, { nudgeRevision: 'reviewed-group', quoteIds: [ORG] }, 'key-2', { actorProfileId: 'p1' })
     const [, postInit] = fetchMock.mock.calls[1] as unknown as [string, RequestInit]
     expect(postInit.method).toBe('POST')
     expect(postInit.headers).toMatchObject({ 'idempotency-key': 'key-2', 'x-actor-profile-id': 'p1' })
-    expect(JSON.parse(postInit.body as string)).toEqual({ nudgeRevision: 'reviewed-group' })
+    expect(JSON.parse(postInit.body as string)).toEqual({ nudgeRevision: 'reviewed-group', quoteIds: [ORG] })
 
     fetchMock.mockRejectedValue(new TypeError('fetch failed'))
     await expect(core.replyToReview(ORG, 'r', 'ok', 'key-3')).rejects.toThrow()

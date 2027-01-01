@@ -213,7 +213,7 @@ export function useRemindInvoice() {
 // —— Wave 2/3 ——
 import {
   fetchOverview, fetchReports, fetchQuotes, fetchQuotesSummary, fetchReviews, fetchReviewsSummary,
-  fetchQuote, saveQuote, shareQuote, type SaveQuoteInput, type ShareQuoteInput,
+  fetchQuote, saveQuote, shareQuote, markQuoteSent, type SaveQuoteInput, type ShareQuoteInput,
   fetchSchedule, scheduleJob, nudgeQuotes, replyToReview, assignJob,
 } from '../api/facade'
 
@@ -253,7 +253,7 @@ function useRefreshQuotes() {
     const refresh = (resource: string, ...parts: string[]) =>
       qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, resource, ...parts) })
     return Promise.all([
-      refresh('quotes'), refresh('quotes-summary'), refresh('overview'), ...(id ? [refresh('quote', id)] : []),
+      refresh('quotes'), refresh('quotes-summary'), refresh('overview'), refresh('enquiries'), refresh('enquiry'), ...(id ? [refresh('quote', id)] : []),
     ])
   }, [qc, orgId, profileId])
 }
@@ -281,6 +281,15 @@ export function useShareQuote() {
     }
   }, [profileId, refresh])
 }
+export function useMarkQuoteSent() {
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshQuotes()
+  return useMutation({
+    ...directWrite,
+    mutationFn: (input: ShareQuoteInput) => markQuoteSent(profileId, input),
+    onSettled: (_, __, input) => refresh(input.id),
+  })
+}
 export function useReviewsSummary() {
   const { orgId, profileId } = usePanelSession()
   return useQuery({ queryKey: scopedKey(orgId, profileId, 'reviews-summary'), queryFn: () => fetchReviewsSummary(profileId) })
@@ -299,8 +308,8 @@ export function useNudgeQuotes() {
   const refresh = useRefreshQuotes()
   return useMutation({
     ...directWrite,
-    mutationFn: (vars: { nudgeRevision: string; idempotencyKey: string }) =>
-      nudgeQuotes(profileId, vars.nudgeRevision, vars.idempotencyKey),
+    mutationFn: (vars: { nudgeRevision: string; quoteIds: string[]; idempotencyKey: string }) =>
+      nudgeQuotes(profileId, vars.nudgeRevision, vars.quoteIds, vars.idempotencyKey),
     onSettled: () => refresh(),
   })
 }

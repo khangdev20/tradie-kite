@@ -118,6 +118,41 @@ describe.skipIf(!ownerUrl || !apiUrl || !workerUrl)('ADR-0180 restricted Core an
     await owner?.end()
     await worker?.end()
   })
+  it('requires separate verified quote permission, sends exactly the preview and honours STOP with restricted roles', async () => {
+    const [person] = await owner`insert into customers (org_id, tradie_id, name, phone)
+      select ${org}, owner_id, 'Quote fixture', ${phone} from organisations where id = ${org} returning id`
+    const [quote] = await owner`insert into quotes (org_id, customer_id, status, sent_at, valid_until, total_cents, gst_cents)
+      values (${org}, ${person.id}, 'sent', now() - interval '4 days', current_date + 10, 12950, 0) returning id`
+    const url = `/internal/orgs/${org}/quotes`
+    const preview = async () => (await app.inject({ url: url + '/summary', headers: auth() })).json().data
+    const send = (nudgeRevision: string) => app.inject({ method: 'POST', url: url + '/nudge',
+      headers: auth(manager), payload: { quoteIds: [quote.id], nudgeRevision } })
+    await text(version)
+    expect((await preview()).nudgeEligibleCount).toBe(0)
+    expect((await text('START QUOTE SMS')).statusCode).toBe(200)
+    vi.setSystemTime(new Date(now).setUTCHours(12))
+    expect(await preview()).toMatchObject({ nudgeUnavailable: 'hours', nudgeEligibleCount: 0 })
+    vi.setSystemTime(now)
+    env.SMS_TEXT_BACK_LINES = JSON.stringify([{ ...config, senderId: 'Sample' }])
+    expect(await preview()).toMatchObject({ nudgeUnavailable: 'setup', nudgeEligibleCount: 0 })
+    env.SMS_TEXT_BACK_LINES = JSON.stringify([config])
+    const group = await preview()
+    expect(group.nudgeEligibleCount).toBe(1)
+    expect(group.nudgeRecipients[0].message).toContain('AUD $129.50')
+    const sent = await send(group.nudgeRevision)
+    expect(sent.statusCode, sent.body).toBe(200)
+    expect(provider.deliverText).toHaveBeenCalledWith(number, phone, group.nudgeRecipients[0].message)
+    await owner`update quotes set last_nudged_at = now() - interval '4 days' where id=${quote.id}`
+    const again = await preview()
+    expect(again.nudgeEligibleCount).toBe(1)
+    expect((await text('STOP')).statusCode).toBe(200)
+    expect((await send(again.nudgeRevision)).statusCode).toBe(409)
+    expect((await preview()).nudgeEligibleCount).toBe(0)
+    expect(provider.deliverText).toHaveBeenCalledTimes(1)
+    await owner`delete from quotes where id=${quote.id}`
+    await owner`delete from customers where id=${person.id}`
+  })
+
   it('defaults off, rejects unsigned callbacks and guards owner, deployment and settings revision', async () => {
     const url = `/internal/orgs/${org}/settings/missed-call-sms`
     expect((await app.inject({ url, headers: auth(manager) })).json().data).toMatchObject({ enabled: false, active: false })

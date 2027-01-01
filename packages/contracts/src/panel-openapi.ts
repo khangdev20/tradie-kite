@@ -80,7 +80,7 @@ import {
   panelQuoteDraftSchema,
   panelQuoteLinkSchema,
   panelQuoteSavedSchema,
-  panelQuoteShareSchema,
+  panelQuoteShareSchema, panelQuoteSentSchema,
   panelQuoteUpdateSchema,
   paymentsSummarySchema,
   quoteListItemSchema,
@@ -202,6 +202,7 @@ const schemas: Record<string, JsonSchema> = {
   QuoteSaved: toSchema(panelQuoteSavedSchema),
   QuoteUpdate: toSchema(panelQuoteUpdateSchema),
   QuoteShare: toSchema(panelQuoteShareSchema),
+  QuoteSent: toSchema(panelQuoteSentSchema),
   QuoteLink: toSchema(panelQuoteLinkSchema),
   NudgeQuotesBody: toSchema(nudgeQuotesBodySchema),
   NudgeQuotesResponse: toSchema(nudgeQuotesResponseSchema),
@@ -693,8 +694,13 @@ export const panelOpenApiDocument = {
         tag: 'Facade', intent: true, params: { id: idParam }, body: 'QuoteShare', response: 'QuoteLink',
       }),
     },
+    '/v1/quotes/{id}/sent': {
+      post: op('Confirm the first external send without sending a message', {
+        tag: 'Facade', intent: true, params: { id: idParam }, body: 'QuoteShare', response: 'QuoteSent',
+      }),
+    },
     '/v1/quotes/nudge': {
-      post: op('Remind the confirmed group of up to 20 recipients', {
+      post: op('Send reminders for one to 20 selected quotes from the reviewed group', {
         tag: 'Facade', intent: true, body: 'NudgeQuotesBody', response: 'NudgeQuotesResponse',
       }),
     },

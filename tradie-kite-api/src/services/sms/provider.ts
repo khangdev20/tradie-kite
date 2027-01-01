@@ -15,10 +15,10 @@ export async function lookupCall(sid: string) {
   return { phone, line: call.to, at: call.dateCreated }
 }
 
-export async function lookupConsent(sid: string, from: string, to: string) {
+export async function lookupConsent(sid: string, from: string, to: string, keyword = OPT_IN) {
   const message = await client().messages(sid).fetch()
   if (message.sid !== sid || message.accountSid !== env.TWILIO_ACCOUNT_SID || message.direction !== 'inbound' ||
-    message.from !== from || message.to !== to || message.body.trim().toUpperCase() !== OPT_IN) return null
+    message.from !== from || message.to !== to || message.body.trim().toUpperCase() !== keyword) return null
   return message.dateCreated
 }
 

@@ -6,7 +6,7 @@ import { smsPreferences as prefs } from '../../db/schema/sms-preferences'
 import { idempotencyKeys } from '../../db/schema/audit'
 import { AppError } from '../../utils/errors'
 import { InternalAuditService } from '../internal-audit.service'
-import { CONSENT_VERSION, DAY, keys, mac, mobile, PURPOSE, unavailable } from './config'
+import { CONSENT_VERSION, DAY, keys, mac, mobile, PURPOSE, QUOTE_VERSION, unavailable } from './config'
 
 type Row = typeof prefs.$inferSelect
 export function consented(row: Row, now: Date) {
@@ -14,7 +14,7 @@ export function consented(row: Row, now: Date) {
     row.consentPurpose === PURPOSE && row.consentVersion === CONSENT_VERSION && row.consentSource === 'inbound_keyword'
 }
 
-export async function readable(tx: DbTransaction, orgId: string) {
+export async function readable(tx: DbTransaction | typeof db, orgId: string) {
   const versions = keys().map(k => k.version)
   const [unknown] = await tx.select({ id: prefs.id }).from(prefs).where(and(eq(prefs.orgId, orgId),
     versions.length ? notInArray(prefs.keyVersion, versions) : undefined)).limit(1)
@@ -76,20 +76,24 @@ async function stop(tx: DbTransaction, orgId: string, id: string, source: 'link'
 }
 
 // A missed call, a CRM import and a generic START are never evidence of consent.
-export function inboundChoice(orgId: string, phone: string, event: string, optedInAt: Date | null) {
+export function inboundChoice(orgId: string, phone: string, event: string, optedInAt: Date | null, purpose: typeof PURPOSE | 'quote_nudge' = PURPOSE) {
   return withTenant(orgId, () => db.transaction(async tx => {
     if (!await claimEvent(tx, orgId, event)) return
     const row = await preference(tx, orgId, phone, true)
     if (!row) throw unavailable()
     if (!optedInAt) return stop(tx, orgId, row.id, 'inbound_stop')
+    const quote = purpose === 'quote_nudge'
+    const previous = quote ? row.quoteConsentAt : row.consentAt
+    const version = quote ? QUOTE_VERSION : CONSENT_VERSION
     const time = optedInAt.getTime()
     if (!Number.isFinite(time) || time > Date.now() || time < Date.now() - 300_000 ||
-        (row.stoppedAt && row.stoppedAt >= optedInAt) || (row.consentAt && row.consentAt >= optedInAt)) return
-    await tx.update(prefs).set({ consentAt: optedInAt, consentSource: 'inbound_keyword',
-      consentPurpose: PURPOSE, consentVersion: CONSENT_VERSION })
+        (row.stoppedAt && row.stoppedAt >= optedInAt) || (previous && previous >= optedInAt)) return
+    await tx.update(prefs).set(quote
+      ? { quoteConsentAt: optedInAt, quoteConsentSource: 'inbound_keyword', quoteConsentVersion: version }
+      : { consentAt: optedInAt, consentSource: 'inbound_keyword', consentPurpose: purpose, consentVersion: version })
       .where(and(eq(prefs.id, row.id), eq(prefs.orgId, orgId)))
     await InternalAuditService.write({ orgId, action: 'sms.opted_in', entity: 'sms_preference', entityId: row.id,
-      source: 'webhook', requestId: randomUUID(), changes: { purpose: PURPOSE, version: CONSENT_VERSION, at: optedInAt.toISOString() } }, tx)
+      source: 'webhook', requestId: randomUUID(), changes: { purpose, version, at: optedInAt.toISOString() } }, tx)
   }))
 }
 
@@ -114,7 +118,7 @@ export async function unsubscribe(token: string) {
     // An old link is still valid after a fresh opt-in. A retry without any change is a no-op.
     const [row] = await tx.select().from(prefs).where(and(eq(prefs.orgId, orgId), eq(prefs.id, id))).for('update')
     if (!row) throw invalidLink()
-    if (!row.stoppedAt || (row.consentAt && row.consentAt > row.stoppedAt)) await stop(tx, orgId, id, 'link')
+    if (!row.stoppedAt || [row.consentAt, row.quoteConsentAt].some(at => at && at > row.stoppedAt!)) await stop(tx, orgId, id, 'link')
   }))
   return { stopped: true }
 }

@@ -87,7 +87,7 @@ function makeCore(overrides: Record<string, unknown> = {}) {
     updateCustomerNotes: vi.fn<CoreApiClient['updateCustomerNotes']>().mockResolvedValue({ ok: true }),
     scheduleJob: vi.fn(async () => ({ ok: true as const })),
     assignJob: vi.fn(async () => ({ ok: true as const })),
-    nudgeQuotes: vi.fn(async () => ({ nudged: 2 })),
+    nudgeQuotes: vi.fn(async () => ({ nudged: 1 })),
     replyToReview: vi.fn(async () => ({ ok: true as const })),
     remindInvoice: vi.fn(async () => ({ messageId: 'sms_2' })),
     switchProfile: vi.fn(async () => ({ activeProfile: { id: PROFILE_B, orgId: ORG_B, orgName: 'Other', role: 'owner' } })),
@@ -694,10 +694,10 @@ describe('facade writes', () => {
 
       const nudge = await instance.inject({
         method: 'POST', url: '/v1/quotes/nudge', headers: { ...headersA, 'idempotency-key': 'nudge-1' },
-        payload: { nudgeRevision: 'reviewed' },
+        payload: { nudgeRevision: 'reviewed', quoteIds: [ENTITY] },
       })
-      expect(nudge.json()).toEqual({ nudged: 2 })
-      expect(core.nudgeQuotes).toHaveBeenCalledWith(ORG_A, { nudgeRevision: 'reviewed' }, 'nudge-1', expect.anything())
+      expect(nudge.json()).toEqual({ nudged: 1 })
+      expect(core.nudgeQuotes).toHaveBeenCalledWith(ORG_A, { nudgeRevision: 'reviewed', quoteIds: [ENTITY] }, 'nudge-1', expect.anything())
 
       const reply = await instance.inject({
         method: 'PUT', url: `/v1/reviews/${ENTITY}/reply`, headers: headersA, payload: { reply: 'Thanks!' },
@@ -731,7 +731,7 @@ describe('facade writes', () => {
 
       const down = await instance.inject({
         method: 'POST', url: '/v1/quotes/nudge', headers: { ...headersA, 'idempotency-key': 'nudge-1' },
-        payload: { nudgeRevision: 'reviewed' },
+        payload: { nudgeRevision: 'reviewed', quoteIds: [ENTITY] },
       })
       expect(down.statusCode).toBe(502)
       expect(down.json().code).toBe('CORE_UNAVAILABLE')

@@ -55,6 +55,7 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B4 period deltas', () => {
   async function decided(o: Org, customerId: string, status: string, totalCents: number, decidedAt: ReturnType<typeof sql>, replyHours: number) {
     const [q] = await sql`insert into quotes (org_id, customer_id, status, total_cents, gst_cents)
       values (${o.orgId}, ${customerId}, ${status}, ${totalCents}, 0) returning id`
+    await sql`update quotes set sent_at = (${decidedAt}) - make_interval(hours => ${replyHours}) where id = ${q.id}`
     await sql`insert into quote_events (org_id, quote_id, kind, at) values
       (${o.orgId}, ${q.id}, 'sent', (${decidedAt}) - make_interval(hours => ${replyHours})),
       (${o.orgId}, ${q.id}, ${status}, ${decidedAt})`

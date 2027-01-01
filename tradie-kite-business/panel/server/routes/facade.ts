@@ -34,7 +34,7 @@ import {
   panelQuoteDraftSchema,
   panelQuoteLinkSchema,
   panelQuoteSavedSchema,
-  panelQuoteShareSchema,
+  panelQuoteShareSchema, panelQuoteSentSchema,
   panelQuoteUpdateSchema,
   paymentsSummarySchema,
   quoteListItemSchema,
@@ -124,6 +124,7 @@ async function checkedCore<T>(schema: z.ZodType<T>, call: () => Promise<T>, unav
         case 'INVALID_LOCAL_TIME': throw validation('Choose another time. The selected local time is missing or occurs twice.')
         case 'IDEMPOTENCY_CONFLICT': throw conflict('The previous request had different details. Review your changes.', { code })
         case 'IDEMPOTENCY_IN_PROGRESS': throw conflict('The previous request is still being processed. Check its status before trying again.', { code })
+        case 'SMS_UNKNOWN': throw coreUnavailable('Delivery is unconfirmed. Check with the business before sending again.')
         case 'QUOTE_NOT_FOUND': throw notFound('This quote is no longer available.')
         case 'QUOTE_CHANGED': throw conflict('The quote changed. Reopen it before making changes.', { code })
         case 'QUOTE_EXPIRED': throw conflict('This quote has expired.', { code })
@@ -481,6 +482,21 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
     const key = intentKey(request)
     return checkedCore(panelQuoteLinkSchema, () => core.shareQuote(orgId, id, body, key, ctxOf(request, profileId)),
       'Could not confirm the link. Check the quote before issuing another link.')
+  })
+
+  app.post('/v1/quotes/:id/sent', async (request) => {
+    const { orgId, profileId } = await app.requireRole(request, [...WRITE_ROLES])
+    const id = paramId(request)
+    const body = parse(panelQuoteShareSchema, request.body, 'quote revision')
+    const key = intentKey(request)
+    const result = await checkedCore(panelQuoteSentSchema, () => core.markQuoteSent(orgId, id, body, key, ctxOf(request, profileId)))
+    if (result.id !== id) throw notFound('Quote not found.')
+    // A retry after Core succeeded repairs a failed Business write with the original timestamp.
+    await db.update(enquiries).set({
+      repliedAt: sql`least(${enquiries.repliedAt}, ${result.sentAt}::timestamptz)`,
+    }).where(and(eq(enquiries.orgId, orgId), eq(enquiries.quoteId, id),
+      sql`${enquiries.redactedAt} is null and (${enquiries.repliedAt} is null or ${enquiries.repliedAt} > ${result.sentAt}::timestamptz)`))
+    return result
   })
 
   app.post('/v1/quotes/nudge', async (request) => {

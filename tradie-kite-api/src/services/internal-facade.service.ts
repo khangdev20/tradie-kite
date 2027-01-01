@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto'
+import { nudgeQuotes, reminderPreview, staleQuotesForOverview, validQuote } from './quote-reminders'
 import { and, asc, desc, eq, getTableColumns, gte, ilike, inArray, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import type {
@@ -22,9 +22,7 @@ import type {
   ScheduleResponse,
 } from '@tradiemate/contracts'
 import { db, type DbTransaction } from '../config/db'
-import { env } from '../config/env'
 import { requirePanelActor, panelWriteIntent, scheduledTime, type PanelWriteContext } from './panel-create.service'
-import { idempotencyKeys } from '../db/schema/audit'
 import { customers } from '../db/schema/customers'
 import { tradeDocuments } from '../db/schema/documents'
 import { invoices } from '../db/schema/invoices'
@@ -51,12 +49,6 @@ import { customerOwed as customerOwedSql, customerPaid } from './customer-invoic
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const nudgeScope = (org: ResolvedOrg) => 'panel.nudge.claim:' + org.orgId
-// Bind the reviewed recipients, including the destination, without exposing phone numbers.
-function nudgeRevision(candidates: unknown[]) {
-  return createHmac('sha256', env.JWT_SECRET).update(JSON.stringify(candidates)).digest('hex')
-}
-const QUOTE_NUDGE_BATCH = 20
 const openBalance = sql`greatest(${invoices.totalCents} - ${invoices.paidCents}, 0)`
 const isOwed = sql`${invoices.status} in ('SENT','OVERDUE') and ${openBalance} > 0`
 const isPastDue = sql`(${invoices.status} = 'OVERDUE' or (${invoices.status} = 'SENT' and ${invoices.dueAt} < now())) and ${openBalance} > 0`
@@ -805,7 +797,7 @@ export class InternalFacadeService {
       .limit(5)
 
     const now = new Date()
-    const staleQuotes = (await this.nudgeCandidates(org)).slice(0, 5)
+    const staleQuotes = await staleQuotesForOverview(org)
 
     const recent = await db
       .select({
@@ -1137,25 +1129,24 @@ export class InternalFacadeService {
 
   private static openedCountSql = sql<number>`(select count(*)::int from quote_events qe where qe.org_id = "quotes"."org_id" and qe.quote_id = "quotes"."id" and qe.kind = 'opened')`
   private static lastOpenedSql = sql<Date | null>`(select max(qe.at) from quote_events qe where qe.org_id = "quotes"."org_id" and qe.quote_id = "quotes"."id" and qe.kind = 'opened')`
-  private static sentAtSql = sql<Date | null>`(select min(qe.at) from quote_events qe where qe.org_id = "quotes"."org_id" and qe.quote_id = "quotes"."id" and qe.kind = 'sent')`
-
-  /**
-   * Quote metrics for a window of whole days (ADR-0042 B4). A quote counts on its decision date:
-   * the first accepted, declined or expired event, else when it was last updated. Reply time runs
-   * from the first sent event (else creation) to the first accepted or declined event in the window.
-   */
+  // Valid through the last local day. Count expiry in the period containing
+  // the first invalid midnight, even if no worker materialised an expiry event.
   private static decidedQuotesSql(org: ResolvedOrg, start: SQL, end: SQL) {
+    const zone = tzText(org.timezone)
     return sql`(
-      select q.id, q.status, q.total_cents, q.customer_id, q.job_id, coalesce(d.at, q.updated_at) as decided_at
-      from quotes q
-      left join lateral (
-        select min(e.at) as at from quote_events e
-        where e.org_id = q.org_id and e.quote_id = q.id and e.kind in ('accepted', 'declined', 'expired')
-      ) d on true
-      where q.org_id = ${org.orgId}
-        and q.status in ('accepted', 'declined', 'expired')
-        and coalesce(d.at, q.updated_at) >= ${start}
-        and coalesce(d.at, q.updated_at) < ${end}
+      select * from (
+        select q.id, q.total_cents, q.customer_id, q.job_id,
+          case when q.status = 'sent' then 'expired' else q.status end as status,
+          case when q.status in ('expired', 'sent') and q.valid_until is not null
+            then (q.valid_until + 1)::timestamp at time zone ${zone}
+            else coalesce((select min(e.at) from quote_events e
+              where e.org_id = q.org_id and e.quote_id = q.id and e.kind::text = q.status::text), q.updated_at)
+          end as decided_at
+        from quotes q where q.org_id = ${org.orgId}
+          and (q.status in ('accepted', 'declined', 'expired')
+            or (q.status = 'sent' and q.valid_until < (now() at time zone ${zone})::date))
+      ) decisions
+      where decided_at >= ${start} and decided_at < ${end}
     )`
   }
 
@@ -1169,17 +1160,13 @@ export class InternalFacadeService {
       from ${this.decidedQuotesSql(org, start, end)} dq
     `)
     const replyRows = await db.execute(sql`
-      select avg(extract(epoch from (r.at - coalesce(s.at, q.created_at))) / 3600.0) as hours
+      select avg(extract(epoch from (r.at - q.sent_at)) / 3600.0) as hours
       from quotes q
       join lateral (
         select min(e.at) as at from quote_events e
         where e.org_id = q.org_id and e.quote_id = q.id and e.kind in ('accepted', 'declined')
       ) r on r.at is not null
-      left join lateral (
-        select min(e.at) as at from quote_events e
-        where e.org_id = q.org_id and e.quote_id = q.id and e.kind = 'sent'
-      ) s on true
-      where q.org_id = ${org.orgId} and r.at >= ${start} and r.at < ${end}
+      where q.org_id = ${org.orgId} and q.sent_at <= r.at and r.at >= ${start} and r.at < ${end}
     `)
     const d = (decidedRows as unknown as Array<{ decided: number; accepted: number; won_total: string | number; won: string | number | null }>)[0]
     const hours = (replyRows as unknown as Array<{ hours: string | number | null }>)[0]?.hours
@@ -1194,10 +1181,6 @@ export class InternalFacadeService {
     }
   }
 
-  private static validQuote(org: ResolvedOrg) {
-    return sql`(${quotes.validUntil} is null or ${quotes.validUntil} >= (now() at time zone ${tzText(org.timezone)})::date)`
-  }
-
   static async quotesSummary(org: ResolvedOrg): Promise<QuotesSummary> {
     const [waiting] = await db
       .select({
@@ -1205,7 +1188,7 @@ export class InternalFacadeService {
         cents: sql<string>`coalesce(sum(${quotes.totalCents}), 0)::bigint`,
       })
       .from(quotes)
-      .where(and(eq(quotes.orgId, org.orgId), eq(quotes.status, 'sent'), this.validQuote(org)))
+      .where(and(eq(quotes.orgId, org.orgId), eq(quotes.status, 'sent'), validQuote(org)))
 
     const month = resolveReportWindow('month', undefined, new Date(), org.timezone)
     const lastMonth = previousWindow('month', month)
@@ -1234,7 +1217,7 @@ export class InternalFacadeService {
         .map((r) => ({ quoteId: r.quote_id, customerName: r.customer_name ?? null, jobTitle: r.job_title ?? null, totalCents: num(r.total_cents) })),
     }
 
-    const candidates = await this.nudgeCandidates(org)
+    const reminders = await reminderPreview(org)
     const [business] = await db.select({ gstRegistered: organisations.gstRegistered }).from(organisations)
       .where(eq(organisations.id, org.orgId))
 
@@ -1247,9 +1230,7 @@ export class InternalFacadeService {
         'Win rate, reply time and average won quote cover this month to date, by the day each quote was decided',
         'Win rate counts accepted against accepted, declined and expired quotes',
       ],
-      nudgeEligibleCount: candidates.length,
-      nudgeRevision: nudgeRevision(candidates),
-      nudgeRecipients: candidates.map(c => ({ quoteId: c.id, customerName: c.customerName })),
+      ...reminders,
       gstRegistered: business.gstRegistered === true,
       periodFrom: month.fromDay,
       periodTo: windowLastDay(month.fromDay, month.days),
@@ -1269,8 +1250,7 @@ export class InternalFacadeService {
     const anchor = await cursorAnchor('quotes', org, query.cursor)
     // Keep drafts opt-in for older clients. Apply local expiry before filtering
     // and paging, even when a decision event has never been recorded.
-    const status = sql<string>`case when ${quotes.status} = 'sent'
-      and ${quotes.validUntil} < (now() at time zone ${tzText(org.timezone)})::date
+    const status = sql<string>`case when ${quotes.status} = 'sent' and not ${validQuote(org)}
       then 'expired' else ${quotes.status} end`
     const stateFilter = (() => {
       switch (query.state) {
@@ -1291,7 +1271,7 @@ export class InternalFacadeService {
         customerName: customers.name,
         totalCents: quotes.totalCents,
         openedCount: this.openedCountSql,
-        sentAt: this.sentAtSql,
+        sentAt: quotes.sentAt,
         lastOpenedAt: this.lastOpenedSql,
         jobId: quotes.jobId,
         validUntil: quotes.validUntil,
@@ -1331,84 +1311,7 @@ export class InternalFacadeService {
     return paginate(mapped, query.limit)
   }
 
-  /** Filter before LIMIT so a long series of recent reminders never hides older eligible rows.
-   * Hours, not calendar days, govern the waiting period. Validity ends at local midnight. */
-  private static nudgeCandidates(org: ResolvedOrg, exec: typeof db | DbTransaction = db, id?: string) {
-    const cutoff = sql`now() - interval '72 hours'`
-    return exec.select({
-      id: quotes.id, customerId: customers.id, customerName: customers.name,
-      customerPhone: customers.phone, sentAt: this.sentAtSql,
-    }).from(quotes)
-      .innerJoin(customers, and(eq(customers.orgId, quotes.orgId), eq(customers.id, quotes.customerId)))
-      .where(and(
-        eq(quotes.orgId, org.orgId), eq(quotes.status, 'sent'),
-        sql`${this.sentAtSql} < ${cutoff}`,
-        this.validQuote(org),
-        sql`btrim(${customers.phone}) <> ''`,
-        sql`not exists (select 1 from audit_log a where a.org_id = ${org.orgId}
-          and a.action = 'quote.nudged' and a.entity_id = ${quotes.id} and a.at > ${cutoff})`,
-        id ? eq(quotes.id, id) : sql`not exists (select 1 from idempotency_keys k where k.org_id = ${org.orgId}
-          and k.scope = ${nudgeScope(org)} and k.key = ${quotes.id}::text and k.expires_at > now())`,
-      ))
-      .orderBy(asc(this.sentAtSql), asc(quotes.id))
-      .limit(QUOTE_NUDGE_BATCH)
-  }
-
-  static async nudgeQuotes(org: ResolvedOrg, requestId: string, profileId: string, revision: string) {
-    const scope = nudgeScope(org)
-    const changed = () => new AppError('The reminder list changed. Review the recipients again.', 409, 'NUDGE_GROUP_CHANGED')
-    // Reserve before talking to the provider, including when two tabs use different keys.
-    // Do not hold a database transaction over external I/O. If delivery is ambiguous,
-    // keep that one reservation through the cooldown instead of sending twice.
-    const batch = await db.transaction(async tx => {
-      await requirePanelActor(tx, org, profileId)
-      const candidates = await this.nudgeCandidates(org, tx).for('share')
-      if (!candidates.length || nudgeRevision(candidates) !== revision) throw changed()
-      const expiresAt = sql`now() + interval '72 hours'`
-      const claims = await tx.insert(idempotencyKeys)
-        .values(candidates.map(c => ({ orgId: org.orgId, scope, key: c.id, requestHash: revision, expiresAt })))
-        .onConflictDoUpdate({
-          target: [idempotencyKeys.scope, idempotencyKeys.key],
-          set: { createdAt: sql`now()`, expiresAt, requestHash: revision },
-          setWhere: sql`${idempotencyKeys.expiresAt} <= now()`,
-        }).returning({ key: idempotencyKeys.key })
-      if (claims.length !== candidates.length) throw changed()
-      return candidates
-    })
-    let nudged = 0
-    let uncertain: string | undefined
-    try {
-      for (const quote of batch) {
-        // A customer can make a decision or change their phone while earlier texts are sent.
-        const current = await this.nudgeCandidates(org, db, quote.id)
-        if (nudgeRevision(current) !== nudgeRevision([quote])) throw changed()
-        uncertain = quote.id
-        try {
-          const sent = await sendTransactionalSms({
-            orgId: org.orgId, to: quote.customerPhone,
-            body: `Hi ${firstName(quote.customerName)}, just checking in on the quote from ${org.name}. Reply here if you have any questions.`,
-            purpose: 'quote_nudge', timezone: org.timezone,
-          })
-          await InternalAuditService.write({
-            orgId: org.orgId, action: 'quote.nudged', entity: 'quote', entityId: quote.id,
-            requestId, profileId, changes: { messageId: sent.messageId },
-          })
-          nudged++
-        } catch (err) {
-          if (!(err instanceof AppError) || (err.statusCode >= 500 && err.code !== 'SMS_PROVIDER_UNAVAILABLE')) throw err
-          uncertain = undefined
-          if (err.code !== 'SMS_OPTED_OUT' && err.code !== 'SMS_RATE_LIMITED') throw err
-        }
-        uncertain = undefined
-      }
-      return { nudged }
-    } finally {
-      await db.delete(idempotencyKeys).where(and(
-        eq(idempotencyKeys.orgId, org.orgId), eq(idempotencyKeys.scope, scope),
-        eq(idempotencyKeys.requestHash, revision), uncertain ? ne(idempotencyKeys.key, uncertain) : undefined,
-      ))
-    }
-  }
+  static nudgeQuotes = nudgeQuotes
 
   // —— reviews ——
 

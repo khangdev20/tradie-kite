@@ -7,10 +7,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
  * ADR-0042 step B0: Core defects D6 (nudge count), D9 (review customer name), D13 (idempotency in progress).
  * Runs only against the disposable loopback database (role c1_test).
  */
-const sms = vi.hoisted(() => ({ send: vi.fn() }))
+const sms = vi.hoisted(() => ({ send: vi.fn(), blocked: false }))
 vi.mock('../../src/services/sms.service', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/services/sms.service')>()),
-  sendTransactionalSms: sms.send,
+  sendTransactionalSms: async (input: { beforeQuoteSend: () => Promise<string> }) => {
+    if (sms.blocked) { sms.blocked = false; throw new (await import('../../src/utils/errors')).AppError('Quiet hours.', 409, 'SMS_QUIET_HOURS') }
+    await input.beforeQuoteSend()
+    return sms.send(input)
+  },
 }))
 
 const fixtureUrl = process.env.C1_TEST_DATABASE_URL
@@ -27,17 +31,22 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B0 Core defects', () => {
     }
     sql = postgres(fixtureUrl!, { max: 2 })
     const { env } = await import('../../src/config/env')
+    env.SMS_PREFERENCE_KEYS = JSON.stringify(['quote-preferences-for-integration-tests-only'])
+    env.SMS_WEBHOOK_ORIGIN = 'https://hooks.example.test'
     headers = { authorization: `Bearer ${env.INTERNAL_SERVICE_TOKEN}` }
     const { buildApp } = await import('../../src/app')
     api = await buildApp()
   })
 
   afterAll(async () => {
+    vi.useRealTimers()
     await api?.close()
     await sql?.end()
   })
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date().setUTCHours(2, 0, 0, 0))
     sms.send.mockReset()
     sms.send.mockImplementation(async () => ({ messageId: `SM${randomUUID().replace(/-/g, '')}` }))
   })
@@ -51,6 +60,12 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B0 Core defects', () => {
     expect(registered.statusCode, registered.body).toBe(201)
     const accountId = registered.json().data.tradie_id as string
     const [profile] = await sql`select id, org_id from profiles where account_id = ${accountId}`
+    const { env } = await import('../../src/config/env')
+    env.SMS_TEXT_BACK_LINES = JSON.stringify([{ orgId: profile.org_id, number: '+61491570158',
+      verified: true, optOutVerified: true, historyReviewed: true }])
+    const { inboundChoice } = await import('../../src/services/sms/preferences')
+    await inboundChoice(profile.org_id, '+61400111222', randomUUID(), new Date(), 'quote_nudge')
+    await sql`update organisations set timezone='Australia/Sydney' where id=${profile.org_id}`
     return { accountId, orgId: profile.org_id as string, profileId: profile.id as string }
   }
 
@@ -62,11 +77,12 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B0 Core defects', () => {
     return { customerId: customer.id as string, jobId: job.id as string }
   }
 
-  async function quote(orgId: string, customerId: string, status: string, ageDays: number, validUntil: string | null = null) {
+  async function quote(orgId: string, customerId: string, status: string, ageDays: number, validUntil: string | null = '2099-12-31') {
     const [row] = await sql`insert into quotes (org_id, customer_id, status, total_cents, gst_cents, valid_until, created_at)
       values (${orgId}, ${customerId}, ${status}, 110000, 10000, ${validUntil}, now() - make_interval(days => ${ageDays}))
       returning id`
     if (status === 'sent') {
+      await sql`update quotes set sent_at = now() - make_interval(days => ${ageDays}) where id = ${row.id}`
       await sql`insert into quote_events (org_id, quote_id, kind, at)
         values (${orgId}, ${row.id}, 'sent', now() - make_interval(days => ${ageDays}))`
     }
@@ -74,14 +90,17 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B0 Core defects', () => {
   }
 
   type Business = Awaited<ReturnType<typeof org>>
+  const selections = new Map<string, string[]>()
   async function preview(o: Business) {
     const res = await api.inject({ method: 'GET', url: `/internal/orgs/${o.orgId}/quotes/summary`, headers })
     expect(res.statusCode, res.body).toBe(200)
-    return res.json().data as { nudgeRevision: string; nudgeRecipients: { quoteId: string; customerName: string }[]; nudgeEligibleCount: number }
+    const data = res.json().data
+    selections.set(data.nudgeRevision, data.nudgeRecipients.map((r: {quoteId: string}) => r.quoteId))
+    return data as { nudgeRevision: string; nudgeRecipients: { quoteId: string; customerName: string; message: string; reference: string; segments: number }[]; nudgeEligibleCount: number }
   }
-  const nudge = (o: Business, key: string, nudgeRevision: string) => api.inject({
+  const nudge = (o: Business, key: string, nudgeRevision: string, quoteIds = selections.get(nudgeRevision) ?? [randomUUID()]) => api.inject({
     method: 'POST', url: `/internal/orgs/${o.orgId}/quotes/nudge`,
-    headers: { ...headers, 'idempotency-key': key, 'x-actor-profile-id': o.profileId }, payload: { nudgeRevision },
+    headers: { ...headers, 'idempotency-key': key, 'x-actor-profile-id': o.profileId }, payload: { nudgeRevision, quoteIds },
   })
 
   it('D9: a review stored without customer_id shows the job customer name', async () => {
@@ -106,13 +125,14 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B0 Core defects', () => {
     await sql`insert into audit_log (id, org_id, action, entity, entity_id, request_id, source, at)
       values (${randomUUID()}, ${o.orgId}, 'quote.nudged', 'quote', ${recentlyNudged}, 'fixture', 'panel', now() - interval '1 day')`
 
+    await sql`update quotes set last_nudged_at = now() - interval '1 day', nudge_count=1 where id=${recentlyNudged}`
     const summary = await api.inject({ method: 'GET', url: `/internal/orgs/${o.orgId}/quotes/summary`, headers })
     expect(summary.statusCode, summary.body).toBe(200)
     expect(summary.json().data.nudgeEligibleCount).toBe(1)
     expect(summary.json().data.waitingCount).toBe(3)
 
-    expect(summary.json().data.nudgeRecipients).toEqual([{ quoteId: eligible, customerName: 'Sam Lee' }])
-    const sent = await nudge(o, randomUUID(), summary.json().data.nudgeRevision)
+    expect(summary.json().data.nudgeRecipients).toMatchObject([{ quoteId: eligible, customerName: 'Sam Lee', phoneEnding: '1222' }])
+    const sent = await nudge(o, randomUUID(), summary.json().data.nudgeRevision, [eligible])
     expect(sent.statusCode, sent.body).toBe(200)
     expect(sent.json().data.nudged).toBe(1)
     expect((await preview(o)).nudgeEligibleCount).toBe(0)
@@ -125,8 +145,8 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B0 Core defects', () => {
     const { customerId } = await customerAndJob(o, 'Jo Tan')
     const missing = await quote(o.orgId, customerId, 'sent', 10)
     const fresh = await quote(o.orgId, customerId, 'sent', 10)
-    await sql`delete from quote_events where org_id = ${o.orgId} and quote_id = ${missing}`
-    await sql`update quote_events set at = now() - interval '71 hours 59 minutes' where org_id = ${o.orgId} and quote_id = ${fresh}`
+    await sql`update quotes set sent_at = null where id = ${missing}`
+    await sql`update quotes set sent_at = now() - interval '71 hours 59 minutes' where org_id = ${o.orgId} and id = ${fresh}`
     expect((await preview(o)).nudgeEligibleCount).toBe(0)
     const oldest = await quote(o.orgId, customerId, 'sent', 9)
     await sql`insert into quote_events (org_id, quote_id, kind) values (${o.orgId}, ${oldest}, 'sent')`
@@ -152,11 +172,14 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B0 Core defects', () => {
     expect(res.statusCode).toBe(409)
     expect(res.json().error.code).toBe('NUDGE_GROUP_CHANGED')
     expect(sms.send).not.toHaveBeenCalled()
+    expect((await preview(o)).nudgeEligibleCount).toBe(0)
+    const { inboundChoice } = await import('../../src/services/sms/preferences')
+    await inboundChoice(o.orgId, '+61400222111', randomUUID(), new Date(), 'quote_nudge')
     const fresh = await preview(o)
-    expect(fresh.nudgeRecipients).toEqual(group.nudgeRecipients)
+    expect(fresh.nudgeRecipients[0].quoteId).toBe(group.nudgeRecipients[0].quoteId)
     expect(fresh.nudgeRevision).not.toBe(group.nudgeRevision)
     expect((await nudge(o, randomUUID(), fresh.nudgeRevision)).statusCode).toBe(200)
-    expect(sms.send.mock.calls[0][0].to).toBe('0400222111')
+    expect(sms.send.mock.calls[0][0].to).toBe('+61400222111')
   })
 
   it('releases a blocked send but does not retry an ambiguous delivery', async () => {
@@ -165,7 +188,7 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B0 Core defects', () => {
     await quote(o.orgId, customerId, 'sent', 4)
     const { nudgeRevision } = await preview(o)
     const { AppError } = await import('../../src/utils/errors')
-    sms.send.mockRejectedValueOnce(new AppError('Quiet hours.', 409, 'SMS_QUIET_HOURS'))
+    sms.blocked = true
     const blocked = await nudge(o, randomUUID(), nudgeRevision)
     expect(blocked.statusCode).toBe(409)
     expect((await preview(o)).nudgeEligibleCount).toBe(1)
@@ -174,12 +197,76 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B0 Core defects', () => {
     expect((await nudge(o, key, nudgeRevision)).statusCode).toBe(502)
     expect((await preview(o)).nudgeEligibleCount).toBe(0)
     expect((await nudge(o, key, nudgeRevision)).statusCode).toBe(409)
+    expect(sms.send).toHaveBeenCalledTimes(1)
+  })
+
+  it('F09 counts local midnight once even across month boundaries without a stored expiry event', async () => {
+    const o = await org()
+    const { customerId } = await customerAndJob(o, 'Local day')
+    const [days] = await sql`select (date_trunc('month', now() at time zone 'Australia/Sydney')::date - 1)::text as previous_end,
+      (now() at time zone 'Australia/Sydney')::date::text as today`
+    await quote(o.orgId, customerId, 'accepted', 1)
+    const last = await quote(o.orgId, customerId, 'sent', 10, days.previous_end)
+    const valid = await quote(o.orgId, customerId, 'sent', 7, days.today)
+    const read = async (path: string) => (await api.inject({ url: `/internal/orgs/${o.orgId}/quotes${path}`, headers })).json().data
+    expect((await read('?state=expired')).items.map((q: {id: string}) => q.id)).toEqual([last])
+    expect((await read('?state=notOpened')).items.map((q: {id: string}) => q.id)).toEqual([valid])
+    expect(await read('/summary')).toMatchObject({ winRate: 0.5, waitingCount: 1, averageReplyHours: null })
+    await sql`update quotes set status='expired' where id = ${last}`
+    expect((await read('/summary')).winRate).toBe(0.5)
+  })
+
+  it('F10 binds the chosen quote, amount, title and SMS for two quotes to one customer and caps reminders at two', async () => {
+    const o = await org()
+    const { customerId, jobId } = await customerAndJob(o, 'Two jobs')
+    const one = await quote(o.orgId, customerId, 'sent', 9)
+    const two = await quote(o.orgId, customerId, 'sent', 5)
+    await sql`update quotes set job_id = ${jobId} where id = ${two}`
+    const first = await preview(o)
+    const smsRow = first.nudgeRecipients[1]
+    expect(smsRow).toMatchObject({ quoteId: two, jobTitle: 'Leaking tap', totalCents: 110000, phoneEnding: '1222' })
+    expect(smsRow.message).toContain(smsRow.reference)
+    expect(smsRow.message).toContain('Leaking tap (AUD $1100.00 incl. GST)')
+    expect(smsRow.message).toContain('Reply STOP')
+    expect(smsRow.segments).toBeGreaterThan(0)
+    expect((await nudge(o, randomUUID(), first.nudgeRevision, [])).statusCode).toBe(422)
+    expect((await nudge(o, randomUUID(), first.nudgeRevision, [two, two])).statusCode).toBe(422)
+    expect((await nudge(o, randomUUID(), first.nudgeRevision, [randomUUID()])).statusCode).toBe(409)
+    await sql`update jobs set title = 'Another job' where id=${jobId}`
+    expect((await nudge(o, randomUUID(), first.nudgeRevision, [two])).statusCode).toBe(409)
+    expect(sms.send).not.toHaveBeenCalled()
+    const current = await preview(o)
+    const key = randomUUID()
+    const result = await nudge(o, key, current.nudgeRevision, [two])
+    expect(result.json().data).toEqual({ nudged: 1 })
+    expect(sms.send).toHaveBeenCalledWith(expect.objectContaining({ body: current.nudgeRecipients[1].message }))
+    expect((await nudge(o, key, current.nudgeRevision, [one])).statusCode).toBe(409)
+    expect((await preview(o)).nudgeRecipients.map(row => row.quoteId)).toEqual([one])
+    await sql`update quotes set last_nudged_at = now() - interval '4 days' where id=${two}`
+    const second = await preview(o)
+    expect((await nudge(o, randomUUID(), second.nudgeRevision, [two])).statusCode).toBe(200)
+    await sql`update quotes set last_nudged_at = now() - interval '4 days' where id=${two}`
+    expect((await preview(o)).nudgeRecipients.map(row => row.quoteId)).toEqual([one])
     expect(sms.send).toHaveBeenCalledTimes(2)
+  })
+
+  it('rechecks each selected quote if the customer accepts while the first text is being sent', async () => {
+    const o = await org()
+    const { customerId } = await customerAndJob(o, 'Decision')
+    await quote(o.orgId, customerId, 'sent', 9)
+    const later = await quote(o.orgId, customerId, 'sent', 5)
+    const group = await preview(o)
+    sms.send.mockImplementationOnce(async () => {
+      await sql`update quotes set status='accepted' where id=${later}`
+      return { messageId: 'SM-one' }
+    })
+    expect((await nudge(o, randomUUID(), group.nudgeRevision)).statusCode).toBe(409)
+    expect(sms.send).toHaveBeenCalledTimes(1)
   })
 
   describe('D13: a key that is still processing', () => {
     async function seedKey({ orgId, profileId }: Business, nudgeRevision: string, key: string, status: 'processing' | 'failed', ageSeconds: number) {
-      const hash = createHash('sha256').update(JSON.stringify({ profileId, nudgeRevision })).digest('hex')
+      const hash = createHash('sha256').update(JSON.stringify({ profileId, nudgeRevision, quoteIds: selections.get(nudgeRevision) })).digest('hex')
       await sql`insert into idempotency_keys (org_id, scope, key, request_hash, status, created_at, expires_at)
         values (${orgId}, ${`internal.quotes.nudge:${orgId}`}, ${key}, ${hash}, ${status},
           now() - make_interval(secs => ${ageSeconds}), now() + interval '1 day')`
@@ -227,7 +314,7 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B0 Core defects', () => {
       const replay = await nudge(o, key, nudgeRevision)
       expect(replay.statusCode, replay.body).toBe(200)
       expect(replay.json().data).toEqual(first.json().data)
-      const different = await nudge(o, key, (await preview(o)).nudgeRevision)
+      const different = await nudge(o, key, (await preview(o)).nudgeRevision, selections.get(nudgeRevision))
       expect(different.statusCode).toBe(409)
       expect(different.json().error.code).toBe('IDEMPOTENCY_CONFLICT')
       expect(sms.send).toHaveBeenCalledTimes(1)

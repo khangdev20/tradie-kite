@@ -436,8 +436,14 @@ export const scheduleResponseSchema = z.object({
 
 // ADR-0156. The revision identifies the exact group shown for confirmation.
 // Core rechecks eligibility before sending. No phone numbers leave Core here.
+// Short display reference only. Selection and authorisation always use the full UUID.
+export const quoteReference = (id: string) => 'Q-' + id.replace(/-/g, '').slice(0, 12).toUpperCase()
+
 const nudgeRevision = z.string().trim().min(1).max(128)
-export const nudgeQuotesBodySchema = z.object({ nudgeRevision }).strict()
+export const nudgeQuotesBodySchema = z.object({
+  nudgeRevision,
+  quoteIds: z.array(uuid).min(1).max(20).refine(ids => new Set(ids).size === ids.length, 'Choose each quote once.'),
+}).strict()
 export type NudgeQuotesBody = z.infer<typeof nudgeQuotesBodySchema>
 
 export const quotesSummarySchema = z.object({
@@ -448,12 +454,17 @@ export const quotesSummarySchema = z.object({
   /** How many customers "Nudge" would text now (ADR-0042 D6). Optional: older Core omits it. */
   nudgeEligibleCount: z.number().int().min(0).max(20).optional(),
   nudgeRevision: nudgeRevision.optional(),
-  nudgeRecipients: z.array(z.object({ quoteId: uuid, customerName: z.string() })).max(20).optional(),
+  nudgeRecipients: z.array(z.object({
+    quoteId: uuid, customerName: z.string(), phoneEnding: z.string().regex(/^\d{4}$/),
+    reference: z.string().min(1), jobTitle: z.string().min(1), totalCents: z.number().int().nonnegative(),
+    gstCents: z.number().int().nonnegative(), message: z.string().min(1), segments: z.number().int().positive(),
+  })).max(20).optional(),
+  nudgeUnavailable: z.enum(['setup', 'preferences', 'hours']).optional(),
   gstRegistered: z.boolean().optional(),
   /**
    * ADR-0042 B4. With these fields present, `winRate` and `averageReplyHours` cover the month to
-   * date (`periodFrom` to `periodTo`) by decision date: the first accepted, declined or expired
-   * event. Older Core omits them, and its figures are all time.
+   * date by decision date. Expiry is midnight after the last valid local day.
+   * Customer response time requires a confirmed send and an actual decision.
    */
   periodFrom: dayString.optional(),
   periodTo: dayString.optional(),
@@ -497,6 +508,7 @@ export const panelQuoteDraftSchema = z.object({
 }).strict()
 
 export const panelQuoteShareSchema = z.object({ updatedAt: isoDateTime }).strict()
+export const panelQuoteSentSchema = z.object({ id: uuid, sentAt: isoDateTime })
 export const panelQuoteUpdateSchema = panelQuoteShareSchema.extend({ draft: panelQuoteDraftSchema })
 export const panelQuoteSavedSchema = z.object({ id: uuid, updatedAt: isoDateTime })
 export const panelQuoteDetailSchema = panelQuoteSavedSchema.extend({
@@ -506,6 +518,8 @@ export const panelQuoteDetailSchema = panelQuoteSavedSchema.extend({
   jobId: uuid.nullable(),
   jobTitle: z.string().nullish(),
   fromEnquiry: z.boolean().optional(),
+  sentAt: isoDateTime.nullish(),
+  nudgeCount: z.number().int().min(0).max(2).optional(),
   jobStatus: z.string().nullish(),
   jobScheduledAt: isoDateTime.nullish(),
   validUntil: dayString.nullable(),

@@ -136,7 +136,7 @@ import {
   overviewResponseSchema,
   panelQuoteDetailSchema,
   panelQuoteSavedSchema,
-  panelQuoteLinkSchema,
+  panelQuoteLinkSchema, panelQuoteSentSchema,
   type PanelQuoteDraft,
   type PanelQuoteDetail,
   type PanelQuoteLink,
@@ -200,6 +200,11 @@ export function shareQuote(profileId: string, { id, updatedAt, idempotencyKey }:
     method: 'POST', body: JSON.stringify({ updatedAt }), redirect: 'error', ...forProfile(profileId),
   }, { schema: panelQuoteLinkSchema, idempotencyKey })
 }
+export function markQuoteSent(profileId: string, { id, updatedAt, idempotencyKey }: ShareQuoteInput) {
+  return request(`/v1/quotes/${encodeURIComponent(id)}/sent`, {
+    method: 'POST', body: JSON.stringify({ updatedAt }), ...forProfile(profileId),
+  }, { schema: panelQuoteSentSchema, idempotencyKey })
+}
 export function fetchReviewsSummary(profileId: string) {
   return request('/v1/reviews/summary', forProfile(profileId), { schema: reviewsSummarySchema })
 }
@@ -215,9 +220,9 @@ export function fetchSchedule(profileId: string, from: string, to: string) {
 }
 
 // —— Facade writes ——
-export function nudgeQuotes(expectedProfileId: string, nudgeRevision: string, idempotencyKey: string) {
+export function nudgeQuotes(expectedProfileId: string, nudgeRevision: string, quoteIds: string[], idempotencyKey: string) {
   return request('/v1/quotes/nudge', {
-    method: 'POST', body: JSON.stringify({ nudgeRevision }), ...forProfile(expectedProfileId),
+    method: 'POST', body: JSON.stringify({ nudgeRevision, quoteIds }), ...forProfile(expectedProfileId),
   }, { schema: nudgeQuotesResponseSchema, idempotencyKey, timeoutMs: 30_000 })
 }
 export function replyToReview(id: string, reply: string, expectedProfileId: string, idempotencyKey: string) {

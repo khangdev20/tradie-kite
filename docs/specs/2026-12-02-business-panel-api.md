@@ -98,7 +98,7 @@ One row per control panel board. "State" is what exists today.
 | --- | --- | --- | --- | --- | --- |
 | SiteDashboard (Overview) | Money paid, owed, next 30 days, keep for BAS; today's jobs; needs-attention list; recent payments | none | Facade + Native | any | Design only |
 | Enquiries | Organisation Inbox | Reply, draft quote, close, add to jobs | Native + Core links | any | Built independently of website |
-| Quotes | Quotes, draft, linked job and appointment | Edit draft, create link | Facade | any | Built |
+| Quotes | Quotes, draft, linked job and appointment | Edit draft, create link, confirm send, select SMS reminders | Facade | any | Built |
 | Customers | Customers, detail, job history and appointment | Edit notes | Facade | any | Built, CSV deferred |
 | Schedule | Week by person, dated unassigned jobs, waiting jobs across weeks | Set first appointment, assign dated jobs | Facade (write) | any | Built |
 | SitePayments | Owed, overdue, paid, payouts, fees, sync status | Send reminder | Facade | any | Design only |
@@ -182,6 +182,17 @@ For a first appointment send `X-Expected-Profile-Id` and `Idempotency-Key` with 
 
 **Rollout.** Apply Core migration `0028_enquiry_job.sql` after 0027. Deploy Core before Panel and retire old Core writers before accepting live traffic. Keep the nullable column during rollback. Verify both creation orders, retries and a competing first appointment. For any pre-existing duplicate, compare the original enquiry, accepted quote and invoice links before manual reconciliation.
 
+#### ADR-0173 Phase 1B · Quote decisions and manual reminders · TRAD-235
+
+- A quote is valid through its last local calendar day. List, detail and reminder eligibility use business time. An expiry counts once at midnight on the following local day, even across a month boundary. Accepted and declined quotes use their corresponding decision event. Win rate is accepted divided by accepted, declined and expired. Customer answer time requires both a confirmed send and a decision.
+- Creating a private link locks the quote and preserves its expiry. The existing wire status `sent` still denotes an issued document. A null `sentAt` means **Send not confirmed**. Copying, opening or reissuing a link does not start a reminder clock. After sharing the link externally, choose **Mark as sent** and confirm. Core records its current time once. This is an operator confirmation, never a delivery receipt. The Panel keeps the earliest successful reply or confirmed quote send on the linked enquiry. A later reply preserves the quote or Job status.
+- Owner and Manager writes require `X-Expected-Profile-Id` and `Idempotency-Key`. The send confirmation accepts the detail's `updatedAt` and returns `id` and `sentAt`. Retry the same intent if the Business write fails after Core succeeds.
+- Summary returns at most 20 eligible quotes, oldest confirmed send first. Review the customer, mobile suffix, quote reference, job title, AUD total, GST, exact text and estimated SMS segments. No boxes are preselected. Submit `nudgeRevision` with 1–20 distinct `quoteIds`. The short reference is for display only. A changed preview requires a fresh review. An expired or decided quote is ineligible. The first reminder requires more than 72 hours since confirmation. Allow at least 72 hours between reminders and two at most per quote.
+- For this manual flow the customer opts in by texting `START QUOTE SMS` to the verified two-way business number. The signed inbound webhook and provider record must agree. Store this consent separately from missed-call replies. STOP applies across profiles. One-way lines, missing consent, unreadable preferences and unverified STOP routing block reminders. Only send between 08:00 inclusive and 19:00 exclusive in business time. Use the existing SMS routing configuration, preference keys and Redis limits. No automatic reminders run in Phase 1B.
+- Core checks the current actor, quote, destination, content and consent before each submission. If the provider outcome is unknown, keep `nudge_pending` until reconciled against the provider. Do not blindly resend a batch or clear the reservation. A confirmed submission increments the count and writes the audit entry in one transaction. General-purpose `/sms` rejects quote reminders.
+
+**Rollout.** Apply Core migration `0029_quote_follow_up.sql` after 0028. It retains previous reminder counts from the audit log and leaves historical send times unconfirmed. Stop older reminder writers, deploy Core and then Panel. Older revision-only writes fail validation. Verify the signed inbound route, STOP history, numbering, consent and unknown delivery handling with test numbers before enabling a live line.
+
 | Method and path | Role | Status | Core call |
 | --- | --- | --- | --- |
 | `GET /v1/customers`, `GET /v1/customers/:id` | R | **Built** | `/internal/orgs/:id/customers` |
@@ -195,7 +206,9 @@ For a first appointment send `X-Expected-Profile-Id` and `Idempotency-Key` with 
 | `GET /v1/payments/payouts` | O | **Deferred** | Not in ADR-0037 phase 2/3 surface |
 | `POST /v1/payments/invoices/:id/remind` | W | **Built** | via core `/sms` |
 | `GET /v1/quotes?state=`, `GET /v1/quotes/summary` | R | **Built** | `/quotes`, `/quotes/summary` |
-| `POST /v1/quotes/nudge` | W | **Built** | `POST .../quotes/nudge` |
+| `POST /v1/quotes/:id/share` | W | **Built** | Issue a link without sending |
+| `POST /v1/quotes/:id/sent` | W | **Built** | Confirm an external send |
+| `POST /v1/quotes/nudge` | W | **Built** | Submit explicitly selected reminders |
 | `GET /v1/reviews?needsReply=&profileId=`, `GET /v1/reviews/summary` | R | **Built** | `/reviews`, `/reviews/summary` |
 | `PUT /v1/reviews/:id/reply` | W | **Built** | `PUT .../reviews/:id/reply` |
 
@@ -240,14 +253,14 @@ Business API stays read-only on core except the writes marked above. Each route 
 | `POST enquiries/jobs` | Inbox | **Built** · scoped lookup for up to 100 enquiry IDs per call |
 | `GET payments/summary`, `GET payments/invoices` | Payments, Overview, Reports | **Built** |
 | `GET payouts` | Payments | **Deferred** |
-| `GET quotes`, `GET quotes/summary`, `POST quotes/nudge` | Quotes | **Built** |
+| `GET quotes`, `GET quotes/summary`, `POST quotes/:id/sent`, `POST quotes/nudge` | Quotes | **Built** |
 | `GET reviews`, `GET reviews/summary`, `PUT reviews/:id/reply` | Reviews | **Built** |
 | `GET reports` | Reports | **Built** |
 | `GET overview` | Home | **Built** |
 | `GET members`, `documents/status` | Team, Schedule | **Deferred** (Team freeze); assignment uses document check inline |
 | `POST jobs/from-enquiry` | Enquiries accept | **Built** |
 | `POST payments/start` | Template buy, plan | **Built** |
-| `POST sms` | Enquiry reply, nudges, reminders | **Built** |
+| `POST sms` | Enquiry reply and non-quote SMS | **Built** |
 | `POST payments/invoices/:id/remind` | Payments | **Built** |
 | `GET /internal/accounts/:accountId/panel-context` | `/v1/me` enrichment | **Built** |
 

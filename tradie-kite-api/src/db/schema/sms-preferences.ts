@@ -13,6 +13,10 @@ export const smsPreferences = pgTable('org_sms_preferences', {
   consentSource: text('consent_source'),
   consentPurpose: text('consent_purpose'),
   consentVersion: text('consent_version'),
+  // A separate opt-in for quote reminders. STOP still applies to the whole number.
+  quoteConsentAt: timestamp('quote_consent_at', { withTimezone: true }),
+  quoteConsentSource: text('quote_consent_source'),
+  quoteConsentVersion: text('quote_consent_version'),
   reservedAt: timestamp('reserved_at', { withTimezone: true }),
   uncertainId: uuid('uncertain_id'),
 }, t => [

@@ -12,7 +12,9 @@ const uuid = (n: string) => `${n.repeat(8)}-${n.repeat(4)}-4${n.repeat(3)}-8${n.
 const summary = {
   winRate: 0.6, waitingCents: 932000, averageReplyHours: 4, exclusions: [],
   nudgeEligibleCount: 3, nudgeRevision: 'a'.repeat(64),
-  nudgeRecipients: ['Tom R.', 'Lisa M.', 'Hannah W.'].map((customerName, index) => ({ quoteId: uuid(String(index + 1)), customerName })),
+  nudgeRecipients: ['Tom R.', 'Lisa M.', 'Hannah W.'].map((customerName, index) => ({ quoteId: uuid(String(index + 1)), customerName,
+    reference: 'Q-' + (index + 1), phoneEnding: '0156', jobTitle: 'Tap repair', totalCents: 11000, gstCents: 1000,
+    segments: 1, message: 'Quote for tap repair. Reply STOP to opt out.' })),
   periodFrom: '2026-12-01', periodTo: '2026-12-05', waitingCount: 4,
   averageWonCents: 185000,
   previous: { winRate: 0.52, averageReplyHours: 6, averageWonCents: 170000 },
@@ -71,7 +73,7 @@ describe('Quotes', () => {
   it('nudge confirm uses the eligible count and sends a key', async () => {
     const fn = mockFetch((url) => {
       if (url.includes('/quotes/summary')) return ok(summary)
-      if (url.includes('/quotes/nudge')) return ok({ nudged: 3 })
+      if (url.includes('/quotes/nudge')) return ok({ nudged: 1 })
       if (url.includes('/quotes')) return ok({ items: [quote], nextCursor: null })
       return ok({})
     })
@@ -79,7 +81,16 @@ describe('Quotes', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Tom R.' })).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: 'Nudge open quotes' }))
     const dialog = screen.getByRole('dialog')
-    // Confirm the exact group before texting any customer.
+    const confirm = within(dialog).getByRole('button', { name: 'Send nudges' }) as HTMLButtonElement
+    expect(confirm.disabled).toBe(true)
+    const choices = within(dialog).getAllByRole('checkbox')
+    expect(choices).toHaveLength(3)
+    expect(within(dialog).getByText('Q-2 · Tap repair')).toBeTruthy()
+    expect(within(dialog).getAllByText(/Reply STOP to opt out/)).toHaveLength(3)
+    fireEvent.click(choices[0])
+    fireEvent.click(choices[1])
+    fireEvent.click(choices[0])
+    expect(within(dialog).getByRole('status').textContent).toMatch(/1 of 3 reminders selected · 1 SMS segment/)
     expect(within(dialog).getByText(/3 reminders/)).toBeTruthy()
     expect(within(dialog).getByText('Lisa M.')).toBeTruthy()
     expect(fn.mock.calls.some(([u]) => u.includes('/quotes/nudge'))).toBe(false)
@@ -87,7 +98,7 @@ describe('Quotes', () => {
     await waitFor(() => {
       const call = fn.mock.calls.find(([u]) => String(u).includes('/quotes/nudge'))
       expect(call).toBeTruthy()
-      expect(JSON.parse(call![1]?.body as string)).toEqual({ nudgeRevision: summary.nudgeRevision })
+      expect(JSON.parse(call![1]?.body as string)).toEqual({ nudgeRevision: summary.nudgeRevision, quoteIds: [uuid('2')] })
       expect(new Headers((call![1] as RequestInit).headers).get('Idempotency-Key')).toMatch(/[0-9a-f-]{36}/)
     })
   })
@@ -281,6 +292,27 @@ describe('ADR-0156 · Quote operations', () => {
     expect(screen.queryByRole('button', { name: /Create .*link|Edit draft/ })).toBeNull()
   })
 
+  it('requires explicit confirmation after external sharing and shows the first send without sending another SMS', async () => {
+    let marked = false
+    const sentAt = '2026-12-31T00:00:00Z'
+    const { writes } = setup((url) => {
+      if (url === detailUrl) return Response.json({ ...shared, sentAt: marked ? sentAt : null })
+      if (url === detailUrl + '/sent') {
+        marked = true
+        return Response.json({ id: draft.id, sentAt })
+      }
+    })
+    fireEvent.click(await screen.findByRole('button', { name: /Open quote/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sent' }))
+    expect(writes()).toHaveLength(0)
+    await screen.findByText(/Only confirm after sharing/)
+    fireEvent.click(button('Mark as sent'))
+    await screen.findByText(/0 of 2 reminders/)
+    expect(writes()).toHaveLength(1)
+    expect(JSON.parse(writes()[0][1].body as string)).toEqual({ updatedAt: draft.updatedAt })
+    expect(screen.queryByRole('button', { name: 'Mark as sent' })).toBeNull()
+  })
+
   it('keeps the quiet-hours reason distinct from a changed group', async () => {
     setup(url => {
       if (url === '/v1/quotes/nudge') return Response.json({
@@ -289,6 +321,7 @@ describe('ADR-0156 · Quote operations', () => {
     })
     await screen.findByText('Win rate')
     fireEvent.click(button('Nudge open quotes'))
+    fireEvent.click(screen.getAllByRole('checkbox')[0])
     fireEvent.click(button('Send nudges'))
     await screen.findByText('Reminders are unavailable during quiet hours.')
     expect(screen.queryByText(/reminder list changed/)).toBeNull()
@@ -302,11 +335,12 @@ describe('ADR-0156 · Quote operations', () => {
         return Response.json({ error: 'Group changed', code: 'CONFLICT', details: { code: 'NUDGE_GROUP_CHANGED' } }, { status: 409 })
       }
       if (changed && url === '/v1/quotes/summary') return Response.json({
-        ...summary, nudgeRevision: 'b'.repeat(64), nudgeEligibleCount: 1, nudgeRecipients: [{ quoteId: uuid('3'), customerName: 'Anne' }],
+        ...summary, nudgeRevision: 'b'.repeat(64), nudgeEligibleCount: 1, nudgeRecipients: [{ ...summary.nudgeRecipients[2], customerName: 'Anne' }],
       })
     })
     await screen.findByText('Win rate')
     fireEvent.click(button('Nudge open quotes'))
+    fireEvent.click(screen.getAllByRole('checkbox')[0])
     fireEvent.click(button('Send nudges'))
     await screen.findByText(/reminder list changed/)
     expect((button('Send nudges') as HTMLButtonElement).disabled).toBe(true)

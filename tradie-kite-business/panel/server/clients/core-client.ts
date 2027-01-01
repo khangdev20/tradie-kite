@@ -245,6 +245,8 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     shareQuote: (orgId, id, body, idempotencyKey, ctx) =>
       post(`${org(orgId)}/quotes/${encodeURIComponent(id)}/share`, body, { idempotencyKey, ...ctx }),
     // Up to twenty individual submissions. One attempt, below the browser's deadline.
+    markQuoteSent: (orgId, id, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/quotes/${encodeURIComponent(id)}/sent`, body, { idempotencyKey, ...ctx }),
     nudgeQuotes: (orgId, body, idempotencyKey, ctx) =>
       post(`${org(orgId)}/quotes/nudge`, body, { idempotencyKey, ...ctx }, 20_000),
     replyToReview: (orgId, reviewId, reply, idempotencyKey, ctx) =>

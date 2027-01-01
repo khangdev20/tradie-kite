@@ -380,6 +380,22 @@ describe('ADR-0173 · Independent Business Panel (websiteAddon: false)', () => {
         quoteId: '00000000-0000-0000-0000-000000000d22',
       })
 
+      const sentAt = new Date().toISOString()
+      core.markQuoteSent = async (orgId, id, _body, key, ctx) => {
+        expect(orgId).toBe(ORG_NO_SITE)
+        expect(ctx.actorProfileId).toBe(PROFILE_OWNER)
+        expect(key).toBe('confirm-send')
+        return { id, sentAt }
+      }
+      const mark = await app.inject({ method: 'POST', url: `/v1/quotes/${quoted.json().quoteId}/sent`,
+        headers: { ...ownerHeaders, 'idempotency-key': 'confirm-send' }, payload: { updatedAt: sentAt } })
+      expect(mark.statusCode, mark.body).toBe(200)
+      const later = await app.inject({ method: 'POST', url: `/v1/enquiries/${enquiryId}/reply`,
+        headers: { ...ownerHeaders, 'idempotency-key': 'later-reply' }, payload: { text: 'Following up' } })
+      expect(later.json().repliedAt).toBe(sentAt)
+      const first = await app.inject({ url: `/v1/enquiries/${enquiryId}`, headers: ownerHeaders })
+      expect(first.json()).toMatchObject({ status: 'quoted', repliedAt: sentAt })
+
       // The customer can accept before a dispatcher opens the Inbox again.
       const jobId = '00000000-0000-0000-0000-000000000e33'
       let appointment: string | null = null

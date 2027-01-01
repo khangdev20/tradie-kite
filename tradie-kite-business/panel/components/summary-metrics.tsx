@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '../lib/utils'
-import { Card, CardHeader } from './ui/card'
+import { Card } from './ui/card'
 
 const noteColours = {
   positive: 'text-emerald-800',
@@ -37,23 +37,21 @@ export function SummaryMetrics({ label, items, className }: SummaryMetricsProps)
       )}
     >
       {items.map(({ label: title, value, note, noteTone, warn }) => (
-        <Card key={title} className="gap-2 py-4 shadow-xs">
-          <CardHeader className="gap-1.5 px-5 py-0">
-            <dt className="text-sm font-medium text-muted-foreground">{title}</dt>
-            <dd
-              className={cn(
-                'text-2xl font-semibold tracking-tight tabular-nums',
-                warn ? 'text-amber-800' : 'text-foreground',
-              )}
-            >
-              {value}
-            </dd>
-            {note != null && (
-              <dd className={cn('text-xs font-medium', noteColours[noteTone ?? 'neutral'])}>
-                {note}
-              </dd>
+        <Card key={title} className="gap-1.5 px-5 py-4 shadow-xs">
+          <dt className="text-sm font-medium text-muted-foreground">{title}</dt>
+          <dd
+            className={cn(
+              'text-2xl font-semibold tracking-tight tabular-nums',
+              warn ? 'text-amber-800' : 'text-foreground',
             )}
-          </CardHeader>
+          >
+            {value}
+          </dd>
+          {note != null && (
+            <dd className={cn('text-xs font-medium', noteColours[noteTone ?? 'neutral'])}>
+              {note}
+            </dd>
+          )}
         </Card>
       ))}
     </dl>

@@ -124,6 +124,7 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B1 links and identity', () => {
     ids.tapReview = await review(A, ids.tapJob, 5)
     await review(A, ids.priyaJob, 4, 'Thanks!')
     ids.jobQuote = await quote(A, ids.sam, ids.tapJob, 6)
+    await sql`update quotes set sent_at = now() - interval '4 days' where id = ${ids.jobQuote}`
     // Drafted 6 days ago, sent 4 days ago: the task counts from sending.
     await sql`insert into quote_events (org_id, quote_id, kind, at) values (${A.orgId}, ${ids.jobQuote}, 'sent', now() - interval '4 days')`
     ids.itemQuote = await quote(A, ids.priya, null, 1)

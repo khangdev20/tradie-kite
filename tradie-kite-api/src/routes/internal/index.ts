@@ -61,7 +61,7 @@ import { InternalOrgService, type ResolvedOrg } from '../../services/internal-or
 import { InternalFacadeService } from '../../services/internal-facade.service'
 import { db } from '../../config/db'
 import { createPanelRecord, requirePanelOwner } from '../../services/panel-create.service'
-import { getPanelQuote, savePanelQuote, sharePanelQuote } from '../../services/panel-quote.service'
+import { getPanelQuote, markQuoteSent, savePanelQuote, sharePanelQuote } from '../../services/panel-quote.service'
 import {
   changePanelInvoice, getInvoiceJob, getPanelInvoice, listInvoiceJobs, previewPanelInvoice,
 } from '../../services/panel-invoice.service'
@@ -330,6 +330,9 @@ export async function internalRoutes(fastify: FastifyInstance) {
     const parsed = sendSmsBodySchema.safeParse(request.body)
     if (!parsed.success) {
       throw new AppError('Invalid SMS body.', 422, 'VALIDATION', parsed.error.issues)
+    }
+    if (parsed.data.purpose === 'quote_nudge') {
+      throw new AppError('Review and select quotes first.', 422, 'VALIDATION')
     }
     const idempotencyKey = requireIdempotencyKey(request)
     const scope = `internal.sms:${org.orgId}:${parsed.data.purpose}:${idempotencyKey}`
@@ -713,16 +716,24 @@ export async function internalRoutes(fastify: FastifyInstance) {
     return reply.send({ success: true, data })
   })
 
+  fastify.post<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/quotes/:id/sent', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const id = requireUuid(request.params.id, 'quote id')
+    const { updatedAt } = parseOrThrow(panelQuoteShareSchema, request.body, 'quote version')
+    const data = await markQuoteSent(org, panelCreateContext(request), id, updatedAt)
+    return reply.send({ success: true, data })
+  })
+
   fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/quotes/nudge', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
     const { profileId, requestId } = panelCreateContext(request)
-    const { nudgeRevision } = parseOrThrow(nudgeQuotesBodySchema, request.body, 'reminder confirmation')
+    const { nudgeRevision, quoteIds } = parseOrThrow(nudgeQuotesBodySchema, request.body, 'reminder confirmation')
     const data = await idempotentWrite(request, org, {
       name: 'quotes.nudge',
-      hashPayload: { profileId, nudgeRevision },
+      hashPayload: { profileId, nudgeRevision, quoteIds },
       matchRequest: true,
       schema: nudgeQuotesResponseSchema,
-      run: () => InternalFacadeService.nudgeQuotes(org, requestId, profileId, nudgeRevision),
+      run: () => InternalFacadeService.nudgeQuotes(org, requestId, profileId, nudgeRevision, quoteIds),
       // Per-quote `quote.nudged` rows are written by the service; this is the batch summary.
       audit: { action: 'quote.nudge_batch', entity: 'quote', changes: (d) => ({ nudged: d.nudged }) },
     })

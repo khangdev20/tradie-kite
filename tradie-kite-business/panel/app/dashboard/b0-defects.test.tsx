@@ -41,7 +41,9 @@ const overviewResponse = {
 const reports = { period: 'quarter', revenueCents: 3505000, jobsCount: 118, averageJobCents: 29500, repeatRate: 0.41, weeklyRevenueCents: [182000], basGstCollectedCents: 318636, basGstOnExpensesCents: 41200, exclusions: [] }
 const quotesSummary = { winRate: 0.6, waitingCents: 932000, averageReplyHours: 4, exclusions: [], nudgeEligibleCount: 3,
   gstRegistered: true, nudgeRevision: 'a'.repeat(64),
-  nudgeRecipients: ['Tom R.', 'Alex H.', 'Jo S.'].map((customerName, i) => ({ quoteId: uuid(String(i + 5)), customerName })),
+  nudgeRecipients: ['Tom R.', 'Alex H.', 'Jo S.'].map((customerName, i) => ({ quoteId: uuid(String(i + 5)), customerName,
+    reference: 'Q-' + (i + 5), phoneEnding: '0156', jobTitle: 'Tap repair', totalCents: 11000, gstCents: 1000,
+    segments: 1, message: 'Quote for tap repair. Reply STOP to opt out.' })),
 }
 const quote = (id: string, name: string) => ({ id, customerName: name, state: 'opened', totalCents: 160000, openedCount: 2, sentAt: '2026-11-20T00:00:00Z', lastOpenedAt: null })
 const review = (id: string, name: string) => ({ id, rating: 5, body: `Review from ${name}`, customerName: name, reply: null, createdAt: '2026-12-01T00:00:00Z', profileId: null })

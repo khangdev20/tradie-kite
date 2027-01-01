@@ -6,7 +6,7 @@ import { customerWebOrigin } from '../config/integrations'
 import { idempotencyKeys } from '../db/schema/audit'
 import { customers } from '../db/schema/customers'
 import { jobs } from '../db/schema/jobs'
-import { quoteEvents, quoteItems, quotes } from '../db/schema/quotes'
+import { quoteItems, quotes } from '../db/schema/quotes'
 import { organisations } from '../db/schema/teams'
 import { tradies } from '../db/schema/tradies'
 import { AppError } from '../utils/errors'
@@ -173,7 +173,7 @@ export async function issueQuoteLink(tx: DbTransaction, orgId: string, id: strin
   if (terms.valid_until < org.today) throw new AppError('This quote has expired.', 409, 'QUOTE_EXPIRED')
   if (quote.status === 'draft' || !quote.validUntil) {
     await tx.update(quotes).set({ status: 'sent', validUntil: terms.valid_until }).where(ownQuote(orgId, id))
-    await tx.insert(quoteEvents).values({ orgId, quoteId: id, kind: 'sent' })
+    // Issuing a private URL locks prices. Only an explicit send confirmation starts reminders.
   }
   const { token } = await issueDocumentLink(tx, orgId, id, 'quote', new Date(terms.expiry))
   url.hash = token

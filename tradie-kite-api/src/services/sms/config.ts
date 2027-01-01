@@ -6,6 +6,8 @@ import { AppError } from '../../utils/errors'
 
 export const PURPOSE = 'missed_call_reply'
 export const CONSENT_VERSION = 'missed-call-v1'
+export const QUOTE_OPT_IN = 'START QUOTE SMS'
+export const QUOTE_VERSION = 'quote-reminders-v1'
 export const OPT_IN = 'START MISSED CALL SMS'
 export const EVENT = 'internal.missed-call-sms'
 export const DAY = 86_400_000

@@ -149,6 +149,7 @@ export interface CoreApiClient {
   createQuote(orgId: string, body: PanelQuoteDraft, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteSaved>
   updateQuote(orgId: string, id: string, body: PanelQuoteUpdate, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteSaved>
   shareQuote(orgId: string, id: string, body: PanelQuoteShare, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteLink>
+  markQuoteSent(orgId: string, id: string, body: PanelQuoteShare, idempotencyKey: string, ctx: CoreCallContext): Promise<{ id: string; sentAt: string }>
   nudgeQuotes(orgId: string, body: NudgeQuotesBody, idempotencyKey: string, ctx: CoreCallContext): Promise<{ nudged: number }>
   replyToReview(orgId: string, reviewId: string, reply: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
   createInvoice(orgId: string, body: PanelInvoiceCreateBody, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelInvoiceSaved>
@@ -175,7 +176,7 @@ export function unsupportedCoreFacade(): Pick<
   | 'listReviews' | 'getPanelContext' | 'updateCustomerNotes' | 'scheduleJob' | 'assignJob' | 'nudgeQuotes'
   | 'replyToReview' | 'remindInvoice' | 'switchProfile'
   | 'createCustomer' | 'createJob'
-  | 'getQuote' | 'createQuote' | 'updateQuote' | 'shareQuote'
+  | 'getQuote' | 'createQuote' | 'updateQuote' | 'shareQuote' | 'markQuoteSent'
   | 'listInvoiceJobs' | 'getInvoiceJob' | 'getInvoice' | 'previewInvoice' | 'createInvoice' | 'issueInvoice' | 'shareInvoice'
 > {
   return {
@@ -200,6 +201,7 @@ export function unsupportedCoreFacade(): Pick<
     createQuote: notWired('createQuote'),
     updateQuote: notWired('updateQuote'),
     shareQuote: notWired('shareQuote'),
+    markQuoteSent: notWired('markQuoteSent'),
     getReviewsSummary: notWired('getReviewsSummary'),
     listReviews: notWired('listReviews'),
     getPanelContext: notWired('getPanelContext'),

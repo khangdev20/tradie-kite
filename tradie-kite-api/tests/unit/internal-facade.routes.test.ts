@@ -184,14 +184,16 @@ describe('internal facade routes', () => {
   })
 
   it('nudges quotes and returns the count', async () => {
+    const quoteIds = ['ad3d3edc-8f89-4c0e-83ed-3f773cb30623', '58e913ad-347f-4d32-be5d-b509bfced8a8']
     facade.nudgeQuotes.mockResolvedValue({ nudged: 2 })
     const app = await build()
     const res = await app.inject({
       method: 'POST', url: `/internal/orgs/${ORG}/quotes/nudge`, headers: { ...auth, 'idempotency-key': 'k3', 'x-actor-profile-id': PROFILE },
-      payload: { nudgeRevision: 'a'.repeat(64) },
+      payload: { nudgeRevision: 'a'.repeat(64), quoteIds },
     })
     expect(res.statusCode).toBe(200)
     expect(res.json().data).toEqual({ nudged: 2 })
+    expect(facade.nudgeQuotes).toHaveBeenCalledWith(expect.anything(), expect.any(String), PROFILE, 'a'.repeat(64), quoteIds)
   })
 
   it('validates review reply and invoice remind inputs', async () => {

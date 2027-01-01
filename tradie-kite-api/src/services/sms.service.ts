@@ -3,7 +3,8 @@ import twilio from 'twilio'
 import type { SmsPurpose } from '@tradiemate/contracts'
 import { env } from '../config/env'
 import { assertPanelSmsAllowed } from './sms/preferences'
-import { mobile } from './sms/config'
+import { mobile, unavailable } from './sms/config'
+import { deliverText } from './sms/provider'
 import { redis } from '../utils/redis'
 import { AppError } from '../utils/errors'
 
@@ -34,7 +35,7 @@ export async function sendOtpSms(to: string, code: string): Promise<void> {
   await sendSms(to, `Your TradieKite verification code is ${code}. It expires in 5 minutes.`)
 }
 
-const MARKETING_PURPOSES: SmsPurpose[] = ['quote_nudge', 'review_request']
+const MARKETING_PURPOSES: SmsPurpose[] = ['review_request']
 const OPT_OUT_LINE = '\nReply STOP to opt out.'
 
 function phoneHash(orgId: string, phone: string): string {
@@ -116,6 +117,8 @@ export type TransactionalSmsInput = {
   body: string
   purpose: SmsPurpose
   timezone?: string
+  // The quote service owns final authorisation and the durable per-quote reservation.
+  beforeQuoteSend?: () => Promise<string>
 }
 
 /**
@@ -130,6 +133,16 @@ export async function sendTransactionalSms(input: TransactionalSmsInput): Promis
   }
   assertQuietHours(input.purpose, timezone)
   await assertRateLimits(input.orgId, phone ?? input.to)
+  if (input.purpose === 'quote_nudge') {
+    if (!phone || !input.beforeQuoteSend) throw unavailable()
+    const from = await input.beforeQuoteSend()
+    try {
+      return { messageId: await deliverText(from, phone, input.body) }
+    } catch {
+      // Provider exceptions may contain contact details. Retain the pending reservation for review.
+      throw new AppError('Reminder delivery needs review.', 502, 'SMS_UNKNOWN')
+    }
+  }
   await assertPanelSmsAllowed(input.orgId, input.to)
 
   let body = input.body

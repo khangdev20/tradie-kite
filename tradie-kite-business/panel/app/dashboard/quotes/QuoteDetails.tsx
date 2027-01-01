@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import type { PanelQuoteDetail } from '@tradiemate/contracts/panel'
-import { useQuote, useShareQuote } from '../../../lib/queries/facade'
-import { formatAUD, formatDate } from '../../../lib/format'
-import { FormDialog } from '../../../components/form-dialog'
+import { quoteReference, type PanelQuoteDetail } from '@tradiemate/contracts/panel'
+import { useQuote, useShareQuote, useMarkQuoteSent } from '../../../lib/queries/facade'
+import { usePanelSession } from '../../panel-session'
+import { formatAUD, formatDate, formatDateTime } from '../../../lib/format'
+import { FormDialog, useIntentKey } from '../../../components/form-dialog'
 import { SavedLines } from '../../../components/price-lines'
 import { CreateLink } from '../../../components/private-link'
 import { LoadingState, ErrorState } from '../../../components/states'
@@ -17,11 +18,14 @@ const decisions = {
   draft: 'Draft', sent: 'Awaiting response', accepted: 'Accepted', declined: 'Declined', expired: 'Expired',
 } as const
 
-type Step = { name: 'view' } | { name: 'edit' | 'share'; snapshot: PanelQuoteDetail }
+type Step = { name: 'view' } | { name: 'edit' | 'share' | 'mark'; snapshot: PanelQuoteDetail }
 
 export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void }) {
   const quote = useQuote(id)
+  const { timezone } = usePanelSession()
   const share = useShareQuote()
+  const mark = useMarkQuoteSent()
+  const intent = useIntentKey()
   const [step, setStep] = useState<Step>({ name: 'view' })
 
   function reload() {
@@ -38,6 +42,27 @@ export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void 
         onReload={reload}
         onSaved={reload}
       />
+    )
+  }
+
+  if (step.name === 'mark') {
+    const current = step.snapshot
+    const payload = { id, updatedAt: current.updatedAt }
+    return (
+      <FormDialog
+        title="Confirm external send"
+        pending={mark.isPending}
+        dirty={false}
+        error={mark.error?.message}
+        submitLabel="Mark as sent"
+        onCancel={reload}
+        onSubmit={() => mark.mutate({ ...payload, idempotencyKey: intent(payload) }, { onSuccess: reload })}
+      >
+        <p className="break-words text-sm">Have you sent quote <strong>{quoteReference(id)}</strong> for AUD {formatAUD(current.totalCents)} to <strong>{current.customerName}</strong>?</p>
+        <p className="text-sm text-muted-foreground">
+          Only confirm after sharing the link with the customer. This records the first send now and starts the 72-hour wait for reminders. It won’t send a message.
+        </p>
+      </FormDialog>
     )
   }
 
@@ -62,7 +87,7 @@ export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void 
           {current.validUntil
             ? `The original expiry stays at ${formatDate(current.validUntil, 'UTC')}.`
             : 'The quote becomes read-only when you create the link.'}{' '}
-          You’ll need to copy and send the link yourself.
+          Send the link yourself.{!current.sentAt && ' Then reopen this quote and choose Mark as sent.'}
         </p>
       </CreateLink>
     )
@@ -87,9 +112,15 @@ export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void 
         <div className="space-y-4">
           <div className="space-y-1 break-words">
             <StatusBadge tone={current.status === 'accepted' ? 'positive' : current.status === 'declined' ? 'danger' : 'neutral'}>
-              {decisions[current.status]}
+              {current.status === 'sent' && !current.sentAt ? 'Send not confirmed' : decisions[current.status]}
             </StatusBadge>
             <h3 className="pt-1 text-base font-semibold text-foreground">{current.customerName}</h3>
+            <p className="text-xs text-muted-foreground">{quoteReference(id)}</p>
+            {current.sentAt && (
+              <p role="status" className="text-sm text-foreground">
+                Sent {formatDateTime(current.sentAt, timezone ?? undefined)} · {current.nudgeCount ?? 0} of 2 reminders
+              </p>
+            )}
             {current.jobId && (
               <p className="text-sm text-foreground">Linked job · {current.jobTitle || 'Untitled job'}</p>
             )}
@@ -120,7 +151,12 @@ export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void 
                   Edit draft
                 </Button>
               )}
-              <Button type="button" onClick={() => setStep({ name: 'share', snapshot: current })}>
+              {current.status === 'sent' && !current.sentAt && current.validUntil && (
+                <Button type="button" onClick={() => { mark.reset(); setStep({ name: 'mark', snapshot: current }) }}>
+                  Mark as sent
+                </Button>
+              )}
+              <Button type="button" variant={current.status === 'sent' ? 'outline' : 'default'} onClick={() => setStep({ name: 'share', snapshot: current })}>
                 {current.status === 'sent' ? 'Create another link' : 'Create link'}
               </Button>
             </div>
