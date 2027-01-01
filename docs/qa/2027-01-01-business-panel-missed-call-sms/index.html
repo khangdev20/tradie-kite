@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-232 · TradieKite · SMS sau cuộc gọi nhỡ</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f7;color:#162e2a;font:16px/1.58 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1230px;padding:30px 22px;margin:auto}
+header,section{padding:clamp(18px,3vw,34px);margin-bottom:22px;background:white;border:1px solid #dde5e3;border-radius:14px}
+h1,h2,h3{color:#104f40;letter-spacing:-.027em;line-height:1.23;margin:0 0 12px}h1{font-size:clamp(30px,4vw,46px)}h2{font-size:25px}
+p{margin:0 0 16px;max-width:98ch}.kicker,small{font-size:13px;font-weight:650;text-transform:uppercase;letter-spacing:.08em;color:#4c7167}small{margin-right:10px}
+nav{display:flex;flex-wrap:wrap;column-gap:22px}nav a,footer a{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:600}
+a{color:#0a6550;text-underline-offset:4px}a:focus-visible{outline:3px solid #0d6d54;outline-offset:4px}
+code{background:#f0f5f4;padding:2px 6px;border-radius:4px}aside{background:#fff7e5;border-left:3px solid #ba821c;color:#543d17;padding:13px 16px;margin:12px 0}
+.pair{display:grid;align-items:start;gap:24px;grid-template-columns:minmax(0,3fr) minmax(0,1fr)}
+.duo{max-width:810px;grid-template-columns:repeat(2,minmax(0,1fr));margin:auto}figure{margin:0;min-width:0}figure a,img{display:block}img{width:100%;height:auto;border:1px solid #dce5e1;border-radius:10px}figcaption{margin:10px 0 6px;color:#3f5b53;font-size:14px}
+table{border-collapse:collapse;margin:18px 0 24px;width:100%;font-size:15px}td,th{text-align:left;padding:13px 8px;border-bottom:1px solid #dce5e1;vertical-align:top}th{width:25%}strong{font-weight:650}
+ul{padding-left:22px}li{margin-bottom:10px}footer{text-align:center}.docs{display:grid;gap:24px}
+@media(max-width:750px){main{padding:10px}.pair{grid-template-columns:1fr}.pair figure:last-child,.duo figure{margin:auto;max-width:390px}td,th{display:block;width:auto;padding:4px 0;border:0}tr{display:block;border-bottom:1px solid #dce5e1;padding:9px 0}}
+</style>
+</head>
+<body><main id="top">
+<header>
+<p class="kicker">TradieKite · Business Panel &nbsp; / &nbsp; TRAD-232 &nbsp; / &nbsp; 01.01.2027</p>
+<h1>SMS sau cuộc gọi nhỡ</h1>
+<p>Đã kiểm tra commit <code>ae1dcfe</code> theo ADR-0180. Core lưu lựa chọn nhận tin theo số và doanh nghiệp, kiểm tra lại trước khi gửi rồi giữ lượt để ngăn gửi trùng. Business Panel hoạt động độc lập với Website Add-on.</p>
+<aside><strong>Chỉ kiểm thử cục bộ.</strong> Tính năng mặc định tắt. Không mở đầu số, không gửi SMS thật, không thay đổi dịch vụ GCP. Ảnh chụp Chrome dùng bản build production, phiên đăng nhập, dữ liệu và API mô phỏng. Kiểm thử API dùng PostgreSQL và Redis tạm, cùng đầu gửi giả.</aside>
+<nav aria-label="Mục lục"><a href="#checks">Kiểm thử</a><a href="#settings">Cài đặt</a><a href="#confirm">Xác nhận</a><a href="#roles">Quyền</a><a href="#unsubscribe">Hủy nhận tin</a><a href="#limits">Phạm vi phát hành</a></nav>
+</header>
+<section id="checks"><h2>Kết quả kiểm thử</h2>
+<table><tbody>
+<tr><th scope="row">Dữ liệu và API</th><td><strong>919 bài đạt, không bỏ qua.</strong> Core 779, Business API 126 và Business worker 14. Chạy <code>npm run ci:db-tests</code> sau khi áp dụng migration trên cụm PostgreSQL sạch. Kiểm tra quyền tách biệt của Core API và worker.</td></tr>
+<tr><th scope="row">Đường gửi SMS</th><td>14 bài tích hợp có chữ ký webhook thử nghiệm và 9 bài kiểm tra giờ gửi, số điện thoại và domain. Đã thử hai worker đồng thời, gửi lặp, STOP khi chờ, trạng thái Redis không sẵn sàng, thay khóa, đổi hoặc thu hồi liên kết, hai tổ chức, Owner và Manager. Kiểm tra mốc 08 giờ, 19 giờ và ngày đổi giờ mùa hè tại Sydney.</td></tr>
+<tr><th scope="row">Mất dịch vụ</th><td>Dừng hẳn cụm PostgreSQL thử nghiệm đầu tiên. Cả hai webhook đã ký trả HTTP 503 và bước điều phối dừng trước khi tra cứu nhà cung cấp. Khi mô phỏng timeout lúc gửi, vẫn giữ chặn quá 24 giờ để đối soát.</td></tr>
+<tr><th scope="row">Panel và build</th><td><strong>223 bài giao diện đạt.</strong> Type-check API và Panel, build contracts, Core, Next.js, OpenNext và thử HTTP bằng Wrangler đều qua. Lint không có lỗi, còn một cảnh báo có sẵn về <code>_flags</code> tại <code>server/routes/sites.ts</code> dòng 150.</td></tr>
+<tr><th scope="row">Trình duyệt</th><td>Playwright kiểm tra tám trạng thái ở 1440 × 900, 390 × 844, 320 × 844 và 720 × 450. Đã thu cây trợ năng cho cả 32 trạng thái. Không tràn ngang hoặc có lỗi JavaScript. Axe không phát hiện vi phạm với các nhóm wcag2a, wcag2aa và wcag21aa. Nhấn ảnh để mở kích thước gốc.</td></tr>
+</tbody></table>
+<figure><a href="checks.png"><img src="checks.png" alt="Kết quả CI, Vitest, build, Wrangler, thử mất kết nối và 32 trạng thái Chrome"></a><figcaption>Chạy các bộ kiểm thử và thử mất kết nối. Mong đợi các kiểm thử đạt, hệ thống từ chối xử lý khi mất DB. Ảnh chụp trích đoạn nhật ký thật đã lọc cho thấy kết quả này và một cảnh báo lint.</figcaption></figure>
+</section>
+<section id="settings"><h2><small>01</small> Cài đặt theo vai trò</h2><p>Owner mở Settings → SMS & Automations để xem trước nội dung, chi phí có thể phát sinh, giờ và tần suất gửi. Manager chỉ được xem. Phía máy chủ xác minh hồ sơ, vai trò, phiên bản cài đặt và khóa chống ghi lặp.</p><div class="pair"><figure><a href="off1440.png"><img src="off1440.png" alt="Cài đặt mặc định tắt trên màn hình rộng 1440 px"></a><figcaption>Mở với quyền Owner ở 1440 × 900. Công tắc phải tắt khi chưa chọn bật. Màn hình hiển thị Off và nội dung xem trước.</figcaption></figure><figure><a href="off390.png"><img src="off390.png" alt="Màn hình Owner trên điện thoại, công tắc tắt và giới hạn gửi"></a><figcaption>Mở trên điện thoại rộng 390 px. Các thẻ phải đọc được theo chiều dọc. Hai thẻ xếp thành một cột.</figcaption></figure></div></section>
+<section id="confirm"><h2><small>02</small> Bật có xác nhận, tắt ngay</h2><p>Đã thao tác bằng Space, Tab, Escape và Enter. Khi hủy, focus quay về công tắc và chưa có lệnh ghi. Xác nhận bật rồi tắt tạo đúng hai yêu cầu theo thứ tự bật, tắt.</p><div class="pair"><figure><a href="confirm1440.png"><img src="confirm1440.png" alt="Hộp xác nhận bật tính năng trên desktop với thông báo giới hạn và phí"></a><figcaption>Nhấn Space trên công tắc. Hộp thoại cần giữ focus và yêu cầu xác nhận. Tab vẫn ở trong hộp thoại, Escape trả focus về công tắc.</figcaption></figure><figure><a href="confirm390.png"><img src="confirm390.png" alt="Hộp thoại bật trả lời tự động trên màn hình 390 px"></a><figcaption>Mở hộp thoại trên điện thoại. Cần thấy cả hai lựa chọn. Nút bật và hủy hiển thị trọn vẹn.</figcaption></figure></div></section>
+<section id="roles"><h2><small>03</small> Chặn thay đổi ngoài quyền</h2><p>Quyền gửi phụ thuộc vào trạng thái đường dây, cơ chế hủy và liên kết yêu cầu. Chuyển đổi trạng thái không phát lại các cuộc gọi trước đó.</p><div class="pair"><figure><a href="manager1440.png"><img src="manager1440.png" alt="Manager chỉ đọc phần thiết lập SMS"></a><figcaption>Mở với quyền Manager. Công tắc phải bị khóa. Màn hình nêu rõ chỉ Owner được thay đổi, API trả 403 cho thao tác ghi của Manager.</figcaption></figure><figure><a href="blocked390.png"><img src="blocked390.png" alt="Thông báo thiếu liên kết nhận yêu cầu và công tắc bị vô hiệu hóa"></a><figcaption>Thu hồi liên kết biểu mẫu. Hệ thống phải ngăn bật. Công tắc bị khóa và có chỉ dẫn mở Enquiries.</figcaption></figure></div></section>
+<section id="unsubscribe"><h2><small>04</small> Hủy nhận tin không cần đăng nhập</h2><p>Đầu gửi hai chiều hướng dẫn khách trả lời STOP. Tin từ đầu gửi một chiều có liên kết hủy hiệu lực 31 ngày. Trang hủy lấy mã từ phần sau dấu #, xóa khỏi thanh địa chỉ và gửi trong nội dung POST, không kèm cookie.</p><div class="pair"><figure><a href="unsub1440.png"><img src="unsub1440.png" alt="Trang Text preferences xác nhận đã hủy nhận tin mà không cần tài khoản"></a><figcaption>Mở liên kết hủy. Khách phải nhận xác nhận mà không đăng nhập. Trang thành công xuất hiện, không gọi API phiên đăng nhập và không có số điện thoại.</figcaption></figure><figure><a href="unsub390.png"><img src="unsub390.png" alt="Xác nhận hủy nhận tin trên màn hình 390 px"></a><figcaption>Mở trên điện thoại. Cần biết tin đã giao cho nhà cung cấp có thể vẫn đến. Thông báo hiển thị và giải thích giới hạn này.</figcaption></figure></div></section>
+<section><h2><small>05</small> Trạng thái khác trên điện thoại</h2>
+<div class="pair duo"><figure><a href="on390.png"><img src="on390.png" alt="Công tắc On sau khi chủ doanh nghiệp xác nhận"></a><figcaption>Xác nhận bật. Trạng thái phải đổi sau khi lưu. API thử trả phiên bản mới và Panel hiển thị On.</figcaption></figure><figure><a href="retry390.png"><img src="retry390.png" alt="Thông báo chưa thể xác nhận và nút thử lại trên điện thoại"></a><figcaption>Mô phỏng HTTP 503. Cần tránh báo hủy thành công. Trang báo lỗi, cho phép thử lại và xác nhận sau lần gửi thứ hai.</figcaption></figure></div>
+</section>
+<section id="limits"><h2>Phạm vi phát hành</h2>
+<ul>
+<li>Chủ dự án đã duyệt ADR-0180. Chưa duyệt mở đường dây thật. Cần chạy migration Core <code>0027_sms_preferences.sql</code> và thay đồng bộ API, worker cùng Panel trước khi bật. Cần xác minh đầu số, dữ liệu STOP cũ, webhook, cài đặt khóa và liên kết tiếp nhận thực tế.</li>
+<li>Quy ước triển khai ban đầu dùng từ khóa <code>START MISSED CALL SMS</code> cho đồng ý riêng, tối đa 5 giây cho cuộc kết nối ngắn, tối đa 5 phút cho sự kiện và hiệu lực 31 ngày cho liên kết hủy. Chỉ gửi từ 08 giờ đến trước 19 giờ địa phương, tối đa một SMS mỗi 24 giờ cho một số trong mỗi doanh nghiệp.</li>
+<li>Đã thử đầu gửi giả, không kiểm tra đường dây hoặc tin nhắn thực, DNS, đăng nhập thật hay hệ thống nhà cung cấp. Khi chưa biết kết quả gửi, giữ chặn đến khi có đối soát. Không tự gửi bù.</li>
+<li>Chưa kiểm tra trực tiếp VoiceOver, NVDA và thu phóng trình duyệt 200%. Viewport 720 × 450 chỉ kiểm tra bố cục hẹp. Kiểm tra tự động không bao phủ toàn bộ trải nghiệm dùng trình đọc màn hình.</li>
+</ul><div class="docs">
+<figure><a href="adr.png"><img src="adr.png" alt="ADR-0180 đã được duyệt với ba quyết định và ba rủi ro"></a><figcaption>Dựng tài liệu ADR sau khi ghi nhận phê duyệt. Mong đợi đúng trạng thái và sáu ô đã chọn trước metadata. Tài liệu hiển thị APPROVED cùng đủ sáu ô.</figcaption></figure>
+<figure><a href="guide.png"><img src="guide.png" alt="Trang hướng dẫn vận hành với quy tắc đồng ý và giờ gửi"></a><figcaption>Dựng hướng dẫn vận hành. Tài liệu phải phân biệt kiểm thử với thực tế. Nội dung mở đầu xác nhận chỉ diễn tập và nêu cách bật, tắt, cách khách đồng ý và giới hạn gửi.</figcaption></figure>
+</div></section>
+<footer><a href="#top">Về đầu báo cáo</a></footer>
+</main></body></html>
