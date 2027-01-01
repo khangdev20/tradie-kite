@@ -502,7 +502,7 @@ function TimeGridViewInner<TMeta extends Record<string, unknown>>({
 
   return (
     <div
-      role="grid"
+      role="region"
       aria-label={view === 'week' ? 'Week schedule' : 'Day schedule'}
       className="flex flex-col flex-1 min-h-0 overflow-hidden"
       style={{ backgroundColor: tokens.bgCanvas }}

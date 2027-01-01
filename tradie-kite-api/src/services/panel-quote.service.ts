@@ -1,4 +1,4 @@
-import { enquiryCustomer } from './enquiry-customer'
+import { enquiryCustomer, enquiryJobContext } from './enquiry-customer'
 import type { QuoteFromEnquiry } from '@tradiemate/contracts'
 import { and, eq, sql } from 'drizzle-orm'
 import {
@@ -25,7 +25,7 @@ async function requireQuoteActor(tx: DbTransaction, org: ResolvedOrg, profileId:
 export function getPanelQuote(org: ResolvedOrg, profileId: string, id: string) {
   return db.transaction(async tx => {
     await requireQuoteActor(tx, org, profileId)
-    const [quote] = await tx.select({ ...quoteFields, customerName: customers.name, jobTitle: jobs.title })
+    const [quote] = await tx.select({ ...quoteFields, fromEnquiry: sql<boolean>`${quotes.enquiryId} is not null`, jobScheduledAt: jobs.scheduledAt, jobStatus: jobs.status, customerName: customers.name, jobTitle: jobs.title })
       .from(quotes)
       .innerJoin(customers, and(eq(customers.orgId, quotes.orgId), eq(customers.id, quotes.customerId)))
       .leftJoin(jobs, and(eq(jobs.orgId, quotes.orgId), eq(jobs.id, quotes.jobId), eq(jobs.customerId, quotes.customerId)))
@@ -36,7 +36,7 @@ export function getPanelQuote(org: ResolvedOrg, profileId: string, id: string) {
     const items = await quoteLines(tx, org.orgId, id)
     if (!items.length) throw unavailableQuote()
     return panelQuoteDetailSchema.parse({
-      ...quote, createdAt: quote.createdAt.toISOString(), updatedAt: quote.updatedAt.toISOString(),
+      ...quote, jobScheduledAt: quote.jobScheduledAt?.toISOString() ?? null, createdAt: quote.createdAt.toISOString(), updatedAt: quote.updatedAt.toISOString(),
       gstRegistered: business.gstRegistered === true, items,
     })
   })
@@ -105,7 +105,9 @@ export function quoteFromEnquiry(org: ResolvedOrg, ctx: PanelWriteContext, input
     const draft = await writeQuoteDraft(tx, orgId, { customerId, jobId: job?.id,
       items: [{ kind: 'labour', description: input.message.slice(0, 250), quantity: 1, unitPriceCents: input.amountCents }],
     })
-    await tx.update(quotes).set({ enquiryId: input.enquiryId }).where(ownQuote(orgId, draft.id))
+    await tx.update(quotes).set({
+      enquiryId: input.enquiryId, enquiryJob: job ? null : enquiryJobContext(input),
+    }).where(ownQuote(orgId, draft.id))
     const result = { customerId, quoteId: draft.id }
     await InternalAuditService.write({ orgId, requestId, profileId, accountId, action: 'quote.from_enquiry',
       entity: 'quote', entityId: draft.id, changes: { enquiryId: input.enquiryId, customerId } }, tx)

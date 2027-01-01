@@ -214,6 +214,11 @@ describe('ADR-0173 · Independent Business Panel (websiteAddon: false)', () => {
       expect(openapi.paths['/v1/intake-link'].get).toBeTruthy()
       expect(openapi.paths['/public/panel/enquiries/{key}'].post).toBeTruthy()
 
+      const appointment = openapi.paths['/v1/jobs/{id}/schedule'].patch
+      for (const name of ['X-Expected-Profile-Id', 'Idempotency-Key']) {
+        expect(appointment.parameters).toContainEqual(expect.objectContaining({ name, required: true }))
+      }
+      expect(openapi.components.schemas.ScheduleResponse.properties.unscheduledJobs).toBeTruthy()
       // A02: schedule from/to query parameters are required.
       const scheduleParams = openapi.paths['/v1/schedule'].get.parameters as Array<{ name: string; required: boolean }>
       expect(scheduleParams.find((p) => p.name === 'from')?.required).toBe(true)
@@ -374,6 +379,23 @@ describe('ADR-0173 · Independent Business Panel (websiteAddon: false)', () => {
         status: 'quoted',
         quoteId: '00000000-0000-0000-0000-000000000d22',
       })
+
+      // The customer can accept before a dispatcher opens the Inbox again.
+      const jobId = '00000000-0000-0000-0000-000000000e33'
+      let appointment: string | null = null
+      core.enquiryJobs = async (orgId, ids, ctx) => {
+        expect(orgId).toBe(ORG_NO_SITE)
+        expect(ctx.actorProfileId).toBe(PROFILE_OWNER)
+        expect(ids).toEqual([enquiryId])
+        return [{ enquiryId, jobId, scheduledAt: appointment, status: 'UPCOMING' }]
+      }
+      const waiting = await app.inject({ url: '/v1/enquiries?status=booked', headers: ownerHeaders })
+      expect(waiting.json().items[0]).toMatchObject({ id: enquiryId, status: 'booked', linkedJob: { jobId, scheduledAt: null } })
+      const quotesOnly = await app.inject({ url: '/v1/enquiries?status=quoted', headers: ownerHeaders })
+      expect(quotesOnly.json().items).toEqual([])
+      appointment = '2027-01-14T02:30:00.000Z'
+      const detail = await app.inject({ url: `/v1/enquiries/${enquiryId}`, headers: ownerHeaders })
+      expect(detail.json()).toMatchObject({ jobId, linkedJob: { jobId, scheduledAt: appointment } })
 
       const linked = await app.inject({
         method: 'POST', url: `/v1/enquiries/${enquiryId}/accept`,

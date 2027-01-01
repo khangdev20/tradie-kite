@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import type { PanelCustomerCreateBody, PanelInvoicePreviewBody, PanelJobCreateBody } from '@tradiemate/contracts/panel'
+import type { ScheduleJobBody, PanelCustomerCreateBody, PanelInvoicePreviewBody, PanelJobCreateBody } from '@tradiemate/contracts/panel'
 import {
   createCustomer, createJob,
   createInvoice, fetchInvoiceJobs, fetchInvoiceJob, fetchInvoice, issueInvoice, previewInvoice, shareInvoice,
@@ -214,7 +214,7 @@ export function useRemindInvoice() {
 import {
   fetchOverview, fetchReports, fetchQuotes, fetchQuotesSummary, fetchReviews, fetchReviewsSummary,
   fetchQuote, saveQuote, shareQuote, type SaveQuoteInput, type ShareQuoteInput,
-  fetchSchedule, nudgeQuotes, replyToReview, assignJob,
+  fetchSchedule, scheduleJob, nudgeQuotes, replyToReview, assignJob,
 } from '../api/facade'
 
 export function useOverview() {
@@ -316,14 +316,31 @@ export function useReplyToReview() {
     },
   })
 }
-export function useAssignJob() {
+function useRefreshSchedule() {
   const qc = useQueryClient()
   const { orgId, profileId } = usePanelSession()
+  return () => Promise.all(['schedule', 'overview', 'customer-jobs', 'enquiry', 'enquiries', 'quote'].map(resource =>
+    qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, resource) })))
+}
+
+export function useScheduleJob() {
+  const refresh = useRefreshSchedule()
+  const { profileId } = usePanelSession()
+  return useMutation({
+    ...directWrite,
+    mutationFn: (vars: { jobId: string; body: ScheduleJobBody; idempotencyKey: string }) =>
+      scheduleJob(vars.jobId, vars.body, profileId, vars.idempotencyKey),
+    onSettled: refresh,
+  })
+}
+
+export function useAssignJob() {
+  const refresh = useRefreshSchedule()
+  const { profileId } = usePanelSession()
   return useMutation({
     ...directWrite,
     mutationFn: (vars: { jobId: string; profileId: string; day: string; idempotencyKey: string }) =>
       assignJob(vars.jobId, vars.profileId, vars.day, profileId, vars.idempotencyKey),
-    onSettled: () => Promise.all(['schedule', 'overview', 'customer-jobs'].map((resource) =>
-      qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, resource) }))),
+    onSettled: refresh,
   })
 }

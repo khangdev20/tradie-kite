@@ -1,6 +1,7 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, or, sql } from 'drizzle-orm'
 import type { CreateJobFromEnquiryBody } from '@tradiemate/contracts'
 import type { DbTransaction } from '../config/db'
+import { jobs } from '../db/schema/jobs'
 import { customers } from '../db/schema/customers'
 import { AppError } from '../utils/errors'
 import type { ResolvedOrg } from './internal-org.service'
@@ -22,6 +23,29 @@ export async function matchingContacts(tx: DbTransaction, orgId: string, phone: 
     id: customers.id, name: customers.name, phone: customers.phone, suburb: customers.suburb,
   }).from(customers).where(and(eq(customers.orgId, orgId), eq(storedPhoneKey, key), id ? eq(customers.id, id) : undefined))
     .orderBy(customers.id).limit(20).for('share')
+}
+
+// Both callers hold the quote row lock before resolving a job. Intake also serialises
+// against draft creation when there is no quote yet. Never combine historical duplicates.
+export async function findEnquiryJob(tx: DbTransaction, orgId: string, enquiryId: string,
+  quote?: { jobId: string | null; customerId: string }) {
+  const found = await tx.select({ id: jobs.id, customerId: jobs.customerId, enquiryId: jobs.enquiryId })
+    .from(jobs).where(and(eq(jobs.orgId, orgId), or(
+      eq(jobs.enquiryId, enquiryId), quote?.jobId ? eq(jobs.id, quote.jobId) : undefined,
+    ))).for('share')
+  const job = found[0]
+  if (found.length > 1 || (quote?.jobId && job?.id !== quote.jobId) ||
+      (job && (!job.customerId || (quote && job.customerId !== quote.customerId) ||
+        (job.enquiryId && job.enquiryId !== enquiryId)))) {
+    throw new AppError('The linked job needs review. Contact the business.', 409, 'ENQUIRY_JOB_CONFLICT')
+  }
+  return job
+}
+
+export function enquiryJobContext(input: CreateJobFromEnquiryBody) {
+  const source = input.intakeChannel === 'website' ? 'WEBSITE' as const
+    : input.intakeChannel === 'missed_call' ? 'PHONE_CALL' as const : 'PANEL' as const
+  return { source, address: input.address?.trim() || null, suburb: input.suburb?.trim() || null }
 }
 
 export async function enquiryCustomer(tx: DbTransaction, org: ResolvedOrg, input: CreateJobFromEnquiryBody) {

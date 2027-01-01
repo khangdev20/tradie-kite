@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, date, foreignKey, index, integer, numeric, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { check, date, foreignKey, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { customers } from './customers'
 import { jobs } from './jobs'
 import { invoiceItemKind, invoices } from './invoices'
@@ -14,6 +14,12 @@ export const quotes = pgTable('quotes', {
   customerId: uuid('customer_id').notNull(),
   jobId: uuid('job_id'),
   enquiryId: uuid('enquiry_id'),
+  // Private intake context until either path creates the job. Never part of quoteFields.
+  enquiryJob: jsonb('enquiry_job').$type<{
+    source: 'PHONE_CALL' | 'PANEL' | 'WEBSITE'
+    address: string | null
+    suburb: string | null
+  }>(),
   invoiceId: uuid('invoice_id'),
   status: quoteStatus('status').default('draft').notNull(),
   totalCents: integer('total_cents').notNull(),

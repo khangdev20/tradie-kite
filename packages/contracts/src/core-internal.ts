@@ -391,7 +391,20 @@ export const schedulePersonSchema = z.object({
   licenceExpiresAt: isoDateTime.nullable(),
 })
 
+export const waitingJobSchema = z.object({
+  jobId: uuid, version: z.number().int().nonnegative(), title: z.string(),
+  suburb: z.string().nullable(), customerName: z.string().nullable(), profileId: uuid.nullable(),
+})
+export type WaitingJob = z.infer<typeof waitingJobSchema>
+
+export const enquiryJobQuerySchema = z.object({ ids: z.array(uuid).min(1).max(100) }).strict()
+export const enquiryJobsSchema = z.array(z.object({
+  enquiryId: uuid, jobId: uuid, status: z.string(), scheduledAt: isoDateTime.nullable(),
+}))
+export type EnquiryJobs = z.infer<typeof enquiryJobsSchema>
+
 export const scheduleResponseSchema = z.object({
+  unscheduledJobs: z.array(waitingJobSchema).optional(),
   from: z.string(),
   to: z.string(),
   days: z.array(z.object({
@@ -492,6 +505,9 @@ export const panelQuoteDetailSchema = panelQuoteSavedSchema.extend({
   customerName: z.string(),
   jobId: uuid.nullable(),
   jobTitle: z.string().nullish(),
+  fromEnquiry: z.boolean().optional(),
+  jobStatus: z.string().nullish(),
+  jobScheduledAt: isoDateTime.nullish(),
   validUntil: dayString.nullable(),
   createdAt: isoDateTime.optional(),
   totalCents: z.number().int(),
@@ -685,6 +701,15 @@ export const listReviewsQuerySchema = cursorQuerySchema.extend({
 export const updateCustomerNotesBodySchema = z.object({
   notes: z.string().max(5000),
 })
+
+export const scheduleJobBodySchema = z.object({
+  profileId: uuid,
+  day: z.string().date(),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  timezone: z.string().trim().min(1).max(100),
+  expectedVersion: z.number().int().min(0).max(2147483647),
+}).strict()
+export type ScheduleJobBody = z.infer<typeof scheduleJobBodySchema>
 
 export const assignJobBodySchema = z.object({
   profileId: uuid,

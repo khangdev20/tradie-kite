@@ -116,8 +116,11 @@ export async function writeQuoteDraft(
 ) {
   const { customerId, jobId, items } = draft
   if (edit) {
-    const [current] = await tx.select(quoteFields).from(quotes).where(ownQuote(orgId, edit.id)).for('update')
+    const [current] = await tx.select({ ...quoteFields, enquiryId: quotes.enquiryId }).from(quotes).where(ownQuote(orgId, edit.id)).for('update')
     if (!current) throw unavailableQuote()
+    if (current.enquiryId && (current.customerId !== customerId || current.jobId !== (jobId ?? null))) {
+      throw new AppError('Keep the customer and job linked to this enquiry. Reopen the draft.', 409, 'ENQUIRY_LINK_CHANGED')
+    }
     if (current.status !== 'draft' || current.updatedAt.toISOString() !== edit.updatedAt) throw staleDraft()
   }
 

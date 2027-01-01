@@ -51,6 +51,7 @@ import {
   templateCheckoutResponseSchema,
 } from './panel-api'
 import {
+  scheduleJobBodySchema,
   assignJobBodySchema,
   cursorPageSchema,
   customerDetailSchema,
@@ -208,6 +209,7 @@ const schemas: Record<string, JsonSchema> = {
   ReviewsPage: toSchema(cursorPageSchema(reviewListItemSchema)),
   ReplyToReviewBody: toSchema(replyToReviewBodySchema),
   ScheduleResponse: toSchema(scheduleResponseSchema),
+  ScheduleJobBody: toSchema(scheduleJobBodySchema),
   AssignJobBody: toSchema(assignJobBodySchema),
   Ok: toSchema(okResponseSchema),
 }
@@ -724,6 +726,11 @@ export const panelOpenApiDocument = {
         tag: 'Facade',
         response: 'ScheduleResponse',
         requiredQuery: { from: { type: 'string', format: 'date' }, to: { type: 'string', format: 'date' } },
+      }),
+    },
+    '/v1/jobs/{id}/schedule': {
+      patch: op('Set the first appointment on a waiting job', {
+        tag: 'Facade', intent: true, body: 'ScheduleJobBody', response: 'Ok', params: { id: idParam },
       }),
     },
     '/v1/jobs/{id}/assignment': {

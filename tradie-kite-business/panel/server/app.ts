@@ -30,8 +30,7 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   app.register(cors, {
     origin: opts.panelOrigin ? [opts.panelOrigin] : false,
     credentials: true,
-    // DELETE needed for assets/domains (ADR-0035). PATCH reserved; not used by Native routes yet.
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'X-Expected-Profile-Id', 'Authorization', 'Idempotency-Key', 'If-Match'],
   })
   app.addHook('onRequest', (request, reply, done) => {

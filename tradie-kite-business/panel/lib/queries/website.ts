@@ -83,7 +83,9 @@ export function useAcceptEnquiry() {
       void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'overview') })
       void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'enquiry', id) })
       void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'enquiries') })
-      void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'schedule') })
+      for (const resource of ['schedule', 'quotes', 'quote']) {
+        void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, resource) })
+      }
     },
   })
 }

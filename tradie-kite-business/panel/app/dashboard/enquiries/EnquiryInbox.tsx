@@ -33,7 +33,8 @@ import {
   useRevokeIntakeLink,
   useRotateIntakeLink,
 } from "../../../lib/queries/website";
-import { toEnquiryRow, type EnquiryRow } from "../../../lib/adapters/website";
+import { JobScheduleLink } from "../../../components/job-schedule-link";
+import { appointmentLabel, toEnquiryRow, type EnquiryRow } from "../../../lib/adapters/website";
 import { PanelApiError } from "../../../lib/api";
 import { usePanelSession } from "../../panel-session";
 import { useMediaQuery } from "../../../lib/use-media-query";
@@ -44,7 +45,7 @@ const FILTERS: { label: string; status?: string }[] = [
   { label: "New", status: "new" },
   { label: "Replied", status: "replied" },
   { label: "Quoted", status: "quoted" },
-  { label: "Booked", status: "booked" },
+  { label: "Job created", status: "booked" },
   { label: "Closed", status: "closed" },
 ];
 
@@ -462,13 +463,13 @@ export function EnquiryInbox() {
           <Alert>
             <Check className="size-4" aria-hidden="true" />
             <AlertDescription className="flex flex-wrap items-center gap-2">
-              <span>Enquiry booked.</span>
+              <span>Job created.</span>
               <a
                 ref={confirmationLink}
                 className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
                 href={`/dashboard/schedule#job-${booked.jobId}`}
               >
-                View booked job
+                View job in Schedule
               </a>
             </AlertDescription>
           </Alert>
@@ -488,7 +489,7 @@ export function EnquiryInbox() {
           {enquiries.data && !enquiries.error && !rows.length && (
             status ? (
               <EmptyState
-                title={`No ${status} enquiries`}
+                title={status === "booked" ? "No converted enquiries" : `No ${status} enquiries`}
                 action={
                   <Button
                     type="button"
@@ -595,7 +596,7 @@ export function EnquiryInbox() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="secondary">{selected.channelLabel}</Badge>
                   <StatusBadge tone={acceptedJobId ? "positive" : TONE[selected.statusTone]}>
-                    {acceptedJobId ? "Booked" : selected.statusLabel}
+                    {current?.linkedJob ? appointmentLabel(current.linkedJob) : acceptedJobId ? "Job created" : selected.statusLabel}
                   </StatusBadge>
                 </div>
               </CardHeader>
@@ -637,19 +638,31 @@ export function EnquiryInbox() {
                     <Button variant="ghost" className="min-h-11" onClick={() => void detail.refetch()}>Refresh photos</Button>
                   </div>
                 )}
+                {current?.name && !linkedQuoteId && !isClosed && (!current.linkedJob || current.linkedJob.status === "UPCOMING") && (
+                  <Button type="button" variant="outline" onClick={() => {
+                    quote.reset();
+                    setAmount("");
+                    setCandidates([]);
+                    setIntent({ id: selected.id, name: selected.name, key: crypto.randomUUID(), quote: true });
+                  }}>Create quote</Button>
+                )}
                 {linkedQuoteId && (
                   <div>
                     <LinkButton variant="outline" size="sm" href={`/dashboard/quotes?quote=${encodeURIComponent(linkedQuoteId)}`}>
-                      Open linked quote draft
+                      Open linked quote
                     </LinkButton>
                   </div>
                 )}
 
                 {selected.status === "booked" || current?.status === "booked" || acceptedJobId ? (
-                  <p className="flex items-center gap-2 pt-2 text-sm font-medium text-emerald-800">
-                    <Check className="size-4" aria-hidden="true" />
-                    Job created
-                  </p>
+                  current?.linkedJob?.status === "UPCOMING" ? (
+                    <JobScheduleLink id={current.linkedJob.jobId} scheduledAt={current.linkedJob.scheduledAt} />
+                  ) : (
+                    <p className="flex items-center gap-2 pt-2 text-sm font-medium text-emerald-800">
+                      <Check className="size-4" aria-hidden="true" />
+                      {current?.linkedJob ? appointmentLabel(current.linkedJob) : "Job created"}
+                    </p>
+                  )
                 ) : current && !current.name ? (
                   <p className="pt-2 text-sm text-muted-foreground">
                     Contact details have been removed. You can’t book this enquiry.
@@ -678,14 +691,6 @@ export function EnquiryInbox() {
                     >
                       Reply by SMS
                     </Button>
-                    {!linkedQuoteId && !isClosed && (
-                      <Button type="button" variant="outline" onClick={() => {
-                        quote.reset();
-                        setAmount("");
-                        setCandidates([]);
-                        setIntent({ id: selected.id, name: selected.name, key: crypto.randomUUID(), quote: true });
-                      }}>Create quote</Button>
-                    )}
                     {!isClosed && (
                       <Button
                         type="button"
@@ -841,7 +846,7 @@ export function EnquiryInbox() {
           </div>
         ) : (
           intent?.quote ? <p>Save a draft for {intent.name}. You can edit it before sharing. No message will be sent.</p> :
-          <p>Create an unscheduled job for {intent?.name} and mark the enquiry as booked.</p>
+          <p>Add a job for {intent?.name} to Waiting to schedule. You can confirm the appointment later.</p>
         )}
         {intent?.quote && quote.error && !readCandidates(quote.error).length && <p role="alert">{quote.error.message}</p>}
         {!intent?.quote && accept.error && !readCandidates(accept.error).length && (

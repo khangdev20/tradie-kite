@@ -56,7 +56,7 @@ async function requireCustomer(exec: typeof db | DbTransaction, orgId: string, i
   if (!customer) throw new AppError('Select a customer from this business.', 404, 'CUSTOMER_NOT_FOUND')
 }
 
-function scheduledTime(body: PanelJobCreateBody, actor: Awaited<ReturnType<typeof requirePanelActor>>) {
+export function scheduledTime(body: Pick<PanelJobCreateBody, 'day' | 'time' | 'timezone'>, actor: Awaited<ReturnType<typeof requirePanelActor>>) {
   if (!actor.onboarded) {
     throw new AppError('The owner needs to complete onboarding before adding jobs.', 403, 'ONBOARDING_INCOMPLETE')
   }

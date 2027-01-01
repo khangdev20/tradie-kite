@@ -7,11 +7,22 @@ import { customers } from '../../db/schema/customers'
 import { jobs } from '../../db/schema/jobs'
 import { quoteEvents, quotes } from '../../db/schema/quotes'
 import { resolveDocumentLink } from '../../services/customer-link.service'
+import { findEnquiryJob } from '../../services/enquiry-customer'
 import { EntitlementService } from '../../services/entitlement.service'
 import { ownQuote, quoteBusiness, quoteFields, quoteLines, requireQuotedJob, unavailableQuote } from '../../services/quote.service'
 import { AppError } from '../../utils/errors'
 
-async function createQuotedJob(tx: DbTransaction, orgId: string, ownerId: string, customerId: string, title: string) {
+type QuoteIntake = Pick<typeof quotes.$inferSelect, 'customerId' | 'jobId' | 'enquiryId' | 'enquiryJob'>
+
+async function acceptJob(tx: DbTransaction, orgId: string, ownerId: string, quote: QuoteIntake, title: string) {
+  const { customerId, enquiryId, enquiryJob } = quote
+  const linked = enquiryId ? await findEnquiryJob(tx, orgId, enquiryId, quote) : null
+  const jobId = linked?.id ?? quote.jobId
+  if (jobId) {
+    await requireQuotedJob(tx, orgId, customerId, jobId)
+    return jobId
+  }
+  const source = enquiryJob?.source ?? (enquiryId ? 'PANEL' : 'WEBSITE')
   try {
     await EntitlementService.consumeJobSlot(ownerId, tx)
   } catch (error) {
@@ -25,8 +36,11 @@ async function createQuotedJob(tx: DbTransaction, orgId: string, ownerId: string
   }).where(and(eq(customers.id, customerId), eq(customers.orgId, orgId))).returning()
   if (!customer) throw unavailableQuote()
   const [job] = await tx.insert(jobs).values({
-    orgId, tradieId: ownerId, customerId, title, status: 'UPCOMING', source: 'WEBSITE',
-    address: customer.address, suburb: customer.suburb, state: customer.state, postcode: customer.postcode,
+    orgId, tradieId: ownerId, customerId, title, status: 'UPCOMING', source, enquiryId,
+    ...(enquiryId ? {
+      address: enquiryJob?.address || enquiryJob?.suburb || 'Address TBC', suburb: enquiryJob?.suburb,
+      callLogId: source === 'PHONE_CALL' ? enquiryId : undefined, estimatedDurationMin: 60,
+    } : { address: customer.address, suburb: customer.suburb, state: customer.state, postcode: customer.postcode }),
   }).returning({ id: jobs.id })
   return job.id
 }
@@ -37,7 +51,7 @@ async function accessQuote(token: unknown, decision?: 'accepted' | 'declined') {
   const { orgId, targetId: id, hash } = link
   return withTenant(orgId, () => db.transaction(async tx => {
     // Both retries and different valid links converge on the same locked quote.
-    const [quote] = await tx.select(quoteFields).from(quotes).where(ownQuote(orgId, id))
+    const [quote] = await tx.select({ ...quoteFields, enquiryId: quotes.enquiryId, enquiryJob: quotes.enquiryJob }).from(quotes).where(ownQuote(orgId, id))
       .for(decision ? 'update' : 'share')
     if (!quote || !quote.validUntil || !['sent', 'accepted', 'declined'].includes(quote.status)) {
       throw unavailableQuote()
@@ -55,13 +69,9 @@ async function accessQuote(token: unknown, decision?: 'accepted' | 'declined') {
         throw new AppError('A decision has already been recorded.', 409, 'QUOTE_ALREADY_DECIDED')
       }
       if (decision === 'accepted') {
-        if (quote.jobId) {
-          await requireQuotedJob(tx, orgId, quote.customerId, quote.jobId)
-        } else {
-          quote.jobId = await createQuotedJob(tx, orgId, org.ownerId, quote.customerId, items[0].description)
-        }
+        quote.jobId = await acceptJob(tx, orgId, org.ownerId, quote, items[0].description)
       }
-      await tx.update(quotes).set({ status: decision, jobId: quote.jobId }).where(ownQuote(orgId, id))
+      await tx.update(quotes).set({ status: decision, jobId: quote.jobId, enquiryJob: null }).where(ownQuote(orgId, id))
       await tx.insert(quoteEvents).values({ orgId, quoteId: id, kind: decision })
       quote.status = decision
     }

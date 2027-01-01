@@ -97,10 +97,10 @@ One row per control panel board. "State" is what exists today.
 | Board | Reads | Writes | Owner | Plan | State |
 | --- | --- | --- | --- | --- | --- |
 | SiteDashboard (Overview) | Money paid, owed, next 30 days, keep for BAS; today's jobs; needs-attention list; recent payments | none | Facade + Native | any | Design only |
-| SiteEnquiries | Enquiry list and detail | Reply, mark quoted or closed, add to my jobs, mark spam | Native | `website` | Table only |
-| SiteQuotes | Quotes by opened state, win rate, value waiting | Nudge old quotes | Facade | any | Design only |
-| SiteCustomers | Customers, detail, history | Edit notes, export CSV | Facade | any | Design only |
-| SiteSchedule | Week by person, unassigned jobs | Assign job to person and day | Facade (write) | any | Design only |
+| Enquiries | Organisation Inbox | Reply, draft quote, close, add to jobs | Native + Core links | any | Built independently of website |
+| Quotes | Quotes, draft, linked job and appointment | Edit draft, create link | Facade | any | Built |
+| Customers | Customers, detail, job history and appointment | Edit notes | Facade | any | Built, CSV deferred |
+| Schedule | Week by person, dated unassigned jobs, waiting jobs across weeks | Set first appointment, assign dated jobs | Facade (write) | any | Built |
 | SitePayments | Owed, overdue, paid, payouts, fees, sync status | Send reminder | Facade | any | Design only |
 | SiteReviews | Reviews, breakdown | Public reply, request review | Facade | any | Design only |
 | SiteTraffic | Visits, actions, sources, pages, devices | none | Native | `website` | Table only |
@@ -161,7 +161,7 @@ One row per control panel board. "State" is what exists today.
 | `GET /v1/enquiries/:id` | R | Live | |
 | `POST /v1/enquiries/:id/reply` | W | **Live** | Via core `POST /sms` (required) |
 | `POST /v1/enquiries/:id/accept` | W | **Live** | Via core `POST /jobs/from-enquiry` |
-| `POST /v1/enquiries/:id/quote` | W | Live | Status-only until quote hand-off; core open deferred |
+| `POST /v1/enquiries/:id/quote` | W | Live | Creates or returns the Core draft linked to this enquiry |
 | `POST /v1/enquiries/:id/close` | W | Live | |
 | Worker rule | | Deferred | No-reply auto-close not built in this tranche |
 
@@ -174,13 +174,22 @@ One row per control panel board. "State" is what exists today.
 
 ### 6.6 Customers, schedule, payments, quotes, reviews (Facade over core)
 
+**ADR-0173 Phase 1A · TRAD-234.** An enquiry has one job within its organisation, regardless of who acts first. Creating a draft keeps the source and service location in a private, nullable quote field until the job is linked or a decision is made. Public acceptance and Inbox conversion lock the quote before resolving the original job. Only the transaction that creates a job consumes a slot and increments the customer count. A conflicting pair of historical job IDs requires manual review. The application never merges historical jobs automatically.
+
+Inbox list and detail project the current Core `linkedJob` when present. The compatibility status `booked` means a job exists. The Panel displays **Waiting to schedule** only for an upcoming job with no time. The waiting list is independent of the displayed week and includes jobs that already have a team member. The calendar's `unassigned` list holds dated work without an active assignee.
+
+For a first appointment send `X-Expected-Profile-Id` and `Idempotency-Key` with `profileId`, `day` (YYYY-MM-DD), `time` (HH:mm), `timezone` and `expectedVersion`. Owner and Manager can schedule an existing upcoming job. Core validates the local time, assignee and licence, then writes one version and one audit entry. A missing or ambiguous wall time returns 422. A stale version or a job already scheduled returns 409. Retrying the same intent returns the original success. The action sends no SMS.
+
+**Rollout.** Apply Core migration `0028_enquiry_job.sql` after 0027. Deploy Core before Panel and retire old Core writers before accepting live traffic. Keep the nullable column during rollback. Verify both creation orders, retries and a competing first appointment. For any pre-existing duplicate, compare the original enquiry, accepted quote and invoice links before manual reconciliation.
+
 | Method and path | Role | Status | Core call |
 | --- | --- | --- | --- |
 | `GET /v1/customers`, `GET /v1/customers/:id` | R | **Built** | `/internal/orgs/:id/customers` |
 | `PUT /v1/customers/:id/notes` | W | **Built** | `PUT .../customers/:id/notes` |
 | `GET /v1/customers/export.csv` | O | **Deferred** | ADR-0036 Q8 |
-| `GET /v1/schedule?from=&to=` | R | **Built** | `/schedule` |
-| `PUT /v1/jobs/:id/assignment` | W | **Built** | `PUT .../jobs/:id/assignment` (409 `DOCS_EXPIRED`) |
+| `GET /v1/schedule?from=&to=` | R | **Built** | `/schedule` with a separate `unscheduledJobs` list |
+| `PATCH /v1/jobs/:id/schedule` | W | **Built** | First appointment on the existing job |
+| `PUT /v1/jobs/:id/assignment` | W | **Built** | `PUT .../jobs/:id/assignment` (409 `DOCS_EXPIRED` or `JOB_NEEDS_TIME`) |
 | `GET /v1/payments/summary` | O | **Built** | `/payments/summary` |
 | `GET /v1/payments/invoices?status=` | O | **Built** | `/payments/invoices` |
 | `GET /v1/payments/payouts` | O | **Deferred** | Not in ADR-0037 phase 2/3 surface |
@@ -227,6 +236,8 @@ Business API stays read-only on core except the writes marked above. Each route 
 | `PUT customers/:id/notes` | Customers | **Built** |
 | `GET schedule?from=&to=` | Schedule, Overview | **Built** (replaces bare `jobs?from=&to=` list) |
 | `PUT jobs/:id/assignment` | Schedule | **Built** |
+| `PATCH jobs/:id/schedule` | Waiting to schedule | **Built** |
+| `POST enquiries/jobs` | Inbox | **Built** · scoped lookup for up to 100 enquiry IDs per call |
 | `GET payments/summary`, `GET payments/invoices` | Payments, Overview, Reports | **Built** |
 | `GET payouts` | Payments | **Deferred** |
 | `GET quotes`, `GET quotes/summary`, `POST quotes/nudge` | Quotes | **Built** |

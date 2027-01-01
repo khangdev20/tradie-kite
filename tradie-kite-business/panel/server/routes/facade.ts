@@ -5,6 +5,7 @@ import { z } from 'zod'
 import {
   importCommitBodySchema, importPreviewBodySchema, importPreviewSchema, importResultSchema,
   customerCandidateSchema,
+  scheduleJobBodySchema, okResponseSchema,
   assignJobBodySchema,
   cursorPageSchema,
   cursorQuerySchema,
@@ -115,6 +116,10 @@ async function checkedCore<T>(schema: z.ZodType<T>, call: () => Promise<T>, unav
           const details = z.object({ candidates: z.array(customerCandidateSchema) }).safeParse(error.details)
           throw conflict('Select the correct customer from the list.', details.success ? { code, ...details.data } : undefined)
         }
+        case 'JOB_CHANGED': throw conflict('This job changed. Check the latest schedule before booking it again.', { code })
+        case 'DOCS_EXPIRED': throw conflict('Choose another team member. A licence or insurance document has expired.')
+        case 'PROFILE_NOT_FOUND': throw notFound('This team member is no longer available.')
+        case 'ENQUIRY_LINK_CHANGED': throw conflict('The linked job or customer changed. Reopen the draft.', { code })
         case 'TIMEZONE_CHANGED': throw conflict('Your business time zone changed. Reload and check the time.')
         case 'INVALID_LOCAL_TIME': throw validation('Choose another time. The selected local time is missing or occurs twice.')
         case 'IDEMPOTENCY_CONFLICT': throw conflict('The previous request had different details. Review your changes.', { code })
@@ -511,6 +516,15 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
     const session = await app.requireSession(request)
     const query = parse(scheduleQuerySchema, request.query, 'query')
     return viaCore(() => core.getSchedule(session.orgId, query))
+  })
+
+  app.patch('/v1/jobs/:id/schedule', async (request) => {
+    const session = await app.requireRole(request, [...WRITE_ROLES])
+    const id = paramId(request)
+    const body = parse(scheduleJobBodySchema, request.body, 'appointment')
+    const key = intentKey(request)
+    return checkedCore(okResponseSchema, () =>
+      core.scheduleJob(session.orgId, id, body, key, ctxOf(request, session.profileId)))
   })
 
   app.put('/v1/jobs/:id/assignment', async (request) => {

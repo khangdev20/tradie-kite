@@ -19,7 +19,7 @@ import {
   type PanelInvoiceAction,
   type PanelInvoiceCreateBody,
   type PanelInvoicePreviewBody,
-  type PanelJobCreateBody,
+  type PanelJobCreateBody, type ScheduleJobBody,
 } from '@tradiemate/contracts/panel'
 import { PanelApiError, request } from '../api'
 
@@ -225,7 +225,13 @@ export function replyToReview(id: string, reply: string, expectedProfileId: stri
     method: 'PUT', body: JSON.stringify({ reply }), headers: { 'X-Expected-Profile-Id': expectedProfileId },
   }, { schema: okResponseSchema, idempotencyKey })
 }
-/** Assigns the job to `profileId` on `day` (YYYY-MM-DD, business timezone). Both are required (ADR-0042 D2). */
+/** First appointment on an existing waiting job (ADR-0173). */
+export function scheduleJob(jobId: string, body: ScheduleJobBody, expectedProfileId: string, idempotencyKey: string) {
+  return request(`/v1/jobs/${jobId}/schedule`, {
+    method: 'PATCH', body: JSON.stringify(body), ...forProfile(expectedProfileId),
+  }, { schema: okResponseSchema, idempotencyKey })
+}
+/** Reassignment preserves a previously confirmed local time. */
 export function assignJob(jobId: string, profileId: string, day: string, expectedProfileId: string, idempotencyKey: string) {
   return request(`/v1/jobs/${jobId}/assignment`, {
     method: 'PUT', body: JSON.stringify({ profileId, day }), headers: { 'X-Expected-Profile-Id': expectedProfileId },

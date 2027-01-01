@@ -1,6 +1,6 @@
 import { requirePanelActor } from './panel-create.service'
 import { EntitlementService } from './entitlement.service'
-import { enquiryCustomer } from './enquiry-customer'
+import { enquiryCustomer, enquiryJobContext, findEnquiryJob } from './enquiry-customer'
 import { quotes } from '../db/schema/quotes'
 import { and, eq, sql } from 'drizzle-orm'
 import { withTenant } from '@tradiemate/contracts/tenant-db'
@@ -27,7 +27,7 @@ export class JobFromEnquiryService {
     const address = input.address?.trim() || input.suburb?.trim() || 'Address TBC'
     const isWebsite = input.intakeChannel === 'website'
     const fromCall = input.intakeChannel === 'missed_call'
-    const jobSource = isWebsite ? 'WEBSITE' as const : fromCall ? 'PHONE_CALL' as const : 'PANEL' as const
+    const { source: jobSource } = enquiryJobContext(input)
     const requestHash = [input.enquiryId, input.customerId ?? '', input.createNewCustomer ? 'new' : ''].join(':')
 
     return withTenant(orgId, async () => {
@@ -51,16 +51,21 @@ export class JobFromEnquiryService {
         }
 
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`panel-enquiry:${orgId}:${input.enquiryId}`}, 0))`)
-        const [existing] = await tx.select({ id: jobs.id, customerId: jobs.customerId }).from(jobs).where(sourceWhere).limit(1)
+        const [linked] = await tx.select({ id: quotes.id, customerId: quotes.customerId, jobId: quotes.jobId })
+          .from(quotes).where(and(eq(quotes.orgId, orgId), eq(quotes.enquiryId, input.enquiryId))).for('update')
+        const existing = await findEnquiryJob(tx, orgId, input.enquiryId, linked)
+        async function linkQuote(jobId: string) {
+          if (linked && !linked.jobId) await tx.update(quotes).set({ jobId, enquiryJob: null })
+            .where(and(eq(quotes.orgId, orgId), eq(quotes.id, linked.id)))
+        }
         if (existing?.customerId) {
+          await linkQuote(existing.id)
           const result = { jobId: existing.id, customerId: existing.customerId }
           if (keyWhere) await tx.update(idempotencyKeys).set({ response: result, status: 'completed' }).where(keyWhere)
           return result
         }
 
         if (audit?.profileId && !isWebsite) await EntitlementService.consumeJobSlot(ownerId, tx)
-        const [linked] = await tx.select({ customerId: quotes.customerId }).from(quotes)
-          .where(and(eq(quotes.orgId, orgId), eq(quotes.enquiryId, input.enquiryId)))
         const customer = linked ? { id: linked.customerId } : await enquiryCustomer(tx, org, input)
 
         // F05 (ADR-0173): do not invent an appointment time at button-click. Leave scheduledAt null until confirmed.
@@ -73,6 +78,7 @@ export class JobFromEnquiryService {
           scheduledAt: null, estimatedDurationMin: 60,
           lat: point ? String(point.latitude) : null, lng: point ? String(point.longitude) : null,
         }).returning({ id: jobs.id })
+        await linkQuote(job.id)
         await tx.update(customers).set({
           totalJobs: sql`${customers.totalJobs} + 1`, lastJobAt: new Date(), updatedAt: new Date(),
         }).where(and(eq(customers.id, customer.id), eq(customers.orgId, orgId)))

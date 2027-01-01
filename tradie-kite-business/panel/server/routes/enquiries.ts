@@ -1,5 +1,5 @@
 import { photoBatch, type EnquiryPhotoStore } from '../lib/enquiry-photos'
-import { enquiryQuoteBodySchema, enquiryQuoteResponseSchema, missedCallsSchema } from '@tradiemate/contracts'
+import { enquiryJobsSchema, enquiryQuoteBodySchema, enquiryQuoteResponseSchema, missedCallsSchema } from '@tradiemate/contracts'
 import { and, desc, eq, ilike, or, sql } from 'drizzle-orm'
 import type { FastifyPluginAsync } from 'fastify'
 import type { CoreApiClient } from '@tradiemate/contracts'
@@ -42,6 +42,16 @@ function asIntakeChannel(value: string | null | undefined): IntakeChannel {
  * supports nullable `siteId`, manual intake (`POST /v1/enquiries`), and real Core actions.
  */
 export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async (app, { db, core, photoStore }) => {
+  // Read the current appointment in one Core query per page. The native
+  // 'booked' value records conversion only, never a confirmed date or time.
+  async function linkedJobs(orgId: string, profileId: string, requestId: string, ids: string[]) {
+    if (!ids.length || !core.enquiryJobs) return new Map<string, never>()
+    try {
+      const rows = enquiryJobsSchema.parse(await core.enquiryJobs(orgId, ids, { actorProfileId: profileId, requestId }))
+      return new Map(rows.map(({ enquiryId, ...job }) => [enquiryId, job]))
+    } catch (err) { throw mapCoreFailure(err) }
+  }
+
   app.get('/v1/inbox/calls', async (request, reply) => {
     const session = await app.requireSession(request, true)
     reply.header('Cache-Control', 'private, no-store')
@@ -107,7 +117,11 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
     if (!query.success) throw validation('Invalid query', query.error.issues)
 
     const filters = [eq(enquiries.orgId, session.orgId)]
-    if (query.data.status) filters.push(eq(enquiries.status, query.data.status))
+    const { status, limit } = query.data
+    // Public acceptance does not write to the Business DB. Include quote candidates
+    // when looking for converted enquiries, then filter on their live Core link.
+    if (status === 'booked') filters.push(or(eq(enquiries.status, 'booked'), eq(enquiries.status, 'quoted'))!)
+    else if (status) filters.push(eq(enquiries.status, status))
     if (query.data.siteId) filters.push(eq(enquiries.siteId, query.data.siteId))
     if (query.data.intakeChannel) filters.push(eq(enquiries.intakeChannel, query.data.intakeChannel))
     if (query.data.q) {
@@ -126,9 +140,13 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
       filters.push(sql`(${enquiries.createdAt}, ${enquiries.id}) < (${anchor.createdAt}::timestamptz, ${query.data.cursor}::uuid)`)
     }
 
-    const rows = await db
+    const filterConversions = status === 'booked' || status === 'quoted'
+    const batchSize = filterConversions ? 100 : limit + 1
+    const readBatch = (before?: ReturnType<typeof sql>) => db
       .select({
         id: enquiries.id,
+        jobId: enquiries.jobId,
+        quoteId: enquiries.quoteId,
         siteId: enquiries.siteId,
         intakeChannel: enquiries.intakeChannel,
         kind: enquiries.kind,
@@ -141,20 +159,39 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
         pagePath: enquiries.pagePath,
         preferredTime: enquiries.preferredTime,
         createdAt: enquiries.createdAt,
+        cursorTime: sql<string>`${enquiries.createdAt}::text`,
         repliedAt: enquiries.repliedAt,
         redactedAt: enquiries.redactedAt,
         messagePreview: sql<string | null>`case when ${enquiries.redactedAt} is null then left(${enquiries.message}, 120) end`,
         photoCount: sql<number>`(select count(*)::int from enquiry_photos ep where ep.org_id = ${enquiries.orgId} and ep.enquiry_id = ${enquiries.id})`,
       })
       .from(enquiries)
-      .where(and(...filters))
+      .where(and(...filters, before))
       .orderBy(desc(enquiries.createdAt), desc(enquiries.id))
-      .limit(query.data.limit + 1)
+      .limit(batchSize)
 
+    const rows = []
+    let before: ReturnType<typeof sql> | undefined
+    // Apply the effective status before slicing. Never lose the next cursor when
+    // several successive quotes have already been accepted by the customer.
+    while (rows.length <= limit) {
+      const batch = await readBatch(before)
+      const jobs = await linkedJobs(session.orgId, session.profileId, request.id, batch.slice(0, 100)
+        .filter(row => !row.redactedAt && (row.jobId || row.quoteId)).map(row => row.id))
+      for (const row of batch) {
+        const linkedJob = jobs.get(row.id)
+        const effective = linkedJob && row.status === 'quoted' ? 'booked' as const : row.status
+        if (!filterConversions || effective === status) rows.push({ ...row, status: effective, linkedJob })
+      }
+      if (!filterConversions || batch.length < batchSize) break
+      const last = batch[batch.length - 1]
+      before = sql`(${enquiries.createdAt}, ${enquiries.id}) < (${last.cursorTime}::timestamptz, ${last.id}::uuid)`
+    }
     const items = rows.map((r) => {
       const redacted = redactContact(r)
       return {
         id: redacted.id,
+        linkedJob: r.linkedJob,
         siteId: redacted.siteId ?? null,
         intakeChannel: asIntakeChannel(redacted.intakeChannel),
         kind: redacted.kind,
@@ -264,6 +301,8 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
 
     const until = Date.now() + 5 * 60_000
     const redacted = !!row.redactedAt
+    const linkedJob = !redacted && (row.jobId || row.quoteId)
+      ? (await linkedJobs(session.orgId, session.profileId, request.id, [id])).get(id) : undefined
     return {
       id: row.id,
       siteId: row.siteId ?? null,
@@ -275,7 +314,7 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
       suburb: redacted ? null : (row.suburb ?? null),
       address: redacted ? null : (row.address ?? null),
       message: redacted ? '' : row.message,
-      status: row.status,
+      status: linkedJob && row.status === 'quoted' ? 'booked' : row.status,
       source: row.source,
       pagePath: row.pagePath,
       preferredTime: row.preferredTime?.toISOString() ?? null,
@@ -283,7 +322,8 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
       createdAt: row.createdAt.toISOString(),
       repliedAt: row.repliedAt?.toISOString() ?? null,
       customerId: row.customerId,
-      jobId: row.jobId,
+      jobId: row.jobId ?? linkedJob?.jobId ?? null,
+      linkedJob,
       quoteId: row.quoteId ?? null,
       closedReason: (row.closedReason as 'no_reply' | 'spam' | 'lost' | 'not_interested' | 'duplicate' | 'other' | null) ?? null,
       photos: redacted ? [] : photos.map(p => {

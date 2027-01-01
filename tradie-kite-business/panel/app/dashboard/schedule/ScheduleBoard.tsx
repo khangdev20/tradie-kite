@@ -13,6 +13,7 @@ import {
 import { cn } from "../../../lib/utils";
 import { useSchedule, useAssignJob } from "../../../lib/queries/facade";
 import { schedulePeople, scheduleJobsFor, scheduleUnassigned } from "../../../lib/adapters/wave23";
+import { WaitingJobs } from "./WaitingJobs";
 import { ConfirmDialog } from "../../../components/confirm";
 import { NewJobButton } from "../../../components/new-job";
 import { PanelPage } from "../../../components/panel-page";
@@ -173,7 +174,8 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
   const showCalendar =
     Boolean(data && !schedule.error) &&
     (scheduledEntries.length > 0 || (view === "crew" && people.length > 0) || (picked != null && people.length > 0));
-  const showAside = Boolean(unassigned.length) || Boolean(picked);
+  const waiting = data?.unscheduledJobs ?? [];
+  const showAside = Boolean(waiting.length || unassigned.length || picked);
   const emptyTitle = isRangeView ? "No jobs scheduled this week" : "No jobs scheduled for this day";
 
   function navigate(start: string, index = 0) {
@@ -451,7 +453,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
       {schedule.error && (
         <ErrorState message={schedule.error.message} onRetry={() => schedule.refetch()} />
       )}
-      {data && !schedule.error && !hasScheduledJobs && !picked && (
+      {data && !schedule.error && !hasScheduledJobs && !picked && !waiting.length && (
         <EmptyState
           title={emptyTitle}
           message={
@@ -471,11 +473,11 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
       <div
         className={cn(
           "grid items-start gap-6",
-          showAside && showCalendar && "2xl:grid-cols-[minmax(0,1fr)_300px]",
+          showAside && showCalendar && "xl:grid-cols-[minmax(0,1fr)_320px]",
         )}
       >
         {showCalendar && data ? (
-          <Card className="min-w-0 overflow-hidden py-0">
+          <Card className="order-last min-w-0 overflow-hidden py-0 xl:order-first">
             <div
               className={cn(
                 "w-full",
@@ -514,8 +516,20 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
           </Card>
         ) : null}
 
-        {data && showAside && (
-          <div className="min-w-0 space-y-4">
+        {data && !schedule.error && (
+          <div className={cn("min-w-0 space-y-4", !showAside && "contents")}>
+            <WaitingJobs
+              jobs={waiting}
+              people={people}
+              timezone={timezone ?? null}
+              onScheduled={(id, day, message) => {
+                const index = days.indexOf(day);
+                if (index < 0) navigate(day);
+                else navigate(from, index);
+                focusJob.current = `job-${id}`;
+                setAnnouncement(message);
+              }}
+            />
             {!!unassigned.length && (
               <section aria-label="Unassigned jobs">
                 <Card className="gap-0 overflow-hidden py-0">

@@ -271,6 +271,7 @@ export const enquiryClosedReasonSchema = z.enum([
 ])
 
 export const enquiryListItemSchema = z.object({
+  linkedJob: z.object({ jobId: uuid, status: z.string(), scheduledAt: isoDateTime.nullable() }).optional(),
   id: uuid,
   siteId: uuid.nullable(),
   intakeChannel: intakeChannelSchema.optional(),

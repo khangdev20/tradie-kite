@@ -17,7 +17,7 @@ import type {
   InvoiceListItem,
   ReportsSummary,
   Overview,
-  ScheduleResponse,
+  ScheduleResponse, ScheduleJobBody, EnquiryJobs,
   QuotesSummary,
   QuoteListItem,
   ReviewsSummary,
@@ -143,6 +143,8 @@ export interface CoreApiClient {
   createCustomer(orgId: string, body: PanelCustomerCreateBody, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelCustomerCreated>
   createJob(orgId: string, body: PanelJobCreateBody, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelJobCreated>
   updateCustomerNotes(orgId: string, customerId: string, notes: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
+  scheduleJob(orgId: string, jobId: string, body: ScheduleJobBody, key: string, ctx: CoreCallContext): Promise<{ ok: true }>
+  enquiryJobs?(orgId: string, ids: string[], ctx: CoreCallContext): Promise<EnquiryJobs>
   assignJob(orgId: string, jobId: string, body: { profileId: string; day: string }, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
   createQuote(orgId: string, body: PanelQuoteDraft, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteSaved>
   updateQuote(orgId: string, id: string, body: PanelQuoteUpdate, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteSaved>
@@ -170,7 +172,7 @@ export function unsupportedCoreFacade(): Pick<
   CoreApiClient,
   | 'listCustomers' | 'getCustomer' | 'listCustomerJobs' | 'getPaymentsSummary' | 'listInvoices' | 'getReports'
   | 'getOverview' | 'getSchedule' | 'getQuotesSummary' | 'listQuotes' | 'getReviewsSummary'
-  | 'listReviews' | 'getPanelContext' | 'updateCustomerNotes' | 'assignJob' | 'nudgeQuotes'
+  | 'listReviews' | 'getPanelContext' | 'updateCustomerNotes' | 'scheduleJob' | 'assignJob' | 'nudgeQuotes'
   | 'replyToReview' | 'remindInvoice' | 'switchProfile'
   | 'createCustomer' | 'createJob'
   | 'getQuote' | 'createQuote' | 'updateQuote' | 'shareQuote'
@@ -204,6 +206,7 @@ export function unsupportedCoreFacade(): Pick<
     createCustomer: notWired('createCustomer'),
     createJob: notWired('createJob'),
     updateCustomerNotes: notWired('updateCustomerNotes'),
+    scheduleJob: notWired('scheduleJob'),
     assignJob: notWired('assignJob'),
     nudgeQuotes: notWired('nudgeQuotes'),
     replyToReview: notWired('replyToReview'),

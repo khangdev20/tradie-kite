@@ -59,6 +59,7 @@ export function customerSpentLabel(cents: number): string {
 
 /** One row of a customer's history (ADR-0042 B1). Invoice amounts are null for managers. */
 export type CustomerHistoryRow = {
+  scheduledAt: string | null
   id: string
   title: string
   status: string
@@ -81,6 +82,7 @@ export function toCustomerHistoryRow(j: CustomerJob, timeZone?: string): Custome
       : '—'
   return {
     id: j.jobId,
+    scheduledAt: j.scheduledAt,
     title: j.title,
     status: j.status,
     when,

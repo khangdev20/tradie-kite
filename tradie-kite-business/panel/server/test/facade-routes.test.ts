@@ -85,6 +85,7 @@ function makeCore(overrides: Record<string, unknown> = {}) {
       timezone: 'Australia/Sydney',
     })),
     updateCustomerNotes: vi.fn<CoreApiClient['updateCustomerNotes']>().mockResolvedValue({ ok: true }),
+    scheduleJob: vi.fn(async () => ({ ok: true as const })),
     assignJob: vi.fn(async () => ({ ok: true as const })),
     nudgeQuotes: vi.fn(async () => ({ nudged: 2 })),
     replyToReview: vi.fn(async () => ({ ok: true as const })),
@@ -660,6 +661,23 @@ describe('facade writes', () => {
       const keys = core.updateCustomerNotes.mock.calls.slice(1).map((c) => c[3])
       expect(keys[0]).toMatch(/^[0-9a-f]{64}$/)
       expect(keys[1]).toBe(keys[0])
+    } finally { await instance.close() }
+  })
+
+  it('checks the appointment, profile and intent before forwarding a waiting job', async () => {
+    const core = makeCore()
+    const { instance } = appFor(core)
+    try {
+      const payload = { day: '2027-01-15', time: '13:30', timezone: 'Australia/Sydney', profileId: PROFILE_A, expectedVersion: 1 }
+      const headers = { ...headersA, 'idempotency-key': 'wait-for-time' }
+      const request = { method: 'PATCH' as const, url: `/v1/jobs/${ENTITY}/schedule`, headers, payload }
+      expect((await instance.inject({ ...request, headers: headersA })).statusCode).toBe(422)
+      expect((await instance.inject({ ...request, headers: { ...headers, 'x-expected-profile-id': PROFILE_B } })).statusCode).toBe(409)
+      expect((await instance.inject({ ...request, payload: { ...payload, time: '25:25' } })).statusCode).toBe(422)
+      expect(core.scheduleJob).not.toHaveBeenCalled()
+      expect((await instance.inject(request)).json()).toEqual({ ok: true })
+      expect(core.scheduleJob).toHaveBeenCalledWith(ORG_A, ENTITY, payload, 'wait-for-time',
+        expect.objectContaining({ actorProfileId: PROFILE_A }))
     } finally { await instance.close() }
   })
 

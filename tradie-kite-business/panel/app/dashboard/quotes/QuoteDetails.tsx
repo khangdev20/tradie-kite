@@ -10,6 +10,7 @@ import { CreateLink } from '../../../components/private-link'
 import { LoadingState, ErrorState } from '../../../components/states'
 import { StatusBadge } from '../../../components/status-badge'
 import { Button } from '../../../components/ui/button'
+import { JobScheduleLink } from '../../../components/job-schedule-link'
 import { QuoteDraft } from './QuoteDraft'
 
 const decisions = {
@@ -91,6 +92,9 @@ export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void 
             <h3 className="pt-1 text-base font-semibold text-foreground">{current.customerName}</h3>
             {current.jobId && (
               <p className="text-sm text-foreground">Linked job · {current.jobTitle || 'Untitled job'}</p>
+            )}
+            {current.jobId && current.jobStatus === 'UPCOMING' && (
+              <JobScheduleLink id={current.jobId} scheduledAt={current.jobScheduledAt ?? null} />
             )}
             {current.validUntil && (
               <p className="text-xs text-muted-foreground">

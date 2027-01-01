@@ -65,6 +65,8 @@ export const jobs = pgTable('jobs', {
   quotedMinutes: integer('quoted_minutes'),
   callbackOfJobId: uuid('callback_of_job_id'),
 }, (table) => [
+  index('jobs_waiting_by_org').on(table.orgId, table.createdAt, table.id)
+    .where(sql`${table.scheduledAt} is null and ${table.status} = 'UPCOMING'`),
   unique('jobs_org_enquiry_key').on(table.orgId, table.enquiryId),
   unique('jobs_org_id_id_key').on(table.orgId, table.id),
   index('jobs_org_id_scheduled_at_idx').on(table.orgId, table.scheduledAt),

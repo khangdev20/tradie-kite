@@ -24,7 +24,7 @@ const ENQUIRY_STATUS: Record<EnquiryRow['status'], { label: string; tone: Enquir
   new: { label: 'New', tone: 'positive' },
   replied: { label: 'Replied', tone: 'neutral' },
   quoted: { label: 'Quoted', tone: 'warning' },
-  booked: { label: 'Booked', tone: 'positive' },
+  booked: { label: 'Job created', tone: 'positive' },
   closed: { label: 'Closed', tone: 'neutral' },
   spam: { label: 'Spam', tone: 'danger' },
 }
@@ -34,6 +34,11 @@ const CHANNEL_LABEL: Record<EnquiryRow['intakeChannel'], string> = {
   panel_link: 'TradieKite link',
   missed_call: 'Missed call',
   website: 'Website',
+}
+
+export function appointmentLabel(job: NonNullable<EnquiryListItem['linkedJob']>) {
+  if (job.status !== 'UPCOMING') return job.status.toLowerCase().replaceAll('_', ' ').replace(/^./, s => s.toUpperCase())
+  return job.scheduledAt ? 'Scheduled' : 'Waiting to schedule'
 }
 
 export function toEnquiryRow(e: EnquiryListItem): EnquiryRow {
@@ -47,7 +52,7 @@ export function toEnquiryRow(e: EnquiryListItem): EnquiryRow {
     intakeChannel,
     channelLabel: CHANNEL_LABEL[intakeChannel],
     status: e.status,
-    statusLabel: s.label,
+    statusLabel: e.linkedJob ? appointmentLabel(e.linkedJob) : s.label,
     statusTone: s.tone,
     phone: e.phone,
     suburb: e.suburb ?? null,

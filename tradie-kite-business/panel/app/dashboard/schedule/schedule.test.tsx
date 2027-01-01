@@ -44,6 +44,57 @@ function renderPage(page = <ScheduleBoard />) {
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('Schedule', () => {
+  const waiting = { jobId: uuid('4'), title: 'Repair basin', customerName: 'Sample Customer',
+    suburb: 'New Farm', version: 3, profileId: null }
+
+  it('requires an explicit appointment and targets the original waiting job, never a new job or assignment', async () => {
+    const fn = mockFetch(url => url.includes('/v1/schedule?') ? ok({ ...schedule, unscheduledJobs: [waiting] }) : ok({ ok: true }))
+    renderPage()
+    const queue = await screen.findByRole('region', { name: 'Waiting to schedule' })
+    fireEvent.click(within(queue).getByRole('button', { name: /Set time for Repair basin/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Schedule job' }))
+    const submit = dialog.getByRole('button', { name: 'Confirm appointment' })
+    fireEvent.click(submit)
+    expect(await dialog.findByText('Choose a time.')).toBeTruthy()
+    expect((dialog.getByLabelText('Time') as HTMLInputElement).value).toBe('')
+    expect((dialog.getByRole('option', { name: /Sam/ }) as HTMLOptionElement).disabled).toBe(true)
+    expect(fn.mock.calls.some(([, opts]) => opts?.method === 'PATCH')).toBe(false)
+    for (const [label, value] of [['Date', '2027-01-14'], ['Time', '13:30'], ['Team member', uuid('2')]]) {
+      fireEvent.change(dialog.getByLabelText(label), { target: { value } })
+    }
+    fireEvent.click(submit)
+    await screen.findByText(/Repair basin scheduled with Dave/)
+    const writes = fn.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET')
+    expect(writes).toHaveLength(1)
+    const [url, opts] = writes[0]
+    expect(url).toBe(`/v1/jobs/${waiting.jobId}/schedule`)
+    expect(opts?.method).toBe('PATCH')
+    expect(new Headers(opts?.headers).get('Idempotency-Key')).toBeTruthy()
+    expect(new Headers(opts?.headers).get('X-Expected-Profile-Id')).toBe('p')
+    expect(JSON.parse(String(opts?.body))).toEqual({
+      profileId: uuid('2'), expectedVersion: 3, day: '2027-01-14', time: '13:30', timezone: 'Australia/Sydney',
+    })
+  })
+
+  it('keeps a stale form visible after another dispatcher schedules the last waiting job', async () => {
+    let recorded = false
+    mockFetch(url => {
+      if (url.includes('/v1/schedule?')) return ok({ ...schedule, unscheduledJobs: recorded ? [] : [waiting] })
+      recorded = true
+      return { status: 409, body: { error: 'Job changed.' } }
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /Set time for Repair basin/ }))
+    const dialog = within(await screen.findByRole('dialog'))
+    for (const [label, value] of [['Date', '2027-01-14'], ['Time', '13:30'], ['Team member', uuid('2')]]) {
+      fireEvent.change(dialog.getByLabelText(label), { target: { value } })
+    }
+    fireEvent.click(dialog.getByRole('button', { name: 'Confirm appointment' }))
+    expect(await dialog.findByText(/This job changed/)).toBeTruthy()
+    expect((dialog.getByLabelText('Time') as HTMLInputElement).value).toBe('13:30')
+    expect((dialog.getByRole('button', { name: 'Confirm appointment' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('filled: role, licence text, day-card customer/phone/notes', async () => {
     mockFetch((url) => (url.includes('/schedule') ? ok(schedule) : ok({})))
     renderPage()
@@ -110,7 +161,7 @@ describe('Schedule', () => {
       : ok({})))
     renderPage()
     await screen.findByText('No jobs scheduled this week')
-    expect(screen.queryByRole('grid')).toBeNull()
+    expect(screen.queryByRole('region', { name: /^(Week|Day|Crew) schedule$/ })).toBeNull()
     expect(screen.queryByText('Every job has someone on it.')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Unassigned jobs' })).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'Day' }))
@@ -132,7 +183,7 @@ describe('Schedule', () => {
     mockFetch(() => ok(schedule))
     renderPage()
     const job = await screen.findByRole('button', { name: /18:30.*Dave.*Hot water/ })
-    expect(screen.queryByRole('grid')).toBeNull()
+    expect(screen.queryByRole('region', { name: /^(Week|Day|Crew) schedule$/ })).toBeNull()
     expect(document.getElementById('job-' + uuid('7'))).toBe(job)
     fireEvent.click(job)
     expect(document.activeElement).toBe(screen.getByLabelText('Day'))
@@ -192,7 +243,7 @@ describe('ADR-0156 · Schedule operations', () => {
       people: [...schedule.people, { ...schedule.people[0], profileId: uuid('9'), name: 'Lin' }],
     }))
     renderPage()
-    await screen.findByRole('grid')
+    await screen.findByRole('region', { name: 'Week schedule' })
     fireEvent.click(screen.getByRole('radio', { name: view }))
     fireEvent.click(screen.getByRole('button', { name: /18:30.*Hot water/ }))
     expect(document.activeElement).toBe(screen.getByLabelText('Day'))
@@ -216,7 +267,7 @@ describe('ADR-0156 · Schedule operations', () => {
       return ok(schedule)
     })
     renderPage()
-    await screen.findByRole('grid')
+    await screen.findByRole('region', { name: 'Week schedule' })
     fireEvent.click(button('New job'))
     fireEvent.click(screen.getByRole('radio', { name: 'New customer' }))
     fireEvent.change(screen.getByLabelText('Customer name'), { target: { value: 'Marie Lee' } })
@@ -287,7 +338,7 @@ describe('ADR-0179 · ChronoKit Schedule views', () => {
     // Agenda view renders ChronoKit AgendaView without a grid role and preserves job-<id> button
     fireEvent.click(screen.getByRole('radio', { name: 'Agenda' }))
     expect(screen.getByTestId('calendar-agenda-view')).toBeTruthy()
-    expect(screen.queryByRole('grid')).toBeNull()
+    expect(screen.queryByRole('region', { name: /^(Week|Day|Crew) schedule$/ })).toBeNull()
     const agendaJob = screen.getByRole('button', { name: /18:30.*Dave.*Hot water/ })
     expect(agendaJob.id).toBe(`job-${uuid('7')}`)
   })

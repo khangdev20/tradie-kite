@@ -4,7 +4,7 @@ import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import { timingSafeEqual } from 'node:crypto'
 import type { ZodType } from 'zod'
 import {
-  assignJobBodySchema,
+  assignJobBodySchema, scheduleJobBodySchema, enquiryJobQuerySchema, enquiryJobsSchema,
   createJobFromEnquiryBodySchema,
   createJobFromEnquiryResponseSchema,
   cursorPageSchema,
@@ -679,6 +679,22 @@ export async function internalRoutes(fastify: FastifyInstance) {
       run: () => InternalFacadeService.updateCustomerNotes(org, id, body.notes),
       audit: { action: 'customer.notes_updated', entity: 'customer', changes: () => ({ notesLength: body.notes.length }) },
     })
+    return reply.send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/enquiries/jobs', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    const { ids } = parseOrThrow(enquiryJobQuerySchema, request.body, 'enquiries')
+    const rows = await InternalFacadeService.enquiryJobs(org, requirePanelProfileId(request), ids)
+    const data = enquiryJobsSchema.parse(rows.map(r => ({ ...r, scheduledAt: r.scheduledAt?.toISOString() ?? null })))
+    return reply.send({ success: true, data })
+  })
+
+  fastify.patch<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/jobs/:id/schedule', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    const id = requireUuid(request.params.id, 'job id')
+    const body = parseOrThrow(scheduleJobBodySchema, request.body, 'appointment')
+    const data = await InternalFacadeService.scheduleJob(org, panelCreateContext(request), id, body)
     return reply.send({ success: true, data })
   })
 

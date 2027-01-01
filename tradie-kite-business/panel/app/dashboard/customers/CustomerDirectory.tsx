@@ -11,6 +11,7 @@ import { DataRow, DataTable, type DataColumn } from "../../../components/data-ta
 import { SearchField, TextareaField } from "../../../components/form-controls";
 import { FormDialog, useIntentKey } from "../../../components/form-dialog";
 import { LoadMore } from "../../../components/load-more";
+import { JobScheduleLink } from "../../../components/job-schedule-link";
 import { NewJobButton } from "../../../components/new-job";
 import { PanelPage } from "../../../components/panel-page";
 import { SegmentedControl } from "../../../components/segmented-control";
@@ -392,7 +393,9 @@ function CustomerDetails({ customer, address, showMoney, onAction }: {
                     {showMoney && row.amount && <span className="shrink-0 tabular-nums font-medium">{row.amount}</span>}
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                    <span>{row.when}</span>
+                    {row.status === "UPCOMING" ? (
+                      <JobScheduleLink id={row.id} scheduledAt={row.scheduledAt} />
+                    ) : <span>{row.when}</span>}
                     {row.invoiceNumber && (
                       <span>
                         · {row.invoiceNumber} {row.invoiceStatus ? `(${row.invoiceStatus})` : ""}

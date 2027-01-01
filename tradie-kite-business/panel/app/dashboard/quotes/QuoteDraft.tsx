@@ -108,8 +108,14 @@ export function QuoteDraft({ initial, onSaved, onCancel, onReload, gstRegistered
       disabled={conflict}
       onSubmit={submit}
     >
-      <CustomerPicker value={customer} error={issues.customerId} onChange={next => { setCustomer(next); setJobId('') }} />
-      {customer && <QuoteJob customerId={customer.id} value={jobId} onChange={setJobId} initial={initial} />}
+      {initial?.fromEnquiry ? (
+        <p className="text-sm">{initial.customerName} · {initial.jobTitle || 'Linked to enquiry'}</p>
+      ) : (
+        <>
+          <CustomerPicker value={customer} error={issues.customerId} onChange={next => { setCustomer(next); setJobId('') }} />
+          {customer && <QuoteJob customerId={customer.id} value={jobId} onChange={setJobId} initial={initial} />}
+        </>
+      )}
       <PriceLines lines={lines} setLines={setLines} issues={issues} />
       <p className="text-xs text-muted-foreground">
         {gstRegistered ? 'Enter prices before GST. ' : ''}Saving calculates the total. You can review it before creating a link.

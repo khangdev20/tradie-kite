@@ -299,8 +299,124 @@ describe.skipIf(!fixtureUrl)('ADR-0156 Panel operations', () => {
     }
     const quote = (method: 'POST' | 'PUT' | 'GET', path: string, payload?: object, key: string = randomUUID(),
       profileId = manager) => api.inject({
-      method, url: `/internal/orgs/${owner.orgId}/quotes${path}`, payload,
+      method, remoteAddress: '127.0.0.14', url: `/internal/orgs/${owner.orgId}/quotes${path}`, payload,
       headers: { ...auth, 'idempotency-key': key, 'x-actor-profile-id': profileId },
+    })
+
+    it.each(['job first', 'quote then job', 'approval first', 'concurrent'])(
+      'keeps one enquiry, customer, quota slot and job for %s', async order => {
+        const n = ['job first', 'quote then job', 'approval first', 'concurrent'].indexOf(order)
+        const input = { enquiryId: randomUUID(), customerName: 'Intake fixture', customerPhone: '040000030' + n,
+          address: '10 Service Rd', suburb: 'Parkside', intakeChannel: n === 2 ? 'missed_call' : 'panel_link',
+          message: 'Tap repair', amountCents: 15900 }
+        const usage = async () => (await sql`select coalesce(sum(count),0)::int n from usage_counters
+          where tradie_id = ${owner.accountId} and key = 'jobsCreated'`)[0].n
+        const before = await usage()
+        const create = () => crmPost('jobs/from-enquiry', input)
+        const first = n === 0 ? await create() : null
+        const draft = await crmPost('quotes/from-enquiry', input)
+        expect(draft.statusCode, draft.body).toBe(200)
+        const { quoteId, customerId } = draft.json().data
+        const path = '/' + quoteId
+        const detail = (await quote('GET', path)).json().data
+        expect(detail.fromEnquiry).toBe(true)
+        if (n === 0) {
+          const edit = await quote('PUT', path, { updatedAt: detail.updatedAt,
+            draft: { customerId, jobId: null, items: lines } })
+          expect(edit.statusCode).toBe(409)
+        }
+        const link = await quote('POST', path + '/share', { updatedAt: detail.updatedAt })
+        expect(link.statusCode, link.body).toBe(200)
+        const token = new URL(link.json().data.url).hash.slice(1)
+        const approve = () => api.inject({ method: 'POST', url: '/public/quote/decision', remoteAddress: '127.0.0.16',
+          headers: { 'x-customer-link': token }, payload: { decision: 'accepted' } })
+        const created = first ?? (n === 1 ? await create() : null)
+        const [accepted, jobRes] = n === 3 ? await Promise.all([approve(), create()]) : [await approve(), created ?? await create()]
+        expect(accepted.statusCode, accepted.body).toBe(200)
+        expect(accepted.body).not.toContain(input.address)
+        expect(jobRes.statusCode, jobRes.body).toBe(200)
+        const { jobId } = jobRes.json().data
+        expect((await approve()).statusCode).toBe(200)
+        expect((await create()).json().data.jobId).toBe(jobId)
+        expect((await quote('GET', path)).json().data).toMatchObject({ jobId, customerId, status: 'accepted' })
+        const rows = await sql`select id, source, address, enquiry_id, scheduled_at from jobs
+          where org_id=${owner.orgId} and customer_id=${customerId}`
+        expect(rows).toEqual([{ id: jobId, source: n === 2 ? 'PHONE_CALL' : 'PANEL',
+          address: input.address, enquiry_id: input.enquiryId, scheduled_at: null }])
+        expect((await sql`select total_jobs from customers where id=${customerId}`)[0].total_jobs).toBe(1)
+        expect(await usage()).toBe(before + 1)
+      })
+
+    it('preserves a legacy linked job and refuses to merge two historical jobs for one enquiry', async () => {
+      const input = { enquiryId: randomUUID(), customerName: 'Legacy fixture', customerPhone: '0400000388',
+        intakeChannel: 'panel_manual', message: 'Repair sink', amountCents: 12000 }
+      const draft = await crmPost('quotes/from-enquiry', input)
+      const { quoteId, customerId } = draft.json().data
+      const [legacy] = await sql`insert into jobs (org_id, tradie_id, customer_id, title, source)
+        values (${owner.orgId}, ${owner.accountId}, ${customerId}, 'Legacy quote job', 'WEBSITE') returning id`
+      await sql`update quotes set status='accepted', job_id=${legacy.id} where id=${quoteId}`
+      const projection = await api.inject({
+        method: 'POST', url: `/internal/orgs/${owner.orgId}/enquiries/jobs`, remoteAddress: '127.0.0.15',
+        headers: { ...auth, 'x-actor-profile-id': manager }, payload: { ids: [input.enquiryId] },
+      })
+      expect(projection.json().data).toMatchObject([{ jobId: legacy.id, scheduledAt: null }])
+      const reuse = await crmPost('jobs/from-enquiry', input)
+      expect(reuse.json().data).toEqual({ jobId: legacy.id, customerId })
+      await sql`insert into jobs (org_id, tradie_id, customer_id, title, enquiry_id, source)
+        values (${owner.orgId}, ${owner.accountId}, ${customerId}, 'Prior manual conversion', ${input.enquiryId}, 'PANEL')`
+      const ambiguous = await crmPost('jobs/from-enquiry', input)
+      expect(ambiguous.statusCode).toBe(409)
+      expect(ambiguous.body).toContain('ENQUIRY_JOB_CONFLICT')
+      expect(await sql`select id from jobs where customer_id=${customerId}`).toHaveLength(2)
+      expect((await sql`select job_id from quotes where id=${quoteId}`)[0].job_id).toBe(legacy.id)
+    })
+
+    it('keeps waiting jobs across weeks and schedules the original once with actor, local time and version checks', async () => {
+      const input = { enquiryId: randomUUID(), customerName: 'Queue fixture', customerPhone: '0400000366',
+        intakeChannel: 'panel_manual', message: 'Test a valve' }
+      const result = await crmPost('jobs/from-enquiry', input)
+      expect(result.statusCode, result.body).toBe(200)
+      const id = result.json().data.jobId
+      const call = (method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, payload?: object,
+        key = randomUUID(), profile = manager, org = owner.orgId) => api.inject({
+        method, remoteAddress: '127.0.0.15', url: '/internal/orgs/' + org + '/' + path, payload,
+        headers: { ...auth, 'idempotency-key': key, 'x-actor-profile-id': profile },
+      })
+      const board = async (day: string) => (await call('GET', 'schedule?from=' + day + '&to=' + day)).json().data
+      const early = await board('2027-01-01')
+      const pending = early.unscheduledJobs.find((j: { jobId: string }) => j.jobId === id)
+      expect(pending).toMatchObject({ title: input.message, version: 1 })
+      expect((await board('2027-01-25')).unscheduledJobs).toContainEqual(pending)
+      expect(early.unassigned).not.toContainEqual(expect.objectContaining({ jobId: id }))
+      const path = 'jobs/' + id
+      const day = '2027-01-14'
+      const body = { profileId: manager, day, time: '13:30', timezone, expectedVersion: pending.version }
+      const patch = (extra: object, key = randomUUID(), actor = manager, org = owner.orgId) =>
+        call('PATCH', path + '/schedule', { ...body, ...extra }, key, actor, org)
+      expect((await call('PUT', path + '/assignment', { profileId: manager, day })).statusCode).toBe(409)
+      expect((await patch({}, randomUUID(), tradie)).statusCode).toBe(403)
+      expect((await patch({}, randomUUID(), other.profileId, other.orgId)).statusCode).toBe(404)
+      expect((await patch({ profileId: other.profileId })).statusCode).toBe(404)
+      expect((await patch({ expectedVersion: 0 })).statusCode).toBe(409)
+      expect((await patch({ time: '' })).statusCode).toBe(422)
+      expect((await patch({ timezone: 'Australia/Perth' })).statusCode).toBe(409)
+      for (const transition of ['2027-04-04', '2027-10-03']) {
+        expect((await patch({ day: transition, time: '02:30' })).statusCode).toBe(422)
+      }
+      const keys = [randomUUID(), randomUUID()]
+      const replies = await Promise.all(keys.map(k => patch({}, k)))
+      expect(replies.map(r => r.statusCode).sort()).toEqual([200, 409])
+      const key = keys[replies.findIndex(r => r.statusCode === 200)]
+      expect((await patch({}, key)).statusCode).toBe(200)
+      expect((await patch({ time: '15:00' }, key)).statusCode).toBe(409)
+      const saved = await board(day)
+      expect(saved.unscheduledJobs).not.toContainEqual(expect.objectContaining({ jobId: id }))
+      expect(saved.days[0].people.find((r: {profileId: string}) => r.profileId === manager).jobs)
+        .toContainEqual(expect.objectContaining({ jobId: id, scheduledAt: '2027-01-14T02:30:00.000Z' }))
+      expect((await call('POST', 'enquiries/jobs', { ids: [input.enquiryId] })).json().data)
+        .toEqual([{ jobId: id, enquiryId: input.enquiryId, status: 'UPCOMING', scheduledAt: '2027-01-14T02:30:00.000Z' }])
+      expect((await sql`select version from jobs where id=${id}`)[0].version).toBe(2)
+      expect(await sql`select id from audit_log where entity_id=${id} and action='job.scheduled'`).toHaveLength(1)
     })
 
     it('checks profile, customer, job, ownership and line prices before storing a draft', async () => {

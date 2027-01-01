@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto'
 import { and, asc, desc, eq, getTableColumns, gte, ilike, inArray, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import type {
-  AssignJobBody,
+  AssignJobBody, ScheduleJobBody,
   CustomerDetail,
   CustomerJob,
   CustomerSummary,
@@ -23,7 +23,7 @@ import type {
 } from '@tradiemate/contracts'
 import { db, type DbTransaction } from '../config/db'
 import { env } from '../config/env'
-import { requirePanelActor } from './panel-create.service'
+import { requirePanelActor, panelWriteIntent, scheduledTime, type PanelWriteContext } from './panel-create.service'
 import { idempotencyKeys } from '../db/schema/audit'
 import { customers } from '../db/schema/customers'
 import { tradeDocuments } from '../db/schema/documents'
@@ -915,6 +915,23 @@ export class InternalFacadeService {
 
   // —— schedule ——
 
+  static async enquiryJobs(org: ResolvedOrg, profileId: string, ids: string[]) {
+    await requirePanelActor(db, org, profileId)
+    const fields = { jobId: jobs.id, status: jobs.status, scheduledAt: jobs.scheduledAt }
+    const direct = await db.select({ enquiryId: jobs.enquiryId, ...fields }).from(jobs)
+      .where(and(ownedBy(jobs, org), inArray(jobs.enquiryId, ids)))
+    // Before Phase 1A a public acceptance only linked via quotes.job_id.
+    // Prefer the direct relationship and do not relabel historical rows.
+    const linked = new Set(direct.map(row => row.enquiryId))
+    const missing = ids.filter(id => !linked.has(id))
+    if (!missing.length) return direct
+    const legacy = await db.select({ enquiryId: quotes.enquiryId, ...fields }).from(quotes)
+      .innerJoin(jobs, and(eq(jobs.id, quotes.jobId), eq(jobs.orgId, quotes.orgId),
+        eq(jobs.customerId, quotes.customerId), isNull(jobs.enquiryId)))
+      .where(and(eq(quotes.orgId, org.orgId), inArray(quotes.enquiryId, missing)))
+    return [...direct, ...legacy]
+  }
+
   static async schedule(org: ResolvedOrg, query: { from: string; to: string }): Promise<ScheduleResponse> {
     const fromMs = Date.parse(`${query.from}T00:00:00Z`)
     const toMs = Date.parse(`${query.to}T00:00:00Z`)
@@ -951,6 +968,16 @@ export class InternalFacadeService {
       ))
       .orderBy(asc(jobs.scheduledAt))
       .limit(1000)
+
+    // Keep this separate from the calendar range and its LIMIT. A job may
+    // already have a preferred worker without a confirmed appointment.
+    const unscheduledJobs = await db.select({
+      jobId: jobs.id, title: jobs.title, suburb: jobs.suburb, version: jobs.version,
+      customerName: customers.name, profileId: jobs.assignedProfileId,
+    }).from(jobs)
+      .leftJoin(customers, and(eq(customers.id, jobs.customerId), eq(customers.orgId, jobs.orgId)))
+      .where(and(ownedBy(jobs, org), eq(jobs.status, 'UPCOMING'), isNull(jobs.scheduledAt)))
+      .orderBy(asc(jobs.createdAt), asc(jobs.id))
 
     const profileIds = [...new Set(rows.flatMap((r) => (r.profileId ? [r.profileId] : [])))]
     const names = new Map<string, string>()
@@ -1019,22 +1046,13 @@ export class InternalFacadeService {
       to: query.to,
       days: dayList.map((day) => ({ day, people: [...(byDay.get(day)?.values() ?? [])] })),
       unassigned,
+      unscheduledJobs,
       people: peopleOut,
     }
   }
 
-  static async assignJob(org: ResolvedOrg, jobId: string, body: AssignJobBody) {
-    const [job] = await db
-      .select({ id: jobs.id, status: jobs.status })
-      .from(jobs)
-      .where(and(eq(jobs.id, jobId), ownedBy(jobs, org)))
-      .limit(1)
-    if (!job) throw new AppError('Job not found.', 404, 'JOB_NOT_FOUND')
-    if (['CANCELLED', 'COMPLETED', 'INVOICED'].includes(job.status)) {
-      throw new AppError('This job can no longer be assigned.', 409, 'JOB_NOT_ASSIGNABLE')
-    }
-
-    const [profile] = await db
+  private static async assignmentProfile(exec: typeof db | DbTransaction, org: ResolvedOrg, body: AssignJobBody) {
+    const [profile] = await exec
       .select({ id: profiles.id, accountId: profiles.accountId, status: profiles.status })
       .from(profiles)
       .where(and(eq(profiles.id, body.profileId), eq(profiles.orgId, org.orgId)))
@@ -1047,7 +1065,7 @@ export class InternalFacadeService {
     if (!Number.isFinite(dayEndMs)) throw new AppError('Invalid day.', 422, 'VALIDATION')
     // Documents must cover the whole assigned day (end of day, UTC-conservative by +1 day).
     const dayEnd = new Date(dayEndMs + 2 * DAY_MS)
-    const docs = await db
+    const docs = await exec
       .select({ docType: tradeDocuments.docType, status: tradeDocuments.status, expiresAt: tradeDocuments.expiresAt })
       .from(tradeDocuments)
       .where(eq(tradeDocuments.tradieId, profile.accountId))
@@ -1059,16 +1077,59 @@ export class InternalFacadeService {
       })
     }
 
-    const tz = tzText(org.timezone)
-    await db
-      .update(jobs)
-      .set({
-        assignedProfileId: profile.id,
-        // Keep the local time of day; default 9am when the job was unscheduled.
-        scheduledAt: sql`((${body.day}::date + coalesce((${jobs.scheduledAt} at time zone ${tz})::time, time '09:00'))::timestamp at time zone ${tz})`,
-        updatedAt: new Date(),
-      })
+    return profile
+  }
+
+  static async scheduleJob(org: ResolvedOrg, ctx: PanelWriteContext, jobId: string, body: ScheduleJobBody) {
+    const intent = panelWriteIntent(org.orgId, ctx, 'jobs.schedule', { jobId, ...body })
+    return db.transaction(async tx => {
+      const actor = await requirePanelActor(tx, org, ctx.profileId)
+      const replay = await intent.claim(tx)
+      if (replay) return { ok: true as const }
+      const [current] = await tx.select({ version: jobs.version, status: jobs.status, time: jobs.scheduledAt })
+        .from(jobs).where(and(ownedBy(jobs, org), eq(jobs.id, jobId))).for('update')
+      if (!current) throw new AppError('Job not found.', 404, 'JOB_NOT_FOUND')
+      if (current.version !== body.expectedVersion || current.status !== 'UPCOMING' || current.time) {
+        throw new AppError('The job changed. Reload the schedule.', 409, 'JOB_CHANGED')
+      }
+      const scheduledAt = new Date(scheduledTime(body, actor))
+      const profile = await this.assignmentProfile(tx, org, body)
+      await tx.update(jobs).set({
+        assignedProfileId: profile.id, scheduledAt, updatedAt: new Date(), version: current.version + 1,
+      }).where(and(ownedBy(jobs, org), eq(jobs.id, jobId)))
+      await InternalAuditService.write({
+        orgId: org.orgId, profileId: ctx.profileId, accountId: actor.accountId, requestId: ctx.requestId,
+        action: 'job.scheduled', entity: 'job', entityId: jobId,
+        changes: { profileId: profile.id, scheduledAt: scheduledAt.toISOString(), version: current.version + 1 },
+      }, tx)
+      const result = { ok: true as const }
+      await intent.complete(tx, result)
+      return result
+    })
+  }
+
+  static async assignJob(org: ResolvedOrg, jobId: string, body: AssignJobBody) {
+    const [job] = await db
+      .select({ id: jobs.id, status: jobs.status, scheduledAt: jobs.scheduledAt, version: jobs.version })
+      .from(jobs)
       .where(and(eq(jobs.id, jobId), ownedBy(jobs, org)))
+      .limit(1)
+    if (!job) throw new AppError('Job not found.', 404, 'JOB_NOT_FOUND')
+    if (['CANCELLED', 'COMPLETED', 'INVOICED'].includes(job.status)) {
+      throw new AppError('This job can no longer be assigned.', 409, 'JOB_NOT_ASSIGNABLE')
+    }
+
+    if (!job.scheduledAt) throw new AppError('Set a date and time first.', 409, 'JOB_NEEDS_TIME')
+    const profile = await this.assignmentProfile(db, org, body)
+
+    const tz = tzText(org.timezone)
+    const [saved] = await db.update(jobs).set({
+      assignedProfileId: profile.id,
+      scheduledAt: sql`((${body.day}::date + (${jobs.scheduledAt} at time zone ${tz})::time)::timestamp at time zone ${tz})`,
+      version: sql`${jobs.version} + 1`, updatedAt: new Date(),
+    }).where(and(eq(jobs.id, jobId), ownedBy(jobs, org), eq(jobs.version, job.version),
+      eq(jobs.status, job.status), sql`${jobs.scheduledAt} is not null`)).returning({ id: jobs.id })
+    if (!saved) throw new AppError('The job changed. Reload the schedule.', 409, 'JOB_CHANGED')
     return { ok: true as const }
   }
 

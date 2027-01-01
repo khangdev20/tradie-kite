@@ -124,6 +124,7 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     path: string,
     body: unknown,
     opts: { idempotencyKey: string; actorProfileId?: string; requestId?: string },
+    method: 'PUT' | 'PATCH' = 'PUT',
   ): Promise<T> {
     const headers: Record<string, string> = {
       ...authHeader,
@@ -133,7 +134,7 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     if (opts.actorProfileId) headers['x-actor-profile-id'] = opts.actorProfileId
     if (opts.requestId) headers['x-request-id'] = opts.requestId
     const res = await fetch(`${base}${path}`, {
-      method: 'PUT',
+      method,
       redirect: 'error',
       headers,
       body: JSON.stringify(body),
@@ -232,6 +233,9 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
       post(`${org(orgId)}/jobs`, body, { idempotencyKey, ...ctx }),
     updateCustomerNotes: (orgId, customerId, notes, idempotencyKey, ctx) =>
       put(`${org(orgId)}/customers/${encodeURIComponent(customerId)}/notes`, { notes }, { idempotencyKey, ...ctx }),
+    enquiryJobs: (orgId, ids, ctx) => post(`${org(orgId)}/enquiries/jobs`, { ids }, ctx),
+    scheduleJob: (orgId, jobId, body, idempotencyKey, ctx) =>
+      put(`${org(orgId)}/jobs/${encodeURIComponent(jobId)}/schedule`, body, { idempotencyKey, ...ctx }, 'PATCH'),
     assignJob: (orgId, jobId, body, idempotencyKey, ctx) =>
       put(`${org(orgId)}/jobs/${encodeURIComponent(jobId)}/assignment`, body, { idempotencyKey, ...ctx }),
     createQuote: (orgId, body, idempotencyKey, ctx) =>
