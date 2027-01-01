@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Vòng đời một công việc · TradieKite</title>
+<style>
+*{box-sizing:border-box}
+:root{--forest:#104b38;--deep:#113a30;--ink:#142d27;--dim:#52675f;--mint:#e5f3ec;--pale:#f5f8f6;--line:#d7e3dc;--gold:#efae22;--ochre:#835211;--warn:#fff6df;--red:#973d32;--h:72px}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--ink);margin:0;line-height:1.52;background:white;-webkit-font-smoothing:antialiased}
+a{color:var(--forest);text-decoration:none}
+button,input{font:inherit;color:inherit}
+button,a,input{touch-action:manipulation}
+button{background:transparent;border:0;padding:0;cursor:pointer}
+button:hover,a:hover{color:#0d674a}
+:focus-visible{outline:3px solid #007964;outline-offset:3px;border-radius:6px}
+h1:focus,h2:focus{outline:none}
+p,h1,h2,h3,h4{margin:0;text-wrap:pretty}
+h1,h2,h3{line-height:1.21;letter-spacing:-.035em}
+h1{font-size:clamp(1.8rem,3vw,2.65rem);font-weight:740;color:var(--deep)}
+h2{font-size:1.4rem}h3{font-size:1.08rem}p{max-width:78ch}
+small,.meta{font-size:.83rem;line-height:1.45;color:var(--dim)}
+svg{display:block;flex:none}.i{width:1.26em;height:1.26em}
+.row{display:flex;align-items:center;gap:10px}
+.skip{position:fixed;left:8px;top:-80px;z-index:10;background:white;padding:10px}
+.skip:focus{top:4px}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+.head,.frame{max-width:1600px;margin:auto}
+.head{height:var(--h);padding:0 3%;gap:20px}
+.brand{font-size:1.26rem;font-weight:760;letter-spacing:-.045em;color:var(--forest);gap:5px}
+.brand svg{width:42px;height:42px;margin-left:-7px}
+.book{border-left:1px solid var(--line);padding-left:20px;color:var(--dim);font-size:.92rem}
+.search{margin-left:auto;border-radius:10px;padding:0 12px;width:min(30vw,348px);background:var(--pale);color:var(--dim);border:1px solid var(--line);height:44px;font-size:.92rem}
+.search kbd{margin-left:auto;border:1px solid #c9d7cf;background:#fff;border-radius:5px;padding:0 6px}
+.print{font-size:.93rem;font-weight:580;color:var(--forest);height:46px}
+.frame{display:grid;grid-template-columns:244px minmax(0,1fr)}
+aside{border-right:1px solid var(--line)}
+aside nav{position:sticky;top:var(--h);height:calc(100vh - var(--h));height:calc(100dvh - var(--h));overflow:auto;scrollbar-width:thin;padding:22px 14px 32px 22px}
+nav a{display:flex;align-items:center;gap:12px;min-height:44px;font-size:.91rem;line-height:1.24;padding:9px 12px;border-radius:9px;color:#344e46;font-weight:520}
+nav .idx{font-size:.82rem;color:#62766e;min-width:1.36rem;font-variant-numeric:tabular-nums}
+nav .i{width:1.18rem;height:1.18rem}nav a:hover,.results a:hover,.chapter:hover{background:var(--pale)}
+nav a[aria-current]{background:var(--mint);color:var(--forest);font-weight:690}
+nav .group{font-size:.8rem;font-weight:640;color:var(--dim);padding:18px 12px 6px;margin-top:8px;border-top:1px solid var(--line)}
+nav .label{margin:22px 12px 0;font-size:.78rem;color:var(--dim)}
+main{width:100%;max-width:1220px;margin:auto;margin-top:0;padding:32px clamp(22px,3.6vw,66px) 56px;min-width:0}
+.intro{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.intro p{margin-top:9px;color:var(--dim);max-width:70ch}
+.badge{display:inline-flex;gap:7px;align-items:center;color:var(--ochre);background:var(--warn);padding:6px 11px;font-size:.83rem;font-weight:630;border-radius:8px;white-space:nowrap;margin-top:5px}
+.board{margin:24px 0;background-color:#f4f8f5;background-image:radial-gradient(#cddbd3 .72px,transparent .8px);background-size:16px 16px;border:1px solid var(--line);border-radius:21px;padding:24px clamp(18px,2.5vw,40px)}
+.cap{font-size:.9rem;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 22px}
+.cap strong{letter-spacing:-.01em;color:var(--forest);font-size:1rem}
+.flow{--gx:clamp(32px,4vw,72px);--gy:34px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gy) var(--gx)}
+.station{position:relative;display:flex;background:white;border:1px solid #bccfc3;border-radius:13px;min-height:95px;padding:15px 12px;align-items:center;gap:12px;color:var(--ink);box-shadow:0 2px 0 #123b2810}
+.station b,.station small{display:block}
+.station b{font-size:1.04rem;letter-spacing:-.016em;line-height:1.27}
+.station small{margin-top:4px;font-size:.83rem}
+.station .symbol{color:var(--forest);background:var(--mint);border-radius:50%;width:41px;height:41px;display:grid;place-items:center;flex:none}
+.symbol .i{height:23px;width:23px}
+.station:first-child,.station:last-child{border-color:var(--forest);background:var(--forest);color:white}
+.station:is(:first-child,:last-child) small{color:#e0f0e7}
+.station:is(:first-child,:last-child) .symbol{background:#ffffff1f;color:#fff}
+.station:hover{outline:2px solid #147256;outline-offset:2px}
+.station:nth-child(4){grid-area:2/3}.station:nth-child(5){grid-area:2/2}.station:nth-child(6){grid-area:2/1}
+.flow .station:not(:last-child)::before,.flow .station:not(:last-child)::after{position:absolute;display:block;content:"";pointer-events:none}
+.station:before{background:#518974;top:50%;height:2px;width:calc(var(--gx) - 10px);left:calc(100% + 5px)}
+.station:after{top:calc(50% - 3px);width:7px;height:7px;border-top:2px solid #518974;border-right:2px solid #518974;transform:rotate(45deg);left:calc(100% + var(--gx) - 13px)}
+.station:nth-child(4):before,.station:nth-child(5):before{left:auto;right:calc(100% + 5px)}
+.station:nth-child(4):after,.station:nth-child(5):after{left:auto;right:calc(100% + var(--gx) - 13px);transform:rotate(225deg)}
+.station:is(:nth-child(3),:nth-child(6)):before{width:2px;height:calc(var(--gy) - 10px);left:50%;top:calc(100% + 5px)}
+.station:is(:nth-child(3),:nth-child(6)):after{left:calc(50% - 3px);top:calc(100% + var(--gy) - 13px);transform:rotate(135deg)}
+.detours{margin-top:22px;display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;align-items:center;font-size:.88rem}
+.detours a,.textlink{display:inline-flex;align-items:center;gap:6px;text-decoration:underline;text-decoration-color:#95b3a7;text-underline-offset:4px;font-weight:580;min-height:38px}
+.detours .i{color:var(--forest)}
+.caseHome{padding:3px 0 24px}
+.caseHome a.headline{color:var(--deep);display:inline-flex;align-items:center;gap:12px;min-height:46px}
+.caseHome h2{font-size:clamp(1.25rem,2.1vw,1.65rem)}
+.caseHome p{color:var(--dim);font-size:.96rem}
+.split{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;margin:21px 0 0;position:relative;padding-top:18px;gap:10px}
+.split:before{position:absolute;content:"";top:0;left:calc(10% - 4px);right:calc(10% - 4px);height:1px;background:#92ac9f}
+.split a{display:block;position:relative;border:1px solid var(--line);border-radius:10px;padding:13px 11px;line-height:1.4}
+.split a:before{position:absolute;content:"";height:18px;top:-19px;left:50%;width:1px;background:#92ac9f}
+.split a:hover{background:var(--mint)}.split small,.split b{display:block}.split b{font-size:.94rem;line-height:1.2}.split small{margin-top:4px}
+.foot{margin-top:25px;border-top:1px solid var(--line);padding:16px 0;display:flex;gap:14px;justify-content:space-between;flex-wrap:wrap;align-items:center;font-size:.86rem;color:var(--dim)}
+.crumb{color:var(--dim);font-size:.9rem;gap:7px;margin-bottom:13px;flex-wrap:wrap}
+.crumb a{font-weight:610}
+.fork{display:grid;grid-template-columns:minmax(222px,35%) minmax(0,1fr);gap:clamp(22px,3vw,48px);margin-top:24px;align-items:start}
+.root{border-radius:12px;background:var(--forest);font-weight:620;color:#fff;padding:16px 18px;font-size:1.04rem;line-height:1.4}
+.branches{padding-left:13px}
+.branch{position:relative;padding:9px 0 0 20px}
+.branch:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:#c3d4ca}
+.branch:last-child:before{height:calc(50% + 4px)}
+.branch:after{content:"";position:absolute;left:0;top:calc(50% + 4px);width:20px;height:2px;background:#c3d4ca}
+.pick{justify-content:space-between;position:relative;display:flex;align-items:center;color:#243d35;line-height:1.32;min-height:53px;border:1px solid var(--line);padding:10px 12px;gap:6px;border-radius:10px;font-size:.94rem}
+.pick:hover{border-color:var(--forest)}.pick .i{width:17px;color:#587065}.pick[aria-current]{background:var(--mint);border-color:var(--forest);color:var(--forest);font-weight:660}
+.branch:has([aria-current]):after{background:var(--forest)}
+.sheet{border:1px solid var(--line);border-radius:16px;padding:clamp(17px,2vw,28px);min-width:0;scroll-margin-top:calc(var(--h) + 10px)}
+.sheet h2{font-size:1.52rem;margin:7px 0}
+.sheet .action{color:var(--forest);font-size:1.02rem;font-weight:620;margin:13px 0 20px;align-items:flex-start}
+.rule{border-radius:0 10px 10px 0;padding:13px 16px;border-left:4px solid currentColor;margin:12px 0}
+.rule p{font-size:.96rem;color:var(--ink);margin-top:5px}
+.rule b,.rule a{color:inherit;font-size:.9rem}
+.rule a{text-decoration:underline;text-underline-offset:3px}
+.hard{color:var(--red);background:#fff2ef}.soft{color:#764709;background:var(--warn)}
+.out{margin:19px 0 4px}.out strong{font-size:.88rem;color:var(--forest)}
+.out p{font-size:.97rem;margin:5px 0}
+.nexts{margin-top:17px;border-top:1px solid var(--line);padding-top:14px}
+.nexts a{display:flex;justify-content:space-between;align-items:center;min-height:44px;gap:8px;font-size:.94rem;font-weight:590;line-height:1.28;padding:7px 0}
+.nexts a:hover{text-decoration:underline}
+.asis{margin-top:22px;background:var(--pale);padding:18px 20px;border-radius:12px}
+.asis h3{font-size:1rem}.asis p{margin:6px 0;color:#334c42;font-size:.93rem}
+.short{margin:22px 0 12px}.chapters{margin-top:21px}
+.chapter{padding:18px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(120px,26%) 1fr;gap:20px;color:var(--ink)}
+.chapter h3{color:var(--forest)}.chapter p,.chapter li{font-size:.96rem;max-width:76ch}
+.chapter code,code{overflow-wrap:anywhere;font-size:.86rem}.chapter code{display:block;margin-top:8px;color:var(--dim)}
+.path{display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center;margin-top:9px;font-size:.91rem}
+.path a{font-weight:550;min-height:34px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:.95rem;margin-top:16px}
+th,td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--pale)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+dialog{border:none;margin:80px auto 0;padding:0;max-height:calc(100dvh - 112px);width:min(650px,95vw);border-radius:17px;color:var(--ink);box-shadow:0 12px 48px #09251925}
+dialog::backdrop{background:#0b291f66}
+.modalTop{background:white;position:sticky;top:0;padding:12px 20px;border-bottom:1px solid var(--line);z-index:1}
+dialog input{height:46px;width:100%;border:0;min-width:0;padding:0 3px}
+.close{min-width:44px;height:44px;display:grid;place-items:center;margin-left:auto}
+.results{padding:16px 20px}.results a{display:block;color:var(--ink);border-bottom:1px solid var(--line);padding:11px 5px}.results small{display:block}.results a b{display:block}
+#menu{padding:0 10px 15px;width:min(380px,96vw)}
+.mobile,#printout{display:none}#menu .modalTop{padding:6px 10px}
+@media(max-width:1260px){.frame{grid-template-columns:216px minmax(0,1fr)}aside nav{padding:17px 9px 20px 10px}main{padding:26px 3% 44px}.station{gap:8px;padding:13px 10px;min-height:92px}.station b{font-size:1rem}.station .symbol{width:33px;height:33px}.symbol .i{width:20px;height:20px}.board{padding:20px}.flow{--gx:34px}}
+@media(max-width:1040px){.frame{display:block}.mobile{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}aside,.book{display:none}.search{width:36vw}.head{gap:12px;padding:0 2.5%}.board{margin:20px 0}}
+@media(max-width:780px){:root{--h:62px}.head{gap:9px}.brand svg{width:37px}.print span,.search span,.search kbd{display:none}.print,.search{width:44px;min-width:44px;justify-content:center}.search{border:none;padding:0;background:transparent}main{padding:20px 17px}.intro{display:block}.intro p{font-size:.95rem}.badge{margin-top:13px}.flow{display:flex;flex-direction:column;gap:20px}.board{padding:16px;border-radius:15px}.cap{margin-bottom:13px;display:block}.cap strong,.cap small{display:block}.station{min-height:68px;padding:10px 14px;gap:13px}.station .symbol{width:38px;height:38px}.station small{margin-top:2px}
+.flow .station:not(:last-child)::before{width:2px;left:32px;top:calc(100% + 2px);height:16px}
+.flow .station:not(:last-child)::after{left:29px;top:calc(100% + 9px);transform:rotate(135deg)}
+.detours{display:grid;grid-template-columns:1fr 1fr;margin-top:14px;gap:2px}.detours a{min-height:46px}.split{display:flex;flex-direction:column;margin:16px 0 0;padding:0 0 0 19px}.split:before{left:0;width:1px;height:100%;top:0}.split a:before{top:50%;height:1px;width:19px;left:-20px}
+.fork,.pair{grid-template-columns:1fr;gap:16px;margin-top:15px}.pair .rule{margin:0}.pick{min-height:47px;font-size:1rem}.sheet h2{font-size:1.3rem}.sheet{padding:16px}.chapter{display:block}.chapter h3{margin-bottom:8px}.crumb{font-size:.86rem}
+table,tbody,tr,td,th{display:block}thead{display:none}tr{margin:14px 0}td{padding:7px 10px}td:first-child{font-weight:690;background:var(--pale)}dialog{margin-top:14px;max-height:calc(100dvh - 28px)}.crumb a,.textlink{min-height:44px;display:inline-flex;align-items:center}}
+@media(max-width:380px){.brand{font-size:1.05rem}.head{gap:4px}.detours{display:flex}.board{padding:12px}.intro h1{font-size:1.63rem}main{padding:18px 13px}.rule{padding:12px}.sheet{padding:13px}}
+.printnum{display:none}.logic{margin:22px 0;padding:20px;border:1px solid var(--line);border-radius:14px}
+ .logic>strong{display:block;font-size:1.1rem;margin-bottom:17px;color:var(--forest)}
+ .test{display:grid;grid-template-columns:minmax(210px,38%) 1fr;align-items:center;gap:16px}
+ .test b{background:var(--mint);border-radius:9px;color:var(--forest);padding:13px 16px;}
+ .down{padding:8px 15px;color:var(--dim);font-size:.89rem}
+ .rule b{line-height:1.35}
+ .path a{min-height:44px}.detours a{min-height:44px}
+ @media(max-width:780px){.logic{padding:13px}.test{display:block}.test b{display:block}.test span{display:block;padding:6px 6px 0}.down{padding:13px 5px}}
+ @media print{.printnum{display:inline}.logic{break-inside:avoid}.test b{padding:5px}.logic,.down,.test span{font-size:10pt}.test{display:grid}.down{padding:3px}}
+ @page{size:A4;margin:14mm}
+@media print{body{font:10pt/1.4 -apple-system,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}header,.frame,dialog,.skip{display:none!important}#printout{display:block}#printout section{break-before:page}#printout section:first-child{break-before:auto}#printout .chapter,#printout article,tr{break-inside:avoid}#printout article{border-top:1px solid #a7bcb3;padding:10pt 0}#printout p,#printout li,#printout table,#printout .rule p,#printout .chapter p{font-size:10pt}#printout h2{font-size:17pt}#printout h3{font-size:12pt}#printout .rule{margin:5pt 0;padding:4pt 9pt}#printout h1{font-size:23pt}#printout .flow{display:grid;gap:34px;grid-template-columns:repeat(3,1fr)}#printout .flow .station{display:block;padding:9px;min-height:78px}#printout .station .symbol,#printout .station:after,#printout .station:before{display:none}#printout .split{display:block;margin:0;padding:0}#printout .split:before,#printout .split a:before{display:none}#printout .split a{margin:4px 0;padding:6px 10px}#printout .split a b,#printout .split a small{display:inline;margin-right:9px}#printout .board{margin:10px 0;padding:10px}#printout .detours,.foot,.mobile{display:none}#printout .cap{margin-bottom:10px}}
+</style></head>
+<body>
+<a href="#content" class="skip">Bỏ qua mục lục</a>
+<header><div class="head row">
+<button id="menubtn" class="mobile" aria-label="Mở mục lục" data-ico="menu"></button>
+<a class="row brand" href="#map"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="500" height="500"><path d="M42 69 C39 79 24 68 19 81" fill="none" stroke="#104B38" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round"/><path fill="#104B38" d="M14 37 L84 13 L44 51 L35 42 L29 48 L45.5 64.5 L40 70 Z"/><path fill="#EFAE22" d="M40 70 L77 32 L68 74 Z"/></svg> TradieKite</a><span class="book">Nghiệp vụ hiện trường</span>
+<button class="search row" id="find" aria-label="Tìm tình huống" data-ico="search"><span>Tìm tình huống…</span><kbd>/</kbd></button>
+<button class="row print" onclick="window.print()" aria-label="In toàn bộ sơ đồ và quy tắc" data-ico="print"><span>In tài liệu</span></button></div></header>
+<div class="frame"><aside><nav id="toc" aria-label="Mục lục"></nav></aside>
+<main id="content" tabindex="-1"><noscript>Hãy bật JavaScript để xem sơ đồ tương tác. Tài liệu chạy cục bộ, không cần kết nối mạng.</noscript></main></div>
+<dialog id="menu" aria-label="Mục lục"><div class="row modalTop"><b>Mục lục</b><button class="close" data-ico="x" aria-label="Đóng"></button></div><nav id="toc2" aria-label="Đi đến một chương"></nav></dialog>
+<dialog id="finder" aria-label="Tìm tình huống"><div class="row modalTop"><span data-ico="search"></span><input id="query" type="search" placeholder="Thử “chờ vật tư”, “GPS”, “cọc”…" aria-label="Từ khóa hoặc mã quy tắc"><button class="close" data-ico="x" aria-label="Đóng"></button></div><div class="results" id="matches"></div></dialog>
+<div id="printout"></div>
+<script>
+'use strict';
+const raw = `
+@nhan|Tiếp nhận|Nhận, từ chối hoặc làm rõ|Khách cần gì và ai có quyền đồng ý?|Yêu cầu đặt dịch vụ có thể ở DRAFT chờ phản hồi. Việc do thợ tự tạo có thể vào UPCOMING. Nhãn Confirmed trên job chưa chứng minh khách đã duyệt giá.|job
+Khách tự gửi yêu cầu|Thợ xác nhận nhu cầu|Chưa nhận việc thì chưa được báo khách là đã đặt lịch. Phải có phản hồi nhận việc.|Thợ có thể gọi lại vào giờ đã hứa nếu mô tả chưa đủ.|Đã nhận và chọn cách tính tiền, hoặc báo từ chối.|gia-1
+Khách gọi, thợ tạo việc|Thợ ghi nhận người đặt và địa điểm|Không gửi thông tin cho liên hệ chưa xác minh. Đối chiếu khách và địa chỉ trước khi gửi.|Thợ có thể lưu trước rồi bổ sung khi khách gọi lại.|Đã rõ nhu cầu, người nhận và nơi thực hiện.|gia-1
+Thiếu địa chỉ hoặc giờ hẹn|Thợ xin thông tin còn thiếu|Không khởi hành khi địa chỉ chỉ có tên khu vực. Cần địa chỉ đủ để tìm đến.|Thợ được báo giá sơ bộ và hẹn gọi lại trong lúc chờ.|Đã có địa chỉ, giờ hẹn hoặc khách dừng yêu cầu.|lich-1
+Người đặt khác người trả|Thợ xác định ai duyệt và ai thanh toán|Chưa xác nhận bên chịu phí thì chưa gửi hóa đơn cho bên thứ ba. Phải có căn cứ ủy quyền.|Có thể hẹn khảo sát nếu đã rõ người chịu phí khảo sát. Hỏi lại trước khi sửa.|Ghi rõ người mở cửa, người duyệt và người trả.|gia-2
+Yêu cầu có vẻ trùng|Thợ đối chiếu việc đang mở|Không tự gộp chỉ vì trùng số điện thoại. Xác nhận cùng hạng mục và địa điểm trước khi liên kết.|Thợ có thể tạo việc riêng nếu khách xác nhận là lỗi khác.|Một yêu cầu có một đầu mối xử lý, hoặc hai phạm vi được phân biệt.|gia-1
+Việc khẩn cấp|Thợ xác định phần xử lý ngay|Tính khẩn cấp không cho phép tự cộng phí. Chốt giới hạn xử lý và người đồng ý trước khi tính phí.|Có thể rút gọn phần mô tả, bổ sung sau khi ổn định tình hình.|Phạm vi tối thiểu và mức phí đã được xác nhận.|gia-3
+Không nhận được việc|Thợ từ chối hoặc trả lại yêu cầu|Không khởi hành hay lập hóa đơn từ một yêu cầu chưa nhận. Nếu khách đổi ý thì cần nhận lại.|Thợ có thể nêu lý do, không cần hẹn lại khi đã từ chối dứt điểm.|Đã phản hồi khách, gỡ mọi lịch tạm và dừng theo dõi yêu cầu.|-
+Khách không trả lời sau khi yêu cầu|Thợ kiểm tra cách liên hệ và lời hẹn|Không tự nhận việc, đặt lịch hay hủy hợp đồng có sẵn vì khách im lặng. Cần kiểm tra cam kết trước đó.|Có thể hẹn một lần gọi lại theo giờ phù hợp. Chủ việc dừng hỏi khi khách từ chối hoặc hết thời gian theo dõi đã chọn.|Có phản hồi, hoặc đã ngừng theo dõi yêu cầu chưa cam kết và ghi lý do.|nhan-1
+@gia|Giá và phạm vi|Báo giá, khảo sát, tiền cọc|Khách đã đồng ý trả cho phần nào?|Khách có thể duyệt hoặc từ chối qua liên kết. Duyệt tạo hoặc gắn job. Core yêu cầu job có sẵn ở UPCOMING khi gắn báo giá. Chưa có chốt giá chung khi Start work now.|quote
+Đã biết giá trọn gói|Thợ gửi báo giá đúng phiên bản|Chưa được coi là đã duyệt chỉ vì khách đã mở link. Cần quyết định cho đúng nội dung và tổng tiền.|Thợ có thể giữ lịch dự kiến đến hạn phản hồi đã hẹn.|Khách chấp thuận bản còn hiệu lực, ghi nhận phần đã bao gồm.|gia-6
+Cần đến khảo sát trước|Thợ chốt phí đến và kiểm tra|Khách đồng ý khảo sát chỉ cho phép thực hiện phần khảo sát. Muốn sửa phải được duyệt riêng.|Thợ có thể hẹn khảo sát miễn phí. Nhắc báo lại giá sau khi kiểm tra.|Rõ phí, kể cả bằng 0, và phạm vi lần đến đầu.|lich-1
+Tính theo giờ và vật tư|Thợ chốt đơn giá và giới hạn|Chưa rõ cách tính thì chưa bắt đầu phần tính phí. Cần đơn giá, vật tư và mốc phải xin thêm.|Thợ có thể tiếp tục trong hạn mức. Nhắc trước khi chạm mức đã hẹn.|Khách đồng ý nguyên tắc tính và mốc duyệt lại.|lich-1
+Đã thỏa thuận ngoài app|Thợ ghi lại thỏa thuận|Không gắn nhãn khách đã duyệt qua link. Cần người đồng ý, thời điểm, nội dung và hình thức đồng ý.|Thợ có thể đề nghị khách xác nhận bằng văn bản. Xem lại trước việc phát sinh.|Đã có căn cứ được chấp nhận theo chính sách của doanh nghiệp.|lich-1
+Báo giá chờ, hết hạn hoặc bị từ chối|Thợ hỏi lại, sửa hoặc kết thúc|Không thi công theo bản hết hạn hay bị từ chối. Muốn tiếp tục phải có thỏa thuận mới.|Thợ có thể liên hệ lại vào ngày khách hẹn. Khách từ chối dứt điểm thì dừng nhắc.|Có bản mới hoặc kết thúc đề nghị và xử lý riêng lịch đã có.|gia-1
+Đã duyệt, không cần cọc|Thợ ghép việc và chốt lịch|Không tạo hai job khi khách bấm lại. Tìm đúng kết quả duyệt cũ trước khi tạo mới.|Thợ có thể xin thời gian phù hợp nếu khách chưa chọn lịch.|Một việc gắn đúng bản đã duyệt và đúng khách.|lich-1
+Phải đặt cọc|Thợ đối chiếu giao dịch cọc|Nếu hai bên đã quy định trả cọc trước, chỉ xác nhận điều kiện này sau khi có giao dịch hợp lệ hoặc thỏa thuận thay thế.|Có thể giữ chỗ tạm tới hạn cọc. Thợ kiểm tra lại khi đến hạn.|Cọc đã xác nhận một lần, điều kiện thay đổi hoặc đã giải phóng lịch.|lich-1
+Đổi phạm vi trước khi đi|Thợ gửi lại phần thay đổi|Không thay giá đã duyệt một cách âm thầm. Chốt bản mới và giữ bản trước để đối chiếu.|Thợ có thể giữ lịch cũ nếu thời lượng vẫn phù hợp. Hỏi lại trước khi đi.|Khách chọn phạm vi có hiệu lực, lịch và cọc đã khớp.|lich-1
+@lich|Lịch hẹn|Giờ, người làm và địa chỉ|Đã có một lần đến khả thi chưa?|Core chỉ cho đổi lịch job UPCOMING đã có giờ. Khi phiên bản cũ, yêu cầu đổi lịch bị từ chối. Đổi lịch trong app không tự báo cho khách.|time
+Đã đủ thông tin|Thợ chốt khung giờ với khách|Chưa có giờ và địa chỉ cần thiết thì chưa thể xác nhận lần đến. Bổ sung trước khi điều đi.|Thợ có thể điều chỉnh thời lượng ước tính trước giờ hẹn.|Có người làm, điểm đến và khung giờ đã thống nhất.|di-1
+Chưa có người làm|Chủ việc nhận hoặc phân công|Không giao việc cho người không có quyền. Chỉ người hợp lệ mới nhận thông tin của khách.|Chủ việc có thể giữ chỗ dự kiến và xem lại trước giờ đã hứa.|Có người chịu trách nhiệm hoặc đã trả lịch cho khách.|lich-1
+Trùng giờ hoặc thiếu giờ di chuyển|Thợ so hai lịch|Không tự dời hẹn đã xác nhận. Cần chốt với bên bị ảnh hưởng trước khi đổi.|Thợ có thể giữ hai khung dự kiến nếu sắp xếp được. Kiểm tra lại trước khi xác nhận.|Có kế hoạch đến khả thi và người liên quan biết thay đổi.|lich-1
+Khách hoặc thợ xin dời|Thợ thống nhất giờ thay thế|Không ghi đè lịch mới hơn. Đọc lại lịch, đối chiếu và xác nhận giờ cuối cùng.|Thợ có thể chờ khách chọn giờ. Nhắc đúng ngày hẹn trả lời.|Lưu lần thay đổi, biết ai đã nhận thông tin và giờ nào còn hiệu lực.|lich-1
+Trễ giờ trong ngày|Thợ cập nhật giờ đến|Không ghi đã tới chỉ vì tới giờ hẹn. Cần xác nhận thực tế.|Thợ được tiếp tục đi hoặc gọi để dời. Nhắc ở mốc hẹn mới nếu chưa tới.|Đã tới, dời lịch hoặc hủy theo xác nhận.|di-4
+Đã qua ngày hẹn|Thợ rà lại lần đến|Không tự ghi khách vắng hay hủy. Hỏi lại kết quả trước khi thay đổi.|Thợ có thể đặt giờ kiểm tra lại nếu đang chờ khách.|Biết việc đã diễn ra, cần hẹn lại hay dừng.|tre-1
+Khách muốn hủy trước khi đi|Thợ kiểm tra cam kết còn lại|Không giải phóng nhầm lịch hoặc cọc. Đối chiếu đúng lần hẹn và bên yêu cầu.|Thợ có thể đề xuất dời nếu khách còn nhu cầu. Chờ tới giờ đã hẹn.|Thống nhất dời lần đến hoặc hủy cả việc.|huy-1
+Thợ lỡ hẹn, khách vẫn chờ|Thợ nhận trách nhiệm và liên hệ khách|Không ghi khách vắng hoặc tự thu phí đến. Cần xác minh có ai đã đến và ghi nhận kết quả thật.|Thợ có thể đề nghị giờ thay thế. Nhắc nội bộ đến mốc đã hứa gọi lại, không tự gửi tin.|Khách chấp thuận lịch mới hoặc yêu cầu dừng và đã xử lý cam kết cũ.|lich-4
+@di|Di chuyển|Chia sẻ hoặc đi thẳng|Ai đang nhìn thấy hành trình này?|Thợ có thể chia sẻ nếu đủ quyền, hoặc bắt đầu tại chỗ. App kiểm tra lại người nhận trước khi chia sẻ. Kết thúc theo dõi và đổi trạng thái là hai yêu cầu riêng.|trip
+Chọn chia sẻ hành trình|Thợ kiểm tra người nhận rồi vuốt hoặc xác nhận|Không chia sẻ khi sai người, sai hồ sơ hoặc chưa có chủ ý. Tải lại và xác nhận đúng người.|Thợ có thể đi mà không chia sẻ. Chỉ đề nghị lại khi thợ chủ động chọn.|Có một phiên đúng job và biết kết quả gửi link.|di-4
+Đã ở địa điểm, không cần chia sẻ|Thợ xác nhận có mặt|Không bật tracking hoặc gửi SMS khi chọn làm tại chỗ. Phải chọn chia sẻ riêng nếu thực sự cần.|Thợ có thể bỏ qua chỉ đường và xem phạm vi ngay.|Đã kiểm tra địa điểm và phạm vi lần đến.|den-1
+Thiếu số hoặc gửi SMS lỗi|Thợ kiểm tra kết quả giao tin|Không báo đã gửi nếu chưa được xác nhận. Kiểm tra chuyến hiện tại trước khi thử lại.|Thợ có thể tự liên lạc với khách hoặc tiếp tục đi. Nhắc lại nếu cần giao link.|Có kết quả liên lạc hoặc quyết định tiếp tục không gửi.|di-4
+Tới địa điểm|Thợ kết thúc chia sẻ và xác nhận đến|Không để link tiếp tục phát tọa độ sau khi kết thúc. Nếu chưa có phản hồi, kiểm tra lại phiên từ máy chủ.|Thợ có thể kiểm tra đúng lối vào trước khi đánh dấu đến.|Đã chốt lần đến và biết chắc phiên chia sẻ đã dừng.|den-1
+Không có GPS, mất mạng hoặc gói không hỗ trợ|Thợ đi không chia sẻ|Không giả lập vị trí trực tiếp. Muốn chia sẻ lại phải có quyền, kết nối và thao tác chủ động.|Thợ vẫn được làm tại chỗ nếu đủ điều kiện. Có thể mở lại bản đồ khi cần.|Đã tới hoặc có quyết định dời lần hẹn.|den-3
+Đang đi thì khách hủy|Thợ dừng hành trình, đối chiếu chi phí|Không tiếp tục gửi vị trí cho lịch bị hủy. Đảm bảo phiên cũ đã kết thúc.|Thợ có thể hẹn lại thay vì hủy cả việc. Kiểm tra phí đến trước khi chốt.|Đã dừng chia sẻ và biết cần xử lý lần hẹn hay toàn bộ việc.|huy-2
+Quá ETA hoặc chuyến từ hôm trước|Thợ kiểm tra tình trạng thật|Không tự ghi đã đến hay tự bắt đầu làm khi hết ETA. Cần xác nhận của thợ.|Thợ có thể cập nhật ETA nếu vẫn di chuyển. Xem lại ở mốc mới.|Đã tới, dời, dừng hoặc xác nhận vẫn đi với ETA mới.|tre-2
+@den|Tại hiện trường|Vào được, khảo sát, xin duyệt|Có thể thực hiện phần việc nào tại đây?|Core có ARRIVED. Màn Job đang gộp đến nơi và bắt đầu việc khi trượt từ COMMUTING. Chưa thấy nhánh thao tác tiếp trong bộ chọn hành động của màn này cho ARRIVED riêng.|trip
+Đúng địa điểm và đã được duyệt|Thợ đối chiếu phạm vi đã chốt|Không mở rộng sang hạng mục chưa được duyệt. Xác nhận lại trước khi làm phần khác.|Thợ có thể bắt đầu đúng phần đã chốt mà không cần GPS.|Có căn cứ tính phí và xác nhận bắt đầu thực tế.|lam-1
+Vào kiểm tra để báo giá|Thợ khảo sát rồi đưa ra phương án|Không tự chuyển khảo sát thành sửa chữa. Phải có sự đồng ý mới trước khi sửa.|Thợ có thể báo giá tại chỗ hoặc hẹn gửi sau. Nhắc ở giờ đã hứa.|Có quyết định sửa ngay, đặt lần khác hoặc chỉ tính phí khảo sát đã chốt.|den-6
+GPS ở xa hoặc không tin cậy|Thợ đối chiếu địa chỉ với thực tế|Vị trí không chứng minh sự đồng ý của khách. Phải kiểm tra địa điểm đúng và phần được phép làm.|Nếu vị trí đủ mới và lệch nhiều, thợ có thể xác nhận thủ công. Khi GPS yếu thì bỏ qua cảnh báo.|Đã xác minh đúng điểm hoặc sửa địa chỉ trước khi tiếp tục.|den-1
+Khách vắng, khóa cửa, không vào được|Thợ ghi nhận lần đến và liên hệ|Không ghi hoàn thành dịch vụ chưa làm hoặc tự thu phí vắng mặt. Đối chiếu điều khoản đã chốt.|Thợ có thể chờ, hẹn giờ gọi lại hoặc rời đi. Hỏi lại khi kết thúc thời gian chờ.|Có kết quả liên lạc và giờ quay lại, hoặc đã kết thúc lần đến.|lich-4
+Sai địa chỉ hoặc sai khách|Thợ dừng, kiểm tra người và điểm đến|Dừng chia sẻ sai đối tượng. Chỉ tiếp tục sau khi đã xác minh đúng khách và địa chỉ.|Thợ có thể gọi đầu mối đã xác thực để tìm lối vào. Xem lại nếu chưa liên hệ được.|Đúng điểm và liên hệ, hoặc lịch đã được đặt lại.|lich-1
+Khách duyệt tại chỗ|Thợ ghi nhận giá, phạm vi và người duyệt|Chưa có căn cứ cho phần phát sinh thì không làm phần đó. Cần xác nhận hợp lệ trước.|Thợ có thể làm ngay phần đã duyệt nếu đủ vật tư. Nếu thiếu, hẹn ngày kiểm tra hàng.|Ghi nhận quyết định đúng lần khảo sát và xác định có thể bắt đầu.|lam-1
+Khách từ chối hoặc cần suy nghĩ|Thợ chốt phần khảo sát riêng|Không tính phần sửa bị từ chối. Chỉ đối chiếu phí khảo sát đã thỏa thuận.|Thợ có thể hẹn hỏi lại nếu khách cần thời gian. Dừng hỏi khi khách từ chối.|Đã tách phí lần đến và yêu cầu sửa còn chờ hoặc đã đóng.|xong-5
+Thiếu điều kiện an toàn hoặc quyền vào|Thợ dừng phần việc bị ảnh hưởng|Không tiếp tục phần chưa được phép. Chỉ tiếp tục khi người có trách nhiệm xác nhận điều kiện đã đủ.|Thợ có thể ghi nhận lý do và hẹn kiểm tra lại khi bên phụ trách phản hồi.|Điều kiện đã được xác nhận hoặc đã dừng việc.|lam-5
+App nhận trạng thái Arrived riêng|Thợ kiểm tra mục đích lần đến|Chưa được tính thời gian sửa từ lúc tới. Phải xác nhận có thể vào và được phép làm phần tương ứng.|Có thể chờ khách, chuyển qua khảo sát hoặc ghi lại việc không vào được. Kiểm tra lại khi hết giờ hẹn chờ.|Biết kết quả lần đến, xác nhận bước làm hoặc dời hẹn và dừng chia sẻ cũ.|den-1
+@lam|Thi công|Làm ngay, tạm dừng, quay lại|Việc đã làm đến đâu và còn chờ ai?|IN_PROGRESS chỉ chuyển tiếp sang COMPLETED hoặc CANCELLED trong bảng trạng thái. Một job có một lịch chính. Chưa có lý do tạm dừng hoặc lịch quay lại trong luồng di động này.|work
+Hoàn thành trong một lần|Thợ kiểm tra kết quả theo thỏa thuận|Không đánh dấu xong khi còn hạng mục bắt buộc. Cần làm xong hoặc thống nhất giảm phạm vi.|Thợ có thể bổ sung ghi chú và ảnh trước bàn giao.|Mọi hạng mục đã được kiểm tra hoặc có thay đổi được duyệt.|xong-1
+Thiếu linh kiện|Thợ kết thúc lần đến và hẹn kiểm tra hàng|Không đóng toàn bộ việc chỉ vì rời công trường. Cần ghi phần còn lại và ai lo vật tư.|Thợ có thể tiếp tục việc khác. Nhắc vào ngày nhà cung cấp hẹn trả lời.|Đã có linh kiện hoặc phương án thay thế được khách chấp thuận.|lam-6
+Phát hiện hỏng thêm|Thợ tách phần phát sinh và xin duyệt|Không làm hoặc thu phần vượt thỏa thuận. Cần duyệt phần chênh lệch trước khi tính thêm.|Thợ có thể tiếp tục phần cũ độc lập. Nhắc khi cần quyết định để làm tiếp.|Đã có quyết định, giá mới và ảnh hưởng tới lịch.|lam-4
+Khách duyệt một phần hoặc từ chối|Thợ cập nhật phần sẽ thực hiện|Không gộp các phương án thay thế hoặc dòng bị từ chối. Chỉ giữ phần được duyệt.|Thợ có thể dời phần chưa quyết định và hẹn trao đổi riêng.|Phạm vi còn lại rõ ràng và có thể làm tiếp, hoặc dừng nếu không thể tách.|lam-1
+Chờ khách, bên khác hoặc điều kiện làm việc|Thợ ghi rõ lý do và người cần trả lời|Không báo xong khi điều kiện thực hiện chưa đủ. Cần kết quả xác nhận trước khi làm tiếp.|Thợ có thể chọn mốc kiểm tra thay vì nhận nhắc mỗi ngày.|Đã có phản hồi, mốc theo dõi mới hoặc quyết định dừng.|lam-6
+Quay lại cùng hạng mục|Thợ hẹn lần tiếp theo cho cùng việc|Không tính lại phần đã ghi hoặc tạo trùng việc. Đối chiếu lịch sử lần trước trước khi tiếp tục.|Thợ có thể đổi giờ quay lại sau khi thống nhất. Nhắc theo lịch mới.|Có lịch tiếp theo, phần còn làm và phần đã tính được giữ riêng.|lich-1
+Làm nhiều ngày hoặc qua nửa đêm|Thợ xác nhận kế hoạch còn lại|Không tính toàn bộ thời gian qua đêm là giờ công. Cần đối chiếu các khoảng làm thực tế.|Thợ có thể xác nhận vẫn làm và hẹn mốc mới. Chưa qua mốc thì không nhắc.|Đã chốt lần làm hiện tại và biết giờ tiếp tục hoặc giờ bàn giao.|tre-4
+Dừng giữa chừng hoặc bàn giao người khác|Chủ việc kiểm đếm phần đã thực hiện|Không chuyển quyền truy cập cho người chưa được phép. Đối chiếu người nhận và nghĩa vụ còn lại.|Chủ việc có thể sắp xếp lại người làm. Nhắc khi tới giờ bàn giao.|Có người nhận tiếp hoặc có kết quả chấm dứt đã thống nhất.|huy-3
+Sắp vượt giới hạn chi phí|Thợ báo khách phần đã dùng và phần dự kiến thêm|Không làm phần tính phí vượt mức đã chốt khi chưa có đồng ý mới. Cần quyết định cho khoản tăng.|Thợ có thể làm phần còn nằm trong mức đã duyệt và đặt mốc hỏi lại trước khi vượt.|Có giới hạn mới, thu hẹp phần làm hoặc thống nhất dừng.|lam-3
+@xong|Bàn giao|Kết quả, bằng chứng, phí|Xong lần đến hay xong toàn bộ công việc?|Khi hoàn thành trực tuyến, Job hỏi Create Invoice hoặc Later. Mở lại job đã xong và chưa có hóa đơn thì có Generate invoice. Core có dịch vụ lưu bằng chứng hoàn thành riêng.|proof
+Đã hoàn thành toàn bộ|Thợ ghi kết quả và giờ hoàn tất|Không coi bàn giao là đã thanh toán. Cần đối chiếu chứng từ riêng trước khi ghi nhận tiền.|Có thể hoàn tất rồi lập hóa đơn sau. Nhắc khi đến mốc lập hóa đơn.|Kết quả đã được ghi và biết còn bước thu phí nào.|don-1
+Đã xong một phần|Thợ ghi khối lượng và phần còn lại|Chưa đóng toàn bộ việc nếu khách vẫn chờ phần còn lại. Chỉ đóng khi làm xong hoặc giảm phạm vi được đồng ý.|Thợ có thể hẹn ngày tiếp theo. Nhắc ở mốc đã hứa.|Đã thống nhất phần còn lại và lần xử lý sau.|lam-6
+Khách vắng hoặc chưa ký|Thợ lưu bằng chứng thực tế|Không ký hộ hoặc ghi khách đã nghiệm thu. Nếu thỏa thuận yêu cầu chữ ký thì cần đúng người xác nhận.|Có thể ghi thợ đã làm xong, chờ xác nhận riêng. Hẹn giờ liên hệ lại.|Có kết quả xác nhận hoặc quyết định xử lý ngoại lệ được ghi rõ.|don-1
+Khách phản đối chất lượng|Thợ ghi hạng mục tranh chấp|Không ghi khách đã chấp nhận, không tự xóa tiền. Cần thống nhất cách khắc phục trước khi chốt phần bị phản đối.|Thợ có thể hẹn kiểm tra lại. Ngừng nhắc khách về phần đang tranh chấp trong lúc rà soát.|Có phương án sửa, điều chỉnh hoặc chấp thuận kết quả.|sau-1
+Không thu phí hoặc chỉ thu khảo sát|Thợ đối chiếu điều kiện ban đầu|Không tạo khoản thu giả để xóa nhắc. Chỉ tính phí đã thỏa thuận.|Có thể lưu lý do miễn phí. Chỉ nhắc khi chưa xác định có thu phí hay không.|Miễn phí có căn cứ thì kết thúc phần tiền. Có phí thì lập đúng phần này.|don-1
+Quên ghi hoàn thành hôm trước|Thợ xác nhận thời điểm thực tế|Không tự suy ra giờ xong từ ETA. Nếu điều chỉnh thì lưu cả thời điểm xác nhận và căn cứ.|Có thể rà lại ảnh, ghi chú hoặc hỏi khách. Nhắc khi hết thời gian kiểm tra đã chọn.|Kết quả thật được xác nhận một lần và biết việc có cần hóa đơn.|don-2
+Đánh dấu hoàn thành nhầm|Thợ đối chiếu phần chưa xong và chứng từ|Không tự lùi trạng thái hay xóa chứng từ. Xác minh sai sót, quyền sửa và tác động tới khoản đã thu.|Có thể ghi yêu cầu sửa và tạm ngưng nhắc lập hóa đơn. Chủ việc hẹn rà tới khi có quyết định.|Có lịch sử điều chỉnh, biết việc còn lại và cách xử lý hóa đơn liên quan.|xong-2
+@don|Hóa đơn|Chưa lập, nháp, phát hành|Công việc này đã có chứng từ nào?|Core tạo DRAFT riêng. Khi phát hành, hóa đơn thành SENT và job đủ điều kiện thành INVOICED. Thao tác phát hành tự nó không nhắn khách. Hủy hiệu lực có thể đưa job về COMPLETED.|bill
+Lập ngay sau khi xong|Thợ kiểm tra hóa đơn và dòng tiền|Không tạo trùng chứng từ hiệu lực. Tìm cả bản nháp và yêu cầu đang đồng bộ trước khi tạo.|Thợ có thể nhập dòng thủ công nếu không có báo giá. Kiểm tra trước khi phát hành.|Có đúng một hóa đơn gắn đúng khách và công việc.|don-3
+Đã chọn Later|Thợ rà việc cần lập hóa đơn|Không tự phát hành, không cộng công nợ khi chưa có chứng từ. Xác minh có thu phí, chưa có nháp và không chờ đồng bộ.|Thợ có thể hẹn giờ lập sau. Nhắc ở mốc đã chọn, kể cả việc cũ.|Có nháp, đã phát hành hoặc đã xác nhận lý do không thu phí.|don-1
+Đã có bản nháp|Thợ mở lại đúng nháp|Không tạo thêm bản khác khi còn nháp hiệu lực. Dùng lại hoặc xử lý hủy hợp lệ trước.|Thợ được sửa nháp và hẹn xem lại trước hạn gửi.|Nháp đã phát hành, thu hợp lệ hoặc đã hủy hiệu lực.|don-5
+Giá khác báo giá hoặc đã nhận cọc|Thợ đối chiếu dòng phát sinh, thuế và cọc|Không tự gộp nhiều báo giá hay trừ cọc hai lần. Cần đối chiếu phần được duyệt và số tiền đã ghi nhận.|Thợ có thể lưu nháp trong lúc chờ xác nhận. Nhắc trước khi phát hành.|Đã giải thích chênh lệch và kiểm tra số dư thực tế.|don-5
+Đủ điều kiện phát hành|Thợ khóa nội dung và xác định hạn|Chưa đủ thông tin bên phát hành theo Core thì dừng phát hành. Bổ sung dữ liệu và kiểm tra người nhận.|Cho phép giữ nháp đến khi đủ thông tin. Thợ hẹn lại thời điểm kiểm tra.|Có số, ngày phát hành, hạn trả và giá trị duy nhất.|don-6
+Đã phát hành, chưa rõ khách nhận|Thợ kiểm tra kênh giao chứng từ|Không coi SENT là bằng chứng nhận tin. Không gửi sai người, phải xác minh liên hệ và link còn hiệu lực.|Thợ có thể chia sẻ lại cùng hóa đơn nếu khách chưa nhận. Xem lại ở mốc đã hẹn.|Ghi riêng kết quả giao và số dư. Nếu không giao được thì có người theo dõi.|thu-1
+Sai hóa đơn, chưa thu|Chủ việc kiểm tra điều kiện hủy chứng từ|Không hủy nếu đã nhận tiền hoặc giao dịch còn treo. Xác minh sổ tiền và quyền trước khi hủy.|Có thể dừng gửi để rà lại. Xem lại khi giao dịch có kết quả.|Bản cũ mất hiệu lực, còn lý do và đã quyết định có cần bản thay thế.|don-2
+Khách yêu cầu chia hóa đơn|Chủ việc kiểm tra thỏa thuận|Không tạo nhiều hóa đơn trùng giá trị để chia khoản thu. Phải chốt cách phân bổ và chính sách hỗ trợ trước.|Có thể hoãn phát hành để làm rõ bên trả và từng phần. Nhắc theo hạn gửi.|Có phương án hợp lệ và tổng phải thu được đối chiếu.|don-3
+@thu|Thu tiền|Còn nợ, đã thu, đối soát|Còn bao nhiêu tiền thực sự phải thu?|Core tách lần thử và khoản thanh toán. Job INVOICED không cho biết đã trả đủ. Outstanding chỉ tính số còn lại trên SENT và OVERDUE. Cọc cần kiểm tra theo chứng từ cụ thể.|money
+Đã phát hành, chưa đến hạn|Chủ việc kiểm tra số dư|Không coi khách mở link là đã trả. Chỉ cập nhật theo khoản thu có căn cứ.|Có thể đợi đến hạn đã ghi. Thợ xem lại khi đến hạn hoặc nhận xác nhận.|Có khoản thu hoặc đã qua hạn với số dư dương.|thu-5
+Trả tiền mặt hoặc chuyển khoản|Thợ đối chiếu tiền thực nhận|Không xác nhận hai lần cùng khoản thu. Kiểm tra đúng phương thức, số dư và thời điểm nhận.|Thợ có thể lưu chờ đồng bộ. Kiểm tra khi có mạng trước khi thu tiếp.|Khoản thu đã được ghi một lần và biết số dư sau thu.|thu-6
+Thanh toán online chưa rõ kết quả|Chủ việc kiểm tra lần thử đang mở|Không thu lại khi chưa biết lần trước đã thành công chưa. Đối chiếu với máy chủ trước khi mở lần mới.|Có thể rời màn hình. Thợ kiểm tra lại khi có kết quả hoặc khi hết thời gian đợi.|Đã xác minh thành công, thất bại hoặc giao người đối soát.|thu-6
+Thanh toán thất bại hoặc khách thoát|Thợ kiểm tra trạng thái giao dịch|Không phát biên nhận đã trả khi chưa có giao dịch thành công. Xác minh lần trước đã dừng.|Sau xác minh có thể chọn kênh khác. Hẹn lại theo yêu cầu của khách.|Có lần thử mới hợp lệ hoặc quay về danh sách còn nợ.|thu-1
+Đã quá hạn|Chủ việc đối chiếu trước khi nhắc khách|Không nhắc khoản đã trả, đã hủy hay đang chờ đối soát. Cần kiểm tra hạn và số dư mới nhất.|Chủ việc có thể hoãn, liên hệ thủ công hoặc hẹn ngày trả mới. Chỉ nhắc nội bộ khi đến mốc.|Đã thanh toán, có mốc theo dõi mới hoặc chuyển xử lý tranh chấp.|thu-7
+Trả một phần|Thợ xác nhận phần còn thiếu|Không thu quá số còn nợ. Ví dụ A$350 đã ghi nhận A$100 thì chỉ còn A$250.|Thợ có thể chờ kỳ tiếp theo đã thống nhất. Nhắc theo hạn còn lại.|Có số dư đã đối chiếu. Nếu còn nợ, tiếp tục theo hạn.|thu-1
+Đã trả đủ|Thợ đối chiếu và giao biên nhận|Không đánh dấu đã trả chỉ từ ảnh chụp. Cần khoản thu hợp lệ đủ tổng tiền, đúng chứng từ.|Có thể gửi lại biên nhận khi khách cần. Dừng nhắc nợ ngay khi số dư đã được xác minh bằng 0.|Tiền được đối chiếu, chứng từ đúng và không còn nghĩa vụ đang mở.|-
+Trả thừa, đòi hoàn hoặc tranh chấp|Chủ việc đối soát giao dịch gốc|Không xóa khoản thu hay sửa lùi hóa đơn đã trả. Chỉ điều chỉnh sau khi có thẩm quyền và căn cứ.|Có thể tạm dừng nhắc khách, hẹn mốc trả lời và giữ hồ sơ đang xử lý.|Có kết quả điều chỉnh, số dư mới và thông tin đã trả lời khách.|sau-4
+Khách báo đã trả nhưng hệ thống còn nợ|Chủ việc tìm giao dịch và đối chiếu người trả|Không ghi trả đủ hoặc yêu cầu trả lại chỉ theo lời báo. Đối chiếu đúng chứng từ và số tiền trước khi xử lý tiếp.|Chủ việc có thể hẹn ngày đối soát, tạm dừng nhắc khách và chủ động cập nhật kết quả.|Tìm được khoản thu khớp, hoặc đã làm rõ phần còn thiếu và thống nhất bước sau.|thu-3
+@tre|Việc từ 30/12|Qua ngày vẫn chưa rõ kết quả|Ngày 02/01, lần hẹn 30/12 thực sự đã diễn ra thế nào?|Today ưu tiên IN_PROGRESS, ARRIVED và COMMUTING dù khác ngày. UPCOMING của ngày trước không vào lựa chọn kế tiếp của Core. Giờ kết thúc ước tính không cho biết giờ đã làm xong.|today
+Vẫn là Confirmed|Thợ xác minh có đến hay chưa|Không suy ra khách hủy hay thợ đã làm từ lịch quá khứ. Cần xác nhận sự kiện thật.|Cho phép chờ khách đến giờ đã hẹn gọi lại. Thợ có thể nhận việc hôm nay.|Đã ghi nhận vắng mặt, dời lịch, kết thúc hoặc bổ sung kết quả thực tế.|den-4
+Vẫn là On the way|Thợ kiểm tra phiên và nơi đang có mặt|Không tự ghi đã tới. Nếu chuyến đã kết thúc phải kiểm tra dừng chia sẻ cũ trước khi chia sẻ lại.|Thợ có thể cập nhật ETA nếu vẫn đi. Hỏi lại ở ETA mới, tránh nhắc liên tục.|Đã chốt phiên cũ hoặc xác nhận chuyến thực sự còn tiếp diễn.|di-4
+In progress từ 30/12|Thợ xác minh lần làm gần nhất|Không tự hoàn tất, hủy, ghi giờ công hay phát hành hóa đơn vì đã qua ngày. Cần xác nhận kết quả thật.|Đầu ca kế tiếp, hỏi thợ nếu đã qua mốc dự kiến hoặc chưa có mốc. Vẫn hiện lịch hôm nay. Thợ có thể hẹn giờ kiểm tra lại.|Thợ đã xác nhận kết quả và có mốc tiếp theo nếu việc còn mở. Nếu hai máy khác nhau, kiểm tra lại sau đồng bộ.|tre-4
+Vẫn làm đúng kế hoạch|Thợ xác nhận mốc dự kiến tiếp theo|Không coi ngày bắt đầu cũ là bằng chứng trễ. Đối chiếu với kế hoạch mới nhất.|Cho phép tiếp tục, không nhắc trước khi qua mốc đã xác nhận.|Có mốc bàn giao hoặc lịch làm tiếp mới.|lam-7
+Đã rời đi để chờ vật tư|Thợ chốt lần đến, giữ việc mở|Chưa bàn giao thì không tự tạo khoản phải thu cuối cùng. Ghi phần còn lại trước khi dừng.|Thợ có thể hẹn kiểm tra khi nhà cung cấp phản hồi. Không hỏi lại sớm hơn.|Có vật tư, lịch quay lại hoặc kết quả dừng việc.|lam-2
+Đã làm xong nhưng quên cập nhật|Thợ đối chiếu thời gian và ghi kết quả|Không lấy 02/01 làm ngày làm xong nếu thực tế là 30/12. Phải có căn cứ trước khi điều chỉnh ngày thực tế.|Thợ có thể kiểm tra lại trước khi xác nhận. Nhắc ở giờ đã chọn.|Đã lưu kết quả đúng lần và kiểm tra hóa đơn liên quan.|xong-6
+Khách báo đã hủy|Thợ kiểm tra ai hủy và phần đã làm|Không hủy toàn bộ nếu chỉ bỏ một lần hẹn. Phải đối chiếu cọc, công việc và khoản thu trước.|Thợ có thể hẹn đối chiếu lại với người đặt nếu thông tin mâu thuẫn.|Đã rõ phạm vi hủy và người chịu trách nhiệm phần còn lại.|huy-2
+Máy khác đã hoàn tất|Thợ kiểm tra dữ liệu mới nhất|Không ghi đè kết quả mới bằng trạng thái cũ. Đọc lại phiên bản và xử lý thay đổi còn đợi.|Thợ có thể xem ghi chú ngoại tuyến. Chỉ hỏi lại khi đồng bộ vẫn còn xung đột.|Hai máy cùng kết quả, không còn nhắc sai.|mang-2
+Đã xong, chưa rõ hóa đơn|Thợ tìm nháp, bản có hiệu lực và hàng đợi|Không tự lập lại từ nhãn Done. Đối chiếu mọi chứng từ và phần miễn phí trước khi tạo.|Thợ có thể hẹn rà vào cuối ca. Dừng nhắc lập khi đã có nháp.|Chỉ còn bước hợp lệ tiếp theo cho hóa đơn đó.|don-2
+Hai job cùng hiện In progress|Thợ đối chiếu từng lần làm và lịch hôm nay|Không tự đóng việc cũ khi mở việc mới. Cần xác nhận riêng kết quả từng việc và kiểm tra phiên chia sẻ đang chạy.|Thợ có thể chuyển sang lịch mới, ghi việc còn chờ và hẹn kiểm tra lại. Chỉ nhắc việc chưa có kết quả sau mốc đó.|Biết việc nào thực sự đang làm và mỗi việc còn mở có người phụ trách cùng mốc tiếp theo.|lam-5
+@huy|Hủy và dừng việc|Một lần hẹn hay toàn bộ việc|Khách muốn dừng điều gì và còn nghĩa vụ nào?|Core có nhánh CANCELLED từ nhiều trạng thái và không có chuyển tiếp thông thường từ INVOICED. Màn Job đang xét không có nút hủy job riêng. Hủy việc và hủy hiệu lực hóa đơn là hai nghiệp vụ riêng.|job
+Bỏ một lần hẹn trước khi đi|Thợ xác minh khách có muốn hẹn lại|Không đóng cả việc chỉ vì lần hẹn bị bỏ. Xác nhận ý định trước khi giải phóng phạm vi.|Có thể giữ nhu cầu chờ ngày mới. Thợ hẹn mốc gọi lại.|Đã giải phóng chỗ cũ và thống nhất kế hoạch tiếp theo.|lich-4
+Hủy cả việc trước khi làm|Thợ ghi người yêu cầu, lý do và giờ hủy|Không giữ chia sẻ vị trí hoặc tự tính phí hủy. Xác minh phần đã thỏa thuận và dừng phiên.|Thợ có thể đề nghị hẹn lại nếu khách đồng ý. Không tiếp tục nhắc lịch sau khi đã hủy.|Không còn lịch đang chạy. Mọi cọc hoặc phí còn lại đã có hướng giải quyết.|-
+Dừng sau khi đã làm một phần|Chủ việc đối chiếu khối lượng và sự đồng ý|Không hủy sạch lịch sử hay tính cả phần chưa làm. Cần thống nhất phần bàn giao và phí trước khi chốt.|Có thể chờ xác nhận, chuyển người làm hoặc thỏa thuận kết thúc sớm. Hẹn ngày trả lời.|Có kết quả cho phần đã làm và phần bị bỏ, chứng từ phù hợp trước khi đóng.|xong-2
+Đã có cọc hoặc hóa đơn|Chủ việc rà cam kết tài chính|Không tự động hoàn tiền, giữ cọc hay xóa chứng từ. Chờ quyết định và đối chiếu giao dịch.|Có thể dừng các nhắc thu liên quan trong khi rà. Chủ việc đặt mốc đối soát.|Đã xử lý khoản phải thu, hoàn hoặc chứng từ thay thế và lưu căn cứ.|thu-8
+Hủy nhầm hoặc yêu cầu mở lại|Chủ việc đối chiếu hồ sơ gốc|Không khôi phục âm thầm lịch cũ, quyền chia sẻ hay công nợ. Cần yêu cầu mới có liên kết và người xác nhận.|Thợ có thể đề xuất lịch khác. Kiểm tra lại khi khách đồng ý.|Việc cũ còn lịch sử, lần hẹn mới được xác nhận riêng hoặc yêu cầu đã đóng.|nhan-2
+@sau|Quay lại và bảo hành|Lỗi cũ, việc mới, bảo trì|Đây là phần còn thiếu, lỗi cũ hay việc khác?|Dữ liệu Core có callbackOfJobId. Chỉ có trường liên kết chưa chứng minh Free/Solo đã có hành trình bảo hành hoàn chỉnh. Chưa giả định thời hạn hay nghĩa vụ bảo hành mặc định.|work
+Khách báo lỗi sau bàn giao|Thợ đối chiếu hồ sơ, ảnh và hạng mục|Không kết luận lỗi do khách hoặc tự hứa miễn phí. Cần kiểm tra phạm vi ban đầu và nguyên nhân.|Thợ có thể hẹn khảo sát và báo rõ phí có thể có trước khi đi. Hẹn mốc phản hồi.|Có kết luận phần còn thiếu, sửa lại hay công việc mới.|sau-2
+Sửa lại trong phạm vi đã nhận|Thợ lên lịch lần xử lý có liên kết|Không thu lần hai cho phần đã nhận sửa miễn phí. Giữ hóa đơn gốc và nêu phần được miễn.|Thợ có thể xếp giờ phù hợp. Nhắc theo ngày cam kết quay lại.|Đã khắc phục và ghi kết quả, không còn việc chờ hoặc khoản tính lặp.|lich-1
+Lỗi mới, ngoài phạm vi cũ|Thợ xác nhận nhu cầu mới|Không sửa báo giá hoặc hóa đơn gốc để gộp việc mới. Cần thỏa thuận riêng.|Thợ có thể tham chiếu lần trước để tiết kiệm nhập lại. Hẹn báo giá mới.|Có yêu cầu mới liên kết hồ sơ cũ hoặc khách từ chối.|gia-1
+Tranh chấp sau khi đã thu|Chủ việc đối chiếu hồ sơ và khoản thu|Không đổi trạng thái tiền chỉ từ lời phản ánh. Cần quyết định xử lý và chứng từ cho điều chỉnh.|Có thể hẹn kiểm tra lại. Chủ việc theo dõi tới giờ trả lời đã hứa.|Đã phản hồi, có kết quả xử lý và số dư đã đối chiếu.|-
+Bảo trì định kỳ|Thợ hỏi nhu cầu ở kỳ sau|Không tự tạo công nợ hoặc gửi tin ngoài thỏa thuận. Xác minh khách còn muốn hẹn trước khi đặt.|Chủ việc có thể đặt nhắc nội bộ vào kỳ đã thỏa thuận. Dừng khi khách không còn nhu cầu.|Có lần hẹn mới được xác nhận hoặc kết thúc chu kỳ.|lich-1
+@mang|Đồng bộ và quyền|Ngoại tuyến, bấm lặp, đổi hồ sơ|Thông tin nào đã được máy chủ xác nhận?|App có hàng đợi ngoại tuyến. Một số thay đổi dùng phiên bản hoặc khóa chống lặp. Không phải mọi lệnh đều có cùng cơ chế. Bản xem cục bộ có thể khác Core.|sync
+Mất mạng khi đang làm|Thợ lưu tạm trong đúng hồ sơ|Không tuyên bố máy chủ đã lưu, SMS đã gửi hoặc link đang chạy. Chờ xác nhận cụ thể.|Thợ có thể tiếp tục ghi chú hoặc cập nhật được hỗ trợ. Kiểm tra khi có mạng.|Hàng đợi được xác nhận hoặc chỉ rõ mục cần giải quyết.|mang-2
+Hai máy cùng sửa|Người đang xử lý so lại bản mới|Không ghi đè dữ liệu mới bằng lệnh cũ. Đọc lại và áp dụng đúng thay đổi còn hợp lệ.|Có thể giữ nháp riêng để xem lại. Nhắc khi người xử lý quay về đúng hồ sơ.|Có một kết quả đã thống nhất và không còn lệnh cũ chờ gửi.|-
+Bấm hai lần hoặc mất phản hồi|Thợ đối chiếu kết quả lệnh trước|Không tạo chuyến, job, tin nhắn hoặc khoản thu thứ hai khi kết quả chưa rõ. Tìm kết quả gốc trước khi thử lại.|Có thể rời màn hình. Kiểm tra khi máy chủ trả kết quả hoặc qua mốc đợi.|Có đúng một kết quả xác nhận hoặc biết chắc lần trước chưa thực hiện.|-
+Đổi hồ sơ hoặc mất quyền|Chủ việc kiểm tra quyền hiện tại|Không gửi lệnh hay hiện dữ liệu chéo tổ chức. Xác minh lại đúng hồ sơ và quyền còn hiệu lực.|Người dùng có thể xử lý việc khác. Mở lại bản nháp khi trở về đúng ngữ cảnh.|Đã trao lại đúng người và không còn dữ liệu chéo hồ sơ.|-
+Ghi chú, ảnh hoặc chữ ký chưa lên|Thợ kiểm tra mục còn đợi|Không coi tệp chưa tải xong là bằng chứng đã lưu. Cần xác nhận đủ tệp bắt buộc trước khi chốt bước phụ thuộc.|Thợ có thể tiếp tục phần khác và thử lại khi có mạng.|Có bản lưu đúng job, hoặc người có quyền đã giải quyết mục bị lỗi.|xong-1
+Giờ máy khác giờ nơi hẹn|Thợ kiểm tra ngày làm và múi giờ|Không tự đổi ngày thực tế, hạn trả hay trạng thái chỉ vì máy chuyển múi giờ. Đối chiếu đúng mốc nghiệp vụ.|Thợ có thể xem lại ở đầu ngày làm việc địa phương. Không nhắc trùng khi qua nửa đêm.|Lịch theo nơi hẹn, hạn tiền theo tổ chức, mỗi sự kiện chỉ tính một lần.|tre-4
+Khách đổi số, link hết hạn hoặc sai mục đích|Thợ kiểm tra lại liên hệ|Không dùng lại link sai mục đích hay gửi cho số cũ. Cần xác nhận đúng người và tạo link hợp lệ nếu còn quyền.|Thợ có thể dùng kênh liên hệ đã xác minh. Chỉ gửi lại khi có chủ ý.|Người nhận và quyền truy cập đã khớp hoặc việc chia sẻ đã kết thúc.|-
+`;
+const $ = sel=>document.querySelector(sel);
+const icons = {
+ map:'M3 4h7v6H3z M14 14h7v6h-7z M10 7h7v7 M6 10v7h8',
+ nhan:'M4 4h16l2 10v5H2v-5z M2 13h6l2 3h4l2-3h6 M12 3v7 M9 7l3 3 3-3',
+ gia:'M5 3h14v18l-3-2-4 2-4-2-3 2z M15 8h-4a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9 M12 6v2m0 8v1',
+ lich:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2z M3 10h18 M8 3v4m8-4v4m-8 8 3 3 5-5',
+ di:'M3 11 21 3l-8 18-2-8z',
+ den:'M19.5 10C19.5 15 12 22 12 22S4.5 15 4.5 10a7.5 7.5 0 1 1 15 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ lam:'M21 5.5a6 6 0 0 1-7.5 7.3L6 20.3a2 2 0 1 1-2.8-2.8l7.5-7.5A6 6 0 0 1 18 2.6l-4 4 3 3z',
+ xong:'M8 5H5v16h14V5h-3 M8 3h8v4H8z M8 14l3 3 5-6',
+ don:'M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6m-6 4h4',
+ thu:'M20 9V7H5a2 2 0 0 1 0-4h13v4 M3 5v14a2 2 0 0 0 2 2h15v-5 M22 11h-5a2.5 2.5 0 0 0 0 5h5z',
+ tre:'M3 5v5h5 M3 10a9 9 0 1 1 1 7 M12 7v5l4 2',
+ huy:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0 M9 9l6 6m-6 0 6-6',
+ sau:'M4 5v6h6 M4 11a8 8 0 1 1 3 8 M9 13l3 3 4-5',
+ mang:'M6 17a5 5 0 0 1 1-10 6 6 0 0 1 11 2 4 4 0 0 1 0 8 M9 17l3 3 4-5',
+ menu:'M3 6h18M3 12h18M3 18h18',search:'M17 17l5 5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
+ print:'M6 8V3h12v5 M6 17H3V8h18v9h-3 M6 14h12v7H6z M17 11h1',x:'M6 6l12 12M6 18 18 6',
+ arrow:'M4 12h15m-6-6 6 6-6 6',chev:'m9 6 6 6-6 6',back:'m14 6-6 6 6 6',
+ rules:'M5 3h14v17H5z M8 8l1 1 2-3m2 2h3M8 14l1 1 2-3m2 2h3',
+ core:'M9 6l-6 6 6 6m6-12 6 6-6 6',review:'M4 4h16v13H9l-5 4z M8 9h8m-8 4h5',
+ stop:'M6 3h12l4 5v8l-4 5H6l-4-5V8z M8 12h8',
+ soft:'M12 3 2 20h20z M12 9v5m0 3v.1',turn:'M4 5v9h15m-5-5 5 5-5 5'
+};
+const icon = k=>`<svg class="i" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`;
+document.querySelectorAll('[data-ico]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.ico)));
+const extra={
+ 'nhan-1':'gia-2 nhan-3 nhan-7 nhan-8','nhan-2':'gia-3 gia-4 nhan-5','nhan-3':'nhan-7','nhan-4':'gia-1','nhan-6':'den-8',
+ 'gia-1':'gia-7 gia-5 gia-8','gia-2':'lich-4','gia-3':'lam-9 lam-3','gia-5':'huy-1 nhan-7','gia-7':'huy-4','gia-8':'gia-5',
+ 'lich-1':'di-2 di-5 lich-3 lich-4 lich-6','lich-4':'huy-1','lich-5':'lich-4 lich-8','lich-8':'huy-2','lich-7':'huy-2',
+ 'di-1':'di-3 di-5 di-6 di-7','di-2':'den-2 den-3','di-4':'den-2 den-4 den-5 den-8 den-9','den-9':'den-2 den-4','di-5':'den-1','di-6':'huy-1 huy-4',
+ 'den-1':'lam-2 lam-3 lam-7','den-2':'den-7 gia-5','den-3':'den-5','den-4':'huy-2 xong-5','den-6':'lam-2','den-7':'gia-5','den-8':'huy-3',
+ 'lam-1':'xong-2 xong-3 xong-4','lam-2':'lam-5 huy-3','lam-3':'lam-1 lam-5','lam-4':'huy-3','lam-5':'huy-3','lam-6':'di-2','lam-7':'lam-6 xong-1','lam-8':'lich-2',
+ 'xong-1':'don-2 xong-5 mang-1 xong-7','xong-7':'don-7 thu-8','xong-2':'lam-5','xong-3':'xong-4','xong-4':'sau-4',
+ 'don-1':'don-4 mang-3','don-2':'don-3 don-6 mang-1','don-3':'don-4 don-7 thu-2','don-5':'don-7','don-6':'thu-2 thu-3 mang-7',
+ 'thu-1':'thu-2 thu-3 thu-7','thu-2':'thu-7','thu-3':'thu-4 thu-7','thu-4':'thu-3','thu-5':'thu-6 thu-8 thu-9','thu-9':'thu-2 thu-7','thu-6':'thu-7','thu-7':'sau-1 sau-5 thu-8',
+ 'tre-1':'lich-4 tre-6 tre-7','tre-2':'di-6 di-7','tre-3':'tre-5 tre-6 tre-7 tre-8 tre-10','tre-10':'tre-6 mang-2','tre-4':'xong-1','tre-7':'huy-1 huy-3 huy-4','tre-8':'tre-9',
+ 'huy-1':'huy-2','huy-2':'huy-4 huy-5','huy-3':'lich-2 huy-4','huy-4':'don-7',
+ 'sau-1':'sau-3 sau-4','sau-2':'xong-5','mang-1':'mang-3','mang-6':'thu-5'
+};
+const two=n=>String(n).padStart(2,'0');
+const groups=[],cases=[],index=new Map();
+for(const line of raw.trim().split('\n')){
+ const [a,b,c,d,e,f]=line.split('|');
+ if(a.startsWith('@')){
+   groups.push({id:a.slice(1),title:b,desc:c,q:d,now:e,ref:f,num:two(groups.length+1),items:[]});
+ }else{
+   const g=groups.at(-1),id=g.id+'-'+(g.items.length+1),no=g.num+'.'+two(g.items.length+1);
+   const item={g,id,no,title:a,action:b,hard:c,soft:d,exit:e,links:[f,...(extra[id]||'').split(' ')].filter(s=>s&&s!=='-')};
+   g.items.push(item);cases.push(item);index.set(id,item);
+ }
+}
+const refs={
+ job:'services/job.service.ts · VALID_TRANSITIONS / requireScheduledRequest',
+ quote:'services/quote.service.ts · requireQuotedJob → routes/public/quote.ts · acceptJob',
+ time:'routes/jobs/index.ts · /reschedule · ADR-0159',
+ trip:'JobDetailScreen.tsx · getSlideTextAndAction / handleStatusTransition · ADR-0186',
+ work:'db/schema/jobs.ts · job-operations.ts · services/job.service.ts',
+ proof:'JobDetailScreen.tsx · openInvoice · services/job-completion-proof.service.ts',
+ bill:'services/invoice-write.service.ts · invoice-issue.service.ts · invoice-lifecycle.service.ts',
+ money:'services/payment.service.ts · routes/tradies/handler.ts · ADR-0040',
+ today:'routes/tradies/handler.ts · nextJobId → DashboardScreen.tsx · nextJob',
+ sync:'hooks/useOfflineQueue.ts · services/job.service.ts · ADR-0123 / 0159'
+};
+const titleOf=id=>index.get(id).title;
+const nav=(id,label,symbol,number)=>`<a href="#${id}">${number?`<span class="idx">${number}</span>`:icon(symbol)}${label}</a>`;
+const toc=nav('map','Sơ đồ tổng thể','map')+nav('rules','Hard & Soft rules','rules')+
+ '<div class="group">Theo chặng</div>'+groups.slice(0,9).map(g=>nav(g.id+'-1',g.title,'',g.num)).join('')+
+ '<div class="group">Nhánh đặc biệt</div>'+groups.slice(9).map(g=>nav(g.id+(g.id==='tre'?'-3':'-1'),g.title,g.id)).join('')+
+ '<div class="group">Trước khi triển khai</div>'+nav('core','App đang làm gì?','core')+nav('review','Các điểm cần chốt','review')+
+ '<p class="label">Free &amp; Solo · 02/01/2027<br>TRAD-255 · Đang phân tích</p>';
+$('#toc').innerHTML=$('#toc2').innerHTML=toc;
+const intro=(title,desc,badge='Đề xuất')=>`<div class="intro"><div><h1 tabindex="-1">${title}</h1><p>${desc}</p></div><span class="badge">${badge}</span></div>`;
+const next=(id,title)=>`<a href="#${id}" class="textlink">${title} ${icon('arrow')}</a>`;
+const lead=(id,title)=>`<a href="#${id}" class="row">${icon(id.split('-')[0])}${title}</a>`;
+const footer=`<div class="foot"><span>Phân tích nội bộ · Chưa duyệt triển khai</span>${next('rules','Quy tắc')}${next('core','Đối chiếu app')}${next('review','Câu hỏi cần chốt')}</div>`;
+const base=()=>`<div class="crumb row"><a href="#map">Sơ đồ tổng thể</a>${icon('chev')}<span>Tra cứu</span></div>`;
+function overview(){
+ return intro('Vòng đời một công việc','Chọn một chặng để xem khi nào cần chặn, khi nào chỉ cần nhắc và ai xử lý tiếp. Các quy tắc đang chờ duyệt.',cases.length+' tình huống')+
+ `<div class="board"><div class="cap"><strong>Đường đi của một việc đã rõ giá</strong><small>9 chặng · Có thể cần nhiều lần đến</small></div>
+ <div class="flow">${groups.slice(0,9).map(g=>`<a href="#${g.id}-1" class="station"><span class="symbol">${icon(g.id)}</span><span><b><span class="printnum">${g.num} · </span>${g.title}</b><small>${g.desc}</small></span></a>`).join('')}</div>
+ <div class="detours">${lead('den-2','Khảo sát trước khi báo giá')}${lead('lam-2','Chờ vật tư')}${lead('huy-1','Hủy hoặc dời')}${lead('sau-1','Quay lại sau bàn giao')}</div></div>
+ <section class="caseHome"><a class="headline" href="#tre-3"><h2>Đến 02/01, việc từ 30/12 vẫn đang làm?</h2>${icon('arrow')}</a>
+ <p>Thay vòi bếp · Trạng thái cuối là <b>In progress</b>. Cần hỏi thợ điều gì đã xảy ra trong lần đến trước.</p>
+ <div class="split">${[['Vẫn làm','Chốt mốc tiếp theo'],['Chờ vật tư','Giữ việc mở'],['Đã làm xong','Rà lại hóa đơn'],['Khách đã hủy','Đối chiếu phần đã làm'],['Máy khác đã lưu','Kiểm tra đồng bộ']].map(([a,b],i)=>`<a href="#tre-${i+4}"><b>${a}</b><small>${b}</small></a>`).join('')}</div></section>
+ <h2>Đi thử một hành trình</h2><div class="chapters">${journeys.map(([a,b,c])=>`<div class="chapter"><h3>${a}</h3><div><p>${b}</p>${path(c)}</div></div>`).join('')}</div>`;
+}
+const journeys=[
+ ['Thay vòi trọn gói','Khách duyệt A$350. Thợ đến một lần, bàn giao, thu đủ.','nhan-1 gia-1 gia-6 lich-1 di-1 den-1 lam-1 xong-1 don-1 thu-7'],
+ ['Đi khảo sát rồi mới sửa','Khách chỉ đồng ý phí kiểm tra. Sau khi tìm ra lỗi, khách có thể từ chối phần sửa.','gia-2 lich-1 den-2 den-7 xong-5'],
+ ['Một việc, hai lần đến','Lần đầu kiểm tra và đặt linh kiện. Lần sau lắp và bàn giao. Kiểm tra để không tính lại lần đầu.','den-2 den-6 lam-2 lam-6 lich-1 den-1 xong-1 don-4'],
+ ['Hẹn cũ chưa khép lại','Lịch 30/12 còn mở vào ngày 02/01. Thợ đã làm xong và một máy khác đã lưu nháp.','tre-3 tre-6 xong-6 don-2 don-3'],
+ ['Khách hủy sau khi đặt cọc','Dừng chia sẻ, kiểm tra thỏa thuận và đối soát trước khi đóng.','gia-7 di-6 huy-2 huy-4 thu-8'],
+ ['Đã thu nhưng chưa đồng bộ','Thợ nhận một phần tiền. Máy mất mạng, lần gửi bị lặp, cần kiểm tra số dư trước khi thu tiếp.','thu-2 mang-1 mang-3 thu-6 thu-7'],
+ ['Khách báo lỗi cũ','Liên kết với lần sửa gốc. Xác minh trách nhiệm và kết thúc không tính thêm khi thuộc phạm vi sửa lại.','thu-7 sau-1 sau-2 lich-1 xong-5']
+];
+function path(ids){return '<div class="path">'+ids.split(' ').map(id=>`<a href="#${id}">${titleOf(id)}</a>`).join(icon('arrow'))+'</div>'}
+function rule(kind,r){
+ const hard=kind==='hard';
+ return `<div class="rule ${kind}"><b class="row">${icon(hard?'stop':'soft')}${hard?'H':'S'}${r.no} · ${hard?'Hard rule · Bắt buộc':'Soft rule · Có thể bỏ qua'}</b><p>${r[kind]}</p></div>`;
+}
+function detail(r){
+ const g=r.g;
+ return `<div class="crumb row"><a href="#map">Sơ đồ tổng thể</a>${icon('chev')}<span>${Number(g.num)<=9?'Chặng '+g.num:'Nhánh đặc biệt'}</span></div>`+
+ intro(g.title,g.items.length+' tình huống. Chọn nhánh phù hợp để xem điều kiện và cách xử lý.','Quy tắc đề xuất')+
+ `<div class="fork"><div id="options" tabindex="-1" style="scroll-margin-top:80px"><div class="root">${g.q}</div><div class="branches">${g.items.map(c=>`<div class="branch"><a class="pick" href="#${c.id}" ${r===c?'aria-current="true"':''}>${c.title}${icon('chev')}</a></div>`).join('')}</div></div>
+ <section class="sheet" id="detail" aria-label="Tình huống đã chọn">
+ <div class="row" style="justify-content:space-between"><small>Tình huống ${r.no} · Đề xuất</small><button class="mobile" id="up"><small>Đổi nhánh</small></button></div>
+ <h2 tabindex="-1">${r.title}</h2><div class="action row">${icon('turn')}${r.action}</div>
+ ${rule('hard',r)}${rule('soft',r)}
+ <div class="out"><strong>Khi nào dừng nhắc?</strong><p>${r.exit}</p></div>
+ <div class="nexts"><small>${r.links.length?'Tùy kết quả, xem tiếp':'Đã hết nhánh này'}</small>
+ ${r.links.map(id=>`<a href="#${id}">${titleOf(id)}${icon('arrow')}</a>`).join('')||next('map','Về sơ đồ tổng thể')}</div>
+ </section></div>
+ <div class="asis"><h3>Đã đối chiếu trong mã hiện tại</h3><p>${g.now}</p>${next('core','Xem giới hạn của app')}</div>`;
+}
+const openPoints=[
+ ['Chấp thuận chi phí','Cần thống nhất khi nào thỏa thuận miệng được chấp nhận và ai được ghi nhận. Đề xuất luôn lưu phạm vi cùng căn cứ, dù là giá trọn gói, phí khảo sát hay cách tính theo giờ.','gia-4 gia-2 lam-3'],
+ ['Giờ đến và GPS','Ưu tiên xác nhận thực tế. Chỉ cảnh báo khi vị trí đủ tin cậy và khác xa địa chỉ. Ngưỡng 200 m từng thảo luận là giả thuyết cần thử, chưa phải điều kiện bắt buộc.','den-3 di-5'],
+ ['Công việc qua ngày','Mốc kiểm tra nào phản ánh đúng thực địa? Đề xuất dùng giờ hứa cập nhật hoặc ngày dự kiến kết thúc. Nếu thiếu cả hai thì hỏi đầu ca kế tiếp, không tự kết luận trễ.','tre-3 tre-4 lam-7'],
+ ['Ai giữ việc chờ?','Với Free/Solo, chủ việc theo dõi cho tới khi có người nhận tiếp. Cần xác định cách ghi lịch sử từng lần đến và ngày phải hỏi lại bên cung cấp.','lam-2 lam-6'],
+ ['Khách vắng hoặc dừng sớm','Xác định ai được chốt phí đến, phí khảo sát, phần đã làm và cách giải quyết cọc. Không mặc định mức phí, giữ cọc hay hoàn cọc.','den-4 huy-3 huy-4'],
+ ['Bằng chứng hoàn thành','Chốt khi nào cần chữ ký, khi nào chỉ cần kết quả do thợ xác nhận và quyền điều chỉnh thời điểm hoàn tất thực tế.','xong-3 xong-6'],
+ ['Việc chưa thu tiền','Xác nhận trường hợp miễn phí, nháp, cọc và phần còn nợ. Đề xuất nhắc nội bộ theo mốc do thợ chọn, không tự động nhắn khách.','don-2 don-3 thu-6'],
+ ['Sửa lại và bảo hành','Xác minh cách liên kết việc mới với việc gốc và ai quyết định miễn phí. Không tự suy ra thời hạn bảo hành từ ngày thanh toán.','sau-1 sau-2 sau-3']
+];
+const checks=[
+ ['Khách chỉ duyệt khảo sát','Đến nơi, phát hiện cần sửa thêm','Được ghi kết quả khảo sát. Chặn phần sửa tính phí cho tới khi có đồng ý.'],
+ ['GPS không khả dụng','Thợ đang ở đúng địa điểm','Vẫn xác nhận tại chỗ được. Không phát vị trí, không gửi SMS.'],
+ ['30/12 còn mở ngày 02/01','Có lịch khác lúc 9 giờ','Lịch mới vẫn thấy được. Hỏi thợ kết quả lần trước, không tự sửa trạng thái.'],
+ ['Chờ linh kiện đến 05/01','Mở app ngày 03/01 rồi 05/01','Giữ việc mở. Chưa nhắc ngày 03/01, hỏi lại khi tới mốc và chưa có cập nhật.'],
+ ['Khách hủy khi thợ đang đi','Hủy một lần hẹn, đã có cọc','Dừng phiên chia sẻ, giữ dấu vết cọc, làm rõ dời hay hủy cả việc.'],
+ ['Thợ bấm Later','Máy khác đã lưu nháp','Mở đúng nháp. Không nhắc tạo mới và không tính nháp vào công nợ.'],
+ ['Mất phản hồi khi thu','Thử lại trước khi có kết quả','Không thu lần hai. Sau đối soát chỉ ghi đúng một khoản.'],
+ ['Báo giá A$350','Đã ghi nhận A$100 trên hóa đơn A$350','Chỉ còn A$250. Không trừ khoản A$100 thêm lần nữa.'],
+ ['Đã thu đủ, khách báo lỗi','Mở yêu cầu kiểm tra lại','Giữ nguyên chứng từ cũ. Chỉ tính tiền mới nếu đã xác minh và có thỏa thuận riêng.']
+];
+const rows=(heads,data)=>`<table><thead><tr>${heads.map(h=>'<th scope="col">'+h+'</th>').join('')}</tr></thead><tbody>${data.map(line=>'<tr>'+line.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')}</tbody></table>`;
+function review(){
+ return intro('Các điểm cần chốt','Đây là câu hỏi cho người làm nghề và chủ sản phẩm. Mỗi phương án cần được kiểm tra bằng một ca thật trước khi đổi quy trình.', 'Chưa quyết định')+
+ '<div class="chapters">'+openPoints.map(([a,b,c])=>`<div class="chapter"><h3>${a}</h3><div><p>${b}</p>${path(c)}</div></div>`).join('')+'</div>'+
+ '<h2 class="short">Ca thử trước khi chốt nghiệp vụ</h2><p>Những kết quả dưới đây là kỳ vọng để duyệt. Chưa chạy nghiệm thu các nhánh đề xuất.</p>'+rows(['Điều kiện ban đầu','Tình huống','Kết quả kỳ vọng'],checks);
+}
+function rules(){
+ return intro('Hard rules và Soft rules','Mỗi tình huống có một cặp quy tắc. H và S dùng chung số để tra cùng một ca. Mức chặn chỉ áp dụng cho hành động nêu rõ.', 'Chờ duyệt')+
+ `<div class="logic"><strong>Trước khi thực hiện một thao tác</strong>
+ <div class="test"><b>Thiếu điều kiện bắt buộc?</b><span> Có → Dừng đúng thao tác đó, nêu lý do và cách gỡ.</span></div>
+ <div class="down">↓ Đã đủ điều kiện</div>
+ <div class="test"><b>Có dấu hiệu cần xem lại?</b><span> Có → Nhắc một lần. Cho phép xác nhận, sửa hoặc hẹn lại.</span></div>
+ <div class="down">↓ Đã rà hoặc không cần nhắc</div>
+ <div class="test"><b>Thực hiện một lần</b><span> Kiểm tra kết quả trước khi chuyển bước hoặc thử lại.</span></div></div>
+ <div class="pair"><div class="rule hard"><b class="row">${icon('stop')}Hard rule · Điều kiện bắt buộc</b><p>Chặn hành động vi phạm cho đến khi có đủ căn cứ. Nêu rõ cách gỡ, vẫn bảo toàn bản nháp và các việc độc lập. Nếu có ngoại lệ, ngoại lệ cần căn cứ riêng.</p></div><div class="rule soft"><b class="row">${icon('soft')}Soft rule · Cảnh báo có thể bỏ qua</b><p>Người phụ trách được tiếp tục, xác nhận thực tế, sửa thông tin hoặc hẹn kiểm tra lại. Không tự chuyển trạng thái, thu tiền hay nhắn khách.</p></div></div>
+ <h2 class="short">Khi nhiều điều cùng xảy ra</h2>
+ <p>Kiểm tra quyền và dữ liệu mới nhất trước. Giải quyết điều kiện chặn của đúng thao tác, sau đó mới xét cảnh báo. Nhắc một lần cho cùng việc, lý do và mốc. Đổi mốc thì bỏ nhắc cũ. Khi đã có kết quả, hủy nhắc ngay.</p>`+
+ rows(['Tình huống','Phải chặn','Vẫn có thể làm'],[
+  ['Khách chỉ đồng ý khảo sát, GPS ở xa','Tự tính phí sửa chưa duyệt','Xác minh địa điểm thủ công và khảo sát.'],
+  ['Việc qua ngày và máy đang ngoại tuyến','Tự kết luận đã hủy hoặc ghi đè kết quả trên máy chủ','Ghi nhận tạm và làm việc tiếp theo.'],
+  ['Hóa đơn đến hạn nhưng giao dịch đang xử lý','Thu lại hoặc nhắc khách khi kết quả chưa rõ','Chủ việc hẹn đối soát và xem giao dịch.']
+ ])+
+ '<h2 class="short">Năm câu hỏi cho mỗi job</h2>'+
+ rows(['Cần biết','Chứng cứ cần xem'],[
+  ['Khách đã đồng ý gì?','Phạm vi, giá hoặc cách tính, người duyệt, thời điểm, phiên bản và cọc nếu có.'],
+  ['Lần đến này đã kết thúc chưa?','Giờ hẹn, khởi hành, tới, rời đi, kết quả và lần hẹn tiếp theo.'],
+  ['Còn việc nào phải làm?','Phần đã xong, phần còn lại, lý do chờ, người xử lý và mốc tiếp theo.'],
+  ['Còn bao nhiêu tiền?','Miễn phí, nháp, chứng từ có hiệu lực, giao dịch đang chờ, khoản đã ghi và số dư.'],
+  ['Có thể khép hồ sơ chưa?','Biết kết quả công việc, không còn lời hẹn chưa xử lý và đã chốt mọi nghĩa vụ tiền. Yêu cầu bảo hành sau đó có liên kết tới hồ sơ gốc.']
+ ])+
+ '<h2 class="short">Tra cứu từng cặp quy tắc</h2><p>Gõ mã như H10.03 hoặc S10.03 trong ô tìm kiếm để mở thẳng tình huống.</p><div class="chapters">'+
+ groups.map(g=>`<div class="chapter"><h3>${g.title}</h3><div>${g.items.map(c=>`<a class="textlink" style="display:flex" href="#${c.id}"><small>${c.no}</small> ${c.title}</a>`).join('')}</div></div>`).join('')+'</div>';
+}
+function core(){
+ return intro('App đang làm gì?', 'Đọc mã Free/Solo tại 14b568d ngày 02/01/2027. Phần này mô tả hiện trạng. Các cặp quy tắc H và S trên sơ đồ là đề xuất nghiệp vụ.', 'Đã đọc mã')+
+ `<h2 class="short">Chuyển trạng thái job trong Core</h2><p>Đây là các đích được khai báo trong JobService. Quyền, điều kiện lịch, phiên bản và thao tác riêng của từng API có thể giới hạn thêm. Một số đích chưa có nút riêng trên điện thoại.</p>`+
+ rows(['Từ','Có thể chuyển đến'],[
+ ['DRAFT','UPCOMING hoặc CANCELLED'],['UPCOMING','COMMUTING, IN_PROGRESS hoặc CANCELLED'],
+ ['COMMUTING','ARRIVED, IN_PROGRESS hoặc CANCELLED'],['ARRIVED','IN_PROGRESS hoặc CANCELLED'],
+ ['IN_PROGRESS','COMPLETED hoặc CANCELLED'],['COMPLETED','INVOICED hoặc CANCELLED'],
+ ['INVOICED / CANCELLED','Không có bước tiếp trong bảng chuyển thông thường. Dịch vụ hóa đơn có thể đưa INVOICED về COMPLETED khi hủy hiệu lực.']
+ ])+
+ '<h2 class="short">Những điểm cần phân biệt</h2><p>Job, lần đến, báo giá và hóa đơn trả lời những câu hỏi khác nhau. PAID là trạng thái của hóa đơn. Chọn tên chặng để so với phương án xử lý.</p><div class="chapters">'+groups.map(g=>`<a class="chapter" href="#${g.id}${g.id==='tre'?'-3':'-1'}"><h3>${g.title}</h3><div><p>${g.now}</p><code>${refs[g.ref]}</code></div></a>`).join('')+
+ '</div><div class="asis"><h3>Phạm vi bằng chứng</h3><p>Đường dẫn tính từ tradie-kite-api/src hoặc tradie-kite-app/src. Đối chiếu ADR-0015, 0086, 0120, 0124, 0159, 0162 và 0186. Đây là phân tích mã và tình huống giả định. Chưa quan sát thực địa, chưa xác nhận chính sách doanh nghiệp và chưa kiểm chứng máy thật hay staging.</p></div>';
+}
+const pages={map:overview,rules,core,review};
+function render(){
+ const id=location.hash.slice(1)||'map';
+ const r=index.get(id);
+ const page=r?null:Object.hasOwn(pages,id)?id:'map';
+ const body=$('#content');
+ body.innerHTML=(r?detail(r):(page==='map'?'':base())+pages[page]())+footer;
+ const current=r?r.g.id+(r.g.id==='tre'?'-3':'-1'):page;
+ document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ document.title=(r?r.title:body.querySelector('h1').textContent)+' · TradieKite';
+ const back=$('#up');
+ if(back)back.onclick=()=>{ $('#options').focus({preventScroll:true});$('#options').scrollIntoView({block:'start'});};
+ if(r&&matchMedia('(max-width:780px)').matches){
+   $('#detail h2').focus({preventScroll:true});$('#detail').scrollIntoView({block:'start'});
+ }else{
+   window.scrollTo(0,0);
+   if(location.hash)(r?$('#detail h2'):body.querySelector('h1')).focus({preventScroll:true});
+ }
+}
+const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d');
+const finder=$('#finder'),query=$('#query'),menu=$('#menu');
+function search(){
+ const terms=fold(query.value.trim()).split(/\s+/);
+ const hits=cases.filter(c=>{const text=fold([c.g.title,c.title,c.action,c.hard,c.soft,c.exit,'H'+c.no,'S'+c.no].join(' '));return terms.every(t=>text.includes(t))});
+ $('#matches').innerHTML=`<p class="meta" role="status">${hits.length} tình huống${!hits.length?'. Thử “hóa đơn”, “qua ngày” hoặc “bảo hành”.':''}</p>`+hits.map(c=>`<a href="#${c.id}"><small>${c.no} · ${c.g.title}</small><b>${c.title}</b>${c.action}</a>`).join('');
+ finder.scrollTop=0;
+}
+$('#find').onclick=()=>{finder.showModal();query.focus();query.select();search()};
+query.oninput=search;
+query.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();finder.close();return}if(e.key==='Enter'&&!e.isComposing)$('#matches a')?.click()};
+$('#menubtn').onclick=()=>menu.showModal();
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!document.querySelector('dialog[open]')){e.preventDefault();$('#find').click()}});
+document.querySelectorAll('dialog').forEach(d=>{
+ d.querySelector('.close').onclick=()=>d.close();
+ d.addEventListener('click',e=>{if(e.target.closest('a'))d.close()});
+});
+document.addEventListener('click',e=>{
+ const a=e.target.closest('a');
+ if(!a)return;
+ if(a.hash==='#content'){e.preventDefault();$('#content').focus();return}
+ if(a.hash===location.hash){e.preventDefault();render()}
+});
+function printAll(){
+ $('#printout').innerHTML='<section>'+overview()+'</section><section>'+rules().split('<h2 class="short">Tra cứu')[0]+'</section>'+
+ groups.map(g=>`<section><h2>${g.num} · ${g.title}</h2><p>${g.q}</p><p class="asis"><b>Hiện trạng.</b> ${g.now}</p>
+ ${g.items.map(c=>`<article><h3>${c.no} · ${c.title}</h3><p><b>${c.action}</b></p>${rule('hard',c)}${rule('soft',c)}<p><b>Điều kiện dừng nhắc</b> · ${c.exit}</p>${c.links.length?'<p>Xem thêm '+c.links.map(l=>index.get(l).no).join(', ')+'</p>':''}</article>`).join('')}</section>`).join('')+
+ '<section>'+core()+'</section><section>'+review()+'</section>';
+}
+window.addEventListener('beforeprint',printAll);
+window.addEventListener('afterprint',()=>$('#printout').replaceChildren());
+window.addEventListener('hashchange',render);
+if('scrollRestoration' in history)history.scrollRestoration='manual';
+render();
+</script>
+</body></html>
