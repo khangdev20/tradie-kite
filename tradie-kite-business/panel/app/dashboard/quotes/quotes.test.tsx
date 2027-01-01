@@ -374,6 +374,50 @@ describe('ADR-0156 · Quote operations', () => {
     expect(screen.queryByRole('button', { name: /Create .*link|Edit draft/ })).toBeNull()
   })
 
+  it('offers percentage or fixed deposits without trusting the package preview', async () => {
+    const { writes } = setup((url, init) => {
+      if (url === '/v1/quotes/summary') return Response.json({ ...summary, gstRegistered: true, depositsAvailable: true })
+      if (url === '/v1/quotes' && init.method === 'POST') return Response.json({ id: quote.id, updatedAt: draft.updatedAt })
+    })
+    fireEvent.click(button('New quote'))
+    fireEvent.click(await screen.findByRole('button', { name: /0412 345 678/ }))
+    change('Description', 'Labour')
+    change('Unit price (AUD)', '150')
+    change('Deposit on acceptance', 'fixed')
+    change('Deposit (AUD)', '0.10')
+    fireEvent.click(button('Save draft'))
+    await screen.findByText(/Enter at least/)
+    expect(writes()).toHaveLength(0)
+    change('Deposit on acceptance', 'percent')
+    change('Deposit (%)', '12.25')
+    fireEvent.click(button('Save draft'))
+    await waitFor(() => expect(writes()).toHaveLength(1))
+    const body = JSON.parse(writes()[0][1].body as string)
+    expect(body.depositPercentBps).toBe(1225)
+    expect(body.depositCents).toBeUndefined()
+  })
+
+  it('keeps automatic SMS opt-in separate from the send confirmation and displays measured wins', async () => {
+    const { writes } = setup((url) => {
+      if (url === '/v1/quotes/summary') return Response.json({ ...summary, fastReplies: {
+        underHour: { decided: 4, won: 3 }, sameDay: { decided: 2, won: 1 }, later: { decided: 0, won: 0 },
+      } })
+      if (url === detailUrl) return Response.json({ ...shared, autoNudgeAvailable: true })
+      if (url === detailUrl + '/sent') return Response.json({ id: draft.id, sentAt: '2026-12-31T00:00:00Z' })
+    })
+    expect(await screen.findByText('3 of 4 won')).toBeTruthy()
+    expect(screen.getByText('No decisions')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: /Open quote/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sent' }))
+    const toggle = screen.getByRole('switch', { name: 'Automatic SMS reminders' })
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(toggle)
+    expect(writes()).toHaveLength(0)
+    fireEvent.click(button('Mark as sent'))
+    await waitFor(() => expect(writes()).toHaveLength(1))
+    expect(JSON.parse(writes()[0][1].body as string)).toEqual({ updatedAt: draft.updatedAt, autoNudgeEnabled: true })
+  })
+
   it('requires explicit confirmation after external sharing and shows the first send without sending another SMS', async () => {
     let marked = false
     const sentAt = '2026-12-31T00:00:00Z'

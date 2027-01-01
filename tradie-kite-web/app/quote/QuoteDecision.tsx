@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  includedInQuote, quoteAlternatives, quoteGroupNames, quoteSelectionTotals,
+  includedInQuote, quoteAlternatives, quoteDeposit, quoteGroupNames, quoteSelectionTotals,
   type QuoteGroup, type QuoteOption, type QuoteSelection,
 } from "@tradiemate/domain/quote-options";
 import { customerRequest, useCustomerFragment } from "@/lib/use-customer-fragment";
@@ -14,6 +14,10 @@ type Quote = {
   status: "sent" | Decision;
   totalCents: number;
   gstCents: number;
+  depositCents?: number;
+  depositPercentBps?: number | null;
+  depositPaid?: boolean;
+  balanceCents?: number;
   gstRegistered?: boolean;
   items: Array<QuoteOption & { description: string; quantity: number; unitPriceCents: number; lineTotalCents: number }>;
 };
@@ -133,6 +137,8 @@ function Document({ token }: { token: string }) {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [choice, setChoice] = useState<Decision>();
+  const [checkout, setCheckout] = useState("");
+  const [paymentError, setPaymentError] = useState("");
   const [pending, setPending] = useState(false);
   const [selection, setSelection] = useState<QuoteSelection>({ optionalIndexes: [] });
   const locked = useRef(false);
@@ -183,6 +189,34 @@ function Document({ token }: { token: string }) {
       : quoteSelectionTotals(quote.items, !!quote.gstRegistered, selection)
     : quote;
 
+  const deposit = totals && quote ? quoteDeposit(totals.totalCents, quote.depositCents, quote.depositPercentBps) : 0;
+
+  async function prepareCheckout() {
+    setPending(true);
+    setPaymentError("");
+    try {
+      const res = await customerRequest("/public/quote/checkout", token, { method: "POST" });
+      if (!res.ok) throw new Error();
+      const url = new URL((await res.json()).data.url);
+      if (url.origin !== "https://checkout.stripe.com" || url.username || url.password) throw new Error();
+      setCheckout(url.href);
+    } catch {
+      setPaymentError("Couldn’t open checkout. Check the payment status before trying again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function refresh() {
+    setQuote(undefined);
+    setSelection({ optionalIndexes: [] });
+    setChoice(undefined);
+    setCheckout("");
+    setPaymentError("");
+    setError("");
+    setAttempt(value => value + 1);
+  }
+
   async function confirm(decision: Decision) {
     if (locked.current) return;
     locked.current = true;
@@ -194,6 +228,7 @@ function Document({ token }: { token: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           decision,
+          ...(decision === "accepted" && deposit > 0 && { expectedDepositCents: deposit }),
           ...(decision === "accepted" && configurable && { selection: { ...selection, expectedTotalCents: totals?.totalCents } }),
         }),
       });
@@ -209,6 +244,9 @@ function Document({ token }: { token: string }) {
       }
       if (!res.ok || result.data?.status !== decision) throw new Error();
       setQuote(result.data);
+      if (decision === "accepted" && result.data.depositCents && !result.data.depositPaid) {
+        await prepareCheckout();
+      }
     } catch {
       setError("We couldn’t verify your decision. Check the latest status before trying again.");
     } finally {
@@ -241,7 +279,8 @@ function Document({ token }: { token: string }) {
                   ? quote.items.filter((line, i) => includedInQuote(line, i, selection)) : quote.items} />
               </>
             )}
-            <dl aria-live="polite" aria-atomic="true" className="grid gap-2 border-t border-dashed border-muted-green py-5 text-sm tabular-nums">
+            <div aria-live="polite" aria-atomic="true" className="grid gap-2 border-t border-dashed border-muted-green py-5 text-sm tabular-nums">
+              <dl className="grid gap-2">
               {needsPackage || (quote.status === "declined" && quote.gstRegistered != null) ? (
                 <div className="flex flex-wrap justify-between gap-2 font-bold"><dt>From (AUD)</dt><dd>{money(totals.totalCents)}</dd></div>
               ) : (
@@ -251,7 +290,20 @@ function Document({ token }: { token: string }) {
                   <div className="flex flex-wrap justify-between gap-2 text-lg font-bold"><dt>Total (AUD)</dt><dd>{money(totals.totalCents)}</dd></div>
                 </>
               )}
-            </dl>
+              </dl>
+              {deposit > 0 && quote.status !== "declined" && (
+                <dl className="mt-1 space-y-2 rounded-xl bg-soft-sage p-4">
+                  <div className="flex flex-wrap justify-between gap-2 font-semibold">
+                    <dt>{quote.depositPaid ? "Deposit received" : "Deposit required"}{quote.depositPercentBps ? ` · ${quote.depositPercentBps / 100}%` : ""}</dt>
+                    <dd>{needsPackage && quote.depositPercentBps ? "From " : ""}{money(deposit)}</dd>
+                  </div>
+                  {!needsPackage && <div className="flex flex-wrap justify-between gap-2">
+                    <dt>{quote.depositPaid ? "Remaining balance" : "Balance after deposit"}</dt>
+                    <dd>{money(quote.depositPaid ? quote.balanceCents ?? 0 : totals.totalCents - deposit)}</dd>
+                  </div>}
+                </dl>
+              )}
+            </div>
           </div>
         </article>
       )}
@@ -261,14 +313,31 @@ function Document({ token }: { token: string }) {
         {error ? (
           <>
             <p role="alert">{error}</p>
-            <button className={`${primary} mt-4`} onClick={() => {
-              setQuote(undefined);
-              setSelection({ optionalIndexes: [] });
-              setChoice(undefined);
-              setError("");
-              setAttempt(value => value + 1);
-            }}>{quote ? "Check quote status" : "Try again"}</button>
+            <button className={`${primary} mt-4`} onClick={refresh}>{quote ? "Check quote status" : "Try again"}</button>
           </>
+        ) : quote?.status === "accepted" && deposit > 0 ? (
+          <div className="space-y-3">
+            <p ref={statusText} role="status" tabIndex={-1} className="font-semibold">
+              {quote.depositPaid ? "Quote accepted. Your deposit has been received."
+                : "Quote accepted. Your deposit has not yet been confirmed."}
+            </p>
+            {!quote.depositPaid && <>
+              <p className="text-sm text-muted-green">Already paid? Check the payment status here before trying again.</p>
+              {paymentError && <p role="alert">{paymentError}</p>}
+              <div className="grid gap-2 sm:grid-cols-2">
+                {checkout ? (
+                  <a className={`${primary} text-center`} href={checkout} target="_blank" rel="noreferrer">
+                    Pay {money(deposit)} on Stripe ↗
+                  </a>
+                ) : (
+                  <button className={primary} disabled={pending} onClick={prepareCheckout}>
+                    {pending ? "Preparing checkout…" : "Open deposit checkout"}
+                  </button>
+                )}
+                <button className={action} disabled={pending} onClick={refresh}>Check payment status</button>
+              </div>
+            </>}
+          </div>
         ) : quote && quote.status !== "sent" ? (
           <p ref={statusText} role="status" tabIndex={-1} className="rounded-xl bg-soft-sage p-4 font-semibold">
             {quote.status === "accepted"
@@ -286,6 +355,7 @@ function Document({ token }: { token: string }) {
             <p className="text-sm text-muted-green">
               {choice && !accept ? "Declining will close this quote." : needsPackage
                 ? "Choose a package to review the total before accepting."
+                : deposit > 0 ? `Accepting approves the full price. Next, pay a deposit of ${money(deposit)} through Stripe.`
                 : "Accepting approves the work at this price. No payment is taken here."}
             </p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">

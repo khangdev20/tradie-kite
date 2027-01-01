@@ -225,6 +225,13 @@
       "when": 1798761606000,
       "tag": "0031_quote_options",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798761607000,
+      "tag": "0032_quote_deposits_and_follow_up",
+      "breakpoints": true
     }
   ]
 }

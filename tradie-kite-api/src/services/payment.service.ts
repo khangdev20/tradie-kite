@@ -6,6 +6,7 @@ import { db, type DbTransaction } from '../config/db'
 import { stripe } from '../config/stripe'
 import { matchesCheckout, releaseCheckout } from './checkout-state'
 import { invoices } from '../db/schema/invoices'
+import { quotes } from '../db/schema/quotes'
 import { jobs } from '../db/schema/jobs'
 import { paymentEvents } from '../db/schema/financials'
 import { paymentAttempts, paymentLedger, paymentProviderAccounts } from '../db/schema/org-payments'
@@ -24,7 +25,7 @@ type Invoice = typeof invoices.$inferSelect
 type Attempt = typeof paymentAttempts.$inferSelect
 type SettlementActor = { orgId: string; profileId?: string; requestId: string }
 type PaymentScope = { invoiceId: string; orgId: string }
-type Settlement = { invoice: Invoice; alreadyPaid: boolean }
+type Settlement = { invoice: Invoice; alreadyPaid: boolean; receivedCents?: number }
 type StripeEvidence = { intent: Stripe.PaymentIntent; stripeAccount: string | null | undefined }
 type TapState = 'canceled' | 'paid' | 'pending' | 'resumable'
 type TapResult = { state: TapState; status: Invoice['status'] }
@@ -127,6 +128,9 @@ export class PaymentService {
       const [existing] = await tx.select().from(paymentAttempts).where(openAttempt(params)).limit(1)
       if (existing) {
         checkedBalance(invoice, existing.amountCents)
+        if (existing.checkoutSessionId || existing.requestId.startsWith('checkout/')) {
+          throw new AppError('Resolve the open checkout first.', 409, 'PAYMENT_IN_PROGRESS')
+        }
         return existing
       }
       const [created] = await tx.insert(paymentAttempts).values({
@@ -366,11 +370,25 @@ export class PaymentService {
         rejectStripePayment('amount or currency mismatch', intent.id, invoice.id)
       }
 
-      if (invoice.status === 'PAID' && invoice.stripePaymentIntentId === intent.id && row.attempt.status === 'succeeded') {
+      const deposit = row.attempt.requestId.startsWith('checkout/deposit/')
+      if (deposit) {
+        const [agreement] = await executor.select({ amount: quotes.depositCents }).from(quotes).where(and(
+          eq(quotes.orgId, invoice.orgId), eq(quotes.invoiceId, invoice.id), eq(quotes.status, 'accepted'),
+        ))
+        if (!agreement || agreement.amount !== intent.amount_received || !row.attempt.checkoutSessionId) {
+          rejectStripePayment('deposit agreement mismatch', intent.id, invoice.id)
+        }
+      }
+      // The final payment may already have replaced the invoice's last intent.
+      // Replay recognition belongs to this particular verified attempt.
+      if (row.attempt.status === 'succeeded' && row.attempt.externalId === intent.id &&
+          (deposit || (invoice.status === 'PAID' && invoice.stripePaymentIntentId === intent.id))) {
         return { invoice, alreadyPaid: true }
       }
       if (invoice.status === 'PAID' || invoice.status === 'VOID' ||
-        !openStatuses.includes(row.attempt.status) || intent.amount_received !== invoice.totalCents - invoice.paidCents) {
+        !openStatuses.includes(row.attempt.status) || (deposit
+          ? invoice.paidCents !== 0 || intent.amount_received > invoice.totalCents || row.attempt.method !== 'card'
+          : intent.amount_received !== invoice.totalCents - invoice.paidCents)) {
         rejectStripePayment('invoice already settled, cancelled, or amount due changed', intent.id, invoice.id)
       }
 
@@ -395,7 +413,10 @@ export class PaymentService {
     externalId: string
     source: PaymentEventSource
   }): Promise<Settlement> {
-    const amountCents = invoice.totalCents - invoice.paidCents
+    const amountCents = params.attempt?.amountCents ?? invoice.totalCents - invoice.paidCents
+    const paidCents = invoice.paidCents + amountCents
+    const complete = paidCents === invoice.totalCents
+    const gstAt = (paid: number) => Math.min(invoice.gstCents, Math.round(paid / 11))
     if (invoice.status === 'VOID' || amountCents < 0) {
       throw new AppError('This invoice is no longer payable.', 409, 'INVOICE_NOT_PAYABLE')
     }
@@ -407,7 +428,7 @@ export class PaymentService {
       invoiceId: invoice.id,
       kind: params.attempt ? 'charge' : params.method === 'CASH' ? 'cash' : 'bank_transfer',
       amountCents,
-      gstCents: invoice.gstCents,
+      gstCents: gstAt(paidCents) - gstAt(invoice.paidCents),
       currency: invoice.currency,
       provider,
       externalId: params.externalId,
@@ -425,15 +446,14 @@ export class PaymentService {
     const now = new Date()
     const intentId = params.attempt ? params.externalId : null
     const [updated] = await tx.update(invoices).set({
-      status: 'PAID',
-      paidAt: params.receivedAt ?? now,
-      paidCents: invoice.totalCents,
+      ...(complete && { status: 'PAID' as const, paidAt: params.receivedAt ?? now }),
+      paidCents,
       paymentMethod: params.method,
       stripePaymentIntentId: intentId,
       lockedAt: now,
       updatedAt: now,
     }).where(invoiceInOrg({ invoiceId: invoice.id, orgId: params.orgId })).returning()
-    await setJobBilled(tx, invoice, true)
+    if (complete) await setJobBilled(tx, invoice, true)
 
     await tx.insert(paymentEvents).values({
       orgId: params.orgId,
@@ -445,6 +465,7 @@ export class PaymentService {
         : params.method === 'CASH' ? 'offline_cash_recorded' : 'manual_payment_recorded',
       stripePaymentIntentId: intentId,
     })
+    if (!complete) return { invoice: updated, alreadyPaid: false, receivedCents: amountCents }
     try {
       await PartnerWebhookService.enqueue(tx, {
         orgId: params.orgId,
@@ -459,7 +480,7 @@ export class PaymentService {
     } catch {
       // Partner webhooks are best-effort; settlement must not roll back on delivery fan-out.
     }
-    return { invoice: updated, alreadyPaid: false }
+    return { invoice: updated, alreadyPaid: false, receivedCents: amountCents }
   }
 
   static async reconcile(orgId: string, requestId: string, invoiceIds?: string[]) {
@@ -543,12 +564,12 @@ export class PaymentService {
     return results
   }
 
-  static async notifyCardSettlement({ invoice, alreadyPaid }: Settlement) {
+  static async notifyCardSettlement({ invoice, alreadyPaid, receivedCents }: Settlement) {
     if (alreadyPaid) return
     await NotificationService.notifyTradie(invoice.tradieId, {
       type: 'PAYMENT_RECEIVED',
       title: 'Payment received',
-      body: `${formatAUD(invoice.totalCents)} paid for ${invoice.invoiceNumber}`,
+      body: `${formatAUD(receivedCents ?? invoice.totalCents)} paid for ${invoice.invoiceNumber}`,
       data: { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber },
     })
   }

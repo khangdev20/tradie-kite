@@ -154,7 +154,7 @@ export function changePanelInvoice(org: ResolvedOrg, ctx: PanelWriteContext, com
       if (!issue && !['SENT', 'OVERDUE', 'PAID'].includes(invoice.status)) {
         throw new AppError('Only issued invoices and receipts can be shared.', 409, 'INVOICE_NOT_ISSUED')
       }
-      if (command.expectedOutstandingCents !== (issue ? invoice.totalCents : outstanding(invoice))) {
+      if (command.expectedOutstandingCents !== (issue ? invoice.totalCents - invoice.paidCents : outstanding(invoice))) {
         throw new AppError('Check the current invoice balance.', 409, 'INVOICE_BALANCE_CHANGED')
       }
       if (!issue && invoice.status !== 'PAID' && outstanding(invoice) === 0) {

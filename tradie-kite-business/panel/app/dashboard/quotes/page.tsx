@@ -66,6 +66,7 @@ function QuotesContent({ linked }: { linked: string | null }) {
         <QuoteDraft
           onCancel={() => setOpen(null)}
           gstRegistered={summary.data?.gstRegistered}
+          depositsAvailable={summary.data?.depositsAvailable}
           onSaved={id => { setTab('draft'); setOpen(id) }}
         />
       ) : open ? (
@@ -96,6 +97,29 @@ function QuotesContent({ linked }: { linked: string | null }) {
           </div>
         )}
 
+        {data?.fastReplies && (
+          <Card>
+            <CardContent className="space-y-3">
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold">Fast replies win</h2>
+                <p className="text-sm text-muted-foreground">Win rate by your first reply to an enquiry · Up to 500 decided quotes in the last 90 days</p>
+              </div>
+              <dl className="grid gap-3 sm:grid-cols-3">
+                {([['underHour', 'Under 1 hour'], ['sameDay', 'Same day · 1 hour or more'], ['later', 'Next day or later']] as const)
+                  .map(([key, label]) => {
+                    const { won, decided } = data.fastReplies![key]
+                    return <div key={key} className="space-y-1 border-l-2 border-primary/40 pl-3">
+                      <dt className="text-sm text-muted-foreground">{label}</dt>
+                      <dd className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                        <strong className="text-xl font-semibold">{decided ? Math.round(won * 100 / decided) + '%' : '—'}</strong>
+                        <span className="text-sm">{decided ? `${won} of ${decided} won` : 'No decisions'}</span>
+                      </dd>
+                    </div>
+                  })}
+              </dl>
+            </CardContent>
+          </Card>
+        )}
         {quotes.isLoading && <LoadingState label="Loading quotes" />}
         {quotes.error && <ErrorState message={quotes.error.message} onRetry={() => quotes.refetch()} />}
         {quotes.data && !quotes.error && empty && (

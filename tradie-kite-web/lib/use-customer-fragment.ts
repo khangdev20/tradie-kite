@@ -11,7 +11,7 @@ export function useCustomerFragment() {
 
 // Never forward a customer credential to a redirect or a production localhost fallback.
 type CustomerPath = "/reviews" | "/public/track/live" | "/public/invoice" | "/public/invoice/checkout"
-  | "/public/quote" | "/public/quote/decision";
+  | "/public/quote" | "/public/quote/decision" | "/public/quote/checkout";
 
 export function customerRequest(path: CustomerPath, token: string, init: RequestInit) {
   const base = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:3032" : "");

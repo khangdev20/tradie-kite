@@ -1,3 +1,4 @@
+import { depositsAvailable } from './quote-deposit'
 import { nudgeQuotes, reminderPreview, staleQuotesForOverview, validQuote } from './quote-reminders'
 import { and, asc, desc, eq, getTableColumns, gte, ilike, inArray, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
@@ -14,7 +15,7 @@ import type {
   PaymentMethod,
   PaymentsSummary,
   QuoteListItem,
-  QuotesSummary,
+  InternalQuotesSummary,
   ReportPeriod,
   ReportsSummary,
   ReviewListItem,
@@ -1135,7 +1136,7 @@ export class InternalFacadeService {
     const zone = tzText(org.timezone)
     return sql`(
       select * from (
-        select q.id, q.total_cents, q.customer_id, q.job_id,
+        select q.id, q.total_cents, q.customer_id, q.job_id, q.enquiry_id,
           case when q.status = 'sent' then 'expired' else q.status end as status,
           case when q.status in ('expired', 'sent') and q.valid_until is not null
             then (q.valid_until + 1)::timestamp at time zone ${zone}
@@ -1181,7 +1182,7 @@ export class InternalFacadeService {
     }
   }
 
-  static async quotesSummary(org: ResolvedOrg): Promise<QuotesSummary> {
+  static async quotesSummary(org: ResolvedOrg): Promise<InternalQuotesSummary> {
     const [waiting] = await db
       .select({
         count: sql<string>`count(*)::bigint`,
@@ -1217,6 +1218,11 @@ export class InternalFacadeService {
         .map((r) => ({ quoteId: r.quote_id, customerName: r.customer_name ?? null, jobTitle: r.job_title ?? null, totalCents: num(r.total_cents) })),
     }
 
+    // Only settled outcomes linked to an enquiry have a meaningful first response.
+    const recent = await db.execute<{ id: string; won: boolean; decided_at: string }>(sql`
+      select id, status = 'accepted' as won, decided_at from
+        ${this.decidedQuotesSql(org, sql`now() - interval '90 days'`, sql`now()`)} d
+      where enquiry_id is not null order by decided_at desc, id desc limit 500`)
     const reminders = await reminderPreview(org)
     const [business] = await db.select({ gstRegistered: organisations.gstRegistered }).from(organisations)
       .where(eq(organisations.id, org.orgId))
@@ -1231,6 +1237,9 @@ export class InternalFacadeService {
         'Win rate counts accepted against accepted, declined and expired quotes',
       ],
       ...reminders,
+      depositsAvailable: await depositsAvailable(db, org.orgId),
+      replyOutcomes: recent.map(r => ({ id: r.id, won: r.won, decidedAt: new Date(r.decided_at).toISOString() })),
+      replyTimezone: org.timezone,
       gstRegistered: business.gstRegistered === true,
       periodFrom: month.fromDay,
       periodTo: windowLastDay(month.fromDay, month.days),

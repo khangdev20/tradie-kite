@@ -3,6 +3,7 @@ import { boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgEnu
 import { customers } from './customers'
 import { jobs } from './jobs'
 import { invoiceItemKind, invoices } from './invoices'
+import { profiles } from './profiles'
 import { organisations } from './teams'
 
 export const quoteStatus = pgEnum('quote_status', ['draft', 'sent', 'accepted', 'declined', 'expired'])
@@ -29,6 +30,10 @@ export const quotes = pgTable('quotes', {
   currency: text('currency').default('AUD').notNull(),
   validUntil: date('valid_until'),
   sentAt: timestamp('sent_at', { withTimezone: true }),
+  depositCents: integer('deposit_cents').default(0).notNull(),
+  depositPercentBps: integer('deposit_percent_bps'),
+  autoNudgeEnabled: boolean('auto_nudge_enabled').default(false).notNull(),
+  autoNudgeProfileId: uuid('auto_nudge_profile_id'),
   nudgeCount: integer('nudge_count').default(0).notNull(),
   lastNudgedAt: timestamp('last_nudged_at', { withTimezone: true }),
   nudgePending: uuid('nudge_pending'),
@@ -36,6 +41,10 @@ export const quotes = pgTable('quotes', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
+  check('quotes_deposit_check', sql`${t.depositCents} between 0 and ${t.totalCents} and
+    (${t.depositPercentBps} is null or ${t.depositPercentBps} between 1 and 10000)`),
+  check('quotes_auto_nudge_check', sql`not ${t.autoNudgeEnabled} or ${t.autoNudgeProfileId} is not null`),
+  foreignKey({ name: 'quotes_auto_nudge_profile_fk', columns: [t.orgId, t.autoNudgeProfileId], foreignColumns: [profiles.orgId, profiles.id] }),
   unique('quotes_org_enquiry_key').on(t.orgId, t.enquiryId),
   unique('quotes_org_id_id_key').on(t.orgId, t.id),
   unique('quotes_link_token_key').on(t.linkToken),

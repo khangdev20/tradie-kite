@@ -121,7 +121,9 @@ export function InvoiceDetails({ id, job, onClose }: InvoiceSelection & { onClos
 
           <InvoiceBreakdown
             totals={current}
-            balance={current.status !== 'DRAFT' && current.status !== 'VOID' ? current : undefined}
+            balance={current.status === 'DRAFT' && current.paidCents > 0
+              ? { paidCents: current.paidCents, outstandingCents: current.totalCents - current.paidCents }
+              : current.status !== 'DRAFT' && current.status !== 'VOID' ? current : undefined}
           />
 
           {current.status !== 'VOID' && (!current.customerName || !current.customerId) ? (
@@ -166,7 +168,7 @@ function ConfirmAction({ action, invoice, onCancel, onReload, onSuccess }: {
   const issuing = action === 'issue'
   const { error, isPending } = issuing ? issue : remind
   const changed = error instanceof PanelApiError && error.status === 409
-  const amount = issuing ? invoice.totalCents : invoice.outstandingCents
+  const amount = issuing ? invoice.totalCents - invoice.paidCents : invoice.outstandingCents
 
   function submit() {
     const body = { id: invoice.id, expectedOutstandingCents: amount }
@@ -189,7 +191,7 @@ function ConfirmAction({ action, invoice, onCancel, onReload, onSuccess }: {
         <strong>{invoice.number}</strong> · {invoice.customerName}
       </p>
       <p className="text-sm text-foreground">
-        {issuing ? 'Total' : 'Outstanding'} · <strong>{formatAUD(amount)}</strong>
+        {issuing && !invoice.paidCents ? 'Total' : 'Outstanding'} · <strong>{formatAUD(amount)}</strong>
       </p>
       <p className="text-sm text-muted-foreground">
         {issuing

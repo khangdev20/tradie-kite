@@ -338,6 +338,33 @@ describe('facade reads', () => {
     } finally { await instance.close() }
   })
 
+  it('groups first replies by business day only after five linked outcomes and hides the internal join', async () => {
+    const createdAt = new Date('2026-12-31T11:00:00Z') // 22:00 in Sydney
+    const rows = [5, 59, 60, 105, 125, 145].map((minutes, i) => ({
+      orgId: i === 5 ? ORG_B : ORG_A, quoteId: crypto.randomUUID(), createdAt,
+      repliedAt: new Date(+createdAt + minutes * 60_000), name: 'Sample', phone: '0400000000', message: 'Request',
+    }))
+    const core = makeCore({ getQuotesSummary: async () => ({
+      waitingCents: 0, averageReplyHours: null, winRate: null, exclusions: [],
+      replyTimezone: 'Australia/Sydney',
+      replyOutcomes: rows.map((r, i) => ({ id: r.quoteId, won: i % 2 === 0, decidedAt: '2027-01-02T00:00:00Z' })),
+    }) })
+    const { instance } = appFor(core)
+    const read = () => instance.inject({ url: '/v1/quotes/summary', headers: headersA })
+    try {
+      await db.insert(schema.enquiries).values(rows.filter((_, i) => i !== 4))
+      const four = await read()
+      expect(four.statusCode, four.body).toBe(200)
+      expect(four.body).not.toMatch(/fastReplies|replyOutcomes|replyTimezone/)
+      await db.insert(schema.enquiries).values(rows[4])
+      const five = await read()
+      expect(five.json().fastReplies).toEqual({
+        underHour: { decided: 2, won: 1 }, sameDay: { decided: 2, won: 1 }, later: { decided: 1, won: 1 },
+      })
+      expect(five.body).not.toContain(rows[0].quoteId)
+    } finally { await instance.close() }
+  })
+
   it('overview merges core with Native counts from the Business DB', async () => {
     await db.insert(schema.enquiries).values([
       { orgId: ORG_A, siteId: siteA, name: 'Pat', phone: '+61400000001', message: 'Leak', kind: 'quote' },

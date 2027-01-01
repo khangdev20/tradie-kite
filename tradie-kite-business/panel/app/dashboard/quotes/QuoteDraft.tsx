@@ -1,16 +1,17 @@
 'use client'
 
 import { useState } from 'react'
-import { panelQuoteDraftSchema, quoteAlternatives, quoteGroupNames, quoteGroups, type PanelQuoteDetail } from '@tradiemate/contracts/panel'
+import { panelQuoteDraftSchema, quoteAlternatives, quoteDeposit, quoteGroupNames, quoteGroups, type PanelQuoteDetail } from '@tradiemate/contracts/panel'
 import { ListPlus } from 'lucide-react'
 import { CustomerPicker, type PickedCustomer } from '../../../components/customer-picker'
 import { FormDialog, useIntentKey, type FormIssues } from '../../../components/form-dialog'
 import { LoadMore } from '../../../components/load-more'
 import { DocumentLines } from '../../../components/price-book'
-import { editableLine, priceInput, lineIssue } from '../../../components/price-lines'
+import { editableLine, priceInput, unitPriceCents, lineIssue } from '../../../components/price-lines'
 import { ErrorState, LoadingState } from '../../../components/states'
 import { Alert, AlertDescription } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
+import { Input } from '../../../components/ui/input'
 import { Label } from '../../../components/ui/label'
 import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select'
 import { useCustomerJobs, useSaveQuote } from '../../../lib/queries/facade'
@@ -61,11 +62,12 @@ function QuoteJob({ customerId, value, onChange, initial }: {
   )
 }
 
-export function QuoteDraft({ initial, onSaved, onCancel, onReload, gstRegistered }: {
+export function QuoteDraft({ initial, onSaved, onCancel, onReload, gstRegistered, depositsAvailable = initial?.depositsAvailable }: {
   initial?: PanelQuoteDetail
   onSaved: (id: string) => void
   onCancel: () => void
   onReload?: () => void
+  depositsAvailable?: boolean
   gstRegistered?: boolean
 }) {
   const [customer, setCustomer] = useState<PickedCustomer | null>(initial ? {
@@ -73,12 +75,17 @@ export function QuoteDraft({ initial, onSaved, onCancel, onReload, gstRegistered
   } : null)
   const [jobId, setJobId] = useState(initial?.jobId ?? '')
   const [lines, setLines] = useState(() => initial?.items.map(editableLine) ?? [editableLine()])
+  const originalType = initial?.depositPercentBps ? 'percent' : initial?.depositCents ? 'fixed' : 'none'
+  const originalValue = ((initial?.depositPercentBps || initial?.depositCents || 0) / 100).toFixed(2)
+  const [depositType, setDepositType] = useState<string>(originalType)
+  const [depositValue, setDepositValue] = useState(originalType === 'none' ? '' : originalValue)
   const [issues, setIssues] = useState<FormIssues>({})
   const save = useSaveQuote()
   const intent = useIntentKey()
   const conflict = !!initial && save.error instanceof PanelApiError && save.error.status === 409 &&
-    (save.error.details as { code?: string } | undefined)?.code !== 'QUOTE_JOB_UNAVAILABLE'
-  const changed = customer?.id !== initial?.customerId || jobId !== (initial?.jobId ?? '') ||
+    !['QUOTE_JOB_UNAVAILABLE', 'DEPOSIT_UNAVAILABLE'].includes((save.error.details as { code?: string } | undefined)?.code ?? '')
+  const changed = depositType !== originalType || (depositType !== 'none' && depositValue !== originalValue) ||
+    customer?.id !== initial?.customerId || jobId !== (initial?.jobId ?? '') ||
     JSON.stringify(lines) !== JSON.stringify(initial?.items.map(editableLine) ?? [editableLine()])
 
   const items = lines.map(line => ({
@@ -89,6 +96,11 @@ export function QuoteDraft({ initial, onSaved, onCancel, onReload, gstRegistered
     ...item, lineTotalCents: Math.round(Math.round(item.quantity * 1000) * item.unitPriceCents / 1000),
   }))
   const packages = quoteAlternatives(priced, !!gstRegistered)
+  const amount = unitPriceCents(depositValue)
+  const deposit = depositType === 'fixed' ? { depositCents: amount }
+    : depositType === 'percent' ? { depositPercentBps: amount } : {}
+  const validDeposit = depositType === 'none' || (depositsAvailable && amount > 0 &&
+    (depositType === 'percent' ? amount <= 10000 : amount >= 50))
   const empty = lines.length === 1 && JSON.stringify(lines[0]) === JSON.stringify(editableLine(undefined, lines[0].key))
   const canOffer = packages.length === 0 && (empty || lines.length <= 47)
 
@@ -101,10 +113,20 @@ export function QuoteDraft({ initial, onSaved, onCancel, onReload, gstRegistered
   }
 
   function submit() {
-    const result = panelQuoteDraftSchema.safeParse({ customerId: customer?.id, jobId: jobId || null, items })
+    if (!validDeposit) {
+      setIssues({ deposit: !depositsAvailable ? 'Remove the deposit or reconnect Stripe and verify your ABN.'
+        : depositType === 'percent' ? 'Enter 0.01 to 100, with up to two decimal places.'
+          : 'Enter at least $0.50, with up to two decimal places.' })
+      return
+    }
+    const result = panelQuoteDraftSchema.safeParse({ customerId: customer?.id, jobId: jobId || null, items, ...deposit })
     if (!result.success) {
       const errors: FormIssues = {}
       for (const issue of result.error.issues) {
+        if (issue.path[0] === 'depositCents' || issue.path[0] === 'depositPercentBps') {
+          errors.deposit = 'Check the deposit amount.'
+          continue
+        }
         if (issue.path.length === 1 && issue.path[0] === 'items') {
           errors.items = packages.length === 1
             ? 'Use at least two different packages, or change the package lines to Required work.'
@@ -145,6 +167,34 @@ export function QuoteDraft({ initial, onSaved, onCancel, onReload, gstRegistered
         </>
       )}
       <div className="space-y-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="quote-deposit">Deposit on acceptance</Label>
+            <NativeSelect id="quote-deposit" className="w-full" value={depositType}
+              disabled={!depositsAvailable && depositType === 'none'}
+              aria-describedby="deposit-note" onChange={e => {
+                setDepositType(e.target.value)
+                setDepositValue('')
+                setIssues({})
+              }}>
+              <NativeSelectOption value="none">No deposit</NativeSelectOption>
+              <NativeSelectOption value="percent">Percentage</NativeSelectOption>
+              <NativeSelectOption value="fixed">Fixed amount</NativeSelectOption>
+            </NativeSelect>
+          </div>
+          {depositType !== 'none' && <div className="space-y-1.5">
+            <Label htmlFor="deposit-amount">{depositType === 'percent' ? 'Deposit (%)' : 'Deposit (AUD)'}</Label>
+            <Input id="deposit-amount" inputMode="decimal" value={depositValue} onChange={e => setDepositValue(e.target.value)}
+              aria-invalid={!!issues.deposit} aria-describedby={issues.deposit ? 'deposit-error deposit-note' : 'deposit-note'} />
+          </div>}
+        </div>
+        <p id="deposit-note" className="text-xs text-muted-foreground">
+          {!depositsAvailable ? 'Deposits require a verified ABN and Stripe card payments.'
+            : depositType !== 'none' && 'Acceptance creates one draft invoice. The deposit counts towards the selected total, including any GST.'}
+        </p>
+        {issues.deposit && <p id="deposit-error" role="alert" className="text-sm text-destructive">{issues.deposit}</p>}
+      </div>
+      <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-semibold">Quote items</h3>
           {canOffer && <Button type="button" variant="outline" onClick={addPackages}>
@@ -161,6 +211,8 @@ export function QuoteDraft({ initial, onSaved, onCancel, onReload, gstRegistered
                 <p className="text-xs text-muted-foreground">{quoteGroupNames[optionGroup]}</p>
                 <p className="font-semibold tabular-nums">{Number.isSafeInteger(totalCents) && gstRegistered != null
                   ? formatAUD(totalCents) : '—'}</p>
+                {validDeposit && depositType !== 'none' && gstRegistered != null && Number.isSafeInteger(totalCents) &&
+                  <p className="text-xs">Deposit {formatAUD(quoteDeposit(totalCents, deposit.depositCents, deposit.depositPercentBps))}</p>}
               </div>
             ))}
           </div>

@@ -39,3 +39,8 @@ export function quoteAlternatives(items: readonly PricedLine[], gstRegistered: b
     optionGroup, ...quoteSelectionTotals(items, gstRegistered, { optionGroup, optionalIndexes }),
   }))
 }
+
+/** Percentage terms are basis points of the GST-inclusive, accepted price. */
+export function quoteDeposit(totalCents: number, fixedCents = 0, percentBps?: number | null) {
+  return percentBps == null ? fixedCents : Math.round(totalCents * percentBps / 10_000)
+}

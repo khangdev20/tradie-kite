@@ -1,5 +1,6 @@
+import { replyBuckets } from '../lib/reply-buckets'
 import { createHash } from 'node:crypto'
-import { and, eq, gte, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import {
@@ -36,11 +37,11 @@ import {
   panelQuoteDraftSchema,
   panelQuoteLinkSchema,
   panelQuoteSavedSchema,
-  panelQuoteShareSchema, panelQuoteSentSchema,
+  panelQuoteShareSchema, panelQuoteSendSchema, panelQuoteSentSchema,
   panelQuoteUpdateSchema,
   paymentsSummarySchema,
   quoteListItemSchema,
-  quotesSummarySchema,
+  internalQuotesSummarySchema, quotesSummarySchema,
   remindInvoiceBodySchema,
   remindInvoiceResponseSchema,
   replyToReviewBodySchema,
@@ -479,7 +480,13 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
   // —— Quotes ——
   app.get('/v1/quotes/summary', async (request) => {
     const session = await app.requireSession(request)
-    return checkedCore(quotesSummarySchema, () => core.getQuotesSummary(session.orgId), 'Could not load the quote summary.')
+    const { replyOutcomes, replyTimezone, ...summary } = await checkedCore(internalQuotesSummarySchema,
+      () => core.getQuotesSummary(session.orgId), 'Could not load the quote summary.')
+    if (!replyOutcomes?.length || !replyTimezone) return summary
+    const rows = await db.select({ id: enquiries.quoteId, created: enquiries.createdAt, replied: enquiries.repliedAt })
+      .from(enquiries).where(and(eq(enquiries.orgId, session.orgId), isNull(enquiries.redactedAt),
+        inArray(enquiries.quoteId, replyOutcomes.map(row => row.id))))
+    return quotesSummarySchema.parse({ ...summary, fastReplies: replyBuckets(replyOutcomes, rows, replyTimezone) })
   })
 
   app.get('/v1/quotes', async (request) => {
@@ -526,7 +533,7 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
   app.post('/v1/quotes/:id/sent', async (request) => {
     const { orgId, profileId } = await app.requireRole(request, [...WRITE_ROLES])
     const id = paramId(request)
-    const body = parse(panelQuoteShareSchema, request.body, 'quote revision')
+    const body = parse(panelQuoteSendSchema, request.body, 'quote revision')
     const key = intentKey(request)
     const result = await checkedCore(panelQuoteSentSchema, () => core.markQuoteSent(orgId, id, body, key, ctxOf(request, profileId)))
     if (result.id !== id) throw notFound('Quote not found.')

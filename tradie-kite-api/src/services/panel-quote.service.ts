@@ -1,3 +1,6 @@
+import { automationOnline } from './quote-reminders'
+import { depositsAvailable } from './quote-deposit'
+import { invoices } from '../db/schema/invoices'
 import { enquiryCustomer, enquiryJobContext } from './enquiry-customer'
 import type { QuoteFromEnquiry } from '@tradiemate/contracts'
 import { and, eq, sql } from 'drizzle-orm'
@@ -25,9 +28,12 @@ async function requireQuoteActor(tx: DbTransaction, org: ResolvedOrg, profileId:
 export function getPanelQuote(org: ResolvedOrg, profileId: string, id: string) {
   return db.transaction(async tx => {
     await requireQuoteActor(tx, org, profileId)
-    const [quote] = await tx.select({ ...quoteFields, optionGstRegistered: quotes.optionGstRegistered, sentAt: quotes.sentAt, nudgeCount: quotes.nudgeCount, fromEnquiry: sql<boolean>`${quotes.enquiryId} is not null`, jobScheduledAt: jobs.scheduledAt, jobStatus: jobs.status, customerName: customers.name, jobTitle: jobs.title })
+    const [quote] = await tx.select({ ...quoteFields, autoNudgeEnabled: quotes.autoNudgeEnabled,
+      depositPaid: sql<boolean>`${quotes.depositCents} > 0 and coalesce(${invoices.paidCents}, 0) >= ${quotes.depositCents}`,
+      optionGstRegistered: quotes.optionGstRegistered, sentAt: quotes.sentAt, nudgeCount: quotes.nudgeCount, fromEnquiry: sql<boolean>`${quotes.enquiryId} is not null`, jobScheduledAt: jobs.scheduledAt, jobStatus: jobs.status, customerName: customers.name, jobTitle: jobs.title })
       .from(quotes)
       .innerJoin(customers, and(eq(customers.orgId, quotes.orgId), eq(customers.id, quotes.customerId)))
+      .leftJoin(invoices, and(eq(invoices.orgId, quotes.orgId), eq(invoices.id, quotes.invoiceId)))
       .leftJoin(jobs, and(eq(jobs.orgId, quotes.orgId), eq(jobs.id, quotes.jobId), eq(jobs.customerId, quotes.customerId)))
       .where(ownQuote(org.orgId, id)).for('share', { of: quotes })
     if (!quote) throw unavailableQuote()
@@ -36,7 +42,8 @@ export function getPanelQuote(org: ResolvedOrg, profileId: string, id: string) {
     const items = await quoteDocument(tx, org.orgId, id, quote.status === 'accepted')
     if (!items.length) throw unavailableQuote()
     return panelQuoteDetailSchema.parse({
-      ...quote, sentAt: quote.sentAt?.toISOString() ?? null, jobScheduledAt: quote.jobScheduledAt?.toISOString() ?? null, createdAt: quote.createdAt.toISOString(), updatedAt: quote.updatedAt.toISOString(),
+      ...quote, autoNudgeAvailable: await automationOnline(org.orgId),
+      depositsAvailable: await depositsAvailable(tx, org.orgId), sentAt: quote.sentAt?.toISOString() ?? null, jobScheduledAt: quote.jobScheduledAt?.toISOString() ?? null, createdAt: quote.createdAt.toISOString(), updatedAt: quote.updatedAt.toISOString(),
       gstRegistered: quote.optionGstRegistered ?? (business.gstRegistered === true), items,
     })
   })
@@ -84,20 +91,31 @@ export function sharePanelQuote(org: ResolvedOrg, ctx: PanelWriteContext, id: st
 }
 
 // Sending is external to the Panel. A link or a clipboard operation is never evidence of a send.
-export function markQuoteSent(org: ResolvedOrg, ctx: PanelWriteContext, id: string, updatedAt: string) {
+export function markQuoteSent(org: ResolvedOrg, ctx: PanelWriteContext, id: string, updatedAt: string, autoNudgeEnabled?: boolean) {
   const { orgId } = org
-  const intent = panelWriteIntent(orgId, ctx, 'quote.sent', { id, updatedAt })
+  const intent = panelWriteIntent(orgId, ctx, 'quote.sent', { id, updatedAt, autoNudgeEnabled })
   return db.transaction(async tx => {
     const accountId = await requireQuoteActor(tx, org, ctx.profileId)
     const prior = await intent.claim(tx)
     if (prior) return panelQuoteSentSchema.parse(prior.response)
-    const [quote] = await tx.select({ ...quoteFields, sentAt: quotes.sentAt })
+    const [quote] = await tx.select({ ...quoteFields, sentAt: quotes.sentAt, auto: quotes.autoNudgeEnabled, count: quotes.nudgeCount })
       .from(quotes).where(ownQuote(orgId, id)).for('update')
     if (!quote) throw unavailableQuote()
     const business = await quoteBusiness(tx, orgId)
     if (quote.status !== 'sent' || !quote.validUntil || quote.validUntil < business.today ||
-        (!quote.sentAt && quote.updatedAt.toISOString() !== updatedAt)) {
+        ((!quote.sentAt || autoNudgeEnabled !== undefined) && quote.updatedAt.toISOString() !== updatedAt)) {
       throw new AppError('This quote changed. Reopen it.', 409, 'QUOTE_CHANGED')
+    }
+    if (autoNudgeEnabled !== undefined && autoNudgeEnabled !== quote.auto) {
+      if (autoNudgeEnabled && (quote.count >= 2 || !await automationOnline(orgId))) {
+        throw new AppError('Automatic reminders are unavailable. Check SMS setup and worker status.', 409, 'QUOTE_REMINDERS_UNAVAILABLE')
+      }
+      await tx.update(quotes).set({ autoNudgeEnabled, autoNudgeProfileId: autoNudgeEnabled ? ctx.profileId : null })
+        .where(ownQuote(orgId, id))
+      await InternalAuditService.write({
+        orgId, accountId, requestId: ctx.requestId, profileId: ctx.profileId,
+        action: 'quote.reminders', entity: 'quote', entityId: id, changes: { autoNudgeEnabled },
+      }, tx)
     }
     const sentAt = quote.sentAt ?? new Date()
     if (!quote.sentAt) {

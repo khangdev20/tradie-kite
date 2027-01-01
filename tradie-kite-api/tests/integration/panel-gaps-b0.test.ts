@@ -114,6 +114,51 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B0 Core defects', () => {
     expect(res.json().data.items).toEqual([expect.objectContaining({ customerName: 'Priya Shah' })])
   })
 
+  it('checks the worker heartbeat, permission, shared 3/7 day schedule and reservation again before SMS', async () => {
+    const o = await org()
+    const { customerId } = await customerAndJob(o, 'Test')
+    const { dispatchQuoteReminders } = await import('../../src/services/quote-reminders')
+    const { env } = await import('../../src/config/env')
+    const { redis } = await import('../../src/utils/redis')
+    const id = await quote(o.orgId, customerId, 'sent', 2)
+    const set = async (autoNudgeEnabled: boolean) => {
+      const [row] = await sql`select updated_at from quotes where id = ${id}`
+      return api.inject({ method: 'POST', url: `/internal/orgs/${o.orgId}/quotes/${id}/sent`,
+        headers: { ...headers, 'idempotency-key': randomUUID(), 'x-actor-profile-id': o.profileId },
+        payload: { updatedAt: row.updated_at.toISOString(), autoNudgeEnabled } })
+    }
+    await sql`update tradies set is_onboarded=true where id=${o.accountId}`
+    await redis.del('worker:quote-reminders:v1')
+    env.SMS_QUOTE_AUTOMATION_ENABLED = 'true'
+    try {
+      expect((await set(true)).statusCode).toBe(409)
+      expect(await dispatchQuoteReminders()).toBe(0)
+      const enabled = await set(true)
+      expect(enabled.statusCode, enabled.body).toBe(200)
+      expect(await dispatchQuoteReminders()).toBe(0)
+      await sql`update quotes set sent_at=now()-interval '4 days' where id=${id}`
+      expect((await set(false)).statusCode).toBe(200)
+      expect(await dispatchQuoteReminders()).toBe(0)
+      expect((await set(true)).statusCode).toBe(200)
+      await Promise.all([dispatchQuoteReminders(), dispatchQuoteReminders()])
+      expect(sms.send).toHaveBeenCalledTimes(1)
+      await sql`update quotes set sent_at=now()-interval '6 days', last_nudged_at=now()-interval '3 days' where id=${id}`
+      expect(await dispatchQuoteReminders()).toBe(0)
+      await sql`update quotes set sent_at=now()-interval '8 days', last_nudged_at=now()-interval '4 days' where id=${id}`
+      expect(await dispatchQuoteReminders()).toBe(1)
+      expect(await dispatchQuoteReminders()).toBe(0)
+      const stopped = await quote(o.orgId, customerId, 'sent', 4)
+      await sql`update quotes set auto_nudge_enabled=true, auto_nudge_profile_id=${o.profileId} where id=${stopped}`
+      const { inboundChoice } = await import('../../src/services/sms/preferences')
+      await inboundChoice(o.orgId, '+61400111222', randomUUID(), null, 'quote_nudge')
+      expect(await dispatchQuoteReminders()).toBe(0)
+      expect(sms.send).toHaveBeenCalledTimes(2)
+    } finally {
+      env.SMS_QUOTE_AUTOMATION_ENABLED = 'false'
+      await redis.del('worker:quote-reminders:v1')
+    }
+  })
+
   it('D6: the quotes summary counts exactly the quotes a nudge would text', async () => {
     const o = await org()
     const { customerId } = await customerAndJob(o, 'Sam Lee')

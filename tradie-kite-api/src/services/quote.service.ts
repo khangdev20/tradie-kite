@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import { panelQuoteDraftSchema, type PanelQuoteDraft } from '@tradiemate/contracts'
-import { includedInQuote, quoteAlternatives, quoteSelectionTotals, type QuoteSelection } from '@tradiemate/domain'
+import { requireDeposits } from './quote-deposit'
+import { quoteDeposit, includedInQuote, quoteAlternatives, quoteSelectionTotals, type QuoteSelection } from '@tradiemate/domain'
 import { db, type DbTransaction } from '../config/db'
 import { customerWebOrigin } from '../config/integrations'
 import { idempotencyKeys } from '../db/schema/audit'
@@ -20,6 +21,7 @@ export const ownQuote = (orgId: string, id: string) => and(eq(quotes.orgId, orgI
 
 // Never include the legacy link_token column in a response.
 export const quoteFields = {
+  depositCents: quotes.depositCents, depositPercentBps: quotes.depositPercentBps,
   id: quotes.id, status: quotes.status, totalCents: quotes.totalCents, gstCents: quotes.gstCents,
   customerId: quotes.customerId, jobId: quotes.jobId, validUntil: quotes.validUntil,
   createdAt: quotes.createdAt, updatedAt: quotes.updatedAt,
@@ -151,7 +153,7 @@ export async function writeQuoteDraft(
     const [current] = await tx.select({ ...quoteFields, optionGstRegistered: quotes.optionGstRegistered, enquiryId: quotes.enquiryId }).from(quotes).where(ownQuote(orgId, edit.id)).for('update')
     if (!current) throw unavailableQuote()
     // Older app editors submit only fields they recognise. Never flatten an existing offer.
-    if (source === 'app' && current.optionGstRegistered != null && !configurable) {
+    if (source === 'app' && ((current.optionGstRegistered != null && !configurable) || current.depositCents > 0)) {
       throw new AppError('Open this quote in Business Panel to edit its options.', 409, 'QUOTE_OPTIONS_REQUIRED')
     }
     if (current.enquiryId && (current.customerId !== customerId || current.jobId !== (jobId ?? null))) {
@@ -183,7 +185,18 @@ export async function writeQuoteDraft(
   if (totals.totalCents <= 0 || maximum.totalCents > 2147483647) {
     throw new AppError('Check the quote total.', 422, 'INVALID_QUOTE_TOTAL')
   }
-  const values = { customerId, jobId: jobId ?? null, ...totals, optionGstRegistered: configurable ? gstRegistered : null }
+  const depositPercentBps = draft.depositPercentBps ?? null
+  const depositCents = quoteDeposit(totals.totalCents, draft.depositCents, depositPercentBps)
+  if (draft.depositCents || depositPercentBps) {
+    await requireDeposits(tx, orgId)
+    // An amount advertised for all alternatives must work even on the cheapest package.
+    if (depositCents < 50 || depositCents > totals.totalCents ||
+        quoteDeposit(maximum.totalCents, draft.depositCents, depositPercentBps) > 99_999_999) {
+      throw new AppError('Choose a deposit of at least $0.50 within the lowest price and card limit.', 422, 'INVALID_DEPOSIT')
+    }
+  }
+  const values = { customerId, jobId: jobId ?? null, ...totals, depositCents, depositPercentBps,
+    optionGstRegistered: configurable ? gstRegistered : null }
   const [quote] = !edit
     ? await tx.insert(quotes).values({ ...values, orgId }).returning(quoteFields)
     : await tx.update(quotes).set(values).where(ownQuote(orgId, edit.id)).returning(quoteFields)
@@ -209,6 +222,7 @@ export async function issueQuoteLink(tx: DbTransaction, orgId: string, id: strin
   if (!quote) throw unavailableQuote()
   if (!['draft', 'sent'].includes(quote.status) || updatedAt !== quote.updatedAt.toISOString()) throw staleDraft()
   const org = await quoteBusiness(tx, orgId)
+  if (quote.depositCents) await requireDeposits(tx, orgId)
   if (quote.jobId) await requireQuotedJob(tx, orgId, quote.customerId, quote.jobId)
   // Re-sharing must never extend a previously issued price.
   const [terms] = await tx.execute<{ valid_until: string; expiry: string }>(sql`

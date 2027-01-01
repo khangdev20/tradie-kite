@@ -12,6 +12,7 @@ import { LoadingState, ErrorState } from '../../../components/states'
 import { StatusBadge } from '../../../components/status-badge'
 import { Button } from '../../../components/ui/button'
 import { JobScheduleLink } from '../../../components/job-schedule-link'
+import { Switch } from '../../../components/ui/switch'
 import { QuoteDraft } from './QuoteDraft'
 
 const decisions = {
@@ -67,6 +68,7 @@ export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void 
   const share = useShareQuote()
   const mark = useMarkQuoteSent()
   const intent = useIntentKey()
+  const [auto, setAuto] = useState(false)
   const [step, setStep] = useState<Step>({ name: 'view' })
 
   function reload() {
@@ -88,21 +90,38 @@ export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void 
 
   if (step.name === 'mark') {
     const current = step.snapshot
-    const payload = { id, updatedAt: current.updatedAt }
+    const payload = { id, updatedAt: current.updatedAt,
+      ...(auto !== !!current.autoNudgeEnabled && { autoNudgeEnabled: auto }) }
     return (
       <FormDialog
-        title="Confirm external send"
+        title={current.sentAt ? 'SMS reminders' : 'Confirm external send'}
         pending={mark.isPending}
         dirty={false}
         error={mark.error?.message}
-        submitLabel="Mark as sent"
+        submitLabel={current.sentAt ? 'Save reminders' : 'Mark as sent'}
         onCancel={reload}
         onSubmit={() => mark.mutate({ ...payload, idempotencyKey: intent(payload) }, { onSuccess: reload })}
       >
+        {current.sentAt ? <p className="break-words text-sm">{current.customerName} · {quoteReference(id)} · {formatAUD(current.totalCents)}</p> : <>
         <p className="break-words text-sm">Have you sent quote <strong>{quoteReference(id)}</strong> {hasChoices(current) ? 'from' : 'for'} AUD {formatAUD(current.totalCents)} to <strong>{current.customerName}</strong>?</p>
         <p className="text-sm text-muted-foreground">
           Only confirm after sharing the link with the customer. This records the first send now and starts the 72-hour wait for reminders. It won’t send a message.
         </p>
+        </>}
+        <div className="space-y-1 rounded-lg border p-3">
+          <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">
+            Automatic SMS reminders
+            <Switch checked={auto} onCheckedChange={setAuto} aria-describedby="reminders-help"
+              disabled={!current.autoNudgeAvailable && !current.autoNudgeEnabled} />
+          </label>
+          <p id="reminders-help" className="text-xs leading-5 text-muted-foreground">
+            After 3 and 7 days without a decision, between 8 am and 7 pm in business time. Requires customer consent.
+            Two reminders maximum, including manual sends. SMS charges may apply.
+          </p>
+          {!current.autoNudgeAvailable && <p className="text-xs text-muted-foreground">
+            Paused until a verified two-way SMS line and the reminder worker are available.
+          </p>}
+        </div>
       </FormDialog>
     )
   }
@@ -174,6 +193,16 @@ export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void 
               </p>
             )}
           </div>
+          {!!current.depositCents && (
+            <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+              <p className="font-semibold">
+                {current.depositPaid ? 'Deposit paid' : current.status === 'accepted' ? 'Deposit pending' : 'Deposit on acceptance'}
+                {current.depositPercentBps ? ` · ${current.depositPercentBps / 100}%` : ''}
+              </p>
+              <p>{current.depositPercentBps && hasChoices(current) ? 'From ' : ''}{formatAUD(current.depositCents)}
+                {current.status === 'accepted' && ' · Applied to the invoice once paid'}</p>
+            </div>
+          )}
           <QuoteItems quote={current} />
           <dl className="space-y-1.5 text-sm tabular-nums">
             <div className="flex flex-wrap justify-between gap-2 text-muted-foreground">
@@ -193,8 +222,17 @@ export function QuoteDetails({ id, onClose }: { id: string; onClose: () => void 
                 </Button>
               )}
               {current.status === 'sent' && !current.sentAt && current.validUntil && (
-                <Button type="button" onClick={() => { mark.reset(); setStep({ name: 'mark', snapshot: current }) }}>
+                <Button type="button" onClick={() => { mark.reset(); setAuto(false); setStep({ name: 'mark', snapshot: current }) }}>
                   Mark as sent
+                </Button>
+              )}
+              {current.status === 'sent' && current.sentAt && (current.nudgeCount ?? 0) < 2 && (
+                <Button type="button" variant="outline" onClick={() => {
+                  mark.reset()
+                  setAuto(!!current.autoNudgeEnabled)
+                  setStep({ name: 'mark', snapshot: current })
+                }}>
+                  SMS reminders · {current.autoNudgeEnabled ? current.autoNudgeAvailable ? 'On' : 'Paused' : 'Off'}
                 </Button>
               )}
               <Button type="button" variant={current.status === 'sent' ? 'outline' : 'default'} onClick={() => setStep({ name: 'share', snapshot: current })}>

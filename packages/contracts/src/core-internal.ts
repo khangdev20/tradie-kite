@@ -4,7 +4,7 @@
  */
 import { z } from 'zod'
 import { calculateFromTotal, offeredGroups, quoteGroups } from '@tradiemate/domain'
-export { quoteGroups, quoteGroupNames, quoteAlternatives, type QuoteGroup } from '@tradiemate/domain'
+export { quoteGroups, quoteGroupNames, quoteAlternatives, quoteDeposit, type QuoteGroup } from '@tradiemate/domain'
 
 const uuid = z.string().uuid()
 const isoDateTime = z.string().datetime({ offset: true })
@@ -448,7 +448,13 @@ export const nudgeQuotesBodySchema = z.object({
 }).strict()
 export type NudgeQuotesBody = z.infer<typeof nudgeQuotesBodySchema>
 
+const replyBucket = z.object({ decided: z.number().int().nonnegative(), won: z.number().int().nonnegative() })
+
 export const quotesSummarySchema = z.object({
+  depositsAvailable: z.boolean().optional(),
+  fastReplies: z.object({
+    underHour: replyBucket, sameDay: replyBucket, later: replyBucket,
+  }).optional(),
   winRate: z.number().nullable(),
   waitingCents: z.number().int(),
   averageReplyHours: z.number().nullable(),
@@ -495,6 +501,14 @@ export const quotesSummarySchema = z.object({
     })).max(5),
   }).optional(),
 })
+
+// The Panel API joins this limited internal projection to Business DB enquiry timestamps.
+// Never send the individual outcomes to the browser.
+export const internalQuotesSummarySchema = quotesSummarySchema.extend({
+  replyTimezone: z.string().optional(),
+  replyOutcomes: z.array(z.object({ id: uuid, won: z.boolean(), decidedAt: isoDateTime })).max(500).optional(),
+})
+export type InternalQuotesSummary = z.infer<typeof internalQuotesSummarySchema>
 
 export const panelQuoteLineSchema = z.object({
   description: z.string().trim().min(1).max(250),
@@ -561,7 +575,14 @@ const quoteOfferLineSchema = panelQuoteLineSchema.extend({
   isOptional: z.boolean().optional(),
 })
 
+const depositFields = {
+  depositCents: z.number().int().min(0).max(2147483647).optional(),
+  depositPercentBps: z.number().int().min(1).max(10000).nullish(),
+}
 export const publicQuoteSchema = z.object({
+  ...depositFields,
+  depositPaid: z.boolean().optional(),
+  balanceCents: z.number().int().nonnegative().optional(),
   businessName: z.string(),
   validUntil: dayString,
   status: z.enum(['sent', 'accepted', 'declined']),
@@ -572,6 +593,7 @@ export const publicQuoteSchema = z.object({
 }).strict()
 
 export const quoteDecisionSchema = z.object({
+  expectedDepositCents: z.number().int().positive().optional(),
   decision: z.enum(['accepted', 'declined']),
   selection: z.object({
     optionGroup: z.enum(quoteGroups).optional(),
@@ -582,10 +604,14 @@ export const quoteDecisionSchema = z.object({
 export type QuoteDecision = z.infer<typeof quoteDecisionSchema>
 
 export const panelQuoteDraftSchema = z.object({
+  ...depositFields,
   customerId: uuid,
   jobId: uuid.nullish(),
   items: z.array(quoteOfferLineSchema).min(1).max(50),
-}).strict().superRefine(({ items }, ctx) => {
+}).strict().superRefine(({ items, depositCents, depositPercentBps }, ctx) => {
+  if (depositCents && depositPercentBps) {
+    ctx.addIssue({ code: 'custom', path: ['depositCents'], message: 'Choose a fixed amount or percentage.' })
+  }
   const groups = offeredGroups(items)
   if (groups.length === 1 || items.every(item => item.isOptional) || items.some(item => item.isOptional && item.optionGroup)) {
     ctx.addIssue({ code: 'custom', path: ['items'], message: 'Offer at least two packages or include required work without packages.' })
@@ -593,10 +619,16 @@ export const panelQuoteDraftSchema = z.object({
 })
 
 export const panelQuoteShareSchema = z.object({ updatedAt: isoDateTime }).strict()
+export const panelQuoteSendSchema = panelQuoteShareSchema.extend({ autoNudgeEnabled: z.boolean().optional() })
 export const panelQuoteSentSchema = z.object({ id: uuid, sentAt: isoDateTime })
 export const panelQuoteUpdateSchema = panelQuoteShareSchema.extend({ draft: panelQuoteDraftSchema })
 export const panelQuoteSavedSchema = z.object({ id: uuid, updatedAt: isoDateTime })
 export const panelQuoteDetailSchema = panelQuoteSavedSchema.extend({
+  ...depositFields,
+  depositPaid: z.boolean().optional(),
+  depositsAvailable: z.boolean().optional(),
+  autoNudgeEnabled: z.boolean().optional(),
+  autoNudgeAvailable: z.boolean().optional(),
   status: z.enum(['draft', 'sent', 'accepted', 'declined', 'expired']),
   customerId: uuid,
   customerName: z.string(),

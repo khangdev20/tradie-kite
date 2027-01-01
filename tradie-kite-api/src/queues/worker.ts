@@ -1,3 +1,4 @@
+import { dispatchQuoteReminders } from '../services/quote-reminders'
 import { dispatchTextBack } from '../services/sms/text-back'
 import { expireCallMessages } from '../services/missed-call/inbox'
 import { sweepDeletedAccounts } from '../services/account-cleanup.service'
@@ -167,7 +168,13 @@ const licenceScheduleWorker = new Worker(
   { connection: redisConnection, autorun: false, concurrency: 1 }
 )
 
+const reminderQueue = new Queue('quote-reminders', { connection: redisConnection })
+const reminderWorker = new Worker('quote-reminders', () => dispatchQuoteReminders(),
+  { connection: redisConnection, autorun: false, concurrency: 1 })
+
 async function registerSchedules() {
+  await reminderQueue.upsertJobScheduler('due-quote-reminders', { every: 60_000 },
+    { name: 'dispatch', opts: { removeOnComplete: 10, removeOnFail: 10 } })
   await cleanupQueue.upsertJobScheduler('account-document-cleanup', { every: 5 * 60 * 1000 },
     { name: 'cleanup', opts: { removeOnComplete: 20, removeOnFail: 20 } })
   await licenceScheduleQueue.upsertJobScheduler(
@@ -221,9 +228,9 @@ const outboxDispatchWorker = new Worker(
 
 const workers = [
   documentOcrWorker, xeroSyncWorker, vapiTranscriptWorker, licenceVerifyWorker,
-  cleanupWorker, licenceScheduleWorker, webhookReplayWorker, outboxDispatchWorker,
+  reminderWorker, cleanupWorker, licenceScheduleWorker, webhookReplayWorker, outboxDispatchWorker,
 ]
-const queues = [xeroQueue, cleanupQueue, licenceVerifyQueue, licenceScheduleQueue, webhookReplayQueue, outboxDispatchQueue]
+const queues = [reminderQueue, xeroQueue, cleanupQueue, licenceVerifyQueue, licenceScheduleQueue, webhookReplayQueue, outboxDispatchQueue]
 let stopping = false
 
 async function shutdown(code: number) {

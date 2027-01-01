@@ -6,6 +6,10 @@ import { customerWebOrigin } from '../config/integrations'
 import { paymentAttempts, paymentProviderAccounts } from '../db/schema/org-payments'
 import { invoices } from '../db/schema/invoices'
 import { AppError } from '../utils/errors'
+import { jobs } from '../db/schema/jobs'
+import { quotes } from '../db/schema/quotes'
+import { ownQuote, quoteBusiness, unavailableQuote } from './quote.service'
+import { lockInvoice } from './invoice-lifecycle.service'
 import { matchesCheckout, releaseCheckout } from './checkout-state'
 import { requireStripeAccount } from './payment.service'
 import { invoiceDates } from './invoice-dates'
@@ -31,10 +35,36 @@ export async function linkedInvoice(tx: DbTransaction, link: InvoiceLink, forPay
   return invoice
 }
 
-async function reserve(link: InvoiceLink, accountId: string, requestId: string) {
+// Resolve the deposit solely from the locked agreement. A payment link can
+// only request a balance, a quote link can only request its unpaid deposit.
+async function linkedDeposit(tx: DbTransaction, link: InvoiceLink) {
+  const { orgId, targetId, hash } = link
+  const [quote] = await tx.select({ invoiceId: quotes.invoiceId, status: quotes.status,
+    depositCents: quotes.depositCents, validUntil: quotes.validUntil, totalCents: quotes.totalCents,
+    jobId: quotes.jobId, customerId: quotes.customerId,
+  }).from(quotes).where(ownQuote(orgId, targetId)).for('share')
+  const org = await quoteBusiness(tx, orgId)
+  if (!quote?.invoiceId || !quote.jobId || quote.status !== 'accepted' || !quote.depositCents ||
+      !quote.validUntil || quote.validUntil < org.today) throw unavailableQuote()
+  const invoice = await lockInvoice(tx, { orgId, invoiceId: quote.invoiceId })
+  const [valid] = await tx.execute(sql`select 1 from customer_link_tokens where token_hash = ${hash}
+    and org_id = ${orgId} and purpose = 'quote' and quote_id = ${targetId}
+    and revoked_at is null and expires_at > clock_timestamp() for share`)
+  if (!valid) throw unavailableQuote()
+  const [job] = await tx.select({ status: jobs.status }).from(jobs)
+    .where(and(eq(jobs.orgId, orgId), eq(jobs.id, quote.jobId))).for('share')
+  if (!job || job.status === 'CANCELLED' || invoice.status === 'VOID' || invoice.paidCents !== 0 || invoice.jobId !== quote.jobId ||
+      invoice.customerId !== quote.customerId || invoice.totalCents !== quote.totalCents) throw conflict()
+  return { invoice, amountCents: quote.depositCents }
+}
+
+type Purpose = 'balance' | 'deposit'
+async function reserve(link: InvoiceLink, accountId: string, requestId: string, purpose: Purpose) {
   return db.transaction(async tx => {
-    const invoice = await linkedInvoice(tx, link, true)
-    const amountCents = invoice.totalCents - invoice.paidCents
+    const deposit = purpose === 'deposit' ? await linkedDeposit(tx, link) : null
+    const invoice = deposit?.invoice ?? await linkedInvoice(tx, link, true)
+    const amountCents = deposit?.amountCents ?? (invoice.totalCents - invoice.paidCents)
+    const prefix = deposit ? 'checkout/deposit/' : 'checkout/'
     if (invoice.status === 'PAID' || amountCents <= 0) {
       throw new AppError('This invoice has already been settled.', 409, 'INVOICE_NOT_PAYABLE')
     }
@@ -44,7 +74,8 @@ async function reserve(link: InvoiceLink, accountId: string, requestId: string) 
     if (existing) {
       if (existing.method !== 'card' || existing.providerAccountId !== accountId ||
         existing.amountCents !== amountCents || existing.currency !== invoice.currency ||
-        existing.externalId || !existing.requestId.startsWith('checkout/')) throw conflict()
+        existing.externalId || !existing.requestId.startsWith(prefix) ||
+        existing.requestId.startsWith('checkout/deposit/') !== !!deposit) throw conflict()
       if (existing.checkoutSessionId || existing.createdAt.getTime() > Date.now() - 29 * 60_000) {
         return { attempt: existing, number: invoice.invoiceNumber }
       }
@@ -57,16 +88,18 @@ async function reserve(link: InvoiceLink, accountId: string, requestId: string) 
     }
     const [attempt] = await tx.insert(paymentAttempts).values({
       orgId: link.orgId, invoiceId: invoice.id, providerAccountId: accountId,
-      amountCents, currency: invoice.currency, provider: 'stripe', method: 'card', requestId: `checkout/${requestId}`,
+      amountCents, currency: invoice.currency, provider: 'stripe', method: 'card', requestId: `${prefix}${requestId}`,
     }).returning()
     return { attempt, number: invoice.invoiceNumber }
   })
 }
 
-export async function startCheckout(link: InvoiceLink, requestId: string) {
+export async function startCheckout(link: InvoiceLink, requestId: string, purpose: Purpose = 'balance') {
   const account = await requireStripeAccount(link.orgId, 'card_payments')
   const origin = publicInvoiceOrigin()
-  const { attempt, number } = await reserve(link, account.id, requestId)
+  const { attempt, number } = await reserve(link, account.id, requestId, purpose)
+  const deposit = purpose === 'deposit'
+  const returnPath = deposit ? '/quote/return' : '/invoice/return'
   const stripeAccount = account.externalAccountId
   const metadata = { invoice_id: attempt.invoiceId, payment_attempt_id: attempt.id }
   const expiresAt = Math.floor(attempt.createdAt.getTime() / 1000) + 60 * 60
@@ -81,10 +114,10 @@ export async function startCheckout(link: InvoiceLink, requestId: string) {
         payment_intent_data: { metadata },
         line_items: [{ quantity: 1, price_data: {
           currency: attempt.currency.toLowerCase(), unit_amount: attempt.amountCents,
-          product_data: { name: `Invoice ${number}` },
+          product_data: { name: deposit ? `Deposit for ${number}` : `Invoice ${number}` },
         } }],
-        success_url: `${origin}/invoice/return`,
-        cancel_url: `${origin}/invoice/return?cancelled=1`,
+        success_url: `${origin}${returnPath}`,
+        cancel_url: `${origin}${returnPath}?cancelled=1`,
       }, { stripeAccount, idempotencyKey: `invoice-checkout-${attempt.id}` })
   } catch {
     throw new AppError('Unable to open Stripe. Please try again.', 502, 'CHECKOUT_UNAVAILABLE')

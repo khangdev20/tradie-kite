@@ -33,6 +33,24 @@
       "PublicQuote": {
         "type": "object",
         "properties": {
+          "depositCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "depositPercentBps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "nullable": true
+          },
+          "depositPaid": {
+            "type": "boolean"
+          },
+          "balanceCents": {
+            "type": "integer",
+            "minimum": 0
+          },
           "businessName": {
             "type": "string"
           },
@@ -127,6 +145,11 @@
       "QuoteDecision": {
         "type": "object",
         "properties": {
+          "expectedDepositCents": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "minimum": 0
+          },
           "decision": {
             "type": "string",
             "enum": [
@@ -1171,6 +1194,59 @@
         }
       }
     },
+    "/public/quote/checkout": {
+      "post": {
+        "tags": [
+          "Quotes"
+        ],
+        "servers": [
+          {
+            "url": "/"
+          }
+        ],
+        "security": [
+          {
+            "customerLink": []
+          }
+        ],
+        "operationId": "startQuoteDeposit",
+        "responses": {
+          "200": {
+            "description": "Stripe hosted checkout for the outstanding accepted deposit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "url"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid, revoked or expired quote link."
+          },
+          "409": {
+            "description": "Deposit unavailable or already settled."
+          },
+          "502": {
+            "description": "Stripe unavailable."
+          }
+        }
+      }
+    },
     "/public/quote/decision": {
       "post": {
         "tags": [
@@ -1187,7 +1263,7 @@
           }
         ],
         "operationId": "decideCustomerQuote",
-        "description": "Accepting a configurable quote requires selection, the reviewed total in cents and zero-based optional line indexes. Choose exactly one offered group when present. Omit selection on fixed quotes and declines.",
+        "description": "Accepting a configurable quote requires selection, the reviewed total in cents and zero-based optional line indexes. Choose exactly one offered group when present. Omit selection on fixed quotes and declines. Include expectedDepositCents when accepting a quote requiring a deposit.",
         "requestBody": {
           "required": true,
           "content": {

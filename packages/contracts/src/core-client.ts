@@ -18,7 +18,7 @@ import type {
   ReportsSummary,
   Overview,
   ScheduleResponse, ScheduleJobBody, EnquiryJobs,
-  QuotesSummary,
+  InternalQuotesSummary,
   QuoteListItem,
   ReviewsSummary,
   ReviewListItem,
@@ -79,7 +79,7 @@ export type InvoiceListItemDto = InvoiceListItem
 export type ReportsSummaryDto = ReportsSummary
 export type OverviewDto = Overview
 export type ScheduleResponseDto = ScheduleResponse
-export type QuotesSummaryDto = QuotesSummary
+export type QuotesSummaryDto = InternalQuotesSummary
 export type QuoteListItemDto = QuoteListItem
 export type ReviewsSummaryDto = ReviewsSummary
 export type ReviewListItemDto = ReviewListItem
@@ -154,7 +154,7 @@ export interface CoreApiClient {
   createQuote(orgId: string, body: PanelQuoteDraft, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteSaved>
   updateQuote(orgId: string, id: string, body: PanelQuoteUpdate, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteSaved>
   shareQuote(orgId: string, id: string, body: PanelQuoteShare, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteLink>
-  markQuoteSent(orgId: string, id: string, body: PanelQuoteShare, idempotencyKey: string, ctx: CoreCallContext): Promise<{ id: string; sentAt: string }>
+  markQuoteSent(orgId: string, id: string, body: PanelQuoteShare & { autoNudgeEnabled?: boolean }, idempotencyKey: string, ctx: CoreCallContext): Promise<{ id: string; sentAt: string }>
   nudgeQuotes(orgId: string, body: NudgeQuotesBody, idempotencyKey: string, ctx: CoreCallContext): Promise<{ nudged: number }>
   replyToReview(orgId: string, reviewId: string, reply: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
   createInvoice(orgId: string, body: PanelInvoiceCreateBody, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelInvoiceSaved>

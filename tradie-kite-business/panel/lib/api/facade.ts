@@ -222,9 +222,9 @@ export function shareQuote(profileId: string, { id, updatedAt, idempotencyKey }:
     method: 'POST', body: JSON.stringify({ updatedAt }), redirect: 'error', ...forProfile(profileId),
   }, { schema: panelQuoteLinkSchema, idempotencyKey })
 }
-export function markQuoteSent(profileId: string, { id, updatedAt, idempotencyKey }: ShareQuoteInput) {
+export function markQuoteSent(profileId: string, { id, updatedAt, idempotencyKey, autoNudgeEnabled }: ShareQuoteInput & { autoNudgeEnabled?: boolean }) {
   return request(`/v1/quotes/${encodeURIComponent(id)}/sent`, {
-    method: 'POST', body: JSON.stringify({ updatedAt }), ...forProfile(profileId),
+    method: 'POST', body: JSON.stringify({ updatedAt, autoNudgeEnabled }), ...forProfile(profileId),
   }, { schema: panelQuoteSentSchema, idempotencyKey })
 }
 export function fetchReviewsSummary(profileId: string) {

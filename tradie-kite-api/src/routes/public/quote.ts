@@ -2,8 +2,12 @@ import { withTenant } from '@tradiemate/contracts/tenant-db'
 import { and, eq, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { publicQuoteSchema, quoteDecisionSchema, type QuoteDecision } from '@tradiemate/contracts'
-import { includedInQuote, quoteSelectionTotals, validSelection } from '@tradiemate/domain'
+import { quoteDeposit, includedInQuote, quoteSelectionTotals, validSelection } from '@tradiemate/domain'
 import { db, type DbTransaction } from '../../config/db'
+import { prepareInvoiceDraft, writeInvoiceDraft } from '../../services/invoice-write.service'
+import { requireDeposits } from '../../services/quote-deposit'
+import { startCheckout } from '../../services/invoice-checkout.service'
+import { invoices } from '../../db/schema/invoices'
 import { customers } from '../../db/schema/customers'
 import { jobs } from '../../db/schema/jobs'
 import { quoteEvents, quotes } from '../../db/schema/quotes'
@@ -54,7 +58,7 @@ async function accessQuote(token: unknown, input?: QuoteDecision) {
   const { orgId, targetId: id, hash } = link
   return withTenant(orgId, () => db.transaction(async tx => {
     // Both retries and different valid links converge on the same locked quote.
-    const [quote] = await tx.select({ ...quoteFields, optionGstRegistered: quotes.optionGstRegistered, enquiryId: quotes.enquiryId, enquiryJob: quotes.enquiryJob }).from(quotes).where(ownQuote(orgId, id))
+    const [quote] = await tx.select({ ...quoteFields, invoiceId: quotes.invoiceId, optionGstRegistered: quotes.optionGstRegistered, enquiryId: quotes.enquiryId, enquiryJob: quotes.enquiryJob }).from(quotes).where(ownQuote(orgId, id))
       .for(decision ? 'update' : 'share')
     if (!quote || !quote.validUntil || !['sent', 'accepted', 'declined'].includes(quote.status)) {
       throw unavailableQuote()
@@ -98,6 +102,16 @@ async function accessQuote(token: unknown, input?: QuoteDecision) {
       }
     }
 
+    if (decision === 'accepted' && quote.depositCents > 0) {
+      quote.depositCents = quoteDeposit(quote.totalCents, quote.depositCents, quote.depositPercentBps)
+      if (input?.expectedDepositCents !== quote.depositCents) {
+        throw new AppError('Review the deposit before accepting.', 409, 'QUOTE_TOTAL_CHANGED')
+      }
+      if (quote.status === 'sent') await requireDeposits(tx, orgId)
+    } else if (input?.expectedDepositCents !== undefined) {
+      throw new AppError('Unexpected deposit.', 422, 'INVALID_DEPOSIT')
+    }
+
     if (decision && quote.status === 'sent') {
       if (decision === 'accepted') {
         const first = rows.find(row => row.selected && row.item.optionGroup)
@@ -106,17 +120,37 @@ async function accessQuote(token: unknown, input?: QuoteDecision) {
         quote.jobId = await acceptJob(tx, orgId, org.ownerId, quote, first.item.description)
       }
       await tx.update(quotes).set({
-        status: decision, jobId: quote.jobId, enquiryJob: null,
+        status: decision, jobId: quote.jobId, enquiryJob: null, depositCents: quote.depositCents,
+        autoNudgeEnabled: false, autoNudgeProfileId: null,
         totalCents: quote.totalCents, gstCents: quote.gstCents,
       }).where(ownQuote(orgId, id))
       await tx.insert(quoteEvents).values({ orgId, quoteId: id, kind: decision })
       quote.status = decision
+      // Commit the agreement, job and single numbered draft together. Only the owner
+      // issues the balance invoice. Hosted checkout runs outside this transaction.
+      if (decision === 'accepted' && quote.depositCents && quote.jobId) {
+        const draft = await prepareInvoiceDraft(tx, orgId, {
+          quoteId: id, customerId: quote.customerId, jobId: quote.jobId,
+          items: rows.filter(row => row.selected).map(({ item: { description, quantity, unitPriceCents } }) =>
+            ({ description, quantity, unitPriceCents })),
+        }, 'standard')
+        if (draft.totals.totalCents !== quote.totalCents || draft.totals.gstCents !== quote.gstCents) {
+          throw new AppError('Invoice terms changed.', 409, 'INVOICE_GST_CHANGED')
+        }
+        quote.invoiceId = (await writeInvoiceDraft(tx, draft, org.ownerId)).id
+      }
     }
 
+    const [invoice] = quote.invoiceId && quote.depositCents
+      ? await tx.select({ paidCents: invoices.paidCents }).from(invoices)
+        .where(and(eq(invoices.orgId, orgId), eq(invoices.id, quote.invoiceId))) : []
     // Expose the document only. No customer contact details, internal IDs or profile data.
     return publicQuoteSchema.parse({
       businessName: org.name, validUntil: quote.validUntil, status: quote.status,
       totalCents: quote.totalCents, gstCents: quote.gstCents,
+      ...(quote.depositCents > 0 && { depositCents: quote.depositCents, depositPercentBps: quote.depositPercentBps,
+        depositPaid: (invoice?.paidCents ?? 0) >= quote.depositCents,
+        ...(invoice && { balanceCents: Math.max(0, quote.totalCents - invoice.paidCents) }) }),
       ...(configured && { gstRegistered: quote.optionGstRegistered }),
       items: quote.status === 'accepted' ? rows.filter(row => row.selected).map(row => row.item) : items,
     })
@@ -127,6 +161,16 @@ export function registerQuoteDecisions(app: FastifyInstance) {
   app.get('/quote', async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store')
     return { success: true, data: await accessQuote(request.headers['x-customer-link']) }
+  })
+
+  app.post('/quote/checkout', {
+    config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const link = await resolveDocumentLink(request.headers['x-customer-link'], 'quote')
+    if (!link) throw unavailableQuote()
+    const data = await withTenant(link.orgId, () => startCheckout(link, request.id, 'deposit'))
+    return { success: true, data }
   })
 
   app.post('/quote/decision', async (request, reply) => {

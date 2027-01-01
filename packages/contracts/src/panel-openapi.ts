@@ -82,7 +82,7 @@ import {
   panelQuoteDraftSchema,
   panelQuoteLinkSchema,
   panelQuoteSavedSchema,
-  panelQuoteShareSchema, panelQuoteSentSchema,
+  panelQuoteShareSchema, panelQuoteSendSchema, panelQuoteSentSchema,
   panelQuoteUpdateSchema,
   paymentsSummarySchema,
   quoteListItemSchema,
@@ -208,6 +208,7 @@ const schemas: Record<string, JsonSchema> = {
   QuoteSaved: toSchema(panelQuoteSavedSchema),
   QuoteUpdate: toSchema(panelQuoteUpdateSchema),
   QuoteShare: toSchema(panelQuoteShareSchema),
+  QuoteSend: toSchema(panelQuoteSendSchema),
   QuoteSent: toSchema(panelQuoteSentSchema),
   QuoteLink: toSchema(panelQuoteLinkSchema),
   NudgeQuotesBody: toSchema(nudgeQuotesBodySchema),
@@ -719,8 +720,8 @@ export const panelOpenApiDocument = {
       }),
     },
     '/v1/quotes/{id}/sent': {
-      post: op('Confirm the first external send without sending a message', {
-        tag: 'Facade', intent: true, params: { id: idParam }, body: 'QuoteShare', response: 'QuoteSent',
+      post: op('Confirm the first external send or change the automatic SMS reminder setting', {
+        tag: 'Facade', intent: true, params: { id: idParam }, body: 'QuoteSend', response: 'QuoteSent',
       }),
     },
     '/v1/quotes/nudge': {

@@ -31,11 +31,11 @@ import {
   panelJobCreateBodySchema,
   priceBookItemSchema, priceBookQuerySchema, priceBookRevisionSchema, priceBookUpdateSchema,
   panelQuoteDraftSchema,
-  panelQuoteShareSchema,
+  panelQuoteShareSchema, panelQuoteSendSchema,
   panelQuoteUpdateSchema,
   paymentsSummarySchema,
   quoteListItemSchema,
-  quotesSummarySchema,
+  internalQuotesSummarySchema,
   remindInvoiceResponseSchema,
   remindInvoiceBodySchema,
   replyToReviewBodySchema,
@@ -532,7 +532,7 @@ export async function internalRoutes(fastify: FastifyInstance) {
 
   fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/quotes/summary', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
-    const data = quotesSummarySchema.parse(await InternalFacadeService.quotesSummary(org))
+    const data = internalQuotesSummarySchema.parse(await InternalFacadeService.quotesSummary(org))
     return reply.send({ success: true, data })
   })
 
@@ -751,8 +751,8 @@ export async function internalRoutes(fastify: FastifyInstance) {
   fastify.post<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/quotes/:id/sent', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
     const id = requireUuid(request.params.id, 'quote id')
-    const { updatedAt } = parseOrThrow(panelQuoteShareSchema, request.body, 'quote version')
-    const data = await markQuoteSent(org, panelCreateContext(request), id, updatedAt)
+    const { updatedAt, autoNudgeEnabled } = parseOrThrow(panelQuoteSendSchema, request.body, 'quote version')
+    const data = await markQuoteSent(org, panelCreateContext(request), id, updatedAt, autoNudgeEnabled)
     return reply.send({ success: true, data })
   })
 

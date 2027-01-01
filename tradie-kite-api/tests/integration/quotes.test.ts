@@ -74,6 +74,96 @@ describe.skipIf(!runtime)('Quote decisions under Core RLS', () => {
     return app.inject({ method: 'POST', url: '/public/quote/decision', headers, payload: { decision } })
   }
 
+  it('locks the reviewed deposit, reuses direct Checkout and settles only the balance after webhook retries', async () => {
+    const { db } = await import('../../src/config/db')
+    const { stripe } = await import('../../src/config/stripe')
+    const { paymentProviderAccounts, paymentLedger } = await import('../../src/db/schema/org-payments')
+    const { PaymentService } = await import('../../src/services/payment.service')
+    const owner = await account()
+    const { orgId, customerId, headers } = owner
+    const stripeAccount = 'acct_' + randomUUID()
+    const save = (terms: object) => app.inject({ method: 'POST', url: base, remoteAddress: '127.0.0.104',
+      headers: { ...headers, 'idempotency-key': randomUUID() },
+      payload: { customerId, items: [
+        { ...items[0], optionGroup: 'good' }, { ...items[0], quantity: 2, optionGroup: 'best' },
+        { ...items[1], isOptional: true },
+      ], ...terms } })
+    expect((await save({ depositCents: 500 })).statusCode).toBe(409)
+    await withTenant(orgId, async () => {
+      await db.update(organisations).set({ abn: '10000000000', gstRegistered: true }).where(eq(organisations.id, orgId))
+      await db.insert(paymentProviderAccounts).values({
+        orgId, provider: 'stripe', externalAccountId: stripeAccount, status: 'active',
+        capabilities: ['card_payments'], isDefault: true,
+      })
+    })
+    expect((await save({ depositCents: 8251 })).statusCode).toBe(422)
+    expect((await save({ depositCents: 500, depositPercentBps: 2000 })).statusCode).toBe(422)
+    expect((await save({ depositCents: 500 })).json().data.depositCents).toBe(500)
+    const saved = await save({ depositPercentBps: 2500 })
+    expect(saved.statusCode, saved.body).toBe(201)
+    const { id, updatedAt, depositCents } = saved.json().data
+    expect(depositCents).toBe(2063)
+    const access = await link(owner, id, updatedAt)
+    const approve = (expectedDepositCents?: number) => app.inject({
+      method: 'POST', url: '/public/quote/decision', headers: access, remoteAddress: '127.0.0.104',
+      payload: { decision: 'accepted', expectedDepositCents, selection: {
+        optionGroup: 'best', optionalIndexes: [2], expectedTotalCents: 13750,
+      } },
+    })
+    const checkout = () => app.inject({ method: 'POST', url: '/public/quote/checkout', headers: access, remoteAddress: '127.0.0.104' })
+    expect((await approve()).statusCode).toBe(409)
+    expect((await approve(2063)).statusCode).toBe(409)
+    expect((await checkout()).statusCode).toBe(404)
+    const accepted = await approve(3438)
+    expect(accepted.statusCode, accepted.body).toBe(200)
+    expect(accepted.json().data).toMatchObject({ status: 'accepted', depositCents: 3438, depositPaid: false })
+    expect((await approve(3438)).statusCode).toBe(200)
+    const session = {
+      id: 'cs_' + randomUUID(), url: 'https://checkout.stripe.com/test', currency: 'aud',
+      amount_total: 3438, mode: 'payment', status: 'open', payment_status: 'unpaid',
+      metadata: {} as Record<string, string>,
+    }
+    const create = vi.spyOn(stripe.checkout.sessions, 'create').mockImplementation(async (body, options) => {
+      expect(options?.stripeAccount).toBe(stripeAccount)
+      expect(body?.line_items?.[0].price_data?.unit_amount).toBe(3438)
+      expect(body?.payment_intent_data).toEqual({ metadata: body?.metadata })
+      session.metadata = body?.metadata as Record<string, string>
+      return session as never
+    })
+    const retrieve = vi.spyOn(stripe.checkout.sessions, 'retrieve').mockResolvedValue(session as never)
+    try {
+      const first = await checkout()
+      expect(first.statusCode, first.body).toBe(200)
+      expect((await checkout()).json().data).toEqual({ url: session.url })
+      expect(create).toHaveBeenCalledTimes(1)
+      expect(retrieve).toHaveBeenCalledTimes(1)
+      const scope = { orgId, invoiceId: session.metadata.invoice_id, requestId: randomUUID() }
+      const intent = { id: 'pi_' + randomUUID(), status: 'succeeded', currency: 'aud',
+        metadata: session.metadata, amount_received: 3438 }
+      const settle = (account = stripeAccount) => withTenant(orgId, () => db.transaction(tx =>
+        PaymentService.verifyAndSettleStripePayment({ ...scope, source: 'webhook',
+          evidence: { intent: intent as never, stripeAccount: account } }, tx)))
+      await expect(settle('acct_other')).rejects.toMatchObject({ code: 'PAYMENT_MISMATCH' })
+      const pair = await Promise.all([settle(), settle()])
+      expect(pair.map(row => row.alreadyPaid).sort()).toEqual([false, true])
+      expect(pair[0].invoice).toMatchObject({ paidCents: 3438, totalCents: 13750, status: 'DRAFT', paidAt: null })
+      expect((await checkout()).statusCode).toBe(409)
+      expect((await approve(3438)).json().data.depositPaid).toBe(true)
+      const final = await withTenant(orgId, () => PaymentService.markInvoicePaid({
+        ...scope, method: 'CASH', source: 'client', expectedAmountCents: 10312,
+      }))
+      expect(final.invoice).toMatchObject({ status: 'PAID', paidCents: 13750 })
+      expect((await settle()).alreadyPaid).toBe(true)
+      const ledger = await withTenant(orgId, async () => db.select().from(paymentLedger)
+        .where(eq(paymentLedger.invoiceId, scope.invoiceId)))
+      expect(ledger.map(r => r.amountCents).sort((a, b) => a - b)).toEqual([3438, 10312])
+      expect(ledger.reduce((sum, r) => sum + r.gstCents, 0)).toBe(1250)
+    } finally {
+      create.mockRestore()
+      retrieve.mockRestore()
+    }
+  })
+
   it('allows required work with optional extras and rejects a package that was never offered', async () => {
     const owner = await account()
     const save = await app.inject({ method: 'POST', url: base,

@@ -225,10 +225,22 @@ export const coreOpenApiDocument = {
     '/public/quote': {
       get: { ...quoteAccess, operationId: 'readCustomerQuote', responses: quoteResponses },
     },
+    '/public/quote/checkout': {
+      post: {
+        ...quoteAccess, operationId: 'startQuoteDeposit',
+        responses: {
+          ...invoiceResponse('Stripe hosted checkout for the outstanding accepted deposit.', {
+            type: 'object', required: ['url'], properties: { url: { type: 'string', format: 'uri' } },
+          }),
+          '404': quoteResponses['404'], '409': { description: 'Deposit unavailable or already settled.' },
+          '502': { description: 'Stripe unavailable.' },
+        },
+      },
+    },
     '/public/quote/decision': {
       post: {
         ...quoteAccess, operationId: 'decideCustomerQuote',
-        description: 'Accepting a configurable quote requires selection, the reviewed total in cents and zero-based optional line indexes. Choose exactly one offered group when present. Omit selection on fixed quotes and declines.',
+        description: 'Accepting a configurable quote requires selection, the reviewed total in cents and zero-based optional line indexes. Choose exactly one offered group when present. Omit selection on fixed quotes and declines. Include expectedDepositCents when accepting a quote requiring a deposit.',
         requestBody: jsonBody(ref('QuoteDecision')),
         responses: { ...quoteResponses, '409': { description: 'Decision, price or booking conflict.' },
           '422': { description: 'Invalid or incomplete selection.' } },

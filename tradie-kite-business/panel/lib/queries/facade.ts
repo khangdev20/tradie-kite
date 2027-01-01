@@ -310,7 +310,7 @@ export function useMarkQuoteSent() {
   const refresh = useRefreshQuotes()
   return useMutation({
     ...directWrite,
-    mutationFn: (input: ShareQuoteInput) => markQuoteSent(profileId, input),
+    mutationFn: (input: ShareQuoteInput & { autoNudgeEnabled?: boolean }) => markQuoteSent(profileId, input),
     onSettled: (_, __, input) => refresh(input.id),
   })
 }
