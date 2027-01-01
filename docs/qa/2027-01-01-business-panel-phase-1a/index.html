@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-234 · Business Panel · ADR-0173 Phase 1A</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f8;color:#1c3138;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1200px;margin:auto;padding:48px 32px 72px}
+header{border-top:4px solid #0b6255;padding-top:24px}
+.meta{color:#066152;font-size:14px;letter-spacing:.025em;font-weight:650}
+h1,h2{color:#133d37;line-height:1.25}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.027em;margin:16px 0}
+h2{font-size:23px;margin:0 0 18px}p{max-width:88ch;margin:12px 0}
+nav{display:flex;flex-wrap:wrap;gap:4px 22px}a{color:#065e50;text-underline-offset:4px}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+a:focus-visible{outline:3px solid #1773bc;outline-offset:3px}
+section{margin-top:34px;border-top:1px solid #cddcda;padding-top:26px}
+figure{margin:0}figure a{display:block}img{display:block;width:100%;height:auto;border:1px solid #d7e0df;border-radius:10px}
+.pair{display:grid;grid-template-columns:minmax(0,3.46fr) minmax(0,1fr);align-items:start;gap:16px}
+figcaption{margin-top:16px;max-width:92ch;color:#334e54}
+li+li{margin-top:10px}ul,ol{padding-left:22px}code{font:600 .94em ui-monospace,monospace}
+#tests img{max-width:960px}
+@media(max-width:680px){main{padding:24px 16px 40px}.pair{grid-template-columns:1fr}.pair a:nth-child(2){max-width:300px;margin:auto}nav{gap:0 16px}h2{font-size:21px}}
+@media print{body{background:white}main{padding:0}figure{break-inside:avoid}nav{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="meta">TRAD-234 · ADR-0173 · Phase 1A · 01/01/2027</div>
+<h1>Một Job cho mỗi yêu cầu</h1>
+<p>Business Panel và Core dùng chung Job khi nhân viên chuyển yêu cầu từ Inbox hoặc khách duyệt báo giá. Job chưa có giờ hẹn nằm trong <strong>Waiting to schedule</strong> ở mọi tuần. Người điều phối chọn ngày, giờ và thành viên để đưa chính Job đó lên lịch.</p>
+<p>Đã kiểm tra commit <code>56fcf32</code> trên máy phát triển. Chưa push hoặc triển khai lên môi trường dùng chung.</p>
+<nav aria-label="Trong báo cáo"><a href="#waiting">Lịch hẹn</a><a href="#conflict">Xung đột</a><a href="#inbox">Liên kết CRM</a><a href="#tests">Kiểm thử</a><a href="#release">Phát hành</a></nav>
+<p>Ảnh chụp Chrome từ bản dựng production cục bộ ở 1440 × 900 và 390 × 844. Phiên đăng nhập, dữ liệu và phản hồi HTTP của Panel được mô phỏng. Chọn từng ảnh để xem kích thước gốc.</p>
+</header>
+<section id="waiting"><h2>1. Danh sách chờ</h2>
+<figure><div class="pair"><a href="waiting1440.png"><img src="waiting1440.png" width="1440" height="900" alt="Danh sách Waiting to schedule với ba Job và nút Set time ở chiều rộng 1440 px"></a><a href="waiting390.png"><img src="waiting390.png" width="390" height="844" alt="Danh sách Waiting to schedule với ba Job và nút Set time ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Mở Schedule từ Enquiries.</strong> Cần đưa con trỏ đến đúng Job chưa hẹn giờ. Đã thấy ba Job đang chờ và nút Set time của Repair leaking basin nhận tiêu điểm.</figcaption></figure></section>
+<section id="form"><h2>2. Chọn giờ hẹn đầu tiên</h2>
+<figure><div class="pair"><a href="form1440.png"><img src="form1440.png" width="1440" height="900" alt="Biểu mẫu Schedule job có ngày giờ do người dùng chọn và người phụ trách Chris D. ở chiều rộng 1440 px"></a><a href="form390.png"><img src="form390.png" width="390" height="844" alt="Biểu mẫu Schedule job có ngày giờ do người dùng chọn và người phụ trách Chris D. ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Chọn Set time và nhập ngày 5/1, 13:30.</strong> Giờ ban đầu phải trống. Gửi biểu mẫu trống bị chặn trước khi gọi API. Sau khi nhập, biểu mẫu hiện Chris D., giờ Sydney và thông tin không gửi SMS.</figcaption></figure></section>
+<section id="booked"><h2>3. Lịch sau khi lưu</h2>
+<figure><div class="pair"><a href="booked1440.png"><img src="booked1440.png" width="1440" height="900" alt="Lịch thứ Ba ngày 5 tháng 1 có Job sửa bồn rửa lúc 13:30 ở chiều rộng 1440 px"></a><a href="booked390.png"><img src="booked390.png" width="390" height="844" alt="Lịch thứ Ba ngày 5 tháng 1 có Job sửa bồn rửa lúc 13:30 ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Xác nhận cuộc hẹn.</strong> Job phải rời danh sách chờ và xuất hiện đúng ngày. Chỉ có một yêu cầu PATCH. Lịch hiển thị Repair leaking basin lúc 13:30 ngày 5/1.</figcaption></figure></section>
+<section id="conflict"><h2>4. Hai người cùng đặt lịch</h2>
+<figure><div class="pair"><a href="conflict1440.png"><img src="conflict1440.png" width="1440" height="900" alt="Cảnh báo This job changed và nút xác nhận bị vô hiệu hoá ở chiều rộng 1440 px"></a><a href="conflict390.png"><img src="conflict390.png" width="390" height="844" alt="Cảnh báo This job changed và nút xác nhận bị vô hiệu hoá ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Thử lưu sau khi người khác đã cập nhật Job.</strong> Panel phải ngăn ghi đè. Khi API mô phỏng trả lỗi 409, biểu mẫu giữ giờ đã nhập, hiển thị cảnh báo và vô hiệu hoá nút xác nhận.</figcaption></figure></section>
+<section id="inbox"><h2>5. Enquiries</h2>
+<figure><div class="pair"><a href="inbox1440.png"><img src="inbox1440.png" width="1440" height="900" alt="Yêu cầu có hai liên kết đến báo giá và Job chờ hẹn ở chiều rộng 1440 px"></a><a href="inbox390.png"><img src="inbox390.png" width="390" height="844" alt="Yêu cầu có hai liên kết đến báo giá và Job chờ hẹn ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Mở yêu cầu đã chuyển thành Job.</strong> Người dùng cần phân biệt tạo Job và đặt lịch. Chi tiết hiện Waiting to schedule cùng đường dẫn đến báo giá. Sau khi đặt lịch, đường dẫn mở đúng ngày và đúng Job.</figcaption></figure></section>
+<section id="customer"><h2>6. Lịch sử khách hàng</h2>
+<figure><div class="pair"><a href="customer1440.png"><img src="customer1440.png" width="1440" height="900" alt="Hồ sơ khách thử nghiệm với một Job chưa đặt lịch ở chiều rộng 1440 px"></a><a href="customer390.png"><img src="customer390.png" width="390" height="844" alt="Hồ sơ khách thử nghiệm với một Job chưa đặt lịch ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Xem History trong Customers.</strong> Lịch sử phải trỏ về công việc gốc. Thẻ History hiển thị đúng một Job Repair leaking basin và liên kết Waiting to schedule.</figcaption></figure></section>
+<section id="quote"><h2>7. Báo giá có Job</h2>
+<figure><div class="pair"><a href="quote1440.png"><img src="quote1440.png" width="1440" height="900" alt="Chi tiết báo giá nháp liên kết với Job Repair leaking basin ở chiều rộng 1440 px"></a><a href="quote390.png"><img src="quote390.png" width="390" height="844" alt="Chi tiết báo giá nháp liên kết với Job Repair leaking basin ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Mở Quote details.</strong> Báo giá cần chỉ rõ công việc liên quan. Đã thấy tên Job, trạng thái chờ đặt lịch và tổng tiền mẫu 220 AUD.</figcaption></figure></section>
+<section id="draft"><h2>8. Chỉnh sửa báo giá</h2>
+<figure><div class="pair"><a href="draft1440.png"><img src="draft1440.png" width="1440" height="900" alt="Bản nháp giữ khách hàng và Job, cho sửa dòng dịch vụ ở chiều rộng 1440 px"></a><a href="draft390.png"><img src="draft390.png" width="390" height="844" alt="Bản nháp giữ khách hàng và Job, cho sửa dòng dịch vụ ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Chọn Edit draft.</strong> Người dùng có thể sửa hạng mục và đơn giá mà vẫn giữ liên kết ban đầu. Khách hàng và Job hiện dạng văn bản cố định.</figcaption></figure></section>
+<section id="tests">
+<h2>Kiểm thử và kết quả</h2>
+<ul>
+<li><strong>Chống tạo trùng.</strong> Kiểm thử tích hợp trên PostgreSQL 15 và Redis tách biệt đã chạy bốn thứ tự thao tác, gồm cả duyệt đồng thời và gửi lại. Kết quả luôn có một khách, một Job và một lần trừ hạn mức. Core dùng lại Job cũ đã gắn với báo giá. Khi hai mã Job cũ xung đột, Core trả 409 và giữ nguyên bản ghi.</li>
+<li><strong>Đặt lịch.</strong> Đã kiểm tra đổi tuần, giờ địa phương, quyền hạn, phiên bản dữ liệu, gửi lại và ghi nhật ký. Core từ chối giờ thiếu hoặc mơ hồ khi đổi giờ mùa hè. Luồng phân công cũ không tự đặt 09:00. Job có ngày nhưng thiếu người phụ trách vẫn thuộc danh sách phân công riêng.</li>
+<li><strong>Cơ sở dữ liệu.</strong> Đã áp dụng migration trên cơ sở dữ liệu thử nghiệm mới. Lệnh <code>npm run ci:db-tests</code> đạt 785 Core, 127 Business API và 14 Business Worker. Không bỏ qua ca nào. 26 bài panel-operations thuộc bộ Core.</li>
+<li><strong>Panel và thư viện.</strong> 225 kiểm thử giao diện, 22 kiểm thử ChronoKit và một kiểm thử HTTP với Wrangler cục bộ đều đạt. Kiểm tra kiểu Core và Panel cùng các bản dựng contracts, Core, ChronoKit, Next.js và OpenNext Worker đều thành công. Lint Panel có 0 lỗi và 1 cảnh báo có sẵn về <code>_flags</code> tại <code>server/routes/sites.ts:150</code>.</li>
+<li><strong>Trình duyệt.</strong> Đã kiểm tra 24 trạng thái ở 1440 × 900, 390 × 844, 320 × 844 và 720 × 450, với giảm chuyển động. Chrome dùng giờ Los Angeles, doanh nghiệp dùng giờ Sydney. Đã thử Enter, Escape, tiêu điểm, tên trường và trạng thái vô hiệu hoá. Hai chế độ lịch dùng vùng có tên thay cho lưới thiếu hàng. Đã lưu và kiểm tra cây trợ năng trong phiên thử. Không tràn ngang hay có lỗi trang. axe không phát hiện vi phạm trong các nhóm WCAG 2 A, AA và 2.1 AA đã chạy.</li>
+</ul>
+<figure><a href="checks.png"><img src="checks.png" alt="Trích xuất kết quả các bộ kiểm thử, gồm bốn thứ tự tạo Job, dữ liệu cũ, đặt lịch và các kích thước trình duyệt"></a>
+<figcaption><strong>Chạy kiểm thử hồi quy.</strong> Cần giữ một Job và đặt lịch đúng một lần. Ảnh chụp các dòng kết quả đã lọc từ nhật ký cục bộ cho thấy các ca này đều đạt và bộ kiểm thử cơ sở dữ liệu không bỏ qua ca nào.</figcaption></figure>
+</section>
+<section id="release">
+<h2>Trước khi phát hành</h2>
+<ol>
+<li>Áp dụng <code>0028_enquiry_job.sql</code> sau 0027 để lưu tạm nguồn và địa điểm trên báo giá, đồng thời lập chỉ mục Job đang chờ. Triển khai Core trước Panel. Dừng các phiên bản Core cũ có quyền ghi trước khi nhận lưu lượng thật.</li>
+<li>Kiểm tra lại với phiên đăng nhập và dịch vụ thật ở môi trường thử nghiệm. Chưa thử VoiceOver, NVDA hay mức thu phóng thật 200%. Kích thước 720 × 450 chỉ kiểm tra bố cục trong vùng hiển thị nhỏ.</li>
+<li>Đối soát thủ công nếu dữ liệu cũ đã có hai Job. So sánh yêu cầu, báo giá và hóa đơn trước khi xử lý. Phiên bản này không tự gộp hoặc xoá.</li>
+</ol>
+<p>Phạm vi lần này là đặt lịch lần đầu bằng biểu mẫu. Kéo thả từ danh sách chờ, kiểm tra trùng giờ giữa nhiều Job, tính thời gian di chuyển và gửi SMS đổi lịch thuộc công việc tiếp theo. Tính năng hoạt động độc lập với Website Add-on.</p>
+</section>
+</main>
+</body>
+</html>
