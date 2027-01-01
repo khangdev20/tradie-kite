@@ -58,7 +58,12 @@ describe('test database guard (worker env)', () => {
   it('boots worker in panel mode without R2 or SITE_BASE_DOMAIN (ADR-0173)', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'business-worker-panel-mode-'))
     dirs.push(cwd)
-    const script = `const m = await import(${JSON.stringify(envModule)}); console.log('MODE=' + m.env.BUSINESS_WORKER_MODE)`
+    // tsx can expose the CommonJS exports under default on Node 22.
+    const script = `
+      const m = await import(${JSON.stringify(envModule)})
+      const env = m.env ?? m.default.env
+      console.log('MODE=' + env.BUSINESS_WORKER_MODE)
+    `
     const result = spawnSync(process.execPath, ['--import', tsx, '--input-type=module', '-e', script], {
       cwd,
       encoding: 'utf8',
