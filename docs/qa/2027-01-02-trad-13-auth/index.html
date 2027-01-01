@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-13 · Kiểm tra đăng nhập trên GCP Dev</title>
+<style>
+:root{color-scheme:light;--ink:#172c29;--muted:#475f59;--accent:#075844;--line:#cfdbd6;--paper:#f6f8f5}
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,-apple-system,sans-serif;background:var(--paper);color:var(--ink)}
+main,header>div,footer>div{width:min(1160px,92%);margin:auto}header{background:#103c33;color:#fff;padding:32px 0 42px}
+.eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:.84rem;font-weight:650;letter-spacing:.06em}
+.tag{border-radius:5px;background:#ffdf95;color:#59360b;padding:4px 10px}
+h1{font-size:clamp(2rem,5.1vw,3.5rem);letter-spacing:-.042em;line-height:1.1;margin:26px 0 16px}
+header p{color:#e2eee9;max-width:76ch;font-size:1.1rem;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:4px 24px;padding:12px 0;border-bottom:1px solid var(--line)}
+a{color:var(--accent);text-underline-offset:.22em}nav a{padding:10px 0;font-weight:600}
+a:focus-visible{outline:3px solid #bb6b0c;outline-offset:4px}section{padding:32px 0;border-bottom:1px solid var(--line)}
+h2,h3{line-height:1.25;letter-spacing:-.02em}h2{font-size:clamp(1.45rem,3vw,2rem);margin:0 0 16px}
+h3{font-size:1.1rem;margin:20px 0 8px}p{margin:10px 0}p,li,td,th,code{overflow-wrap:anywhere}
+li+li{margin-top:7px}ul{padding-left:1.25em}
+code{font: .92em ui-monospace,Menlo,monospace;background:#e8eeea;padding:1px 4px;border-radius:3px}
+table{width:100%;border-collapse:collapse;text-align:left;background:#fff;border-top:3px solid var(--accent)}
+td,th{padding:13px 16px;vertical-align:top;border-bottom:1px solid var(--line)}
+thead{color:var(--muted);font-size:.88rem}th[scope=row]{width:24%}td:nth-child(2){width:16%;font-weight:700}
+.ok{color:#086143}.open{color:#844400}.err{color:#9b2d24}
+.pair,.row{display:grid;gap:22px;align-items:start;margin:20px 0 0}.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.row{grid-template-columns:minmax(0,3.25fr) minmax(0,1fr)}
+figure{margin:0;min-width:0}figure a{display:block}img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+figcaption{font-size:.94rem;color:var(--muted);margin-top:10px}figcaption b{color:var(--ink)}
+.phones{display:flex;align-items:start;justify-content:center;gap:20px}.phones figure{flex:1;max-width:330px}
+aside{border-left:4px solid #ad6309;padding:12px 18px;background:#fff4db;margin:18px 0}
+.small,footer{font-size:.91rem;color:var(--muted)}footer{padding:24px 0 42px}
+@media(max-width:760px){tr,td,tbody,th[scope=row],table{display:block}thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+td,th[scope=row]{padding:3px 14px;width:auto!important;border:0}tr{padding:10px 0;border-bottom:1px solid var(--line)}
+.pair,.row,.phones{grid-template-columns:1fr;display:grid}.phones figure,.row figure+figure{width:min(100%,390px);margin:auto}.pair,.row{gap:24px}nav{gap:0 18px}header{padding:24px 0}}
+@media print{header{color:#142820;background:white}header p{color:inherit}nav{display:none}figure,tr{break-inside:avoid}section{padding:15px 0}body{font-size:11pt}}
+</style>
+</head>
+<body>
+<header><div>
+<div class="eyebrow"><span>TRADIEKITE &nbsp; / &nbsp; TRAD-13</span><span>02.01.2027 · BRISBANE</span><span class="tag">CHƯA ĐỦ ĐIỀU KIỆN</span></div>
+<h1>Đăng nhập và danh tính</h1>
+<p>Hai tài khoản email thử nghiệm đã vào đúng tổ chức trên GCP Dev. Cả hai đều có một hồ sơ Owner. Apple trả lỗi khi bắt đầu đăng nhập. Chưa kiểm chứng đăng ký qua SMS và tình huống Core ngừng hoạt động trên Dev.</p>
+</div></header>
+<main>
+<nav aria-label="Nội dung báo cáo"><a href="#gate">Nghiệm thu</a><a href="#panel">Web và Panel</a><a href="#identity">Đối soát C1</a><a href="#methods">Cách đăng nhập</a><a href="#sessions">Thu hồi phiên</a><a href="#tests">Kiểm thử</a></nav>
+<section id="gate">
+<h2>Năm điều kiện của TRAD-13</h2>
+<table aria-label="Nghiệm thu TRAD-13"><thead><tr><th scope="col">Điều kiện</th><th scope="col">Trạng thái</th><th scope="col">Kết quả và phần còn thiếu</th></tr></thead>
+<tbody>
+<tr><th scope="row">Đối soát C1</th><td class="open">Một phần</td><td>Đã chạy và xác minh cả ba bước trên Dev hiện tại. Theo yêu cầu, không sao chép production, không tạo staging mới. Chưa có bằng chứng bước chạy trên bản sao production.</td></tr>
+<tr><th scope="row">Đăng ký điện thoại</th><td class="open">Chưa thử</td><td>Cần số di động Úc mới do người thử kiểm soát và được phép nhận SMS. Hai ca đăng ký bằng email chỉ xác minh phần tạo tổ chức và Owner.</td></tr>
+<tr><th scope="row">Web vào đúng Panel</th><td class="ok">Đạt với email</td><td>Trên Chromium và WebKit, tài khoản, tổ chức, hồ sơ và vai trò khớp với Core sau đăng nhập và tải lại. Đường dẫn đến lịch cũng được giữ nguyên.</td></tr>
+<tr><th scope="row">Core ngừng, Business trả 401</th><td class="open">Cần đối chiếu</td><td>Dev trả 401 khi thiếu phiên. Không dừng Core dùng chung. Khi mô phỏng mất kết nối có cookie, Panel từ chối truy cập với 503 theo đặc tả API và ADR-0177. Ticket yêu cầu 401.</td></tr>
+<tr><th scope="row">Lượt OTP thứ sáu bị chặn</th><td class="open">Chỉ thử cục bộ</td><td>Redis thử nghiệm chặn lượt thứ sáu trong một giờ. Chưa kiểm tra HTTP 429 trên Dev với cùng một số thật. Không gửi SMS và không bật OTP giả.</td></tr>
+</tbody></table>
+<p class="small">Nguồn kiểm tra là ba revision đang nhận toàn bộ lưu lượng Dev. Core <code>00045-xal</code> từ <code>723e794</code>, Web <code>00014-sab</code> từ <code>176e0ae</code> theo báo cáo triển khai TRAD-242, Panel <code>00010-qim</code> từ <code>e72a293</code>. Chưa xác minh bản worker và bản app. Không đổi cấu hình, phân bổ lưu lượng hay thông tin xác thực. Không triển khai lại dịch vụ.</p>
+</section>
+<section id="panel">
+<h2>Đường về Panel sau đăng nhập</h2>
+<p>Mở Panel bằng trình duyệt mới đưa người dùng về Web đăng nhập. Sau khi đăng nhập Web, phản hồi <code>/v1/me</code> được đối chiếu với <code>/auth/me</code> của đúng tài khoản. Cookie phiên dùng chung có Secure, HttpOnly và SameSite=Lax. Website Add-on tắt.</p>
+<div class="row">
+<figure><a href="dashboard.png"><img src="dashboard.png" alt="Panel Overview của Test Owner, không có việc và doanh thu bằng 0."></a><figcaption><b>Chromium · 1366 × 875.</b> Đăng nhập bằng email rồi tải lại. Mong đợi Overview của Owner vừa tạo. Panel hiển thị đúng vai trò và các mã định danh khớp với Core.</figcaption></figure>
+<figure><a href="schedule.png"><img src="schedule.png" alt="Trang Schedule của tổ chức thử, tuần hiện tại không có việc."></a><figcaption><b>Web di động · 390 × 844.</b> Mở lịch trước khi đăng nhập. Kết quả quay lại đúng Schedule của tổ chức đã chọn, kể cả sau khi tải lại.</figcaption></figure>
+</div>
+</section>
+<section id="identity">
+<h2>C1 sau khi đóng tài khoản</h2>
+<p>Ban đầu có 4 tài khoản, 4 tổ chức cá nhân, 1 tổ chức cũ, 3 thành viên và 7 hồ sơ. Cả ba bản ghi tiến độ đều thiếu. Sau khi tạo tài khoản thử A, lệnh <code>--dry-run</code> không thấy xung đột quyền. Lệnh <code>--apply</code> quét 5 tài khoản, 1 chủ tổ chức cũ và 3 thành viên. Tổng số bản ghi nghiệp vụ không đổi sau lần quét. Lệnh <code>--verify</code> độc lập đã đạt.</p>
+<p>Khi đóng tài khoản B theo ADR-0097, Core kết thúc hồ sơ và xoá danh tính đăng nhập. Lệnh C1 cũ vẫn yêu cầu Owner đang hoạt động. Commit <code>98d7e4a</code> sửa riêng lệnh đối soát và thêm kiểm thử hồi quy. Với bản ghi đã xoá, C1 kiểm tra tài khoản và tổ chức đã tắt, hồ sơ Owner đã bị gỡ và có thời điểm kết thúc. Hồ sơ còn hoạt động vẫn làm kiểm tra thất bại.</p>
+<aside>Hai tài khoản đang hoạt động thiếu liên kết với người dùng xác thực đã tồn tại trước khi thử. C1 vẫn báo hai cảnh báo này. Chưa xác định chủ thể và không tự gắn danh tính hay cấp lại quyền.</aside>
+<div class="pair">
+<figure><a href="c1.png"><img src="c1.png" alt="Kết quả C1 từ lúc thiếu tiến độ, qua ba bước, đến khi tái hiện và sửa lỗi sau xoá."></a><figcaption><b>Đối soát trên Dev.</b> Kỳ vọng không coi việc đóng tài khoản hợp lệ là mất Owner. Bản cũ báo một lỗi chặn, bản sửa xác minh thành công trên cùng dữ liệu.</figcaption></figure>
+<figure><a href="sessions.png"><img src="sessions.png" alt="HTTP cho đăng nhập, đổi hồ sơ, thu hồi phiên và kiểm tra cô lập hai tài khoản."></a><figcaption><b>Thử hai tổ chức riêng.</b> Mong đợi chỉ đổi được sang hồ sơ của mình. Core và Panel trả 200 cho hồ sơ của mình, 404 cho hồ sơ còn lại. Yêu cầu thu hồi với tài khoản không khớp trả 403.</figcaption></figure>
+</div>
+</section>
+<section id="methods">
+<h2>Các cách đăng nhập trên Dev</h2>
+<div class="pair">
+<div>
+<h3>Email và mật khẩu</h3>
+<p>API đăng ký trả 201. Đăng ký trùng trả 409, sai mật khẩu trả 401 và đăng nhập đúng trả 200. Đọc phương thức đăng nhập và làm mới phiên đều trả 200. Sau đăng xuất, phiên cũ và yêu cầu làm mới đều trả 401.</p>
+<p>Với email thử chưa đăng ký, yêu cầu đặt lại mật khẩu trả 200 và Web hiện thông báo chung. Mã đặt lại không hợp lệ trả 400. Mở trang không có mã hiện hướng dẫn xin liên kết mới. Chưa kiểm tra nhận thư và đổi mật khẩu bằng liên kết hợp lệ.</p>
+<h3>Điện thoại</h3>
+<p>Web báo lỗi với số nhập dở và không tạo yêu cầu gửi mã. API trả 400 cho cùng dữ liệu. Chưa xác minh nhận mã, gửi lại, hết hạn, liên kết số và đăng ký lần đầu bằng điện thoại.</p>
+<h3>Google và Apple</h3>
+<p>Google trả 200 và bắt đầu điều hướng tới đúng nhà cung cấp với callback về Core Dev. Trình kiểm tra dừng trước trang đăng nhập Google. Chưa kiểm tra bước cấp quyền, callback và liên kết tài khoản.</p>
+<p class="err"><strong>Apple trả 500.</strong> Log Core xác nhận thiếu thông tin OAuth. Dev chưa có <code>APPLE_CLIENT_ID</code> và <code>APPLE_CLIENT_SECRET</code>. Giữ nguyên cấu hình theo yêu cầu.</p>
+</div>
+<div><div class="phones">
+<figure><a href="phone.png"><img src="phone.png" alt="Ô số điện thoại chứa 0400 và thông báo cần số di động Úc."></a><figcaption><b>Số chưa đủ.</b> Mong đợi chặn gửi mã. Web báo lỗi ngay tại ô và không gọi API gửi SMS.</figcaption></figure>
+<figure><a href="apple.png"><img src="apple.png" alt="Sau khi chọn Apple, Web báo đăng nhập tạm thời không khả dụng."></a><figcaption><b>Chọn Apple.</b> Mong đợi chuyển sang Apple. Web dừng tại biểu mẫu và báo tạm thời không khả dụng.</figcaption></figure>
+</div>
+<figure style="margin-top:24px"><a href="entry.png"><img src="entry.png" alt="Kết quả hai trình duyệt, lỗi Apple, chuyển hướng Google và yêu cầu đặt lại mật khẩu."></a><figcaption><b>Đối chiếu các cách đăng nhập.</b> Kỳ vọng về đúng tổ chức hoặc chuyển đến nhà cung cấp. Phiên email khớp ở hai trình duyệt, Google bắt đầu chuyển hướng, Apple trả 500.</figcaption></figure>
+</div></div>
+</section>
+<section id="sessions">
+<h2>Thu hồi phiên và xoá tài khoản</h2>
+<div class="pair"><div>
+<h3>Phiên trình duyệt và phiên API</h3>
+<p>Đăng xuất từ menu Panel kết thúc phiên trình duyệt, chuyển về trang đăng nhập và giữ phiên API riêng của A. Đăng xuất mọi thiết bị của B làm cả Web và API của B trả 401. A vẫn truy cập được tổ chức của mình.</p>
+<h3>Xác thực lại</h3>
+<p id="step-result">Sau hơn 10 phút, yêu cầu đăng xuất mọi thiết bị của A trả <code>403 STEP_UP_REQUIRED</code>. Phiên hiện tại vẫn đọc được dữ liệu. Đăng nhập lại chưa làm mất phiên Web. Chỉ sau khi xác nhận lại, trình duyệt và cả hai phiên API đều bị từ chối.</p>
+<h3>Xoá tài khoản dùng một lần</h3>
+<p id="closure">Khi thiếu xác nhận, API trả 400. Khi xác nhận đúng, API trả 202 với trạng thái <code>cleanup_pending</code> và phiên vừa dùng bị từ chối ngay.</p>
+<p>Kiểm tra lúc 01:01 giờ Brisbane cho thấy cả hai danh tính thử đã bị xoá và cả hai tổ chức cá nhân đã đóng. Hai tác vụ dọn tệp vẫn chờ xử lý, B đã đến hạn, A chưa đến hạn. Chưa xác minh kết quả trên R2, thông báo đẩy, link cá nhân, hàng đợi offline, chuyển chủ sở hữu hoặc các tình huống trên hai máy thật. Không thử xoá tài khoản có sẵn.</p>
+</div>
+<figure><a href="step-up.png"><img src="step-up.png" alt="Phiên cũ cần xác thực lại, hai phiên API bị thu hồi và C1 xác minh sau khi đóng cả hai tài khoản."></a><figcaption><b>Kiểm tra sau mốc 10 phút trên Dev.</b> Mong đợi chặn thao tác nhạy cảm đến khi xác nhận lại. Core trả 403 rồi 200 sau xác nhận, trả 202 khi xoá và 401 cho phiên cũ.</figcaption></figure>
+</div>
+</section>
+<section id="tests">
+<h2>Kiểm thử cục bộ</h2>
+<div class="pair"><div>
+<h3>Core</h3>
+<p>Type-check đạt. Bốn ca C1 đạt. Trước khi sửa, ca mới tái hiện đúng hai báo cáo sai sau khi xoá. Sau khi sửa, cùng ca đó chấp nhận trạng thái đã đóng và vẫn phát hiện việc cấp quyền trở lại.</p>
+<p><strong>835/836 test đạt.</strong> Ca F09 tại <code>panel-gaps-b0.test.ts:259</code> nhận tỷ lệ thắng báo giá bằng 0 thay vì 0,5. Chạy riêng vẫn lỗi. Không sửa báo giá trong TRAD-13.</p>
+<h3>Giới hạn OTP và lỗi kết nối</h3>
+<p>Gọi bộ giới hạn thật với Redis cục bộ, mỗi lượt cách nhau 31 giây để vượt thời gian chờ gửi lại. Năm lượt đầu được phép. Lượt thứ sáu phải chờ 3.445 giây. Không gọi dịch vụ SMS.</p>
+<p>Mô phỏng lỗi mạng ở ranh giới gọi Core bằng Fastify inject. Không có cookie thì trả 401 ngay. Khi có cookie, <code>/v1/me</code> gọi bộ xác minh và trả <code>503 CORE_UNREACHABLE</code>. Không trường hợp nào trả dữ liệu tổ chức.</p>
+<h3>App và Panel</h3>
+<p>56 test Jest chọn lọc của app và 26 test máy chủ Panel đạt. Các test dùng dữ liệu thử và dịch vụ mô phỏng. Kiểm tra Dev dùng trình duyệt và các endpoint app gọi. Chưa chạy ứng dụng iOS hay Android trên thiết bị thật.</p></div>
+<figure><a href="checks.png"><img src="checks.png" alt="Kết quả Vitest, sáu lần kiểm tra giới hạn OTP và hai phản hồi khi mô phỏng mất kết nối."></a><figcaption><b>Chạy hồi quy và mô phỏng sự cố.</b> Kỳ vọng chặn lượt thứ sáu và từ chối truy cập khi Core mất kết nối. Cả hai đều bị chặn. HTTP 503 khác tiêu chí 401 trong ticket.</figcaption></figure>
+</div>
+</section>
+</main>
+<footer><div>TRAD-13 · QA nội bộ · Mốc đối chiếu <code>54b5d2d</code> · Bản sửa C1 <code>98d7e4a</code>. Ảnh giao diện chụp trên Dev với tài khoản thử. Ảnh kết quả lệnh hiển thị các dòng đã lọc bỏ dữ liệu nhận dạng. Chọn ảnh để xem kích thước gốc.</div></footer>
+</body>
+</html>
