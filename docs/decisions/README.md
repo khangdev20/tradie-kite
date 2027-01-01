@@ -6,7 +6,7 @@ Start with [Free and Solo priorities](./PRIORITIES.md) for the next local checks
 
 ## Business Panel
 
-Build the Panel independently of the Website Add-on. [The repository priority](../../AGENTS.md#business-panel-and-mobile-app-first) defers the add-on until both the Panel and mobile app are complete. This order applies now. The proposed UI rebuild in ADR-0178 keeps existing permissions, Web sign-in and the Website Add-on deferral.
+Build the Panel independently of the Website Add-on. [The repository priority](../../AGENTS.md#business-panel-and-mobile-app-first) defers the add-on until both the Panel and mobile app are complete. This order applies now. The approved UI rebuild in ADR-0178 keeps existing permissions, Web sign-in and the Website Add-on deferral.
 
 | Proposal | Status | Review scope |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ Build the Panel independently of the Website Add-on. [The repository priority](.
 | [ADR-0176](./2027-01-01-business-panel-security-settings-and-calendar.md) | `APPROVED` | Two-factor authentication, activity history, payment terms and calendar sync |
 | [ADR-0177](./2027-01-01-business-panel-cloud-run-and-web-sign-in.md) | `APPROVED` | Deploy the Panel to GCP Dev, verify the service, then attach the domain through a Cloudflare Worker. Retain Web sign-in. |
 | [ADR-0178](./2027-01-01-business-panel-default-shadcn-ui.md) | `APPROVED` | Rebuild the standalone Panel UI with shadcn/ui New York and Neutral, preserving business behaviour. |
+| [ADR-0179](./2027-01-01-business-panel-light-dashboard.md) | `PENDING_HUMAN_APPROVAL` | Light dashboard with page and action search, KPI trends and a weekly revenue chart for the owner. |
 
 ## Purpose
 - Apply the **Pre-Decision Gate**: Prevent an agent or developer from writing code hastily before there is agreement on the architecture, trade-offs, and accessibility (A11y) experience.
