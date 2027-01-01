@@ -60,7 +60,12 @@ describe('test database guard (api env)', () => {
   it('boots standalone Panel config without Website Add-on, R2, Redis, or storefront secrets (ADR-0173)', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'business-api-env-standalone-'))
     dirs.push(cwd)
-    const script = `const m = await import(${JSON.stringify(envModule)}); console.log('ADDON=' + m.env.ENABLE_WEBSITE_ADDON)`
+    // tsx can expose the CommonJS exports under default on Node 22.
+    const script = `
+      const m = await import(${JSON.stringify(envModule)})
+      const env = m.env ?? m.default.env
+      console.log('ADDON=' + env.ENABLE_WEBSITE_ADDON)
+    `
     const result = spawnSync(process.execPath, ['--import', tsx, '--input-type=module', '-e', script], {
       cwd,
       encoding: 'utf8',
