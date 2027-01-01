@@ -28,7 +28,7 @@ export function OverlapWarning({ conflict, zone }: { conflict: NonNullable<Overl
     timeZone: zone, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
   }).format(new Date(conflict.scheduledAt));
   return (
-    <div role="alert" className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-left text-sm text-amber-950">
+    <div role="alert" className="space-y-1 rounded-lg border border-warning/25 bg-warning-container p-3 text-left text-sm text-warning-container-foreground">
       <p className="flex items-center gap-2 font-medium"><TriangleAlert aria-hidden className="size-4 shrink-0" />Schedule conflict</p>
       <p className="break-words">{conflict.title} · {time} · {conflict.durationMinutes} min</p>
       {conflict.count > 1 && <p>{conflict.count} appointments overlap in total.</p>}

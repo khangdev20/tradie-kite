@@ -150,7 +150,7 @@ function Directory({ linkedCustomer }: { linkedCustomer: string | null }) {
           }}
         />
       )}
-      <p role="status" className="text-sm font-medium text-emerald-800 empty:hidden">{notice}</p>
+      <p role="status" className="text-sm font-medium text-success empty:hidden">{notice}</p>
 
       <div className="flex flex-col items-start gap-6 xl:flex-row">
         <div hidden={detailOnly} ref={list} tabIndex={-1} className="w-full min-w-0 flex-1 space-y-4 outline-none">
@@ -446,7 +446,7 @@ function CustomerDetails({ customer, address, showMoney, onAction }: {
           >
             {customer.note ? "Edit note" : "Add note"}
           </Button>
-          <p role="status" className="text-xs font-medium text-emerald-800 empty:hidden">
+          <p role="status" className="text-xs font-medium text-success empty:hidden">
             {saved ? "Note saved." : ""}
           </p>
         </CardContent>

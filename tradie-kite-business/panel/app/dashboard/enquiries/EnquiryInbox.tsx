@@ -247,8 +247,8 @@ function IntakeLinkDialog({ onClose }: { onClose: () => void }) {
                 {copied ? "Request link copied to clipboard." : ""}
               </div>
               {confirmAction === "rotate" && (
-                <div role="region" aria-label="Confirm rotate link" className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-3.5">
-                  <p className="text-xs text-amber-900">
+                <div role="region" aria-label="Confirm rotate link" className="space-y-3 rounded-lg border border-warning/25 bg-warning-container p-3.5">
+                  <p className="text-xs text-warning-container-foreground">
                     Rotating creates a new link and immediately stops the previous link from accepting requests.
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -658,7 +658,7 @@ export function EnquiryInbox() {
                   current?.linkedJob?.status === "UPCOMING" ? (
                     <JobScheduleLink id={current.linkedJob.jobId} scheduledAt={current.linkedJob.scheduledAt} />
                   ) : (
-                    <p className="flex items-center gap-2 pt-2 text-sm font-medium text-emerald-800">
+                    <p className="flex items-center gap-2 pt-2 text-sm font-medium text-success">
                       <Check className="size-4" aria-hidden="true" />
                       {current?.linkedJob ? appointmentLabel(current.linkedJob) : "Job created"}
                     </p>

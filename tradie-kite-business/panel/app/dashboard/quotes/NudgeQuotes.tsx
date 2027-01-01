@@ -77,7 +77,7 @@ export function NudgeQuotes({ summary, hasOpenQuotes }: { summary?: QuotesSummar
             {review.recipients.map(item => {
               const checked = selected.includes(item.quoteId)
               return (
-                <li key={item.quoteId} className={checked ? 'rounded-xl border border-primary bg-muted/40' : 'rounded-xl border'}>
+                <li key={item.quoteId} className={checked ? 'rounded-lg border border-primary bg-primary-container/40' : 'rounded-lg border border-border'}>
                   <label className="flex min-h-11 cursor-pointer items-start gap-3 p-3 text-sm">
                     <input
                       type="checkbox" checked={checked} disabled={!!changed}

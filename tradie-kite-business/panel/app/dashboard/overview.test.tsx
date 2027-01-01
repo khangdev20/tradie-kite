@@ -36,6 +36,14 @@ const nativeWithWebsite = {
   websiteEnabled: true, viewsLast7Days: 40, sitesLive: 1, viewsThisMonth: 320, requestsThisMonth: 12, lastPublishedAt: '2026-12-02T00:00:00Z',
 }
 const overview = { core, native }
+const reports = {
+  period: 'quarter', revenueCents: 3505000, jobsCount: 118, averageJobCents: 29500, repeatRate: 0.41,
+  weeklyRevenueCents: [182000, 214000], basGstCollectedCents: 318636, basGstOnExpensesCents: 41200, exclusions: [],
+  from: '2026-10-01', to: '2026-12-05', salesInclGstCents: 3855500, weeklySalesInclGstCents: [200200, 235400],
+  bas: { from: '2026-10-01', to: '2026-12-05', salesInclGstCents: 3855500, gstCollectedCents: 318636, gstOnExpensesCents: 41200, basGstToPayCents: 277436 },
+  previous: { from: '2026-07-01', to: '2026-09-05', revenueCents: 3075000, jobsCount: 101, averageJobCents: 30450, repeatRate: 0.37 },
+  byProfile: [],
+}
 
 function mockFetch(handler: (url: string) => { body?: unknown; status?: number }) {
   const fn = vi.fn(async (url: string) => {
@@ -46,6 +54,9 @@ function mockFetch(handler: (url: string) => { body?: unknown; status?: number }
   vi.stubGlobal('fetch', fn)
   return fn
 }
+function defaultHandler(customOverview: unknown = overview, customReports: { body?: unknown; status?: number } = { body: reports }) {
+  return (url: string) => (url.includes('/reports') ? customReports : { body: customOverview })
+}
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(<QueryClientProvider client={qc}><OverviewPage /></QueryClientProvider>)
@@ -53,11 +64,14 @@ function renderPage() {
 beforeEach(() => { role = 'owner'; websiteAddonEnabled = false })
 afterEach(() => vi.unstubAllGlobals())
 
-describe('Overview', () => {
-  it('standalone Panel: shows tiles, comparison note, forecast, task detail, new enquiries, and omits website card', async () => {
-    mockFetch(() => ({ body: overview }))
+describe('Overview (ADR-0182 Stitch Field-Clarity)', () => {
+  it('standalone Panel: shows Owner KPI strip, weekly revenue chart, tasks, money summary, and omits website card', async () => {
+    mockFetch(defaultHandler())
     renderPage()
     await waitFor(() => expect(screen.getByText('Paid this month')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('$35,050.00')).toBeTruthy())
+    expect(screen.getByRole('heading', { name: 'Weekly revenue (Ex GST)' })).toBeTruthy()
+    expect(screen.getByText('View weekly table')).toBeTruthy()
     expect(screen.getByText('Up 14% on the same period last month')).toBeTruthy()
     expect(screen.getByText('Expected next 30 days')).toBeTruthy()
     expect(screen.getByText('Includes overdue invoices')).toBeTruthy()
@@ -70,11 +84,9 @@ describe('Overview', () => {
   })
 
   it('empty: no jobs, no tasks, no payments, no new enquiries', async () => {
-    mockFetch(() => ({
-      body: {
-        core: { money, today: [], needsAttention: [], recentPayments: [] },
-        native: { ...native, enquiriesNew: 0 },
-      },
+    mockFetch(defaultHandler({
+      core: { money, today: [], needsAttention: [], recentPayments: [] },
+      native: { ...native, enquiriesNew: 0 },
     }))
     renderPage()
     await waitFor(() => expect(screen.getByText('No jobs scheduled today.')).toBeTruthy())
@@ -83,24 +95,33 @@ describe('Overview', () => {
     expect(screen.queryByRole('link', { name: 'Needs attention' })).toBeNull()
   })
 
-  it('puts work first and opens a job on its local calendar day', async () => {
+  it('opens a job on its local calendar day and keeps Needs attention jump target focusable', async () => {
     const job = { ...core.today[0], scheduledAt: '2026-12-03T22:30:00Z', profileName: null, profileId: null, status: 'SCHEDULED' }
-    mockFetch(() => ({ body: { ...overview, core: { ...core, today: [job] } } }))
+    mockFetch(defaultHandler({ ...overview, core: { ...core, today: [job] } }))
     renderPage()
     const link = await screen.findByRole('link', { name: /Hot water.*Paddington.*Unassigned/ })
     expect(link.getAttribute('href')).toBe(`/dashboard/schedule?day=2026-12-04#job-${job.jobId}`)
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Weekly revenue (Ex GST)' })).toBeTruthy())
     const headings = screen.getAllByRole('heading', { level: 2 }).map(el => el.textContent)
-    expect(headings).toEqual(['Today', 'Needs attention', 'Money (AUD)'])
+    expect(headings).toEqual(['Weekly revenue (Ex GST)', 'Needs attention', "Today's schedule", 'Money (AUD)'])
     const destination = screen.getByRole('region', { name: 'Needs attention' })
     expect(screen.getByRole('link', { name: 'Needs attention' }).getAttribute('href')).toBe('#' + destination.id)
     expect(destination.tabIndex).toBe(-1)
   })
 
+  it('isolates Reports failures so Today schedule and Needs attention still load', async () => {
+    mockFetch(defaultHandler(overview, { status: 500, body: { error: { message: 'Reports offline' } } }))
+    renderPage()
+    await screen.findByText('Hot water')
+    expect(screen.getByText('Hamilton Cafe · $640 owing')).toBeTruthy()
+    await waitFor(() => expect(screen.getByText(/Couldn’t load period revenue summary/)).toBeTruthy())
+  })
+
   it('does not warn about zero overdue or infer publication status without history', async () => {
-    mockFetch(() => ({ body: {
+    mockFetch(defaultHandler({
       core: { ...core, money: { ...money, overdueCents: 0, overdueCount: 0 }, needsAttention: [] },
       native: { ...native, lastPublishedAt: null },
-    } }))
+    }))
     renderPage()
     await screen.findByText('Nothing overdue')
     expect(screen.getByText('6 invoices due')).toBeTruthy()
@@ -108,17 +129,19 @@ describe('Overview', () => {
     expect(screen.queryByText('Last published')).toBeNull()
   })
 
-  it('hides even cached owner figures and invoice actions from managers', async () => {
+  it('hides cached owner figures and never requests Reports for managers', async () => {
     role = 'manager'
-    mockFetch(() => ({ body: overview }))
+    const fetchSpy = mockFetch(defaultHandler())
     renderPage()
     await screen.findByText('Hot water')
-    expect(screen.queryByText(/overdue|owing|INV 1042|Paid this month/)).toBeNull()
+    expect(screen.queryByText(/overdue|owing|INV 1042|Paid this month|Weekly revenue/)).toBeNull()
     expect(screen.queryByRole('link', { name: /invoice|payments/i })).toBeNull()
+    const urls = fetchSpy.mock.calls.map(call => String(call[0]))
+    expect(urls.some(u => u.includes('/reports'))).toBe(false)
   })
 
   it('offers scheduling independently of website setup', async () => {
-    mockFetch(() => ({ body: { core, native: { ...native, sitesLive: 0 } } }))
+    mockFetch(defaultHandler({ core, native: { ...native, sitesLive: 0 } }))
     renderPage()
     await screen.findByText('Hot water')
     expect(screen.getByRole('button', { name: /New job/ })).toBeTruthy()
@@ -135,7 +158,7 @@ describe('Overview', () => {
   it('shows website group only when Website Add-on is explicitly enabled and live', async () => {
     role = 'manager'
     websiteAddonEnabled = true
-    mockFetch(() => ({ body: { core: { ...core, money: null, recentPayments: [] }, native: nativeWithWebsite } }))
+    mockFetch(defaultHandler({ core: { ...core, money: null, recentPayments: [] }, native: nativeWithWebsite }))
     renderPage()
     await waitFor(() => expect(screen.getByText('Hot water')).toBeTruthy())
     expect(screen.queryByText('Paid this month')).toBeNull()

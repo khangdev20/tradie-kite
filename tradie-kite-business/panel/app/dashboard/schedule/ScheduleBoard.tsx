@@ -55,8 +55,8 @@ const VIEWS: ReadonlyArray<{ value: ScheduleView; label: string }> = [
 ];
 
 const LICENCE_TONE = {
-  ok: { text: "text-muted-foreground", dot: "bg-emerald-600" },
-  expiring: { text: "text-amber-800", dot: "bg-amber-600" },
+  ok: { text: "text-muted-foreground", dot: "bg-success" },
+  expiring: { text: "text-warning", dot: "bg-warning" },
   blocked: { text: "text-destructive", dot: "bg-destructive" },
   none: { text: "text-muted-foreground", dot: "bg-muted-foreground/50" },
 } as const;
@@ -83,13 +83,13 @@ function TravelChip({ travel, compact = false }: { travel: ScheduleEventMeta["tr
   if (!travel) return null;
   const short = travel.gapMinutes < travel.minutes;
   const Icon = short ? TriangleAlert : CarFront;
-  if (compact) return <span className={cn("mt-0.5 inline-flex w-fit max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded px-1 text-[11px] leading-4",
-    short ? "bg-amber-100 text-amber-950" : "bg-muted text-foreground")}
+  if (compact) return <span className={cn("mt-0.5 inline-flex w-fit max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-sm px-1 text-[11px] leading-4",
+    short ? "bg-warning-container text-warning-container-foreground" : "bg-surface-container text-foreground")}
     title={`~${travel.minutes} min drive${travel.source === "distance" ? " (straight-line estimate)" : ""}`}>
     <Icon aria-hidden className="size-3 shrink-0" />~{travel.minutes} min
   </span>;
   return <span className={cn("inline-flex w-fit max-w-full items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium",
-    short ? "bg-amber-100 text-amber-950" : "bg-muted text-foreground")}>
+    short ? "bg-warning-container text-warning-container-foreground" : "bg-surface-container text-foreground")}>
     <Icon aria-hidden className="size-3.5 shrink-0" />
     <span>~{travel.minutes} min drive{travel.source === "distance" && " · approx."}{short && " · tight"}</span>
   </span>;
@@ -294,8 +294,8 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
           className={cn(
             "grid min-h-14 w-full gap-1 rounded-md border border-l-[3px] px-3.5 py-2.5 text-left text-sm break-words transition-colors",
             isConfirmed
-              ? "border-border border-l-primary bg-background hover:bg-muted/50"
-              : "border-amber-200 border-l-amber-600 bg-amber-50/70 hover:bg-amber-50",
+              ? "border-border border-l-primary bg-card hover:bg-surface-container"
+              : "border-warning/25 border-l-warning bg-warning-container/70 hover:bg-warning-container",
             isSelected && "ring-2 ring-primary",
           )}
         >
@@ -318,8 +318,8 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
         className={cn(
           "flex h-full w-full flex-col justify-start overflow-hidden rounded-md border border-l-[3px] px-2 py-1 text-left text-xs leading-[1.3] transition-colors",
           isConfirmed
-            ? "border-border border-l-primary bg-background hover:bg-muted/50"
-            : "border-amber-200 border-l-amber-600 bg-amber-50/80 hover:bg-amber-50",
+            ? "border-border border-l-primary bg-card hover:bg-surface-container"
+            : "border-warning/25 border-l-warning bg-warning-container/80 hover:bg-warning-container",
           isSelected && "ring-2 ring-primary",
           ctx.isDragging && "opacity-60",
         )}
@@ -357,7 +357,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
         />
       }
     >
-      <p role="status" className="text-sm font-medium text-emerald-800 empty:hidden">
+      <p role="status" className="text-sm font-medium text-success empty:hidden">
         {announcement}
       </p>
 
@@ -475,7 +475,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
         className="grid max-h-48 gap-2 overflow-y-auto" tabIndex={tightTrips.length > 1 ? 0 : undefined}>
         {tightTrips.map(({ job, person, day }) => {
           const trip = job.travel!;
-          return <div key={job.id} className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          return <div key={job.id} className="flex items-start gap-2 rounded-lg border border-warning/25 bg-warning-container px-4 py-3 text-sm text-warning-container-foreground">
             <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
             <p className="break-words"><strong className="font-medium">Travel time warning · {person.name}</strong>
               {" · "}{formatDay(day, "UTC")} at {job.time} · {job.work}<br />

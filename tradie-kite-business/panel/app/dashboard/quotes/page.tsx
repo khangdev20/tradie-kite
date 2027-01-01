@@ -187,7 +187,7 @@ function QuoteList({ title, quotes, onOpen }: { title: string; quotes: QuoteCard
                     {hasDecision ? (
                       <div className="mt-1"><StatusBadge tone={quote.statusTone}>{quote.status}</StatusBadge></div>
                     ) : quote.age ? (
-                      <p className={cn('text-xs', quote.ageTone === 'warning' ? 'font-medium text-amber-800' : 'text-muted-foreground')}>
+                      <p className={cn('text-xs', quote.ageTone === 'warning' ? 'font-medium text-warning' : 'text-muted-foreground')}>
                         {quote.age}
                       </p>
                     ) : null}
