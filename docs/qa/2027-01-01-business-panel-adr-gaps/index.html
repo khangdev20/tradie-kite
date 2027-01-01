@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-230 · Các ADR Business Panel còn thiếu triển khai</title>
+<style>
+body{max-width:880px;margin:4vw auto;padding:0 20px;font:16px/1.55 system-ui;color:#21332f}
+h1,h2{line-height:1.2;color:#103e35}h1{font-size:clamp(26px,4vw,36px)}h2{font-size:21px;margin-top:32px}
+a{color:#076652;text-underline-offset:3px}li{margin:12px 0}ul{padding-left:20px}
+figure{margin:20px 0}img{width:100%;border:1px solid #dae5e2;box-sizing:border-box}small,figcaption{color:#4a615a;font-size:14px}
+</style>
+<main>
+<small>TRAD-230 · 01/01/2027 · Nhánh dev tại 744296f</small>
+<h1>Business Panel còn thiếu những gì?</h1>
+<p>Ba ADR đã duyệt chưa có luồng nghiệp vụ đầy đủ trên Panel. Một ADR đã làm một phần. Giao diện sáng đang chờ duyệt. Đánh giá dựa trên mã nguồn và biên bản kiểm thử có sẵn, không thay đổi ứng dụng hoặc trạng thái ADR.</p>
+<h2>Đã duyệt tại 363ecc4</h2>
+<ul>
+<li><a href="../../decisions/2027-01-01-business-panel-money-and-accounting.md">0174 · Tài chính</a> — Đã có hóa đơn và báo cáo cơ bản. Chưa thấy luồng đối soát Stripe, ghi tiền mặt, hoàn tiền, duyệt chi phí, xuất dữ liệu và kết nối Xero trên Panel.</li>
+<li><a href="../../decisions/2027-01-01-business-panel-team-and-membership.md">0175 · Đội thợ</a> — Team và nút mời còn dùng mẫu. Thiếu mời qua SMS, mã tham gia, duyệt thành viên và thu hồi quyền khi rời đội.</li>
+<li><a href="../../decisions/2027-01-01-business-panel-security-settings-and-calendar.md">0176 · Bảo mật, cài đặt và lịch</a> — Chưa thấy 2FA bắt buộc cho Owner và Manager, nhật ký theo tổ chức, hạn trả mặc định hoặc đồng bộ lịch Google và Apple hai chiều. Settings vẫn dùng mẫu.</li>
+<li><a href="../../decisions/2027-01-01-business-panel-growth-and-dispatch-features.md">0173 · Vận hành độc lập</a> — Đã tách Website Add-on, có Inbox theo tổ chức và liên kết nhận yêu cầu tại 16b9a1c. <a href="../2027-01-01-adr-0173-independent-panel/index.html">Báo cáo phần nền tảng</a> ghi nhận việc còn lại gồm ảnh, cuộc gọi nhỡ, bộ đơn giá, đặt cọc, điều phối và kiểm tra trùng giờ, hồ sơ giấy phép, công nợ Manager, nhắc đánh giá, việc định kỳ, CSV, phân tích lợi nhuận và bản tin tuần. Có thể phân công cơ bản, Core vẫn lấy 09:00 khi thiếu giờ hẹn.</li>
+</ul>
+<h2>Hai tài liệu mang số 0179</h2>
+<p><a href="../../decisions/2027-01-01-business-panel-light-dashboard.md">Light Dashboard</a> đang chờ duyệt. Commit 9e9bab4 chứa tám mockup. <a href="../../decisions/2027-01-01-business-panel-schedule-chronokit.md">ChronoKit Schedule</a> đã có mã tại dfd40b2. <a href="../2027-01-01-adr-0179-chronokit-schedule/index.html">QA 744296f</a> ghi nhận kiểm thử cục bộ, chưa đưa bản này lên GCP Dev.</p>
+<h2>Phạm vi và giới hạn</h2>
+<p><a href="../2027-01-01-adr-0177-business-panel-gcp-deploy/index.html">0177 · GCP và Worker</a> và <a href="../2027-01-01-deploy-business-panel-adr0178/index.html">0178 · shadcn/ui</a> đã có biên bản triển khai Dev tại 759454a và 2bd1e45. Còn cần nghiệm thu phiên đăng nhập thật và quyền theo vai trò. Không kiểm tra lại hệ thống đang chạy trong lần rà soát này.</p>
+<p>0177 thay 0160 tại 373cb34. <a href="../../decisions/2026-12-30-multi-provider-accounting-sync.md">0163</a> còn chờ duyệt cho các nhà cung cấp ngoài Xero. Không tính các đề xuất Website Add-on đang hoãn đến khi Panel và app hoàn thành.</p>
+<h2>Bằng chứng trong kho mã</h2>
+<p>Đã đối chiếu các tuyến <a href="../../../tradie-kite-business/panel/server/routes/facade.ts">API của Panel</a>, <a href="../../../tradie-kite-api/src/services/internal-facade.service.ts">xử lý phân công tại Core</a> và các màn hình liên quan. Đã kiểm tra tám commit dẫn chứng thuộc lịch sử 744296f.</p>
+<figure><a href="audit.png"><img src="audit.png" alt="Bảng tám ADR và năm dòng mã dùng dữ liệu hoặc hành động mẫu trong Team, Settings, Integrations và Digest"></a>
+<figcaption>Ảnh chụp kết quả đọc Git tại 744296f trong Chrome. Kiểm tra trạng thái của tám tệp ADR và tìm dấu hiệu giao diện mẫu. Kết quả có bảy tệp đã duyệt, một tệp chờ duyệt và bốn màn còn dùng dữ liệu mẫu. Chọn ảnh để xem ở kích thước gốc.</figcaption></figure>
+</main>
+</html>
