@@ -1,4 +1,6 @@
-import { and, eq } from 'drizzle-orm'
+import { enquiryCustomer } from './enquiry-customer'
+import type { QuoteFromEnquiry } from '@tradiemate/contracts'
+import { and, eq, sql } from 'drizzle-orm'
 import {
   panelQuoteDetailSchema, panelQuoteLinkSchema, panelQuoteSavedSchema, type PanelQuoteDraft,
 } from '@tradiemate/contracts'
@@ -77,6 +79,37 @@ export function sharePanelQuote(org: ResolvedOrg, ctx: PanelWriteContext, id: st
     // The link exists only in this response. A lost response requires a new,
     // explicit share action and reuses the quote's original expiry.
     await intent.complete(tx, { id })
+    return result
+  })
+}
+
+// A retry after a lost Panel response (even from another profile) must return the same draft.
+export function quoteFromEnquiry(org: ResolvedOrg, ctx: PanelWriteContext, input: QuoteFromEnquiry) {
+  const { orgId } = org
+  const { profileId, requestId } = ctx
+  const intent = panelWriteIntent(orgId, ctx, 'quote.from_enquiry', input)
+  return db.transaction(async tx => {
+    const accountId = await requireQuoteActor(tx, org, profileId)
+    const saved = await intent.claim(tx)
+    if (saved) return saved.response as { customerId: string; quoteId: string }
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'panel-enquiry:' + orgId + ':' + input.enquiryId}, 0))`)
+    const [linked] = await tx.select({ customerId: quotes.customerId, quoteId: quotes.id }).from(quotes)
+      .where(and(eq(quotes.orgId, orgId), eq(quotes.enquiryId, input.enquiryId)))
+    if (linked) {
+      await intent.complete(tx, linked)
+      return linked
+    }
+    const [job] = await tx.select({ customerId: jobs.customerId, id: jobs.id }).from(jobs)
+      .where(and(eq(jobs.orgId, orgId), eq(jobs.enquiryId, input.enquiryId)))
+    const customerId = job?.customerId ?? (await enquiryCustomer(tx, org, input)).id
+    const draft = await writeQuoteDraft(tx, orgId, { customerId, jobId: job?.id,
+      items: [{ kind: 'labour', description: input.message.slice(0, 250), quantity: 1, unitPriceCents: input.amountCents }],
+    })
+    await tx.update(quotes).set({ enquiryId: input.enquiryId }).where(ownQuote(orgId, draft.id))
+    const result = { customerId, quoteId: draft.id }
+    await InternalAuditService.write({ orgId, requestId, profileId, accountId, action: 'quote.from_enquiry',
+      entity: 'quote', entityId: draft.id, changes: { enquiryId: input.enquiryId, customerId } }, tx)
+    await intent.complete(tx, result)
     return result
   })
 }

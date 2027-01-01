@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { Plus } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { LoadMore } from '../../../components/load-more'
@@ -20,8 +21,18 @@ import { QuoteDetails } from './QuoteDetails'
 import { NudgeQuotes } from './NudgeQuotes'
 
 export default function QuotesPage() {
-  const [tab, setTab] = useState<'issued' | 'draft'>('issued')
-  const [open, setOpen] = useState<string | null>(null)
+  return <Suspense><LinkedQuotes /></Suspense>
+}
+
+function LinkedQuotes() {
+  const id = useSearchParams()?.get('quote')
+  const linked = id && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) ? id : null
+  return <QuotesContent key={linked} linked={linked} />
+}
+
+function QuotesContent({ linked }: { linked: string | null }) {
+  const [tab, setTab] = useState<'issued' | 'draft'>(linked ? 'draft' : 'issued')
+  const [open, setOpen] = useState<string | null>(linked)
   const summary = useQuotesSummary()
   const quotes = useQuotes(tab === 'draft' ? 'draft' : undefined)
   const cards = quotes.items.map(toQuoteCard)

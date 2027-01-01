@@ -121,7 +121,7 @@ describe('Enquiries', () => {
         return ok({ enabled: true, key: 'k'.repeat(24), version: 1, url: 'https://panel.example.test/request/' + 'k'.repeat(24), rotatedAt: '2027-01-01T00:00:00Z' })
       }
       if (url.endsWith('/quote') && init?.method === 'POST') {
-        return ok({ status: 'quoted', quoteId: uuid('9') })
+        return ok({ status: 'quoted', quoteId: uuid('9'), customerId: uuid('8') })
       }
       if (url === '/v1/enquiries' && init?.method === 'POST') {
         return { status: 201, body: { id: uuid('8'), status: 'new', intakeChannel: 'panel_manual', createdAt: '2027-01-01T00:00:00Z' } }
@@ -135,6 +135,8 @@ describe('Enquiries', () => {
 
     // Create quote draft button wired (F04).
     fireEvent.click(await screen.findByRole('button', { name: 'Create quote' }))
+    fireEvent.change(screen.getByLabelText(/Labour amount/), { target: { value: '125.50' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     await screen.findByText('Quote draft created from enquiry.')
     expect(screen.getByRole('link', { name: 'Open linked quote draft' }).getAttribute('href')).toContain(uuid('9'))
 

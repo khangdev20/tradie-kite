@@ -280,6 +280,29 @@ describe('ADR-0156 · Customer identity and creation', () => {
     expect(JSON.parse(saves[0].body as string)).toEqual({ name: linked.name, phone: linked.phone })
   })
 
+  it('requires a separate confirmation when an existing phone matches on create', async () => {
+    const writes: Array<Record<string, unknown>> = []
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (init.method === 'POST') {
+        writes.push(JSON.parse(String(init.body)))
+        if (writes.length === 1) return Response.json({ code: 'CONFLICT', error: 'Phone already in use',
+          details: { code: 'CUSTOMER_AMBIGUOUS', candidates: [customer] } }, { status: 409 })
+        return Response.json({ id: linked.id })
+      }
+      if (url.endsWith(linked.id)) return Response.json(linked)
+      return Response.json({ items: [], nextCursor: null })
+    })
+    renderPage()
+    fireEvent.click(button('Add customer'))
+    fireEvent.change(screen.getByLabelText('Customer name'), { target: { value: 'Other caller' } })
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: customer.phone } })
+    fireEvent.click(button('Save customer'))
+    await screen.findByText(/This phone is already/)
+    expect(writes).toEqual([{ name: 'Other caller', phone: customer.phone }])
+    fireEvent.click(button('Create separate customer'))
+    await waitFor(() => expect(writes[1]?.confirmDuplicate).toBe(true))
+  })
+
   it('keeps focus while typing a note and warns before discarding edits', async () => {
     mockFetch(url => url.endsWith(customer.id) ? detail : url.includes('/jobs') ? { items: [], nextCursor: null } : list)
     renderPage()

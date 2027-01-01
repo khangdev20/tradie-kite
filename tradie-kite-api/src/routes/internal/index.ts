@@ -66,6 +66,10 @@ import {
   changePanelInvoice, getInvoiceJob, getPanelInvoice, listInvoiceJobs, previewPanelInvoice,
 } from '../../services/panel-invoice.service'
 import { InternalAuditService, InternalIdempotency } from '../../services/internal-audit.service'
+import { importCommitBodySchema, importPreviewBodySchema, quoteFromEnquirySchema } from '@tradiemate/contracts'
+import { quoteFromEnquiry } from '../../services/panel-quote.service'
+import { archiveCall, listConfirmedCalls } from '../../services/missed-call/inbox'
+import { previewCustomers, importCustomers } from '../../services/customer-import.service'
 import { JobFromEnquiryService } from '../../services/job-from-enquiry.service'
 import { OrgIntakeLinkService } from '../../services/org-intake-link.service'
 import { sendTransactionalSms } from '../../services/sms.service'
@@ -566,6 +570,40 @@ export async function internalRoutes(fastify: FastifyInstance) {
       return reply.send({ success: true, data })
     })
   }
+
+  fastify.post<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/missed-calls/:id/archive', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const data = await archiveCall(org, requirePanelProfileId(request), requireUuid(request.params.id, 'call id'))
+    return reply.send({ success: true, data })
+  })
+
+  fastify.get<{ Params: { orgId: string }; Querystring: { id?: string } }>('/orgs/:orgId/missed-calls', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const id = request.query.id ? requireUuid(request.query.id, 'call id') : undefined
+    const data = await listConfirmedCalls(org, requirePanelProfileId(request), id)
+    return reply.header('Cache-Control', 'private, no-store').send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/quotes/from-enquiry', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const body = parseOrThrow(quoteFromEnquirySchema, request.body, 'enquiry quote')
+    const data = await quoteFromEnquiry(org, panelCreateContext(request), body)
+    return reply.send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/imports/preview', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const body = parseOrThrow(importPreviewBodySchema, request.body, 'customer file')
+    const data = await previewCustomers(org, requirePanelProfileId(request), body.csv)
+    return reply.header('Cache-Control', 'private, no-store').send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/imports/commit', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const body = parseOrThrow(importCommitBodySchema, request.body, 'customer import')
+    const data = await importCustomers(org, panelCreateContext(request), body)
+    return reply.send({ success: true, data })
+  })
 
   // —— Facade writes (ADR-0036 phase 3b): Idempotency-Key + audit_log ——
 

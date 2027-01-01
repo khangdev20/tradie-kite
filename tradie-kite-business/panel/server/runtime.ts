@@ -1,3 +1,4 @@
+import { privatePhotos } from './lib/private-photos'
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { assertBusinessRole, db } from '@tradiemate/business-db'
 import Redis from 'ioredis'
@@ -24,7 +25,7 @@ export async function createBusinessRuntime() {
     : undefined
   limiterRedis?.on('error', (error) => console.warn('Panel rate-limit Redis unavailable', { error: error.name }))
 
-  const hasR2 = Boolean(env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET)
+  const hasR2 = Boolean(env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && (env.R2_BUCKET || env.PANEL_PHOTO_BUCKET))
   const storage = hasR2
     ? new S3Client({
         region: 'auto',
@@ -46,7 +47,8 @@ export async function createBusinessRuntime() {
     platformSuffix: env.BUSINESS_PLATFORM_SUFFIX,
     publicLimit: limiterRedis && rateSecret ? createStorefrontLimit(limiterRedis, rateSecret) : undefined,
     publicIntakeEnabled,
-    photosEnabled: hasR2,
+    photoStore: storage && env.PANEL_PHOTO_BUCKET && env.PANEL_PHOTO_BUCKET !== env.R2_BUCKET
+      ? privatePhotos(storage, env.PANEL_PHOTO_BUCKET, env.R2_SECRET_ACCESS_KEY!) : undefined,
     readPublishedObject: websiteAddon && storage && env.R2_BUCKET
       ? async (key) => {
           try {

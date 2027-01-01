@@ -1,3 +1,5 @@
+import { photoBatch, type EnquiryPhotoStore } from '../lib/enquiry-photos'
+import { enquiryQuoteBodySchema, enquiryQuoteResponseSchema, missedCallsSchema } from '@tradiemate/contracts'
 import { and, desc, eq, ilike, or, sql } from 'drizzle-orm'
 import type { FastifyPluginAsync } from 'fastify'
 import type { CoreApiClient } from '@tradiemate/contracts'
@@ -16,7 +18,7 @@ import { conflict, mapCoreFailure, notFound, validation } from '../errors'
 import { CoreHttpError } from '../clients/core-client'
 import { writePanelAudit } from '../lib/audit'
 
-export type EnquiriesRouteOptions = { db: DB; core: CoreApiClient }
+export type EnquiriesRouteOptions = { db: DB; core: CoreApiClient; photoStore?: EnquiryPhotoStore }
 
 const WRITE_ROLES = ['owner', 'manager'] as const
 
@@ -39,7 +41,66 @@ function asIntakeChannel(value: string | null | undefined): IntakeChannel {
  * Operates completely independently of the Website Add-on: no `website` plan check,
  * supports nullable `siteId`, manual intake (`POST /v1/enquiries`), and real Core actions.
  */
-export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async (app, { db, core }) => {
+export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async (app, { db, core, photoStore }) => {
+  app.get('/v1/inbox/calls', async (request, reply) => {
+    const session = await app.requireSession(request, true)
+    reply.header('Cache-Control', 'private, no-store')
+    try {
+      return missedCallsSchema.parse(await core.missedCalls!(session.orgId, {
+        actorProfileId: session.profileId, requestId: request.id,
+      }))
+    } catch (err) { throw mapCoreFailure(err) }
+  })
+
+  // Reuse the call UUID as a stable enquiry ID. Caller details are taken only from Core.
+  app.post('/v1/inbox/calls/:id/enquiry', async request => {
+    const session = await app.requireRole(request, [...WRITE_ROLES])
+    const { id } = request.params as { id: string }
+    const { orgId, profileId, accountId } = session
+    const filter = and(eq(enquiries.orgId, orgId), eq(enquiries.id, id), eq(enquiries.intakeChannel, 'missed_call'))
+    const [prior] = await db.select({ id: enquiries.id }).from(enquiries).where(filter)
+    const archive = async () => {
+      await core.archiveCall!(orgId, id, { actorProfileId: profileId, requestId: request.id })
+        .catch(err => { throw mapCoreFailure(err) })
+      return { id }
+    }
+    if (prior) return archive()
+    const calls = await core.missedCalls!(orgId, { actorProfileId: profileId, requestId: request.id }, id)
+      .catch(err => { throw mapCoreFailure(err) })
+    const call = missedCallsSchema.parse(calls).items.find(item => item.id === id)
+    if (!call) throw notFound('Message not found')
+    await db.transaction(async tx => {
+      const [created] = await tx.insert(enquiries).values({
+        id, orgId, siteId: null, intakeChannel: 'missed_call', name: call.name, phone: call.phone,
+        suburb: call.suburb, message: [call.message, call.preferredTime].filter(Boolean).join(' · '),
+        kind: 'quote', status: 'new', source: 'direct',
+      }).onConflictDoNothing().returning({ id: enquiries.id })
+      if (created) await writePanelAudit(tx, { orgId, profileId, accountId, requestId: request.id,
+        entity: 'enquiry', entityId: id, action: 'enquiry.from_call' })
+      const [row] = await tx.select({ id: enquiries.id }).from(enquiries)
+        .where(filter)
+      if (!row) throw notFound('Message not found')
+    })
+    return archive()
+  })
+
+  app.get('/v1/enquiries/:id/photos/:photoId', async (request, reply) => {
+    const { orgId } = await app.requireSession(request, true)
+    const { id, photoId } = request.params as { id: string; photoId: string }
+    const { until, token } = request.query as { until: string; token: string }
+    const path = `/v1/enquiries/${id}/photos/${photoId}`
+    if (!photoStore || !Number.isSafeInteger(Number(until)) || Number(until) <= Date.now() ||
+        token !== photoStore.token(orgId, path, Number(until))) throw notFound('Refresh the enquiry to view this photo.')
+    const [row] = await db.select({ key: enquiryPhotos.r2Key }).from(enquiryPhotos)
+      .innerJoin(enquiries, and(eq(enquiries.orgId, orgId), eq(enquiries.id, enquiryPhotos.enquiryId)))
+      .where(and(eq(enquiryPhotos.orgId, orgId), eq(enquiryPhotos.enquiryId, id), eq(enquiryPhotos.id, photoId),
+        sql`${enquiries.redactedAt} is null`))
+    if (!row?.key.startsWith(`enquiries/${orgId}/${id}/`)) throw notFound('Photo unavailable')
+    const content = await photoStore.read(row.key).catch(() => { throw notFound('Photo unavailable') })
+    return reply.header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff')
+      .type('image/webp').send(content)
+  })
+
   app.get('/v1/enquiries', async (request) => {
     const session = await app.requireSession(request, true)
     const query = enquiriesListQuerySchema.safeParse(request.query)
@@ -114,7 +175,7 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
 
     const page = items.slice(0, query.data.limit)
     const nextCursor = items.length > query.data.limit ? page[page.length - 1]?.id ?? null : null
-    return { items: page, nextCursor }
+    return { items: page, nextCursor, ...(photoStore ? { photosEnabled: true } : {}) }
   })
 
   /** Manual enquiry intake from phone call or counter (ADR-0173). No website required. */
@@ -132,6 +193,7 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
     const keyFilter = and(eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, key))
     const requestHash = createHash('sha256').update(JSON.stringify(body.data)).digest('hex')
 
+    const photos = photoBatch(photoStore, body.data.photos)
     const result = await db.transaction(async (tx) => {
       await tx.insert(idempotencyKeys).values({
         orgId, scope, key, requestHash, status: 'processing', expiresAt: new Date(Date.now() + 24 * 60 * 60_000),
@@ -159,6 +221,7 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
         status: 'new',
       }).returning({ id: enquiries.id, createdAt: enquiries.createdAt })
 
+      await photos.insert(tx, orgId, created.id)
       const response = {
         id: created.id,
         status: 'new' as const,
@@ -178,7 +241,7 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
       })
       await tx.update(idempotencyKeys).set({ status: 'completed', response }).where(keyFilter)
       return response
-    })
+    }).catch(photos.rollback)
 
     return reply.code(201).send(result)
   })
@@ -199,6 +262,7 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
       .from(enquiryPhotos)
       .where(and(eq(enquiryPhotos.orgId, session.orgId), eq(enquiryPhotos.enquiryId, id)))
 
+    const until = Date.now() + 5 * 60_000
     const redacted = !!row.redactedAt
     return {
       id: row.id,
@@ -210,7 +274,7 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
       email: redacted ? null : row.email,
       suburb: redacted ? null : (row.suburb ?? null),
       address: redacted ? null : (row.address ?? null),
-      message: row.message,
+      message: redacted ? '' : row.message,
       status: row.status,
       source: row.source,
       pagePath: row.pagePath,
@@ -222,7 +286,12 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
       jobId: row.jobId,
       quoteId: row.quoteId ?? null,
       closedReason: (row.closedReason as 'no_reply' | 'spam' | 'lost' | 'not_interested' | 'duplicate' | 'other' | null) ?? null,
-      photos: photos.map((p) => ({ id: p.id, r2Key: p.r2Key, bytes: Number(p.bytes) })),
+      photos: redacted ? [] : photos.map(p => {
+        const path = `/v1/enquiries/${id}/photos/${p.id}`
+        const url = photoStore && p.r2Key.startsWith(`enquiries/${session.orgId}/${id}/`)
+          ? `${path}?until=${until}&token=${photoStore.token(session.orgId, path, until)}` : null
+        return { id: p.id, url, bytes: Number(p.bytes) }
+      }),
     }
   })
 
@@ -305,6 +374,7 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
     if (claim.requestHash !== requestHash) throw conflict('Idempotency-Key was used for a different enquiry')
     if (claim.status === 'completed' && claim.response) return claim.response
     if (row.redactedAt) throw conflict('Enquiry contact details were removed')
+    if (row.status === 'closed' || row.status === 'spam') throw conflict('This enquiry is closed.')
     if (row.status === 'booked' && row.jobId && row.customerId) {
       return { status: 'booked' as const, customerId: row.customerId, jobId: row.jobId }
     }
@@ -312,6 +382,7 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
     let result: { jobId: string; customerId: string }
     try {
       result = await core.createJobFromEnquiry({
+        actorProfileId: session.profileId,
         orgId,
         enquiryId: id,
         customerName: row.name,
@@ -322,8 +393,8 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
         message: row.message,
         sourceChannel: row.source ?? undefined,
         intakeChannel: asIntakeChannel(row.intakeChannel),
-        customerId: acceptOpts.customerId,
-        createNewCustomer: acceptOpts.createNewCustomer,
+        customerId: row.customerId ?? acceptOpts.customerId,
+        createNewCustomer: row.customerId ? undefined : acceptOpts.createNewCustomer,
         idempotencyKey: key,
       })
     } catch (err) {
@@ -368,94 +439,41 @@ export const enquiriesRoutes: FastifyPluginAsync<EnquiriesRouteOptions> = async 
     if (!row) throw notFound('Enquiry not found')
     if (row.redactedAt) throw conflict('Enquiry contact details were removed')
 
-    if (row.quoteId) {
-      return {
-        status: 'quoted' as const,
-        quoteId: row.quoteId,
-        ...(row.customerId ? { customerId: row.customerId } : {}),
-      }
-    }
-
-    let customerId = row.customerId ?? undefined
-    let quoteId: string | undefined
-
-    // F04 (ADR-0173): create a real Core quote draft when Core quote facade is wired.
-    const keyRaw = request.headers['idempotency-key']
-    const baseKey = typeof keyRaw === 'string' && keyRaw.trim()
-      ? keyRaw.trim().slice(0, 100)
-      : createHash('sha256').update(`enquiry.quote:${session.orgId}:${id}`).digest('hex').slice(0, 64)
-    const ctx = { actorProfileId: session.profileId, requestId: request.id }
-
+    if (row.quoteId && row.customerId) return { status: 'quoted', quoteId: row.quoteId, customerId: row.customerId }
+    if (row.status === 'closed' || row.status === 'spam') throw conflict('This enquiry is closed.')
+    const parsed = enquiryQuoteBodySchema.safeParse(request.body)
+    if (!parsed.success) throw validation('Choose a customer and enter the quote amount.')
+    const key = request.headers['idempotency-key']
+    if (typeof key !== 'string' || !key.trim() || key.length > 128) throw validation('A valid Idempotency-Key is required.')
+    let result
     try {
-      if (!customerId) {
-        const createdCustomer = await core.createCustomer(
-          session.orgId,
-          {
-            name: row.name,
-            phone: row.phone,
-            ...(row.email ? { email: row.email } : {}),
-            ...(row.address ? { address: row.address } : {}),
-            ...(row.suburb ? { suburb: row.suburb } : {}),
-          },
-          `${baseKey}:cust`,
-          ctx,
-        )
-        customerId = createdCustomer.id
-      }
-      const savedQuote = await core.createQuote(
-        session.orgId,
-        {
-          customerId,
-          items: [{
-            kind: 'labour',
-            description: row.message.slice(0, 120) || `Enquiry from ${row.name}`,
-            quantity: 1,
-            unitPriceCents: 0,
-          }],
-        },
-        `${baseKey}:quote`,
-        ctx,
-      )
-      quoteId = savedQuote.id
+      const saved = await core.quoteFromEnquiry!(session.orgId, {
+        ...parsed.data, enquiryId: id, customerName: row.name, customerPhone: row.phone,
+        customerEmail: row.email ?? undefined, suburb: row.suburb ?? undefined, address: row.address ?? undefined,
+        message: row.message, intakeChannel: asIntakeChannel(row.intakeChannel),
+        customerId: row.customerId ?? parsed.data.customerId,
+        createNewCustomer: row.customerId ? undefined : parsed.data.createNewCustomer,
+      }, key, { actorProfileId: session.profileId, requestId: request.id })
+      result = enquiryQuoteResponseSchema.parse({ status: 'quoted', ...saved })
     } catch (err) {
-      // Allow minimal unit test stubs using unsupportedCoreFacade() to keep legacy status transition working.
-      if (err instanceof Error && err.message.includes('is not wired in this client')) {
-        quoteId = undefined
-      } else if (err instanceof CoreHttpError && err.code === 'CUSTOMER_AMBIGUOUS') {
-        throw conflict('Select the matching customer before creating a quote.', {
-          code: 'CUSTOMER_AMBIGUOUS',
-          ...(typeof err.details === 'object' && err.details ? err.details : {}),
-        })
-      } else {
-        throw mapCoreFailure(err instanceof CoreHttpError || err instanceof Error ? err : new Error('Could not create quote draft'))
+      if (err instanceof CoreHttpError && err.code === 'CUSTOMER_AMBIGUOUS') {
+        throw conflict('Choose a matching customer.', { code: err.code,
+          ...(typeof err.details === 'object' && err.details ? err.details : {}) })
       }
+      throw mapCoreFailure(err)
     }
-
-    await db
-      .update(enquiries)
-      .set({
-        status: 'quoted',
-        ...(customerId ? { customerId } : {}),
-        ...(quoteId ? { quoteId } : {}),
-      })
-      .where(and(eq(enquiries.orgId, session.orgId), eq(enquiries.id, id)))
-
-    await writePanelAudit(db, {
-      orgId: session.orgId,
-      accountId: session.accountId,
-      profileId: session.profileId,
-      action: 'enquiry.quoted',
-      entity: 'enquiry',
-      entityId: id,
-      changes: quoteId ? { quoteId, customerId } : undefined,
-      requestId: request.id,
+    return db.transaction(async tx => {
+      const filter = and(eq(enquiries.orgId, session.orgId), eq(enquiries.id, id))
+      const [latest] = await tx.select().from(enquiries).where(filter).for('update')
+      if (!latest || latest.redactedAt) throw notFound('Enquiry unavailable')
+      if (!latest.quoteId) {
+        await tx.update(enquiries).set({ quoteId: result.quoteId, customerId: result.customerId,
+          status: ['booked', 'closed', 'spam'].includes(latest.status) ? latest.status : 'quoted' }).where(filter)
+        await writePanelAudit(tx, { orgId: session.orgId, accountId: session.accountId, profileId: session.profileId,
+          action: 'enquiry.quoted', entity: 'enquiry', entityId: id, changes: result, requestId: request.id })
+      }
+      return result
     })
-
-    return {
-      status: 'quoted' as const,
-      ...(quoteId ? { quoteId } : {}),
-      ...(customerId ? { customerId } : {}),
-    }
   })
 
   app.post('/v1/enquiries/:id/close', async (request) => {

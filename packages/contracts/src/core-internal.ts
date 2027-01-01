@@ -35,6 +35,24 @@ export const createJobFromEnquiryBodySchema = z.object({
   photoKeys: z.array(z.string().min(1).max(512)).max(20).optional(),
 })
 
+export const enquiryQuoteBodySchema = z.object({
+  customerId: uuid.optional(),
+  createNewCustomer: z.boolean().optional(),
+  amountCents: z.number().int().positive().max(999999999),
+}).strict().refine(v => !(v.customerId && v.createNewCustomer), 'Choose one customer option')
+export type EnquiryQuoteBody = z.infer<typeof enquiryQuoteBodySchema>
+export const quoteFromEnquirySchema = createJobFromEnquiryBodySchema.extend({
+  amountCents: z.number().int().positive().max(999999999),
+})
+export type QuoteFromEnquiry = z.infer<typeof quoteFromEnquirySchema>
+
+export const missedCallSchema = z.object({
+  id: uuid, name: z.string(), phone: z.string(), suburb: z.string(), message: z.string(),
+  preferredTime: z.string(), confirmedAt: isoDateTime,
+})
+export const missedCallsSchema = z.object({ items: z.array(missedCallSchema), textBackEnabled: z.literal(false) })
+export type MissedCalls = z.infer<typeof missedCallsSchema>
+
 export const customerCandidateSchema = z.object({
   id: uuid,
   name: z.string(),
@@ -145,6 +163,7 @@ const customerPhone = z.string().trim().max(20).refine(
 )
 const address = z.string().trim().min(1).max(500)
 export const panelCustomerCreateBodySchema = z.object({
+  confirmDuplicate: z.literal(true).optional(),
   name: customerName,
   phone: customerPhone,
   email: z.string().trim().email().max(255).optional(),
@@ -152,6 +171,29 @@ export const panelCustomerCreateBodySchema = z.object({
   suburb: z.string().trim().min(1).max(100).optional(),
   notes: z.string().trim().min(1).max(5000).optional(),
 }).strict()
+export const importPreviewBodySchema = z.object({ csv: z.string().min(1).max(400000) }).strict()
+export const customerImportRowSchema = z.object({
+  row: z.number().int(), customer: panelCustomerCreateBodySchema.nullable(),
+  error: z.string().nullable(), matches: z.array(customerCandidateSchema), repeated: z.boolean(),
+})
+export const importPreviewSchema = z.object({
+  rows: z.array(customerImportRowSchema).max(2000), revision: z.string().length(64),
+})
+export const importCommitBodySchema = importPreviewBodySchema.extend({
+  revision: z.string().length(64),
+  decisions: z.array(z.discriminatedUnion('action', [
+    z.object({ action: z.literal('skip') }).strict(),
+    z.object({ action: z.literal('create') }).strict(),
+    z.object({ action: z.literal('update'), customerId: uuid }).strict(),
+  ])).min(1).max(2000),
+})
+export const importResultSchema = z.object({
+  created: z.number().int(), updated: z.number().int(), skipped: z.number().int(),
+})
+export type ImportPreview = z.infer<typeof importPreviewSchema>
+export type ImportCommit = z.infer<typeof importCommitBodySchema>
+export type ImportResult = z.infer<typeof importResultSchema>
+
 export const panelCustomerCreatedSchema = z.object({ id: uuid })
 
 export const panelJobCreateBodySchema = z.object({

@@ -300,9 +300,15 @@ export const enquiriesListQuerySchema = z.object({
 })
 
 export const enquiriesListResponseSchema = z.object({
+  photosEnabled: z.boolean().optional(),
   items: z.array(enquiryListItemSchema),
   nextCursor: z.string().nullable(),
 })
+
+export const enquiryImagesSchema = z.array(z.object({
+  type: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  data: z.string().min(4).max(6990508),
+}).strict()).max(4)
 
 export const enquiryDetailSchema = enquiryListItemSchema.extend({
   message: z.string(),
@@ -314,13 +320,14 @@ export const enquiryDetailSchema = enquiryListItemSchema.extend({
   photos: z.array(
     z.object({
       id: uuid,
-      r2Key: z.string(),
+      url: z.string().startsWith('/v1/enquiries/').nullable(),
       bytes: z.number().int().nonnegative(),
     }),
   ),
 })
 
 export const createEnquiryBodySchema = z.object({
+  photos: enquiryImagesSchema.optional(),
   name: z.string().trim().min(1).max(120),
   phone: panelPhoneSchema,
   message: z.string().trim().min(1).max(4000),
@@ -342,7 +349,7 @@ export const createEnquiryResponseSchema = z.object({
 export const enquiryAcceptBodySchema = z.object({
   customerId: uuid.optional(),
   createNewCustomer: z.boolean().optional(),
-}).optional()
+}).strict().refine(v => !(v.customerId && v.createNewCustomer)).optional()
 
 export const enquiryReplyBodySchema = z.object({
   text: z.string().min(1).max(480),
@@ -360,8 +367,8 @@ export const enquiryAcceptResponseSchema = z.object({
 
 export const enquiryQuoteResponseSchema = z.object({
   status: z.literal('quoted'),
-  quoteId: uuid.optional(),
-  customerId: uuid.optional(),
+  quoteId: uuid,
+  customerId: uuid,
 })
 
 export const panelIntakeLinkResponseSchema = z.object({
@@ -381,6 +388,7 @@ export const publicPanelIntakeInfoResponseSchema = z.object({
 })
 
 export const publicPanelEnquiryBodySchema = z.object({
+  photos: enquiryImagesSchema.optional(),
   name: z.string().trim().min(1).max(120),
   phone: panelPhoneSchema,
   message: z.string().trim().min(1).max(4000),

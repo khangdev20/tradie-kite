@@ -1,3 +1,4 @@
+import type { EnquiryPhotoStore } from './lib/enquiry-photos'
 import type { FastifyInstance } from 'fastify'
 import type { SessionVerifier } from '@tradiemate/auth'
 import type { DB } from '@tradiemate/business-db'
@@ -35,7 +36,7 @@ export type BuildAppOptions = {
   applyEventQueue?: Pick<ApplyEventQueue, 'add'>
   webhookSecret?: string
   assetSigner?: AssetSigner
-  photosEnabled?: boolean
+  photoStore?: EnquiryPhotoStore
   publicIntakeEnabled?: boolean
   trustedProxies?: string[]
   platformSuffix?: string
@@ -74,13 +75,13 @@ export function registerPanelCoreRoutes(app: Pick<FastifyInstance, 'register' | 
   app.register(sessionPlugin, { verifier: opts.verifier, panelOrigin: opts.panelOrigin })
   app.register(planPlugin, { db: opts.db, core: opts.core, queueApplyEvent: opts.queueApplyEvent })
   app.register(meRoutes, { core: opts.core, websiteAddon })
-  app.register(enquiriesRoutes, { db: opts.db, core: opts.core })
+  app.register(enquiriesRoutes, { db: opts.db, core: opts.core, photoStore: opts.photoStore })
   app.register(intakeRoutes, {
     db: opts.db,
     core: opts.core,
     panelOrigin: opts.panelOrigin,
     webOrigin: opts.webOrigin,
-    photosEnabled: opts.photosEnabled ?? false,
+    photoStore: opts.photoStore,
     publicIntakeEnabled: opts.publicIntakeEnabled ?? true,
     publicLimit: opts.publicLimit,
     publicClientIp: opts.publicClientIp,

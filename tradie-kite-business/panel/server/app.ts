@@ -21,6 +21,12 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
     trustProxy: opts.trustedProxies?.length ? opts.trustedProxies : false,
   })
   app.addHook('onRequest', (_request, _reply, done) => requestTenantScope(done))
+  app.addHook('onRoute', route => {
+    if (opts.photoStore && route.method === 'POST' &&
+      ['/v1/enquiries', '/public/panel/enquiries/:key'].includes(route.url)) {
+      route.bodyLimit = 28 * 1024 * 1024 // four 5 MiB images encoded as JSON
+    }
+  })
   app.register(cors, {
     origin: opts.panelOrigin ? [opts.panelOrigin] : false,
     credentials: true,
@@ -41,6 +47,9 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
         if (retry) reply.header('Retry-After', String(retry))
       }
       return reply.code(err.statusCode).send(err.toBody())
+    }
+    if (err.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
+      return reply.code(413).send({ error: 'The file is too large. Choose a smaller file.', code: 'VALIDATION' })
     }
     if (err.validation) {
       return reply.code(422).send({ error: err.message, code: 'VALIDATION', details: err.validation })

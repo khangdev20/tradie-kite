@@ -1,3 +1,4 @@
+import { photoBatch, type EnquiryPhotoStore } from '../lib/enquiry-photos'
 import { createHash, createHmac } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify'
@@ -21,7 +22,7 @@ export type IntakeRouteOptions = {
   core: CoreApiClient
   panelOrigin?: string
   webOrigin?: string
-  photosEnabled?: boolean
+  photoStore?: EnquiryPhotoStore
   publicIntakeEnabled?: boolean
   publicLimit?: PublicLimit
   publicClientIp?: () => string | undefined
@@ -79,7 +80,7 @@ function intentKey(request: FastifyRequest): string {
  * Completely independent of Website Add-on: no `sites`, no custom domains, no storefront host lookup.
  */
 export const intakeRoutes: FastifyPluginAsync<IntakeRouteOptions> = async (app, opts) => {
-  const { db, core, panelOrigin, webOrigin, photosEnabled = false, publicIntakeEnabled = true, publicClientIp } = opts
+  const { db, core, panelOrigin, webOrigin, photoStore, publicIntakeEnabled = true, publicClientIp } = opts
   const fallbackLimit = createMemoryIntakeLimit()
   const limiter = opts.publicLimit ?? fallbackLimit
 
@@ -200,7 +201,7 @@ export const intakeRoutes: FastifyPluginAsync<IntakeRouteOptions> = async (app, 
       version: resolved.version,
       privacyUrl: legalHref(webOrigin, '/legal/privacy'),
       termsUrl: legalHref(webOrigin, '/legal/terms'),
-      photosEnabled,
+      photosEnabled: !!photoStore,
     })
   })
 
@@ -220,6 +221,7 @@ export const intakeRoutes: FastifyPluginAsync<IntakeRouteOptions> = async (app, 
     // Client-supplied orgId, siteId, role, or Host are never trusted.
     const resolved = await resolveKey(key)
 
+    const photos = photoBatch(photoStore, body.data.photos)
     const normalizedPhone = body.data.phone.replace(/\s+/g, '')
     const dedupeKey = body.data.idempotencyKey
       ? createHash('sha256').update(`client:${resolved.version}:${body.data.idempotencyKey}`).digest('hex')
@@ -227,7 +229,7 @@ export const intakeRoutes: FastifyPluginAsync<IntakeRouteOptions> = async (app, 
           .update(`content:${resolved.orgId}:${resolved.version}:${normalizedPhone}:${body.data.message.trim()}:${Math.floor(Date.now() / (10 * 60_000))}`)
           .digest('hex')
     const scope = `public.panel.enquiry:${resolved.orgId}`
-    const requestHash = createHash('sha256').update(`${normalizedPhone}:${body.data.message.trim()}`).digest('hex')
+    const requestHash = createHash('sha256').update(JSON.stringify(body.data)).digest('hex')
 
     await withTenant(resolved.orgId, async () => {
       await db.transaction(async (tx) => {
@@ -246,11 +248,12 @@ export const intakeRoutes: FastifyPluginAsync<IntakeRouteOptions> = async (app, 
         }).onConflictDoNothing().returning({ id: idempotencyKeys.id })
 
         if (!claimed) {
-          // Duplicate submission within the idempotency window — return generic received without duplicating.
+          const [prior] = await tx.select({ hash: idempotencyKeys.requestHash }).from(idempotencyKeys).where(keyFilter)
+          if (body.data.idempotencyKey && prior?.hash !== requestHash) throw validation('Use a new submission key for changed details.')
           return
         }
 
-        await tx.insert(enquiries).values({
+        const [created] = await tx.insert(enquiries).values({
           orgId: resolved.orgId,
           siteId: null,
           intakeChannel: 'panel_link',
@@ -265,13 +268,14 @@ export const intakeRoutes: FastifyPluginAsync<IntakeRouteOptions> = async (app, 
           source: 'tradiemate',
           pagePath: '/request',
           status: 'new',
-        })
+        }).returning({ id: enquiries.id })
+        await photos.insert(tx, resolved.orgId, created.id)
 
         await tx.update(idempotencyKeys)
           .set({ status: 'completed', response: { status: 'received' } })
           .where(keyFilter)
       })
-    })
+    }).catch(photos.rollback)
 
     // Public route returns no internal record IDs and never allows reading existing enquiries.
     return reply.code(201).send(publicPanelEnquiryResponseSchema.parse({ status: 'received' }))

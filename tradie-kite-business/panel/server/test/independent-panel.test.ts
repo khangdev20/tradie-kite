@@ -8,6 +8,9 @@ import postgres from 'postgres'
 import type { SessionVerifier, BusinessSession } from '@tradiemate/auth'
 import { unsupportedCoreFacade, type CoreApiClient, type OrgIntakeLink } from '@tradiemate/contracts'
 import * as schema from '@tradiemate/business-db/schema'
+import { cleanPhoto } from '../lib/private-photos'
+import type { EnquiryPhotoStore } from '../lib/enquiry-photos'
+import sharp from 'sharp'
 import { buildApp } from '../app'
 
 const DB_URL =
@@ -103,6 +106,10 @@ function createMockCore(overrides?: Partial<CoreApiClient>): CoreApiClient {
     },
     async createCustomer() {
       return { id: existingCustomerId }
+    },
+    async quoteFromEnquiry(_org, input) {
+      expect(input.amountCents).toBe(12000)
+      return { quoteId, customerId: existingCustomerId }
     },
     async createQuote() {
       return { id: quoteId, updatedAt: new Date().toISOString() }
@@ -318,6 +325,7 @@ describe('ADR-0173 · Independent Business Panel (websiteAddon: false)', () => {
         method: 'POST',
         url: `/v1/enquiries/${enquiryId}/quote`,
         headers: { ...ownerHeaders, 'idempotency-key': 'quote-1' },
+        payload: { amountCents: 12000 },
       })
       expect(quoted.statusCode, quoted.body).toBe(200)
       expect(quoted.json()).toMatchObject({
@@ -325,10 +333,21 @@ describe('ADR-0173 · Independent Business Panel (websiteAddon: false)', () => {
         quoteId: '00000000-0000-0000-0000-000000000d22',
       })
 
+      const linked = await app.inject({
+        method: 'POST', url: `/v1/enquiries/${enquiryId}/accept`,
+        headers: { ...ownerHeaders, 'idempotency-key': 'linked-1' },
+      })
+      expect(linked.json().customerId).toBe(quoted.json().customerId)
+      const second = await app.inject({
+        method: 'POST', url: '/v1/enquiries',
+        headers: { ...ownerHeaders, 'idempotency-key': 'manual-2' },
+        payload: { name: 'Ambiguous Caller', phone: '0412 345 678', message: 'Another request' },
+      })
+      const secondId = second.json().id
       // F01: Accepting enquiry with ambiguous phone returns 409 + candidates; retrying with explicit customerId succeeds.
       const ambiguous = await app.inject({
         method: 'POST',
-        url: `/v1/enquiries/${enquiryId}/accept`,
+        url: `/v1/enquiries/${secondId}/accept`,
         headers: { ...ownerHeaders, 'idempotency-key': 'accept-1' },
       })
       expect(ambiguous.statusCode).toBe(409)
@@ -337,7 +356,7 @@ describe('ADR-0173 · Independent Business Panel (websiteAddon: false)', () => {
 
       const accepted = await app.inject({
         method: 'POST',
-        url: `/v1/enquiries/${enquiryId}/accept`,
+        url: `/v1/enquiries/${secondId}/accept`,
         headers: { ...ownerHeaders, 'idempotency-key': 'accept-2' },
         payload: { customerId: '00000000-0000-0000-0000-000000000c11' },
       })
@@ -350,6 +369,86 @@ describe('ADR-0173 · Independent Business Panel (websiteAddon: false)', () => {
     } finally {
       await app.close()
     }
+  })
+
+  it('imports a confirmed message once and does not create a job or send a text when opening it', async () => {
+    const id = '00000000-0000-4000-8000-000000000045'
+    let archived = false
+    let reads = 0
+    const core = createMockCore({
+      async missedCalls(org, ctx) {
+        expect([org, ctx.actorProfileId]).toEqual([ORG_NO_SITE, PROFILE_OWNER])
+        reads++
+        return { items: [{ id, name: 'Test Caller', phone: '+61491570156', message: 'Leaking tap', suburb: 'New Farm',
+          preferredTime: 'Morning', confirmedAt: new Date().toISOString() }], textBackEnabled: false }
+      },
+      async archiveCall() { archived = true; return { id } },
+      async sendSms() { throw new Error('No auto replies') },
+      async createJobFromEnquiry() { throw new Error('No auto booking') },
+    })
+    const app = buildApp({ db, core, verifier: verifierFor(ORG_NO_SITE, PROFILE_OWNER), panelOrigin: PANEL_ORIGIN,
+      websiteAddon: false, logger: false })
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await app.inject({ method: 'POST', url: `/v1/inbox/calls/${id}/enquiry`, headers: ownerHeaders })
+        expect(res.json()).toEqual({ id })
+      }
+      expect(reads).toBe(1)
+      expect(archived).toBe(true)
+      const list = await app.inject({ url: '/v1/enquiries', headers: ownerHeaders })
+      expect(list.json().items).toMatchObject([{ id, intakeChannel: 'missed_call', status: 'new' }])
+    } finally { await app.close() }
+  })
+
+  it('stores up to four private photos once, strips metadata and rejects invalid or cross-tenant reads', async () => {
+    const objects = new Map<string, Buffer>()
+    const store: EnquiryPhotoStore = {
+      async upload(key, photo) {
+        const bytes = await cleanPhoto(photo)
+        objects.set(key, bytes)
+        return bytes.length
+      },
+      async remove(key) { objects.delete(key) },
+      async read(key) { return objects.get(key)! },
+      token(org, _path, until) { return org + '-' + until },
+    }
+    const core = createMockCore()
+    const build = (org: string, profile: string) => buildApp({
+      db, core, verifier: verifierFor(org, profile), panelOrigin: PANEL_ORIGIN, photoStore: store,
+      websiteAddon: false, logger: false,
+    })
+    const app = build(ORG_NO_SITE, PROFILE_OWNER)
+    const other = build(ORG_OTHER, PROFILE_OTHER)
+    try {
+      const { key } = await core.rotateIntakeLink!(ORG_NO_SITE, 'test', {})
+      const url = `/public/panel/enquiries/${key}`
+      expect((await app.inject({ url })).json().photosEnabled).toBe(true)
+      const source = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'black' } }).withMetadata().png().toBuffer()
+      const photo = { data: source.toString('base64'), type: 'image/png' }
+      const send = (photos: typeof photo[]) => app.inject({ method: 'POST', url, payload: {
+        name: 'Fixture', phone: '0412 345 678', message: 'Leak', privacyAccepted: true, idempotencyKey: 'safe-intake', photos,
+      } })
+      expect((await send(Array(5).fill(photo))).statusCode).toBe(422)
+      expect((await send([photo, { ...photo, type: 'image/jpeg' }])).statusCode).toBe(422)
+      expect(objects.size).toBe(0)
+      for (let i = 0; i < 2; i++) {
+        const response = await send(Array(4).fill(photo))
+        expect(response.statusCode, response.body).toBe(201)
+        expect(response.json()).toEqual({ status: 'received' })
+      }
+      expect(objects.size).toBe(4)
+      const [row] = await db.select().from(schema.enquiries)
+      const detail = await app.inject({ url: '/v1/enquiries/' + row.id, headers: ownerHeaders })
+      expect(detail.json().photos).toHaveLength(4)
+      expect(detail.body).not.toContain('r2Key')
+      const view = detail.json().photos[0].url
+      const image = await app.inject({ url: view, headers: ownerHeaders })
+      expect(image.headers['content-type']).toBe('image/webp')
+      expect((await sharp(image.rawPayload).metadata()).exif).toBeUndefined()
+      expect((await other.inject({ url: view, headers: otherHeaders })).statusCode).toBe(404)
+      expect((await app.inject({ url: view.replace(/until=\d+/, 'until=1'), headers: ownerHeaders })).statusCode).toBe(404)
+      expect((await app.inject({ url: view })).statusCode).toBe(401)
+    } finally { await app.close(); await other.close() }
   })
 
   it('manages shareable TradieKite intake links, accepts public requests without leaking IDs, and invalidates rotated/revoked keys', async () => {

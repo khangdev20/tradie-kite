@@ -82,7 +82,7 @@ export async function createWorkerRuntime(bindings: BusinessWorkerEnv) {
       ? createStorefrontLimit({ eval: (...args) => redis().eval(...args) }, rateSecret)
       : undefined,
     publicIntakeEnabled: local || Boolean(env.PANEL_INTAKE_RATE_SECRET),
-    photosEnabled: hasR2,
+    // Private uploads require the Cloud Run image decoder.
     readPublishedObject: websiteAddon && publishedSites
       ? async (key) => {
           const object = await publishedSites.get(key)

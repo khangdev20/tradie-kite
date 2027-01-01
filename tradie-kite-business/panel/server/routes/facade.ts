@@ -3,6 +3,8 @@ import { and, eq, gte, sql } from 'drizzle-orm'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import {
+  importCommitBodySchema, importPreviewBodySchema, importPreviewSchema, importResultSchema,
+  customerCandidateSchema,
   assignJobBodySchema,
   cursorPageSchema,
   cursorQuerySchema,
@@ -101,13 +103,18 @@ async function checkedCore<T>(schema: z.ZodType<T>, call: () => Promise<T>, unav
     if (error instanceof CoreHttpError) {
       const { code } = error
       switch (code) {
+        case 'INVALID_CSV': throw validation('Check the CSV header and rows. Include name and phone columns and up to 2,000 customers.')
+        case 'PREVIEW_CHANGED': throw conflict('Check for repeated updates or changes to customer records. Preview the file again.')
         case 'FORBIDDEN_ROLE': throw forbiddenRole()
         case 'ONBOARDING_INCOMPLETE':
           throw new ApiError(code, 'The owner needs to complete business setup before continuing.')
         case 'SUBSCRIPTION_LIMIT_REACHED':
           throw new ApiError(code, 'Your business has reached its monthly job limit.')
         case 'CUSTOMER_NOT_FOUND': throw notFound('This customer is no longer available.')
-        case 'CUSTOMER_AMBIGUOUS': throw conflict('Select the correct customer from the list.')
+        case 'CUSTOMER_AMBIGUOUS': {
+          const details = z.object({ candidates: z.array(customerCandidateSchema) }).safeParse(error.details)
+          throw conflict('Select the correct customer from the list.', details.success ? { code, ...details.data } : undefined)
+        }
         case 'TIMEZONE_CHANGED': throw conflict('Your business time zone changed. Reload and check the time.')
         case 'INVALID_LOCAL_TIME': throw validation('Choose another time. The selected local time is missing or occurs twice.')
         case 'IDEMPOTENCY_CONFLICT': throw conflict('The previous request had different details. Review your changes.', { code })
@@ -259,6 +266,24 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
   })
 
   // —— Customers ——
+  app.post('/v1/imports/preview', async (request, reply) => {
+    const session = await app.requireRole(request, ['owner', 'manager'])
+    const body = importPreviewBodySchema.safeParse(request.body)
+    if (!body.success) throw validation('Choose a customer CSV file up to 400 KB.')
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(importPreviewSchema, () => core.previewCustomers!(session.orgId, body.data,
+      { actorProfileId: session.profileId, requestId: request.id }))
+  })
+
+  app.post('/v1/imports/commit', async request => {
+    const session = await app.requireRole(request, ['owner', 'manager'])
+    const body = importCommitBodySchema.safeParse(request.body)
+    if (!body.success) throw validation('Review your selection before importing.')
+    const key = intentKey(request)
+    return checkedCore(importResultSchema, () => core.importCustomers!(session.orgId, body.data, key,
+      { actorProfileId: session.profileId, requestId: request.id }))
+  })
+
   app.post('/v1/customers', async (request, reply) => {
     const session = await app.requireRole(request, [...WRITE_ROLES])
     const body = parse(panelCustomerCreateBodySchema, request.body, 'customer')

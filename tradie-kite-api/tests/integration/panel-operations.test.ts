@@ -75,6 +75,90 @@ describe.skipIf(!fixtureUrl)('ADR-0156 Panel operations', () => {
     await sql?.end()
   })
 
+  // Model the Panel CRM client separately from the existing tests (100 requests/min per IP).
+  const crmPost = (path: 'customers' | 'imports/preview' | 'imports/commit' | 'quotes/from-enquiry' | 'jobs/from-enquiry',
+    payload: object, key: string = randomUUID(), profileId = owner.profileId) => api.inject({
+    method: 'POST', remoteAddress: '127.0.0.2', url: `/internal/orgs/${owner.orgId}/${path}`, payload,
+    headers: { ...auth, 'idempotency-key': key, 'x-actor-profile-id': profileId },
+  })
+
+  it('imports only reviewed rows, rejects foreign or stale choices, and replays atomically', async () => {
+    const csv = 'Company Name,Mobile,Email\r\n"East, Studio",0412 999 123,studio@example.test\r\nWrong,bad,\r\nShared,0400555000,'
+    const preview = await crmPost('imports/preview', { csv })
+    expect(preview.statusCode, preview.body).toBe(200)
+    const { rows, revision } = preview.json().data
+    expect(rows[0].customer).toMatchObject({ name: 'East, Studio', phone: '+61412999123' })
+    expect(rows[1].error).toBeTruthy()
+    expect(rows[2].matches).toEqual([])
+    const decisions = [{ action: 'create' }, { action: 'skip' }, { action: 'skip' }]
+    const body = { csv, revision, decisions }
+    expect((await crmPost('imports/commit', body, randomUUID(), tradie)).statusCode).toBe(403)
+    expect((await crmPost('imports/commit', { ...body, decisions: [decisions[0], decisions[1],
+      { action: 'update', customerId: foreignId }] })).statusCode).toBe(409)
+    const key = randomUUID()
+    const saved = await crmPost('imports/commit', body, key)
+    expect(saved.statusCode, saved.body).toBe(200)
+    expect(saved.json().data).toEqual({ created: 1, updated: 0, skipped: 2 })
+    expect((await crmPost('imports/commit', body, key)).json().data).toEqual(saved.json().data)
+    expect((await crmPost('imports/commit', body)).statusCode).toBe(409)
+    const after = await crmPost('imports/preview', { csv })
+    expect(after.json().data.rows[0].matches).toHaveLength(1)
+    const customerId = after.json().data.rows[0].matches[0].id
+    const change = 'Name,Phone,Suburb\nStudio East,+61412999123,West End'
+    const changes = await crmPost('imports/preview', { csv: change })
+    const update = await crmPost('imports/commit', {
+      csv: change, revision: changes.json().data.revision, decisions: [{ action: 'update', customerId }],
+    }, randomUUID(), manager)
+    expect(update.statusCode, update.body).toBe(200)
+    expect(update.json().data).toEqual({ created: 0, updated: 1, skipped: 0 })
+    const [updated] = await sql`select name, email, suburb from customers where id = ${customerId}`
+    expect(updated).toMatchObject({ name: 'Studio East', email: 'studio@example.test', suburb: 'West End' })
+  })
+
+  it('requires a customer choice and links concurrent drafts and the unscheduled job to one customer', async () => {
+    const created = await crmPost('customers', { name: 'Fixture', phone: '0412 123 456' })
+    const duplicate = await crmPost('customers', { name: 'Taylor', phone: '+61412123456' })
+    expect(duplicate.statusCode, duplicate.body).toBe(409)
+    expect(duplicate.body).toContain(created.json().data.id)
+    const input = { enquiryId: randomUUID(), customerName: 'Taylor', customerPhone: '+61412123456',
+      intakeChannel: 'panel_manual', message: 'Fix tap', amountCents: 15900 }
+    const ambiguous = await crmPost('quotes/from-enquiry', input)
+    expect(ambiguous.statusCode, ambiguous.body).toBe(409)
+    expect(ambiguous.body).toContain(created.json().data.id)
+    expect((await crmPost('quotes/from-enquiry', { ...input, customerId: foreignId })).statusCode).toBe(404)
+    const payload = { ...input, customerId: created.json().data.id }
+    const results = await Promise.all([crmPost('quotes/from-enquiry', payload), crmPost('quotes/from-enquiry', payload)])
+    for (const result of results) expect(result.statusCode, result.body).toBe(200)
+    expect(results[0].json().data).toEqual(results[1].json().data)
+    const accepted = await crmPost('jobs/from-enquiry', input)
+    expect(accepted.statusCode, accepted.body).toBe(200)
+    expect(accepted.json().data.customerId).toBe(payload.customerId)
+    const [linked] = await sql`select total_cents from quotes where enquiry_id = ${input.enquiryId}`
+    expect(linked.total_cents).toBe(input.amountCents)
+  })
+
+  it('exposes confirmed voice messages once, scoped to the org, with automatic SMS off', async () => {
+    const { saveConfirmedMessage } = await import('../../src/services/missed-call/inbox')
+    const record = { scope: owner, providerCallId: randomUUID(), confirmedAt: Date.now(),
+      message: { name: 'Test Caller', callback: '+61491570156', request: 'Fix tap', suburb: 'West End', preferredTime: 'Morning' } }
+    const { simulateConfirmedCall } = await import('../fixtures/missed-call-flow')
+    const id = await simulateConfirmedCall(record, saveConfirmedMessage)
+    expect(await saveConfirmedMessage(record)).toBe(id)
+    const list = (org: Org) => api.inject({ remoteAddress: '127.0.0.2', url: `/internal/orgs/${org.orgId}/missed-calls`,
+      headers: { ...auth, 'x-actor-profile-id': org.profileId } })
+    const calls = await list(owner)
+    expect(calls.statusCode, calls.body).toBe(200)
+    expect(calls.json().data).toMatchObject({ textBackEnabled: false, items: [{ id, name: 'Test Caller' }] })
+    expect((await list(other)).json().data.items).toEqual([])
+    expect((await list({ ...owner, profileId: manager })).json().data.items).toEqual([])
+    const moved = await api.inject({ method: 'POST', url: `/internal/orgs/${owner.orgId}/missed-calls/${id}/archive`,
+      headers: { ...auth, 'x-actor-profile-id': owner.profileId }, payload: {} })
+    expect(moved.statusCode).toBe(200)
+    expect((await list(owner)).json().data.items).toEqual([])
+    const [archived] = await sql`select "from", extracted_data from call_logs where id = ${id}`
+    expect(archived).toMatchObject({ from: '[hidden]', extracted_data: null })
+  })
+
   it('resolves the timezone of the active organisation only', async () => {
     const context = (id: string) => api.inject({
       url: `/internal/accounts/${other.accountId}/panel-context?profileId=${id}`, headers: auth,
@@ -182,7 +266,7 @@ describe.skipIf(!fixtureUrl)('ADR-0156 Panel operations', () => {
     expect(second.json().data.customerId).toBe(first.json().data.customerId)
     const otherName = await post('jobs', { ...inline, customerName: 'Other Name' })
     expect(otherName.json().data.customerId).not.toBe(first.json().data.customerId)
-    await post('customers', { name: inline.customerName, phone: inline.customerPhone })
+    expect((await post('customers', { name: inline.customerName, phone: inline.customerPhone, confirmDuplicate: true })).statusCode).toBe(201)
     const usage = () => sql`select count from usage_counters where tradie_id = ${owner.accountId} and key = 'jobsCreated'`
     const before = await usage()
     const key = randomUUID()
@@ -209,7 +293,7 @@ describe.skipIf(!fixtureUrl)('ADR-0156 Panel operations', () => {
     const lines = [{ description: 'Tap repair', kind: 'labour', quantity: 1.5, unitPriceCents: 10000 }]
     const draft = (customerId: string) => ({ customerId, items: lines })
     async function makeCustomer() {
-      const response = await post('customers', { name: 'Panel Customer', phone: '0410 555 121' })
+      const response = await post('customers', { name: 'Panel Customer', phone: '0410 555 121', confirmDuplicate: true })
       expect(response.statusCode, response.body).toBe(201)
       return response.json().data.id as string
     }

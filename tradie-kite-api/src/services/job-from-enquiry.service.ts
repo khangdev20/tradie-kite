@@ -1,3 +1,7 @@
+import { requirePanelActor } from './panel-create.service'
+import { EntitlementService } from './entitlement.service'
+import { enquiryCustomer } from './enquiry-customer'
+import { quotes } from '../db/schema/quotes'
 import { and, eq, sql } from 'drizzle-orm'
 import { withTenant } from '@tradiemate/contracts/tenant-db'
 import type { CreateJobFromEnquiryBody } from '@tradiemate/contracts'
@@ -21,9 +25,9 @@ export class JobFromEnquiryService {
     const keyWhere = audit && and(eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, audit.key))
     const sourceWhere = and(eq(jobs.orgId, orgId), eq(jobs.enquiryId, input.enquiryId))
     const address = input.address?.trim() || input.suburb?.trim() || 'Address TBC'
-    const phone = input.customerPhone.replace(/\s/g, '')
     const isWebsite = input.intakeChannel === 'website'
-    const jobSource = isWebsite ? 'WEBSITE' as const : 'PANEL' as const
+    const fromCall = input.intakeChannel === 'missed_call'
+    const jobSource = isWebsite ? 'WEBSITE' as const : fromCall ? 'PHONE_CALL' as const : 'PANEL' as const
     const requestHash = [input.enquiryId, input.customerId ?? '', input.createNewCustomer ? 'new' : ''].join(':')
 
     return withTenant(orgId, async () => {
@@ -32,6 +36,7 @@ export class JobFromEnquiryService {
       const point = known || !geocodeTarget ? null : await MapboxService.geocodeAddress(geocodeTarget).catch(() => null)
 
       return db.transaction(async (tx) => {
+        if (audit?.profileId) await requirePanelActor(tx, org, audit.profileId)
         if (audit) {
           const [claim] = await tx.insert(idempotencyKeys).values({
             orgId, scope, key: audit.key, requestHash,
@@ -53,51 +58,15 @@ export class JobFromEnquiryService {
           return result
         }
 
-        let customer: { id: string } | undefined
-        if (input.customerId) {
-          ;[customer] = await tx.select({ id: customers.id }).from(customers)
-            .where(and(eq(customers.orgId, orgId), eq(customers.id, input.customerId))).limit(1)
-          if (!customer) {
-            throw new AppError('Selected customer was not found.', 404, 'CUSTOMER_NOT_FOUND')
-          }
-        } else if (!input.createNewCustomer) {
-          // F01 (ADR-0173): never silently attach an enquiry to a different customer sharing a phone number.
-          const matches = await tx.select({
-            id: customers.id,
-            name: customers.name,
-            phone: customers.phone,
-            suburb: customers.suburb,
-          }).from(customers)
-            .where(and(eq(customers.orgId, orgId), eq(customers.phone, phone)))
-            .orderBy(customers.id)
-            .limit(10)
-
-          if (matches.length > 0) {
-            const targetName = input.customerName.trim().toLowerCase()
-            const exact = matches.filter((m) => m.name.trim().toLowerCase() === targetName)
-            if (exact.length === 1 && matches.length === 1) {
-              customer = { id: exact[0].id }
-            } else {
-              throw new AppError(
-                'An existing customer uses this phone number. Select the customer or confirm creating a new one.',
-                409,
-                'CUSTOMER_AMBIGUOUS',
-                { candidates: matches },
-              )
-            }
-          }
-        }
-
-        if (!customer) {
-          ;[customer] = await tx.insert(customers).values({
-            orgId, tradieId: ownerId, name: input.customerName.trim(), phone, email: input.customerEmail,
-            address, suburb: input.suburb?.trim() || null, source: jobSource,
-          }).returning({ id: customers.id })
-        }
+        if (audit?.profileId && !isWebsite) await EntitlementService.consumeJobSlot(ownerId, tx)
+        const [linked] = await tx.select({ customerId: quotes.customerId }).from(quotes)
+          .where(and(eq(quotes.orgId, orgId), eq(quotes.enquiryId, input.enquiryId)))
+        const customer = linked ? { id: linked.customerId } : await enquiryCustomer(tx, org, input)
 
         // F05 (ADR-0173): do not invent an appointment time at button-click. Leave scheduledAt null until confirmed.
         const [job] = await tx.insert(jobs).values({
           orgId, tradieId: ownerId, customerId: customer.id, enquiryId: input.enquiryId,
+          callLogId: fromCall ? input.enquiryId : undefined,
           title: input.message.slice(0, 100) || `Enquiry from ${input.customerName}`,
           description: input.message, address, suburb: input.suburb?.trim() || null, photos: input.photoKeys,
           source: jobSource, urgency: 'FLEXIBLE', jobType: isWebsite ? 'Website' : 'Panel enquiry', status: 'UPCOMING',

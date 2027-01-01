@@ -1,5 +1,6 @@
 'use client'
 
+import type { EnquiryQuoteBody } from '@tradiemate/contracts/panel'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   acceptEnquiry,
@@ -91,10 +92,11 @@ export function useQuoteEnquiry() {
   const { orgId, profileId } = usePanelSession()
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (input: { id: string; key: string }) => quoteEnquiry(input.id, profileId, input.key),
+    mutationFn: (input: { id: string; key: string; body: EnquiryQuoteBody }) => quoteEnquiry(input.id, profileId, input.key, input.body),
     onSuccess: (_data, { id }) => {
       void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'enquiry', id) })
       void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'enquiries') })
+      void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'customers') })
       void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'quotes') })
       void client.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'overview') })
     },

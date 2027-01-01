@@ -1,5 +1,6 @@
 'use client'
 
+import { useEnquiryPhotos } from '../../../components/enquiry-photos'
 import Image from 'next/image'
 import { useEffect, useId, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
@@ -37,6 +38,7 @@ export function RequestForm({ intakeKey }: { intakeKey: string }) {
   const [privacyAccepted, setPrivacyAccepted] = useState(false)
   const idempotencyKey = useRef<string>(crypto.randomUUID())
 
+  const attachments = useEnquiryPhotos()
   const formRef = useRef<HTMLFormElement>(null)
   const doneHeading = useRef<HTMLHeadingElement>(null)
   const privacyId = useId()
@@ -68,7 +70,9 @@ export function RequestForm({ intakeKey }: { intakeKey: string }) {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitError(null)
+    if (attachments.blocked || submitting) return
     const payload = {
+      photos: attachments.photos,
       name: name.trim(),
       phone: phone.trim(),
       email: email.trim() || undefined,
@@ -198,7 +202,7 @@ export function RequestForm({ intakeKey }: { intakeKey: string }) {
               Privacy collection notice
             </h2>
             <p className="mt-1 text-muted-foreground">
-              Your name, phone number, location details, and job description are collected on behalf of{' '}
+              Your contact details, location, job description{info.photosEnabled ? ' and any photos you choose to share' : ''} are collected on behalf of{' '}
               <strong className="font-medium text-foreground">{info.orgName}</strong> so they can respond with a quote or booking.
               Opening our policies in a new tab keeps everything you type here.
             </p>
@@ -294,7 +298,7 @@ export function RequestForm({ intakeKey }: { intakeKey: string }) {
                   error={errors.message}
                 />
 
-                {!info.photosEnabled && (
+                {info.photosEnabled ? attachments.field : (
                   <p className="text-xs text-muted-foreground">
                     Photo uploads are currently unavailable for this link. You can still submit your request in text.
                   </p>
@@ -327,7 +331,7 @@ export function RequestForm({ intakeKey }: { intakeKey: string }) {
                   </Alert>
                 )}
 
-                <Button type="submit" size="lg" disabled={submitting} className="w-full sm:w-auto">
+                <Button type="submit" size="lg" disabled={submitting || attachments.blocked} className="w-full sm:w-auto">
                   {submitting ? 'Sending request…' : 'Send request'}
                 </Button>
               </form>

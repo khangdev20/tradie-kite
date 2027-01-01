@@ -13,6 +13,7 @@ export const quotes = pgTable('quotes', {
   orgId: uuid('org_id').notNull().references(() => organisations.id),
   customerId: uuid('customer_id').notNull(),
   jobId: uuid('job_id'),
+  enquiryId: uuid('enquiry_id'),
   invoiceId: uuid('invoice_id'),
   status: quoteStatus('status').default('draft').notNull(),
   totalCents: integer('total_cents').notNull(),
@@ -23,6 +24,7 @@ export const quotes = pgTable('quotes', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
+  unique('quotes_org_enquiry_key').on(t.orgId, t.enquiryId),
   unique('quotes_org_id_id_key').on(t.orgId, t.id),
   unique('quotes_link_token_key').on(t.linkToken),
   index('quotes_org_id_status_created_at_idx').on(t.orgId, t.status, t.createdAt.desc()),

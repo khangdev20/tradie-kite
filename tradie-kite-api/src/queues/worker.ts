@@ -1,3 +1,4 @@
+import { expireCallMessages } from '../services/missed-call/inbox'
 import { sweepDeletedAccounts } from '../services/account-cleanup.service'
 import { dueXeroConnections, syncXero } from '../services/xero-sync.service'
 /**
@@ -143,7 +144,10 @@ const webhookReplayQueue = new Queue('webhook-replay', { connection: redisConnec
 const outboxDispatchQueue = new Queue('outbox-dispatch', { connection: redisConnection })
 
 const cleanupQueue = new Queue('account-document-cleanup', { connection: redisConnection })
-const cleanupWorker = new Worker('account-document-cleanup', async () => sweepDeletedAccounts(),
+const cleanupWorker = new Worker('account-document-cleanup', async () => {
+  await expireCallMessages()
+  return sweepDeletedAccounts()
+},
   { connection: redisConnection, autorun: false, concurrency: 1 })
 
 const licenceScheduleWorker = new Worker(

@@ -52,6 +52,7 @@ export function businessEnvSchema(local: boolean) {
     R2_ACCESS_KEY_ID: optionalNonEmpty,
     R2_SECRET_ACCESS_KEY: optionalNonEmpty,
     R2_BUCKET: optionalNonEmpty,
+    PANEL_PHOTO_BUCKET: optionalNonEmpty,
     PANEL_URL: panelUrl,
     NEXT_PUBLIC_WEB_URL: z.preprocess(
       (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),

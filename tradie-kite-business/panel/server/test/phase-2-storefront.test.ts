@@ -149,6 +149,7 @@ describe.skipIf(!restrictedUrl || !ownerUrl || !redisUrl)('ADR-0041 Business run
       },
     })
     const server = createServer(createRequestHandler({
+      websiteAddon: true, // This dual-host fixture must explicitly opt in. Standalone Panel rejects other hosts.
       panelHostname: 'panel.example.test',
       trustedProxies: options.trustedProxies,
       panelApi: panelApi.routing,

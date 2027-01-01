@@ -62,6 +62,7 @@ import {
   okResponseSchema,
   panelCustomerCreateBodySchema,
   panelCustomerCreatedSchema,
+  enquiryQuoteBodySchema, missedCallsSchema, importPreviewBodySchema, importPreviewSchema, importCommitBodySchema, importResultSchema,
   panelInvoiceActionSchema,
   panelInvoiceCreateBodySchema,
   panelInvoiceDetailSchema,
@@ -135,6 +136,13 @@ const schemas: Record<string, JsonSchema> = {
   EnquiryCloseBody: toSchema(enquiryCloseBodySchema),
   EnquiryCloseResponse: toSchema(enquiryCloseResponseSchema),
   EnquiryAcceptResponse: toSchema(enquiryAcceptResponseSchema),
+  MissedCalls: toSchema(missedCallsSchema),
+  CallEnquiry: toSchema(panelCustomerCreatedSchema),
+  ImportPreviewBody: toSchema(importPreviewBodySchema),
+  ImportPreview: toSchema(importPreviewSchema),
+  ImportCommitBody: toSchema(importCommitBodySchema),
+  ImportResult: toSchema(importResultSchema),
+  EnquiryQuoteBody: toSchema(enquiryQuoteBodySchema),
   EnquiryQuoteResponse: toSchema(enquiryQuoteResponseSchema),
   PanelIntakeLinkResponse: toSchema(panelIntakeLinkResponseSchema),
   PublicPanelIntakeInfoResponse: toSchema(publicPanelIntakeInfoResponseSchema),
@@ -396,6 +404,30 @@ export const panelOpenApiDocument = {
         params: { id: idParam, domainId: idParam },
       }),
     },
+    '/v1/imports/preview': {
+      post: op('Preview customer CSV', { tag: 'Customers', expectedProfile: true, body: 'ImportPreviewBody', response: 'ImportPreview' }),
+    },
+    '/v1/imports/commit': {
+      post: op('Import selected customers', { tag: 'Customers', intent: true, body: 'ImportCommitBody', response: 'ImportResult' }),
+    },
+    '/v1/inbox/calls': {
+      get: op('Confirmed missed calls', { tag: 'Enquiries', response: 'MissedCalls' }),
+    },
+    '/v1/inbox/calls/{id}/enquiry': {
+      post: op('Open an enquiry from a confirmed call', {
+        tag: 'Enquiries', expectedProfile: true, response: 'CallEnquiry', params: { id: idParam },
+      }),
+    },
+    '/v1/enquiries/{id}/photos/{photoId}': {
+      get: {
+        tags: ['Enquiries'], summary: 'View a private photo with the current session and a short-lived token',
+        parameters: [
+          ...['id', 'photoId'].map(name => ({ name, in: 'path', required: true, schema: idParam })),
+          ...['until', 'token'].map(name => ({ name, in: 'query', required: true, schema: { type: 'string' } })),
+        ],
+        responses: { '200': { description: 'Photo', content: { 'image/webp': { schema: { type: 'string', format: 'binary' } } } } },
+      },
+    },
     '/v1/enquiries': {
       get: op('List enquiries', {
         tag: 'Enquiries',
@@ -443,9 +475,8 @@ export const panelOpenApiDocument = {
       }),
     },
     '/v1/enquiries/{id}/quote': {
-      post: op('Create quote draft or mark quoted', {
-        tag: 'Enquiries',
-        expectedProfile: true,
+      post: op('Create or open the linked quote draft', {
+        tag: 'Enquiries', intent: true, body: 'EnquiryQuoteBody',
         response: 'EnquiryQuoteResponse',
         params: { id: idParam },
       }),

@@ -12,6 +12,7 @@ import { tradies } from '../db/schema/tradies'
 import { AppError } from '../utils/errors'
 import { InternalAuditService, InternalIdempotency } from './internal-audit.service'
 import type { ResolvedOrg } from './internal-org.service'
+import { matchingContacts } from './enquiry-customer'
 import { JobService } from './job.service'
 import { localInstant } from './match-hours'
 import { PartnerWebhookService } from './partner-webhook.service'
@@ -128,8 +129,13 @@ export async function createPanelRecord(org: ResolvedOrg, command: Command, ctx:
 
     let result
     if (entity === 'customer') {
+      const { confirmDuplicate, ...fields } = body
+      const matches = await matchingContacts(tx, orgId, fields.phone)
+      if (matches.length && !confirmDuplicate) {
+        throw new AppError('Choose a customer or confirm a new record.', 409, 'CUSTOMER_AMBIGUOUS', { candidates: matches })
+      }
       const [customer] = await tx.insert(customers).values({
-        ...body, orgId, tradieId: ownerId, source: 'MANUAL',
+        ...fields, orgId, tradieId: ownerId, source: 'MANUAL',
       }).returning({ id: customers.id })
       result = panelCustomerCreatedSchema.parse(customer)
     } else {

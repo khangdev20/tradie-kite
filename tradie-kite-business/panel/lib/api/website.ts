@@ -10,7 +10,7 @@ import {
   templatesListResponseSchema,
   trafficSummaryResponseSchema,
   type CreateEnquiryBody,
-  type EnquiryAcceptBody,
+  type EnquiryAcceptBody, type EnquiryQuoteBody,
   type PanelIntakeLinkResponse,
   type TrafficSummaryResponse,
 } from '@tradiemate/contracts/panel'
@@ -65,10 +65,11 @@ export function acceptEnquiry(id: string, profileId: string, idempotencyKey: str
 }
 
 /** Create a real Core quote draft from an enquiry and mark it quoted (ADR-0173 F04). */
-export function quoteEnquiry(id: string, profileId: string, idempotencyKey: string) {
+export function quoteEnquiry(id: string, profileId: string, idempotencyKey: string, body: EnquiryQuoteBody) {
   return request(`/v1/enquiries/${id}/quote`, {
     method: 'POST',
     headers: { 'X-Expected-Profile-Id': profileId },
+    body: JSON.stringify(body),
   }, { schema: enquiryQuoteResponseSchema, idempotencyKey })
 }
 

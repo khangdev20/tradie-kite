@@ -8,7 +8,7 @@ vi.mock('../../src/services/internal-audit.service', () => ({ InternalAuditServi
 vi.mock('../../src/config/db', async () => {
   const { jobs } = await import('../../src/db/schema/jobs')
   const select: any = () => {
-    const chain: any = { from: () => chain, where: () => chain, orderBy: () => chain, limit: async () => [] }
+    const chain: any = { from: () => chain, where: () => chain, orderBy: () => chain, limit: () => chain, for: () => chain, then: (resolve: (rows: unknown[]) => void) => resolve([]) }
     return chain
   }
   const tx = {

@@ -89,7 +89,7 @@ test('one Worker serves the Panel, tenant-scoped Business API, webhook and gated
   const redisClient = new Redis(redis, { maxRetriesPerRequest: 0, retryStrategy: () => null })
   const queue = new Queue(BUSINESS_QUEUES.applyEvent, { connection: redisClient })
   let worker
-  const panelHost = 'localhost'
+  const panelHost = 'panel.example.test'
   try {
     await owner.insert(schema.templates).values({
       id: templateId, name: 'Worker fixture', status: 'live',
@@ -109,7 +109,20 @@ test('one Worker serves the Panel, tenant-scoped Business API, webhook and gated
     core.listen(0, '127.0.0.1')
     await once(core, 'listening')
     const config = join(fixture, 'wrangler.json')
-    const entry = resolve('.open-next/worker.js')
+    // Keep public origins valid in the production bundle. Only the test Worker
+    // forwards Core requests to the disposable HTTP fixture.
+    const entry = join(fixture, 'worker.mjs')
+    await writeFile(entry, `
+      import worker from ${JSON.stringify(resolve('.open-next/worker.js'))}
+      const upstream = globalThis.fetch.bind(globalThis)
+      globalThis.fetch = (input, init) => {
+        const request = new Request(input, init)
+        const url = new URL(request.url)
+        if (url.origin !== 'https://core.example.test') return upstream(request)
+        return upstream(new Request('http://127.0.0.1:${core.address().port}' + url.pathname + url.search, request))
+      }
+      export default worker
+    `)
     const workerConfig = {
       name: 'business-panel-local-test',
       main: entry,
@@ -118,9 +131,9 @@ test('one Worker serves the Panel, tenant-scoped Business API, webhook and gated
       assets: { binding: 'ASSETS', directory: resolve('.open-next/assets'), run_worker_first: true },
       r2_buckets: [{ binding: 'PUBLISHED_SITES', bucket_name: 'business-sites-fixture' }],
       vars: {
-        BUSINESS_LOCAL_PREVIEW: '1', BUSINESS_DATABASE_URL: database, BUSINESS_REDIS_URL: redis,
-        CORE_API_URL: `http://127.0.0.1:${core.address().port}`, PANEL_URL: `http://${panelHost}`,
-        CORE_AUTH_URL: `http://127.0.0.1:${core.address().port}/api/auth`, NEXT_PUBLIC_WEB_URL: `http://${panelHost}`,
+        BUSINESS_LOCAL_PREVIEW: '1', ENABLE_WEBSITE_ADDON: 'true', BUSINESS_DATABASE_URL: database, BUSINESS_REDIS_URL: redis,
+        CORE_API_URL: 'https://core.example.test', PANEL_URL: `https://${panelHost}`,
+        CORE_AUTH_URL: 'https://core.example.test/api/auth', NEXT_PUBLIC_WEB_URL: 'https://web.example.test',
         INTERNAL_SERVICE_TOKEN: serviceToken, OUTBOX_WEBHOOK_SECRET: webhookSecret,
         STOREFRONT_RATE_SECRET: 'worker-fixture-rate-secret-minimum-32',
         R2_ACCOUNT_ID: 'fixture', R2_ACCESS_KEY_ID: 'fixture', R2_SECRET_ACCESS_KEY: 'fixture', R2_BUCKET: 'fixture',

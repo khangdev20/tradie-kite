@@ -183,6 +183,13 @@
       "when": 1798761600000,
       "tag": "0025_panel_intake_links",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798761601000,
+      "tag": "0026_enquiry_quote",
+      "breakpoints": true
     }
   ]
 }

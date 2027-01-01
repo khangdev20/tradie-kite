@@ -1,6 +1,7 @@
 import type { StorefrontSnapshot } from './events'
 import type { EntitlementKey } from '@tradiemate/domain'
 import type {
+  QuoteFromEnquiry, MissedCalls, ImportPreview, ImportCommit, ImportResult,
   CreateJobFromEnquiryBody,
   CreateJobFromEnquiryResponse,
   OrgIntakeLink,
@@ -57,7 +58,7 @@ export type OrgEntitlements = {
 }
 
 export type SendSmsInput = SendSmsBody & { orgId: string; idempotencyKey: string }
-export type CreateJobFromEnquiryInput = CreateJobFromEnquiryBody & { orgId: string; idempotencyKey: string }
+export type CreateJobFromEnquiryInput = CreateJobFromEnquiryBody & { orgId: string; idempotencyKey: string; actorProfileId?: string }
 export type StartPaymentInput = StartPaymentBody & { orgId: string; idempotencyKey: string }
 
 /** Optional audit context forwarded as X-Actor-Profile-Id / X-Request-Id. */
@@ -91,6 +92,11 @@ export interface CoreApiClient {
   listActiveOrgs?(cursor?: string): Promise<CursorPage<{ id: string; version: number }>>
 
   /** POST /internal/orgs/:orgId/jobs/from-enquiry */
+  quoteFromEnquiry?(orgId: string, input: QuoteFromEnquiry, key: string, ctx: CoreCallContext): Promise<{ quoteId: string; customerId: string }>
+  archiveCall?(orgId: string, id: string, ctx: CoreCallContext): Promise<{ id: string }>
+  missedCalls?(orgId: string, ctx: CoreCallContext, id?: string): Promise<MissedCalls>
+  previewCustomers?(orgId: string, input: { csv: string }, ctx: CoreCallContext): Promise<ImportPreview>
+  importCustomers?(orgId: string, input: ImportCommit, key: string, ctx: CoreCallContext): Promise<ImportResult>
   createJobFromEnquiry(input: CreateJobFromEnquiryInput): Promise<CreateJobFromEnquiryResponse>
 
   /** Panel-independent org intake link management & resolution (ADR-0173). */

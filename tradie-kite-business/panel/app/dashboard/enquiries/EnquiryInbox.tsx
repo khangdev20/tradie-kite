@@ -6,7 +6,9 @@ import { createEnquiryBodySchema, type CustomerCandidate } from "@tradiemate/con
 import { cn } from "../../../lib/utils";
 import { LinkButton } from "../../../components/action-button";
 import { ConfirmDialog } from "../../../components/confirm";
-import { TextareaField } from "../../../components/form-controls";
+import { useEnquiryPhotos } from "../../../components/enquiry-photos";
+import { MissedCalls } from "./MissedCalls";
+import { TextField, TextareaField } from "../../../components/form-controls";
 import { EntryField, FormDialog, fieldIssues, useIntentKey, type FormIssues } from "../../../components/form-dialog";
 import { LoadMore } from "../../../components/load-more";
 import { EmptyState, ErrorState, LoadingState } from "../../../components/states";
@@ -78,13 +80,15 @@ function readCandidates(error: unknown): CustomerCandidate[] {
   );
 }
 
-function NewEnquiryDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+function NewEnquiryDialog({ photosEnabled, onClose, onCreated }: { photosEnabled: boolean; onClose: () => void; onCreated: (id: string) => void }) {
+  const attachments = useEnquiryPhotos();
   const create = useCreateEnquiry();
   const keyFor = useIntentKey();
   const [issues, setIssues] = useState<FormIssues>();
 
   function submit(formData: FormData) {
     const raw = {
+      photos: attachments.photos,
       name: String(formData.get("name") ?? "").trim(),
       phone: String(formData.get("phone") ?? "").trim(),
       email: String(formData.get("email") ?? "").trim() || undefined,
@@ -114,6 +118,7 @@ function NewEnquiryDialog({ onClose, onCreated }: { onClose: () => void; onCreat
     <FormDialog
       title="New enquiry"
       submitLabel="Save enquiry"
+      disabled={attachments.blocked}
       pending={create.isPending}
       error={create.error?.message}
       issues={issues}
@@ -155,6 +160,7 @@ function NewEnquiryDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         error={issues?.message}
         placeholder="What does the customer need done?"
       />
+      {photosEnabled && attachments.field}
     </FormDialog>
   );
 }
@@ -321,7 +327,10 @@ export function EnquiryInbox() {
   const [replyOpen, setReplyOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
-  const [intent, setIntent] = useState<{ id: string; name: string; key: string } | null>(null);
+  const [intent, setIntent] = useState<{ id: string; name: string; key: string; quote?: boolean } | null>(null);
+  const [amount, setAmount] = useState("");
+  const amountCents = /^\d{1,7}(?:\.\d{1,2})?$/.test(amount) ? Math.round(Number(amount) * 100) : 0;
+  const quoteKey = useIntentKey();
   const [candidates, setCandidates] = useState<CustomerCandidate[]>([]);
   const [customerChoice, setCustomerChoice] = useState<string>("new");
   const [booked, setBooked] = useState<{ enquiryId: string; jobId: string } | null>(null);
@@ -365,9 +374,27 @@ export function EnquiryInbox() {
     const opts = resolvingConflict
       ? (customerChoice === "new" ? { createNewCustomer: true } : { customerId: customerChoice })
       : undefined;
-    const key = resolvingConflict ? crypto.randomUUID() : intent.key;
+    if (intent.quote) {
+      const body = { ...opts, amountCents };
+      quote.mutate({ id: intent.id, key: quoteKey({ intent, body }), body }, {
+        onSuccess: res => {
+          setQuoted({ enquiryId: intent.id, quoteId: res.quoteId });
+          setIntent(null);
+          setCandidates([]);
+          setStatusNotice("Quote draft created from enquiry.");
+        },
+        onError: err => {
+          const found = readCandidates(err);
+          if (found.length) {
+            setCandidates(found);
+            setCustomerChoice("");
+          }
+        },
+      });
+      return;
+    }
     accept.mutate(
-      { id: intent.id, key, opts },
+      { id: intent.id, key: resolvingConflict ? quoteKey({ intent, opts }) : intent.key, opts },
       {
         onSuccess: ({ jobId }) => {
           setBooked({ enquiryId: intent.id, jobId });
@@ -379,7 +406,7 @@ export function EnquiryInbox() {
           const found = readCandidates(err);
           if (found.length > 0) {
             setCandidates(found);
-            setCustomerChoice(found[0].id);
+            setCustomerChoice("");
           }
         },
       },
@@ -408,6 +435,15 @@ export function EnquiryInbox() {
           })}
         </div>
         <div className="flex flex-wrap gap-2">
+          <MissedCalls onOpen={(call, isQuote) => {
+            setStatusFilter("All");
+            setSelection(call.id);
+            setAmount("");
+            accept.reset();
+            quote.reset();
+            setCandidates([]);
+            setIntent({ id: call.id, name: call.name, key: crypto.randomUUID(), quote: isQuote });
+          }} />
           {role === "owner" && (
             <Button type="button" variant="outline" size="sm" onClick={() => setLinkOpen(true)}>
               <Link2 className="size-4" aria-hidden="true" />
@@ -588,6 +624,19 @@ export function EnquiryInbox() {
                     {current.photoCount} {current.photoCount === 1 ? "photo" : "photos"} attached
                   </p>
                 )}
+                {!!current?.photos.length && (
+                  <div className="flex flex-wrap gap-2">
+                    {current.photos.map((photo, index) => photo.url ? (
+                      <a key={photo.id} className="rounded-md border p-1 focus-visible:ring-2" href={photo.url}
+                        target="_blank" rel="noreferrer" aria-label={`Open photo ${index + 1} in a new tab`}>
+                        {/* Authenticated image requests must include the current Panel cookie. */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img alt={`Enquiry photo ${index + 1}`} className="size-20 rounded object-cover" src={photo.url} />
+                      </a>
+                    ) : <span key={photo.id}>Photo unavailable</span>)}
+                    <Button variant="ghost" className="min-h-11" onClick={() => void detail.refetch()}>Refresh photos</Button>
+                  </div>
+                )}
                 {linkedQuoteId && (
                   <div>
                     <LinkButton variant="outline" size="sm" href={`/dashboard/quotes?quote=${encodeURIComponent(linkedQuoteId)}`}>
@@ -609,9 +658,11 @@ export function EnquiryInbox() {
                   <div className="flex flex-wrap gap-2 pt-2">
                     <Button
                       type="button"
+                      disabled={isClosed}
                       onClick={() => {
                         accept.reset();
                         setCandidates([]);
+                        quote.reset();
                         setIntent({ id: selected.id, name: selected.name, key: crypto.randomUUID() });
                       }}
                     >
@@ -627,24 +678,14 @@ export function EnquiryInbox() {
                     >
                       Reply by SMS
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={quote.isPending}
-                      onClick={() => {
-                        quote.mutate(
-                          { id: selected.id, key: crypto.randomUUID() },
-                          {
-                            onSuccess: (res) => {
-                              setQuoted({ enquiryId: selected.id, quoteId: res.quoteId });
-                              setStatusNotice(res.quoteId ? "Quote draft created from enquiry." : "Enquiry marked as quoted.");
-                            },
-                          },
-                        );
-                      }}
-                    >
-                      {quote.isPending ? "Creating quote…" : "Create quote"}
-                    </Button>
+                    {!linkedQuoteId && !isClosed && (
+                      <Button type="button" variant="outline" onClick={() => {
+                        quote.reset();
+                        setAmount("");
+                        setCandidates([]);
+                        setIntent({ id: selected.id, name: selected.name, key: crypto.randomUUID(), quote: true });
+                      }}>Create quote</Button>
+                    )}
                     {!isClosed && (
                       <Button
                         type="button"
@@ -660,11 +701,6 @@ export function EnquiryInbox() {
                   </div>
                 ) : null}
 
-                {quote.error && (
-                  <Alert variant="destructive">
-                    <AlertDescription>{quote.error.message}</AlertDescription>
-                  </Alert>
-                )}
               </CardContent>
             </Card>
           </div>
@@ -673,8 +709,10 @@ export function EnquiryInbox() {
 
       {newOpen && (
         <NewEnquiryDialog
+          photosEnabled={!!enquiries.data?.pages[0]?.photosEnabled}
           onClose={() => setNewOpen(false)}
           onCreated={(id) => {
+            setStatusFilter("All");
             setSelection(id);
             setStatusNotice("Enquiry saved to your inbox.");
           }}
@@ -750,22 +788,26 @@ export function EnquiryInbox() {
 
       <ConfirmDialog
         open={!!intent}
-        title={candidates.length > 0 ? "Choose matching customer" : "Add this enquiry to your jobs?"}
-        confirmLabel={candidates.length > 0 ? "Confirm & add job" : "Add job"}
-        pending={accept.isPending}
+        title={candidates.length ? "Choose matching customer" : intent?.quote ? "Create a quote draft" : "Add this enquiry to your jobs?"}
+        confirmLabel={intent?.quote ? "Save draft" : candidates.length ? "Confirm & add job" : "Add job"}
+        disabled={(!!intent?.quote && !amountCents) || (!!candidates.length && !customerChoice)}
+        pending={accept.isPending || quote.isPending}
         onCancel={() => {
           setIntent(null);
           setCandidates([]);
         }}
         onConfirm={submitAccept}
       >
+        {intent?.quote && <TextField label="Labour amount (AUD, excluding GST)" inputMode="decimal"
+          value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00"
+          error={amount && !amountCents ? "Enter a positive price with up to two decimal places." : undefined} />}
         {candidates.length > 0 ? (
           <div className="space-y-3">
             <p>
               Another customer record uses this phone number. Select which customer to link, or create a new customer for{" "}
               <strong className="text-foreground">{intent?.name}</strong>:
             </p>
-            <fieldset className="space-y-2">
+            <fieldset className="max-h-[32dvh] space-y-2 overflow-y-auto">
               <legend className="sr-only">Customer selection</legend>
               {candidates.map((c) => (
                 <label
@@ -798,9 +840,11 @@ export function EnquiryInbox() {
             </fieldset>
           </div>
         ) : (
+          intent?.quote ? <p>Save a draft for {intent.name}. You can edit it before sharing. No message will be sent.</p> :
           <p>Create an unscheduled job for {intent?.name} and mark the enquiry as booked.</p>
         )}
-        {accept.error && candidates.length === 0 && (
+        {intent?.quote && quote.error && !readCandidates(quote.error).length && <p role="alert">{quote.error.message}</p>}
+        {!intent?.quote && accept.error && !readCandidates(accept.error).length && (
           <p role="alert" className="mt-2 font-medium text-destructive">{accept.error.message}</p>
         )}
       </ConfirmDialog>

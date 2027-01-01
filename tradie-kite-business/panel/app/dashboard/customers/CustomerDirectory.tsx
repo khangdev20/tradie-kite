@@ -22,6 +22,7 @@ import { Separator } from "../../../components/ui/separator";
 import { formatAUD } from "../../../lib/format";
 import { useMediaQuery } from "../../../lib/use-media-query";
 import { usePanelSession } from "../../panel-session";
+import { CustomerImport } from './CustomerImport';
 import { NewCustomer } from "./NewCustomer";
 
 const filters = {
@@ -125,23 +126,26 @@ function Directory({ linkedCustomer }: { linkedCustomer: string | null }) {
       title="Customers"
       actions={
         !detailOnly && (
-          <Button type="button" onClick={() => setCreating(true)}>
-            <Plus className="size-4" aria-hidden="true" />
-            Add customer
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <CustomerImport />
+            <Button type="button" onClick={() => setCreating(true)}>
+              <Plus className="size-4" aria-hidden="true" />
+              Add customer
+            </Button>
+          </div>
         )
       }
     >
       {creating && (
         <NewCustomer
           onClose={() => setCreating(false)}
-          onCreated={(id) => {
+          onCreated={(id, existing) => {
             setCreating(false);
             setQuery("");
             setFilter("All");
             setOwingOnly(false);
             selectCustomer(id);
-            setNotice("Customer added.");
+            setNotice(existing ? "Existing customer selected." : "Customer added.");
           }}
         />
       )}

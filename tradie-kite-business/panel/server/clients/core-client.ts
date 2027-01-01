@@ -167,9 +167,17 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
       return { orgId, version: data.version, flags: data.flags }
     },
 
+    quoteFromEnquiry: (orgId, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/quotes/from-enquiry`, body, { idempotencyKey, ...ctx }),
+    archiveCall: (orgId, id, ctx) => post(`${org(orgId)}/missed-calls/${encodeURIComponent(id)}/archive`, {}, ctx),
+    missedCalls: (orgId, ctx, id) => get(`${org(orgId)}/missed-calls`, id ? { id } : undefined, ctx),
+    previewCustomers: (orgId, body, ctx) => post(`${org(orgId)}/imports/preview`, body, ctx, 15000),
+    importCustomers: (orgId, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/imports/commit`, body, { idempotencyKey, ...ctx }, 20000),
+
     async createJobFromEnquiry(input: CreateJobFromEnquiryInput) {
-      const { orgId, idempotencyKey, ...body } = input
-      return post(`/internal/orgs/${encodeURIComponent(orgId)}/jobs/from-enquiry`, body, { idempotencyKey })
+      const { orgId, idempotencyKey, actorProfileId, ...body } = input
+      return post(`/internal/orgs/${encodeURIComponent(orgId)}/jobs/from-enquiry`, body, { idempotencyKey, actorProfileId })
     },
 
     getIntakeLink: (orgId, ctx) => get(`${org(orgId)}/intake-link`, undefined, ctx),

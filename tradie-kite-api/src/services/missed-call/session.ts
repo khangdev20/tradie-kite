@@ -8,7 +8,7 @@ import type { VerifiedInbound, VerifiedOutgoing, VerifiedSip } from './webhooks'
 // route, credential or dependency on the production Voice Agent configuration.
 type PilotOptions = {
   access: () => VoiceAccess
-  save: (input: ConfirmedMessage) => Promise<string>
+  save?: (input: ConfirmedMessage) => Promise<string>
   now: () => number
   business: string
   legASeconds: number
@@ -242,7 +242,8 @@ export class MissedCallPilot {
         // Reserve before yielding. Duplicate keys cannot race another write.
         call.stage = 'saving'
         try {
-          const messageId = await this.options.save({
+          const save = this.options.save ?? (await import('./inbox.js')).saveConfirmedMessage
+          const messageId = await save({
             scope: { ...call.scope }, providerCallId: call.inbound.sessionId, confirmedAt: now, message: call.candidate,
           })
           if (this.current !== call || call.stage !== 'saving') return ignore
