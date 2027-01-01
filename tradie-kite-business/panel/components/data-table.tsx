@@ -83,7 +83,7 @@ export function DataRow({ cells, columns, selected, onSelect }: {
 
 export function DashboardTable({ label, columns, rows }: TableProps & { rows: ReactNode[][] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <div className="overflow-x-auto border-y border-border bg-background">
       <DataTable label={label} columns={columns}>
         {rows.map((cells, index) => <DataRow key={index} cells={cells} columns={columns} />)}
       </DataTable>

@@ -10,7 +10,6 @@ import { StatusBadge } from '../../../components/status-badge'
 import { SummaryMetrics } from '../../../components/summary-metrics'
 import { Alert, AlertDescription } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table'
 import { useInsightsProfitability, useInsightsSuburbs, useLatestDigest } from '../../../lib/queries/facade'
 import type { InsightsPeriod } from '../../../lib/api/facade'
@@ -135,228 +134,210 @@ function OwnerInsights() {
             </Alert>
           )}
 
-          <div className="grid min-w-0 gap-6 xl:grid-cols-12">
-            <section aria-labelledby="profitability-title" className="min-w-0 xl:col-span-8">
-              <Card className="gap-0 overflow-hidden py-0">
-                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
-                  <div className="space-y-0.5">
-                    <CardTitle className="flex items-center gap-2 text-base font-semibold">
-                      <TrendingUp className="size-4 text-primary" aria-hidden="true" />
-                      <h2 id="profitability-title">Job Profitability by Service</h2>
-                    </CardTitle>
-                    <CardDescription>Paid revenue vs. job-linked expenses (AUD, ex GST).</CardDescription>
-                  </div>
-                </CardHeader>
-                <CardContent className="p-0">
-                  {prof.byJobType.length === 0 ? (
-                    <div className="p-6">
-                      <EmptyState
-                        title="No completed jobs in this period"
-                        message="Profitability by service appears once jobs are completed and invoiced."
-                      />
-                    </div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <Table>
-                        <TableCaption className="sr-only">Job profitability grouped by service type</TableCaption>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead scope="col">Service</TableHead>
-                            <TableHead scope="col" className="text-right">Jobs</TableHead>
-                            <TableHead scope="col" className="text-right">Revenue</TableHead>
-                            <TableHead scope="col" className="text-right">Margin</TableHead>
-                            <TableHead scope="col" className="text-right">Quoted / Actual</TableHead>
-                            <TableHead scope="col">Data quality</TableHead>
+          <div className="grid min-w-0 gap-8 xl:grid-cols-12">
+            <section aria-labelledby="profitability-title" className="min-w-0 space-y-3 xl:col-span-8">
+              <div className="space-y-0.5">
+                <h2 id="profitability-title" className="flex items-center gap-2 text-base font-semibold text-foreground">
+                  <TrendingUp className="size-4 text-primary" aria-hidden="true" />
+                  Job Profitability by Service
+                </h2>
+                <p className="text-xs text-muted-foreground">Paid revenue vs. job-linked expenses (AUD, ex GST).</p>
+              </div>
+              {prof.byJobType.length === 0 ? (
+                <EmptyState
+                  title="No completed jobs in this period"
+                  message="Profitability by service appears once jobs are completed and invoiced."
+                />
+              ) : (
+                <div className="overflow-x-auto border-y border-border">
+                  <Table>
+                    <TableCaption className="sr-only">Job profitability grouped by service type</TableCaption>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead scope="col">Service</TableHead>
+                        <TableHead scope="col" className="text-right">Jobs</TableHead>
+                        <TableHead scope="col" className="text-right">Revenue</TableHead>
+                        <TableHead scope="col" className="text-right">Margin</TableHead>
+                        <TableHead scope="col" className="text-right">Quoted / Actual</TableHead>
+                        <TableHead scope="col">Data quality</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {prof.byJobType.map((row) => {
+                        const rowIncomplete = row.incompleteCostCount > 0 || row.incompleteTimeCount > 0
+                        return (
+                          <TableRow key={row.jobTypeId ?? row.name}>
+                            <TableCell className="font-medium text-foreground">{row.name}</TableCell>
+                            <TableCell className="text-right tabular-nums">{row.jobsCount}</TableCell>
+                            <TableCell className="text-right font-medium tabular-nums">
+                              {formatAUD(row.revenueCents)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {row.grossMarginPct != null ? `${row.grossMarginPct}%` : '—'}
+                            </TableCell>
+                            <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
+                              {formatDuration(row.avgQuotedMinutes)} / {formatDuration(row.avgActualMinutes)}
+                            </TableCell>
+                            <TableCell>
+                              {rowIncomplete ? (
+                                <StatusBadge tone="warning">Incomplete cost/time data</StatusBadge>
+                              ) : (
+                                <StatusBadge tone="positive">Complete</StatusBadge>
+                              )}
+                            </TableCell>
                           </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {prof.byJobType.map((row) => {
-                            const rowIncomplete = row.incompleteCostCount > 0 || row.incompleteTimeCount > 0
-                            return (
-                              <TableRow key={row.jobTypeId ?? row.name}>
-                                <TableCell className="font-medium text-foreground">{row.name}</TableCell>
-                                <TableCell className="text-right tabular-nums">{row.jobsCount}</TableCell>
-                                <TableCell className="text-right font-medium tabular-nums">
-                                  {formatAUD(row.revenueCents)}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {row.grossMarginPct != null ? `${row.grossMarginPct}%` : '—'}
-                                </TableCell>
-                                <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
-                                  {formatDuration(row.avgQuotedMinutes)} / {formatDuration(row.avgActualMinutes)}
-                                </TableCell>
-                                <TableCell>
-                                  {rowIncomplete ? (
-                                    <StatusBadge tone="warning">Incomplete cost/time data</StatusBadge>
-                                  ) : (
-                                    <StatusBadge tone="positive">Complete</StatusBadge>
-                                  )}
-                                </TableCell>
-                              </TableRow>
-                            )
-                          })}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
             </section>
 
-            <section aria-labelledby="digest-preview-title" className="min-w-0 xl:col-span-4">
-              <Card className="gap-0 overflow-hidden py-0">
-                <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border px-5 py-4">
-                  <div className="space-y-0.5">
-                    <h2 id="digest-preview-title" className="text-base font-semibold text-foreground">
-                      Monday Digest
-                    </h2>
-                    {dig && (
-                      <p className="text-xs text-muted-foreground">
-                        Last week · {formatDate(dig.weekStart, 'UTC')} – {formatDate(dig.weekEnd, 'UTC')}
+            <section aria-labelledby="digest-preview-title" className="min-w-0 space-y-4 xl:col-span-4 xl:border-l xl:border-border xl:pl-6">
+              <div className="flex items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <h2 id="digest-preview-title" className="text-base font-semibold text-foreground">
+                    Monday Digest
+                  </h2>
+                  {dig && (
+                    <p className="text-xs text-muted-foreground">
+                      Last week · {formatDate(dig.weekStart, 'UTC')} – {formatDate(dig.weekEnd, 'UTC')}
+                    </p>
+                  )}
+                </div>
+                <Button variant="link" size="sm" asChild className="px-0">
+                  <Link href="/dashboard/digest">
+                    Open
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+              <div className="space-y-4">
+                {digest.isLoading && <LoadingState label="Loading Monday digest" rows={2} />}
+                {digest.error && (
+                  <ErrorState message={digest.error.message} onRetry={() => digest.refetch()} />
+                )}
+                {dig && (
+                  <>
+                    <dl className="grid grid-cols-2 gap-3 rounded-md border border-border bg-surface-subtle p-3.5 text-sm">
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Paid last week</dt>
+                        <dd className="mt-0.5 font-bold tabular-nums text-foreground">
+                          {formatAUD(dig.summary.paidLastWeekCents)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Overdue</dt>
+                        <dd className="mt-0.5 font-bold tabular-nums text-foreground">
+                          {formatAUD(dig.summary.overdueCents)}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {dig.priorities.length > 0 ? (
+                      <ol className="divide-y divide-border border-y border-border">
+                        {dig.priorities.map((item, idx) => (
+                          <li key={item.id} className="flex gap-3 py-3">
+                            <span
+                              aria-hidden="true"
+                              className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums"
+                            >
+                              {idx + 1}
+                            </span>
+                            <div className="min-w-0 space-y-1">
+                              <p className="text-sm font-medium text-foreground">{item.title}</p>
+                              <p className="text-xs text-muted-foreground">{item.detail}</p>
+                              <Link
+                                href={item.href}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-primary-hover"
+                              >
+                                {item.actionLabel}
+                                <ArrowRight className="size-3" aria-hidden="true" />
+                              </Link>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        Nothing urgent flagged for Monday — all caught up.
                       </p>
                     )}
-                  </div>
-                  <Button variant="link" size="sm" asChild className="px-0">
-                    <Link href="/dashboard/digest">
-                      Open
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                </CardHeader>
-                <CardContent className="space-y-4 px-5 py-4">
-                  {digest.isLoading && <LoadingState label="Loading Monday digest" rows={2} />}
-                  {digest.error && (
-                    <ErrorState message={digest.error.message} onRetry={() => digest.refetch()} />
-                  )}
-                  {dig && (
-                    <>
-                      <dl className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-surface-container p-3.5 text-sm">
-                        <div>
-                          <dt className="text-xs text-muted-foreground">Paid last week</dt>
-                          <dd className="mt-0.5 font-bold tabular-nums text-foreground">
-                            {formatAUD(dig.summary.paidLastWeekCents)}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-xs text-muted-foreground">Overdue</dt>
-                          <dd className="mt-0.5 font-bold tabular-nums text-foreground">
-                            {formatAUD(dig.summary.overdueCents)}
-                          </dd>
-                        </div>
-                      </dl>
-
-                      {dig.priorities.length > 0 ? (
-                        <ol className="divide-y divide-border">
-                          {dig.priorities.map((item, idx) => (
-                            <li key={item.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                              <span
-                                aria-hidden="true"
-                                className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums"
-                              >
-                                {idx + 1}
-                              </span>
-                              <div className="min-w-0 space-y-1">
-                                <p className="text-sm font-medium text-foreground">{item.title}</p>
-                                <p className="text-xs text-muted-foreground">{item.detail}</p>
-                                <Link
-                                  href={item.href}
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-primary-hover"
-                                >
-                                  {item.actionLabel}
-                                  <ArrowRight className="size-3" aria-hidden="true" />
-                                </Link>
-                              </div>
-                            </li>
-                          ))}
-                        </ol>
-                      ) : (
-                        <p className="text-sm text-muted-foreground">
-                          Nothing urgent flagged for Monday — all caught up.
-                        </p>
-                      )}
-                      <p className="text-xs text-muted-foreground">{dig.basNote}</p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
+                    <p className="text-xs text-muted-foreground">{dig.basNote}</p>
+                  </>
+                )}
+              </div>
             </section>
           </div>
         </>
       )}
 
-      <section aria-labelledby="suburbs-title" className="min-w-0">
-        <Card className="gap-0 overflow-hidden py-0">
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
-            <div className="space-y-0.5">
-              <CardTitle className="flex items-center gap-2 text-base font-semibold">
-                <MapPin className="size-4 text-primary" aria-hidden="true" />
-                <h2 id="suburbs-title">Top Suburbs</h2>
-              </CardTitle>
-              <CardDescription>
-                Completed jobs, revenue (AUD, ex GST), average job value, and recorded commute time by suburb.
-              </CardDescription>
+      <section aria-labelledby="suburbs-title" className="min-w-0 space-y-3 border-t border-border pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <h2 id="suburbs-title" className="flex items-center gap-2 text-base font-semibold text-foreground">
+              <MapPin className="size-4 text-primary" aria-hidden="true" />
+              Top Suburbs
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Completed jobs, revenue (AUD, ex GST), average job value, and recorded commute time by suburb.
+            </p>
+          </div>
+          {sub && sub.unassignedSuburbJobsCount > 0 && (
+            <StatusBadge tone="neutral">
+              {sub.unassignedSuburbJobsCount} {sub.unassignedSuburbJobsCount === 1 ? 'job' : 'jobs'} without suburb
+            </StatusBadge>
+          )}
+        </div>
+        {suburbs.isLoading && <LoadingState label="Loading suburb insights" rows={3} />}
+        {suburbs.error && (
+          <ErrorState message={suburbs.error.message} onRetry={() => suburbs.refetch()} />
+        )}
+        {sub && (
+          sub.suburbs.length === 0 ? (
+            <EmptyState
+              title="No suburb breakdown yet"
+              message="Suburb revenue and drive times appear once jobs with suburbs are completed."
+            />
+          ) : (
+            <div className="overflow-x-auto border-y border-border">
+              <Table>
+                <TableCaption className="sr-only">Revenue and average travel time by suburb</TableCaption>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead scope="col">Suburb</TableHead>
+                    <TableHead scope="col" className="text-right">Jobs</TableHead>
+                    <TableHead scope="col" className="text-right">Revenue (ex GST)</TableHead>
+                    <TableHead scope="col" className="text-right">Avg. job</TableHead>
+                    <TableHead scope="col" className="text-right">Avg. drive</TableHead>
+                    <TableHead scope="col" className="text-right">Avg. on-site</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sub.suburbs.map((row) => (
+                    <TableRow key={row.suburb}>
+                      <TableCell className="font-medium text-foreground">{row.suburb}</TableCell>
+                      <TableCell className="text-right tabular-nums">{row.jobsCount}</TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {formatAUD(row.revenueCents)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {row.avgJobCents != null ? formatAUD(row.avgJobCents) : '—'}
+                      </TableCell>
+                      <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
+                        {formatDuration(row.avgTravelMinutes)}
+                      </TableCell>
+                      <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
+                        {formatDuration(row.avgActualMinutes)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
-            {sub && sub.unassignedSuburbJobsCount > 0 && (
-              <StatusBadge tone="neutral">
-                {sub.unassignedSuburbJobsCount} {sub.unassignedSuburbJobsCount === 1 ? 'job' : 'jobs'} without suburb
-              </StatusBadge>
-            )}
-          </CardHeader>
-          <CardContent className="p-0">
-            {suburbs.isLoading && <div className="p-5"><LoadingState label="Loading suburb insights" rows={3} /></div>}
-            {suburbs.error && (
-              <div className="p-5">
-                <ErrorState message={suburbs.error.message} onRetry={() => suburbs.refetch()} />
-              </div>
-            )}
-            {sub && (
-              sub.suburbs.length === 0 ? (
-                <div className="p-6">
-                  <EmptyState
-                    title="No suburb breakdown yet"
-                    message="Suburb revenue and drive times appear once jobs with suburbs are completed."
-                  />
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableCaption className="sr-only">Revenue and average travel time by suburb</TableCaption>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead scope="col">Suburb</TableHead>
-                        <TableHead scope="col" className="text-right">Jobs</TableHead>
-                        <TableHead scope="col" className="text-right">Revenue (ex GST)</TableHead>
-                        <TableHead scope="col" className="text-right">Avg. job</TableHead>
-                        <TableHead scope="col" className="text-right">Avg. drive</TableHead>
-                        <TableHead scope="col" className="text-right">Avg. on-site</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {sub.suburbs.map((row) => (
-                        <TableRow key={row.suburb}>
-                          <TableCell className="font-medium text-foreground">{row.suburb}</TableCell>
-                          <TableCell className="text-right tabular-nums">{row.jobsCount}</TableCell>
-                          <TableCell className="text-right font-medium tabular-nums">
-                            {formatAUD(row.revenueCents)}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {row.avgJobCents != null ? formatAUD(row.avgJobCents) : '—'}
-                          </TableCell>
-                          <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
-                            {formatDuration(row.avgTravelMinutes)}
-                          </TableCell>
-                          <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
-                            {formatDuration(row.avgActualMinutes)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )
-            )}
-          </CardContent>
-        </Card>
+          )
+        )}
       </section>
     </PanelPage>
   )

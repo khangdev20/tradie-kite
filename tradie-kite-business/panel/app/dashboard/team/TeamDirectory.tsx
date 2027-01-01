@@ -1,15 +1,22 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
+  AlertCircle,
   AlertTriangle,
+  BadgeCheck,
+  Briefcase,
+  Calendar,
   Check,
+  CheckCircle2,
   Copy,
   KeyRound,
   Minus,
   RefreshCw,
+  Search,
   ShieldCheck,
-  UserMinus,
+  Table2,
+  User,
   UserPlus,
 } from 'lucide-react'
 import { ConfirmDialog } from '../../../components/confirm'
@@ -17,11 +24,16 @@ import { useIntentKey } from '../../../components/form-dialog'
 import { TextField } from '../../../components/form-controls'
 import { SegmentedControl } from '../../../components/segmented-control'
 import { EmptyState, ErrorState, LoadingState } from '../../../components/states'
-import { StatusBadge, type StatusTone } from '../../../components/status-badge'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
-import { Avatar, AvatarFallback } from '../../../components/ui/avatar'
 import { Button } from '../../../components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../../components/ui/dialog'
 import {
   Table,
   TableBody,
@@ -40,12 +52,8 @@ import {
   useRevokeTeamInvite,
   useTeamDirectory,
 } from '../../../lib/queries/facade'
+import { cn } from '../../../lib/utils'
 import { usePanelSession } from '../../panel-session'
-
-const VIEW_OPTIONS = [
-  { value: 'people', label: 'People & licences' },
-  { value: 'roles', label: 'Roles & access' },
-] as const
 
 const INVITE_ROLE_OPTIONS = [
   { value: 'tradie', label: 'Tradie' },
@@ -80,6 +88,12 @@ const TRADE_LABELS: Record<string, string> = {
   OTHER: 'Tradesperson',
 }
 
+const AVATAR_TONES = [
+  'bg-primary-container text-primary-container-foreground',
+  'bg-info-container text-info-container-foreground',
+  'bg-warning-container text-warning-container-foreground',
+]
+
 function initials(name: string): string {
   return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('') || '?'
 }
@@ -113,20 +127,6 @@ function formatDateTime(iso: string | null, timeZone: string): string | null {
   }
 }
 
-function licenceBadge(member: TeamMember, timeZone: string): { tone: StatusTone; label: string } {
-  const exp = formatDate(member.licenceExpiresAt, timeZone)
-  switch (member.licenceStatus) {
-    case 'ok':
-      return { tone: 'positive', label: exp ? `Verified · ends ${exp}` : 'Verified' }
-    case 'expiring':
-      return { tone: 'warning', label: exp ? `Expiring ${exp}` : 'Expiring within 60 days' }
-    case 'blocked':
-      return { tone: 'danger', label: member.expiredCount > 0 ? 'Expired · blocked from new jobs' : 'Pending verification · blocked' }
-    default:
-      return { tone: 'neutral', label: 'No licence on file' }
-  }
-}
-
 function roleLabel(role: TeamMember['role']): string {
   if (role === 'owner') return 'Owner'
   if (role === 'manager') return 'Manager'
@@ -136,11 +136,16 @@ function roleLabel(role: TeamMember['role']): string {
 export function TeamDirectory() {
   const session = usePanelSession()
   const isOwner = session.role === 'owner'
-  const [section, setSection] = useState<'people' | 'roles'>('people')
+  const [tab, setTab] = useState<'table' | 'invites' | 'roles'>('table')
+  const [search, setSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState<'all' | 'owner' | 'manager' | 'tradie'>('all')
+  const [complianceFilter, setComplianceFilter] = useState<'all' | 'ok' | 'expiring' | 'blocked' | 'none_on_file'>('all')
+
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [joinCodeOpen, setJoinCodeOpen] = useState(false)
   const [invitePhone, setInvitePhone] = useState('')
   const [inviteName, setInviteName] = useState('')
   const [inviteRole, setInviteRole] = useState<TeamAssignableRole>('tradie')
-  const [confirmInviteOpen, setConfirmInviteOpen] = useState(false)
   const [memberToRemove, setMemberToRemove] = useState<TeamMember | null>(null)
   const [memberRoleChange, setMemberRoleChange] = useState<{ member: TeamMember; nextRole: TeamAssignableRole } | null>(null)
   const [revealedJoinCode, setRevealedJoinCode] = useState<string | null>(null)
@@ -156,6 +161,22 @@ export function TeamDirectory() {
   const changeRole = useChangeTeamMemberRole()
   const removeMember = useRemoveTeamMember()
 
+  const directory = teamQuery.data
+
+  const filteredMembers = useMemo(() => {
+    const members = directory?.members ?? []
+    const q = search.trim().toLowerCase()
+    return members.filter((m) => {
+      if (roleFilter !== 'all' && m.role !== roleFilter) return false
+      if (complianceFilter !== 'all' && m.licenceStatus !== complianceFilter) return false
+      if (q) {
+        const trade = m.tradeType ? (TRADE_LABELS[m.tradeType] ?? m.tradeType) : ''
+        if (!`${m.displayName} ${m.role} ${trade}`.toLowerCase().includes(q)) return false
+      }
+      return true
+    })
+  }, [complianceFilter, directory?.members, roleFilter, search])
+
   if (teamQuery.isPending) {
     return <LoadingState label="Loading team directory" rows={5} />
   }
@@ -169,15 +190,13 @@ export function TeamDirectory() {
     )
   }
 
-  const directory = teamQuery.data
   if (!directory) return null
 
   const tz = directory.timezone || session.timezone || 'Australia/Brisbane'
-  const attentionMembers = directory.members.filter(
-    (m) => m.licenceStatus === 'blocked' || m.licenceStatus === 'expiring',
-  )
+  const blockedCount = directory.members.filter((m) => m.licenceStatus === 'blocked').length
+  const expiringCount = directory.members.filter((m) => m.licenceStatus === 'expiring').length
 
-  function handleInviteSubmit(e: React.FormEvent) {
+  function handleSubmitInvite(e: React.FormEvent) {
     e.preventDefault()
     setErrorNotice('')
     setStatusNotice('')
@@ -185,10 +204,6 @@ export function TeamDirectory() {
       setErrorNotice('Enter an Australian mobile number before sending an invite.')
       return
     }
-    setConfirmInviteOpen(true)
-  }
-
-  function handleConfirmInvite() {
     const body = {
       phone: invitePhone.trim(),
       role: inviteRole,
@@ -198,7 +213,7 @@ export function TeamDirectory() {
       { body, idempotencyKey: intentKey(body) },
       {
         onSuccess: (created) => {
-          setConfirmInviteOpen(false)
+          setInviteOpen(false)
           setInvitePhone('')
           setInviteName('')
           setErrorNotice('')
@@ -207,7 +222,6 @@ export function TeamDirectory() {
           )
         },
         onError: (err) => {
-          setConfirmInviteOpen(false)
           setErrorNotice(err.message || 'Could not create team invite.')
         },
       },
@@ -310,34 +324,73 @@ export function TeamDirectory() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl
-          label="Team sections"
-          options={[...VIEW_OPTIONS]}
-          value={section}
-          onChange={(v) => setSection(v as 'people' | 'roles')}
-        />
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <StatusBadge tone="neutral">
-            {directory.seatLimit
-              ? `${directory.activeCount} of ${directory.seatLimit} seats used`
-              : `${directory.activeCount} active ${directory.activeCount === 1 ? 'member' : 'members'}`}
-          </StatusBadge>
-          {!isOwner && <StatusBadge tone="neutral">Manager view · Read only</StatusBadge>}
+    <div className="flex flex-col gap-5">
+      {/* Page Title + Count Chip + Inline Join Code & Invite CTA (Stitch Airy SaaS) */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl leading-8 font-semibold tracking-[-0.02em] text-foreground">
+              Team &amp; Licences
+            </h1>
+            <span className="inline-flex items-center justify-center rounded border border-border bg-surface-container px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+              {directory.activeCount}
+            </span>
+            {directory.seatLimit && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                of {directory.seatLimit} seats
+              </span>
+            )}
+            {!isOwner && (
+              <span className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                Manager view · Read only
+              </span>
+            )}
+          </div>
+          <p className="text-[13px] leading-[18px] text-muted-foreground">
+            Manage crew roles, 6-character mobile join codes, multi-org busy visibility, and trade licences.
+          </p>
         </div>
+
+        {isOwner && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setJoinCodeOpen(true)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-surface-subtle px-3 text-sm transition-colors duration-150 outline-none hover:bg-surface-container focus-visible:ring-[3px] focus-visible:ring-ring/25"
+            >
+              <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                Join code
+              </span>
+              <span className="font-mono text-sm font-semibold tracking-wider text-primary tabular-nums">
+                {revealedJoinCode ?? (directory.joinCode?.active ? 'ACTIVE' : 'OFF')}
+              </span>
+            </button>
+            <Button
+              type="button"
+              className="min-h-11 gap-1.5"
+              onClick={() => {
+                setErrorNotice('')
+                setInviteOpen(true)
+              }}
+            >
+              <UserPlus className="size-4" aria-hidden="true" />
+              <span>Invite member</span>
+            </Button>
+          </div>
+        )}
       </div>
 
-      <div aria-live="polite" className="space-y-2">
+      {/* Live Feedback Region */}
+      <div aria-live="polite" className="space-y-2 empty:hidden">
         {statusNotice && (
-          <Alert className="border-primary/25 bg-primary-container text-primary-container-foreground">
+          <Alert className="border-primary/25 bg-primary-container/60 text-primary-container-foreground">
             <ShieldCheck className="size-4" aria-hidden="true" />
             <AlertDescription className="font-medium text-primary-container-foreground">
               {statusNotice}
             </AlertDescription>
           </Alert>
         )}
-        {errorNotice && (
+        {errorNotice && !inviteOpen && (
           <Alert variant="destructive">
             <AlertTriangle className="size-4" aria-hidden="true" />
             <AlertTitle>Action could not be completed</AlertTitle>
@@ -346,375 +399,548 @@ export function TeamDirectory() {
         )}
       </div>
 
-      {section === 'people' ? (
-        <div className="space-y-6">
-          {attentionMembers.length > 0 && (
-            <Alert className="border-warning/25 bg-warning-container text-warning-container-foreground">
-              <AlertTriangle className="size-4" aria-hidden="true" />
-              <AlertDescription className="text-warning-container-foreground">
-                <strong className="font-semibold">
-                  {attentionMembers.length} {attentionMembers.length === 1 ? 'person needs' : 'people need'} licence attention.
-                </strong>{' '}
-                {attentionMembers.map((m) => m.displayName).join(', ')} — crew with missing or expired licences cannot be assigned to new jobs until updated.
-              </AlertDescription>
-            </Alert>
-          )}
+      {/* 2-Tier Compact Control Bar */}
+      <div className="flex flex-col gap-3">
+        {/* Tier 1: Flat View Tabs (Left) + Inline Search (Right) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-2.5">
+          <div role="tablist" aria-label="Team view" className="flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'table'}
+              onClick={() => setTab('table')}
+              className={cn(
+                'inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25',
+                tab === 'table'
+                  ? 'bg-surface-container font-semibold text-foreground'
+                  : 'font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground',
+              )}
+            >
+              <Table2 className={cn('size-4', tab === 'table' && 'text-primary')} aria-hidden="true" />
+              <span>Table</span>
+            </button>
+            {isOwner && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'invites'}
+                onClick={() => setTab('invites')}
+                className={cn(
+                  'inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25',
+                  tab === 'invites'
+                    ? 'bg-surface-container font-semibold text-foreground'
+                    : 'font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground',
+                )}
+              >
+                <UserPlus className={cn('size-4', tab === 'invites' && 'text-primary')} aria-hidden="true" />
+                <span>Pending invites</span>
+                {directory.invites.length > 0 && (
+                  <span className="rounded bg-background px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground border border-border">
+                    {directory.invites.length}
+                  </span>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'roles'}
+              onClick={() => setTab('roles')}
+              className={cn(
+                'inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25',
+                tab === 'roles'
+                  ? 'bg-surface-container font-semibold text-foreground'
+                  : 'font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground',
+              )}
+            >
+              <ShieldCheck className={cn('size-4', tab === 'roles' && 'text-primary')} aria-hidden="true" />
+              <span>Roles &amp; access</span>
+            </button>
+          </div>
 
-          {directory.members.length === 0 ? (
-            <EmptyState
-              title="No active crew profiles yet"
-              message="Invite your first team member or generate an on-site join code to start scheduling crew."
-            />
-          ) : (
-            <Card className="min-w-0">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Crew &amp; licence readiness</CardTitle>
-                <CardDescription>
-                  Each person manages and shares their own trade documents from the TradieKite app.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto rounded-lg border border-border">
-                  <Table aria-label="Team members">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Person</TableHead>
-                        <TableHead>Role</TableHead>
-                        <TableHead>Licences &amp; documents</TableHead>
-                        <TableHead className="text-right">Jobs this week</TableHead>
-                        {isOwner && <TableHead className="text-right">Actions</TableHead>}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {directory.members.map((member) => {
-                        const lic = licenceBadge(member, tz)
-                        const nextRole: TeamAssignableRole = member.role === 'manager' ? 'tradie' : 'manager'
-                        return (
-                          <TableRow key={member.profileId}>
-                            <TableCell>
-                              <div className="flex items-center gap-3">
-                                <Avatar className="size-9 shrink-0">
-                                  <AvatarFallback className="bg-primary-container text-xs font-semibold text-primary">
-                                    {initials(member.displayName)}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <div className="min-w-0">
-                                  <p className="font-medium text-foreground">
-                                    {member.displayName}
-                                    {member.isSelf && (
-                                      <span className="ml-1.5 text-xs font-normal text-muted-foreground">(You)</span>
-                                    )}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground">
-                                    {member.tradeType ? (TRADE_LABELS[member.tradeType] ?? member.tradeType) : 'Team member'}
-                                  </p>
-                                </div>
-                              </div>
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap font-medium text-foreground">
-                              {roleLabel(member.role)}
-                            </TableCell>
-                            <TableCell className="whitespace-normal">
-                              <StatusBadge tone={lic.tone}>{lic.label}</StatusBadge>
-                              {member.sharedDocCount > 0 && (
-                                <span className="mt-1 block text-xs text-muted-foreground">
-                                  {member.sharedDocCount} shared {member.sharedDocCount === 1 ? 'document' : 'documents'}
-                                </span>
-                              )}
-                            </TableCell>
-                            <TableCell className="text-right tabular-nums text-foreground">
-                              {member.jobsThisWeek}
-                              {member.inProgressJobsCount > 0 && (
-                                <span className="mt-0.5 block text-xs text-muted-foreground">
-                                  {member.inProgressJobsCount} in progress
-                                </span>
-                              )}
-                            </TableCell>
-                            {isOwner && (
-                              <TableCell className="text-right">
-                                {member.role !== 'owner' && !member.isSelf ? (
-                                  <div className="inline-flex flex-wrap justify-end gap-2">
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      className="min-h-11"
-                                      aria-label={`Change ${member.displayName} to ${nextRole === 'manager' ? 'Manager' : 'Tradie'}`}
-                                      onClick={() => setMemberRoleChange({ member, nextRole })}
-                                    >
-                                      Make {nextRole === 'manager' ? 'Manager' : 'Tradie'}
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="ghost"
-                                      className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                      aria-label={`Remove ${member.displayName} from team`}
-                                      onClick={() => setMemberToRemove(member)}
-                                    >
-                                      <UserMinus className="size-4" aria-hidden="true" />
-                                      Remove
-                                    </Button>
-                                  </div>
-                                ) : (
-                                  <span className="text-xs text-muted-foreground">Protected</span>
-                                )}
-                              </TableCell>
-                            )}
-                          </TableRow>
-                        )
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {isOwner && (
-            <div className="grid items-start gap-6 lg:grid-cols-2">
-              <Card className="min-w-0">
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <UserPlus className="size-4 text-primary" aria-hidden="true" />
-                    Invite a team member
-                  </CardTitle>
-                  <CardDescription>
-                    Creates a single-use invitation valid for 7 days. The recipient must verify their mobile number before joining.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-5">
-                  <form className="space-y-4" onSubmit={handleInviteSubmit}>
-                    <TextField
-                      label="Australian mobile number"
-                      type="tel"
-                      inputMode="tel"
-                      placeholder="0412 345 678"
-                      value={invitePhone}
-                      onChange={(e) => setInvitePhone(e.target.value)}
-                    />
-                    <TextField
-                      label="Name (optional)"
-                      placeholder="Luke Kelly"
-                      value={inviteName}
-                      onChange={(e) => setInviteName(e.target.value)}
-                    />
-                    <div className="space-y-1.5">
-                      <p className="text-sm font-medium text-foreground">Role</p>
-                      <SegmentedControl
-                        label="Invite role"
-                        options={[...INVITE_ROLE_OPTIONS]}
-                        value={inviteRole}
-                        onChange={(v) => setInviteRole(v as TeamAssignableRole)}
-                      />
-                      <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[inviteRole]}</p>
-                    </div>
-                    <Button type="submit" className="min-h-11 w-full" disabled={createInvite.isPending}>
-                      {createInvite.isPending ? 'Creating invite…' : 'Send invite'}
-                    </Button>
-                  </form>
-
-                  <div className="space-y-2.5 border-t border-border pt-4">
-                    <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                      Pending invites ({directory.invites.length})
-                    </h2>
-                    {directory.invites.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No pending invitations.</p>
-                    ) : (
-                      <ul className="divide-y divide-border text-sm">
-                        {directory.invites.map((inv) => (
-                          <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
-                            <div className="min-w-0">
-                              <p className="font-medium text-foreground">
-                                {inv.displayName ?? 'Pending member'}{' '}
-                                <span className="font-normal tabular-nums text-muted-foreground">
-                                  •••• {inv.phoneEnding ?? '****'}
-                                </span>
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {inv.role === 'manager' ? 'Manager' : 'Tradie'} · Expires {formatDate(inv.expiresAt, tz)}
-                              </p>
-                            </div>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              aria-label={`Revoke invite for ${inv.displayName ?? `ending ${inv.phoneEnding ?? '****'}`}`}
-                              disabled={revokeInvite.isPending}
-                              onClick={() => handleRevokeInvite(inv.id)}
-                            >
-                              Revoke
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="min-w-0">
-                <CardHeader className="pb-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <KeyRound className="size-4 text-primary" aria-hidden="true" />
-                      On-site 24-hour join code
-                    </CardTitle>
-                    <StatusBadge tone={directory.joinCode?.active ? 'positive' : 'neutral'}>
-                      {directory.joinCode?.active ? 'Active' : 'Off'}
-                    </StatusBadge>
-                  </div>
-                  <CardDescription>
-                    For adding crew face-to-face. Anyone entering this code submits a request that still requires your approval.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {revealedJoinCode ? (
-                    <div className="rounded-lg border border-primary/25 bg-primary-container p-4">
-                      <p className="text-xs font-medium text-primary-container-foreground uppercase tracking-wider">
-                        One-time join code (shown once)
-                      </p>
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-                        <span className="font-mono text-2xl font-bold tracking-widest tabular-nums text-foreground">
-                          {revealedJoinCode}
-                        </span>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="min-h-11"
-                          onClick={() => { void handleCopyCode() }}
-                        >
-                          <Copy className="size-4" aria-hidden="true" />
-                          {copiedCode ? 'Copied' : 'Copy code'}
-                        </Button>
-                      </div>
-                      {directory.joinCode?.expiresAt && (
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          Expires {formatDateTime(directory.joinCode.expiresAt, tz)} ({tz})
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="rounded-lg border border-border bg-surface-container p-4 text-sm text-muted-foreground">
-                      {directory.joinCode?.active ? (
-                        <p>
-                          An active join code (version {directory.joinCode.version}) expires{' '}
-                          <strong className="font-medium text-foreground">
-                            {formatDateTime(directory.joinCode.expiresAt, tz)}
-                          </strong>
-                          . Rotate to generate a new code if you need to read it aloud.
-                        </p>
-                      ) : (
-                        <p>No active on-site join code. Generate one when adding a tradie in person.</p>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant={directory.joinCode?.active ? 'outline' : 'default'}
-                      className="min-h-11"
-                      disabled={changeJoinCode.isPending}
-                      onClick={() => handleJoinCodeAction('rotate')}
-                    >
-                      <RefreshCw className="size-4" aria-hidden="true" />
-                      {directory.joinCode?.active ? 'Rotate join code' : 'Generate 24-hour code'}
-                    </Button>
-                    {directory.joinCode?.active && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        disabled={changeJoinCode.isPending}
-                        onClick={() => handleJoinCodeAction('revoke')}
-                      >
-                        Disable code
-                      </Button>
-                    )}
-                  </div>
-
-                  <p className="text-xs text-muted-foreground">
-                    Join codes are hashed on the server, expire automatically after 24 hours, and can never be used as a sign-in factor.
-                  </p>
-                </CardContent>
-              </Card>
+          {tab === 'table' && (
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Search team members"
+                placeholder="Search…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="min-h-11 w-full rounded-md border border-border bg-background pr-3 pl-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
+              />
             </div>
           )}
         </div>
-      ) : (
-        <Card className="min-w-0">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Role permissions</CardTitle>
-            <CardDescription>
-              Access is enforced per organisation profile on the Core API and Business Panel server.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto rounded-lg border border-border">
-              <Table className="w-full text-sm">
-                <TableCaption className="sr-only">Permissions by role</TableCaption>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">Capability</TableHead>
-                    {MATRIX_ROLES.map((matrixRole) => (
-                      <TableHead key={matrixRole} scope="col" className="w-24 text-center">
-                        {matrixRole}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {PERMISSION_MATRIX.map(([permission, allowedList]) => (
-                    <TableRow key={permission}>
-                      <TableCell className="whitespace-normal text-foreground">{permission}</TableCell>
-                      {allowedList.map((allowed, index) => (
-                        <TableCell key={MATRIX_ROLES[index]} className="w-24 text-center">
-                          {allowed ? (
-                            <span
-                              className="inline-flex items-center justify-center"
-                              role="img"
-                              aria-label={`${MATRIX_ROLES[index]}: allowed`}
-                            >
-                              <Check className="size-4 text-primary" aria-hidden="true" />
-                            </span>
+
+        {/* Tier 2: Compact Filter Controls (Left) + Inline Status Pill (Right) */}
+        {tab === 'table' && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-background px-3 text-xs font-medium text-muted-foreground">
+                <span>Role</span>
+                <select
+                  aria-label="Filter by role"
+                  value={roleFilter}
+                  onChange={(e) => setRoleFilter(e.target.value as typeof roleFilter)}
+                  className="bg-transparent text-xs font-medium text-foreground outline-none"
+                >
+                  <option value="all">All</option>
+                  <option value="owner">Owner</option>
+                  <option value="manager">Manager</option>
+                  <option value="tradie">Tradie</option>
+                </select>
+              </label>
+
+              <label className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-background px-3 text-xs font-medium text-muted-foreground">
+                <span>Compliance</span>
+                <select
+                  aria-label="Filter by compliance status"
+                  value={complianceFilter}
+                  onChange={(e) => setComplianceFilter(e.target.value as typeof complianceFilter)}
+                  className="bg-transparent text-xs font-medium text-foreground outline-none"
+                >
+                  <option value="all">All</option>
+                  <option value="ok">Valid</option>
+                  <option value="expiring">Expiring soon</option>
+                  <option value="blocked">Dispatch blocked</option>
+                  <option value="none_on_file">None on file</option>
+                </select>
+              </label>
+            </div>
+
+            {blockedCount > 0 ? (
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-destructive-container px-3 py-1.5 text-xs font-medium text-destructive-container-foreground">
+                <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {blockedCount} expired {blockedCount === 1 ? 'licence blocks' : 'licences block'} dispatch
+                </span>
+              </div>
+            ) : expiringCount > 0 ? (
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-warning-container px-3 py-1.5 text-xs font-medium text-warning-container-foreground">
+                <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {expiringCount} {expiringCount === 1 ? 'licence expires' : 'licences expire'} within 60 days
+                </span>
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
+
+      {/* Main Content Area — Flat Full-Bleed Hairline Tables Directly on #FFFFFF */}
+      {tab === 'table' ? (
+        filteredMembers.length === 0 ? (
+          <EmptyState
+            title={directory.members.length === 0 ? 'No active crew profiles yet' : 'No matching team members'}
+            message={
+              directory.members.length === 0
+                ? 'Invite your first team member or generate an on-site join code to start scheduling crew.'
+                : 'Adjust your search or role/compliance filters to see all active crew members.'
+            }
+          />
+        ) : (
+          <section aria-label="Team members table" className="overflow-x-auto border-y border-border">
+            <Table aria-label="Team members">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead scope="col">
+                    <span className="inline-flex items-center gap-1.5">
+                      <User className="size-3.5" aria-hidden="true" />
+                      <span>Full name</span>
+                    </span>
+                  </TableHead>
+                  <TableHead scope="col">
+                    <span className="inline-flex items-center gap-1.5">
+                      <BadgeCheck className="size-3.5" aria-hidden="true" />
+                      <span>Role</span>
+                    </span>
+                  </TableHead>
+                  <TableHead scope="col">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ShieldCheck className="size-3.5" aria-hidden="true" />
+                      <span>Status</span>
+                    </span>
+                  </TableHead>
+                  <TableHead scope="col">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="size-3.5" aria-hidden="true" />
+                      <span>Licence &amp; Expiry</span>
+                    </span>
+                  </TableHead>
+                  <TableHead scope="col" className="text-right">
+                    <span className="inline-flex items-center justify-end gap-1.5">
+                      <Briefcase className="size-3.5" aria-hidden="true" />
+                      <span>Jobs</span>
+                    </span>
+                  </TableHead>
+                  {isOwner && (
+                    <TableHead scope="col" className="text-right">
+                      Actions
+                    </TableHead>
+                  )}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredMembers.map((member, index) => {
+                  const exp = formatDate(member.licenceExpiresAt, tz)
+                  const nextRole: TeamAssignableRole = member.role === 'manager' ? 'tradie' : 'manager'
+                  const avatarTone = AVATAR_TONES[index % AVATAR_TONES.length]!
+                  return (
+                    <TableRow key={member.profileId}>
+                      <TableCell>
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={cn(
+                              'flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                              avatarTone,
+                            )}
+                            aria-hidden="true"
+                          >
+                            {initials(member.displayName)}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-foreground">
+                              {member.displayName}
+                              {member.isSelf && (
+                                <span className="ml-1.5 text-xs font-normal text-muted-foreground">(You)</span>
+                              )}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {member.tradeType ? (TRADE_LABELS[member.tradeType] ?? member.tradeType) : 'Team member'}
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-foreground">{roleLabel(member.role)}</TableCell>
+                      <TableCell>
+                        {member.licenceStatus === 'ok' ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium text-primary">
+                            <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                            <span>Valid</span>
+                          </span>
+                        ) : member.licenceStatus === 'expiring' ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-warning/30 bg-warning-container/40 px-2.5 py-1 text-xs font-medium text-warning">
+                            <AlertTriangle className="size-3.5" aria-hidden="true" />
+                            <span>Expiring soon</span>
+                          </span>
+                        ) : member.licenceStatus === 'blocked' ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive-container/40 px-2.5 py-1 text-xs font-medium text-destructive">
+                            <AlertCircle className="size-3.5" aria-hidden="true" />
+                            <span>Dispatch Blocked</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                            <span>None on file</span>
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        {member.licenceStatus === 'blocked' ? (
+                          <div className="text-xs leading-snug text-destructive">
+                            <p className="font-medium">
+                              {member.expiredCount > 0 ? 'Expired licence · Update required' : 'Pending verification'}
+                            </p>
+                            {exp && <p className="tabular-nums">Expired {exp}</p>}
+                          </div>
+                        ) : member.licenceStatus === 'expiring' ? (
+                          <div className="text-xs leading-snug text-warning">
+                            <p className="font-medium">
+                              {member.sharedDocCount} shared {member.sharedDocCount === 1 ? 'document' : 'documents'}
+                            </p>
+                            {exp && <p className="tabular-nums">Expires {exp}</p>}
+                          </div>
+                        ) : (
+                          <div className="text-xs leading-snug">
+                            <p className="font-medium text-foreground">
+                              {member.sharedDocCount > 0
+                                ? `${member.sharedDocCount} shared ${member.sharedDocCount === 1 ? 'document' : 'documents'}`
+                                : 'No shared documents'}
+                            </p>
+                            {exp && <p className="text-muted-foreground tabular-nums">Expires {exp}</p>}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-foreground">
+                        <span>{member.jobsThisWeek}</span>
+                        {member.inProgressJobsCount > 0 && (
+                          <span className="block text-xs text-muted-foreground">
+                            {member.inProgressJobsCount} active
+                          </span>
+                        )}
+                      </TableCell>
+                      {isOwner && (
+                        <TableCell className="text-right">
+                          {member.role !== 'owner' && !member.isSelf ? (
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                aria-label={`Change ${member.displayName} to ${nextRole === 'manager' ? 'Manager' : 'Tradie'}`}
+                                onClick={() => setMemberRoleChange({ member, nextRole })}
+                                className="inline-flex min-h-11 items-center rounded-md px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary-container/60 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/25 outline-none"
+                              >
+                                Make {nextRole === 'manager' ? 'Manager' : 'Tradie'}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Remove ${member.displayName} from team`}
+                                onClick={() => setMemberToRemove(member)}
+                                className="inline-flex min-h-11 items-center rounded-md px-2.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive-container/60 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/25 outline-none"
+                              >
+                                Remove
+                              </button>
+                            </div>
                           ) : (
-                            <span
-                              className="inline-flex items-center justify-center"
-                              role="img"
-                              aria-label={`${MATRIX_ROLES[index]}: no access`}
-                            >
-                              <Minus className="size-4 text-muted-foreground/50" aria-hidden="true" />
-                            </span>
+                            <span className="px-2 text-xs text-muted-foreground">Protected</span>
                           )}
                         </TableCell>
-                      ))}
+                      )}
                     </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </section>
+        )
+      ) : tab === 'invites' && isOwner ? (
+        directory.invites.length === 0 ? (
+          <EmptyState
+            title="No pending invitations"
+            message="Use Invite member to send a single-use 7-day invitation link."
+            action={
+              <Button type="button" size="sm" onClick={() => setInviteOpen(true)}>
+                Invite member
+              </Button>
+            }
+          />
+        ) : (
+          <section aria-label="Pending invitations" className="overflow-x-auto border-y border-border">
+            <Table aria-label="Pending invitations">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead scope="col">Recipient</TableHead>
+                  <TableHead scope="col">Mobile</TableHead>
+                  <TableHead scope="col">Role</TableHead>
+                  <TableHead scope="col">Expires</TableHead>
+                  <TableHead scope="col" className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {directory.invites.map((inv) => (
+                  <TableRow key={inv.id}>
+                    <TableCell className="font-medium text-foreground">
+                      {inv.displayName ?? 'Pending member'}
+                    </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">
+                      •••• {inv.phoneEnding ?? '****'}
+                    </TableCell>
+                    <TableCell>{inv.role === 'manager' ? 'Manager' : 'Tradie'}</TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">
+                      {formatDate(inv.expiresAt, tz)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <button
+                        type="button"
+                        aria-label={`Revoke invite for ${inv.displayName ?? `ending ${inv.phoneEnding ?? '****'}`}`}
+                        disabled={revokeInvite.isPending}
+                        onClick={() => handleRevokeInvite(inv.id)}
+                        className="inline-flex min-h-11 items-center rounded-md px-2.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive-container/60 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/25 outline-none"
+                      >
+                        Revoke
+                      </button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </section>
+        )
+      ) : (
+        <section aria-label="Role permissions" className="overflow-x-auto border-y border-border">
+          <Table className="w-full text-sm">
+            <TableCaption className="sr-only">Permissions by role</TableCaption>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead scope="col">Capability</TableHead>
+                {MATRIX_ROLES.map((matrixRole) => (
+                  <TableHead key={matrixRole} scope="col" className="w-24 text-center">
+                    {matrixRole}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {PERMISSION_MATRIX.map(([permission, allowedList]) => (
+                <TableRow key={permission}>
+                  <TableCell className="whitespace-normal text-foreground">{permission}</TableCell>
+                  {allowedList.map((allowed, index) => (
+                    <TableCell key={MATRIX_ROLES[index]} className="w-24 text-center">
+                      {allowed ? (
+                        <span
+                          className="inline-flex items-center justify-center"
+                          role="img"
+                          aria-label={`${MATRIX_ROLES[index]}: allowed`}
+                        >
+                          <Check className="size-4 text-primary" aria-hidden="true" />
+                        </span>
+                      ) : (
+                        <span
+                          className="inline-flex items-center justify-center"
+                          role="img"
+                          aria-label={`${MATRIX_ROLES[index]}: no access`}
+                        >
+                          <Minus className="size-4 text-muted-foreground/50" aria-hidden="true" />
+                        </span>
+                      )}
+                    </TableCell>
                   ))}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </section>
       )}
 
-      <ConfirmDialog
-        open={confirmInviteOpen}
-        title="Send team invitation?"
-        confirmLabel="Create invite"
-        pending={createInvite.isPending}
-        onCancel={() => setConfirmInviteOpen(false)}
-        onConfirm={handleConfirmInvite}
-      >
-        <p>
-          Invite <strong>{inviteName.trim() || invitePhone.trim()}</strong> to join{' '}
-          <strong>{directory.orgName}</strong> as{' '}
-          <strong>{inviteRole === 'manager' ? 'Manager' : 'Tradie'}</strong>.
-        </p>
-        <p>The single-use link expires in 7 days and requires mobile number verification before access is granted.</p>
-      </ConfirmDialog>
+      {/* Invite Member Dialog */}
+      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Invite a team member</DialogTitle>
+            <DialogDescription>
+              Creates a single-use invitation valid for 7 days. The recipient must verify their mobile number before joining {directory.orgName}.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form className="space-y-4" onSubmit={handleSubmitInvite}>
+            {errorNotice && (
+              <Alert variant="destructive">
+                <AlertDescription>{errorNotice}</AlertDescription>
+              </Alert>
+            )}
+            <TextField
+              label="Australian mobile number"
+              type="tel"
+              inputMode="tel"
+              placeholder="0412 345 678"
+              value={invitePhone}
+              onChange={(e) => setInvitePhone(e.target.value)}
+            />
+            <TextField
+              label="Name (optional)"
+              placeholder="Luke Kelly"
+              value={inviteName}
+              onChange={(e) => setInviteName(e.target.value)}
+            />
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium text-foreground">Role</p>
+              <SegmentedControl
+                label="Invite role"
+                options={[...INVITE_ROLE_OPTIONS]}
+                value={inviteRole}
+                onChange={(v) => setInviteRole(v as TeamAssignableRole)}
+              />
+              <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[inviteRole]}</p>
+            </div>
+            <DialogFooter className="gap-2 pt-2">
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => setInviteOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" className="min-h-11" disabled={createInvite.isPending}>
+                {createInvite.isPending ? 'Creating invite…' : 'Send invite'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* On-Site 24-Hour Join Code Dialog */}
+      <Dialog open={joinCodeOpen} onOpenChange={setJoinCodeOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="size-4 text-primary" aria-hidden="true" />
+              On-site 24-hour join code
+            </DialogTitle>
+            <DialogDescription>
+              For adding crew face-to-face. Anyone entering this code submits a request that still requires your approval.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {revealedJoinCode ? (
+              <div className="rounded-md border border-primary/25 bg-primary-container p-4">
+                <p className="text-xs font-medium tracking-wider text-primary-container-foreground uppercase">
+                  One-time join code (shown once)
+                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                  <span className="font-mono text-2xl font-bold tracking-widest text-foreground tabular-nums">
+                    {revealedJoinCode}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => { void handleCopyCode() }}
+                  >
+                    <Copy className="size-4" aria-hidden="true" />
+                    {copiedCode ? 'Copied' : 'Copy code'}
+                  </Button>
+                </div>
+                {directory.joinCode?.expiresAt && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Expires {formatDateTime(directory.joinCode.expiresAt, tz)} ({tz})
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-md border border-border bg-surface-subtle p-4 text-sm text-muted-foreground">
+                {directory.joinCode?.active ? (
+                  <p>
+                    An active join code (version {directory.joinCode.version}) expires{' '}
+                    <strong className="font-medium text-foreground">
+                      {formatDateTime(directory.joinCode.expiresAt, tz)}
+                    </strong>
+                    . Rotate to generate a new code if you need to read it aloud.
+                  </p>
+                ) : (
+                  <p>No active on-site join code. Generate one when adding a tradie in person.</p>
+                )}
+              </div>
+            )}
+
+            <p className="text-xs text-muted-foreground">
+              Join codes are hashed on the server, expire automatically after 24 hours, and can never be used as a sign-in factor.
+            </p>
+          </div>
+
+          <DialogFooter className="gap-2 pt-2">
+            {directory.joinCode?.active && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-11 text-destructive hover:bg-destructive-container/60 hover:text-destructive"
+                disabled={changeJoinCode.isPending}
+                onClick={() => handleJoinCodeAction('revoke')}
+              >
+                Disable code
+              </Button>
+            )}
+            <Button
+              type="button"
+              className="min-h-11"
+              disabled={changeJoinCode.isPending}
+              onClick={() => handleJoinCodeAction('rotate')}
+            >
+              <RefreshCw className="size-4" aria-hidden="true" />
+              {directory.joinCode?.active ? 'Rotate join code' : 'Generate 24-hour code'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={memberRoleChange !== null}

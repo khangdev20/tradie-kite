@@ -1,18 +1,18 @@
 # ADR-0183: Business Panel Airy SaaS Flat Surface System & Shell Refinement (Superseding ADR-0182 Boxed-Card Surface)
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
-- [ ] Invert the Business Panel surface hierarchy to match Stitch screen `Team & Licences (Airy SaaS)` (`node_9261198589402574340`): pure white `#FFFFFF` edge-to-edge main workspace canvas (`--background: #FFFFFF`) paired with a warm sunlit off-white `#FAFAF8` persistent sidebar (`--sidebar: #FAFAF8`, `252px` desktop / `64px` collapsed) separated by a `1px solid #E8E6E0` hairline.
-- [ ] Eliminate floating boxed white `<Card>` containers sitting on top of a tinted canvas across all active Business Panel pages (`Team & Licences`, `Settings & Activity`, `Insights & Digest`, `Overview`, `Enquiries`, `Customers`, `Schedule`, `Quotes`, `Payments`, `Reports`, `Reviews`, `Repeat Work`, `Compliance`, `SMS & Automations`), replacing them with flat `#FFFFFF` hairline-divided sections (`1px` horizontal borders `border-y` / `divide-y`), subtle `#FAFAF8`/`#F4F3EF` inline strips/header bands, and zero drop shadows on resting containers.
-- [ ] Adopt the Stitch Airy SaaS shell layout: move `Quick actions ⌘K` to the top of the `#FAFAF8` sidebar and pin the Workspace / Account switcher to the bottom of the sidebar, keeping the `56px` `#FFFFFF` top bar minimal (breadcrumb + org timezone indicator + optional page primary CTA).
-- [ ] Refine `Team & Licences` (`/dashboard/team`) 1-to-1 with Stitch `node_9261198589402574340`: inline title count badge, compact header `JOIN CODE` trigger (opening the Join Code dialog), `+ Invite member` primary CTA (opening the Invite dialog), 2-tier compact control bar (`Table` / `Pending invites` / `Roles` tabs + inline search + `Role` & `Compliance` filters + inline soft-red licence-block pill), icon-led full-bleed hairline table, and clean inline text actions (`Make Manager`, `Remove`) instead of bulky row buttons or permanent half-page form cards.
-- [ ] Build all remaining approved Business Panel modules (`ADR-0174` Expenses/Money, `ADR-0176` Stage 1 2FA) directly on this Airy SaaS flat surface system. Keep Website Add-on (11 routes) deferred & isolated, keep `packages/ui` untouched, and keep `lucide-react` + `@tradiemate/chronokit`.
+- [x] Invert the Business Panel surface hierarchy to match Stitch screen `Team & Licences (Airy SaaS)` (`node_9261198589402574340`): pure white `#FFFFFF` edge-to-edge main workspace canvas (`--background: #FFFFFF`) paired with a warm sunlit off-white `#FAFAF8` persistent sidebar (`--sidebar: #FAFAF8`, `252px` desktop / `64px` collapsed) separated by a `1px solid #E8E6E0` hairline.
+- [x] Eliminate floating boxed white `<Card>` containers sitting on top of a tinted canvas across all active Business Panel pages (`Team & Licences`, `Settings & Activity`, `Insights & Digest`, `Overview`, `Enquiries`, `Customers`, `Schedule`, `Quotes`, `Payments`, `Reports`, `Reviews`, `Repeat Work`, `Compliance`, `SMS & Automations`), replacing them with flat `#FFFFFF` hairline-divided sections (`1px` horizontal borders `border-y` / `divide-y`), subtle `#FAFAF8`/`#F4F3EF` inline strips/header bands, and zero drop shadows on resting containers.
+- [x] Adopt the Stitch Airy SaaS shell layout: move `Quick actions ⌘K` to the top of the `#FAFAF8` sidebar and pin the Workspace / Account switcher to the bottom of the sidebar, keeping the `56px` `#FFFFFF` top bar minimal (breadcrumb + org timezone indicator + optional page primary CTA).
+- [x] Refine `Team & Licences` (`/dashboard/team`) 1-to-1 with Stitch `node_9261198589402574340`: inline title count badge, compact header `JOIN CODE` trigger (opening the Join Code dialog), `+ Invite member` primary CTA (opening the Invite dialog), 2-tier compact control bar (`Table` / `Pending invites` / `Roles` tabs + inline search + `Role` & `Compliance` filters + inline soft-red licence-block pill), icon-led full-bleed hairline table, and clean inline text actions (`Make Manager`, `Remove`) instead of bulky row buttons or permanent half-page form cards.
+- [x] Build all remaining approved Business Panel modules (`ADR-0174` Expenses/Money, `ADR-0176` Stage 1 2FA) directly on this Airy SaaS flat surface system. Keep Website Add-on (11 routes) deferred & isolated, keep `packages/ui` untouched, and keep `lucide-react` + `@tradiemate/chronokit`.
 
 ## Serious impacts
-- [ ] **Reduced visual separation if hairlines or spacing are too weak.** Use crisp `1px solid #E8E6E0` dividers, `#FAFAF8` subtle table headers (`bg-surface-muted`), `>= 20px–24px` section rhythm, and high-contrast `#1A1A1A` typography so dense operational tables remain scannable outdoors in bright sunlight without needing card shadows.
-- [ ] **Undersized touch targets on flat inline text actions (`Make Manager`, `Remove`, `Edit`).** Enforce `min-h-11` (`44px`) hit areas with comfortable horizontal padding (`px-2.5`) on every inline text action, filter pill, and tab button so field managers on touch devices never mis-tap destructive actions.
-- [ ] **Shell test and keyboard focus regressions when moving `⌘K` and AccountMenu into the sidebar.** Update `shell.test.tsx` and `b0-defects.test.tsx` explicitly and verify mobile drawer access (`390px`), `Cmd/Ctrl+K` global shortcut, `Escape` focus return, and `0px` horizontal overflow across `320/390/768/1024/1440px`.
+- [x] **Reduced visual separation if hairlines or spacing are too weak.** Use crisp `1px solid #E8E6E0` dividers, `#FAFAF8` subtle table headers (`bg-surface-muted`), `>= 20px–24px` section rhythm, and high-contrast `#1A1A1A` typography so dense operational tables remain scannable outdoors in bright sunlight without needing card shadows.
+- [x] **Undersized touch targets on flat inline text actions (`Make Manager`, `Remove`, `Edit`).** Enforce `min-h-11` (`44px`) hit areas with comfortable horizontal padding (`px-2.5`) on every inline text action, filter pill, and tab button so field managers on touch devices never mis-tap destructive actions.
+- [x] **Shell test and keyboard focus regressions when moving `⌘K` and AccountMenu into the sidebar.** Update `shell.test.tsx` and `b0-defects.test.tsx` explicitly and verify mobile drawer access (`390px`), `Cmd/Ctrl+K` global shortcut, `Escape` focus return, and `0px` horizontal overflow across `320/390/768/1024/1440px`.
 
 ## Metadata
 - **Date created:** 2027-01-01
@@ -85,7 +85,7 @@
 ---
 
 ## 5. Human Sign-off
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** `<Pending user approval>`
-- **Date approved:** `<Pending>`
-- **Notes / Attached conditions:** `<Awaiting confirmation to apply Airy SaaS flat surface + shell refinement across Business Panel before continuing ADR-0174>`
+- **Decision:** `APPROVED`
+- **Approver:** Chủ dự án (xác nhận trực tiếp trong cuộc trò chuyện: "approve")
+- **Date approved:** `2027-01-01`
+- **Notes / Attached conditions:** Áp dụng hệ nền phẳng Airy SaaS (`#FFFFFF` main canvas, `#FAFAF8` sidebar, không còn các block đóng khung sáng hơn nền chính) đồng bộ toàn Business Panel theo Stitch `node_9261198589402574340`.

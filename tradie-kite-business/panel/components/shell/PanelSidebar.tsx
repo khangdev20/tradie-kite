@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   BarChart3,
@@ -38,6 +38,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarTrigger,
   useSidebar,
 } from '../ui/sidebar'
 
@@ -96,9 +97,11 @@ type PanelSidebarProps = {
   groups: PanelNavGroup[]
   pathname: string
   backHref: string
+  quickSearch?: ReactNode
+  accountFooter?: ReactNode
 }
 
-export function PanelSidebar({ groups, pathname, backHref }: PanelSidebarProps) {
+export function PanelSidebar({ groups, pathname, backHref, quickSearch, accountFooter }: PanelSidebarProps) {
   const { setOpenMobile } = useSidebar()
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
@@ -109,30 +112,32 @@ export function PanelSidebar({ groups, pathname, backHref }: PanelSidebarProps) 
   }
 
   return (
-    <Sidebar collapsible="icon" variant="sidebar">
-      <SidebarHeader className="border-b border-sidebar-border px-3 py-2.5">
+    <Sidebar collapsible="icon" variant="sidebar" className="bg-sidebar">
+      <SidebarHeader className="gap-2.5 px-3 pt-2.5 pb-2">
         <div className="flex min-h-10 items-center justify-between gap-2">
           <Link
             href="/dashboard"
             onClick={() => setOpenMobile(false)}
-            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25"
+            className="flex min-h-11 min-w-0 items-center gap-2 rounded-md px-1.5 py-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25"
           >
-            <Image src="/brand/tradiekite-mark-on-light.svg" alt="" width={26} height={26} unoptimized className="shrink-0" />
+            <Image src="/brand/tradiekite-mark-on-light.svg" alt="" width={24} height={24} unoptimized className="shrink-0" />
             <span className="truncate text-[15px] font-semibold tracking-tight text-sidebar-foreground group-data-[collapsible=icon]:hidden">
               TradieKite
             </span>
           </Link>
-          <span className="shrink-0 rounded-sm border border-border bg-surface-container px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground group-data-[collapsible=icon]:hidden">
-            AU
-          </span>
+          <SidebarTrigger
+            className="hidden size-9 shrink-0 rounded-md text-muted-foreground hover:bg-surface-container hover:text-foreground md:inline-flex"
+            aria-label="Toggle sidebar"
+          />
         </div>
+        {quickSearch}
       </SidebarHeader>
 
-      <SidebarContent className="px-2 py-2">
+      <SidebarContent className="px-2 py-1">
         <nav aria-label="Control panel" className="flex flex-1 flex-col gap-1">
           {groups.map(group => (
             <SidebarGroup key={group.label} className="px-1 py-1.5">
-              <SidebarGroupLabel className="h-7 px-2 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+              <SidebarGroupLabel className="h-7 px-2 text-xs font-medium text-muted-foreground">
                 {group.label}
               </SidebarGroupLabel>
               <SidebarGroupContent>
@@ -152,7 +157,7 @@ export function PanelSidebar({ groups, pathname, backHref }: PanelSidebarProps) 
                             asChild
                             isActive={active || (childActive && !open)}
                             tooltip={item.label}
-                            className="min-h-11 rounded-md px-2.5 text-[13.5px] font-medium text-muted-foreground hover:bg-surface-container hover:text-foreground data-[active=true]:bg-primary-container data-[active=true]:font-semibold data-[active=true]:text-primary-container-foreground"
+                            className="min-h-11 rounded-md px-2.5 text-[13.5px] font-medium text-muted-foreground hover:bg-surface-container/80 hover:text-foreground data-[active=true]:bg-primary-container data-[active=true]:font-semibold data-[active=true]:text-primary-container-foreground"
                           >
                             <Link
                               href={item.href}
@@ -181,7 +186,7 @@ export function PanelSidebar({ groups, pathname, backHref }: PanelSidebarProps) 
                           )}
                         </div>
                         {item.badge != null && item.badge > 0 && (
-                          <SidebarMenuBadge className="right-2 h-5 min-w-5 rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground tabular-nums">
+                          <SidebarMenuBadge className="right-2 h-5 min-w-5 rounded border border-border bg-card px-1.5 text-[11px] font-medium text-muted-foreground tabular-nums">
                             {item.badge}
                           </SidebarMenuBadge>
                         )}
@@ -194,7 +199,7 @@ export function PanelSidebar({ groups, pathname, backHref }: PanelSidebarProps) 
                                   <SidebarMenuSubButton
                                     asChild
                                     isActive={isChildActive}
-                                    className="min-h-10 rounded-md px-2.5 text-[13px] text-muted-foreground hover:bg-surface-container hover:text-foreground data-[active=true]:bg-primary-container data-[active=true]:font-medium data-[active=true]:text-primary-container-foreground"
+                                    className="min-h-10 rounded-md px-2.5 text-[13px] text-muted-foreground hover:bg-surface-container/80 hover:text-foreground data-[active=true]:bg-primary-container data-[active=true]:font-medium data-[active=true]:text-primary-container-foreground"
                                   >
                                     <Link
                                       href={child.href}
@@ -219,24 +224,21 @@ export function PanelSidebar({ groups, pathname, backHref }: PanelSidebarProps) 
         </nav>
       </SidebarContent>
 
-      <SidebarFooter className="gap-1.5 border-t border-sidebar-border px-3 py-3">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              asChild
-              tooltip="Back to the app"
-              className="min-h-11 rounded-md px-2.5 text-[13px] text-muted-foreground hover:bg-surface-container hover:text-foreground"
-            >
-              <Link href={backHref} onClick={() => setOpenMobile(false)}>
-                <ArrowLeft aria-hidden="true" className="size-4" />
-                <span>Back to the app</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-        <p className="px-2.5 text-[11px] leading-snug text-muted-foreground group-data-[collapsible=icon]:hidden">
-          © TradieKite · tradiekite.com.au
-        </p>
+      <SidebarFooter className="gap-2 border-t border-sidebar-border px-3 py-3">
+        {accountFooter}
+        <div className="flex items-center justify-between gap-2 px-1 group-data-[collapsible=icon]:hidden">
+          <p className="text-[11px] leading-snug text-muted-foreground">
+            © TradieKite · tradiekite.com.au
+          </p>
+          <Link
+            href={backHref}
+            onClick={() => setOpenMobile(false)}
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft aria-hidden="true" className="size-3" />
+            <span>App</span>
+          </Link>
+        </div>
       </SidebarFooter>
     </Sidebar>
   )

@@ -65,7 +65,7 @@ describe('Business Panel shell (ADR-0182 Stitch Field-Clarity)', () => {
     Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1280 })
   })
 
-  it('places account menu and Cmd+K search in the solid topbar without backdrop-blur and renders one main landmark', () => {
+  it('places account menu and Quick actions Cmd+K in the Airy SaaS sidebar and keeps topbar solid without backdrop-blur', () => {
     Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1280 })
     state.pathname = '/dashboard/quotes'
     state.role = 'owner'
@@ -76,9 +76,10 @@ describe('Business Panel shell (ADR-0182 Stitch Field-Clarity)', () => {
     expect(screen.getByRole('main').textContent).toContain('Quotes content')
     const header = document.querySelector('header')!
     expect(header.className).not.toContain('backdrop-blur')
+    expect(header.textContent).toContain('Australia/Brisbane')
     const account = screen.getByRole('button', { name: /Panel Demo/ })
-    expect(account.closest('header')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Search pages and actions' }).closest('header')).toBeTruthy()
+    expect(account.closest('[data-slot="sidebar"]')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Search pages and actions' }).closest('[data-slot="sidebar"]')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toBe('Try again.')
   })
 

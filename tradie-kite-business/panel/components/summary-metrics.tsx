@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { cn } from '../lib/utils'
-import { Card } from './ui/card'
 
 const noteColours = {
   positive: 'bg-success-container text-success-container-foreground',
@@ -24,6 +23,9 @@ type SummaryMetricsProps = {
   className?: string
 }
 
+/**
+ * Airy SaaS flat hairline KPI strip directly on the #FFFFFF main canvas (ADR-0183).
+ */
 export function SummaryMetrics({ label, items, className }: SummaryMetricsProps) {
   if (!items.length) return null
 
@@ -31,19 +33,19 @@ export function SummaryMetrics({ label, items, className }: SummaryMetricsProps)
     <dl
       aria-label={label}
       className={cn(
-        'grid grid-cols-1 gap-4 sm:grid-cols-2',
+        'grid grid-cols-1 divide-y divide-border border-y border-border bg-background sm:grid-cols-2 sm:divide-y-0 sm:divide-x',
         items.length === 3 && 'lg:grid-cols-3',
         items.length >= 4 && 'lg:grid-cols-4',
         className,
       )}
     >
       {items.map(({ label: title, value, note, noteTone, warn }) => (
-        <Card key={title} className="gap-2 px-5 py-4 shadow-card">
+        <div key={title} className="flex flex-col gap-1.5 px-4 py-4 first:sm:pl-0 last:sm:pr-0">
           <dt className="text-xs font-medium text-muted-foreground">{title}</dt>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <dd
               className={cn(
-                'text-[28px] leading-[34px] font-bold tracking-[-0.02em] tabular-nums',
+                'text-[26px] leading-[32px] font-bold tracking-[-0.02em] tabular-nums',
                 warn ? 'text-warning' : 'text-foreground',
               )}
             >
@@ -60,7 +62,7 @@ export function SummaryMetrics({ label, items, className }: SummaryMetricsProps)
               </dd>
             )}
           </div>
-        </Card>
+        </div>
       ))}
     </dl>
   )

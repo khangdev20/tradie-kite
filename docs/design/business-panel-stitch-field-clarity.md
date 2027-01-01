@@ -11,9 +11,9 @@ Canonical design system for the standalone **TradieKite Business Panel** (`tradi
 
 ## 1. Visual Direction & Principles
 
-- **Warm sunlit light-mode first:** Pairs Warm Sunlight Off-White canvas (`#FAFAF8`) with Pure White cards (`#FFFFFF`), `1px` Warm Stone hairline borders (`#E8E6E0`), and TradieKite Forest Green (`#2E6B45`) accents to eliminate glare in bright Australian conditions while maintaining crisp WCAG AA legibility.
-- **No old design remnants:** No monochrome ADR-0178 `oklch(...)` Neutral tokens, no `backdrop-blur` / glassmorphism, no heavy drop shadows, no OS window chrome, no `@tradiemate/ui` / `tm-*` / `--tm-*` classes, and no hardcoded Tailwind color utilities (`bg-amber-*`, `bg-emerald-*`, `bg-slate-*`, etc.) in active Panel routes.
-- **Operational precision:** Strict `tabular-nums` alignment for AUD currency, percentages, dates, and schedule times. Sentence case everywhere except `11px` uppercase sidebar group labels.
+- **Airy SaaS pure-white canvas + warm stone sidebar (ADR-0183):** Main workspace canvas is Pure White (`#FFFFFF`) edge-to-edge — no floating boxed white cards sitting on a tinted background. The persistent `252px` sidebar uses Warm Sunlight Off-White (`#FAFAF8`) separated by a crisp `1px` hairline (`#E8E6E0`). Tables, KPI strips, and page sections sit directly on `#FFFFFF`, structured by `1px` horizontal hairlines and subtle `#FAFAF8` header strips.
+- **No old design remnants:** No monochrome ADR-0178 `oklch(...)` Neutral tokens, no `backdrop-blur` / glassmorphism, no card drop shadows, no OS window chrome, no `@tradiemate/ui` / `tm-*` / `--tm-*` classes, and no hardcoded Tailwind color utilities (`bg-amber-*`, `bg-emerald-*`, `bg-slate-*`, etc.) in active Panel routes.
+- **Operational precision:** Strict `tabular-nums` alignment for AUD currency, percentages, dates, and schedule times. Sentence case everywhere except compact uppercase group labels.
 
 ## 2. Color Tokens (WCAG AA Verified)
 

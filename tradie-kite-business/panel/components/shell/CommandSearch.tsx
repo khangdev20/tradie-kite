@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, Plus, Search } from 'lucide-react'
+import { ArrowRight, Plus, Search, Zap } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import {
   Dialog,
@@ -24,6 +24,7 @@ export type CommandSearchItem = {
 type CommandSearchProps = {
   items: readonly CommandSearchItem[]
   onAction?: (actionId: string) => void
+  variant?: 'topbar' | 'sidebar'
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -31,7 +32,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || !!target.closest('input, textarea, select, [contenteditable]')
 }
 
-export function CommandSearch({ items, onAction }: CommandSearchProps) {
+export function CommandSearch({ items, onAction, variant = 'sidebar' }: CommandSearchProps) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -109,35 +110,81 @@ export function CommandSearch({ items, onAction }: CommandSearchProps) {
 
   return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => {
-          setQuery('')
-          setActiveIndex(0)
-          setOpen(true)
-        }}
-        aria-label="Search pages and actions"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className={cn(
-          'inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-surface-container px-3 text-sm text-muted-foreground transition-colors duration-150 outline-none',
-          'hover:bg-surface-container-muted hover:text-foreground',
-          'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25',
-          'w-11 justify-center px-0 sm:w-56 sm:justify-between sm:px-3 lg:w-64',
-        )}
-      >
-        <span className="inline-flex min-w-0 items-center gap-2">
-          <Search className="size-4 shrink-0" aria-hidden="true" />
-          <span className="hidden truncate sm:inline">Search pages and actions…</span>
-        </span>
-        <kbd
-          aria-hidden="true"
-          className="hidden shrink-0 rounded-sm border border-border bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline-block"
+      {variant === 'sidebar' ? (
+        <div className="flex items-center gap-1.5 group-data-[collapsible=icon]:justify-center">
+          <button
+            ref={triggerRef}
+            type="button"
+            onClick={() => {
+              setQuery('')
+              setActiveIndex(0)
+              setOpen(true)
+            }}
+            aria-label="Search pages and actions"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            className={cn(
+              'inline-flex min-h-11 flex-1 items-center justify-between gap-2 rounded-md border border-border bg-card px-2.5 text-[13px] font-medium text-muted-foreground transition-colors duration-150 outline-none',
+              'hover:bg-surface-container/60 hover:text-foreground',
+              'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25',
+              'group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
+            )}
+          >
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <Zap className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="truncate group-data-[collapsible=icon]:hidden">Quick actions</span>
+            </span>
+            <kbd
+              aria-hidden="true"
+              className="shrink-0 rounded-sm border border-border bg-surface-container px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground group-data-[collapsible=icon]:hidden"
+            >
+              ⌘K
+            </kbd>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('')
+              setActiveIndex(0)
+              setOpen(true)
+            }}
+            aria-label="Open quick search"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors duration-150 outline-none hover:bg-surface-container/60 hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 group-data-[collapsible=icon]:hidden"
+          >
+            <Search className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : (
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => {
+            setQuery('')
+            setActiveIndex(0)
+            setOpen(true)
+          }}
+          aria-label="Search pages and actions"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          className={cn(
+            'inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-surface-container px-3 text-sm text-muted-foreground transition-colors duration-150 outline-none',
+            'hover:bg-surface-container-muted hover:text-foreground',
+            'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25',
+            'w-11 justify-center px-0 sm:w-56 sm:justify-between sm:px-3 lg:w-64',
+          )}
         >
-          ⌘K
-        </kbd>
-      </button>
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <Search className="size-4 shrink-0" aria-hidden="true" />
+            <span className="hidden truncate sm:inline">Search pages and actions…</span>
+          </span>
+          <kbd
+            aria-hidden="true"
+            className="hidden shrink-0 rounded-sm border border-border bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline-block"
+          >
+            ⌘K
+          </kbd>
+        </button>
+      )}
 
       <Dialog
         open={open}

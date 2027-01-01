@@ -54,11 +54,11 @@ const baseDirectory = {
       displayName: 'Minh Tran',
       role: 'tradie' as const,
       tradeType: 'ELECTRICIAN',
-      licenceStatus: 'expiring' as const,
-      licenceExpiresAt: '2027-01-19T00:00:00.000Z',
+      licenceStatus: 'blocked' as const,
+      licenceExpiresAt: '2026-12-15T00:00:00.000Z',
       sharedDocCount: 2,
-      expiringSoonCount: 1,
-      expiredCount: 0,
+      expiringSoonCount: 0,
+      expiredCount: 1,
       jobsThisWeek: 4,
       openJobsCount: 3,
       inProgressJobsCount: 1,
@@ -87,8 +87,8 @@ afterEach(() => {
   session.current = { ...session.current, role: 'owner' }
 })
 
-describe('ADR-0175 · Team & Licences UI', () => {
-  it('renders live crew & licence readiness for owners, rotates 24h join code, and creates an invite with Idempotency-Key', async () => {
+describe('ADR-0175 + ADR-0183 · Team & Licences Airy SaaS UI', () => {
+  it('renders flat crew table, opens Join Code & Invite dialogs, and submits with Idempotency-Key', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.includes('/v1/team/join-code') && init?.method === 'POST') {
         return {
@@ -114,20 +114,24 @@ describe('ADR-0175 · Team & Licences UI', () => {
     renderWithQuery(<TeamPage />)
 
     await waitFor(() => expect(screen.getByText('Dave Mitchell')).toBeTruthy())
-    expect(screen.getByText(/1 person needs licence attention/)).toBeTruthy()
-    expect(screen.getByText('2 of 5 seats used')).toBeTruthy()
+    expect(screen.getByText('1 expired licence blocks dispatch')).toBeTruthy()
     expect(screen.queryByText('Sample data')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: /Generate 24-hour code/ }))
-    await waitFor(() => expect(screen.getByText('K7M4XP')).toBeTruthy())
+    // Open Join Code dialog from compact header trigger
+    fireEvent.click(screen.getByRole('button', { name: /Join code/i }))
+    const joinDialog = await screen.findByRole('dialog')
+    fireEvent.click(within(joinDialog).getByRole('button', { name: /Generate 24-hour code/ }))
+    await waitFor(() => expect(screen.getAllByText('K7M4XP').length).toBeGreaterThan(0))
+    fireEvent.keyDown(joinDialog, { key: 'Escape' })
 
-    fireEvent.change(screen.getByLabelText('Australian mobile number'), { target: { value: '0412 349 012' } })
-    fireEvent.change(screen.getByLabelText('Name (optional)'), { target: { value: 'Sam Patel' } })
-    fireEvent.click(screen.getByRole('radio', { name: 'Manager' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Send invite' }))
+    // Open Invite dialog from primary CTA
+    fireEvent.click(screen.getByRole('button', { name: 'Invite member' }))
+    const inviteDialog = await screen.findByRole('dialog')
+    fireEvent.change(within(inviteDialog).getByLabelText('Australian mobile number'), { target: { value: '0412 349 012' } })
+    fireEvent.change(within(inviteDialog).getByLabelText('Name (optional)'), { target: { value: 'Sam Patel' } })
+    fireEvent.click(within(inviteDialog).getByRole('radio', { name: 'Manager' }))
+    fireEvent.click(within(inviteDialog).getByRole('button', { name: 'Send invite' }))
 
-    const dialog = await screen.findByRole('alertdialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create invite' }))
     await waitFor(() => expect(screen.getByText(/Invite created for Sam Patel as Manager/)).toBeTruthy())
 
     const inviteCall = fetchMock.mock.calls.find(([u, i]) => String(u).includes('/v1/team/invites') && (i as RequestInit)?.method === 'POST')
@@ -163,7 +167,7 @@ describe('ADR-0175 · Team & Licences UI', () => {
     )
   })
 
-  it('renders read-only crew & licence directory for managers without owner management controls', async () => {
+  it('renders read-only crew & licence directory for managers without owner controls', async () => {
     session.current = { ...session.current, role: 'manager' }
     vi.stubGlobal('fetch', vi.fn(async () => ({
       ok: true,
@@ -174,8 +178,8 @@ describe('ADR-0175 · Team & Licences UI', () => {
     renderWithQuery(<TeamPage />)
     await waitFor(() => expect(screen.getByText('Minh Tran')).toBeTruthy())
     expect(screen.getByText('Manager view · Read only')).toBeTruthy()
-    expect(screen.queryByText('Invite a team member')).toBeNull()
-    expect(screen.queryByText('On-site 24-hour join code')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Invite member' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Join code/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /Remove Minh Tran/ })).toBeNull()
   })
 })

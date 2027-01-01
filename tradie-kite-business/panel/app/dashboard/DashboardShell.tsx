@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
-import { Bell } from 'lucide-react'
+import { Bell, Clock } from 'lucide-react'
 import { NewJobForm } from '../../components/new-job'
 import { AccountMenu } from '../../components/shell/AccountMenu'
 import { CommandSearch, type CommandSearchItem } from '../../components/shell/CommandSearch'
@@ -221,13 +221,32 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         groups={groups}
         pathname={pathname}
         backHref={webHomeHref}
+        quickSearch={
+          <CommandSearch
+            variant="sidebar"
+            items={searchItems}
+            onAction={(actionId) => {
+              if (actionId === 'new-job') setNewJobOpen(true)
+            }}
+          />
+        }
+        accountFooter={
+          <AccountMenu
+            account={workspace}
+            align="start"
+            side="top"
+            fullWidth
+            onSignOut={() => { void signOut() }}
+            signingOut={signingOut}
+          />
+        }
       />
 
       <SidebarInset className="min-w-0 flex-1 overflow-x-clip bg-background">
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <SidebarTrigger
-              className="size-11 shrink-0 rounded-md border border-border bg-card text-muted-foreground hover:bg-surface-container hover:text-foreground"
+              className="size-11 shrink-0 rounded-md border border-border bg-background text-muted-foreground hover:bg-surface-container hover:text-foreground md:hidden"
               aria-label="Menu"
             />
             <Breadcrumb className="min-w-0">
@@ -247,28 +266,18 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </Breadcrumb>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <CommandSearch
-              items={searchItems}
-              onAction={(actionId) => {
-                if (actionId === 'new-job') setNewJobOpen(true)
-              }}
-            />
+          <div className="flex shrink-0 items-center gap-2.5">
+            <span className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground sm:inline-flex">
+              <Clock className="size-3.5" aria-hidden="true" />
+              <span>{session.timezone ?? 'Australia/Brisbane'}</span>
+            </span>
             <Link
               href="/dashboard#attention"
               aria-label="Needs attention notifications"
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors duration-150 outline-none hover:bg-surface-container hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors duration-150 outline-none hover:bg-surface-container hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
             >
               <Bell className="size-4" aria-hidden="true" />
             </Link>
-            <AccountMenu
-              account={workspace}
-              align="end"
-              side="bottom"
-              fullWidth={false}
-              onSignOut={() => { void signOut() }}
-              signingOut={signingOut}
-            />
           </div>
         </header>
 

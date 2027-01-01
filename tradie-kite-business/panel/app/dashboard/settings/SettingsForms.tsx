@@ -9,7 +9,6 @@ import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../../../c
 import { StatusBadge } from '../../../components/status-badge'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
 import { Separator } from '../../../components/ui/separator'
 import {
   Table,
@@ -143,71 +142,69 @@ export function SettingsForms() {
             onRetry={() => void settingsQuery.refetch()}
           />
         ) : settings ? (
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-            <Card className="min-w-0">
-              <CardHeader className="pb-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle className="flex items-center gap-2 text-base">
+          <div className="grid items-start gap-8 border-t border-border pt-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <section className="min-w-0 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
                     <Building2 className="size-4 text-primary" aria-hidden="true" />
                     Business details
-                  </CardTitle>
-                  <StatusBadge tone={settings.abnVerified ? 'positive' : 'warning'}>
-                    {settings.abnVerified ? 'ABN verified' : 'ABN required for invoices'}
-                  </StatusBadge>
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Managed in your Core organisation profile and used across quotes, invoices, and customer links.
+                  </p>
                 </div>
-                <CardDescription>
-                  Managed in your Core organisation profile and used across quotes, invoices, and customer links.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <dl className="divide-y divide-border text-sm">
-                  <div className="flex flex-wrap justify-between gap-2 py-3 first:pt-0">
-                    <dt className="text-muted-foreground">Business name</dt>
-                    <dd className="font-medium text-foreground">{settings.name}</dd>
-                  </div>
-                  <div className="flex flex-wrap justify-between gap-2 py-3">
-                    <dt className="text-muted-foreground">ABN</dt>
-                    <dd className="font-medium tabular-nums text-foreground">{formatAbn(settings.abn)}</dd>
-                  </div>
-                  <div className="flex flex-wrap justify-between gap-2 py-3">
-                    <dt className="text-muted-foreground">GST registration</dt>
-                    <dd>
-                      <StatusBadge tone={settings.gstRegistered ? 'positive' : 'neutral'}>
-                        {settings.gstRegistered ? 'Registered for GST (10%)' : 'Not registered for GST'}
-                      </StatusBadge>
-                    </dd>
-                  </div>
-                  <div className="flex flex-wrap justify-between gap-2 py-3">
-                    <dt className="text-muted-foreground">Business time zone</dt>
-                    <dd className="font-medium text-foreground">{settings.timezone}</dd>
-                  </div>
-                  <div className="flex flex-wrap justify-between gap-2 py-3">
-                    <dt className="text-muted-foreground">Public phone</dt>
-                    <dd className="font-medium tabular-nums text-foreground">
-                      {settings.publicPhone ?? 'Not set'}
-                    </dd>
-                  </div>
-                  <div className="flex flex-wrap justify-between gap-2 py-3 last:pb-0">
-                    <dt className="text-muted-foreground">Business address</dt>
-                    <dd className="font-medium text-foreground">
-                      {settings.publicAddress ?? 'Not set'}
-                    </dd>
-                  </div>
-                </dl>
-              </CardContent>
-            </Card>
+                <StatusBadge tone={settings.abnVerified ? 'positive' : 'warning'}>
+                  {settings.abnVerified ? 'ABN verified' : 'ABN required for invoices'}
+                </StatusBadge>
+              </div>
+              <dl className="divide-y divide-border border-y border-border text-sm">
+                <div className="flex flex-wrap justify-between gap-2 py-3">
+                  <dt className="text-muted-foreground">Business name</dt>
+                  <dd className="font-medium text-foreground">{settings.name}</dd>
+                </div>
+                <div className="flex flex-wrap justify-between gap-2 py-3">
+                  <dt className="text-muted-foreground">ABN</dt>
+                  <dd className="font-medium tabular-nums text-foreground">{formatAbn(settings.abn)}</dd>
+                </div>
+                <div className="flex flex-wrap justify-between gap-2 py-3">
+                  <dt className="text-muted-foreground">GST registration</dt>
+                  <dd>
+                    <StatusBadge tone={settings.gstRegistered ? 'positive' : 'neutral'}>
+                      {settings.gstRegistered ? 'Registered for GST (10%)' : 'Not registered for GST'}
+                    </StatusBadge>
+                  </dd>
+                </div>
+                <div className="flex flex-wrap justify-between gap-2 py-3">
+                  <dt className="text-muted-foreground">Business time zone</dt>
+                  <dd className="font-medium text-foreground">{settings.timezone}</dd>
+                </div>
+                <div className="flex flex-wrap justify-between gap-2 py-3">
+                  <dt className="text-muted-foreground">Public phone</dt>
+                  <dd className="font-medium tabular-nums text-foreground">
+                    {settings.publicPhone ?? 'Not set'}
+                  </dd>
+                </div>
+                <div className="flex flex-wrap justify-between gap-2 py-3">
+                  <dt className="text-muted-foreground">Business address</dt>
+                  <dd className="font-medium text-foreground">
+                    {settings.publicAddress ?? 'Not set'}
+                  </dd>
+                </div>
+              </dl>
+            </section>
 
-            <Card className="min-w-0">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-base">
+            <section className="min-w-0 space-y-4 xl:border-l xl:border-border xl:pl-8">
+              <div className="space-y-0.5">
+                <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
                   <FileText className="size-4 text-primary" aria-hidden="true" />
                   Default invoice payment terms
-                </CardTitle>
-                <CardDescription>
+                </h2>
+                <p className="text-xs text-muted-foreground">
                   Sets the due date for newly issued invoices in {settings.timezone}.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
+                </p>
+              </div>
+              <div className="space-y-4">
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-foreground">Customers have to pay within</p>
                   <SegmentedControl
@@ -218,7 +215,7 @@ export function SettingsForms() {
                   />
                 </div>
 
-                <div className="rounded-lg border border-border bg-surface-container p-3.5 text-sm text-muted-foreground">
+                <div className="rounded-md border border-border bg-surface-subtle p-3.5 text-sm text-muted-foreground">
                   <p className="flex items-start gap-2">
                     <Clock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                     <span>
@@ -240,24 +237,24 @@ export function SettingsForms() {
                     </Alert>
                   )}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </div>
         ) : null
       ) : (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-          <Card className="min-w-0">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
+        <div className="grid items-start gap-8 border-t border-border pt-6 xl:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+          <section className="min-w-0 space-y-4">
+            <div className="space-y-0.5">
+              <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
                 <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
                 Session &amp; security
-              </CardTitle>
-              <CardDescription>
+              </h2>
+              <p className="text-xs text-muted-foreground">
                 Active Business Panel session managed by Core Auth.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-surface-container p-3.5">
+              </p>
+            </div>
+            <div className="space-y-4">
+              <div className="flex items-start justify-between gap-3 rounded-md border border-border bg-surface-subtle p-3.5">
                 <div className="min-w-0 space-y-1">
                   <p className="text-sm font-medium text-foreground">Current browser session</p>
                   <p className="text-xs text-muted-foreground">
@@ -283,101 +280,97 @@ export function SettingsForms() {
               <Separator />
 
               <div className="space-y-1.5 text-sm">
-                <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                   Two-factor authentication (2FA)
-                </h2>
-                <p className="text-muted-foreground">
+                </h3>
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   TOTP authenticator setup and recovery codes are rolled out via Core Auth (ADR-0176 Stage 1) and never stored in browser settings.
                 </p>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <section aria-labelledby="activity-log-heading" className="min-w-0 space-y-3">
-            <Card className="min-w-0">
-              <CardHeader className="pb-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <CardTitle id="activity-log-heading" className="flex items-center gap-2 text-base">
-                      <History className="size-4 text-primary" aria-hidden="true" />
-                      Activity log
-                    </CardTitle>
-                    <CardDescription>
-                      Immutable organisation audit trail retained for {activityQuery.retentionMonths} months. Sensitive values and tokens are never shown.
-                    </CardDescription>
-                  </div>
-                  <StatusBadge tone="neutral">Last {activityQuery.retentionMonths} months</StatusBadge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {activityQuery.isPending ? (
-                  <LoadingState label="Loading activity log" rows={5} />
-                ) : activityQuery.isError ? (
-                  <ErrorState
-                    message={activityQuery.error.message || 'Could not load activity log.'}
-                    onRetry={() => void activityQuery.refetch()}
-                  />
-                ) : activityQuery.items.length === 0 ? (
-                  <EmptyState
-                    title="No activity recorded yet"
-                    message="Owner and manager changes across invoices, quotes, schedule, and settings will appear here automatically."
-                  />
-                ) : (
-                  <>
-                    <div className="overflow-x-auto rounded-lg border border-border">
-                      <Table aria-label="Organisation activity log">
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>When</TableHead>
-                            <TableHead>Who</TableHead>
-                            <TableHead>Activity</TableHead>
-                            <TableHead>Source</TableHead>
+          <section aria-labelledby="activity-log-heading" className="min-w-0 space-y-4 xl:border-l xl:border-border xl:pl-8">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <h2 id="activity-log-heading" className="flex items-center gap-2 text-base font-semibold text-foreground">
+                  <History className="size-4 text-primary" aria-hidden="true" />
+                  Activity log
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Immutable organisation audit trail retained for {activityQuery.retentionMonths} months. Sensitive values and tokens are never shown.
+                </p>
+              </div>
+              <StatusBadge tone="neutral">Last {activityQuery.retentionMonths} months</StatusBadge>
+            </div>
+            <div className="space-y-4">
+              {activityQuery.isPending ? (
+                <LoadingState label="Loading activity log" rows={5} />
+              ) : activityQuery.isError ? (
+                <ErrorState
+                  message={activityQuery.error.message || 'Could not load activity log.'}
+                  onRetry={() => void activityQuery.refetch()}
+                />
+              ) : activityQuery.items.length === 0 ? (
+                <EmptyState
+                  title="No activity recorded yet"
+                  message="Owner and manager changes across invoices, quotes, schedule, and settings will appear here automatically."
+                />
+              ) : (
+                <>
+                  <div className="overflow-x-auto border-y border-border">
+                    <Table aria-label="Organisation activity log">
+                      <TableHeader>
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead>When</TableHead>
+                          <TableHead>Who</TableHead>
+                          <TableHead>Activity</TableHead>
+                          <TableHead>Source</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {activityQuery.items.map((entry) => (
+                          <TableRow key={entry.id}>
+                            <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
+                              {formatActivityTime(entry.at, activityQuery.timezone ?? tz)}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap font-medium text-foreground">
+                              {entry.actorName}
+                            </TableCell>
+                            <TableCell className="whitespace-normal text-foreground">
+                              <span>{entry.summary}</span>
+                              <span className="mt-0.5 block text-xs text-muted-foreground">
+                                {formatEntityLabel(entry.entity)}
+                              </span>
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap text-muted-foreground">
+                              {SOURCE_LABELS[entry.source] ?? entry.source}
+                            </TableCell>
                           </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {activityQuery.items.map((entry) => (
-                            <TableRow key={entry.id}>
-                              <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
-                                {formatActivityTime(entry.at, activityQuery.timezone ?? tz)}
-                              </TableCell>
-                              <TableCell className="whitespace-nowrap font-medium text-foreground">
-                                {entry.actorName}
-                              </TableCell>
-                              <TableCell className="whitespace-normal text-foreground">
-                                <span>{entry.summary}</span>
-                                <span className="mt-0.5 block text-xs text-muted-foreground">
-                                  {formatEntityLabel(entry.entity)}
-                                </span>
-                              </TableCell>
-                              <TableCell className="whitespace-nowrap text-muted-foreground">
-                                {SOURCE_LABELS[entry.source] ?? entry.source}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <p role="status" className="text-xs text-muted-foreground">
-                        Showing {activityQuery.items.length} recorded {activityQuery.items.length === 1 ? 'event' : 'events'}.
-                      </p>
-                      {activityQuery.hasNextPage && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="min-h-11"
-                          disabled={activityQuery.isFetchingNextPage}
-                          onClick={() => { void activityQuery.fetchNextPage() }}
-                        >
-                          {activityQuery.isFetchingNextPage ? 'Loading more…' : 'Load more'}
-                        </Button>
-                      )}
-                    </div>
-                  </>
-                )}
-              </CardContent>
-            </Card>
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <p role="status" className="text-xs text-muted-foreground">
+                      Showing {activityQuery.items.length} recorded {activityQuery.items.length === 1 ? 'event' : 'events'}.
+                    </p>
+                    {activityQuery.hasNextPage && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11"
+                        disabled={activityQuery.isFetchingNextPage}
+                        onClick={() => { void activityQuery.fetchNextPage() }}
+                      >
+                        {activityQuery.isFetchingNextPage ? 'Loading more…' : 'Load more'}
+                      </Button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </section>
         </div>
       )}

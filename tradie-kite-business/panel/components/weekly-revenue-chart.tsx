@@ -2,7 +2,6 @@
 
 import { Table2 } from 'lucide-react'
 import { formatAUD } from '../lib/format'
-import { Card, CardContent, CardHeader } from './ui/card'
 
 type WeeklyRevenueChartProps = {
   weekly: number[]
@@ -110,8 +109,8 @@ export function WeeklyRevenueChart({
   const lastPoint = points[points.length - 1]
 
   return (
-    <Card className="min-w-0 gap-0 overflow-hidden py-0">
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
+    <div className="min-w-0 space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
           <h2 className="text-base font-semibold tracking-tight text-foreground">{title}</h2>
           <p className="text-xs text-muted-foreground">{subtitle}</p>
@@ -121,15 +120,15 @@ export function WeeklyRevenueChart({
             Ex GST
           </span>
           {hasValues && lastPoint && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground tabular-nums shadow-card">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground tabular-nums">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
               W{lastPoint.week} · {formatAUD(lastPoint.value)}
             </span>
           )}
         </div>
-      </CardHeader>
+      </div>
 
-      <CardContent className="space-y-4 px-5 py-4">
+      <div className="space-y-4 border-y border-border py-4">
         {hasValues ? (
           <>
             <div className="w-full overflow-x-auto">
@@ -218,11 +217,11 @@ export function WeeklyRevenueChart({
             </div>
 
             <details className="text-sm">
-              <summary className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground shadow-card transition-colors duration-150 outline-none hover:bg-surface-container focus-visible:ring-[3px] focus-visible:ring-ring/25">
+              <summary className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors duration-150 outline-none hover:bg-surface-subtle focus-visible:ring-[3px] focus-visible:ring-ring/25">
                 <Table2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 View weekly table
               </summary>
-              <ol className="mt-3 divide-y divide-border rounded-md border border-border bg-background px-3">
+              <ol className="mt-3 divide-y divide-border border-y border-border bg-background">
                 {weekly.map((value, i) => (
                   <li key={i} className="flex flex-wrap justify-between gap-x-4 py-2 text-sm">
                     <span className="text-muted-foreground">Week {i + 1}</span>
@@ -237,7 +236,7 @@ export function WeeklyRevenueChart({
             {weekly.length ? 'No revenue recorded this period.' : 'Weekly figures are unavailable.'}
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }
