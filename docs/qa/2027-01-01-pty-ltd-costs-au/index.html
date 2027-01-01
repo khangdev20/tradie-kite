@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-245 · Kiểm tra chi phí duy trì Pty Ltd</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:30px 0;width:min(1080px,90vw);color:#142f36;background:#f6f8f7;font:17px/1.55 system-ui,sans-serif}
+h1,h2{line-height:1.18;letter-spacing:-.025em}
+h1{font-size:clamp(30px,4vw,46px);margin:12px 0}
+h2{font-size:24px;margin:30px 0 12px;padding-top:16px;border-top:1px solid #aac0bc}
+a,header{color:#056353;font-weight:650;text-underline-offset:3px}
+header{font-size:15px}
+a:focus-visible{outline:3px solid #a23f14}
+p{margin:10px 0;max-width:88ch}
+li{margin:8px 0} ul{padding-left:23px}
+code{font-size:.95em;overflow-wrap:anywhere}
+figure{margin:24px 0 32px;break-inside:avoid}
+figcaption{margin:0 auto 12px;max-width:85ch}
+img{display:block;width:100%;height:auto;border:1px solid #c9dbd9}
+.phone{display:grid;grid-template-columns:min(390px,45%) 1fr;gap:32px;align-items:start}
+.phone figcaption{grid-column:2;grid-row:1}
+.phone img{max-width:390px;margin:auto}
+@media(max-width:700px){.phone{display:block} body{font-size:16px;padding:20px 0}}
+</style>
+</head>
+<body>
+<header>TradieKite · TRAD-245 · 01/01/2027</header>
+
+
+<main>
+<h1>Chi phí lập và duy trì Pty Ltd</h1>
+<p><a href="../../research/2027-01-01-pty-ltd-costs-au.html">Mở dự toán theo từng kỳ và các dịch vụ tùy chọn</a> · Bản đã xác minh <code>249c1d3</code></p>
+<p>Giả định doanh nghiệp do một người điều hành, tự đăng ký, chưa thuê nhân viên và chưa đăng ký GST. Dự toán dùng địa chỉ sẵn có, tự làm sổ, thuê khai thuế theo hồ sơ đơn giản và đóng phí đúng hạn.</p>
+<h2>Kiểm tra đã thực hiện</h2>
+<ul>
+<li><strong>Phí và kỳ thanh toán.</strong> Đối chiếu hướng dẫn của Chính phủ Úc, ASIC, ATO và ABRS. Phân biệt tiền đóng hôm đăng ký, dự phòng cho kỳ rà soát đầu và phí gia hạn tên của năm kế tiếp. Mức sau ngày điều chỉnh có thể khác.</li>
+<li><strong>Số liệu.</strong> Tính lại bằng Python từ các khoản riêng lẻ và so khớp 20 kết quả với tài liệu hiển thị. A$636 + A$47 = A$683 khi lập. A$342 + A$47 + A$440 = A$829 định kỳ. A$636 + 3 × A$829 = A$3,123 qua ba kỳ. Khi cộng luật sư, chỉ chọn một trong hai cách xử lý tài liệu.</li>
+<li><strong>Nguồn.</strong> Kiểm tra 18 đường dẫn ngoài. 13 đường dẫn trả HTTP 200, 5 trang ASIC trả 403 với lệnh kiểm tra tự động nhưng nội dung đọc được qua công cụ tra cứu web. Dùng đường dẫn đăng ký doanh nghiệp chính thức trên business.gov.au.</li>
+<li><strong>Hiển thị.</strong> Kiểm tra trong Chrome tại 320, 390, 768, 1024 và 1440 px. Bốn mục lục mở đúng phần, không tràn ngang ở năm chiều rộng. Báo cáo mở được bản nghiên cứu và tải cả ba ảnh.</li>
+<li><strong>Git.</strong> Kiểm tra khoảng trắng, nội dung commit và đối chiếu tệp đã lưu. Chỉ thay đổi tài liệu.</li>
+</ul>
+<h2>Giới hạn</h2>
+<p>Giá dịch vụ là ví dụ công khai. Chưa thẩm định tình trạng cư trú, điều kiện sử dụng địa chỉ, tên kinh doanh, mức độ phức tạp của sổ sách hoặc báo giá riêng. Chưa cộng phí rà soát Community Standards. Không thực hiện đăng ký hoặc thanh toán.</p>
+<h2>Ảnh chụp tài liệu</h2>
+<figure>
+<figcaption><strong>Tổng chi ở 1440 px.</strong> Mở tài liệu để kiểm tra ba mốc. Ảnh cho thấy A$683 nằm trong ngân sách chu kỳ đầu A$1,465. Khoản A$829 áp dụng cho mỗi kỳ sau theo giả định.</figcaption>
+<img src="costs.png" width="1440" height="1100" alt="Mốc chi phí lập công ty, khai thuế và rà soát thường niên cùng phần giải thích thời điểm thanh toán.">
+</figure>
+<figure>
+<figcaption><strong>Pháp lý ở 1440 px.</strong> Chọn mục luật sư để so sánh chi phí. Bản hiển thị tách phương án rà hai tài liệu hiện có và soạn lại, cùng phí thuê dịch vụ thành lập nếu cần.</figcaption>
+<img src="legal-costs.png" width="1050" height="479" alt="Dự toán rà hai bản nháp từ A$1,375 hoặc soạn mới từ A$2,750, đã tính GST.">
+</figure>
+<figure class="phone">
+<figcaption><strong>Chi phí tùy chọn ở 390 px.</strong> Mở mục chi phí bổ sung để kiểm tra trên điện thoại. Các tình huống thuê địa chỉ, khai GST và thuê làm sổ hiển thị thành từng hàng với tổng năm riêng.</figcaption>
+<img src="extra-mobile.png" width="390" height="844" alt="Ba trường hợp tính chi phí hằng năm hiển thị theo một cột trên điện thoại.">
+</figure>
+</main>
+</body>
+</html>
