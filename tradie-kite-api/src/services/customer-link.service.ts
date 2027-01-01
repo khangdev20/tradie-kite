@@ -23,18 +23,18 @@ export async function issueLink(tx: DbTransaction, orgId: string, jobId: string,
   return { token, expiresAt }
 }
 
-type DocumentPurpose = 'quote' | 'pay'
+type DocumentPurpose = 'quote' | 'pay' | 'compliance'
 
 export async function issueDocumentLink(
   tx: DbTransaction, orgId: string, targetId: string, purpose: DocumentPurpose, until?: Date,
 ) {
   const token = randomBytes(32).toString('base64url')
-  const limit = Date.now() + (purpose === 'pay' ? 30 : 14) * 24 * 60 * 60 * 1000
+  const limit = Date.now() + (purpose === 'quote' ? 14 : 30) * 24 * 60 * 60 * 1000
   const expiresAt = new Date(Math.min(until?.getTime() ?? limit, limit))
   if (expiresAt.getTime() <= Date.now()) throw new AppError('This document has expired.', 409, 'DOCUMENT_EXPIRED')
   await tx.insert(customerLinkTokens).values({
     orgId, purpose, tokenHash: digest(token), expiresAt,
-    ...(purpose === 'pay' ? { invoiceId: targetId } : { quoteId: targetId }),
+    ...(purpose === 'pay' ? { invoiceId: targetId } : purpose === 'compliance' ? { profileId: targetId } : { quoteId: targetId }),
   })
   return { token, expiresAt }
 }

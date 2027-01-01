@@ -4,7 +4,7 @@
  */
 import type { ZodTypeAny } from 'zod'
 import { zodToJsonSchema } from 'zod-to-json-schema'
-import { publicQuoteSchema, quoteDecisionSchema } from './core-internal'
+import { publicComplianceSchema, publicQuoteSchema, quoteDecisionSchema } from './core-internal'
 import { apiErrorSchema } from './api-error'
 import {
   coreErrorBodySchema,
@@ -58,6 +58,7 @@ const invoiceDates = {
 }
 
 const schemas: Record<string, JsonSchema> = {
+  PublicCompliance: toSchema(publicComplianceSchema),
   PublicQuote: toSchema(publicQuoteSchema),
   QuoteDecision: toSchema(quoteDecisionSchema),
   CoreError: toSchema(coreErrorBodySchema),
@@ -222,6 +223,16 @@ export const coreOpenApiDocument = {
     schemas,
   },
   paths: {
+    '/public/compliance': {
+      get: { operationId: 'readComplianceProfile', servers: [{ url: '/' }], security: [{ customerLink: [] }],
+        responses: { ...invoiceResponse('Current verified credentials only.', ref('PublicCompliance')),
+          '404': { description: 'Unavailable profile' } } },
+    },
+    '/public/compliance/pdf': {
+      get: { operationId: 'downloadComplianceProfile', servers: [{ url: '/' }], security: [{ customerLink: [] }],
+        responses: { '200': { description: 'One-page A4 summary', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } },
+          '404': { description: 'Unavailable profile' } } },
+    },
     '/public/quote': {
       get: { ...quoteAccess, operationId: 'readCustomerQuote', responses: quoteResponses },
     },

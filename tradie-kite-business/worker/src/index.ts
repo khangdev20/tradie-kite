@@ -3,7 +3,7 @@ import IORedis from 'ioredis'
 import { assertBusinessRole, db } from '@tradiemate/business-db'
 import { BUSINESS_QUEUES, type ApplyEventJob, type BuildSiteJob } from '@tradiemate/contracts'
 import { env } from './config/env'
-import { createCoreClient } from './core-client'
+import { createCoreClient, runReviewDispatch } from './core-client'
 import { applyEvent } from './jobs/apply-event'
 import { reconcile, requeueBuilds, type ReconcileProgress } from './jobs/reconcile'
 
@@ -34,6 +34,9 @@ const scheduleWorker = new Worker(
   'business-schedule',
   async (job) => {
     await startup
+    if (job.name === 'review-requests') {
+      return runReviewDispatch(env.CORE_API_URL, env.INTERNAL_SERVICE_TOKEN)
+    }
     if (job.name === 'reconcile') {
       const progress = typeof job.progress === 'object' ? job.progress as ReconcileProgress : undefined
       return reconcile(database, core, enqueueBuild, { progress, save: (value) => job.updateProgress(value) })
@@ -80,6 +83,9 @@ async function startWorkers(): Promise<void> {
     })
   }
 
+  await scheduleQueue.add('review-requests', {}, {
+    repeat: { every: 60_000 }, jobId: 'review-requests', removeOnComplete: true, removeOnFail: 25,
+  })
   await scheduleQueue.add('reconcile', {}, {
     repeat: { pattern: '0 3 * * *', tz: 'Australia/Brisbane' },
     jobId: 'reconcile-daily',

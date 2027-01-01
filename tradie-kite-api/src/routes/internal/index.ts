@@ -1,9 +1,12 @@
+import { changeCompliance, listCompliance } from '../../services/compliance.service'
+import { readReviewSettings, changeReviewSettings, dispatchReviews } from '../../services/review-requests'
 import { withTenant } from '@tradiemate/contracts/tenant-db'
 import { getStorefrontStatus, getStorefrontSnapshot, readOrgDirectory } from '../../services/storefront.service'
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import { timingSafeEqual } from 'node:crypto'
 import type { ZodType } from 'zod'
 import {
+  complianceWriteSchema, reviewSettingsWriteSchema,
   assignJobBodySchema, assignmentPreviewBodySchema, scheduleJobBodySchema, enquiryJobQuerySchema, enquiryJobsSchema,
   createJobFromEnquiryBodySchema,
   createJobFromEnquiryResponseSchema,
@@ -333,6 +336,9 @@ export async function internalRoutes(fastify: FastifyInstance) {
     if (!parsed.success) {
       throw new AppError('Invalid SMS body.', 422, 'VALIDATION', parsed.error.issues)
     }
+    if (parsed.data.purpose === 'review_request') {
+      throw new AppError('Review requests require a settled invoice.', 422, 'VALIDATION')
+    }
     if (parsed.data.purpose === 'quote_nudge') {
       throw new AppError('Review and select quotes first.', 422, 'VALIDATION')
     }
@@ -608,6 +614,31 @@ export async function internalRoutes(fastify: FastifyInstance) {
       return reply.send({ success: true, data })
     })
   }
+
+  fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/compliance', async (request) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    return { success: true, data: await listCompliance(org, requirePanelProfileId(request)) }
+  })
+
+  fastify.post<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/compliance/:id', async (request) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const input = parseOrThrow(complianceWriteSchema, request.body, 'compliance action')
+    const data = await changeCompliance(org, panelCreateContext(request), requireUuid(request.params.id, 'profile id'), input)
+    return { success: true, data }
+  })
+
+  fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/settings/review-requests', async (request) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    return { success: true, data: await readReviewSettings(org, requirePanelProfileId(request)) }
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/settings/review-requests', async (request) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const body = parseOrThrow(reviewSettingsWriteSchema, request.body, 'review settings')
+    return { success: true, data: await changeReviewSettings(org, panelCreateContext(request), body) }
+  })
+
+  fastify.post('/reviews/dispatch', async () => ({ success: true, data: { submitted: await dispatchReviews() } }))
 
   fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/settings/missed-call-sms', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))

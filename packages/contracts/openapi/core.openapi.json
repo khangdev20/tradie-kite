@@ -30,6 +30,62 @@
       }
     },
     "schemas": {
+      "PublicCompliance": {
+        "type": "object",
+        "properties": {
+          "businessName": {
+            "type": "string"
+          },
+          "abn": {
+            "type": "string",
+            "nullable": true
+          },
+          "holder": {
+            "type": "string"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "issuer": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "number": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "label",
+                "issuer",
+                "number",
+                "expiresAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "businessName",
+          "abn",
+          "holder",
+          "documents",
+          "timezone"
+        ],
+        "additionalProperties": false
+      },
       "PublicQuote": {
         "type": "object",
         "properties": {
@@ -1156,6 +1212,72 @@
     }
   },
   "paths": {
+    "/public/compliance": {
+      "get": {
+        "operationId": "readComplianceProfile",
+        "servers": [
+          {
+            "url": "/"
+          }
+        ],
+        "security": [
+          {
+            "customerLink": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current verified credentials only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PublicCompliance"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable profile"
+          }
+        }
+      }
+    },
+    "/public/compliance/pdf": {
+      "get": {
+        "operationId": "downloadComplianceProfile",
+        "servers": [
+          {
+            "url": "/"
+          }
+        ],
+        "security": [
+          {
+            "customerLink": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One-page A4 summary",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable profile"
+          }
+        }
+      }
+    },
     "/public/quote": {
       "get": {
         "tags": [

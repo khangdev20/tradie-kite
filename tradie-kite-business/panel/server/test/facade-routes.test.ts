@@ -197,6 +197,36 @@ describe('facade auth + validation', () => {
     } finally { await instance.close() }
   })
 
+  it('scopes credentials to the current actor and restricts invitation settings to owners', async () => {
+    const listCompliance = vi.fn(async () => ({ profiles: [], unexpected: 'hidden' }))
+    const changeCompliance = vi.fn(async () => ({ action: 'revoke' }))
+    const reviewSettings = vi.fn()
+    const changeReviewSettings = vi.fn()
+    const core = makeCore({ listCompliance, changeCompliance, reviewSettings, changeReviewSettings })
+    const { instance } = appFor(core, 'manager')
+    const owner = appFor(core)
+    try {
+      const response = await instance.inject({ url: '/v1/compliance', headers: headersA })
+      expect(response.statusCode).toBe(200)
+      expect(response.headers['cache-control']).toContain('no-store')
+      expect(response.json()).toEqual({ profiles: [] })
+      expect(listCompliance).toHaveBeenCalledWith(ORG_A, expect.objectContaining({ actorProfileId: PROFILE_A }))
+      const url = '/v1/settings/review-requests'
+      const headers = { ...headersA, 'idempotency-key': 'settings' }
+      const payload = { enabled: true, googleReviewUrl: 'https://google.com/url?next=other', revision: 0 }
+      expect((await instance.inject({ url, headers })).statusCode).toBe(403)
+      expect((await instance.inject({ method: 'POST', url, headers, payload })).statusCode).toBe(403)
+      expect((await owner.instance.inject({ method: 'POST', url, headers, payload })).statusCode).toBe(422)
+      expect(reviewSettings).not.toHaveBeenCalled()
+      expect(changeReviewSettings).not.toHaveBeenCalled()
+      const share = '/v1/compliance/' + ENTITY
+      const body = { action: 'issue', days: 31, revision: 'a'.repeat(64) }
+      expect((await instance.inject({ method: 'POST', url: share, headers, payload: body })).statusCode).toBe(422)
+      expect((await instance.inject({ method: 'POST', url: share, headers: headersA, payload: { ...body, days: 30 } })).statusCode).toBe(422)
+      expect(changeCompliance).not.toHaveBeenCalled()
+    } finally { await instance.close(); await owner.instance.close() }
+  })
+
   it('403 for tradies and for managers on owner-only money routes', async () => {
     const core = makeCore()
     const tradie = appFor(core, 'tradie')

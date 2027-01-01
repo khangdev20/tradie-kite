@@ -1,3 +1,4 @@
+import { planReview } from './review-requests'
 import type Stripe from 'stripe'
 import { z } from 'zod'
 import { expectedAmountSchema } from '@tradiemate/contracts'
@@ -444,9 +445,11 @@ export class PaymentService {
     }
 
     const now = new Date()
+    const invitation = complete ? await planReview(tx, invoice, now) : {}
     const intentId = params.attempt ? params.externalId : null
     const [updated] = await tx.update(invoices).set({
       ...(complete && { status: 'PAID' as const, paidAt: params.receivedAt ?? now }),
+      ...invitation,
       paidCents,
       paymentMethod: params.method,
       stripePaymentIntentId: intentId,

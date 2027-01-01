@@ -1,3 +1,4 @@
+import { registerCompliance } from './compliance'
 import { registerDirectory } from './directory'
 import { registerPublicInvoice } from './invoice'
 import { registerQuoteDecisions } from './quote'
@@ -59,6 +60,7 @@ function mergeFirestore(base: TrackLive, doc: Record<string, unknown>): TrackLiv
 
 export async function publicRoutes(fastify: FastifyInstance) {
   registerQuoteDecisions(fastify)
+  registerCompliance(fastify)
   /**
    * GET /public/track/live — fragments are forwarded in a header, never the path.
    */

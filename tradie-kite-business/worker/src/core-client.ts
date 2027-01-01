@@ -36,3 +36,16 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     ...unsupportedCoreFacade(),
   }
 }
+
+/** Core owns eligibility, the durable reservation and all contact data. */
+export async function runReviewDispatch(coreApiUrl: string, serviceToken: string) {
+  const url = new URL('/internal/reviews/dispatch', coreApiUrl)
+  const res = await fetch(url, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(45_000),
+    headers: { authorization: `Bearer ${serviceToken}`, accept: 'application/json' },
+  })
+  if (!res.ok) throw new Error('Core review dispatch unavailable')
+  const body = await res.json() as { success?: boolean; data?: { submitted?: number } }
+  if (!body.success || !Number.isSafeInteger(body.data?.submitted)) throw new Error('Invalid dispatch response')
+  return body.data!.submitted
+}

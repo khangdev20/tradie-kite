@@ -32,6 +32,9 @@ export const invoices = pgTable('invoices', {
   // Dates
   issuedAt:              timestamp('issued_at', { withTimezone: true }).default(sql`now()`).notNull(),
   dueAt:                 timestamp('due_at', { withTimezone: true }),
+  reviewDueAt: timestamp('review_due_at', { withTimezone: true }),
+  reviewRecipientHash: text('review_recipient_hash'),
+  reviewState: text('review_state', { enum: ['scheduled', 'claimed', 'submitted', 'suppressed'] }),
   paidAt:                timestamp('paid_at', { withTimezone: true }),
   sentAt:                timestamp('sent_at', { withTimezone: true }),
   overdueReminderSentAt: timestamp('overdue_reminder_sent_at', { withTimezone: true }),
@@ -72,6 +75,7 @@ export const invoices = pgTable('invoices', {
   foreignKey({ name: 'invoices_org_job_fk', columns: [table.orgId, table.jobId], foreignColumns: [jobs.orgId, jobs.id] }),
   foreignKey({ name: 'invoices_org_customer_fk', columns: [table.orgId, table.customerId], foreignColumns: [customers.orgId, customers.id] }),
   unique('invoices_org_seq_unique').on(table.orgId, table.sequenceNumber),
+  index('invoices_review_due').on(table.orgId, table.reviewDueAt).where(sql`${table.reviewState} = 'scheduled'`),
   index('invoices_tradie_status_idx').on(table.tradieId, table.status),
   index('invoices_tradie_created_idx').on(table.tradieId, table.createdAt),
   index('invoices_stripe_idx').on(table.stripePaymentIntentId),

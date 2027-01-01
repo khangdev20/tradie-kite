@@ -14,6 +14,7 @@ import {
   MessageSquare,
   PenSquare,
   Receipt,
+  ShieldCheck,
   Star,
   Users,
   type LucideIcon,
@@ -39,6 +40,7 @@ export type PanelNavIcon =
   | 'users'
   | 'calendar'
   | 'document'
+  | 'shield'
   | 'star'
   | 'receipt'
   | 'chart'
@@ -63,6 +65,7 @@ const iconMap: Record<PanelNavIcon, LucideIcon> = {
   users: Users,
   calendar: Calendar,
   document: FileText,
+  shield: ShieldCheck,
   star: Star,
   receipt: Receipt,
   chart: BarChart3,

@@ -172,7 +172,7 @@ One row per control panel board. "State" is what exists today.
 | `GET /v1/traffic?siteId=&range=7d\|30d\|12m&compare=true` | R | Live | |
 | `GET /v1/traffic/breakdown?by=page\|device` | R | Live | Last 90 days from `traffic_events` |
 
-### 6.6 Customers, schedule, payments, quotes, reviews (Facade over core)
+### 6.6 Customers, schedule, payments, quotes, compliance and reviews (Facade over core)
 
 **ADR-0173 Phase 1A · TRAD-234.** An enquiry has one job within its organisation, regardless of who acts first. Creating a draft keeps the source and service location in a private, nullable quote field until the job is linked or a decision is made. Public acceptance and Inbox conversion lock the quote before resolving the original job. Only the transaction that creates a job consumes a slot and increments the customer count. A conflicting pair of historical job IDs requires manual review. The application never merges historical jobs automatically.
 
@@ -190,6 +190,17 @@ For a first appointment send `X-Expected-Profile-Id` and `Idempotency-Key` with 
 - The SMS option starts unchecked. To opt in, a customer texts `START SCHEDULE SMS` to the verified two-way line. Signed inbound and provider evidence must agree. STOP applies across purposes. Quote or missed-call consent does not enable schedule updates. Preview requires a future appointment and local sending hours from 08:00 to before 19:00. Review the masked mobile suffix, exact text and segment count. Only send `notifyCustomer: true` with the reviewed `smsRevision`. If the preview has changed, refresh it or save without sending.
 - Core commits the appointment first, checks the saved version and consent again, and submits at most once for that intent. The response field `notification` is omitted for save-only. `submitted` means provider acceptance. `not_sent` and `unknown` leave the appointment saved. Reconcile an unknown submission before contacting the customer. No automatic retry.
 - Roll out migration `0033_schedule_sms_consent.sql`, Core, then Panel. Keep verified SMS lines, preference keys, Redis, inbound callbacks and Mapbox configuration in Core. No Website Add-on dependency.
+
+#### ADR-0173 Phase 2C + 3A · Compliance and review invitations · TRAD-240
+
+- Compliance lists active holders for the owner. A manager can share their own profile. Members' documents require an explicit grant to that profile in the organisation. Only verified, unexpired trade licences, public liability, workers compensation and white cards appear. The summary masks numbers and omits file references and internal identifiers.
+- Writes use `X-Expected-Profile-Id`, `Idempotency-Key` and the observed revision. Issue a link for 1–30 days (default 30). Replacing a link invalidates the previous QR code too. The URL and QR are available once, immediately after issue. If that response is lost, refresh and replace the link.
+- The customer page reads the fragment, sending it in `X-Customer-Link` to `GET /public/compliance` or `GET /public/compliance/pdf`. Both revalidate access and credentials on every request. The single-page A4 snapshot lists up to seven credentials in expiry order with an overflow notice. Revocation cannot recall downloaded copies.
+- Only owners can configure **Reviews → Manage invitations**. Use a direct HTTPS Google review or Maps place link, or leave it empty for a TradieKite review. Changing the destination or disabling invitations cancels pending requests. Historical payments are excluded.
+- A new full job invoice settlement schedules an invitation 48 hours after the transition to paid. The clock uses elapsed hours, including for a backdated cash receipt. The worker sends between 08:00 inclusive and 19:00 exclusive in the business timezone. Customers opt in by texting `START REVIEW SMS` to the verified two-way number. Verify the signed callback and provider record. STOP and older opt-outs are respected. Changing the customer, phone, settings or payment, or recording a review, prevents the old invitation from being sent.
+- The Business scheduler calls the authenticated Core endpoint `POST /internal/reviews/dispatch` every minute. Only the count is returned. Core reserves an invoice before submission, rechecks eligibility and sends at most once when the provider outcome is uncertain. Submitted counts provider acknowledgements, not handset deliveries. Reconcile unconfirmed claims against provider records before any manual follow-up.
+
+**Rollout.** Apply Core migration `0034_compliance_and_review_requests.sql`. Deploy Core, customer Web and Panel with the correct HTTPS `WEB_APP_URL` and `NEXT_PUBLIC_API_URL`. Run the Business worker in `panel` mode with its database and durable Redis, Core URL and internal service token. Configure the verified line, SMS preference keys and inbound callback as in [SMS setup](../business-panel-missed-call-sms.md). Enable `SMS_REVIEW_AUTOMATION_ENABLED=true` on Core including any payment workers. The default is off. A worker heartbeat expires after 180 seconds. Wait for readiness before the owner enables invitations. Website Add-on is independent.
 
 #### ADR-0173 Phase 1B · Quote decisions and manual reminders · TRAD-235
 
@@ -219,6 +230,8 @@ For a first appointment send `X-Expected-Profile-Id` and `Idempotency-Key` with 
 | `POST /v1/quotes/:id/share` | W | **Built** | Issue a link without sending |
 | `POST /v1/quotes/:id/sent` | W | **Built** | Confirm an external send |
 | `POST /v1/quotes/nudge` | W | **Built** | Submit explicitly selected reminders |
+| `GET /v1/compliance`, `POST /v1/compliance/:id` | W | **Built** | Active profiles and issue or revoke |
+| `GET /v1/settings/review-requests`, `POST /v1/settings/review-requests` | O | **Built** | Owner controls and dispatch counts |
 | `GET /v1/reviews?needsReply=&profileId=`, `GET /v1/reviews/summary` | R | **Built** | `/reviews`, `/reviews/summary` |
 | `PUT /v1/reviews/:id/reply` | W | **Built** | `PUT .../reviews/:id/reply` |
 
@@ -265,13 +278,15 @@ Business API stays read-only on core except the writes marked above. Each route 
 | `GET payments/summary`, `GET payments/invoices` | Payments, Overview, Reports | **Built** |
 | `GET payouts` | Payments | **Deferred** |
 | `GET quotes`, `GET quotes/summary`, `POST quotes/:id/sent`, `POST quotes/nudge` | Quotes | **Built** |
+| `GET compliance`, `POST compliance/:id` | Compliance profile | **Built** |
+| `GET settings/review-requests`, `POST settings/review-requests` | Review invitations | **Built** |
 | `GET reviews`, `GET reviews/summary`, `PUT reviews/:id/reply` | Reviews | **Built** |
 | `GET reports` | Reports | **Built** |
 | `GET overview` | Home | **Built** |
 | `GET members`, `documents/status` | Team, Schedule | **Deferred** (Team freeze); assignment uses document check inline |
 | `POST jobs/from-enquiry` | Enquiries accept | **Built** |
 | `POST payments/start` | Template buy, plan | **Built** |
-| `POST sms` | Enquiry reply and non-quote SMS | **Built** |
+| `POST sms` | Enquiry reply and invoice SMS | **Built** |
 | `POST payments/invoices/:id/remind` | Payments | **Built** |
 | `GET /internal/accounts/:accountId/panel-context` | `/v1/me` enrichment | **Built** |
 

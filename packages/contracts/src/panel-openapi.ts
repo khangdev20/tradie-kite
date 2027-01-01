@@ -63,6 +63,7 @@ import {
   okResponseSchema,
   panelCustomerCreateBodySchema,
   panelCustomerCreatedSchema,
+  complianceListSchema, complianceWriteSchema, complianceResultSchema, reviewSettingsSchema, reviewSettingsWriteSchema,
   smsSettingsSchema, smsSettingsWriteSchema, smsUnsubscribeSchema, smsStoppedSchema,
   enquiryQuoteBodySchema, missedCallsSchema, importPreviewBodySchema, importPreviewSchema, importCommitBodySchema, importResultSchema,
   panelInvoiceActionSchema,
@@ -140,6 +141,11 @@ const schemas: Record<string, JsonSchema> = {
   EnquiryCloseBody: toSchema(enquiryCloseBodySchema),
   EnquiryCloseResponse: toSchema(enquiryCloseResponseSchema),
   EnquiryAcceptResponse: toSchema(enquiryAcceptResponseSchema),
+  ComplianceList: toSchema(complianceListSchema),
+  ComplianceWrite: toSchema(complianceWriteSchema),
+  ComplianceResult: toSchema(complianceResultSchema),
+  ReviewSettings: toSchema(reviewSettingsSchema),
+  ReviewSettingsWrite: toSchema(reviewSettingsWriteSchema),
   SmsSettings: toSchema(smsSettingsSchema),
   SmsSettingsWrite: toSchema(smsSettingsWriteSchema),
   SmsUnsubscribe: toSchema(smsUnsubscribeSchema),
@@ -752,6 +758,20 @@ export const panelOpenApiDocument = {
         body: 'ReplyToReviewBody',
         response: 'Ok',
         params: { id: idParam },
+      }),
+    },
+    '/v1/compliance': {
+      get: op('Eligible profiles and active link status', { tag: 'Facade', expectedProfile: true, response: 'ComplianceList' }),
+    },
+    '/v1/compliance/{id}': {
+      post: op('Issue, replace or revoke the private link', {
+        tag: 'Facade', intent: true, body: 'ComplianceWrite', response: 'ComplianceResult', params: { id: idParam },
+      }),
+    },
+    '/v1/settings/review-requests': {
+      get: op('Read automatic review settings (owner)', { tag: 'Facade', expectedProfile: true, response: 'ReviewSettings' }),
+      post: op('Configure review requests (owner)', {
+        tag: 'Facade', intent: true, body: 'ReviewSettingsWrite', response: 'ReviewSettings',
       }),
     },
     '/v1/schedule': {

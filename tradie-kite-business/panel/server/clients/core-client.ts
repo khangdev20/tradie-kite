@@ -171,6 +171,12 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     quoteFromEnquiry: (orgId, body, idempotencyKey, ctx) =>
       post(`${org(orgId)}/quotes/from-enquiry`, body, { idempotencyKey, ...ctx }),
     archiveCall: (orgId, id, ctx) => post(`${org(orgId)}/missed-calls/${encodeURIComponent(id)}/archive`, {}, ctx),
+    listCompliance: (orgId, ctx) => get(`${org(orgId)}/compliance`, undefined, ctx),
+    changeCompliance: (orgId, profileId, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/compliance/${encodeURIComponent(profileId)}`, body, { idempotencyKey, ...ctx }),
+    reviewSettings: (orgId, ctx) => get(`${org(orgId)}/settings/review-requests`, undefined, ctx),
+    changeReviewSettings: (orgId, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/settings/review-requests`, body, { idempotencyKey, ...ctx }),
     smsSettings: (orgId, ctx) => get(`${org(orgId)}/settings/missed-call-sms`, undefined, ctx),
     changeSmsSettings: (orgId, body, idempotencyKey, ctx) =>
       post(`${org(orgId)}/settings/missed-call-sms`, body, { idempotencyKey, ...ctx }),

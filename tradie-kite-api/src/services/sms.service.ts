@@ -35,9 +35,6 @@ export async function sendOtpSms(to: string, code: string): Promise<void> {
   await sendSms(to, `Your TradieKite verification code is ${code}. It expires in 5 minutes.`)
 }
 
-const MARKETING_PURPOSES: SmsPurpose[] = ['review_request']
-const OPT_OUT_LINE = '\nReply STOP to opt out.'
-
 function phoneHash(orgId: string, phone: string): string {
   return createHmac('sha256', env.JWT_SECRET).update(`${orgId}:${phone}`).digest('hex')
 }
@@ -114,13 +111,16 @@ function assertQuietHours(purpose: TransactionalSmsInput['purpose'], timezone: s
 export type TransactionalSmsInput = {
   orgId: string
   to: string
-  body: string
-  purpose: SmsPurpose | 'schedule_change'
-  beforeScheduleSend?: () => Promise<string>
   timezone?: string
-  // The quote service owns final authorisation and the durable per-quote reservation.
-  beforeQuoteSend?: () => Promise<string>
-}
+} & (
+  | { purpose: 'review_request'; beforeReviewSend: () => Promise<{ from: string; body: string }> }
+  | {
+      purpose: Exclude<SmsPurpose, 'review_request'> | 'schedule_change'
+      body: string
+      beforeScheduleSend?: () => Promise<string>
+      beforeQuoteSend?: () => Promise<string>
+    }
+)
 
 /**
  * Send a Panel-triggered transactional SMS (ADR-0036).
@@ -134,12 +134,15 @@ export async function sendTransactionalSms(input: TransactionalSmsInput): Promis
   }
   assertQuietHours(input.purpose, timezone)
   await assertRateLimits(input.orgId, phone ?? input.to)
-  if (input.purpose === 'quote_nudge' || input.purpose === 'schedule_change') {
-    const check = input.purpose === 'quote_nudge' ? input.beforeQuoteSend : input.beforeScheduleSend
-    if (!phone || !check) throw unavailable()
-    const from = await check()
+  if (input.purpose === 'review_request' || input.purpose === 'quote_nudge' || input.purpose === 'schedule_change') {
+    if (!phone) throw unavailable()
+    const prepared = input.purpose === 'review_request' ? await input.beforeReviewSend() : {
+      body: input.body,
+      from: input.purpose === 'quote_nudge' ? await input.beforeQuoteSend?.() : await input.beforeScheduleSend?.(),
+    }
+    if (!prepared?.from || !prepared.body) throw unavailable()
     try {
-      return { messageId: await deliverText(from, phone, input.body) }
+      return { messageId: await deliverText(prepared.from, phone, prepared.body) }
     } catch {
       // Provider exceptions may contain contact details. Retain the pending reservation for review.
       throw new AppError('Reminder delivery needs review.', 502, 'SMS_UNKNOWN')
@@ -147,11 +150,7 @@ export async function sendTransactionalSms(input: TransactionalSmsInput): Promis
   }
   await assertPanelSmsAllowed(input.orgId, input.to)
 
-  let body = input.body
-  if (MARKETING_PURPOSES.includes(input.purpose) && !/stop to opt out/i.test(body)) {
-    body = `${body}${OPT_OUT_LINE}`
-  }
-
+  const body = input.body
   const c = getClient()
   const from = process.env.TWILIO_FROM_NUMBER
 

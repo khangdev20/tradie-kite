@@ -72,6 +72,7 @@ const envSchema = z.object({
   SMS_PREFERENCE_KEYS: z.string().optional(),
   SMS_TEXT_BACK_LINES: z.string().optional(),
   SMS_WEBHOOK_ORIGIN: z.string().optional(),
+  SMS_REVIEW_AUTOMATION_ENABLED: z.enum(['true', 'false']).default('false'),
   SMS_QUOTE_AUTOMATION_ENABLED: z.enum(['true', 'false']).default('false'),
   SMS_TEXT_BACK_ENABLED: z.enum(['true', 'false']).default('false'),
   TWILIO_ACCOUNT_SID: z.string(),

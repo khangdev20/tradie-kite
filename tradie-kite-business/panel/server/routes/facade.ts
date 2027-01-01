@@ -4,6 +4,7 @@ import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import {
+  complianceListSchema, complianceResultSchema, complianceWriteSchema, reviewSettingsSchema, reviewSettingsWriteSchema,
   importCommitBodySchema, importPreviewBodySchema, importPreviewSchema, importResultSchema,
   customerCandidateSchema,
   scheduleJobBodySchema, okResponseSchema,
@@ -121,6 +122,11 @@ async function checkedCore<T>(schema: z.ZodType<T>, call: () => Promise<T>, unav
           const details = z.object({ candidates: z.array(customerCandidateSchema) }).safeParse(error.details)
           throw conflict('Select the correct customer from the list.', details.success ? { code, ...details.data } : undefined)
         }
+        case 'COMPLIANCE_UNAVAILABLE': throw notFound('This compliance profile is no longer available.')
+        case 'LINK_ALREADY_ISSUED': throw conflict('That link was already issued. Replace it for a new copy.', { code })
+        case 'COMPLIANCE_CHANGED': throw conflict('Check the updated credentials before sharing.', { code })
+        case 'VERSION_CONFLICT': throw conflict('The settings changed. Check the latest values.', { code })
+        case 'SMS_NOT_READY': throw conflict('Check the SMS line and worker before enabling invitations.', { code })
         case 'JOB_CHANGED': throw conflict('This job changed. Check the latest schedule before booking it again.', { code })
         case 'DOCS_EXPIRED': throw conflict('Choose another team member. A licence or insurance document has expired.', { code })
         case 'JOB_NOT_ASSIGNABLE': throw conflict('Only upcoming appointments can be moved.', { code })
@@ -581,6 +587,37 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
   })
 
   // —— Schedule ——
+  app.get('/v1/compliance', async (request, reply) => {
+    const session = await app.requireRole(request, [...WRITE_ROLES])
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(complianceListSchema, () => core.listCompliance(session.orgId, ctxOf(request, session.profileId)))
+  })
+
+  app.post('/v1/compliance/:id', async (request, reply) => {
+    const session = await app.requireRole(request, [...WRITE_ROLES])
+    const id = paramId(request)
+    const body = parse(complianceWriteSchema, request.body, 'compliance action')
+    const key = intentKey(request)
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(complianceResultSchema, () =>
+      core.changeCompliance(session.orgId, id, body, key, ctxOf(request, session.profileId)))
+  })
+
+  app.get('/v1/settings/review-requests', async (request, reply) => {
+    const session = await app.requireRole(request, ['owner'])
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(reviewSettingsSchema, () => core.reviewSettings(session.orgId, ctxOf(request, session.profileId)))
+  })
+
+  app.post('/v1/settings/review-requests', async (request, reply) => {
+    const session = await app.requireRole(request, ['owner'])
+    const body = parse(reviewSettingsWriteSchema, request.body, 'review settings')
+    const key = intentKey(request)
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(reviewSettingsSchema, () =>
+      core.changeReviewSettings(session.orgId, body, key, ctxOf(request, session.profileId)))
+  })
+
   app.get('/v1/schedule', async (request) => {
     const session = await app.requireSession(request)
     const query = parse(scheduleQuerySchema, request.query, 'query')

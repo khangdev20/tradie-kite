@@ -53,6 +53,59 @@ export const missedCallSchema = z.object({
   preferredTime: z.string(), confirmedAt: isoDateTime,
 })
 export const missedCallsSchema = z.object({ items: z.array(missedCallSchema), textBackEnabled: z.boolean() })
+export const publicComplianceSchema = z.object({
+  businessName: z.string(), abn: z.string().nullable(), holder: z.string(),
+  documents: z.array(z.object({
+    label: z.string(), issuer: z.string().nullable(), number: z.string().nullable(), expiresAt: isoDateTime,
+  })),
+  timezone: z.string(),
+})
+export type PublicCompliance = z.infer<typeof publicComplianceSchema>
+export const complianceListSchema = z.object({
+  profiles: z.array(publicComplianceSchema.extend({
+    profileId: uuid, revision: z.string().length(64), linkExpiresAt: isoDateTime.nullable(),
+  })),
+})
+export type ComplianceList = z.infer<typeof complianceListSchema>
+export const complianceWriteSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('issue'), revision: z.string().length(64), days: z.number().int().min(1).max(30).default(30) }).strict(),
+  z.object({ action: z.literal('revoke'), revision: z.string().length(64) }).strict(),
+])
+export type ComplianceWrite = z.infer<typeof complianceWriteSchema>
+export const complianceResultSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('issue'), url: z.string().url(), expiresAt: isoDateTime }),
+  z.object({ action: z.literal('revoke') }),
+])
+export type ComplianceResult = z.infer<typeof complianceResultSchema>
+
+// Only direct destinations. Do not accept arbitrary Google redirects or lookalike hosts.
+export function isGoogleReviewUrl(value: string) {
+  if (!/^https:\/\//i.test(value) || /[\s\\#]/.test(value)) return false
+  try {
+    const u = new URL(value)
+    if (u.username || u.password || u.port || u.protocol !== 'https:') return false
+    const query = [...u.searchParams]
+    if (u.hostname === 'search.google.com') return u.pathname === '/local/writereview' &&
+      query.length === 1 && query[0][0] === 'placeid' && /^[\w-]+$/.test(query[0][1])
+    if (query.some(([key, val]) => !['g_st', 'g_ep', 'g_mp', 'entry', 'hl', 'utm_source', 'share'].includes(key) ||
+      !/^[\w.=-]*$/.test(val))) return false
+    if (u.hostname === 'g.page') return /^\/(?:r\/)?[\w.-]+\/review\/?$/.test(u.pathname)
+    if (u.hostname === 'maps.app.goo.gl') return /^\/[a-zA-Z0-9]+\/?$/.test(u.pathname)
+    return ['google.com', 'www.google.com', 'www.google.com.au', 'google.com.au'].includes(u.hostname) &&
+      /^\/maps\/place\/[^/]+/.test(u.pathname)
+  } catch { return false }
+}
+const googleReviewUrl = z.string().trim().max(512).refine(isGoogleReviewUrl, 'Use a direct Google review or Google Maps place link.').nullable()
+export const reviewSettingsWriteSchema = z.object({
+  enabled: z.boolean(), googleReviewUrl, revision: z.number().int().nonnegative(),
+}).strict()
+export const reviewSettingsSchema = reviewSettingsWriteSchema.extend({
+  ready: z.boolean(), timezone: z.string(), pending: z.number().int().nonnegative(),
+  submitted: z.number().int().nonnegative(), uncertain: z.number().int().nonnegative(),
+})
+export type ReviewSettingsWrite = z.infer<typeof reviewSettingsWriteSchema>
+export type ReviewSettings = z.infer<typeof reviewSettingsSchema>
+
 export const smsSettingsSchema = z.object({
   enabled: z.boolean(),
   active: z.boolean(),

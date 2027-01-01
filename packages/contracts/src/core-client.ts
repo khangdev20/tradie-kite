@@ -1,6 +1,7 @@
 import type { StorefrontSnapshot } from './events'
 import type { EntitlementKey } from '@tradiemate/domain'
 import type {
+  ComplianceList, ComplianceWrite, ComplianceResult, ReviewSettings, ReviewSettingsWrite,
   SmsSettings, SmsSettingsWrite, QuoteFromEnquiry, MissedCalls, ImportPreview, ImportCommit, ImportResult,
   CreateJobFromEnquiryBody,
   CreateJobFromEnquiryResponse,
@@ -95,6 +96,10 @@ export interface CoreApiClient {
   /** POST /internal/orgs/:orgId/jobs/from-enquiry */
   quoteFromEnquiry?(orgId: string, input: QuoteFromEnquiry, key: string, ctx: CoreCallContext): Promise<{ quoteId: string; customerId: string }>
   archiveCall?(orgId: string, id: string, ctx: CoreCallContext): Promise<{ id: string }>
+  listCompliance(orgId: string, ctx: CoreCallContext): Promise<ComplianceList>
+  changeCompliance(orgId: string, profileId: string, body: ComplianceWrite, key: string, ctx: CoreCallContext): Promise<ComplianceResult>
+  reviewSettings(orgId: string, ctx: CoreCallContext): Promise<ReviewSettings>
+  changeReviewSettings(orgId: string, body: ReviewSettingsWrite, key: string, ctx: CoreCallContext): Promise<ReviewSettings>
   smsSettings?(orgId: string, ctx: CoreCallContext): Promise<SmsSettings>
   changeSmsSettings?(orgId: string, body: SmsSettingsWrite, key: string, ctx: CoreCallContext): Promise<SmsSettings>
   unsubscribeSms?(token: string): Promise<{ stopped: true }>
@@ -178,6 +183,7 @@ export function unsupportedCoreFacade(): Pick<
   CoreApiClient,
   | 'listCustomers' | 'getCustomer' | 'listCustomerJobs' | 'getPaymentsSummary' | 'listInvoices' | 'getReports'
   | 'getOverview' | 'getSchedule' | 'getQuotesSummary' | 'listQuotes' | 'getReviewsSummary'
+  | 'listCompliance' | 'changeCompliance' | 'reviewSettings' | 'changeReviewSettings'
   | 'listReviews' | 'getPanelContext' | 'updateCustomerNotes' | 'scheduleJob' | 'assignJob' | 'nudgeQuotes'
   | 'replyToReview' | 'remindInvoice' | 'switchProfile'
   | 'createCustomer' | 'createJob'
@@ -218,6 +224,10 @@ export function unsupportedCoreFacade(): Pick<
     createCustomer: notWired('createCustomer'),
     createJob: notWired('createJob'),
     updateCustomerNotes: notWired('updateCustomerNotes'),
+    listCompliance: notWired('listCompliance'),
+    changeCompliance: notWired('changeCompliance'),
+    reviewSettings: notWired('reviewSettings'),
+    changeReviewSettings: notWired('changeReviewSettings'),
     scheduleJob: notWired('scheduleJob'),
     assignJob: notWired('assignJob'),
     nudgeQuotes: notWired('nudgeQuotes'),
