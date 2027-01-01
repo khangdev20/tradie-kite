@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-240 · Chia sẻ hồ sơ và mời đánh giá · TradieKite</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f8;color:#1c3138;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1200px;margin:auto;padding:48px 32px 72px}
+header{border-top:4px solid #0b6255;padding-top:24px}
+.meta{color:#066152;font-size:14px;letter-spacing:.025em;font-weight:650}
+h1,h2{color:#133d37;line-height:1.25}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.027em;margin:16px 0}
+h2{font-size:23px;margin:0 0 18px}p{max-width:88ch;margin:12px 0}
+nav{display:flex;flex-wrap:wrap;gap:4px 22px}a{color:#065e50;text-underline-offset:4px}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+a:focus-visible{outline:3px solid #1773bc;outline-offset:3px}
+section{margin-top:34px;border-top:1px solid #cddcda;padding-top:26px}
+figure{margin:0}figure a{display:block}img{display:block;width:100%;height:auto;border:1px solid #d7e0df;border-radius:10px}
+.pair{display:grid;grid-template-columns:minmax(0,3.46fr) minmax(0,1fr);align-items:start;gap:16px}
+figcaption{margin-top:16px;max-width:92ch;color:#334e54}
+li+li{margin-top:10px}ul,ol{padding-left:22px}code{font:600 .94em ui-monospace,monospace}
+#tests img{max-width:960px}
+@media(max-width:680px){main{padding:24px 16px 40px}.pair{grid-template-columns:1fr}.pair a:nth-child(2){max-width:300px;margin:auto}nav{gap:0 16px}h2{font-size:21px}}
+@media print{body{background:white}main{padding:0}figure{break-inside:avoid}nav{display:none}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.pair{grid-template-columns:minmax(0,3.1fr) minmax(0,1fr)}figure+figure{margin-top:0}#tests figure{max-width:960px}.pair figure:nth-child(2){max-width:330px}section>figure{max-width:960px}
+@media(max-width:760px){.two,.pair{grid-template-columns:1fr}.pair figure:nth-child(2){margin:auto}}
+.frame{max-width:960px;margin-bottom:24px}.two{align-items:start}.phones{max-width:800px;margin:auto}.meta{font-variant-numeric:tabular-nums}strong{font-weight:650}#sms .pair{margin-bottom:24px}</style></head>
+<body><main>
+<header><div class="meta">TRADIEKITE BUSINESS PANEL · 01/01/2027 · TRAD-240 · ADR-0173</div>
+<h1>Chia sẻ hồ sơ và mời khách đánh giá</h1>
+<p><strong>Phase 2C + 3A · Đã kiểm tra trên máy thử.</strong> Bản <code>b069cd9</code> bổ sung trang Compliance, trang công khai cho nhà thầu, PDF, QR và phần mời đánh giá trong Reviews. Đã kiểm tra commit bằng <code>git show --check</code>.</p>
+<p>Panel và worker chạy độc lập với Website Add-on. Dữ liệu doanh nghiệp, nhân sự và chứng chỉ đều là mẫu. Phiên đăng nhập Panel và dịch vụ SMS được mô phỏng. Trình duyệt chuyển các yêu cầu thử đến Panel và Core cục bộ. Không gửi SMS thật, không truy cập trang đánh giá Google và chưa triển khai lên đám mây.</p>
+<nav aria-label="Nội dung"><a href="#profile">Hồ sơ</a><a href="#files">PDF</a><a href="#revoke">Thu hồi</a><a href="#sms">Lời mời SMS</a><a href="#tests">Kiểm thử</a><a href="#release">Phát hành</a></nav></header>
+
+<section id="profile"><h2>2C · Giấy tờ đủ điều kiện</h2>
+<div class="pair">
+<figure><a href="credentials.png"><img alt="Panel hiển thị ba giấy tờ đã xác minh của Demo Installer" src="credentials.png"></a><figcaption><strong>Mở Compliance.</strong> Dự kiến chỉ thấy giấy tờ đã xác minh và còn hạn. Panel hiện ba giấy tờ, che số và loại bản đang chờ xác minh. Chủ doanh nghiệp quản lý hồ sơ đang hoạt động. Quản lý chỉ được cấp link cho hồ sơ của mình với giấy tờ được chia sẻ cho đúng doanh nghiệp.</figcaption></figure>
+<figure><a href="panel-phone.png"><img alt="Thẻ hồ sơ và nút Share profile ở chiều rộng 390 px" src="panel-phone.png"></a><figcaption><strong>Thu hẹp Panel.</strong> Các số và ngày cần dễ phân biệt. Ở 390 px, ba mục hiển thị trong thẻ và không tràn ngang.</figcaption></figure>
+</div></section>
+
+<section><h2>Cấp liên kết có thời hạn và tải QR</h2><div class="two">
+<figure><a href="issue.png"><img alt="Hộp thoại cấp liên kết với thời hạn 14 ngày" src="issue.png"></a><figcaption><strong>Chọn thời hạn.</strong> Giới hạn từ 1 đến 30 ngày, mặc định 30. Nút tạo bị khóa với 31 ngày và bật lại khi nhập 14 ngày. Escape đưa tiêu điểm về nút mở.</figcaption></figure>
+<figure><a href="receipt.png"><img alt="Các lựa chọn sao chép, mở hồ sơ, tải QR và PDF sau khi cấp liên kết" src="receipt.png"></a><figcaption><strong>Tải và giải mã QR.</strong> Mã cần dẫn đến hồ sơ vừa cấp. Đường dẫn giải mã từ PNG khớp hoàn toàn với địa chỉ đã sao chép. Ảnh bằng chứng không chứa QR hoặc liên kết riêng.</figcaption></figure>
+</div></section>
+
+<section><h2>Trang dành cho nhà thầu</h2><div class="pair">
+<figure><a href="public.png"><img alt="Trang chỉ đọc có tên doanh nghiệp, ABN, người giữ chứng chỉ và thông tin đã che" src="public.png"></a><figcaption><strong>Mở hồ sơ.</strong> Người có liên kết cần xem được thông tin xác minh và tải PDF. Trang hiển thị đúng ba mục, không lộ tệp gốc, đường dẫn lưu trữ hoặc số đầy đủ.</figcaption></figure>
+<figure><a href="phone-min.png"><img alt="Danh sách chứng chỉ và nút tải PDF ở 320 px" src="phone-min.png"></a><figcaption><strong>Kiểm tra ở 320 px.</strong> Nội dung cần đọc được khi thu hẹp. Tên, ngày hết hạn, mã đã che và nút tải xếp thành một cột, không tràn ngang.</figcaption></figure>
+</div></section>
+
+<section id="files"><h2>Xuất một trang A4</h2><div class="two">
+<figure><a href="pdf.png"><img alt="Bản PDF A4 của hồ sơ mẫu với ba giấy tờ xếp theo hạn dùng" src="pdf.png"></a><figcaption><strong>Tải từ Panel và Web.</strong> Hai đường tải phải cho cùng nội dung. Văn bản trích từ hai bản khớp nhau. Mỗi bản có một trang A4, không chứa URL hoặc mã đầy đủ.</figcaption></figure>
+<figure><a href="long.png"><img alt="Bản thử 11 giấy tờ hiển thị bảy giấy tờ sắp hết hạn nhất kèm ghi chú" src="long.png"></a><figcaption><strong>Xuất 11 giấy tờ mẫu có tên dài.</strong> PDF cần giữ một trang. Bản xuất hiện 7 mục sắp hết hạn nhất, thông báo còn mục khác và hướng dẫn xem hồ sơ trực tuyến.</figcaption></figure>
+</div></section>
+
+<section id="revoke"><h2>Thu hồi quyền truy cập</h2><div class="two">
+<figure><a href="revoke.png"><img alt="Hộp thoại xác nhận thu hồi liên kết của Demo Installer" src="revoke.png"></a><figcaption><strong>Chọn Revoke link.</strong> Cần cảnh báo trước khi thu hồi. Hộp thoại nêu rõ ảnh hưởng với QR và các bản PDF đã tải.</figcaption></figure>
+<figure><a href="blocked.png"><img alt="Trang thông báo hồ sơ không còn khả dụng sau khi thu hồi" src="blocked.png"></a><figcaption><strong>Mở lại địa chỉ cũ.</strong> Hệ thống phải từ chối truy cập. Core trả HTTP 404 và Web không hiện thông tin người giữ chứng chỉ. Kiểm thử API cũng từ chối hồ sơ hết hạn, bị thay liên kết hoặc mất quyền chia sẻ.</figcaption></figure>
+</div></section>
+
+<section id="sms"><h2>3A · Mời đánh giá sau khi thanh toán đủ</h2>
+<div class="pair">
+<figure><a href="configure.png"><img alt="Chủ doanh nghiệp chọn Google qua địa chỉ mẫu trong phần quản lý lời mời" src="configure.png"></a><figcaption><strong>Chọn nơi nhận đánh giá.</strong> Chỉ chấp nhận đường dẫn Google phù hợp hoặc để trống để dùng TradieKite. Nút lưu bị khóa với tên miền giả mạo và bật cho đường dẫn mẫu hợp lệ.</figcaption></figure>
+<figure><a href="review-phone.png"><img alt="Hộp thoại Reviews trên điện thoại giải thích cách đăng ký SMS và khung giờ gửi" src="review-phone.png"></a><figcaption><strong>Kiểm tra công tắc trên điện thoại.</strong> Cần hiển thị cách đăng ký, STOP và giờ địa phương. Hộp thoại hiện đủ hướng dẫn và chuyển về Off sau khi tắt và lưu.</figcaption></figure>
+</div>
+<figure><a href="reviews.png"><img alt="Reviews ở trạng thái On sau khi lưu và tải lại trang" src="reviews.png"></a><figcaption><strong>Lưu rồi tải lại.</strong> Tùy chọn của chủ doanh nghiệp phải được giữ lại. Trạng thái On và đích Google vẫn hiển thị. Các bộ đếm ghi nhận yêu cầu đang chờ và đã được nhà cung cấp tiếp nhận.</figcaption></figure>
+<p>Chỉ hóa đơn công việc mới chuyển sang PAID mới được lên lịch. Thời điểm sớm nhất là 48 giờ sau khi tất toán. Lời mời ngoài khoảng 08:00–19:00 theo giờ doanh nghiệp chờ đến sáng. Khách phải nhắn <code>START REVIEW SMS</code> đến số hai chiều đã xác minh. Đồng ý với SMS khác không cấp quyền này.</p>
+</section>
+
+<section id="tests"><h2>Kết quả kiểm thử</h2>
+<ul>
+<li>PostgreSQL và Redis tạm, migration <code>0034</code> từ cơ sở dữ liệu mới. Bộ kiểm thử đầy đủ có 815 ca Core, 133 ca máy chủ Panel và 16 ca worker. Không lỗi, không bỏ qua.</li>
+<li>11 ca tích hợp chuyên biệt nằm trong bộ Core, gồm hai lần xử lý đồng thời, xung đột lưu, STOP, giờ gửi, thay số, hóa đơn còn nợ, đã đánh giá, tắt tự động và phản hồi SMS không rõ kết quả. Dùng đồng hồ mô phỏng cho mốc 48 giờ. Worker BullMQ thật chạy chế độ Panel và gọi Core cách nhau 60 giây.</li>
+<li>238 ca giao diện Panel và 1 kiểm thử HTTP của bản build Cloudflare Worker đều qua. Kiểm tra kiểu của contracts, Core, Panel, worker và Web đều qua. Build Core, Panel, Web và Worker thành công. Lint Web sạch. Panel còn một cảnh báo có sẵn cho <code>_flags</code> trong <code>server/routes/sites.ts</code>.</li>
+<li>Chrome với Playwright và axe-core, 14 trạng thái tại 1440, 390 và 320 px. Đã đọc cây trợ năng, kiểm tra nút, hộp thoại, thứ bậc tiêu đề và trả tiêu điểm. Không phát hiện lỗi axe theo WCAG 2.1 A/AA hoặc tràn ngang trong các trạng thái đã thử. Chưa thử bằng trình đọc màn hình hay thiết bị thật.</li>
+</ul>
+<figure><a href="results.png"><img alt="Trích xuất từ nhật ký kiểm thử, bộ đếm ca đạt, nhịp worker và kết quả PDF" src="results.png"></a><figcaption><strong>Chạy các bộ kiểm thử và kiểm tra file.</strong> Dự kiến không có ca lỗi hoặc bỏ qua trong bộ dữ liệu đầy đủ. Ảnh hiển thị các dòng kết quả từ nhật ký, sử dụng dữ liệu thử và đã loại thông tin kết nối.</figcaption></figure>
+</section>
+
+<section id="release"><h2>Điều kiện phát hành</h2>
+<ol>
+<li>Chạy migration <code>0034_compliance_and_review_requests.sql</code>, phát hành Core, Web và Panel. Dùng tên miền HTTPS đã cấu hình cho <code>WEB_APP_URL</code> và <code>NEXT_PUBLIC_API_URL</code>.</li>
+<li>Chạy Business worker ở chế độ <code>panel</code> với Redis bền vững. Cấu hình số SMS hai chiều, khóa lưu lựa chọn của khách và webhook đã xác minh. Đặt <code>SMS_REVIEW_AUTOMATION_ENABLED=true</code> trên Core và các tiến trình xử lý thanh toán. Mặc định tính năng tắt.</li>
+<li>Chờ worker sẵn sàng rồi để chủ doanh nghiệp bật trong Reviews. Tắt hoặc đổi đích sẽ hủy các lời mời đang chờ. Nếu nhà cung cấp chưa xác nhận, hệ thống giữ lại yêu cầu để đối soát và không tự gửi lại. Chưa kiểm tra giao nhận thật, hạ tầng từ xa hoặc việc đánh giá trên Google.</li>
+</ol>
+</section>
+</main></body></html>
