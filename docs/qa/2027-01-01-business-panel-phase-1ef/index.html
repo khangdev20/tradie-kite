@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-238 · Cọc báo giá và nhắc tự động · TradieKite</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f8;color:#1c3138;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1200px;margin:auto;padding:48px 32px 72px}
+header{border-top:4px solid #0b6255;padding-top:24px}
+.meta{color:#066152;font-size:14px;letter-spacing:.025em;font-weight:650}
+h1,h2{color:#133d37;line-height:1.25}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.027em;margin:16px 0}
+h2{font-size:23px;margin:0 0 18px}p{max-width:88ch;margin:12px 0}
+nav{display:flex;flex-wrap:wrap;gap:4px 22px}a{color:#065e50;text-underline-offset:4px}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+a:focus-visible{outline:3px solid #1773bc;outline-offset:3px}
+section{margin-top:34px;border-top:1px solid #cddcda;padding-top:26px}
+figure{margin:0}figure a{display:block}img{display:block;width:100%;height:auto;border:1px solid #d7e0df;border-radius:10px}
+.pair{display:grid;grid-template-columns:minmax(0,3.46fr) minmax(0,1fr);align-items:start;gap:16px}
+figcaption{margin-top:16px;max-width:92ch;color:#334e54}
+li+li{margin-top:10px}ul,ol{padding-left:22px}code{font:600 .94em ui-monospace,monospace}
+#tests img{max-width:960px}
+@media(max-width:680px){main{padding:24px 16px 40px}.pair{grid-template-columns:1fr}.pair a:nth-child(2){max-width:300px;margin:auto}nav{gap:0 16px}h2{font-size:21px}}
+@media print{body{background:white}main{padding:0}figure{break-inside:avoid}nav{display:none}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.pair{grid-template-columns:minmax(0,3.1fr) minmax(0,1fr)}figure+figure{margin-top:0}#tests figure{max-width:960px}.pair figure:nth-child(2){max-width:330px}section>figure{max-width:960px}
+@media(max-width:760px){.two,.pair{grid-template-columns:1fr}.pair figure:nth-child(2){margin:auto}}
+.phones{max-width:800px;margin:auto}.two{align-items:start}#invoice .two{gap:24px}@media(min-width:761px){#invoice .two{grid-template-columns:1fr 1fr}} </style>
+</head><body><main>
+<header>
+<div class="meta">TradieKite · Business Panel · ADR-0173 · 1E + 1F · TRAD-238</div>
+<h1>Thu cọc và theo dõi báo giá</h1>
+<p><strong>Ngày 01/01/2027 · Commit <code>07eee59</code> đã kiểm tra trên máy cục bộ.</strong> Khách chốt gói Better và một hạng mục bổ sung, tổng cộng 352 AUD đã gồm GST. Sau khi Core nhận xác nhận cọc 88 AUD hai lần, hóa đơn vẫn ghi đúng 88 AUD đã trả và 264 AUD còn lại.</p>
+<p>Ảnh chụp Chrome với dữ liệu giả lập, PostgreSQL và Redis tách biệt. Phiên đăng nhập, Stripe, tín hiệu worker trên giao diện và nhà cung cấp SMS đều được mô phỏng. Không thu tiền hoặc gửi tin thật. Bấm vào ảnh để xem kích thước gốc.</p>
+<nav aria-label="Các bước kiểm tra"><a href="#draft">Đặt cọc</a><a href="#auto">Nhắc tự động</a><a href="#quote">Duyệt báo giá</a><a href="#pay">Thanh toán</a><a href="#invoice">Đối soát</a><a href="#speed">Tốc độ phản hồi</a><a href="#tests">Kiểm thử</a></nav>
+</header>
+<section id="draft"><h2>1E · Đặt điều kiện cọc trên bản nháp</h2>
+<p>Doanh nghiệp có thể chọn số tiền cố định hoặc phần trăm. Core kiểm tra tài khoản nhận thanh toán và giới hạn cọc theo giá thấp nhất. Với tỷ lệ phần trăm, số cọc cuối cùng phụ thuộc vào lựa chọn của khách.</p>
+<div class="pair">
+<figure><a href="draft.png"><img src="draft.png" alt="Hộp thoại New quote với mức cọc 25 phần trăm"></a><figcaption>Tạo báo giá nhiều lựa chọn và chọn Percentage. Ô tỷ lệ giữ đúng 25% và giải thích khoản cọc được trừ vào tổng sau GST.</figcaption></figure>
+<figure><a href="draft-small.png"><img src="draft-small.png" alt="Trường Deposit hiển thị ở chiều rộng 320 px"></a><figcaption>Nhập tỷ lệ trên màn hình hẹp. Nhãn, giá trị và phần giải thích đều vừa khung.</figcaption></figure>
+</div></section>
+<section id="auto"><h2>1F · Bật nhắc sau khi gửi báo giá</h2>
+<p>Tính từ lần đầu xác nhận đã gửi. Nhắc ngày 3 và ngày 7 trong khung 8 giờ đến trước 19 giờ địa phương, tối đa hai lần kể cả thao tác thủ công. Worker kiểm tra quyền gửi, sự đồng ý, yêu cầu STOP, hạn báo giá và trạng thái trước mỗi lần gửi.</p>
+<div class="pair">
+<figure><a href="auto.png"><img src="auto.png" alt="Xác nhận đã gửi kèm công tắc Automatic SMS reminders"></a><figcaption>Bật nhắc cho báo giá đang gửi. Hộp thoại ghi rõ lịch, giới hạn và chi phí có thể phát sinh. Mark as sent ghi mốc thời gian mà không gửi SMS ngay.</figcaption></figure>
+<figure><a href="auto-small.png"><img src="auto-small.png" alt="Công tắc đã bật trong hộp thoại rộng 320 px"></a><figcaption>Kiểm tra trạng thái và thao tác ở 320 px. Công tắc có tên truy cập, trạng thái bật và nút xác nhận hiện đúng.</figcaption></figure>
+</div></section>
+<section id="quote"><h2>Khách xem số cọc trước khi chốt</h2>
+<div class="pair">
+<figure><a href="selection.png"><img src="selection.png" alt="Trang báo giá đã chọn gói Better và tháo phụ kiện cũ"></a><figcaption>Chọn Better và thêm Remove old fittings. Tổng phải bao gồm phần bắt buộc, gói và phần thêm. Trang hiển thị tổng 352 AUD, cọc 25% là 88 AUD.</figcaption></figure>
+<figure><a href="review-mobile.png"><img src="review-mobile.png" alt="Xác nhận gói Better giá 352 AUD và cọc 88 AUD"></a><figcaption>Mở bước xác nhận ở 390 px. Tiêu điểm chuyển đến tiêu đề và khách thấy rõ toàn bộ số tiền cam kết trước khi chấp nhận.</figcaption></figure>
+</div></section>
+<section id="pay"><h2>Khách thanh toán cọc</h2>
+<div class="two phones">
+<figure><a href="checkout.png"><img src="checkout.png" alt="Báo giá đã duyệt, chờ thanh toán cọc qua Stripe"></a><figcaption>Chấp nhận báo giá. Core tạo một hóa đơn nháp cho Job. Trang cung cấp bước thanh toán cọc 88 AUD và vẫn báo chưa thu tiền.</figcaption></figure>
+<figure><a href="paid.png"><img src="paid.png" alt="Xác nhận đã thu cọc và số dư 264 AUD"></a><figcaption>Mô phỏng hai lần xác nhận cùng một giao dịch rồi kiểm tra lại. Khách thấy cọc đã trả và số dư 264 AUD, không xuất hiện yêu cầu trả cọc lần nữa.</figcaption></figure>
+</div></section>
+<section id="invoice"><h2>Đối soát trên Business Panel</h2>
+<div class="two">
+<figure><a href="panel-paid.png"><img src="panel-paid.png" alt="Chi tiết báo giá sau khi nhận cọc trên Panel"></a><figcaption>Mở lại báo giá đã chốt. Panel hiển thị 88 AUD tiền cọc đã nhận, khớp với trang của khách.</figcaption></figure>
+<figure><a href="invoice-issued.png"><img src="invoice-issued.png" alt="Chi tiết hóa đơn đã phát hành có 88 AUD đã trả và 264 AUD còn nợ"></a><figcaption>Chủ doanh nghiệp phát hành hóa đơn trong Payments. Hóa đơn giữ nguyên giá trị 352 AUD, gồm 32 AUD GST. Mục Outstanding chỉ còn 264 AUD.</figcaption></figure>
+</div></section>
+<section id="speed"><h2>1F · Fast replies win</h2>
+<p>Nhóm theo thời gian doanh nghiệp phản hồi Enquiry lần đầu. Phạm vi tối đa 500 báo giá có kết quả trong 90 ngày qua. Khi có dưới 5 mẫu hợp lệ, Panel ẩn tỷ lệ. Ca này dùng 11 kết quả giả lập.</p>
+<div class="pair">
+<figure><a href="insights.png"><img src="insights.png" alt="Ba nhóm tỷ lệ chốt theo thời gian phản hồi trên Quotes"></a><figcaption>Mở Quotes với dữ liệu mẫu đã biết. Nhóm dưới một giờ chốt 3/4, nhóm còn lại trong ngày chốt 2/4, nhóm từ ngày hôm sau chốt 1/3, đúng với dữ liệu đầu vào.</figcaption></figure>
+<figure><a href="insights-small.png"><img src="insights-small.png" alt="Biểu đồ số liệu dạng danh sách trên điện thoại"></a><figcaption>Thu nhỏ đến 390 px. Cả ba nhóm vẫn có nhãn, tỷ lệ và số mẫu, lần lượt là 75%, 50% và 33%.</figcaption></figure>
+</div></section>
+<section id="tests"><h2>Kết quả kiểm thử</h2>
+<ul>
+<li>Core 798/798, Business API 131/131, Business worker 14/14. Kiểm tra cọc sai số tiền, xác nhận lặp, nhắc đồng thời và từ chối nhận tin. Trong ca cọc 34,38 AUD và thanh toán nốt 103,12 AUD, phát lại sự kiện cọc sau tất toán vẫn giữ tổng 137,50 AUD.</li>
+<li>Panel 236/236 và kiểm tra HTTP trên bản dựng OpenNext 1/1. Type-check, build Core, Panel, Web, kiểm tra migration và tạo lại OpenAPI đều thành công. Lint không có lỗi. Panel còn cảnh báo có sẵn về <code>_flags</code> trong <code>server/routes/sites.ts</code>.</li>
+<li>21 trạng thái Chrome ở các chiều rộng 1440, 720, 390 và 320 px, có kiểm tra chữ phóng to 200%. Không thấy tràn ngang hoặc lỗi axe trong phạm vi WCAG 2.0/2.1 A và AA đã chạy. Đã xem cấu trúc truy cập, tiêu điểm và trạng thái điều khiển. Chưa thử với trình đọc màn hình trên thiết bị thật.</li>
+</ul>
+<figure><a href="results.png"><img src="results.png" alt="Kết quả thực tế của các bộ kiểm thử, migration và axe"></a><figcaption>Đối chiếu log sau lần chạy cuối. Các bộ kiểm thử đều đạt, không có ca bỏ qua trong ci:db-tests và danh sách lỗi QA trống.</figcaption></figure>
+</section>
+<section><h2>Trước khi triển khai</h2><p>Chưa đẩy mã hoặc triển khai lên môi trường dùng chung. Cần áp dụng migration <code>0032_quote_deposits_and_follow_up.sql</code> trước khi chạy phiên bản mới. Kiểm tra cấu hình Stripe Connect, tên miền trả về và webhook trên môi trường đích.</p>
+<p>Nhắc tự động mặc định tắt. Chỉ đặt <code>SMS_QUOTE_AUTOMATION_ENABLED=true</code> trên Core và worker khi Redis, số SMS hai chiều và cấu hình đồng ý nhận tin đã sẵn sàng. Doanh nghiệp còn phải bật nhắc trên từng báo giá. Chưa xác minh việc giao tin hay thanh toán thật.</p></section>
+</main></body></html>
