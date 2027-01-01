@@ -9,7 +9,7 @@ Chạy từng khối trong **cùng một phiên Bash mới** từ thư mục g�
 | Thành phần | Trạng thái / Giá trị hiện tại | Rollback baseline |
 |---|---|---|
 | GCP Project / Region | `project-0054b952-b787-4bd8-bf5` · `australia-southeast1` (Sydney) | — |
-| Business Panel Cloud Run | `tm-business-temp`, revision `tm-business-temp-00002-neb` (100% traffic, ADR-0178 shadcn/ui New York Neutral), 0–1 instance, `1 vCPU / 1 GiB`, không Redis | `tm-business-temp-00001-cbr` |
+| Business Panel Cloud Run | `tm-business-temp`, revision `tm-business-temp-00004-win` (100% traffic, ADR-0179 ChronoKit Schedule + ADR-0178 shadcn/ui New York Neutral), 0–1 instance, `1 vCPU / 1 GiB`, không Redis | `tm-business-temp-00002-neb` |
 | Panel Cloud Run Origin | `https://tm-business-temp-i6xrytjl7q-ts.a.run.app` (chặn truy cập trực tiếp bằng `403 FORBIDDEN_ORIGIN`) | — |
 | Panel Secret Manager | `tm-business-temp-env` version `1`, mount `/secrets/business/env.json` | Version `1` |
 | Cloudflare Worker | `tradiekite-dev-sites` (version `53c340fb-dbde-4f41-b23d-7eee9acf1c91`), Custom Domain `https://dev-sites.tradiekite.com.au`, `workers_dev: false`, `preview_urls: false` | Rollback bằng `wrangler rollback` |

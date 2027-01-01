@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live GCP Dev Deploy QA Report — ADR-0179 ChronoKit Schedule</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #111111;
+      --muted: #52525b;
+      --card: #ffffff;
+      --subtle: #f4f4f5;
+      --border: #e4e4e7;
+      --ok-bg: #ecfdf5;
+      --ok-fg: #065f46;
+      --ok-border: #a7f3d0;
+      --warn-bg: #fffbeb;
+      --warn-fg: #92400e;
+      --warn-border: #fde68a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+    header { border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 28px; }
+    h1 { margin: 0 0 8px; font-size: 1.75rem; letter-spacing: -0.02em; }
+    h2 { margin: 34px 0 12px; font-size: 1.25rem; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 0.875rem; color: var(--muted); }
+    .badge {
+      display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 9999px;
+      font-size: 0.75rem; font-weight: 600; border: 1px solid var(--ok-border);
+      background: var(--ok-bg); color: var(--ok-fg);
+    }
+    .notice {
+      margin: 16px 0 0; padding: 12px 14px; border-radius: 8px;
+      border: 1px solid var(--warn-border); background: var(--warn-bg); color: var(--warn-fg);
+      font-size: 0.875rem;
+    }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 0.875rem; }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--subtle); font-weight: 600; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82em; background: var(--subtle); padding: 1px 5px; border-radius: 4px;
+    }
+    figure { margin: 20px 0 28px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    figure img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--border); }
+    figcaption { padding: 14px 16px; font-size: 0.875rem; }
+    figcaption dl { display: grid; grid-template-columns: 92px 1fr; gap: 4px 12px; margin: 8px 0 0; }
+    figcaption dt { font-weight: 600; color: var(--muted); }
+    figcaption dd { margin: 0; }
+    a { color: #18181b; text-decoration: underline; text-underline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+        <span class="badge">LIVE DEPLOY VERIFIED</span>
+        <span style="font-size:0.85rem;color:var(--muted);">GCP Cloud Run (Dev) · ADR-0179 ChronoKit Schedule</span>
+      </div>
+      <h1>Business Panel GCP Dev Deploy Report — <code>tm-business-temp-00004-win</code></h1>
+      <div class="meta">
+        <span><strong>Date:</strong> 2027-01-01</span>
+        <span><strong>Service:</strong> <code>tm-business-temp</code> (<code>australia-southeast1</code>)</span>
+        <span><strong>Live URL:</strong> <code>https://dev-sites.tradiekite.com.au</code></span>
+        <span><strong>Deployed Source Commit:</strong> <code>744296f</code> (includes <code>8fec641</code>, <code>dfd40b2</code>)</span>
+      </div>
+      <div class="notice">
+        <strong>Simulated API data note (Figures 1 &amp; 2):</strong> Figures 1 &amp; 2 load the real live HTML, JS, and CSS served by Cloud Run revision <code>tm-business-temp-00004-win</code> behind <code>https://dev-sites.tradiekite.com.au/dashboard/schedule</code>, while intercepting browser calls to <code>/api/auth/get-session</code>, <code>/v1/me</code>, and <code>/v1/schedule</code> with safe synthetic fixtures (<code>Mitchell Trade Services (Simulated)</code>, <code>0400 000 10x</code>) so no live user credentials or personal data are exposed. Figure 3 and all HTTP checks ran with zero mocks directly against the live endpoints.
+      </div>
+    </header>
+
+    <section>
+      <h2>1. Deployment Metadata</h2>
+      <table>
+        <thead>
+          <tr><th>Field</th><th>Value</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>GCP Project / Region</td><td><code>project-0054b952-b787-4bd8-bf5</code> · <code>australia-southeast1</code></td></tr>
+          <tr><td>Cloud Run Revision (100% traffic)</td><td><code>tm-business-temp-00004-win</code></td></tr>
+          <tr><td>Rollback Baseline</td><td><code>tm-business-temp-00002-neb</code></td></tr>
+          <tr><td>Artifact Registry Image</td><td><code>australia-southeast1-docker.pkg.dev/project-0054b952-b787-4bd8-bf5/tm-business-temp/tm-business-temp:744296f-20270101020705</code></td></tr>
+          <tr><td>Image Digest</td><td><code>sha256:50ff61bf3960366e2513adcc5726386ac5425431ef67aaa92f4f1fc37bf4e943</code></td></tr>
+          <tr><td>Cloud Build ID</td><td><code>7dbe0618-1eb8-4a3f-b257-6de7fb490a8d</code> (1m45s, SUCCESS)</td></tr>
+          <tr><td>Website Add-on Flag</td><td><code>ENABLE_WEBSITE_ADDON=false</code> (verified <code>/v1/sites</code> → 404)</td></tr>
+          <tr><td>Cleanup Status</td><td>Ephemeral SA <code>tm-biz-build-1798769274</code> deleted, IAM bindings removed, GCS staging cleared, temporary tag <code>check-1798769440</code> removed, local temp dir deleted.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>2. Candidate &amp; Live HTTP Verification</h2>
+      <table>
+        <thead>
+          <tr><th>Check</th><th>Target</th><th>Expected</th><th>Observed</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Origin guard (no secret)</td><td>Candidate <code>/health</code></td><td>403</td><td>403 PASS</td></tr>
+          <tr><td>Origin guard (wrong secret)</td><td>Candidate <code>/health</code></td><td>403</td><td>403 PASS</td></tr>
+          <tr><td>Origin guard (wrong host)</td><td>Candidate <code>/health</code></td><td>403</td><td>403 PASS</td></tr>
+          <tr><td>Candidate health + Neon DB</td><td>Candidate <code>/health</code> (valid origin header)</td><td>200 <code>postgres: ok</code></td><td><code>{"status":"ok","checks":{"postgres":"ok"}}</code> PASS</td></tr>
+          <tr><td>Live public health</td><td><code>https://dev-sites.tradiekite.com.au/health</code></td><td>200 <code>postgres: ok</code></td><td><code>{"status":"ok","checks":{"postgres":"ok"}}</code> PASS</td></tr>
+          <tr><td>Live unauthenticated API</td><td><code>https://dev-sites.tradiekite.com.au/v1/me</code></td><td>401</td><td>401 PASS</td></tr>
+          <tr><td>Website Add-on disabled</td><td><code>https://dev-sites.tradiekite.com.au/v1/sites</code></td><td>404</td><td>404 PASS</td></tr>
+          <tr><td>Live Schedule HTML route</td><td><code>https://dev-sites.tradiekite.com.au/dashboard/schedule</code></td><td>200</td><td>200 PASS</td></tr>
+          <tr><td>Live sign-in redirect</td><td><code>https://dev-sites.tradiekite.com.au/sign-in</code></td><td>302/307 → <code>dev.tradiekite.com.au/sign-in</code></td><td><code>https://dev.tradiekite.com.au/sign-in?return_to=https%3A%2F%2Fdev-sites.tradiekite.com.au%2Fdashboard</code> PASS</td></tr>
+          <tr><td>Direct Cloud Run origin</td><td><code>https://tm-business-temp-i6xrytjl7q-ts.a.run.app/health</code></td><td>403</td><td>403 PASS</td></tr>
+          <tr><td>Live asset &amp; console integrity</td><td>Chromium against <code>dev-sites.tradiekite.com.au/dashboard/schedule</code></td><td>0 console/page errors, 0 failed assets</td><td>0 console errors, 0 page errors, 0 failed assets PASS</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>3. Live Browser Screenshots</h2>
+
+      <figure>
+        <img src="01-live-schedule-week.png" alt="Live Cloud Run bundle on dev-sites.tradiekite.com.au rendering ChronoKit Schedule Week view with GMT+10 and simulated Brisbane jobs" />
+        <figcaption>
+          <strong>Figure 1 — Live Cloud Run Bundle: Schedule Week View (1440×900, Simulated API Data)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Navigated Chromium (OS timezone <code>UTC</code>) to live <code>https://dev-sites.tradiekite.com.au/dashboard/schedule</code> with mocked <code>/v1/me</code> and <code>/v1/schedule</code> responses.</dd>
+            <dt>Expected</dt>
+            <dd>Live production Next.js + <code>@tradiemate/chronokit</code> bundle loads with zero 404 assets or console errors, renders the ChronoKit Week grid in <code>GMT+10</code>, and displays the neutral shadcn Team Roster strip and projected Brisbane job times.</dd>
+            <dt>Observed</dt>
+            <dd>Rendered cleanly with 0 console errors, 0 failed assets, <code>GMT+10</code> corner badge, and all simulated jobs aligned at <code>08:30</code>, <code>09:00</code>, <code>10:30</code>, and <code>13:00</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="02-live-schedule-crew.png" alt="Live Cloud Run bundle on dev-sites.tradiekite.com.au rendering ChronoKit Schedule Crew resource view with Dave Mitchell, Minh Tran, and blocked Sam Brooks column" />
+        <figcaption>
+          <strong>Figure 2 — Live Cloud Run Bundle: Schedule Crew Resource View (1440×900, Simulated API Data)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Clicked the <strong>Crew</strong> radio control on live <code>https://dev-sites.tradiekite.com.au/dashboard/schedule</code>.</dd>
+            <dt>Expected</dt>
+            <dd>ChronoKit <code>ResourceView</code> renders live from GCP with side-by-side columns for Dave Mitchell, Minh Tran, and Sam Brooks (hatched blocked licence column).</dd>
+            <dt>Observed</dt>
+            <dd>All 3 crew columns, booking counters, working hours, licence labels, and full-day hatched blocked column rendered accurately with 0 errors.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="03-live-unauth-redirect.png" alt="Live unauthenticated navigation to dev-sites.tradiekite.com.au/dashboard/schedule cleanly redirecting to dev.tradiekite.com.au sign-in page" />
+        <figcaption>
+          <strong>Figure 3 — Live Unauthenticated Redirect (Zero Mocks, 1440×900)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Opened live <code>https://dev-sites.tradiekite.com.au/dashboard/schedule</code> in a fresh unauthenticated Chromium context with zero mocks.</dd>
+            <dt>Expected</dt>
+            <dd><code>PanelSessionGate</code> detects unauthenticated state and redirects cleanly to <code>https://dev.tradiekite.com.au/sign-in?return_to=https%3A%2F%2Fdev-sites.tradiekite.com.au%2Fdashboard%2Fschedule</code>.</dd>
+            <dt>Observed</dt>
+            <dd>Redirected cleanly to the exact expected <code>dev.tradiekite.com.au/sign-in</code> URL with <code>return_to</code> preserved.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section>
+      <h2>4. Rollback Command</h2>
+      <p>If rollback is ever needed, revert 100% traffic to the previous verified revision:</p>
+      <p><code>gcloud run services update-traffic tm-business-temp --region=australia-southeast1 --project=project-0054b952-b787-4bd8-bf5 --to-revisions=tm-business-temp-00002-neb=100</code></p>
+    </section>
+  </div>
+</body>
+</html>
