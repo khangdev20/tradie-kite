@@ -5,6 +5,7 @@ import {
   Banner,
   Button,
   EmptyState,
+  Icon,
   NavHeader,
   Screen,
   SkeletonList,
@@ -144,6 +145,7 @@ const NotificationRow = React.memo(function NotificationRow({
 }) {
   const styles = useStyles()
   const [focused, setFocused] = useState(false)
+  const { colors } = useTheme()
   const date = new Date(item.createdAt)
   const time = item.createdAt && Number.isFinite(date.getTime()) ? formatClock(date) : ''
   const { t } = useAppTranslation()
@@ -183,10 +185,11 @@ const NotificationRow = React.memo(function NotificationRow({
         ]}
       >
         <View
-          style={[styles.gutter, { height: lineHeight }]}
+          style={[styles.gutter, { minHeight: lineHeight }]}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
+          <Icon name={item.type === 'PAYMENT_RECEIVED' ? 'receipt' : notificationTarget(item)?.kind === 'job' ? 'briefcase' : 'bell'} size={19} color={colors.accentText} />
           {!item.isRead ? <View style={styles.dot} /> : null}
         </View>
         <View style={styles.copy}>
@@ -666,19 +669,19 @@ const useStyles = makeStyles((t) => ({
     gap: t.space.s,
     paddingBottom: t.space.xs,
   },
-  row: { paddingVertical: t.space.sm },
+  row: { borderRadius: t.radius.card, padding: t.space.sm, borderColor: t.colors.hairline, borderWidth: 1, backgroundColor: t.colors.surface },
   body: { flexDirection: 'row', minHeight: 48 },
   focus: { outlineWidth: 2, outlineColor: t.colors.text, outlineOffset: 2 },
-  gutter: { width: t.space.m, justifyContent: 'center' },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.accentText },
+  gutter: { width: 36, height: 36, marginRight: t.space.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.ctaTint, borderRadius: t.radius.control },
+  dot: { position: 'absolute', top: 0, right: 0, width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.accentText },
   copy: { flex: 1, gap: t.space.xs },
   titleLine: { flexDirection: 'row', gap: t.space.sm },
   stacked: { gap: t.space.xs },
   title: { flex: 1 },
   time: { marginTop: 3 },
-  divider: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
+  divider: { marginTop: t.space.sm },
   actions: {
-    marginLeft: t.space.m,
+    marginLeft: 48,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',

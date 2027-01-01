@@ -759,8 +759,8 @@ describe('ADR-0063: Invoice & Customer management upgrades', () => {
       })
 
       const r = await render(<CustomersScreen navigation={navigation} route={route} />, true)
-      expect(hasText(r, '0412000111 · Bardon')).toBe(true)
-      expect(hasText(r, '3 jobs · $1,250.00 spent · Other sources')).toBe(true)
+      expect(texts(r)).toEqual(expect.arrayContaining(['0412000111', 'Bardon']))
+      expect(texts(r)).toEqual(expect.arrayContaining(['3 jobs', '$1,250.00 spent', 'Other sources']))
 
       // Empty filtered state offers Clear filters
       mockApi.get.mockImplementation((_url: string, opts?: { params?: { search?: string } }) =>

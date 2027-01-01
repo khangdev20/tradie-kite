@@ -35,6 +35,7 @@ export function AppearanceScreen({ navigation }: Props) {
   const styles = useStyles()
   const { width, fontScale } = useWindowDimensions()
   const narrow = width / fontScale < 320
+  const twoColumns = width / fontScale >= 360
   const { scheme: resolvedScheme, colors } = useTheme()
   const scrollHeader = useScrollHeader()
   const { triggerLight } = useHaptics()
@@ -152,6 +153,7 @@ export function AppearanceScreen({ navigation }: Props) {
       <View style={styles.section}>
         <AppText variant="headline" accessibilityRole="header">{t('appearance.theme')}</AppText>
         <View
+          style={[styles.themes, twoColumns && styles.grid]}
           accessibilityRole="radiogroup"
           accessibilityLabel={t('appearance.theme')}
         >
@@ -167,10 +169,12 @@ export function AppearanceScreen({ navigation }: Props) {
                 onPress={() => handleSelectTheme(preset.id)}
                 style={({ pressed }) => [
                   styles.themeRow,
+                  twoColumns && styles.tile,
+                  selected && styles.chosen,
                   pressed && styles.pressed,
                 ]}
               >
-                <View style={[styles.option, narrow && styles.stacked]}>
+                <View style={[styles.option, (narrow || twoColumns) && styles.stacked]}>
                   <View style={styles.swatches} accessible={false}>
                     {swatchColors.map((hex, idx) => (
                       <View key={idx} style={[styles.swatch, { backgroundColor: hex }]} />
@@ -185,7 +189,7 @@ export function AppearanceScreen({ navigation }: Props) {
                     {preset.name}
                   </AppText>
                 </View>
-                <View style={[styles.radio, selected && styles.selected]}>
+                <View style={[styles.radio, twoColumns && styles.corner, selected && styles.selected]}>
                   {selected && <Icon name="check" size={14} color={colors.onAccent} />}
                 </View>
               </Pressable>
@@ -198,6 +202,11 @@ export function AppearanceScreen({ navigation }: Props) {
 }
 
 const useStyles = makeStyles((t) => ({
+  themes: { gap: t.space.s },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  tile: { width: '48.5%' },
+  corner: { position: 'absolute', right: t.space.sm, top: t.space.sm },
+  chosen: { borderColor: t.colors.accentText },
   content: { paddingTop: t.space.m, paddingBottom: t.space.xxl, gap: t.space.ml },
   section: { gap: t.space.s },
   preview: {
@@ -237,7 +246,7 @@ const useStyles = makeStyles((t) => ({
   previewSecondary: { backgroundColor: t.colors.fillButton },
   themeRow: {
     minHeight: 56, paddingVertical: t.space.sm, flexDirection: 'row', alignItems: 'center',
-    gap: t.space.s, borderTopWidth: 1, borderTopColor: t.colors.hairline,
+    gap: t.space.s, paddingHorizontal: t.space.sm, borderWidth: 1, borderColor: t.colors.hairline, borderRadius: t.radius.control,
   },
   option: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
   vertical: { flexDirection: 'column' },

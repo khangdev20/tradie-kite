@@ -529,7 +529,7 @@ const useStyles = makeStyles((t) => ({
   section: { gap: t.space.s, paddingTop: t.space.s },
   pressed: { backgroundColor: t.colors.fill },
   taxRow: {
-    borderBottomWidth: 1,
+    borderRadius: t.radius.card, paddingHorizontal: t.space.sm, borderWidth: 1,
     borderColor: t.colors.hairline,
     minHeight: t.size.row,
     paddingVertical: t.space.sm,
@@ -541,7 +541,10 @@ const useStyles = makeStyles((t) => ({
   action: { minHeight: 48 },
   icon: { width: 48, height: 48, borderRadius: t.radius.control, alignItems: 'center', justifyContent: 'center' },
   focus: { borderWidth: 2, borderColor: t.colors.accentText },
-  entry: { paddingVertical: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
+  entry: {
+    paddingVertical: t.space.sm, paddingHorizontal: t.space.xs, marginVertical: t.space.xs,
+    borderWidth: 1, borderColor: t.colors.hairline, borderRadius: t.radius.card,
+  },
   horizontal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   grow: { flex: 1 },
   details: {

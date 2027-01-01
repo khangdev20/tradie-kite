@@ -1,3 +1,4 @@
+import { SectionIcon } from '../../components/shared/Group'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator, Alert, AppState, Linking, Platform, Pressable, type Text, useWindowDimensions, View,
@@ -105,9 +106,11 @@ export function JobPhotoActions({ full, onAdd, heading }: Props) {
 
   return (
     <View style={styles.row}>
-      <AppText key={fontScale} ref={heading} variant="navTitle" accessibilityRole="header">
-        {t('jobPhotos.title')}
-      </AppText>
+      <SectionIcon name="image">
+        <AppText key={fontScale} ref={heading} variant="navTitle" accessibilityRole="header">
+          {t('jobPhotos.title')}
+        </AppText>
+      </SectionIcon>
       {!full ? (
         <Pressable
           ref={trigger} accessibilityRole="button" accessibilityLabel={t('jobPhotos.add')}

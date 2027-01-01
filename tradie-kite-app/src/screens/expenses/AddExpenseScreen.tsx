@@ -1,3 +1,4 @@
+import { SectionIcon } from '../../components/shared/Group'
 import React, { useRef, useState } from 'react'
 import {
   AccessibilityInfo,
@@ -238,7 +239,9 @@ function ExpenseForm({ navigation }: Props) {
             </View>
           </View>
           <View style={styles.section}>
-            <SectionLabel label="Purchase details" />
+            <SectionIcon name="receipt" fill>
+              <SectionLabel label="Purchase details" />
+            </SectionIcon>
             <View style={styles.fields}>
               <FormField
                 form={form}
@@ -338,9 +341,9 @@ const useStyles = makeStyles((t) => ({
   narrow: { paddingHorizontal: t.space.m },
   flex: { flex: 1 },
   content: { paddingVertical: t.space.m, gap: t.space.ml },
-  section: { gap: t.space.s, borderBottomWidth: 1, borderBottomColor: t.colors.hairline, paddingBottom: t.space.m },
+  section: { gap: t.space.s },
   action: { minHeight: 48 },
-  fields: { gap: t.space.m },
+  fields: { gap: t.space.m, padding: t.space.sm, borderWidth: 1, borderRadius: t.radius.card, borderColor: t.colors.hairline },
   dateBlock: { gap: t.space.xs },
   quickDates: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.s },
   dateChip: {

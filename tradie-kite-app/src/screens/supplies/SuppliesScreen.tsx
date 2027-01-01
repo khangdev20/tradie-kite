@@ -148,6 +148,8 @@ export function SuppliesScreen({ navigation }: any) {
       {error ? (
         <Banner
           tone="danger"
+          icon="mapPin"
+          style={styles.retry}
           title={suppliers.length ? error + ' Showing previous results.' : error}
           message="Tap to retry"
           onPress={getUserLocation}
@@ -280,6 +282,7 @@ export function SuppliesScreen({ navigation }: any) {
 }
 
 const useStyles = makeStyles((t) => ({
+  retry: { padding: t.space.ml, minHeight: 48 },
   content: {
     paddingTop: t.space.m,
     paddingBottom: t.space.xxl,
@@ -303,7 +306,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.space.s,
   },
-  store: { minHeight: 56, paddingVertical: t.space.sm, gap: t.space.xs },
-  divider: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
+  store: { minHeight: 56, padding: t.space.sm, gap: t.space.xs, borderRadius: t.radius.card, borderWidth: 1, borderColor: t.colors.hairline },
+  divider: { marginTop: t.space.sm },
   pressed: { opacity: 0.75 },
 }))

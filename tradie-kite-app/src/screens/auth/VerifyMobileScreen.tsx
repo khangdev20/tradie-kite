@@ -1,3 +1,4 @@
+import { Group, SectionIcon } from '../../components/shared/Group'
 import React, { useRef, useState } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -53,31 +54,35 @@ export const VerifyMobileScreen = ({ navigation }: any) => {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
         <ScrollView contentContainerStyle={[styles.content, gutter]} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
-            <AppText variant="heading" accessibilityRole="header">{t('auth.verifyMobileHeading')}</AppText>
+            <SectionIcon name="phone">
+              <AppText variant="heading" accessibilityRole="header">{t('auth.verifyMobileHeading')}</AppText>
+            </SectionIcon>
             <AppText tone="muted">{t('auth.verifyMobileDescription')}</AppText>
           </View>
-          <PhoneField
-            ref={input}
-            label={t('auth.phoneLabel')}
-            accessibilityLabel={t('auth.phoneAccessibleLabel')}
-            value={phone}
-            onChangeText={(text) => {
-              setPhone(normaliseMobileInput(text))
-              setError('')
-            }}
-            onSubmitEditing={() => {
-              continueWithPhone()
-            }}
-            autoFocus
-          />
-          {error ? <AuthMessage message={error} /> : null}
-          <Button
-            label={t('auth.textMeCode')}
-            loading={isLoading}
-            onPress={() => {
-              continueWithPhone()
-            }}
-          />
+          <Group spaced>
+            <PhoneField
+              ref={input}
+              label={t('auth.phoneLabel')}
+              accessibilityLabel={t('auth.phoneAccessibleLabel')}
+              value={phone}
+              onChangeText={(text) => {
+                setPhone(normaliseMobileInput(text))
+                setError('')
+              }}
+              onSubmitEditing={() => {
+                continueWithPhone()
+              }}
+              autoFocus
+            />
+            {error ? <AuthMessage message={error} /> : null}
+            <Button
+              label={t('auth.textMeCode')}
+              loading={isLoading}
+              onPress={() => {
+                continueWithPhone()
+              }}
+            />
+          </Group>
           <Button
             label={t('auth.useAnotherAccount')}
             variant="text"

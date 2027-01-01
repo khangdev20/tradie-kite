@@ -1,3 +1,4 @@
+import { Group, SectionIcon } from '../../components/shared/Group'
 import React, { useRef, useState } from 'react'
 import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, View, useWindowDimensions, type TextInput } from 'react-native'
 import { AppText, Button, NavHeader, Screen, ScreenFooter, makeStyles, useScrollHeader } from '@tradiemate/ui-native'
@@ -312,10 +313,12 @@ export function NewJobScreen({ navigation, route }: any) {
         <View ref={form.content} collapsable={false} style={styles.fields}
           pointerEvents={loading || saved ? 'none' : 'auto'} accessibilityState={{ busy: loading }}>
 
-          <View style={styles.section}>
+          <Group spaced>
             <View style={styles.client}>
               <View style={styles.caption}>
-                <AppText variant="navTitle" accessibilityRole="header">{t('jobForm.client')}</AppText>
+                <SectionIcon name="user">
+                  <AppText variant="navTitle" accessibilityRole="header">{t('jobForm.client')}</AppText>
+                </SectionIcon>
                 {customerId ? <AppText variant="caption" tone="muted">{t('jobForm.prefill')}</AppText> : null}
               </View>
               <Pressable ref={picker.trigger} accessibilityRole="button" disabled={loading || saved}
@@ -384,10 +387,12 @@ export function NewJobScreen({ navigation, route }: any) {
                   setMatches(undefined)
                 }} />
             ) : null}
-          </View>
+          </Group>
 
-          <View style={styles.section}>
-            <FormHeading title={t('jobForm.details')} />
+          <Group spaced>
+            <SectionIcon name="briefcase" fill>
+              <FormHeading title={t('jobForm.details')} />
+            </SectionIcon>
             <FlatField
               form={form}
               ref={jobRef}
@@ -427,10 +432,12 @@ export function NewJobScreen({ navigation, route }: any) {
               onChangeText={setNotes}
               multiline
             />
-          </View>
+          </Group>
 
-          <View style={styles.section}>
-            <FormHeading title={t('jobForm.schedule')} />
+          <Group spaced>
+            <SectionIcon name="calendar" fill>
+              <FormHeading title={t('jobForm.schedule')} />
+            </SectionIcon>
             <JobSchedule keepDay={!!route?.params?.selectedDay} form={form} value={scheduledAt} duration={effectiveDuration} onChange={setScheduledAt} />
             <FlatField
               form={form}
@@ -459,7 +466,7 @@ export function NewJobScreen({ navigation, route }: any) {
                 clearError('duration')
               }}
             />
-          </View>
+          </Group>
         </View>
       </Screen>
     </KeyboardAvoidingView>
@@ -468,9 +475,8 @@ export function NewJobScreen({ navigation, route }: any) {
 
 const useStyles = makeStyles((t) => ({
   flex: { flex: 1, backgroundColor: t.colors.bg },
-  fields: { paddingTop: t.space.sm, paddingBottom: t.space.l, gap: t.space.ml },
+  fields: { paddingTop: t.space.sm, paddingBottom: t.space.l, gap: t.space.m },
   narrow: { paddingHorizontal: t.space.m },
-  section: { gap: t.space.sm },
   action: { minHeight: 48 },
   client: { flexDirection: 'row', flexWrap: 'wrap', columnGap: t.space.sm, justifyContent: 'space-between', alignItems: 'center' },
   caption: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: t.space.s },

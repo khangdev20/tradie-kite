@@ -115,10 +115,12 @@ export function ScheduleCard({
     const stacked = width < 360 || fontScale > 1.15 || (!inJobs && !appointment)
     const timeWidth = Math.ceil((!appointment ? 106 : language === 'zh-Hans' ? 92 : 80) * fontScale)
     const showStatus = !(inJobs && confirmedInHeading) && (!preview || displayStatus !== 'UPCOMING')
-    const linkAbove = inJobs && !stacked && connectedAbove
-    const linkBelow = inJobs && !stacked && connectedBelow
+    const highlighted = inJobs && (active || !!children)
+    const request = inJobs && displayStatus === 'CUSTOMER_REQUEST'
+    const linkAbove = inJobs && !stacked && connectedAbove && !highlighted
+    const linkBelow = inJobs && !stacked && connectedBelow && !highlighted
     return (
-      <View key={fontScale} style={[styles.agendaRow, linkBelow && styles.joinedRow]}>
+      <View key={fontScale} style={[styles.agendaRow, linkBelow && styles.joinedRow, highlighted && styles.featured, request && styles.request]}>
         {(linkAbove || linkBelow) && (
           <View pointerEvents="none" style={[
             styles.stopLine,
@@ -135,12 +137,12 @@ export function ScheduleCard({
           style={({ pressed }) => [
             styles.agendaBody,
             !stacked && styles.columns,
-            inJobs && !stacked && styles.topAligned,
+            !stacked && styles.topAligned,
             focused && styles.focus,
             pressed && styles.pressed,
           ]}
         >
-          <View style={[styles.identity, !stacked && styles.place, inJobs && styles.topAligned]}>
+          <View style={[styles.identity, !stacked && styles.place, styles.topAligned]}>
             {stop ? <StopNumber number={stop} current={active} muted={inJobs && !active && !hint} /> : null}
             <View style={styles.place}>
               <AppText variant="body" weight="600">{job.title}</AppText>
@@ -148,7 +150,7 @@ export function ScheduleCard({
               {showStatus || flags ? (
                 <View style={styles.tags}>
                   {showStatus ? (
-                    <AppText variant="caption" tone={active ? 'accent' : 'muted'} weight="600">{status.label}</AppText>
+                    <AppText variant="caption" style={[styles.badge, active && styles.liveBadge]} tone={active ? 'accent' : 'muted'} weight="600">{status.label}</AppText>
                   ) : null}
                   {flags}
                 </View>
@@ -156,12 +158,12 @@ export function ScheduleCard({
             </View>
           </View>
           <View style={stacked ? styles.time : [styles.timeColumn, { width: timeWidth }]}>
-            <AppText variant="bodySm" weight="600" tabular style={!inJobs && active && styles.activeTime}>{time}</AppText>
-            {preview && displayStatus === 'UPCOMING' ? <AppText variant="caption" tone="muted">{status.label}</AppText> : null}
+            <AppText variant="bodySm" weight="600" tabular style={(active || !!hint || !!preview) && styles.activeTime}>{time}</AppText>
+            {preview && displayStatus === 'UPCOMING' ? <AppText variant="caption" style={styles.badge} tone="muted">{status.label}</AppText> : null}
             {duration && !preview ? <AppText variant="caption" tone="muted">{duration}</AppText> : null}
           </View>
         </Pressable>
-        {children ? <View style={!stacked && stop ? styles.indent : undefined}>{children}</View> : null}
+        {children ? <View style={!stacked && stop && !highlighted ? styles.indent : undefined}>{children}</View> : null}
         {linkBelow && <View style={[styles.indent, styles.joinedDivider]} />}
       </View>
     )
@@ -209,6 +211,19 @@ export function ScheduleCard({
 }
 
 const useStyles = makeStyles((t) => ({
+  featured: {
+    borderWidth: 1, borderRadius: t.radius.card, borderColor: t.colors.hairline,
+    paddingHorizontal: t.space.sm, marginVertical: t.space.s, backgroundColor: t.colors.surface,
+  },
+  request: {
+    backgroundColor: t.colors.ctaTint, borderRadius: t.radius.card, paddingHorizontal: t.space.sm,
+    marginVertical: t.space.s, borderBottomWidth: 0,
+  },
+  badge: {
+    backgroundColor: t.colors.fill, paddingVertical: t.space.xxs, paddingHorizontal: t.space.s,
+    overflow: 'hidden', borderRadius: t.radius.pill, flexShrink: 1,
+  },
+  liveBadge: { backgroundColor: t.colors.ctaTint },
   agendaRow: { borderBottomWidth: 1, borderBottomColor: t.colors.hairline, paddingBottom: t.space.sm },
   joinedRow: { borderBottomWidth: 0, paddingBottom: 0 },
   joinedDivider: { marginTop: t.space.sm, height: 1, backgroundColor: t.colors.hairline },

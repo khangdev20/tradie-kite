@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React, { useImperativeHandle, useRef, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, type TextInput, useWindowDimensions, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
@@ -409,46 +410,62 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
                 onPress={() => detail.refetch()}
               />
             )}
-            <View style={styles.hero}>
-              <View style={styles.person}>
-                <Avatar name={customer.name} size={64} />
-                <View style={styles.heroText}>
-                  <AppText variant="heading" accessibilityRole="header">
-                    {customer.name}
-                  </AppText>
-                  <AppText variant="bodySm" tone="muted">
-                    {customer.phone}
-                  </AppText>
-                  {customer.email ? <AppText variant="label" tone="muted">{customer.email}</AppText> : null}
+            <Group spaced>
+              <View style={styles.hero}>
+                <View style={styles.person}>
+                  <Avatar name={customer.name} size={64} />
+                  <View style={styles.heroText}>
+                    <AppText variant="heading" accessibilityRole="header">
+                      {customer.name}
+                    </AppText>
+                    <AppText variant="bodySm" tone="muted">
+                      {customer.phone}
+                    </AppText>
+                    {customer.email ? <AppText variant="label" tone="muted">{customer.email}</AppText> : null}
+                  </View>
                 </View>
+                <InvoiceShortcuts
+                  compact
+                  actions={[
+                    {
+                      label: 'Call',
+                      icon: 'phone',
+                      accessibilityLabel: `Call ${customer.name}`,
+                      disabled: !customer.phone,
+                      onPress: () => contact('tel:' + customer.phone),
+                    },
+                    {
+                      label: 'Message',
+                      icon: 'message',
+                      accessibilityLabel: `Message ${customer.name}`,
+                      disabled: !customer.phone,
+                      onPress: () => contact('sms:' + customer.phone),
+                    },
+                    {
+                      label: 'Email',
+                      icon: 'mail',
+                      accessibilityLabel: `Email ${customer.name}`,
+                      disabled: !customer.email,
+                      onPress: () => contact('mailto:' + customer.email),
+                    },
+                  ]}
+                />
               </View>
-              <InvoiceShortcuts
-                compact
-                actions={[
-                  {
-                    label: 'Call',
-                    icon: 'phone',
-                    accessibilityLabel: `Call ${customer.name}`,
-                    disabled: !customer.phone,
-                    onPress: () => contact('tel:' + customer.phone),
-                  },
-                  {
-                    label: 'Message',
-                    icon: 'message',
-                    accessibilityLabel: `Message ${customer.name}`,
-                    disabled: !customer.phone,
-                    onPress: () => contact('sms:' + customer.phone),
-                  },
-                  {
-                    label: 'Email',
-                    icon: 'mail',
-                    accessibilityLabel: `Email ${customer.name}`,
-                    disabled: !customer.email,
-                    onPress: () => contact('mailto:' + customer.email),
-                  },
-                ]}
-              />
-            </View>
+              {!!fullAddress && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Navigate to ${customer.name}`}
+                  accessibilityHint={fullAddress}
+                  onPress={() => contact(mapsUrl)}
+                  style={({ pressed }) => [styles.address, pressed && styles.pressed]}
+                >
+                  <Icon name="navigate" size={18} />
+                  <AppText style={styles.jobInfo} variant="bodySm">{fullAddress}</AppText>
+                  <Icon name="chevronRight" size={16} />
+                </Pressable>
+              )}
+              {customer.notes ? <ListRow title="Notes" subtitle={customer.notes} divider={false} /> : null}
+            </Group>
             <View style={[styles.stats, stackStats && styles.stack]}>
               {stats.map(({ label, value }, index) => (
                 <View key={label} accessible style={stackStats ? styles.line : [styles.stat, index > 0 && styles.split]}>
@@ -457,21 +474,6 @@ function CustomerContent({ navigation, route, profileId }: Props & { profileId?:
                 </View>
               ))}
             </View>
-
-            {!!fullAddress && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Navigate to ${customer.name}`}
-                accessibilityHint={fullAddress}
-                onPress={() => contact(mapsUrl)}
-                style={({ pressed }) => [styles.address, pressed && styles.pressed]}
-              >
-                <Icon name="navigate" size={18} />
-                <AppText style={styles.jobInfo} variant="bodySm">{fullAddress}</AppText>
-                <Icon name="chevronRight" size={16} />
-              </Pressable>
-            )}
-            {customer.notes ? <ListRow title="Notes" subtitle={customer.notes} divider={false} /> : null}
             {[currentJobs, otherJobs].map((jobs, section) => {
               const current = section === 0
               if (!jobs.length && (current || currentJobs.length)) return null
@@ -613,11 +615,11 @@ const useStyles = makeStyles((t) => ({
   heroText: { flex: 1, gap: t.space.xs },
   stats: {
     flexDirection: 'row', paddingVertical: t.space.m, gap: t.space.sm,
-    borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.colors.hairline,
+    borderRadius: t.radius.card, backgroundColor: t.colors.ctaTint, paddingHorizontal: t.space.sm,
   },
   stat: { gap: t.space.xs },
   split: { flex: 1, paddingLeft: t.space.sm, borderLeftWidth: 1, borderColor: t.colors.hairline },
-  section: { gap: t.space.xs },
+  section: { gap: t.space.xs, borderRadius: t.radius.card, borderWidth: 1, borderColor: t.colors.hairline, padding: t.space.sm },
   addJob: { minHeight: 48 },
   address: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: t.space.s },
   jobInfo: { flex: 1, gap: t.space.xs },

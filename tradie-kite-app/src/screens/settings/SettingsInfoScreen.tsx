@@ -1,3 +1,4 @@
+import { Group, SectionIcon } from '../../components/shared/Group'
 import React from 'react'
 import { Alert, Linking, Pressable, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
@@ -9,6 +10,7 @@ import { LegalDocument, documents, type DocumentPage } from '../../components/sh
 type Props = NativeStackScreenProps<ProfileStackParamList, 'SettingsInfo'>
 
 const topics = ['jobs', 'invoice', 'sync'] as const
+const topicIcons = { jobs: 'calendar', invoice: 'card', sync: 'sync' } as const
 const supportEmail = 'support@tradiemate.com.au'
 
 function Help() {
@@ -19,16 +21,24 @@ function Help() {
   }
   return (
     <>
-      {topics.map(topic => (
-        <View key={topic} style={styles.topic}>
-          <AppText accessibilityRole="header" variant="bodyStrong">{t(`settings.${topic}Question`)}</AppText>
-          <AppText tone="muted">{t(`settings.${topic}Answer`)}</AppText>
-        </View>
-      ))}
-      <Pressable accessibilityRole="link" onPress={contact} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-        <AppText variant="bodyStrong">{t('settings.contact')}</AppText>
-        <AppText tone="accent">{supportEmail}</AppText>
-      </Pressable>
+      <Group spaced>
+        {topics.map(topic => (
+          <View key={topic} style={styles.topic}>
+            <SectionIcon name={topicIcons[topic]}>
+              <AppText accessibilityRole="header" variant="bodyStrong">{t(`settings.${topic}Question`)}</AppText>
+            </SectionIcon>
+            <AppText tone="muted">{t(`settings.${topic}Answer`)}</AppText>
+          </View>
+        ))}
+      </Group>
+      <Group tone="tint">
+        <Pressable accessibilityRole="link" onPress={contact} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+          <SectionIcon name="mail">
+            <AppText variant="bodyStrong">{t('settings.contact')}</AppText>
+          </SectionIcon>
+          <AppText tone="accent">{supportEmail}</AppText>
+        </Pressable>
+      </Group>
     </>
   )
 }
@@ -77,6 +87,6 @@ export function SettingsInfoScreen({ navigation, route }: Props) {
 const useStyles = makeStyles(theme => ({
   content: { paddingTop: theme.space.m, paddingBottom: theme.space.xl, gap: theme.space.sm },
   pressed: { opacity: 0.65 },
-  topic: { gap: theme.space.xs, paddingBottom: theme.space.m, borderBottomWidth: 1, borderBottomColor: theme.colors.hairline },
+  topic: { gap: theme.space.s, paddingVertical: theme.space.s },
   link: { minHeight: 48, justifyContent: 'center', gap: theme.space.xs },
 }))

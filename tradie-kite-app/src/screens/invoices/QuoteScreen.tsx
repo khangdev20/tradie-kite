@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, FlatList, Pressable, RefreshControl, Share, View, useWindowDimensions } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
@@ -82,6 +83,7 @@ function QuoteList({ navigation }: { navigation: Navigation }) {
       ) : null}
     >
       <FlatList
+        contentContainerStyle={styles.quotes}
         data={data?.rows}
         onRefresh={read.onRefresh}
         refreshing={read.refreshing}
@@ -124,7 +126,7 @@ function QuoteList({ navigation }: { navigation: Navigation }) {
                 <AppText variant="navTitle" tabular style={styles.end}>{amount}</AppText>
               </View>
               <View style={styles.listLine}>
-                <AppText variant="label" weight="500" tone={item.status === 'accepted' ? 'accent' : 'muted'}>
+                <AppText variant="label" weight="500" style={[styles.state, item.status === 'accepted' && styles.accepted]} tone={item.status === 'accepted' ? 'accent' : 'muted'}>
                   {status}
                 </AppText>
                 <AppText variant="caption" tone="muted" style={styles.end}>{valid ?? created}</AppText>
@@ -229,35 +231,37 @@ function QuoteDetail({ navigation, id, edit }: { navigation: Navigation; id: str
       {quote ? (
         <>
           <View style={styles.intro}>
+            <View style={styles.row}>
+              <Avatar name={quote.customerName} size={44} tone="soft" />
+              <AppText variant="navTitle" style={styles.main} accessibilityRole="header">{quote.customerName}</AppText>
+            </View>
             <View style={styles.between}>
               <AppText tone="ctaTint" variant="label">{t('quotes.total')}</AppText>
               <QuoteStatus quote={quote} tinted />
             </View>
             <AppText variant="title" tone="ctaTint" tabular>{formatAUD(quote.totalCents)}</AppText>
           </View>
-          <View style={styles.row}>
-            <Avatar name={quote.customerName} size={44} tone="soft" />
-            <AppText variant="navTitle" style={styles.main} accessibilityRole="header">{quote.customerName}</AppText>
-          </View>
-          {quote.items.map((line, index) => (
-            <View style={styles.row} key={index}>
-              <View style={styles.main}>
-                <AppText variant="bodyStrong">{line.description}</AppText>
-                <AppText variant="label" tone="muted">
-                  {t(`quotes.${line.kind}`)} · {Number(line.quantity)} × {formatAUD(line.unitPriceCents)}
-                </AppText>
+          <Group>
+            {quote.items.map((line, index) => (
+              <View style={styles.row} key={index}>
+                <View style={styles.main}>
+                  <AppText variant="bodyStrong">{line.description}</AppText>
+                  <AppText variant="label" tone="muted">
+                    {t(`quotes.${line.kind}`)} · {Number(line.quantity)} × {formatAUD(line.unitPriceCents)}
+                  </AppText>
+                </View>
+                <AppText variant="bodyStrong" tabular style={styles.money}>{formatAUD(line.lineTotalCents)}</AppText>
               </View>
-              <AppText variant="bodyStrong" tabular style={styles.money}>{formatAUD(line.lineTotalCents)}</AppText>
+            ))}
+            <View style={styles.total}>
+              <AppText tone="muted">{t('quotes.gst')}</AppText>
+              <AppText tabular>{formatAUD(quote.gstCents)}</AppText>
             </View>
-          ))}
-          <View style={styles.total}>
-            <AppText tone="muted">{t('quotes.gst')}</AppText>
-            <AppText tabular>{formatAUD(quote.gstCents)}</AppText>
-          </View>
-          <View style={styles.total}>
-            <AppText variant="bodyStrong">{t('quotes.total')}</AppText>
-            <AppText variant="subtitle" tabular>{formatAUD(quote.totalCents)}</AppText>
-          </View>
+            <View style={styles.total}>
+              <AppText variant="bodyStrong">{t('quotes.total')}</AppText>
+              <AppText variant="subtitle" tabular>{formatAUD(quote.totalCents)}</AppText>
+            </View>
+          </Group>
           {canShare ? (
             <AppText variant="label" style={styles.note} tone="muted">
               {t('quotes.when')} · {t(jobId ? 'quotes.linked' : 'quotes.newJob')}
@@ -274,9 +278,15 @@ function QuoteDetail({ navigation, id, edit }: { navigation: Navigation; id: str
 }
 
 const useStyles = makeStyles(t => ({
+  quotes: { paddingVertical: t.space.sm },
+  state: {
+    borderRadius: t.radius.pill, backgroundColor: t.colors.fill, overflow: 'hidden',
+    paddingHorizontal: t.space.s, paddingVertical: t.space.xxs, maxWidth: '100%',
+  },
+  accepted: { backgroundColor: t.colors.ctaTint },
   listRow: {
-    gap: t.space.xs, paddingVertical: t.space.m,
-    borderBottomWidth: 1, borderBottomColor: t.colors.hairline,
+    gap: t.space.s, padding: t.space.sm, marginTop: t.space.sm,
+    borderWidth: 1, borderColor: t.colors.hairline, borderRadius: t.radius.card,
   },
   listLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: t.space.s },
   end: { marginLeft: 'auto', maxWidth: '100%', textAlign: 'right' },

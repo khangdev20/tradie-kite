@@ -121,7 +121,7 @@ function MapPreview({ pins, remaining, refreshVersion, current, height, inset }:
 }
 
 const useStyles = makeStyles(t => ({
-  frame: { marginTop: t.space.s, backgroundColor: t.colors.ctaTint },
+  frame: { backgroundColor: t.colors.ctaTint },
   map: { flex: 1 },
   pin: {
     alignItems: 'center', justifyContent: 'center', minWidth: 28, minHeight: 28, paddingHorizontal: 4,

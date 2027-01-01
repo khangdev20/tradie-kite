@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, RefreshControl, Share, View, useWindowDimensions } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
@@ -188,7 +189,7 @@ export function TaxReportScreen({ navigation }: Props) {
     const refund = toPay < 0
     body = (
       <View style={styles.report}>
-        <View>
+        <Group>
           <AppText variant="label" tone="muted">
             {PERIOD_HEADING[period]}
           </AppText>
@@ -204,8 +205,8 @@ export function TaxReportScreen({ navigation }: Props) {
               <ReportRow label="Period GST balance" value={formatAUD(report.totals.gstBalanceCents)} strong divider={false} />
             </ListGroup>
           )}
-        </View>
-        {report.bas ? <View>
+        </Group>
+        {report.bas ? <Group tone="tint">
           <AppText variant="navTitle" accessibilityRole="header" style={styles.sectionLabel}>
             GST for your BAS
           </AppText>
@@ -223,7 +224,7 @@ export function TaxReportScreen({ navigation }: Props) {
               divider={false}
             />
           </ListGroup>
-        </View> : <AppText tone="muted">BAS is unavailable because this business is not registered for GST.</AppText>}
+        </Group> : <AppText tone="muted">BAS is unavailable because this business is not registered for GST.</AppText>}
         <Button label="Open report PDF" variant="secondary" onPress={exportFile} loading={exporting} disabled={refreshing}
           accessibilityHint="Opens the report for this period so you can review, save or share it." wrapLabel />
         {report.exclusions.length > 0 ? (
@@ -323,7 +324,7 @@ const useStyles = makeStyles((t) => ({
   vertical: { flexDirection: 'column' },
   narrow: { paddingHorizontal: t.space.m },
   content: { paddingVertical: t.space.m, gap: t.space.m },
-  report: { gap: t.space.l },
+  report: { gap: t.space.m },
   range: { marginTop: t.space.xxs },
   sectionLabel: { marginBottom: t.space.sm },
   exclusions: { gap: t.space.xs },

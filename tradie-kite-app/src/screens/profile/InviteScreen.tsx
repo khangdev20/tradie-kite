@@ -1,3 +1,4 @@
+import { Group, SectionIcon } from '../../components/shared/Group'
 import React, { useState } from 'react'
 import { FlatList, View, useWindowDimensions } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
@@ -55,26 +56,30 @@ export function InviteScreen({ navigation }: Props) {
         }
         ListFooterComponent={
           <View style={styles.preview}>
-            <AppText variant="navTitle" accessibilityRole="header">Message preview · {recipients}</AppText>
+            <SectionIcon name="message">
+              <AppText variant="navTitle" accessibilityRole="header">Message preview · {recipients}</AppText>
+            </SectionIcon>
             <AppText variant="bodySm" tone="muted">
               {`Hi ${firstName}, it's Dave. You can see your quotes and invoices, and book me again, here: tradiemate.com.au/j/dave`}
             </AppText>
             {previewed ? <Banner tone="positive" title={`Invites previewed for ${recipients}`} /> : null}
           </View>
         }
-        renderItem={({ item, index }) => (
-          <SelectableRow
-            title={item.name}
-            subtitle={item.detail}
-            selected={selected.includes(item.name)}
-            divider={index < CONTACTS.length - 1}
-            onToggle={() => {
-              setPreviewed(false)
-              setSelected((current) => current.includes(item.name)
-                ? current.filter((name) => name !== item.name)
-                : [...current, item.name])
-            }}
-          />
+        renderItem={({ item }) => (
+          <Group flush style={styles.recipient} tone={selected.includes(item.name) ? "tint" : "surface"}>
+            <SelectableRow
+              title={item.name}
+              subtitle={item.detail}
+              selected={selected.includes(item.name)}
+              divider={false}
+              onToggle={() => {
+                setPreviewed(false)
+                setSelected((current) => current.includes(item.name)
+                  ? current.filter((name) => name !== item.name)
+                  : [...current, item.name])
+              }}
+            />
+          </Group>
         )}
       />
     </Screen>
@@ -82,8 +87,9 @@ export function InviteScreen({ navigation }: Props) {
 }
 
 const useStyles = makeStyles((t) => ({
+  recipient: { paddingHorizontal: t.space.sm, marginBottom: t.space.xs },
   content: { paddingVertical: t.space.sm },
   narrow: { paddingHorizontal: t.space.m },
-  preview: { gap: t.space.s, paddingVertical: t.space.m, borderTopWidth: 1, borderColor: t.colors.hairline },
+  preview: { gap: t.space.s, padding: t.space.m, borderRadius: t.radius.card, marginTop: t.space.sm, backgroundColor: t.colors.fill },
   intro: { marginBottom: t.space.sm },
 }))

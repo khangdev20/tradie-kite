@@ -1,5 +1,6 @@
+import { Group, SectionIcon } from '../../components/shared/Group'
 import React, { useEffect, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import {
   AppText,
@@ -23,6 +24,8 @@ export const OTPScreen = ({ route, navigation }: any) => {
   const { t } = useTranslation('common')
   const styles = useStyles()
   const gutter = useAuthGutter()
+  const { width, fontScale } = useWindowDimensions()
+  const inlineResend = width / fontScale >= 360
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -99,6 +102,8 @@ export const OTPScreen = ({ route, navigation }: any) => {
 
   const displayPhone = phone.replace(/^\+614(\d{2})(\d{3})(\d{3})$/, '04$1 $2 $3')
   const resendLabel = t('auth.resend')
+  const description = t(attach ? 'auth.otpAttachDescription' : 'auth.otpDescription', { phone: displayPhone })
+  const phoneStart = description.indexOf(displayPhone)
 
   return (
     <Screen
@@ -115,11 +120,17 @@ export const OTPScreen = ({ route, navigation }: any) => {
     >
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
         <ScrollView contentContainerStyle={[styles.content, gutter]} keyboardShouldPersistTaps="handled">
-          <View style={styles.header}>
-            <AppText tone="muted">
-              {t(attach ? 'auth.otpAttachDescription' : 'auth.otpDescription', { phone: displayPhone })}
+          <SectionIcon name="message">
+            <AppText tone="muted" accessibilityLabel={description}>
+              {phoneStart < 0 ? description : (
+                <>
+                  {description.slice(0, phoneStart).trimEnd() + '\n'}
+                  <AppText variant="headline" tabular>{displayPhone}</AppText>
+                  {description.slice(phoneStart + displayPhone.length)}
+                </>
+              )}
             </AppText>
-          </View>
+          </SectionIcon>
 
           <Pressable
             onPress={() => input.current?.focus()}
@@ -156,17 +167,22 @@ export const OTPScreen = ({ route, navigation }: any) => {
             onPress={() => verify(code)}
           />
 
-          {remaining > 0 ? (
-            <AppText tone="muted" variant="label">{t('auth.resendCountdown', { count: remaining })}</AppText>
-          ) : (
-            <AuthMessage message={t('auth.resendAvailable')} tone="muted" />
-          )}
-          <Button
-            label={resendLabel}
-            variant="text"
-            disabled={remaining > 0 || isLoading}
-            onPress={resend}
-          />
+          <Group tone="soft" style={inlineResend && styles.resendRow}>
+            <View style={inlineResend && styles.flex}>
+              {remaining > 0 ? (
+                <AppText tone="muted" variant="label">{t('auth.resendCountdown', { count: remaining })}</AppText>
+              ) : (
+                <AuthMessage message={t('auth.resendAvailable')} tone="muted" />
+              )}
+            </View>
+            <Button
+              label={resendLabel}
+              variant="text"
+              fullWidth={!inlineResend}
+              disabled={remaining > 0 || isLoading}
+              onPress={resend}
+            />
+          </Group>
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
@@ -176,7 +192,7 @@ export const OTPScreen = ({ route, navigation }: any) => {
 const useStyles = makeStyles((t) => ({
   flex: { flex: 1 },
   content: { flexGrow: 1, paddingTop: t.space.m, paddingBottom: t.space.l, gap: t.space.m },
-  header: { gap: t.space.s, marginBottom: t.space.s },
+  resendRow: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
   otpContainer: { position: 'relative' },
   hiddenInput: {
     position: 'absolute',

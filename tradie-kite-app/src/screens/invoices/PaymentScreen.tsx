@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import { identifiable, paymentParams, pendingCashIds, readCollection, useCashConfirmation } from './cashPayment'
 import { invoiceDisplayAmount } from './invoiceBalance'
 import type { PaymentParams } from '../../app/navigation/types'
@@ -392,22 +393,23 @@ function PaymentView({
         </ScreenFooter>
       ) : cashAction ? <ScreenFooter divider>{cashAction}</ScreenFooter> : undefined}
     >
-      <MoneyTotal
-        centered
-        label={step === 'paid' ? (invoice.paidCents ? 'Balance paid' : 'Total paid') : step === 'cashQueued' ? 'Cash awaiting sync'
-          : invoice.paidCents ? t('collect.balance') : t('methods.amount')}
-        amount={formatAUD(amountCents)}
-        detail={local ? t('collect.waiting') : invoice.invoiceNumber}
-      />
-      {invoice.customerName || invoice.jobTitle ? (
-        <View style={styles.identity}>
-          {invoice.customerName && fontScale <= 1.3 ? <Avatar name={invoice.customerName} size={44} tone="soft" /> : null}
-          <View style={styles.text}>
-            {invoice.customerName ? <AppText variant="navTitle" accessibilityRole="header">{invoice.customerName}</AppText> : null}
-            {invoice.jobTitle ? <AppText variant="bodySm" tone="muted">{invoice.jobTitle}</AppText> : null}
+      <Group tone="tint" spaced>
+        <MoneyTotal
+          label={step === 'paid' ? (invoice.paidCents ? 'Balance paid' : 'Total paid') : step === 'cashQueued' ? 'Cash awaiting sync'
+            : invoice.paidCents ? t('collect.balance') : t('methods.amount')}
+          amount={formatAUD(amountCents)}
+          detail={local ? t('collect.waiting') : invoice.invoiceNumber}
+        />
+        {invoice.customerName || invoice.jobTitle ? (
+          <View style={styles.identity}>
+            {invoice.customerName && fontScale <= 1.3 ? <Avatar name={invoice.customerName} size={44} tone="soft" /> : null}
+            <View style={styles.text}>
+              {invoice.customerName ? <AppText variant="navTitle" accessibilityRole="header">{invoice.customerName}</AppText> : null}
+              {invoice.jobTitle ? <AppText variant="bodySm" tone="muted">{invoice.jobTitle}</AppText> : null}
+            </View>
           </View>
-        </View>
-      ) : null}
+        ) : null}
+      </Group>
       {offerLink && !card ? cashAction : null}
       <View style={styles.methods}>
         {link && !cash.queued ? (
@@ -501,12 +503,12 @@ function PaymentView({
 const useStyles = makeStyles((t) => ({
   identity: {
     flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.sm,
-    borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.colors.hairline,
+    borderTopWidth: 1, borderColor: t.colors.hairline,
   },
   narrow: { paddingHorizontal: t.space.m },
   content: { gap: t.space.sm, paddingVertical: t.space.m },
   methods: { gap: t.space.xs },
-  status: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.s },
+  status: { backgroundColor: t.colors.fill, borderRadius: t.radius.card, paddingHorizontal: t.space.sm, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.s },
   selected: {
     backgroundColor: t.colors.ctaTint, borderWidth: 1, borderColor: t.colors.accentText,
     borderRadius: t.radius.control, padding: t.space.sm,
@@ -522,6 +524,7 @@ const useStyles = makeStyles((t) => ({
   text: { flex: 1, gap: t.space.xs },
   action: { minHeight: 48 },
   method: {
+    borderRadius: t.radius.card, borderColor: t.colors.hairline, borderWidth: 1,
     minHeight: 52, paddingHorizontal: t.space.sm, paddingVertical: t.space.sm,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.space.sm,
   },

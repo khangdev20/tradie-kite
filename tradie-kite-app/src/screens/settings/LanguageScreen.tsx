@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React from 'react'
 import { View } from 'react-native'
 import { useAppTranslation } from '../../i18n'
@@ -38,34 +39,41 @@ export function LanguageScreen({ navigation }: any) {
       }
     >
       <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={t('language.title')}>
-        {LANGUAGE_OPTIONS.map((option) => (
+        {LANGUAGE_OPTIONS.map((option) => {
+          const selected = !followsSystem && language === option.value
+          return (
+            <Group key={option.value} flush style={styles.option} tone={selected ? 'tint' : 'surface'}>
+              <SelectableRow
+                title={t(option.translationKey)}
+                subtitle={language === option.value ? undefined : t(option.translationKey, { lng: option.value })}
+                accessibilityRole="radio"
+                selected={selected}
+                divider={false}
+                avatar={false}
+                onToggle={() => setLanguage(option.value)}
+              />
+            </Group>
+          )
+        })}
+        <Group flush style={styles.option} tone={followsSystem ? 'tint' : 'surface'}>
           <SelectableRow
-            key={option.value}
-            title={t(option.translationKey)}
-            subtitle={language === option.value ? undefined : t(option.translationKey, { lng: option.value })}
             accessibilityRole="radio"
-            selected={!followsSystem && language === option.value}
+            selected={followsSystem}
             avatar={false}
-            onToggle={() => setLanguage(option.value)}
+            title={t('language.systemDefault')}
+            onToggle={resetLanguage}
+            divider={false}
           />
-        ))}
-        <SelectableRow
-          accessibilityRole="radio"
-          selected={followsSystem}
-          avatar={false}
-          title={t('language.systemDefault')}
-          onToggle={resetLanguage}
-          divider={false}
-        />
+        </Group>
       </View>
     </Screen>
   )
 }
 
 const useStyles = makeStyles((t) => ({
+  option: { paddingHorizontal: t.space.sm },
   list: {
     marginTop: t.space.m,
-    borderTopColor: t.colors.hairline,
-    borderTopWidth: 1,
+    gap: t.space.sm,
   },
 }))

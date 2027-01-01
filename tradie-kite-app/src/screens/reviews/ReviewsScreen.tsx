@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import { ActivityFilters, GroupHeading } from '../../components/shared/ActivityFilters'
 import { dateLabel, grouped, matchesPeriod, type Heading, type Selection } from '../../components/shared/activity'
 import { format } from 'date-fns'
@@ -240,7 +241,7 @@ export function ReviewsScreen({ navigation }: any) {
               />
             )}
             {!!reviews.length && (
-              <>
+              <Group>
                 <View style={[styles.summary, compact && styles.stack]}>
                   <View style={styles.summaryLeft}>
                     <AppText variant="title" tabular>
@@ -277,7 +278,7 @@ export function ReviewsScreen({ navigation }: any) {
                     {filtered.length} shown · Rating includes all reviews
                   </AppText>
                 </View>
-              </>
+              </Group>
             )}
           </>
         }
@@ -443,7 +444,7 @@ const useStyles = makeStyles(t => ({
   score: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
   stack: { flexDirection: 'column' },
   full: { flex: 0, width: '100%' },
-  result: { paddingVertical: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
+  result: { paddingTop: t.space.s },
   ratingLine: {
     flexShrink: 1,
     flexDirection: 'row',
@@ -497,10 +498,8 @@ const useStyles = makeStyles(t => ({
     paddingTop: t.space.xl,
   },
   reviewRow: {
-    paddingTop: t.space.sm,
-    paddingBottom: t.space.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.hairline,
+    borderWidth: 1, borderColor: t.colors.hairline, borderRadius: t.radius.card,
+    padding: t.space.sm, marginVertical: t.space.xs,
     gap: t.space.xs,
   },
   reviewHeader: {

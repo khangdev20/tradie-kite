@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Alert, Pressable, RefreshControl, View, useWindowDimensions } from 'react-native'
 import { format } from 'date-fns'
@@ -380,16 +381,20 @@ export function EarningsScreen({ navigation }: any) {
         />
       ) : null}
 
-      <MoneyTotal
-        label={HERO_LABELS[period]}
-        amount={formatAUD(data.totalEarned)}
-        detail={
-          hasGstBreakdown ? `Ex-GST ${formatAUD(data.netEarned!)} · GST ${formatAUD(data.gstCollected!)}` : undefined
-        }
-      />
+      <Group tone="tint">
+        <MoneyTotal
+          label={HERO_LABELS[period]}
+          amount={formatAUD(data.totalEarned)}
+          detail={
+            hasGstBreakdown ? `Ex-GST ${formatAUD(data.netEarned!)} · GST ${formatAUD(data.gstCollected!)}` : undefined
+          }
+        />
+      </Group>
 
       {chartData.length > 0 ? (
-        <EarningsChart key={period} period={period} points={chartData} sydneyDay={data.sydneyDay} />
+        <Group>
+          <EarningsChart key={period} period={period} points={chartData} sydneyDay={data.sydneyDay} />
+        </Group>
       ) : null}
 
       {stackShortcuts || Math.max(avg.length, pending.length) * fontScale > 10 ? (
@@ -423,33 +428,35 @@ export function EarningsScreen({ navigation }: any) {
       {recent.length > 0 ? (
         <View style={styles.section}>
           <SectionLabel label="Recent" actionLabel="See all" onActionPress={() => navigation.navigate('Invoices')} />
-          <View>
-            {recent.map((inv, i) => {
-              const status = invoiceStatusDisplay(inv)
-              const title = inv.customerName || inv.jobTitle || inv.invoiceNumber
-              const timing = inv.status === 'PAID' && inv.paidAt
-                ? `Paid ${format(invoiceDate(inv.paidAt, inv.timeZone), 'EEE d MMM')}`
-                : status.label
-              const detail = [title !== inv.invoiceNumber && inv.invoiceNumber, timing].filter(Boolean).join(' · ')
-              return (
-                <MoneyRow
-                  key={inv.id}
-                  title={title}
-                  amount={formatAUD(invoiceDisplayAmount(inv))}
-                  detail={detail}
-                  tone={status.tone}
-                  divider={i < recent.length - 1}
-                  onPress={() =>
-                    navigation.navigate('Invoices', {
-                      screen: 'InvoiceDetail',
-                      initial: false,
-                      params: { invoice: inv },
-                    })
-                  }
-                />
-              )
-            })}
-          </View>
+          <Group flush style={styles.entries}>
+            <View>
+              {recent.map((inv, i) => {
+                const status = invoiceStatusDisplay(inv)
+                const title = inv.customerName || inv.jobTitle || inv.invoiceNumber
+                const timing = inv.status === 'PAID' && inv.paidAt
+                  ? `Paid ${format(invoiceDate(inv.paidAt, inv.timeZone), 'EEE d MMM')}`
+                  : status.label
+                const detail = [title !== inv.invoiceNumber && inv.invoiceNumber, timing].filter(Boolean).join(' · ')
+                return (
+                  <MoneyRow
+                    key={inv.id}
+                    title={title}
+                    amount={formatAUD(invoiceDisplayAmount(inv))}
+                    detail={detail}
+                    tone={status.tone}
+                    divider={i < recent.length - 1}
+                    onPress={() =>
+                      navigation.navigate('Invoices', {
+                        screen: 'InvoiceDetail',
+                        initial: false,
+                        params: { invoice: inv },
+                      })
+                    }
+                  />
+                )
+              })}
+            </View>
+          </Group>
         </View>
       ) : null}
 
@@ -579,24 +586,26 @@ export function EarningsScreen({ navigation }: any) {
               </AppText>
             </View>
           ) : (
-            <View>
-              {payouts.map((item, i) => {
-                const status = payoutStatus(item.status)
-                const paid = item.status.toLowerCase() === 'paid'
-                const expected = ['pending', 'processing'].includes(item.status.toLowerCase())
-                const arrival = expected && item.expectedArrivalAt ? `Arrives ${day(item.expectedArrivalAt)}` : null
-                return (
-                  <MoneyRow
-                    key={item.id}
-                    title={paid && item.paidAt ? `Paid ${day(item.paidAt)}` : status.label}
-                    amount={formatAUD(item.amountCents)}
-                    detail={[`Created ${day(item.createdAt)}`, arrival].filter(Boolean).join(' · ')}
-                    tone={status.tone}
-                    divider={i < payouts.length - 1}
-                  />
-                )
-              })}
-            </View>
+            <Group flush style={styles.entries}>
+              <View>
+                {payouts.map((item, i) => {
+                  const status = payoutStatus(item.status)
+                  const paid = item.status.toLowerCase() === 'paid'
+                  const expected = ['pending', 'processing'].includes(item.status.toLowerCase())
+                  const arrival = expected && item.expectedArrivalAt ? `Arrives ${day(item.expectedArrivalAt)}` : null
+                  return (
+                    <MoneyRow
+                      key={item.id}
+                      title={paid && item.paidAt ? `Paid ${day(item.paidAt)}` : status.label}
+                      amount={formatAUD(item.amountCents)}
+                      detail={[`Created ${day(item.createdAt)}`, arrival].filter(Boolean).join(' · ')}
+                      tone={status.tone}
+                      divider={i < payouts.length - 1}
+                    />
+                  )
+                })}
+              </View>
+            </Group>
           )}
         </View>
       ) : null}
@@ -605,6 +614,7 @@ export function EarningsScreen({ navigation }: any) {
 }
 
 const useStyles = makeStyles((t) => ({
+  entries: { paddingHorizontal: t.space.sm },
   vertical: { flexDirection: 'column' },
   narrow: { paddingHorizontal: t.space.m },
   skeletonWrap: { paddingTop: t.space.m, gap: t.space.ml },

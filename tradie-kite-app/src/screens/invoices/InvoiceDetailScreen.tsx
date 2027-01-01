@@ -533,14 +533,13 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
   const details: Array<[string, string]> = [
     ['Created', day(invoice.createdAt)],
     ...(invoice.sentAt ? [[t('fieldInvoice.issued'), day(invoice.sentAt)] as [string, string]] : []),
-    ...(!isDraft && invoice.dueAt ? [['Due', day(invoice.dueAt)] as [string, string]] : []),
     ...(invoice.paidAt ? [['Paid on', day(invoice.paidAt)] as [string, string]] : []),
     ...(invoice.paymentMethod
       ? [['Method', PAYMENT_METHOD_LABELS[invoice.paymentMethod] ?? invoice.paymentMethod] as [string, string]]
       : []),
   ]
 
-  const dateColumns = details.length === 3 && !invoice.paymentMethod && width >= 380 * fontScale
+  const dateColumns = details.length === 2 && !invoice.paymentMethod && width >= 380 * fontScale
   const contact = invoice.customerPhone ?? invoice.customerEmail
   const hasContext = !!(invoice.customerName || invoice.jobId)
 
@@ -582,6 +581,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
     >
       <View style={styles.receipt}>
         <InvoiceTotalCard
+          due={!isDraft && invoice.dueAt ? day(invoice.dueAt) : undefined}
           number={invoice.invoiceNumber}
           status={status}
           total={partiallyPaid ? formatAUD(balance) : total}
@@ -664,7 +664,7 @@ export function InvoiceDetailScreen({ navigation, route }: any) {
         ) : null}
 
         <View style={styles.itemsCard}>
-          <View style={[styles.row, hasContext && styles.rule, !canCollect && styles.headingInset]}>
+          <View style={[styles.row, !canCollect && styles.headingInset]}>
             <View style={styles.itemHeading}>
               <AppText variant="navTitle" accessibilityRole="header">
                 {loadingDetail || items.length ? 'Line items' : 'Summary'}
@@ -797,9 +797,9 @@ const useStyles = makeStyles((t) => ({
   content: { gap: t.space.sm, paddingTop: t.space.sm, paddingBottom: t.space.s },
   primary: { minHeight: 48, paddingHorizontal: t.space.s },
   moreButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  receipt: { gap: t.space.sm },
+  receipt: { gap: t.space.s },
   contextCard: { gap: t.space.xs },
-  contact: { paddingVertical: t.space.s, gap: t.space.s },
+  contact: { paddingVertical: t.space.xs, gap: t.space.s },
   inlineContact: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
   customer: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
   flex: { flex: 1 },
@@ -812,7 +812,10 @@ const useStyles = makeStyles((t) => ({
   },
   job: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: t.space.s },
   pressed: { opacity: 0.7 },
-  itemsCard: { gap: t.space.sm },
+  itemsCard: {
+    borderWidth: 1, borderRadius: t.radius.card, borderColor: t.colors.hairline,
+    gap: t.space.s, paddingVertical: t.space.s, paddingHorizontal: t.space.sm,
+  },
   rule: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
   headingInset: { paddingTop: t.space.sm },
   lineRow: { alignItems: 'baseline', paddingBottom: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
@@ -832,6 +835,6 @@ const useStyles = makeStyles((t) => ({
   },
   item: { flexGrow: 1, flexBasis: '50%' },
   summary: { gap: t.space.s },
-  details: { marginTop: t.space.xs, paddingTop: t.space.m, paddingBottom: t.space.s, gap: t.space.s },
+  details: { paddingTop: t.space.s, gap: t.space.s },
   dateColumn: { gap: t.space.xs },
 }))

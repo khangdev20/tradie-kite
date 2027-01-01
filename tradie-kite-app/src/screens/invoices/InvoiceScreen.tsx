@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import { useDiscardChanges, type FormNavigation } from '../../hooks/useDiscardChanges'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -138,7 +139,7 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft, customerNam
   const { width, fontScale } = useWindowDimensions()
   const compact = width < 360 * fontScale
   const scroll = useRef<ScrollView>(null)
-  const formLayout = useRef({ y: 0, height: 0, priceY: 0, viewport: 0 })
+  const formLayout = useRef({ groupY: 0, formY: 0, height: 0, priceY: 0, viewport: 0 })
   const description = useRef<TextInput>(null)
   const priceInput = useRef<TextInput>(null)
   const addButton = useRef<View>(null)
@@ -252,8 +253,10 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft, customerNam
 
   // Keep the active field and its validation message above the pinned action.
   const revealField = () => {
-    const { y, height, priceY, viewport } = formLayout.current
+    const { groupY, formY, height, priceY, viewport } = formLayout.current
     if (!showCustomForm || !viewport) return
+    // The form measures from the line items group, while scrollTo uses content coordinates.
+    const y = groupY + formY
     if (priceInput.current?.isFocused()) {
       const offset = Math.min(priceY, Math.max(0, height - viewport))
       scroll.current?.scrollTo({ y: y + offset, animated: false })
@@ -543,174 +546,182 @@ function InvoiceBuilder({ originalJobId, profile, navigation, draft, customerNam
           {settings && quotes.length > 0 && (
             <AcceptedQuote choices={quotes} selected={quote} onSelect={setChoice} gstRegistered={settings.gstRegistered} />
           )}
-          <View style={styles.row}>
-            <AppText accessibilityRole="header" variant="navTitle" style={styles.itemsHeading}>
-              {quotes.length ? 'Additional work' : 'Line items'}
-            </AppText>
-            <AppText variant="label" tone="muted" accessibilityLiveRegion="polite">
-              {items.length} {items.length === 1 ? 'item' : 'items'}
-            </AppText>
-          </View>
-          {draftNotice && <AppText variant="label" tone="muted" accessibilityLiveRegion="polite">{draftNotice}</AppText>}
-          {canDraft && !loading ? (
-            <InvoiceNoteDraft initialOpen={autoOpenDraft} jobId={jobId} profileId={profile.id} key={profile.id + ':' + jobId + ':' + quote?.id}
-              quotes={quotes} quote={quote} items={items} gstRegistered={settings.gstRegistered}
-              navigation={navigation} onApply={applyDraft} onRefresh={() => setRetry(n => n + 1)} />
-          ) : null}
-          {!quotes.length && !items.length && !showCustomForm && !canDraft && !draft ? (
-            <View style={styles.emptyGuide}>
-              <AppText variant="bodyStrong">No line items yet</AppText>
-              <AppText variant="label" tone="muted">
-                Tap a preset below or add a custom item to build this invoice.
+          <Group
+            spaced
+            onLayout={event => {
+              formLayout.current.groupY = event.nativeEvent.layout.y
+              revealField()
+            }}
+          >
+            <View style={styles.row}>
+              <AppText accessibilityRole="header" variant="navTitle" style={styles.itemsHeading}>
+                {quotes.length ? 'Additional work' : 'Line items'}
+              </AppText>
+              <AppText variant="label" tone="muted" accessibilityLiveRegion="polite">
+                {items.length} {items.length === 1 ? 'item' : 'items'}
               </AppText>
             </View>
-          ) : null}
-          {items.map((item) => {
-            const qty = parseQuantity(item.qty)
-            return (
-              <View key={item.id} style={styles.itemCard}>
-                <View style={styles.row}>
-                  <View style={[styles.itemInfo, compact && styles.wideItem]}>
-                    <View style={styles.flex}>
-                      <AppText variant="bodyStrong" weight="600">
-                        {item.description}
-                      </AppText>
-                      <AppText variant="label" tone="muted">
-                        {formatAUD(item.priceCents)} {item.unit && item.unit !== 'each' ? 'per ' + item.unit : 'each'}
-                      </AppText>
-                    </View>
-                  </View>
-                  <AppText variant="navTitle" tabular align="right" style={styles.totalAmount}>
-                    {qty ? formatAUD(lineAmountCents(qty, item.priceCents)) : '—'}
-                  </AppText>
-                </View>
-                <View style={styles.row}>
-                  <View style={styles.qtyContainer}>
-                    <IconButton
-                      icon="minus"
-                      style={styles.control}
-                      hitSlop={0}
-                      accessibilityLabel={`Decrease quantity for ${item.description}`}
-                      disabled={!qty || qty <= 1}
-                      onPress={() => adjustQty(item.id, -1)}
-                    />
-                    <TextInput
-                      ref={node => {
-                        if (node && item.id === focusItem.current) {
-                          focusItem.current = null
-                          requestAnimationFrame(() => {
-                            node.focus()
-                            AccessibilityInfo.sendAccessibilityEvent(node, 'focus')
-                          })
-                        }
-                      }}
-                      accessibilityLabel={`Quantity for ${item.description}`}
-                      accessibilityHint="Enter up to three decimal places"
-                      keyboardType="decimal-pad"
-                      selectTextOnFocus
-                      returnKeyType="done"
-                      value={item.qty}
-                      onChangeText={value => setItems(prev => prev.map(row =>
-                        row.id === item.id ? { ...row, qty: value } : row))}
-                      style={styles.qtyText}
-                    />
-                    <IconButton
-                      icon="plus"
-                      style={styles.control}
-                      hitSlop={0}
-                      accessibilityLabel={`Increase quantity for ${item.description}`}
-                      disabled={!qty || qty > 9999998.999}
-                      onPress={() => adjustQty(item.id, 1)}
-                    />
-                  </View>
-                  <IconButton
-                    icon="trash"
-                    style={styles.control}
-                    accessibilityLabel={`Remove ${item.description}`}
-                    color={colors.dangerText}
-                    onPress={() => removeItem(item.id)}
-                  />
-                </View>
-                {!qty && (
-                  <AppText variant="label" accessibilityRole="alert">
-                    Enter a positive quantity with up to 3 decimal places, for example 1.5.
-                  </AppText>
-                )}
+            {draftNotice && <AppText variant="label" tone="muted" accessibilityLiveRegion="polite">{draftNotice}</AppText>}
+            {canDraft && !loading ? (
+              <InvoiceNoteDraft initialOpen={autoOpenDraft} jobId={jobId} profileId={profile.id} key={profile.id + ':' + jobId + ':' + quote?.id}
+                quotes={quotes} quote={quote} items={items} gstRegistered={settings.gstRegistered}
+                navigation={navigation} onApply={applyDraft} onRefresh={() => setRetry(n => n + 1)} />
+            ) : null}
+            {!quotes.length && !items.length && !showCustomForm && !canDraft && !draft ? (
+              <View style={styles.emptyGuide}>
+                <AppText variant="bodyStrong">No line items yet</AppText>
+                <AppText variant="label" tone="muted">
+                  Tap a preset below or add a custom item to build this invoice.
+                </AppText>
               </View>
-            )
-          })}
-          {showCustomForm ? (
-            <View
-              onLayout={(e) => {
-                formLayout.current.y = e.nativeEvent.layout.y
-                formLayout.current.height = e.nativeEvent.layout.height
-                revealField()
-              }}
-              onAccessibilityEscape={() => {
-                if (!customDesc && !customPrice) return closeForm()
-                Alert.alert(t('fieldInvoice.discardLine'), undefined, [
-                  { text: t('fieldInvoice.keepEditing'), style: 'cancel' },
-                  { text: t('fieldInvoice.cancelItem'), onPress: closeForm, style: 'destructive' },
-                ])
-              }}
-            >
-              <View style={styles.customForm}>
-                <TextField
-                  ref={description}
-                  autoFocus
-                  label="Description"
-                  placeholder="Copper elbows"
-                  autoCapitalize="sentences"
-                  submitBehavior="submit"
-                  value={customDesc}
-                  error={descError}
-                  onFocus={revealField}
-                  returnKeyType="next"
-                  onSubmitEditing={() => priceInput.current?.focus()}
-                  onChangeText={(value) => {
-                    setCustomDesc(value)
-                    if (descError) setDescError(undefined)
-                  }}
-                />
-                <View
-                  onLayout={(event) => {
-                    formLayout.current.priceY = event.nativeEvent.layout.y
-                    revealField()
-                  }}
-                >
+            ) : null}
+            {items.map((item) => {
+              const qty = parseQuantity(item.qty)
+              return (
+                <View key={item.id} style={styles.itemCard}>
+                  <View style={styles.row}>
+                    <View style={[styles.itemInfo, compact && styles.wideItem]}>
+                      <View style={styles.flex}>
+                        <AppText variant="bodyStrong" weight="600">
+                          {item.description}
+                        </AppText>
+                        <AppText variant="label" tone="muted">
+                          {formatAUD(item.priceCents)} {item.unit && item.unit !== 'each' ? 'per ' + item.unit : 'each'}
+                        </AppText>
+                      </View>
+                    </View>
+                    <AppText variant="navTitle" tabular align="right" style={styles.totalAmount}>
+                      {qty ? formatAUD(lineAmountCents(qty, item.priceCents)) : '—'}
+                    </AppText>
+                  </View>
+                  <View style={styles.row}>
+                    <View style={styles.qtyContainer}>
+                      <IconButton
+                        icon="minus"
+                        style={styles.control}
+                        hitSlop={0}
+                        accessibilityLabel={`Decrease quantity for ${item.description}`}
+                        disabled={!qty || qty <= 1}
+                        onPress={() => adjustQty(item.id, -1)}
+                      />
+                      <TextInput
+                        ref={node => {
+                          if (node && item.id === focusItem.current) {
+                            focusItem.current = null
+                            requestAnimationFrame(() => {
+                              node.focus()
+                              AccessibilityInfo.sendAccessibilityEvent(node, 'focus')
+                            })
+                          }
+                        }}
+                        accessibilityLabel={`Quantity for ${item.description}`}
+                        accessibilityHint="Enter up to three decimal places"
+                        keyboardType="decimal-pad"
+                        selectTextOnFocus
+                        returnKeyType="done"
+                        value={item.qty}
+                        onChangeText={value => setItems(prev => prev.map(row =>
+                          row.id === item.id ? { ...row, qty: value } : row))}
+                        style={styles.qtyText}
+                      />
+                      <IconButton
+                        icon="plus"
+                        style={styles.control}
+                        hitSlop={0}
+                        accessibilityLabel={`Increase quantity for ${item.description}`}
+                        disabled={!qty || qty > 9999998.999}
+                        onPress={() => adjustQty(item.id, 1)}
+                      />
+                    </View>
+                    <IconButton
+                      icon="trash"
+                      style={styles.control}
+                      accessibilityLabel={`Remove ${item.description}`}
+                      color={colors.dangerText}
+                      onPress={() => removeItem(item.id)}
+                    />
+                  </View>
+                  {!qty && (
+                    <AppText variant="label" accessibilityRole="alert">
+                      Enter a positive quantity with up to 3 decimal places, for example 1.5.
+                    </AppText>
+                  )}
+                </View>
+              )
+            })}
+            {showCustomForm ? (
+              <View
+                onLayout={(e) => {
+                  formLayout.current.formY = e.nativeEvent.layout.y
+                  formLayout.current.height = e.nativeEvent.layout.height
+                  revealField()
+                }}
+                onAccessibilityEscape={() => {
+                  if (!customDesc && !customPrice) return closeForm()
+                  Alert.alert(t('fieldInvoice.discardLine'), undefined, [
+                    { text: t('fieldInvoice.keepEditing'), style: 'cancel' },
+                    { text: t('fieldInvoice.cancelItem'), onPress: closeForm, style: 'destructive' },
+                  ])
+                }}
+              >
+                <View style={styles.customForm}>
                   <TextField
-                    ref={priceInput}
+                    ref={description}
+                    autoFocus
+                    label="Description"
+                    placeholder="Copper elbows"
+                    autoCapitalize="sentences"
+                    submitBehavior="submit"
+                    value={customDesc}
+                    error={descError}
                     onFocus={revealField}
-                    label="Price ($)"
-                    placeholder="15.50"
-                    hint={settings?.gstRegistered ? 'Unit price before GST' : 'Unit price'}
-                    value={customPrice}
-                    error={priceError}
-                    keyboardType="decimal-pad"
-                    returnKeyType="done"
-                    onSubmitEditing={handleAddCustom}
+                    returnKeyType="next"
+                    onSubmitEditing={() => priceInput.current?.focus()}
                     onChangeText={(value) => {
-                      setCustomPrice(value)
-                      if (priceError) setPriceError(undefined)
+                      setCustomDesc(value)
+                      if (descError) setDescError(undefined)
                     }}
                   />
+                  <View
+                    onLayout={(event) => {
+                      formLayout.current.priceY = event.nativeEvent.layout.y
+                      revealField()
+                    }}
+                  >
+                    <TextField
+                      ref={priceInput}
+                      onFocus={revealField}
+                      label="Price ($)"
+                      placeholder="15.50"
+                      hint={settings?.gstRegistered ? 'Unit price before GST' : 'Unit price'}
+                      value={customPrice}
+                      error={priceError}
+                      keyboardType="decimal-pad"
+                      returnKeyType="done"
+                      onSubmitEditing={handleAddCustom}
+                      onChangeText={(value) => {
+                        setCustomPrice(value)
+                        if (priceError) setPriceError(undefined)
+                      }}
+                    />
+                  </View>
                 </View>
               </View>
-            </View>
-          ) : (
-            <Pressable
-              ref={addButton}
-              accessibilityLabel={t('fieldInvoice.addItem')}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.addItemButton, pressed && styles.pressed]}
-              onPress={() => setShowCustomForm(true)}
-            >
-              <Icon name="plus" size={19} color={colors.accentText} />
-              <AppText variant="bodyStrong" tone="accent" weight="600">
-                {t('fieldInvoice.addItem')}
-              </AppText>
-            </Pressable>
-          )}
+            ) : (
+              <Pressable
+                ref={addButton}
+                accessibilityLabel={t('fieldInvoice.addItem')}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.addItemButton, pressed && styles.pressed]}
+                onPress={() => setShowCustomForm(true)}
+              >
+                <Icon name="plus" size={19} color={colors.accentText} />
+                <AppText variant="bodyStrong" tone="accent" weight="600">
+                  {t('fieldInvoice.addItem')}
+                </AppText>
+              </Pressable>
+            )}
+          </Group>
           <InvoicePresets onAdd={addItem} />
           {tooLarge ? <AppText accessibilityRole="alert">Reduce the amount before creating this invoice.</AppText>
             : settings && totals && <BuilderSummary {...totals} gstRegistered={settings.gstRegistered} />}
@@ -771,6 +782,7 @@ const useStyles = makeStyles((t) => ({
   },
   control: { width: 48, height: 48 },
   addItemButton: {
+    backgroundColor: t.colors.ctaTint, borderRadius: t.radius.control,
     flexDirection: 'row',
     gap: t.space.xs,
     alignItems: 'center',
@@ -784,9 +796,7 @@ const useStyles = makeStyles((t) => ({
   itemAction: { minHeight: 48, flexGrow: 1, flexBasis: 96 },
   action: { minHeight: 48, paddingHorizontal: t.space.sm },
   summary: {
-    paddingVertical: t.space.sm,
-    borderTopWidth: 1,
-    borderTopColor: t.colors.hairline,
+    padding: t.space.sm, borderRadius: t.radius.card, backgroundColor: t.colors.ctaTint,
     gap: t.space.xs,
   },
   totalRow: {

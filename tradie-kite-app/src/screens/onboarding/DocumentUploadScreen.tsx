@@ -79,7 +79,7 @@ export function DocumentUploadScreen() {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
   const { width, fontScale } = useWindowDimensions()
-  const stacked = width / fontScale < 400
+  const stacked = width / fontScale < 380
   const scrollHeader = useScrollHeader()
   const reducedMotion = useReducedMotion()
   const {
@@ -332,7 +332,7 @@ export function DocumentUploadScreen() {
                 </AppText>
 
                 {isMissing || rawStatus === 'EXPIRED' || rawStatus === 'REJECTED' ? (
-                  <>
+                  <View style={stacked ? styles.uploadStack : styles.uploadOptions}>
                     <Button
                       label={isMissing ? 'Take photo' : 'Re-upload'}
                       disabled={isStoreLoading}
@@ -347,13 +347,15 @@ export function DocumentUploadScreen() {
                     />
                     <Button
                       label="Choose file"
+                      style={stacked ? undefined : styles.uploadButton}
+                      fullWidth={stacked}
                       variant="text"
                       accessibilityLabel={`Choose file for ${info.title}`}
                       onPress={() => pickFromDevice(docType)}
                       disabled={isStoreLoading}
                       wrapLabel
                     />
-                  </>
+                  </View>
                 ) : null}
               </View>
             )
@@ -445,6 +447,7 @@ export function DocumentUploadScreen() {
 }
 
 const useStyles = makeStyles((t) => ({
+  uploadStack: { gap: t.space.s },
   stepHeader: {
     paddingHorizontal: t.size.screenPadding,
     paddingTop: t.space.m,
@@ -475,9 +478,10 @@ const useStyles = makeStyles((t) => ({
     marginBottom: t.space.xs,
   },
   docRow: {
-    paddingTop: t.space.m,
-    borderTopWidth: 1,
-    borderTopColor: t.colors.hairline,
+    padding: t.space.sm,
+    borderRadius: t.radius.card,
+    borderWidth: 1,
+    borderColor: t.colors.hairline,
     gap: t.space.sm,
   },
   stacked: { flexDirection: 'column', alignItems: 'flex-start' },
@@ -501,9 +505,8 @@ const useStyles = makeStyles((t) => ({
   docDescription: {
     lineHeight: 20,
   },
-  uploadButton: {
-    alignSelf: 'flex-start',
-  },
+  uploadOptions: { flexDirection: 'row', gap: t.space.s, alignItems: 'center' },
+  uploadButton: { flex: 1, minHeight: 48 },
   reviewContainer: {
     alignItems: 'center',
     paddingVertical: t.space.l,

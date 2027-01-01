@@ -1,3 +1,4 @@
+import { Group, SectionIcon } from '../../components/shared/Group'
 import React, { useEffect, useRef, useState } from 'react'
 import { TextInput, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
@@ -201,65 +202,73 @@ export function PublicProfileScreen({ navigation }: Props) {
         )
       ) : (
         <View style={styles.fields} pointerEvents={busy ? 'none' : 'auto'}>
-          <AppText variant="heading" accessibilityRole="header">
-            {profile.publicProfileEnabled ? 'Listed on Find a Tradie' : 'Private profile'}
-          </AppText>
-          <TextField
-            ref={slugInput}
-            label="Profile link slug"
-            hint="Use lowercase letters, numbers and hyphens."
-            autoCapitalize="none"
-            maxLength={80}
-            value={form.slug}
-            onChangeText={v => update('slug', v)}
-          />
-          <TextField
-            label="Business display name"
-            maxLength={120}
-            value={form.businessName}
-            onChangeText={v => update('businessName', v)}
-          />
-          <TextField
-            label="About your work"
-            multiline
-            maxLength={150}
-            value={form.bio}
-            onChangeText={v => update('bio', v)}
-          />
-          <TextField
-            ref={suburbInput}
-            label="Service suburbs"
-            hint="Separate suburbs with commas."
-            value={form.suburbs}
-            onChangeText={v => update('suburbs', v)}
-          />
-          <AppText>Optional public map pin. Choose a point in your service area that customers may see.</AppText>
-          <TextField label="Service area latitude" value={form.latitude} onChangeText={v => update('latitude', v)} />
-          <TextField label="Service area longitude" value={form.longitude} onChangeText={v => update('longitude', v)} />
-          <TextField
-            label="Hourly rate (AUD)"
-            keyboardType="decimal-pad"
-            value={form.hourly}
-            onChangeText={v => update('hourly', v)}
-          />
-          <SwitchRow
-            title="Show hourly rate publicly"
-            value={form.hourlyRatePublic}
-            onValueChange={v => update('hourlyRatePublic', v)}
-          />
-          <TextField
-            label="Call-out fee (AUD)"
-            hint="Leave blank for quote on request."
-            keyboardType="decimal-pad"
-            value={form.callout}
-            onChangeText={v => update('callout', v)}
-          />
-          <SwitchRow title="Available now" value={form.availableNow} onValueChange={v => update('availableNow', v)} />
-          <SwitchRow
-            title="Emergency call-outs"
-            value={form.emergencyCallouts}
-            onValueChange={v => update('emergencyCallouts', v)}
-          />
+          <SectionIcon name="user">
+            <AppText variant="heading" accessibilityRole="header">
+              {profile.publicProfileEnabled ? 'Listed on Find a Tradie' : 'Private profile'}
+            </AppText>
+          </SectionIcon>
+          <Group spaced>
+            <TextField
+              ref={slugInput}
+              label="Profile link slug"
+              hint="Use lowercase letters, numbers and hyphens."
+              autoCapitalize="none"
+              maxLength={80}
+              value={form.slug}
+              onChangeText={v => update('slug', v)}
+            />
+            <TextField
+              label="Business display name"
+              maxLength={120}
+              value={form.businessName}
+              onChangeText={v => update('businessName', v)}
+            />
+            <TextField
+              label="About your work"
+              multiline
+              maxLength={150}
+              value={form.bio}
+              onChangeText={v => update('bio', v)}
+            />
+          </Group>
+          <Group spaced>
+            <TextField
+              ref={suburbInput}
+              label="Service suburbs"
+              hint="Separate suburbs with commas."
+              value={form.suburbs}
+              onChangeText={v => update('suburbs', v)}
+            />
+            <AppText>Optional public map pin. Choose a point in your service area that customers may see.</AppText>
+            <TextField label="Service area latitude" value={form.latitude} onChangeText={v => update('latitude', v)} />
+            <TextField label="Service area longitude" value={form.longitude} onChangeText={v => update('longitude', v)} />
+          </Group>
+          <Group spaced>
+            <TextField
+              label="Hourly rate (AUD)"
+              keyboardType="decimal-pad"
+              value={form.hourly}
+              onChangeText={v => update('hourly', v)}
+            />
+            <SwitchRow
+              title="Show hourly rate publicly"
+              value={form.hourlyRatePublic}
+              onValueChange={v => update('hourlyRatePublic', v)}
+            />
+            <TextField
+              label="Call-out fee (AUD)"
+              hint="Leave blank for quote on request."
+              keyboardType="decimal-pad"
+              value={form.callout}
+              onChangeText={v => update('callout', v)}
+            />
+            <SwitchRow title="Available now" value={form.availableNow} onValueChange={v => update('availableNow', v)} />
+            <SwitchRow
+              title="Emergency call-outs"
+              value={form.emergencyCallouts}
+              onValueChange={v => update('emergencyCallouts', v)}
+            />
+          </Group>
           {!!profile.specialtyOptions?.length && (
             <View style={styles.section}>
               <AppText variant="navTitle" accessibilityRole="header">
@@ -370,6 +379,6 @@ export function PublicProfileScreen({ navigation }: Props) {
 const useStyles = makeStyles(t => ({
   content: { paddingTop: t.space.m, paddingBottom: t.space.xxl, gap: t.space.sm },
   fields: { gap: t.space.m },
-  section: { gap: t.space.sm, borderTopWidth: 1, borderTopColor: t.colors.hairline, paddingTop: t.space.m },
+  section: { gap: t.space.sm, borderWidth: 1, borderColor: t.colors.hairline, borderRadius: t.radius.card, padding: t.space.sm },
   preview: { gap: t.space.s, backgroundColor: t.colors.fill, borderRadius: t.radius.control, padding: t.space.m },
 }))

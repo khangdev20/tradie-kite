@@ -148,21 +148,9 @@ function InvoiceRow({ invoice, now, searching, single, largeText, onPress, cashQ
         ]}
       >
         <View style={stacked ? styles.stacked : styles.row}>
-          {overdue ? (
-            <View style={styles.overdueTitle}>
-              <AppText variant="navTitle">{title}</AppText>
-              <View style={styles.overdueNotice}>
-                <Icon name="clock" size={14} color={colors.dangerText} />
-                <AppText variant="caption" weight="600" tone="danger" style={styles.shrink}>
-                  {status.label}
-                </AppText>
-              </View>
-            </View>
-          ) : (
-            <AppText variant="navTitle" style={!stacked && styles.flex}>
-              {title}
-            </AppText>
-          )}
+          <AppText variant="navTitle" style={!stacked && styles.flex}>
+            {title}
+          </AppText>
           {!sideBySide && price}
         </View>
         {secondaryJob ? (
@@ -186,6 +174,14 @@ function InvoiceRow({ invoice, now, searching, single, largeText, onPress, cashQ
                 {t('invoices.review')}
               </AppText>
             ) : null}
+          </View>
+        )}
+        {overdue && (
+          <View style={styles.overdueNotice}>
+            <Icon name="clock" size={14} color={colors.dangerText} />
+            <AppText variant="caption" weight="600" tone="danger" style={styles.shrink}>
+              {status.label}
+            </AppText>
           </View>
         )}
       </Pressable>
@@ -645,10 +641,8 @@ const useStyles = makeStyles(t => ({
     paddingBottom: t.space.xxl,
   },
   invoice: {
-    paddingTop: t.space.sm,
-    paddingBottom: t.space.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.hairline,
+    marginTop: t.space.sm, padding: t.space.sm, marginHorizontal: -t.space.xs,
+    borderRadius: t.radius.card, borderWidth: 1, borderColor: t.colors.hairline, backgroundColor: t.colors.surface,
   },
   details: { minHeight: 48, gap: t.space.xs, justifyContent: 'center' },
   invoiceColumns: {
@@ -657,15 +651,7 @@ const useStyles = makeStyles(t => ({
     paddingBottom: t.space.sm,
   },
   columnDetails: { flex: 1, minWidth: 0, justifyContent: 'flex-start' },
-  paymentColumn: { alignItems: 'flex-end', maxWidth: '45%' },
-  overdueTitle: {
-    maxWidth: '100%',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: t.space.s + t.space.xxs,
-    rowGap: t.space.xs,
-  },
+  paymentColumn: { alignItems: 'flex-end', justifyContent: 'space-between', maxWidth: '45%' },
   overdueNotice: {
     maxWidth: '100%',
     flexDirection: 'row',

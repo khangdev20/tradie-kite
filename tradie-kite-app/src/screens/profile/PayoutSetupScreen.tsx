@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React, { useCallback, useEffect, useState } from 'react'
 import { AccessibilityInfo, Linking, Modal, Pressable, View, useWindowDimensions } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
@@ -471,57 +472,61 @@ function PayoutAccount({ navigation }: Props) {
         />
       ) : null}
       <SectionLabel label="Account details" style={styles.sectionLabel} />
-      <ListGroup>
-        {steps.map((step, index) => (
-          <ListRow
-            key={step.key}
-            title={step.name}
-            subtitle={largeText && step.status ? [step.meta, step.status.label].join(' · ') : step.meta}
-            trailing={
-              !largeText && step.status ? <StatusText label={step.status.label} tone={step.status.tone} /> : undefined
-            }
-            accessibilityLabel={[step.name, step.meta, step.status?.label].filter(Boolean).join(', ')}
-            accessibilityHint={step.hint}
-            chevron
-            divider={index < steps.length - 1}
-            onPress={step.onPress}
-          />
-        ))}
-      </ListGroup>
+      <Group flush style={styles.rows}>
+        <ListGroup>
+          {steps.map((step, index) => (
+            <ListRow
+              key={step.key}
+              title={step.name}
+              subtitle={largeText && step.status ? [step.meta, step.status.label].join(' · ') : step.meta}
+              trailing={
+                !largeText && step.status ? <StatusText label={step.status.label} tone={step.status.tone} /> : undefined
+              }
+              accessibilityLabel={[step.name, step.meta, step.status?.label].filter(Boolean).join(', ')}
+              accessibilityHint={step.hint}
+              chevron
+              divider={index < steps.length - 1}
+              onPress={step.onPress}
+            />
+          ))}
+        </ListGroup>
+      </Group>
 
       <View>
         <SectionLabel label="Payouts" style={styles.sectionLabel} />
-        <ListGroup>
-          <Pressable
-            ref={scheduleButton}
-            accessible
-            accessibilityRole={canEditSchedule ? 'button' : 'text'}
-            disabled={!canEditSchedule || savingSchedule}
-            accessibilityState={{ disabled: !canEditSchedule || savingSchedule, busy: savingSchedule }}
-            accessibilityLabel={`Schedule, ${scheduleLabel}`}
-            accessibilityHint={canEditSchedule ? 'Choose how often Stripe pays out to your bank' : undefined}
-            onPress={() => setScheduleSheetOpen(true)}
-            style={({ pressed }) => [styles.schedule, pressed && styles.pressed]}
-          >
-            <View style={[styles.copy, !stacked && styles.inline]}>
-              <AppText variant="bodyStrong">Schedule</AppText>
-              <AppText
-                variant={stacked ? 'label' : 'bodyStrong'}
-                tone={stacked || !canEditSchedule ? 'muted' : 'default'}
-              >
-                {scheduleLabel}
-              </AppText>
-            </View>
-            {canEditSchedule ? <Icon name="chevronRight" size={20} color={colors.textMuted} /> : null}
-          </Pressable>
-          <ListRow
-            title="Card fees"
-            value={stacked ? undefined : 'Charged by Stripe'}
-            subtitle={stacked ? 'Charged by Stripe' : undefined}
-            valueTone="muted"
-            divider={false}
-          />
-        </ListGroup>
+        <Group flush style={styles.rows}>
+          <ListGroup>
+            <Pressable
+              ref={scheduleButton}
+              accessible
+              accessibilityRole={canEditSchedule ? 'button' : 'text'}
+              disabled={!canEditSchedule || savingSchedule}
+              accessibilityState={{ disabled: !canEditSchedule || savingSchedule, busy: savingSchedule }}
+              accessibilityLabel={`Schedule, ${scheduleLabel}`}
+              accessibilityHint={canEditSchedule ? 'Choose how often Stripe pays out to your bank' : undefined}
+              onPress={() => setScheduleSheetOpen(true)}
+              style={({ pressed }) => [styles.schedule, pressed && styles.pressed]}
+            >
+              <View style={[styles.copy, !stacked && styles.inline]}>
+                <AppText variant="bodyStrong">Schedule</AppText>
+                <AppText
+                  variant={stacked ? 'label' : 'bodyStrong'}
+                  tone={stacked || !canEditSchedule ? 'muted' : 'default'}
+                >
+                  {scheduleLabel}
+                </AppText>
+              </View>
+              {canEditSchedule ? <Icon name="chevronRight" size={20} color={colors.textMuted} /> : null}
+            </Pressable>
+            <ListRow
+              title="Card fees"
+              value={stacked ? undefined : 'Charged by Stripe'}
+              subtitle={stacked ? 'Charged by Stripe' : undefined}
+              valueTone="muted"
+              divider={false}
+            />
+          </ListGroup>
+        </Group>
       </View>
 
       <AppText variant="caption" tone="muted" style={styles.note}>
@@ -579,6 +584,7 @@ function PayoutAccount({ navigation }: Props) {
 }
 
 const useStyles = makeStyles((t) => ({
+  rows: { paddingHorizontal: t.space.sm },
   narrow: { paddingHorizontal: t.space.m },
   content: { paddingTop: t.space.ml, paddingBottom: t.space.ml },
 
@@ -586,9 +592,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.space.sm,
-    paddingBottom: t.space.m,
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.hairline,
+    padding: t.space.m, borderRadius: t.radius.card, backgroundColor: t.colors.ctaTint,
   },
   badge: {
     width: 44,

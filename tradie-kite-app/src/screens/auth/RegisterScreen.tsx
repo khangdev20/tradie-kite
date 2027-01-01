@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { BackHandler, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -158,97 +159,99 @@ export const RegisterScreen = ({ navigation }: any) => {
                 accessibilityLabel={t('auth.stepOf', { current: step, total: STEPS })}
               />
             </View>
-            <AppText variant="bodySm" tone="muted">{description}</AppText>
+            <Group spaced>
+              <AppText variant="bodySm" tone="muted">{description}</AppText>
 
-            {step === 1 ? (
-              <View style={styles.form}>
+              {step === 1 ? (
+                <>
+                  <FormField
+                    form={form}
+                    ref={nameRef}
+                    label={t('auth.nameLabel')}
+                    placeholder={t('auth.namePlaceholder')}
+                    autoFocus
+                    autoComplete="name"
+                    textContentType="name"
+                    autoCapitalize="words"
+                    value={name}
+                    error={errors.name}
+                    returnKeyType="next"
+                    onChangeText={(text) => { setName(text); setErrors((e) => ({ ...e, name: undefined })) }}
+                    onSubmitEditing={() => emailRef.current?.focus()}
+                  />
+                  <FormField
+                    form={form}
+                    ref={emailRef}
+                    label={t('auth.emailLabel')}
+                    placeholder={t('auth.registerEmailExample')}
+                    keyboardType="email-address"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="email"
+                    textContentType="emailAddress"
+                    value={email}
+                    error={errors.email}
+                    returnKeyType="next"
+                    onChangeText={(text) => { setEmail(text); setErrors((e) => ({ ...e, email: undefined })) }}
+                    onSubmitEditing={next}
+                  />
+                </>
+              ) : null}
+
+              {step === 2 ? (
                 <FormField
                   form={form}
-                  ref={nameRef}
-                  label={t('auth.nameLabel')}
-                  placeholder={t('auth.namePlaceholder')}
-                  autoFocus
-                  autoComplete="name"
-                  textContentType="name"
-                  autoCapitalize="words"
-                  value={name}
-                  error={errors.name}
+                  phone
+                  ref={phoneRef}
+                  label={t('auth.phoneLabel')}
+                  accessibilityLabel={t('auth.phoneAccessibleLabel')}
+                  placeholder="412 345 678"
+                  autoComplete="tel-national"
+                  textContentType="telephoneNumber"
+                  value={phone}
+                  error={errors.phone}
                   returnKeyType="next"
-                  onChangeText={(text) => { setName(text); setErrors((e) => ({ ...e, name: undefined })) }}
-                  onSubmitEditing={() => emailRef.current?.focus()}
-                />
-                <FormField
-                  form={form}
-                  ref={emailRef}
-                  label={t('auth.emailLabel')}
-                  placeholder={t('auth.registerEmailExample')}
-                  keyboardType="email-address"
-                  inputMode="email"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="email"
-                  textContentType="emailAddress"
-                  value={email}
-                  error={errors.email}
-                  returnKeyType="next"
-                  onChangeText={(text) => { setEmail(text); setErrors((e) => ({ ...e, email: undefined })) }}
+                  onChangeText={(text) => { setPhone(normaliseMobileInput(text)); setErrors({}) }}
                   onSubmitEditing={next}
                 />
-              </View>
-            ) : null}
+              ) : null}
 
-            {step === 2 ? (
-              <FormField
-                form={form}
-                phone
-                ref={phoneRef}
-                label={t('auth.phoneLabel')}
-                accessibilityLabel={t('auth.phoneAccessibleLabel')}
-                placeholder="412 345 678"
-                autoComplete="tel-national"
-                textContentType="telephoneNumber"
-                value={phone}
-                error={errors.phone}
-                returnKeyType="next"
-                onChangeText={(text) => { setPhone(normaliseMobileInput(text)); setErrors({}) }}
-                onSubmitEditing={next}
-              />
-            ) : null}
+              {last ? (
+                <>
+                  <FormField
+                    form={form}
+                    ref={passwordRef}
+                    label={t('auth.passwordLabel')}
+                    placeholder={t('auth.ruleLength')}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="new-password"
+                    textContentType="newPassword"
+                    value={password}
+                    error={errors.password}
+                    returnKeyType="go"
+                    onChangeText={(text) => { setPassword(text); setErrors({}) }}
+                    onSubmitEditing={next}
+                    trailing={
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')}
+                        onPress={() => setShowPassword((value) => !value)}
+                        style={styles.reveal}
+                      >
+                        <AppText variant="label" weight="500" tone="muted">
+                          {t(showPassword ? 'auth.hide' : 'auth.show')}
+                        </AppText>
+                      </Pressable>
+                    }
+                  />
+                  <PasswordLevel password={password} email={email} />
+                </>
+              ) : null}
 
-            {last ? (
-              <View style={styles.form}>
-                <FormField
-                  form={form}
-                  ref={passwordRef}
-                  label={t('auth.passwordLabel')}
-                  placeholder={t('auth.ruleLength')}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="new-password"
-                  textContentType="newPassword"
-                  value={password}
-                  error={errors.password}
-                  returnKeyType="go"
-                  onChangeText={(text) => { setPassword(text); setErrors({}) }}
-                  onSubmitEditing={next}
-                  trailing={
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')}
-                      onPress={() => setShowPassword((value) => !value)}
-                      style={styles.reveal}
-                    >
-                      <AppText variant="label" weight="500" tone="muted">
-                        {t(showPassword ? 'auth.hide' : 'auth.show')}
-                      </AppText>
-                    </Pressable>
-                  }
-                />
-                <PasswordLevel password={password} email={email} />
-              </View>
-            ) : null}
-
+            </Group>
             {message ? <AuthMessage message={message} /> : null}
 
             <View style={styles.actions}>
@@ -285,7 +288,6 @@ const useStyles = makeStyles((t) => ({
   content: { flexGrow: 1, paddingTop: t.space.sm, gap: t.space.m },
   grow: { flexGrow: 1 },
   step: { gap: t.space.xs },
-  form: { gap: t.space.m },
   reveal: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   actions: { marginTop: 'auto', gap: t.space.sm, paddingTop: t.space.xs },
   legal: { gap: t.space.xs, alignItems: 'center' },

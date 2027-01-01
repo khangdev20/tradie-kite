@@ -360,8 +360,6 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
           subtitle={unconfirmed ? undefined : customersSubtitle}
           onPress={() => navigation.navigate('Customers')}
         />
-        <ProfileRow icon="earn" title={t('profile.Earnings')} onPress={() => navigation.navigate('Earnings')} />
-        <ProfileRow icon="receipt" title={t('profile.Expenses')} onPress={() => navigation.navigate('Expenses')} />
         <ProfileRow
           icon="doc"
           title={t('profile.Documents')}
@@ -393,6 +391,8 @@ function AccountContent({ navigation, route, sheet }: Props & { sheet: ReturnTyp
       </ProfileGroup>
 
       <ProfileGroup title={t('profile.money')}>
+        <ProfileRow icon="earn" title={t('profile.Earnings')} onPress={() => navigation.navigate('Earnings')} />
+        <ProfileRow icon="receipt" title={t('profile.Expenses')} onPress={() => navigation.navigate('Expenses')} />
         <ProfileRow
           icon="bank"
           title={t('profile.getPaid')}

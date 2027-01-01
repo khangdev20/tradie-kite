@@ -5,12 +5,13 @@ import { AppText, makeStyles, useTheme, type StatusTone } from '@tradiemate/ui-n
 interface InvoiceTotalCardProps {
   number: string
   total: string
+  due?: string
   balanceLabel?: string
   status: { label: string; tone: StatusTone }
   syncsToXero: boolean
 }
 
-export function InvoiceTotalCard({ number, total, balanceLabel, status, syncsToXero }: InvoiceTotalCardProps) {
+export function InvoiceTotalCard({ number, total, due, balanceLabel, status, syncsToXero }: InvoiceTotalCardProps) {
   const styles = useStyles()
   const { size, colors } = useTheme()
   const { width, fontScale } = useWindowDimensions()
@@ -36,9 +37,17 @@ export function InvoiceTotalCard({ number, total, balanceLabel, status, syncsToX
         </View>
       </View>
       {balanceLabel ? <AppText accessible={false} variant="label" tone="ctaTint">{balanceLabel}</AppText> : null}
-      <AppText accessibilityLabel={`${balanceLabel ?? 'Total'}, ${total}`} variant={compact ? 'subtitle' : 'titleLg'} tone="ctaTint" maxFontSizeMultiplier={0} tabular>
-        {total}
-      </AppText>
+      <View style={styles.heading}>
+        <AppText accessibilityLabel={`${balanceLabel ?? 'Total'}, ${total}`} variant={compact ? 'subtitle' : 'titleLg'} tone="ctaTint" maxFontSizeMultiplier={0} tabular>
+          {total}
+        </AppText>
+        {due ? (
+          <View accessible accessibilityLabel={`Due, ${due}`}>
+            <AppText variant="caption" tone="muted">Due</AppText>
+            <AppText variant="bodyStrong" tabular>{due}</AppText>
+          </View>
+        ) : null}
+      </View>
       {syncsToXero ? <AppText variant="label" tone="ctaTint">Syncs to Xero when paid</AppText> : null}
     </View>
   )

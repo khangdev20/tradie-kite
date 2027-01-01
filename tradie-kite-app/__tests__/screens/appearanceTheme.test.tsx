@@ -1,5 +1,5 @@
 import React from 'react'
-import { AccessibilityInfo, StyleSheet } from 'react-native'
+import { AccessibilityInfo, StyleSheet, useWindowDimensions } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import {
   SegmentedControl,
@@ -15,6 +15,8 @@ import { SettingsScreen } from '../../src/screens/settings/SettingsScreen'
 import api from '../../src/services/apiService'
 
 type Renderer = ReactTestRenderer.ReactTestRenderer
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ default: jest.fn() }))
 
 jest.mock('../../src/services/apiService', () => ({
   __esModule: true,
@@ -58,6 +60,7 @@ function LiveAppShell({ children }: { children: React.ReactNode }) {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  jest.mocked(useWindowDimensions).mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 })
   useThemeStore.getState().resetTheme()
 })
 
@@ -126,6 +129,24 @@ describe('ADR-0074: Theme store & AppearanceScreen', () => {
       appearanceRow?.props.onPress()
     })
     expect(navigation.navigate).toHaveBeenCalledWith('Appearance')
+  })
+
+  it.each([
+    { width: 360, fontScale: 1, columns: 2 },
+    { width: 320, fontScale: 1, columns: 1 },
+    { width: 390, fontScale: 2, columns: 1 },
+  ])('lays out all themes in $columns column(s) at width $width and scale $fontScale', async ({ width, fontScale, columns }) => {
+    jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 844, scale: 3, fontScale })
+    const r = await render(
+      <LiveAppShell>
+        <AppearanceScreen navigation={navigation as any} route={{} as any} />
+      </LiveAppShell>,
+    )
+    const group = r.root.findByProps({ accessibilityRole: 'radiogroup', accessibilityLabel: 'Colour theme' })
+    const layout = StyleSheet.flatten(group.props.style)
+    expect(layout.flexDirection ?? 'column').toBe(columns === 2 ? 'row' : 'column')
+    if (columns === 2) expect(layout.flexWrap).toBe('wrap')
+    expect(group.findAllByProps({ accessibilityRole: 'radio' }, { deep: false })).toHaveLength(THEME_PRESETS.length)
   })
 
   it.each(['light', 'dark'] as const)('keeps a single selected theme and labelled rows in %s mode', async scheme => {

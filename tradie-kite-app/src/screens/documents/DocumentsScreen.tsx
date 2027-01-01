@@ -4,10 +4,10 @@ import { format } from 'date-fns'
 import { pick, types, errorCodes, isErrorWithCode } from '@react-native-documents/picker'
 import {
   AppText,
+  Icon,
   Banner,
   Button,
   EmptyState,
-  ListGroup,
   ListRow,
   NavHeader,
   Screen,
@@ -275,7 +275,7 @@ export function DocumentsScreen({ navigation }: any) {
           onActionPress={fetchDocuments}
         />
       ) : (
-        <ListGroup>
+        <View>
           {REQUIRED_DOC_TYPES.map((docType, index) => {
             const doc = getDocumentForType(docType)
             const label = DOC_TYPE_LABELS[docType]
@@ -283,13 +283,19 @@ export function DocumentsScreen({ navigation }: any) {
             const busy = uploadingType === docType
             const description = documentSubtitle(doc)
             const summary = [busy ? 'Uploading…' : status.label, description].filter(Boolean).join(' · ')
+            // Join adjacent rows with the same upload state without reordering documents.
+            const starts = !index || !!getDocumentForType(REQUIRED_DOC_TYPES[index - 1]) !== !!doc
+            const ends = index === REQUIRED_DOC_TYPES.length - 1 || !!getDocumentForType(REQUIRED_DOC_TYPES[index + 1]) !== !!doc
             return (
               <ListRow
+                style={[styles.document, starts && styles.first, ends && styles.last]}
                 key={docType}
                 title={label}
+                leading={<Icon name={!doc ? 'upload' : status.tone === 'positive' ? 'checkCircle' : 'document'}
+                  size={20} color={colors.accentText} />}
                 subtitle={stacked ? summary : description}
                 size="lg"
-                divider={index < REQUIRED_DOC_TYPES.length - 1}
+                divider={!ends}
                 disabled={offline || uploadingType !== null}
                 onPress={() => handleUpload(docType)}
                 accessibilityLabel={`${doc ? 'Replace' : 'Upload'} ${label}`}
@@ -304,7 +310,7 @@ export function DocumentsScreen({ navigation }: any) {
               />
             )
           })}
-        </ListGroup>
+        </View>
       )}
 
       <ActionSheet
@@ -321,6 +327,9 @@ export function DocumentsScreen({ navigation }: any) {
 }
 
 const useStyles = makeStyles((t) => ({
+  document: { paddingHorizontal: t.space.sm, borderColor: t.colors.hairline, borderLeftWidth: 1, borderRightWidth: 1 },
+  first: { marginTop: t.space.sm, borderTopWidth: 1, borderTopLeftRadius: t.radius.card, borderTopRightRadius: t.radius.card },
+  last: { borderBottomWidth: 1, borderBottomLeftRadius: t.radius.card, borderBottomRightRadius: t.radius.card },
   skeleton: { marginTop: t.space.m },
   content: { paddingTop: t.space.m, paddingBottom: t.space.xl, gap: t.space.m },
   footerNote: { lineHeight: 18 },

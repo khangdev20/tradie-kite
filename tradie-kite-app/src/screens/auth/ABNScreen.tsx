@@ -1,3 +1,4 @@
+import { SectionIcon } from '../../components/shared/Group'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   View,
@@ -39,7 +40,7 @@ export function ABNScreen({ route, navigation }: any) {
   const { tradeType } = route.params || { tradeType: 'OTHER' }
   const { submitOnboardingProfile, isLoading, firstName: sessionFirstName } = useAuthStore()
   const { width, fontScale } = useWindowDimensions()
-  const stackNames = width / fontScale < 400
+  const stackNames = width / fontScale < 380
   const form = useFormScroll()
   const lastNameRef = useRef<TextInput>(null)
   const emailRef = useRef<TextInput>(null)
@@ -284,7 +285,9 @@ export function ABNScreen({ route, navigation }: any) {
 
           {/* Section 1: Personal details */}
           <View style={styles.section}>
-            <AppText variant="headline" weight="600" accessibilityRole="header">Personal details</AppText>
+            <SectionIcon name="user">
+              <AppText variant="headline" weight="600" accessibilityRole="header">Personal details</AppText>
+            </SectionIcon>
             <View style={styles.fields}>
               <View style={stackNames ? styles.stack : styles.row}>
                 <View style={stackNames ? undefined : styles.flex}>
@@ -356,7 +359,9 @@ export function ABNScreen({ route, navigation }: any) {
 
           {/* Section 2: Business & ABN */}
           <View style={styles.section}>
-            <AppText variant="headline" weight="600" accessibilityRole="header">Business & ABN</AppText>
+            <SectionIcon name="briefcase">
+              <AppText variant="headline" weight="600" accessibilityRole="header">Business & ABN</AppText>
+            </SectionIcon>
             <View style={styles.fields}>
               <FormField
                 form={form}
@@ -461,9 +466,9 @@ const useStyles = makeStyles((t) => ({
     paddingBottom: t.space.xl,
     gap: t.space.m,
   },
-  section: { gap: t.space.s },
+  section: { gap: t.space.sm, borderRadius: t.radius.card, borderWidth: 1, borderColor: t.colors.hairline, padding: t.space.sm },
   narrow: { paddingHorizontal: t.space.m },
-  fields: { gap: t.space.m, paddingTop: t.space.m, borderTopWidth: 1, borderTopColor: t.colors.hairline },
+  fields: { gap: t.space.sm },
   row: { flexDirection: 'row', gap: t.space.sm },
   stack: { gap: t.space.m },
   switchContainer: {

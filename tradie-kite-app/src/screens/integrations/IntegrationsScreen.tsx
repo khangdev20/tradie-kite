@@ -1,3 +1,4 @@
+import { SectionIcon } from '../../components/shared/Group'
 import { useAppTranslation } from '../../i18n'
 import React, { useCallback, useEffect, useState } from 'react'
 import { Alert, Linking, RefreshControl, View } from 'react-native'
@@ -177,7 +178,9 @@ export function IntegrationsScreen({ navigation }: any) {
         <AppText variant="headline" weight="600" accessibilityRole="header">{t('xero.accounting')}</AppText>
         <View style={styles.panel}>
           <View style={styles.identity}>
-            <AppText variant="bodyStrong" accessibilityRole="header">{t('xero.name')}</AppText>
+            <SectionIcon name="link">
+              <AppText variant="bodyStrong" accessibilityRole="header">{t('xero.name')}</AppText>
+            </SectionIcon>
             {!loadError ? (
               <StatusText
                 label={isConnected ? t('settings.connected') : t('settings.disconnected')}
@@ -255,9 +258,9 @@ const useStyles = makeStyles((t) => ({
   content: { paddingTop: t.space.m, paddingBottom: t.space.xxl, gap: t.space.l },
   section: { gap: t.space.s },
   panel: {
-    paddingTop: t.space.m,
-    borderTopWidth: 1,
-    borderTopColor: t.colors.hairline,
+    borderRadius: t.radius.card, padding: t.space.m,
+    borderWidth: 1,
+    borderColor: t.colors.hairline,
     gap: t.space.m,
   },
   identity: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: t.space.s },

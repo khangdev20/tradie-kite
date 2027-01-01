@@ -62,6 +62,7 @@ const useStyles = makeStyles((t) => ({
   full: { width: '100%' },
   half: { width: '49%' },
   tile: {
+    borderWidth: 1, borderColor: t.colors.hairline, borderRadius: t.radius.control, paddingHorizontal: t.space.s,
     flexGrow: 1,
     flexBasis: 'auto',
     flexShrink: 1,

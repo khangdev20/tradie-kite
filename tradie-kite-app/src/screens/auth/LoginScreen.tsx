@@ -377,7 +377,10 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.segmentSelected,
     borderColor: t.colors.hairline,
   },
-  form: { gap: t.space.m },
+  form: {
+    gap: t.space.sm, padding: t.space.sm, borderRadius: t.radius.card,
+    borderWidth: 1, borderColor: t.colors.hairline, marginHorizontal: -t.space.xs,
+  },
   reveal: { minWidth: Platform.OS === 'android' ? 48 : t.size.touch, minHeight: Platform.OS === 'android' ? 48 : t.size.touch, alignItems: 'center', justifyContent: 'center' },
   divider: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm, marginTop: t.space.s },
   rule: { flex: 1, height: 1, backgroundColor: t.colors.hairline },

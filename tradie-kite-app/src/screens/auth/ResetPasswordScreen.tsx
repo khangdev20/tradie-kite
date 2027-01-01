@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React, { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, findNodeHandle, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -90,12 +91,14 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
       <SafeAreaView style={styles.container}>
         <ScrollView contentContainerStyle={[styles.content, gutter]}>
           {brand}
-          <View style={styles.header}>
-            <View ref={heading} accessible accessibilityRole="header">
-              <AppText variant="heading">{t('auth.linkExpiredHeading')}</AppText>
+          <Group spaced>
+            <View style={styles.header}>
+              <View ref={heading} accessible accessibilityRole="header">
+                <AppText variant="heading">{t('auth.linkExpiredHeading')}</AppText>
+              </View>
+              <AppText tone="muted">{t('auth.linkExpiredDescription')}</AppText>
             </View>
-            <AppText tone="muted">{t('auth.linkExpiredDescription')}</AppText>
-          </View>
+          </Group>
           <View style={styles.actions}>
             <Button label={t('auth.sendNewLink')} onPress={() => navigation.navigate('ForgotPassword')} />
             <Button label={t('auth.backToSignIn')} variant="text" size="sm" role="link" style={styles.center} onPress={toSignIn} />
@@ -113,12 +116,14 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
           <View style={styles.check} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Icon name="check" size={28} color={colors.accentText} />
           </View>
-          <View style={styles.header}>
-            <View ref={heading} accessible accessibilityRole="header">
-              <AppText variant="heading">{t('auth.resetDoneHeading')}</AppText>
+          <Group spaced>
+            <View style={styles.header}>
+              <View ref={heading} accessible accessibilityRole="header">
+                <AppText variant="heading">{t('auth.resetDoneHeading')}</AppText>
+              </View>
+              <AppText tone="muted">{t('auth.resetDoneDescription')}</AppText>
             </View>
-            <AppText tone="muted">{t('auth.resetDoneDescription')}</AppText>
-          </View>
+          </Group>
           <View style={styles.actions}>
             <Button label={t('auth.signIn')} onPress={toSignIn} />
           </View>
@@ -163,7 +168,9 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
               </Pressable>
             }
           />
-          <PasswordLevel password={password} />
+          <Group tone="soft">
+            <PasswordLevel password={password} />
+          </Group>
           {message ? <AuthMessage message={message} /> : null}
           <View style={styles.actions}>
             <Button label={t('auth.savePassword')} loading={isLoading} onPress={save} />

@@ -1,3 +1,4 @@
+import { Group, SectionIcon } from '../../components/shared/Group'
 import React, { useCallback, useEffect, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Platform, View } from 'react-native'
 import {
@@ -133,28 +134,33 @@ export function VoiceAgentScreen({ navigation }: any) {
               Answer missed customer calls automatically while you’re on the tools and capture job requests straight into TradieKite.
             </AppText>
 
-            {!aiEnabled ? (
-              <Banner
-                tone="neutral"
-                title="Team plan add-on"
-                message="You can draft your script here. Upgrade to the Team plan to activate live call answering."
-              />
-            ) : null}
-
             <View style={styles.section}>
-              <AppText variant="headline" weight="600" accessibilityRole="header">Call handling</AppText>
-              <SwitchRow
-                title="Enable voice agent"
-                subtitle="Pick up unanswered calls with your script"
-                value={isEnabled}
-                onValueChange={setIsEnabled}
-                divider={false}
-              />
+              <SectionIcon name="phone">
+                <AppText variant="headline" weight="600" accessibilityRole="header">Call handling</AppText>
+              </SectionIcon>
+              <Group spaced>
+                <SwitchRow
+                  title="Enable voice agent"
+                  subtitle="Pick up unanswered calls with your script"
+                  value={isEnabled}
+                  onValueChange={setIsEnabled}
+                  divider={false}
+                />
+                {!aiEnabled ? (
+                  <Banner
+                    tone="neutral"
+                    title="Team plan add-on"
+                    message="You can draft your script here. Upgrade to the Team plan to activate live call answering."
+                  />
+                ) : null}
+              </Group>
             </View>
 
             <View style={styles.section}>
-              <AppText variant="headline" weight="600" accessibilityRole="header">Script & compliance</AppText>
-              <View style={styles.fields}>
+              <SectionIcon name="document">
+                <AppText variant="headline" weight="600" accessibilityRole="header">Script & compliance</AppText>
+              </SectionIcon>
+              <Group spaced>
                 <TextField
                   label="Call script"
                   placeholder="Greeting and intake questions..."
@@ -176,7 +182,7 @@ export function VoiceAgentScreen({ navigation }: any) {
                   onChangeText={setDisclosureText}
                   accessibilityLabel="Recording disclosure (ACMA)"
                 />
-              </View>
+              </Group>
             </View>
           </>
         )}
@@ -202,9 +208,6 @@ const useStyles = makeStyles((t) => ({
     paddingTop: t.space.xl,
   },
   section: {
-    borderTopWidth: 1,
-    borderTopColor: t.colors.hairline,
-    paddingTop: t.space.m,
     gap: t.space.sm,
   },
   fields: {

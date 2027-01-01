@@ -330,9 +330,9 @@ const useStyles = makeStyles((t) => ({
     paddingTop: t.space.m,
   },
   narrow: { paddingHorizontal: t.space.m },
-  calendarCard: { overflow: 'hidden', paddingHorizontal: 0, paddingVertical: t.space.s, borderWidth: 0 },
-  wideCalendar: { marginHorizontal: -t.space.sm },
-  fullCalendar: { marginHorizontal: -t.space.m },
+  calendarCard: { overflow: 'hidden', paddingHorizontal: 0, paddingVertical: t.space.s, borderWidth: 1 },
+  wideCalendar: { marginHorizontal: -t.space.s },
+  fullCalendar: { marginHorizontal: -t.space.sm },
   day: { width: '100%', minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   dayTile: {
     width: '94%',

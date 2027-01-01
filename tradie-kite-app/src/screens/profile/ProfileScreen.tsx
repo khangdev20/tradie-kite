@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React, { useState, useEffect } from 'react'
 import { View, Pressable, Alert, Linking, useWindowDimensions } from 'react-native'
 import {
@@ -233,96 +234,98 @@ export function ProfileScreen({ navigation }: any) {
         />
       }
     >
-      {loading && !subscription ? (
-        <SkeletonList rows={3} trailing={false} accessibilityLabel="Loading plan" />
-      ) : !subscription ? (
-        <AppText tone="warning" accessibilityRole="alert">Couldn’t load your plan and usage.</AppText>
-      ) : (
-        <View style={styles.summary}>
-          <View style={styles.summaryBody}>
-            <View style={styles.planTop}>
-              <View style={styles.flex}>
-                <AppText variant="label" tone="muted">Current Plan</AppText>
-                <View style={styles.planLine}>
-                  <AppText variant="title" accessibilityRole="header" accessibilityLiveRegion="polite">
-                    {formatPlanName(subscription.planCode)}
-                  </AppText>
-                  <StatusText label={formatStatusLabel(subscription.status)} tone={getStatusTone(subscription.status)} />
-                </View>
-              </View>
-              <IconButton
-                icon="sync"
-                accessibilityLabel="Refresh plan"
-                onPress={refresh}
-                disabled={!isConnected || actionLoading}
-              />
-            </View>
-            {subscription.cancelAtPeriodEnd && subscription.currentPeriodEnd ? (
-              <AppText variant="bodySm" tone="warning" accessibilityLiveRegion="polite">
-                Your plan switches to Free on {format(new Date(subscription.currentPeriodEnd), 'dd MMMM yyyy')}.
-              </AppText>
-            ) : subscription.currentPeriodEnd ? (
-              <AppText variant="caption" tone="muted">
-                Period ends {format(new Date(subscription.currentPeriodEnd), 'dd MMMM yyyy')}
-              </AppText>
-            ) : null}
-            {manageBilling && subscription.planCode === 'FREE' ? (
-              <AppText variant="bodySm" tone="warning" accessibilityLiveRegion="polite">
-                Solo is inactive. Check your existing subscription in Manage billing.
-              </AppText>
-            ) : null}
-            {usage.map(({ label, used, limit }) => {
-              const usageLabel = limit === null ? 'with no limit' : 'of ' + limit
-              const percent = limit !== null && limit > 0 ? Math.min(100, (used / limit) * 100) : 0
-              return (
-                <View key={label} style={styles.usage} accessible accessibilityLabel={`${label}, ${used} ${usageLabel} this month`}>
-                  <View style={styles.spread}>
-                    <AppText variant="bodySm">{label}</AppText>
-                    <AppText variant="bodySm" weight="600" tabular>{used} / {limit ?? 'Unlimited'}</AppText>
+      <Group tone="tint">
+        {loading && !subscription ? (
+          <SkeletonList rows={3} trailing={false} accessibilityLabel="Loading plan" />
+        ) : !subscription ? (
+          <AppText tone="warning" accessibilityRole="alert">Couldn’t load your plan and usage.</AppText>
+        ) : (
+          <View style={styles.summary}>
+            <View style={styles.summaryBody}>
+              <View style={styles.planTop}>
+                <View style={styles.flex}>
+                  <AppText variant="label" tone="muted">Current Plan</AppText>
+                  <View style={styles.planLine}>
+                    <AppText variant="title" accessibilityRole="header" accessibilityLiveRegion="polite">
+                      {formatPlanName(subscription.planCode)}
+                    </AppText>
+                    <StatusText label={formatStatusLabel(subscription.status)} tone={getStatusTone(subscription.status)} />
                   </View>
-                  {limit !== null ? (
-                    <View style={styles.track}>
-                      <View style={[styles.fill, percent >= 90 && styles.nearLimit, { width: `${percent}%` }]} />
-                    </View>
-                  ) : null}
                 </View>
-              )
-            })}
+                <IconButton
+                  icon="sync"
+                  accessibilityLabel="Refresh plan"
+                  onPress={refresh}
+                  disabled={!isConnected || actionLoading}
+                />
+              </View>
+              {subscription.cancelAtPeriodEnd && subscription.currentPeriodEnd ? (
+                <AppText variant="bodySm" tone="warning" accessibilityLiveRegion="polite">
+                  Your plan switches to Free on {format(new Date(subscription.currentPeriodEnd), 'dd MMMM yyyy')}.
+                </AppText>
+              ) : subscription.currentPeriodEnd ? (
+                <AppText variant="caption" tone="muted">
+                  Period ends {format(new Date(subscription.currentPeriodEnd), 'dd MMMM yyyy')}
+                </AppText>
+              ) : null}
+              {manageBilling && subscription.planCode === 'FREE' ? (
+                <AppText variant="bodySm" tone="warning" accessibilityLiveRegion="polite">
+                  Solo is inactive. Check your existing subscription in Manage billing.
+                </AppText>
+              ) : null}
+              {usage.map(({ label, used, limit }) => {
+                const usageLabel = limit === null ? 'with no limit' : 'of ' + limit
+                const percent = limit !== null && limit > 0 ? Math.min(100, (used / limit) * 100) : 0
+                return (
+                  <View key={label} style={styles.usage} accessible accessibilityLabel={`${label}, ${used} ${usageLabel} this month`}>
+                    <View style={styles.spread}>
+                      <AppText variant="bodySm">{label}</AppText>
+                      <AppText variant="bodySm" weight="600" tabular>{used} / {limit ?? 'Unlimited'}</AppText>
+                    </View>
+                    {limit !== null ? (
+                      <View style={styles.track}>
+                        <View style={[styles.fill, percent >= 90 && styles.nearLimit, { width: `${percent}%` }]} />
+                      </View>
+                    ) : null}
+                  </View>
+                )
+              })}
+            </View>
+            {manageBilling ? (
+              <Pressable
+                style={({ pressed }) => [styles.portal, pressed && styles.pressed]}
+                onPress={handleManageBilling}
+                disabled={actionLoading || !isConnected}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: actionLoading || !isConnected }}
+                accessibilityLabel="Manage billing"
+              >
+                <AppText variant="bodySm" tone="accent" weight="600" style={styles.flex}>Manage billing</AppText>
+                <Icon name="arrowRight" size={18} color={colors.accentText} />
+              </Pressable>
+            ) : null}
           </View>
-          {manageBilling ? (
-            <Pressable
-              style={({ pressed }) => [styles.portal, pressed && styles.pressed]}
-              onPress={handleManageBilling}
-              disabled={actionLoading || !isConnected}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: actionLoading || !isConnected }}
-              accessibilityLabel="Manage billing"
-            >
-              <AppText variant="bodySm" tone="accent" weight="600" style={styles.flex}>Manage billing</AppText>
-              <Icon name="arrowRight" size={18} color={colors.accentText} />
-            </Pressable>
-          ) : null}
-        </View>
-      )}
-
-      {error && subscription ? (
-        <AppText tone="warning" accessibilityRole="alert">Couldn’t update your plan. Showing the last saved details.</AppText>
-      ) : null}
-      {!loading && !subscription && isConnected ? (
-        <Button label="Retry loading plan" variant="text" onPress={refresh} />
-      ) : null}
-      <ListRow
-        title="Sync health"
-        subtitle={stackSync ? syncLabel : undefined}
-        trailing={stackSync ? undefined : (
-          <StatusText label={syncLabel} tone={isConnected ? 'positive' : 'warning'} emphasis="quiet" />
         )}
-        accessibilityLabel={`Sync health, ${syncLabel}`}
-        style={styles.syncRow}
-        chevron
-        divider={false}
-        onPress={() => navigation.navigate('SyncHealth')}
-      />
+
+        {error && subscription ? (
+          <AppText tone="warning" accessibilityRole="alert">Couldn’t update your plan. Showing the last saved details.</AppText>
+        ) : null}
+        {!loading && !subscription && isConnected ? (
+          <Button label="Retry loading plan" variant="text" onPress={refresh} />
+        ) : null}
+        <ListRow
+          title="Sync health"
+          subtitle={stackSync ? syncLabel : undefined}
+          trailing={stackSync ? undefined : (
+            <StatusText label={syncLabel} tone={isConnected ? 'positive' : 'warning'} emphasis="quiet" />
+          )}
+          accessibilityLabel={`Sync health, ${syncLabel}`}
+          style={styles.syncRow}
+          chevron
+          divider={false}
+          onPress={() => navigation.navigate('SyncHealth')}
+        />
+      </Group>
 
       <View style={styles.section}>
         <AppText variant="headline" weight="600" accessibilityRole="header">{subscription ? 'Available plans' : 'Upgrade plan'}</AppText>
@@ -331,7 +334,7 @@ export function ProfileScreen({ navigation }: any) {
         ) : plans.length === 0 ? (
           <Button label="Retry loading plans" variant="text" onPress={loadPlans} />
         ) : (
-          <View style={styles.divider}>
+          <Group flush style={styles.plans}>
             {plans.map((plan, index) => {
               const isCurrent = subscription?.planCode === plan.code
               return (
@@ -372,7 +375,7 @@ export function ProfileScreen({ navigation }: any) {
                 </AppText>
               </View>
             ) : null}
-          </View>
+          </Group>
         )}
       </View>
 
@@ -395,6 +398,7 @@ export function ProfileScreen({ navigation }: any) {
 }
 
 const useStyles = makeStyles((t) => ({
+  plans: { paddingHorizontal: t.space.sm },
   logoutBtn: { paddingHorizontal: t.space.xs, minHeight: 48, justifyContent: 'center' },
   pressed: { opacity: 0.7 },
   flex: { flex: 1 },
@@ -417,7 +421,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.space.sm, borderTopWidth: 1, borderTopColor: t.colors.hairline,
   },
   syncRow: {
-    marginTop: -t.space.m, gap: t.space.s,
+    gap: t.space.s,
   },
   plan: { gap: t.space.s, paddingVertical: t.space.m },
   divider: { borderTopColor: t.colors.hairline, borderTopWidth: 1 },

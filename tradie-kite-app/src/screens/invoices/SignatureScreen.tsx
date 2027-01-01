@@ -155,7 +155,7 @@ export function SignatureScreen({ route, navigation }: any) {
       <View style={styles.content}>
         <ScrollView style={styles.summary} contentContainerStyle={styles.summaryBody} showsVerticalScrollIndicator>
           {fontScale > 1.3 ? (
-            <AppText variant="stat" tabular>
+            <AppText variant="stat" tone="ctaTint" tabular>
               {formatAud(amountCents)}
             </AppText>
           ) : null}
@@ -165,11 +165,11 @@ export function SignatureScreen({ route, navigation }: any) {
               : customerName ? `${customerName} agrees to pay for` : 'Customer agrees to pay for'}
           </AppText>
           <View style={styles.summaryHead}>
-            <AppText variant="subtitle" style={styles.jobTitle}>
+            <AppText variant="subtitle">
               {jobTitle || 'Invoice payment'}
             </AppText>
             {fontScale <= 1.3 ? (
-              <AppText variant="stat" tabular>
+              <AppText variant="stat" tone="ctaTint" tabular>
                 {formatAud(amountCents)}
               </AppText>
             ) : null}
@@ -270,26 +270,16 @@ const useStyles = makeStyles((t) => ({
     paddingBottom: t.space.m,
   },
   summary: {
-    maxHeight: '40%',
+    maxHeight: '44%',
+    backgroundColor: t.colors.ctaTint, borderRadius: t.radius.card,
     flexGrow: 0,
     borderBottomWidth: 1,
     borderBottomColor: t.colors.hairline,
   },
-  summaryBody: { paddingVertical: t.space.sm },
+  summaryBody: { padding: t.space.sm },
   review: { minHeight: 48, justifyContent: 'center' },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space.s, height: 52 },
-  summaryHead: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    gap: t.space.sm,
-    marginTop: t.space.xs,
-  },
-  jobTitle: {
-    flexGrow: 1,
-    flexBasis: 136,
-  },
+  summaryHead: { gap: t.space.xs, marginTop: t.space.xs },
   lineItems: {
     marginTop: t.space.s,
     gap: t.space.xs,

@@ -1,3 +1,4 @@
+import { Group, SectionIcon } from '../../components/shared/Group'
 import { useJobNotes, useJobNotesExit } from './useJobNotes'
 import { JobNotesConflict } from './JobNotesConflict'
 import { useAppTranslation } from '../../i18n'
@@ -125,7 +126,6 @@ function JobDetailFrame({ form, title, onBack, right, statusLine, afterTitle, ch
       }
     >
       <View ref={form.content} collapsable={false} style={styles.summary}>
-        {statusLine}
         <AppText key={fontScale} variant="heading" accessibilityRole="header"
           accessibilityElementsHidden={compact}
           importantForAccessibility={compact ? 'no-hide-descendants' : 'auto'}
@@ -136,6 +136,7 @@ function JobDetailFrame({ form, title, onBack, right, statusLine, afterTitle, ch
         >
           {title}
         </AppText>
+        {statusLine}
         {afterTitle}
       </View>
       {children}
@@ -589,8 +590,10 @@ export function JobDetailScreen({ route, navigation }: any) {
         ) : undefined}
         statusLine={
           <View key={`status-${fontScale}`} style={styles.statusRow}>
-            <StatusText {...status} emphasis={job.status === 'IN_PROGRESS' ? 'strong' : status.emphasis} />
-            {timing ? <AppText variant="bodySm" weight="600" tabular>{timing}</AppText> : null}
+            <View style={styles.statusBadge}>
+              <StatusText {...status} emphasis={job.status === 'IN_PROGRESS' ? 'strong' : status.emphasis} />
+            </View>
+            {timing ? <SectionIcon name="clock"><AppText variant="bodySm" weight="600" tabular>{timing}</AppText></SectionIcon> : null}
           </View>
         }
         afterTitle={<>
@@ -627,62 +630,67 @@ export function JobDetailScreen({ route, navigation }: any) {
           </View>
         ) : null}
 
-        {!awaitingSchedule && job.status !== 'DRAFT' && !isClosed ? (
-          <TradieMapView
-            key={destinationCoords ? 'map' : fontScale}
-            tradieCoords={tradieCoords}
-            destinationCoords={destinationCoords}
-            polyline={routePolyline}
-            etaMins={etaMins}
-            etaStatus={etaStatus}
-          />
-        ) : null}
-
-        <View style={[styles.contact, compact && styles.stacked]}>
-          <View style={[styles.identity, !compact && styles.flex]}>
-            <AppText variant="navTitle">{job.customerName || 'No customer name'}</AppText>
-            {job.address ? <AppText variant="bodySm" tone="muted">{job.address}</AppText> : null}
-            {job.customerPhone ? <AppText variant="label" tone="muted">{job.customerPhone}</AppText> : null}
+        <Group spaced>
+          <View style={[styles.contact, compact && styles.stacked]}>
+            <View style={[styles.identity, !compact && styles.flex]}>
+              <AppText variant="navTitle">{job.customerName || 'No customer name'}</AppText>
+              {job.customerPhone ? <AppText variant="label" tone="muted">{job.customerPhone}</AppText> : null}
+            </View>
+            <View style={styles.contactButtons}>
+              {(['Call', 'Message'] as const).map((label) => (
+                <Pressable
+                  key={label}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  accessibilityHint={job.customerName || job.customerPhone || 'No phone number'}
+                  disabled={!job.customerPhone}
+                  accessibilityState={{ disabled: !job.customerPhone }}
+                  onPress={() => Linking.openURL((label === 'Call' ? 'tel:' : 'sms:') + job.customerPhone)}
+                  style={({ pressed }) => [
+                    styles.contactButton,
+                    compact && styles.wideButton,
+                    (pressed || !job.customerPhone) && styles.dim,
+                  ]}
+                >
+                  <Icon name={label === 'Call' ? 'phone' : 'message'} size={20} color={colors.ctaTintText} />
+                  {compact ? (
+                    <AppText variant="label" style={styles.contactLabel}>
+                      {label}
+                    </AppText>
+                  ) : null}
+                </Pressable>
+              ))}
+              {job.address && !awaitingSchedule ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Navigate"
+                  accessibilityHint={job.address}
+                  onPress={() => Linking.openURL('https://www.google.com/maps/dir/?api=1&destination=' +
+                    encodeURIComponent(job.address)).catch(() => Alert.alert('Could not open maps', job.address))}
+                  style={({ pressed }) => [styles.contactButton, compact && styles.wideButton, pressed && styles.dim]}
+                >
+                  <Icon name="navigate" size={20} color={colors.ctaTintText} />
+                  {compact && <AppText variant="label" style={styles.contactLabel}>Maps</AppText>}
+                </Pressable>
+              ) : null}
+            </View>
           </View>
-          <View style={styles.contactButtons}>
-            {(['Call', 'Message'] as const).map((label) => (
-              <Pressable
-                key={label}
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityHint={job.customerName || job.customerPhone || 'No phone number'}
-                disabled={!job.customerPhone}
-                accessibilityState={{ disabled: !job.customerPhone }}
-                onPress={() => Linking.openURL((label === 'Call' ? 'tel:' : 'sms:') + job.customerPhone)}
-                style={({ pressed }) => [
-                  styles.contactButton,
-                  compact && styles.wideButton,
-                  (pressed || !job.customerPhone) && styles.dim,
-                ]}
-              >
-                <Icon name={label === 'Call' ? 'phone' : 'message'} size={20} color={colors.ctaTintText} />
-                {compact ? (
-                  <AppText variant="label" style={styles.contactLabel}>
-                    {label}
-                  </AppText>
-                ) : null}
-              </Pressable>
-            ))}
-            {job.address && !awaitingSchedule ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Navigate"
-                accessibilityHint={job.address}
-                onPress={() => Linking.openURL('https://www.google.com/maps/dir/?api=1&destination=' +
-                  encodeURIComponent(job.address)).catch(() => Alert.alert('Could not open maps', job.address))}
-                style={({ pressed }) => [styles.contactButton, compact && styles.wideButton, pressed && styles.dim]}
-              >
-                <Icon name="navigate" size={20} color={colors.ctaTintText} />
-                {compact && <AppText variant="label" style={styles.contactLabel}>Maps</AppText>}
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
+          {job.address ? (
+            <View style={styles.section}>
+              <SectionIcon name="mapPin"><AppText variant="bodySm">{job.address}</AppText></SectionIcon>
+            </View>
+          ) : null}
+          {!awaitingSchedule && job.status !== 'DRAFT' && !isClosed ? (
+            <TradieMapView
+              key={destinationCoords ? 'map' : fontScale}
+              tradieCoords={tradieCoords}
+              destinationCoords={destinationCoords}
+              polyline={routePolyline}
+              etaMins={etaMins}
+              etaStatus={etaStatus}
+            />
+          ) : null}
+        </Group>
 
         {awaitingSchedule ? (
           <View style={styles.section}>
@@ -719,76 +727,83 @@ export function JobDetailScreen({ route, navigation }: any) {
           </View>
         ) : null}
 
-        <View ref={notesRow} collapsable={false} style={styles.section}>
-          <View key={fontScale} style={styles.notesHeader}>
-            <AppText variant="navTitle" accessibilityRole="header">
-              Notes
-            </AppText>
-            {notesSaving ? (
-              <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">Saving…</AppText>
-            ) : !notesFocused && !conflict ? (
-              <Button label="Edit" variant="text" size="sm" style={styles.action}
-                accessibilityLabel="Edit job notes" onPress={() => notesRef.current?.focus()} />
-            ) : null}
-          </View>
-          {conflict ? (
-            <JobNotesConflict key={conflict.id} item={conflict} owner={noteState.owner}
-              saved={isConnected && !loading && review?.id === conflict.id ? review.notes : undefined}
-              loading={loading} refresh={loadJob}
-              onConfirmed={text => {
-                rememberNotes(text)
-                loadNotes(text)
-              }} />
-          ) : (
-            <TextInput
-              ref={notesRef}
-              style={[styles.notesInput, notesFocused && styles.notesFocused]}
-              onFocus={() => setNotesFocused(true)}
-              onBlur={() => setNotesFocused(false)}
-              multiline
-              maxLength={5000}
-              placeholder="Add specific job issues, requirements, or list materials used..."
-              value={notes}
-              onChangeText={handleNotesChange}
-              onEndEditing={saveFailed ? undefined : saveNotes}
-              placeholderTextColor={colors.textMuted}
-              accessibilityLabel="Job notes"
-            />
-          )}
-          {saveFailed && (
-            <View>
-              {(!isConnected || local || queuedNotes) && (
-                <AppText variant="label" tone="danger" accessibilityRole="alert">{t('fieldEditor.writeFailed')}</AppText>
-              )}
-              <Button label={t('fieldEditor.retry')} variant="text" wrapLabel onPress={saveNotes} />
+        <Group spaced>
+          <View ref={notesRow} collapsable={false} style={styles.notes}>
+            <View key={fontScale} style={styles.notesHeader}>
+              <SectionIcon name="document">
+                <AppText variant="navTitle" accessibilityRole="header">
+                  Notes
+                </AppText>
+              </SectionIcon>
+              {notesSaving ? (
+                <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">Saving…</AppText>
+              ) : !notesFocused && !conflict ? (
+                <Button label="Edit" variant="text" size="sm" style={styles.edit}
+                  accessibilityLabel="Edit job notes" onPress={() => notesRef.current?.focus()} />
+              ) : null}
             </View>
-          )}
-        </View>
-
-        {job.invoice?.invoiceNumber ? (
-          <View style={[styles.section, styles.statusRow]}>
-            <AppText variant="navTitle" accessibilityRole="header">{job.invoice.invoiceNumber}</AppText>
-            {Number.isSafeInteger(job.invoice.totalCents) ? (
-              <AppText variant="subtitle" tabular>{formatAUD(invoiceDisplayAmount(job.invoice))}</AppText>
-            ) : null}
+            {conflict ? (
+              <JobNotesConflict key={conflict.id} item={conflict} owner={noteState.owner}
+                saved={isConnected && !loading && review?.id === conflict.id ? review.notes : undefined}
+                loading={loading} refresh={loadJob}
+                onConfirmed={text => {
+                  rememberNotes(text)
+                  loadNotes(text)
+                }} />
+            ) : (
+              <TextInput
+                ref={notesRef}
+                style={[styles.notesInput, notesFocused && styles.notesFocused]}
+                onFocus={() => setNotesFocused(true)}
+                onBlur={() => setNotesFocused(false)}
+                multiline
+                maxLength={5000}
+                placeholder="Add specific job issues, requirements, or list materials used..."
+                value={notes}
+                onChangeText={handleNotesChange}
+                onEndEditing={saveFailed ? undefined : saveNotes}
+                placeholderTextColor={colors.textMuted}
+                accessibilityLabel="Job notes"
+              />
+            )}
+            {saveFailed && (
+              <View>
+                {(!isConnected || local || queuedNotes) && (
+                  <AppText variant="label" tone="danger" accessibilityRole="alert">{t('fieldEditor.writeFailed')}</AppText>
+                )}
+                <Button label={t('fieldEditor.retry')} variant="text" wrapLabel onPress={saveNotes} />
+              </View>
+            )}
           </View>
-        ) : !job.invoice && !local && (job.status === 'IN_PROGRESS' || job.status === 'COMPLETED') ? (
-          <SavedJobQuote jobId={jobId} />
-        ) : null}
 
-        <JobPhotos key={`${jobId}:${noteState.owner}`} jobId={jobId} photos={photos} reload={loadJob}
-          onRemoved={key => {
-            if (noteState.owner !== snapshotOwner()) return
-            setJob((current: typeof job) => current?.id === jobId
-              ? { ...current, photos: current.photos?.filter((photo: string) => photo !== key) } : current)
-            loadJob()
-          }} />
+          {job.invoice?.invoiceNumber ? (
+            <View style={[styles.section, styles.statusRow]}>
+              <AppText variant="navTitle" accessibilityRole="header">{job.invoice.invoiceNumber}</AppText>
+              {Number.isSafeInteger(job.invoice.totalCents) ? (
+                <AppText variant="subtitle" tabular>{formatAUD(invoiceDisplayAmount(job.invoice))}</AppText>
+              ) : null}
+            </View>
+          ) : !job.invoice && !local && (job.status === 'IN_PROGRESS' || job.status === 'COMPLETED') ? (
+            <SavedJobQuote jobId={jobId} />
+          ) : null}
+
+          <JobPhotos key={`${jobId}:${noteState.owner}`} jobId={jobId} photos={photos} reload={loadJob}
+            onRemoved={key => {
+              if (noteState.owner !== snapshotOwner()) return
+              setJob((current: typeof job) => current?.id === jobId
+                ? { ...current, photos: current.photos?.filter((photo: string) => photo !== key) } : current)
+              loadJob()
+            }} />
+        </Group>
       </JobDetailFrame>
     </KeyboardAvoidingView>
   )
 }
 
 const useStyles = makeStyles((t) => ({
+  notes: { gap: t.space.xs },
+  edit: { minWidth: 48, minHeight: 48, alignItems: 'flex-end', paddingHorizontal: 0 },
+  statusBadge: { backgroundColor: t.colors.ctaTint, borderRadius: t.radius.pill, paddingHorizontal: t.space.s, paddingVertical: t.space.xs, maxWidth: '100%' },
   flex: { flex: 1 },
   center: {
     flex: 1,

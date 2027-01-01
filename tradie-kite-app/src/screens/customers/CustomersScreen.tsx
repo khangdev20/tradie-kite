@@ -1,3 +1,4 @@
+import { SectionIcon } from '../../components/shared/Group'
 import { ActivityFilters, GroupHeading } from '../../components/shared/ActivityFilters'
 import { allPages, grouped, type Heading } from '../../components/shared/activity'
 import React, { useEffect, useRef, useState } from 'react'
@@ -273,45 +274,63 @@ function CustomerList({ navigation, listKey }: {
             const source = other ? t('customerList.other') : t('customerList.manual')
             const contact = item.phone?.trim() || item.email?.trim()
             const identity = [item.name, contact].filter(Boolean).join(', ')
-            const location = [contact, item.suburb].filter(Boolean).join(' · ')
+            const openCustomer = () => navigation.navigate('CustomerDetail', { customerId: item.id })
             const jobs = t('jobs.count', { count: item.totalJobs })
             const spent = item.totalSpentCents > 0
               ? t('customerList.spent', { amount: formatAUD(item.totalSpentCents) })
               : null
             const visibleSource = filter === 'all' && (other ? source : t('customerList.manualShort'))
-            const activity = [jobs, spent, visibleSource].filter(Boolean).join(' · ')
             return (
-              <View style={[styles.customerRow, compact && styles.stacked]}>
+              <View style={styles.customerRow}>
+                <View style={[styles.contactLine, compact && styles.stacked]}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={[identity, item.suburb, jobs, spent, source].filter(Boolean).join(', ')}
+                    accessibilityHint={t('customerList.open')}
+                    onFocus={() => setFocusedRow(item.id)}
+                    onBlur={() => setFocusedRow(undefined)}
+                    onPress={openCustomer}
+                    style={({ pressed }) => [styles.customer, !compact && styles.flex,
+                      focusedRow === item.id && styles.focus, pressed && styles.pressed]}
+                  >
+                    <Avatar name={item.name} />
+                    <View style={styles.identity}>
+                      <AppText variant="navTitle">{item.name}</AppText>
+                      {item.suburb ? <AppText variant="label" tone="muted">{item.suburb}</AppText> : null}
+                      {contact ? (
+                        <SectionIcon name={item.phone?.trim() ? 'phone' : 'mail'}>
+                          <AppText variant="label" tone="muted">{contact}</AppText>
+                        </SectionIcon>
+                      ) : null}
+                    </View>
+                  </Pressable>
+                  {!other && (
+                    <Button
+                      label={t('customerList.invite')}
+                      accessibilityLabel={t('customerList.inviteLabel', { identity })}
+                      accessibilityHint={t('customerList.inviteHint')}
+                      size="sm"
+                      style={[styles.invite, compact && styles.inviteStacked]}
+                      variant="secondary"
+                      fullWidth={false}
+                      wrapLabel
+                      onPress={() => inviteCustomer(item.name)}
+                    />
+                  )}
+                </View>
+                {/* The main button already announces these values and opens this customer. */}
                 <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={[identity, item.suburb, jobs, spent, source].filter(Boolean).join(', ')}
-                  accessibilityHint={t('customerList.open')}
-                  onFocus={() => setFocusedRow(item.id)}
-                  onBlur={() => setFocusedRow(undefined)}
-                  onPress={() => navigation.navigate('CustomerDetail', { customerId: item.id })}
-                  style={({ pressed }) => [styles.customer, !compact && styles.flex,
-                    focusedRow === item.id && styles.focus, pressed && styles.pressed]}
+                  onPress={openCustomer}
+                  accessible={false}
+                  focusable={false}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={({ pressed }) => [styles.activity, pressed && styles.pressed]}
                 >
-                  <Avatar name={item.name} />
-                  <View style={styles.identity}>
-                    <AppText variant="navTitle">{item.name}</AppText>
-                    {location ? <AppText variant="label" tone="muted">{location}</AppText> : null}
-                    <AppText variant="caption" tone="muted">{activity}</AppText>
-                  </View>
+                  <AppText variant="label" tone="muted">{jobs}</AppText>
+                  {visibleSource ? <AppText variant="caption" tone="muted">{visibleSource}</AppText> : null}
+                  {spent ? <AppText variant="bodyStrong" tabular>{spent}</AppText> : null}
                 </Pressable>
-                {!other && (
-                  <Button
-                    label={t('customerList.invite')}
-                    accessibilityLabel={t('customerList.inviteLabel', { identity })}
-                    accessibilityHint={t('customerList.inviteHint')}
-                    size="sm"
-                    style={[styles.invite, compact && styles.inviteStacked]}
-                    variant="text"
-                    fullWidth={false}
-                    wrapLabel
-                    onPress={() => inviteCustomer(item.name)}
-                  />
-                )}
               </View>
             )
           }}
@@ -322,15 +341,21 @@ function CustomerList({ navigation, listKey }: {
 }
 
 const useStyles = makeStyles(t => ({
+  contactLine: { flexDirection: 'row', alignItems: 'center', columnGap: t.space.s },
+  activity: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap',
+    gap: t.space.s, paddingVertical: t.space.s, minHeight: 48, borderTopWidth: 1, borderColor: t.colors.hairline,
+  },
   root: { flex: 1 },
   narrow: { paddingHorizontal: t.space.m },
   controls: { gap: t.space.xs, paddingTop: t.space.s },
   flex: { flex: 1 },
   filterLine: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
-  list: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
+  list: { paddingTop: t.space.s },
   customerRow: {
-    flexDirection: 'row', alignItems: 'center', columnGap: t.space.s, paddingVertical: t.space.sm,
-    borderBottomWidth: 1, borderColor: t.colors.hairline,
+    paddingTop: t.space.sm, gap: t.space.sm,
+    borderWidth: 1, borderColor: t.colors.hairline, borderRadius: t.radius.card,
+    paddingHorizontal: t.space.sm, marginBottom: t.space.sm,
   },
   stacked: { flexDirection: 'column', alignItems: 'stretch' },
   customer: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: t.space.sm },

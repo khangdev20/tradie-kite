@@ -1,9 +1,11 @@
+import { Group } from '../../components/shared/Group'
 import React, { useCallback, useEffect, useState } from 'react'
 import { RefreshControl, useWindowDimensions, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import type { ProfileStackParamList } from '../../app/navigation/types'
 import {
   AppText,
+  Icon,
   Banner,
   Button,
   ListGroup,
@@ -140,24 +142,28 @@ export function ReadinessScreen({ navigation }: Props) {
             )}
           </View>
 
-          <ListGroup>
-            {items.map((item, index) => (
-              <ListRow
-                key={item.key}
-                title={item.name}
-                subtitle={stacked ? [item.status, item.detail].filter(Boolean).join(' · ') : item.detail}
-                accessibilityLabel={[item.name, item.status, item.detail].filter(Boolean).join(', ')}
-                trailing={stacked ? undefined :
-                  <StatusText
-                    label={item.status}
-                    tone={item.state === 'todo' ? 'neutral' : item.state}
-                  />
-                }
-                divider={index < items.length - 1}
-                onPress={item.route ? () => navigation.navigate(item.route!) : undefined}
-              />
-            ))}
-          </ListGroup>
+          <Group flush style={styles.rows}>
+            <ListGroup>
+              {items.map((item, index) => (
+                <ListRow
+                  key={item.key}
+                  title={item.name}
+                leading={<Icon name={item.state === 'positive' ? 'checkCircle' : 'document'} size={21}
+                  color={item.state === 'positive' ? colors.positiveDot : colors.accentText} />}
+                  subtitle={stacked ? [item.status, item.detail].filter(Boolean).join(' · ') : item.detail}
+                  accessibilityLabel={[item.name, item.status, item.detail].filter(Boolean).join(', ')}
+                  trailing={stacked ? undefined :
+                    <StatusText
+                      label={item.status}
+                      tone={item.state === 'todo' ? 'neutral' : item.state}
+                    />
+                  }
+                  divider={index < items.length - 1}
+                  onPress={item.route ? () => navigation.navigate(item.route!) : undefined}
+                />
+              ))}
+            </ListGroup>
+          </Group>
         </>
       ) : null}
     </Screen>
@@ -165,6 +171,7 @@ export function ReadinessScreen({ navigation }: Props) {
 }
 
 const useStyles = makeStyles((t) => ({
+  rows: { paddingHorizontal: t.space.sm },
   skeletonWrap: {
     paddingTop: t.space.m,
     gap: t.space.ml,
@@ -174,6 +181,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.space.ml,
   },
   checklist: {
+    padding: t.space.m, borderRadius: t.radius.card, backgroundColor: t.colors.ctaTint,
     gap: t.space.s,
   },
 }))

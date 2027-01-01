@@ -91,8 +91,8 @@ describe('CustomersScreen (ADR-0051 Slice 1)', () => {
       expect(hasText(r, 'Sarah Jenkins')).toBe(true)
       expect(r.root.findAllByType(Pill)).toHaveLength(0)
       expect(hasText(r, 'Other sources')).toBe(true)
-      expect(hasText(r, '0412000222 · Paddington')).toBe(true)
-      expect(hasText(r, '2 jobs · Manual')).toBe(true)
+      expect(texts(r)).toEqual(expect.arrayContaining(['0412000222', 'Paddington']))
+      expect(texts(r)).toEqual(expect.arrayContaining(['2 jobs', 'Manual']))
       expect(r.root.findAllByProps({
         accessibilityLabel: 'Sarah Jenkins, 0412000222, Paddington, 2 jobs, Added manually',
       }).length).toBeGreaterThan(0)
@@ -204,8 +204,8 @@ it('shows the selected source once and keeps it in the spoken label with email f
   expect(texts(r).filter(s => s.includes('Added manually'))).toEqual(['Added manually'])
   expect(texts(r)).toContain('1 found')
   expect(texts(r)).toContain('Clear all')
-  expect(texts(r)).toContain('s@example.org · Paddington')
-  expect(texts(r)).toContain('2 jobs · $147.00 spent')
+  expect(texts(r)).toEqual(expect.arrayContaining(['s@example.org', 'Paddington']))
+  expect(texts(r)).toEqual(expect.arrayContaining(['2 jobs', '$147.00 spent']))
   expect(r.root.findAllByProps({
     accessibilityLabel: 'Sarah Jenkins, s@example.org, Paddington, 2 jobs, $147.00 spent, Added manually',
   }).length).toBeGreaterThan(0)
@@ -216,7 +216,7 @@ it('shows the selected source once and keeps it in the spoken label with email f
   expect(texts(r)).not.toContain('Invite')
   await act(async () => r.root.findByType(ActivityFilters).props.onClear())
   expect(texts(r)).toContain('All sources')
-  expect(texts(r)).toContain('2 jobs · $147.00 spent · Manual')
+  expect(texts(r)).toEqual(expect.arrayContaining(['2 jobs', '$147.00 spent', 'Manual']))
 })
 
 it('translates the compact row and Invite without changing the customer identity', async () => {
@@ -226,8 +226,8 @@ it('translates the compact row and Invite without changing the customer identity
     <I18nextProvider i18n={language}><CustomersScreen navigation={navigation} route={route} /></I18nextProvider>,
   )
   await act(async () => { await language.changeLanguage('zh-Hans') })
-  expect(texts(r)).toContain('2 项工作 · 已消费 $37.50 · 手动')
-  expect(texts(r)).toContain('0412000222 · Paddington')
+  expect(texts(r)).toEqual(expect.arrayContaining(['2 项工作', '已消费 $37.50', '手动']))
+  expect(texts(r)).toEqual(expect.arrayContaining(['0412000222', 'Paddington']))
   expect(r.root.findAllByProps({ accessibilityLabel: '邀请 Sarah Jenkins, 0412000222' }).length).toBeGreaterThan(0)
   await act(async () => { await language.changeLanguage('en-AU') })
 })

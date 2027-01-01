@@ -1,3 +1,4 @@
+import { Group, SectionIcon } from '../../components/shared/Group'
 import React, { useRef, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Platform, View, useWindowDimensions, type TextInput } from 'react-native'
 import { Button, NavHeader, Screen, ScreenFooter, makeStyles, useScrollHeader } from '@tradiemate/ui-native'
@@ -138,8 +139,10 @@ export function QuickJobScreen({ navigation }: any) {
         }
       >
         <View ref={form.content} collapsable={false} style={styles.fields}>
-          <View style={styles.section}>
-            <FormHeading title="Client & location" />
+          <Group spaced>
+            <SectionIcon name="user" fill>
+              <FormHeading title="Client & location" />
+            </SectionIcon>
             <FlatField
               form={form}
               ref={customerRef}
@@ -189,12 +192,14 @@ export function QuickJobScreen({ navigation }: any) {
               autoCapitalize="words"
               returnKeyType="done"
             />
-          </View>
+          </Group>
 
-          <View style={styles.section}>
-            <FormHeading title="Schedule" />
+          <Group spaced>
+            <SectionIcon name="calendar" fill>
+              <FormHeading title="Schedule" />
+            </SectionIcon>
             <JobSchedule form={form} value={scheduledAt} duration={60} onChange={setScheduledAt} />
-          </View>
+          </Group>
         </View>
       </Screen>
     </KeyboardAvoidingView>
@@ -203,8 +208,7 @@ export function QuickJobScreen({ navigation }: any) {
 
 const useStyles = makeStyles((t) => ({
   flex: { flex: 1, backgroundColor: t.colors.bg },
-  fields: { paddingTop: t.space.sm, paddingBottom: t.space.l, gap: t.space.ml },
+  fields: { paddingTop: t.space.sm, paddingBottom: t.space.l, gap: t.space.m },
   narrow: { paddingHorizontal: t.space.m },
-  section: { gap: t.space.sm },
   action: { minHeight: 48 },
 }))

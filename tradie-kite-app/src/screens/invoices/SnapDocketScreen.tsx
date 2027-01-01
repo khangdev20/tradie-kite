@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React, { useRef, useState } from 'react'
 import {
   AccessibilityInfo,
@@ -83,7 +84,7 @@ export function SnapDocketScreen({ navigation }: Props) {
         }
       >
         <ScanFrame title="Docket preview" message="Sample details only. Nothing is saved or sent." />
-        <View style={styles.group}>
+        <Group spaced tone="tint">
           <View>
             <AppText variant="label" tone="muted">
               {TOTAL_LABEL}
@@ -112,8 +113,8 @@ export function SnapDocketScreen({ navigation }: Props) {
               {validTotal ? formatAUD(Math.round(totalCents / 11)) : '—'}
             </AppText>
           </View>
-        </View>
-        <View style={styles.group}>
+        </Group>
+        <Group spaced>
           <TextField
             label="Customer"
             accessibilityLabel="Customer name"
@@ -147,7 +148,7 @@ export function SnapDocketScreen({ navigation }: Props) {
               setDate(v)
             }}
           />
-        </View>
+        </Group>
         <View style={styles.saveAs}>
           <AppText variant="bodyStrong">Preview as</AppText>
           <ChipGroup

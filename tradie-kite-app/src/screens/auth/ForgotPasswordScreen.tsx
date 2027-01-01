@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React, { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, findNodeHandle, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -108,14 +109,16 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
               <View style={styles.mail} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Icon name="mail" size={32} color={colors.accentText} />
               </View>
-              <View style={styles.header}>
-                <View ref={heading} accessible accessibilityRole="header">
-                  <AppText variant="heading">{t('auth.inboxHeading')}</AppText>
+              <Group spaced>
+                <View style={styles.header}>
+                  <View ref={heading} accessible accessibilityRole="header">
+                    <AppText variant="heading">{t('auth.inboxHeading')}</AppText>
+                  </View>
+                  <AppText tone="muted">{t('auth.inboxDescription', { email: email.trim() })}</AppText>
                 </View>
-                <AppText tone="muted">{t('auth.inboxDescription', { email: email.trim() })}</AppText>
-              </View>
-              {message ? <AuthMessage message={message} /> : null}
-              {status ? <AuthMessage message={status} tone="muted" /> : null}
+                {message ? <AuthMessage message={message} /> : null}
+                {status ? <AuthMessage message={status} tone="muted" /> : null}
+              </Group>
               <View style={styles.actions}>
                 <Button label={t('auth.backToSignIn')} onPress={backToSignIn} />
                 <Button
@@ -135,26 +138,28 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
                 <AppText variant="heading" accessibilityRole="header">{t('auth.forgotHeading')}</AppText>
                 <AppText tone="muted">{t('auth.forgotDescription')}</AppText>
               </View>
-              <TextField
-                ref={emailRef}
-                label={t('auth.emailLabel')}
-                placeholder={t('auth.emailPlaceholder')}
-                autoFocus
-                keyboardType="email-address"
-                inputMode="email"
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="email"
-                textContentType="emailAddress"
-                value={email}
-                error={emailError}
-                returnKeyType="send"
-                onChangeText={(text) => { setEmail(text); setEmailError(''); setMessage('') }}
-                onSubmitEditing={() => send()}
-              />
-              {message ? <AuthMessage message={message} /> : null}
-              <View style={styles.actions}>
+              <Group spaced>
+                <TextField
+                  ref={emailRef}
+                  label={t('auth.emailLabel')}
+                  placeholder={t('auth.emailPlaceholder')}
+                  autoFocus
+                  keyboardType="email-address"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="email"
+                  textContentType="emailAddress"
+                  value={email}
+                  error={emailError}
+                  returnKeyType="send"
+                  onChangeText={(text) => { setEmail(text); setEmailError(''); setMessage('') }}
+                  onSubmitEditing={() => send()}
+                />
+                {message ? <AuthMessage message={message} /> : null}
                 <Button label={t('auth.sendResetLink')} loading={isLoading} onPress={() => send()} />
+              </Group>
+              <Group tone="tint">
                 <View style={styles.lost}>
                   <AppText variant="caption" tone="muted" align="center">{t('auth.lostAccess')}</AppText>
                   <Button
@@ -165,7 +170,7 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
                     onPress={() => navigation.navigate('Login', { tab: 'mobile' })}
                   />
                 </View>
-              </View>
+              </Group>
             </>
           )}
         </ScrollView>

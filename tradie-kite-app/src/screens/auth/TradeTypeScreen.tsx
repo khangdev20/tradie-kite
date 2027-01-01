@@ -105,13 +105,13 @@ export const TradeTypeScreen = ({ navigation }: any) => {
               onPress={() => setSelectedTrade(item.id)}
               style={({ pressed }) => [styles.trade, pressed && styles.pressed]}
             >
+              <CheckCircle checked={selected} />
               <View style={styles.description}>
                 <AppText variant="bodyStrong" tone={selected ? 'accent' : 'default'}>
                   {item.label}
                 </AppText>
                 <AppText variant="label" tone="muted">{item.subtitle}</AppText>
               </View>
-              <CheckCircle checked={selected} />
             </Pressable>
           )
         })}
@@ -147,7 +147,7 @@ const useStyles = makeStyles((t) => ({
   heading: {
     gap: t.space.xs,
   },
-  list: { borderTopWidth: 1, borderTopColor: t.colors.hairline },
+  list: { borderWidth: 1, borderColor: t.colors.hairline, borderRadius: t.radius.card, paddingHorizontal: t.space.sm },
   trade: {
     flexDirection: 'row',
     alignItems: 'center',

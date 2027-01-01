@@ -475,7 +475,7 @@ describe('AccountScreen (ADR-0051 Slice 5)', () => {
   it.each([
     [390, 1, '2/2'],
     [320, 2, '2 of 2 ready for jobs'],
-  ] as const)('keeps the original checklist and shortcuts at width %i, scale %i', async (width, fontScale, progress) => {
+  ] as const)('keeps the checklist and groups earnings and expenses under billing at width %i, scale %i', async (width, fontScale, progress) => {
     jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 844, scale: 3, fontScale })
     mockApi.get.mockResolvedValueOnce({
       data: {
@@ -486,9 +486,9 @@ describe('AccountScreen (ADR-0051 Slice 5)', () => {
     const r = await render(<AccountScreen navigation={navigation} route={{ key: 'p', name: 'Account' } as any} />)
     expect(hasText(r, 'Ready for jobs')).toBe(true)
     const order = texts(r).filter(text =>
-      ['Ready for jobs', 'Business & clients', 'Customers', 'Earnings', 'Expenses', 'Documents'].includes(text),
+      ['Ready for jobs', 'Business & clients', 'Customers', 'Documents', 'Money & billing', 'Earnings', 'Expenses'].includes(text),
     )
-    expect(order).toEqual(['Ready for jobs', 'Business & clients', 'Customers', 'Earnings', 'Expenses', 'Documents'])
+    expect(order).toEqual(['Ready for jobs', 'Business & clients', 'Customers', 'Documents', 'Money & billing', 'Earnings', 'Expenses'])
     const summary = r.root.findByProps({ testID: 'readiness-card' })
     expect(summary.props.accessibilityLabel).toContain('2 of 2 ready for jobs')
     expect(texts(r)).toEqual(expect.arrayContaining(['Job readiness', progress, 'View checklist']))

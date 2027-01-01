@@ -30,7 +30,7 @@ export function MoneyPair({ first, second, plain = false }: { first: Figure; sec
   const styles = useStyles()
   const { size, space } = useTheme()
   const { width, fontScale } = useWindowDimensions()
-  const inset = plain ? (width < 360 ? space.m : size.screenPadding) : size.screenPadding + space.m
+  const inset = (plain && width < 360 ? space.m : size.screenPadding) + (plain ? space.sm : space.m)
   const column = (width - 2 * (inset + space.sm) - 1) / 2
   const longest = Math.max(first.amount.length, second.amount.length)
   const stacked = Math.max(112, longest * 12) * fontScale > column
@@ -56,7 +56,7 @@ export function MoneyPair({ first, second, plain = false }: { first: Figure; sec
 const useStyles = makeStyles(t => ({
   value: { gap: t.space.xs },
   pair: { padding: t.space.m, gap: t.space.sm, borderRadius: t.radius.card, backgroundColor: t.colors.ctaTint },
-  plain: { paddingVertical: t.space.sm, gap: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.hairline },
+  plain: { padding: t.space.sm, gap: t.space.sm, backgroundColor: t.colors.ctaTint, borderRadius: t.radius.card },
   plainRule: { backgroundColor: t.colors.hairline, opacity: 1 },
   row: { flexDirection: 'row' },
   column: { flex: 1 },

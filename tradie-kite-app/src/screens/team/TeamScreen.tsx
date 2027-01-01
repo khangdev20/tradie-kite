@@ -1,3 +1,4 @@
+import { Group, SectionIcon } from '../../components/shared/Group'
 import React, { useCallback, useEffect, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Modal, Platform, RefreshControl, ScrollView, View } from 'react-native'
 import {
@@ -5,7 +6,6 @@ import {
   Avatar,
   Button,
   EmptyState,
-  ListGroup,
   NavHeader,
   Screen,
   SkeletonList,
@@ -172,7 +172,7 @@ export function TeamScreen({ navigation }: any) {
       ) : (
         <View style={styles.section}>
           <AppText variant="headline" weight="600" accessibilityRole="header">{`Team members · ${members.length}`}</AppText>
-          <ListGroup>
+          <Group>
             {members.map((item, idx) => {
               const fullName =
                 [item.firstName, item.lastName].filter(Boolean).join(' ') || 'Team Member'
@@ -191,9 +191,10 @@ export function TeamScreen({ navigation }: any) {
                   <Avatar name={fullName} size={44} />
                   <View style={styles.details}>
                     <View style={styles.nameRow}>
-                      <AppText variant="bodyStrong">{fullName}</AppText>
+                      <AppText variant="navTitle">{fullName}</AppText>
                       <AppText
                         variant="caption"
+                        style={styles.role}
                         weight="600"
                         tone={item.isActive === false ? 'danger' : item.role === 'MEMBER' ? 'muted' : 'accent'}
                       >
@@ -202,13 +203,13 @@ export function TeamScreen({ navigation }: any) {
                     </View>
                     <View style={styles.contact}>
                       <AppText variant="bodySm" tone="muted">{trade}</AppText>
-                      {item.phone ? <AppText variant="bodySm" tone="muted" tabular>{item.phone}</AppText> : null}
+                      {item.phone ? <SectionIcon name="phone"><AppText variant="bodySm" tone="muted" tabular>{item.phone}</AppText></SectionIcon> : null}
                     </View>
                   </View>
                 </View>
               )
             })}
-          </ListGroup>
+          </Group>
         </View>
       )}
 
@@ -268,6 +269,7 @@ export function TeamScreen({ navigation }: any) {
 }
 
 const useStyles = makeStyles((t) => ({
+  role: { backgroundColor: t.colors.fill, borderRadius: t.radius.pill, paddingVertical: t.space.xxs, paddingHorizontal: t.space.s, overflow: 'hidden' },
   skeletonWrap: {
     paddingTop: t.space.m,
   },
@@ -287,7 +289,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline',
     justifyContent: 'space-between', columnGap: t.space.s,
   },
-  contact: { flexDirection: 'row', flexWrap: 'wrap', columnGap: t.space.m },
+  contact: { gap: t.space.s },
   divider: { borderTopColor: t.colors.hairline, borderTopWidth: 1 },
   modalOverlay: {
     flex: 1,

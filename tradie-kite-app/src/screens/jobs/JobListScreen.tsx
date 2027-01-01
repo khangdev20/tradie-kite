@@ -490,7 +490,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.space.sm,
     paddingTop: t.space.m,
   },
-  quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.s, marginTop: t.space.sm },
+  quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.s, marginTop: t.space.s },
   stackedAction: { flexBasis: '100%' },
   narrow: { paddingHorizontal: t.space.m },
   quickActionBtn: {

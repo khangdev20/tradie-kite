@@ -1,9 +1,10 @@
+import { Group } from '../../components/shared/Group'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { FlatList, Keyboard, KeyboardAvoidingView, Platform, View } from 'react-native'
+import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import {
   AppText, Avatar, Button, EmptyState, NavHeader, Screen, ScreenFooter, SegmentedControl, SelectableRow,
-  TextField, makeStyles,
+  CheckCircle, TextField, makeStyles,
 } from '@tradiemate/ui-native'
 import type { InvoicesStackParamList } from '../../app/navigation/types'
 import { ReadStatus } from '../../components/shared/ReadStatus'
@@ -56,15 +57,30 @@ function ChooseCustomer({ navigation, choose, onBack, selectedId }: {
         ListEmptyComponent={customers.data ? (
           <EmptyState title={t(customers.data.length ? 'quotes.none' : 'quotes.noCustomer')} />
         ) : null}
-        renderItem={({ item }) => (
-          <SelectableRow
-            title={item.name}
-            subtitle={[item.suburb, item.phone].filter(Boolean).join(' · ')}
-            accessibilityRole="radio"
-            selected={selectedId === item.id}
-            onToggle={() => { Keyboard.dismiss(); choose(item) }}
-          />
-        )}
+        renderItem={({ item, index }) => {
+          const checked = selectedId === item.id
+          const contact = [item.suburb, item.phone].filter(Boolean).join(' · ')
+          return (
+            <Pressable
+              accessibilityRole="radio"
+              accessibilityLabel={[item.name, contact].filter(Boolean).join(', ')}
+              accessibilityState={{ checked }}
+              onPress={() => { Keyboard.dismiss(); choose(item) }}
+              style={({ pressed }) => [
+                styles.choice, index === 0 && styles.first, index + 1 === filtered?.length && styles.last,
+                checked && styles.chosen, pressed && styles.pressed,
+              ]}
+            >
+              <CheckCircle checked={checked} />
+              <Avatar name={item.name} />
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong">{item.name}</AppText>
+                {item.suburb ? <AppText variant="label" tone="muted">{item.suburb}</AppText> : null}
+                {item.phone ? <AppText variant="label" tone="muted">{item.phone}</AppText> : null}
+              </View>
+            </Pressable>
+          )
+        }}
       />
     </Screen>
   )
@@ -212,16 +228,18 @@ export function QuoteEditor({ navigation, quote, gstRegistered }: {
         <View style={styles.form} pointerEvents={saving || savedId ? 'none' : 'auto'}
           accessibilityElementsHidden={saving || !!savedId}
           importantForAccessibility={saving || savedId ? 'no-hide-descendants' : 'auto'}>
-          <View style={styles.row}>
-            <Avatar name={customer.name} size={44} tone="soft" />
-            <AppText style={styles.name} variant="navTitle">{customer.name}</AppText>
-            <Button
-              label={t('quotes.switch')} variant="text" size="sm"
-              onPress={() => { Keyboard.dismiss(); setChoosing(true) }}
-            />
-          </View>
-          <JobChoice navigation={navigation} customerId={customer.id} jobId={jobId}
-            select={id => { setJobId(id); setError('') }} />
+          <Group spaced>
+            <View style={styles.row}>
+              <Avatar name={customer.name} size={44} tone="soft" />
+              <AppText style={styles.name} variant="navTitle">{customer.name}</AppText>
+              <Button
+                label={t('quotes.switch')} variant="text" size="sm"
+                onPress={() => { Keyboard.dismiss(); setChoosing(true) }}
+              />
+            </View>
+            <JobChoice navigation={navigation} customerId={customer.id} jobId={jobId}
+              select={id => { setJobId(id); setError('') }} />
+          </Group>
           {items.map(({ key, description, quantity, price, kind }, i) => (
             <View key={key} style={styles.line}>
               <View style={styles.row}>
@@ -279,7 +297,15 @@ const useStyles = makeStyles(t => ({
   form: { paddingVertical: t.space.m, gap: t.space.m },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: t.space.sm },
   name: { flexGrow: 1, flexBasis: 105 },
-  line: { gap: t.space.sm, borderTopWidth: 1, borderTopColor: t.colors.hairline, paddingTop: t.space.sm },
+  line: { gap: t.space.sm, borderWidth: 1, borderColor: t.colors.hairline, padding: t.space.sm, borderRadius: t.radius.card },
   field: { flexBasis: 120, flexGrow: 1 },
+  choice: {
+    flexDirection: 'row', alignItems: 'center', gap: t.space.sm, minHeight: 68, padding: t.space.sm,
+    borderWidth: 1, borderTopWidth: 0, borderColor: t.colors.hairline,
+  },
+  first: { borderTopWidth: 1, borderTopLeftRadius: t.radius.card, borderTopRightRadius: t.radius.card },
+  last: { borderBottomLeftRadius: t.radius.card, borderBottomRightRadius: t.radius.card },
+  chosen: { backgroundColor: t.colors.ctaTint },
+  pressed: { opacity: 0.7 },
   search: { marginVertical: t.space.sm },
 }))

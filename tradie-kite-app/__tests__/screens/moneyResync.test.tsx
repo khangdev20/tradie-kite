@@ -195,7 +195,7 @@ describe('Invoices list', () => {
     [1, '1 day overdue'],
     [17, '17 days overdue'],
     [null, 'Overdue'],
-  ] as const)('shows the overdue notice once beside the customer for %s days', async (days, notice) => {
+  ] as const)('shows the overdue notice once after the dated reference for %s days', async (days, notice) => {
     const due = days ? subDays(now, days) : null
     const item = invoice({
       status: 'OVERDUE', customerName: 'Mia Carter', jobTitle: 'Tap repair',
@@ -206,7 +206,7 @@ describe('Invoices list', () => {
     const date = due ? `Due ${format(due, 'd MMM yyyy')}` : 'No due date, Created 1 Dec 2026'
     const details = pressable(r, `Mia Carter, ${notice}, Tap repair, INV-0042, $286.00, ${date}`)
     const lines = details.findAllByType(Text).map(n => collectText(n.props.children))
-    expect(lines).toEqual(['Mia Carter', notice, 'Tap repair', `INV-0042 · ${date.replace(', ', ' · ')}`])
+    expect(lines).toEqual(['Mia Carter', 'Tap repair', `INV-0042 · ${date.replace(', ', ' · ')}`, notice])
     expect(pressable(r, 'Collect payment for INV-0042, Mia Carter, $286.00')).toBeDefined()
   })
 

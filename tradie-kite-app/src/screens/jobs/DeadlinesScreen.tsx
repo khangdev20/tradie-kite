@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React, { useRef, useState } from 'react'
 import {
   Keyboard,
@@ -143,34 +144,38 @@ export function DeadlinesScreen({ navigation }: Props) {
             <Button label="Cancel" variant="text" size="md" wrapLabel onPress={closeForm} />
           </View>
         )}
-        <View style={styles.section}>
-          <AppText variant="label" tone="muted" weight="600">BAS · Sample data</AppText>
-          <View style={styles.line}>
-            <AppText variant="title" accessibilityRole="header" maxFontSizeMultiplier={2}>{BAS.date}</AppText>
-            <StatusText label={BAS.status} tone="neutral" />
+        <Group spaced>
+          <View style={styles.section}>
+            <AppText variant="label" tone="muted" weight="600">BAS · Sample data</AppText>
+            <View style={styles.line}>
+              <AppText variant="title" accessibilityRole="header" maxFontSizeMultiplier={2}>{BAS.date}</AppText>
+              <StatusText label={BAS.status} tone="neutral" />
+            </View>
           </View>
-        </View>
-        <View style={styles.group}>
-          <AppText variant="bodyStrong" accessibilityRole="header">
-            {BAS.quarter}
-          </AppText>
-          <KeyValue label="GST collected" value={BAS.collected} />
-          <KeyValue label="GST on purchases" value={BAS.purchases} />
-          <KeyValue label="GST to pay so far" value={BAS.payable} strong divider={false} />
-          <AppText variant="caption" tone="muted">
-            An estimate, not tax advice. Check it with your accountant.
-          </AppText>
-          {(role === 'owner' || role === null) && (
-            <Button
-              label="Tax report"
-              variant="text"
-              size="md"
-              role="link"
-              wrapLabel
-              onPress={() => tabs?.navigate('Profile', { screen: 'TaxReport', initial: false })}
-            />
-          )}
-        </View>
+          <View style={styles.group}>
+            <AppText variant="bodyStrong" accessibilityRole="header">
+              {BAS.quarter}
+            </AppText>
+            <KeyValue label="GST collected" value={BAS.collected} />
+            <KeyValue label="GST on purchases" value={BAS.purchases} />
+            <Group tone="tint">
+              <KeyValue label="GST to pay so far" value={BAS.payable} strong divider={false} />
+            </Group>
+            <AppText variant="caption" tone="muted">
+              An estimate, not tax advice. Check it with your accountant.
+            </AppText>
+            {(role === 'owner' || role === null) && (
+              <Button
+                label="Tax report"
+                variant="text"
+                size="md"
+                role="link"
+                wrapLabel
+                onPress={() => tabs?.navigate('Profile', { screen: 'TaxReport', initial: false })}
+              />
+            )}
+          </View>
+        </Group>
         <View style={styles.section}>
           <AppText variant="headline" accessibilityRole="header">
             Coming up
@@ -178,28 +183,30 @@ export function DeadlinesScreen({ navigation }: Props) {
           <AppText variant="caption" tone="muted">
             Sample dates and local entries only. Reminders are off.
           </AppText>
-          <View>
-            {deadlines.map((deadline, index) => (
-              <View
-                key={index}
-                onLayout={() => {
-                  if (revealAdded.current && index === deadlines.length - 1) {
-                    revealAdded.current = false
-                    scroll.current?.scrollToEnd({ animated: false })
-                  }
-                }}
-                accessible
-                accessibilityLiveRegion="polite"
-                style={[styles.row, index > 0 && styles.divider]}
-              >
-                <AppText variant="navTitle">{deadline.title}</AppText>
-                <View style={styles.line}>
-                  <AppText variant="label" tone="muted">{deadline.date}</AppText>
-                  <StatusText label={deadline.status} tone={deadline.soon ? 'warning' : 'neutral'} size="sm" />
+          <Group>
+            <View>
+              {deadlines.map((deadline, index) => (
+                <View
+                  key={index}
+                  onLayout={() => {
+                    if (revealAdded.current && index === deadlines.length - 1) {
+                      revealAdded.current = false
+                      scroll.current?.scrollToEnd({ animated: false })
+                    }
+                  }}
+                  accessible
+                  accessibilityLiveRegion="polite"
+                  style={[styles.row, index > 0 && styles.divider]}
+                >
+                  <AppText variant="navTitle">{deadline.title}</AppText>
+                  <View style={styles.line}>
+                    <AppText variant="label" tone="muted">{deadline.date}</AppText>
+                    <StatusText label={deadline.status} tone={deadline.soon ? 'warning' : 'neutral'} size="sm" />
+                  </View>
                 </View>
-              </View>
-            ))}
-          </View>
+              ))}
+            </View>
+          </Group>
         </View>
       </Screen>
     </KeyboardAvoidingView>

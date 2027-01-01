@@ -1,3 +1,4 @@
+import { SectionIcon } from '../../components/shared/Group'
 import { useAppTranslation } from '../../i18n'
 import React, { useRef } from 'react'
 import {
@@ -562,7 +563,7 @@ export function DashboardScreen({ navigation }: any) {
             }
           />
           {stats && (
-            <>
+            <View style={nextJob && (nextAt || inProgress) ? styles.work : undefined}>
               {isConnected && !schedule.failed && height >= 660 && fontScale <= 1.3 ? (
                 <DayMap
                   scope={JSON.stringify([schedule.owner, day])}
@@ -571,7 +572,7 @@ export function DashboardScreen({ navigation }: any) {
                   refreshVersion={routeRefresh}
                   current={currentStop}
                   height={Math.min(204, Math.max(132, height - 710))}
-                  inset={width < 360 ? 16 : 24}
+                  inset={0}
                 />
               ) : null}
               {nextJob && (nextAt || inProgress) ? (
@@ -595,36 +596,39 @@ export function DashboardScreen({ navigation }: any) {
                     onPress={() => openJobDetail(nextJob.id)}
                     style={styles.heroBody}
                   >
-                    {currentStop ? <StopNumber current number={currentStop} /> : null}
-                    <View style={styles.jobDescription}>
-                      <View style={styles.heroTopRow}>
-                        <AppText variant="label" weight="600" tone="accent">
-                          {inProgress ? heroStatus?.label : isActiveHero ? t('today.activeJob') : nextDay ? `${t('today.next')} · ${nextDay}` : t('today.next')}
-                        </AppText>
-                        {inProgress && progressTime ? (
-                          <View style={styles.timeRow}>
-                            <AppText variant="caption" tone="muted">{progressTime.label}</AppText>
-                            {progressTime.day ? <AppText variant="caption">{progressTime.day}</AppText> : null}
-                            <AppText variant="label" weight="600" tabular>{progressTime.time}</AppText>
-                          </View>
-                        ) : nextAt ? (
-                          <>
-                            {isActiveHero && heroStatus ? <AppText variant="caption">{heroStatus.label}</AppText> : null}
-                            {nextDay && isActiveHero ? <AppText variant="label">{nextDay}</AppText> : null}
-                            <AppText variant="label" weight="600" tabular>
-                              {formatClock(nextAt, language)}
+                    <View style={styles.heroTopRow}>
+                      <AppText variant="label" weight="600" tone="accent" style={styles.heroStatus}>
+                        {inProgress ? heroStatus?.label : isActiveHero ? t('today.activeJob') : nextDay ? `${t('today.next')} · ${nextDay}` : t('today.next')}
+                      </AppText>
+                      {inProgress && progressTime ? (
+                        <View style={styles.timeRow}>
+                            <Icon name="clock" size={15} color={colors.textMuted} />
+                          <AppText variant="caption" tone="muted">{progressTime.label}</AppText>
+                          {progressTime.day ? <AppText variant="caption">{progressTime.day}</AppText> : null}
+                          <AppText variant="label" weight="600" tabular>{progressTime.time}</AppText>
+                        </View>
+                      ) : nextAt ? (
+                        <>
+                          {isActiveHero && heroStatus ? <AppText variant="caption">{heroStatus.label}</AppText> : null}
+                          {nextDay && isActiveHero ? <AppText variant="label">{nextDay}</AppText> : null}
+                          <AppText variant="label" weight="600" tabular>
+                            {formatClock(nextAt, language)}
+                          </AppText>
+                          {timingPill ? (
+                            <AppText variant="caption" weight="600" tone={timingPill.tone === 'warn' ? 'warning' : 'accent'}>
+                              {timingPill.label}
                             </AppText>
-                            {timingPill ? (
-                              <AppText variant="caption" weight="600" tone={timingPill.tone === 'warn' ? 'warning' : 'accent'}>
-                                {timingPill.label}
-                              </AppText>
-                            ) : null}
-                          </>
-                        ) : null}
-                      </View>
+                          ) : null}
+                        </>
+                      ) : null}
+                    </View>
+                    <View style={styles.jobHeading}>
+                      {currentStop ? <StopNumber current number={currentStop} /> : null}
+                      <View style={styles.jobDescription}>
                       <AppText variant="subtitle">{nextJob.title}</AppText>
-                      {nextJob.address ? <AppText variant="label" tone="muted">{nextJob.address}</AppText> : null}
-                      {nextMeta ? <AppText variant="label" tone="muted">{nextMeta}</AppText> : null}
+                      {nextJob.address ? <SectionIcon name="mapPin"><AppText variant="label" tone="muted">{nextJob.address}</AppText></SectionIcon> : null}
+                      {nextMeta ? <SectionIcon name="user"><AppText variant="label" tone="muted">{nextMeta}</AppText></SectionIcon> : null}
+                      </View>
                     </View>
                   </DashboardButton>
                   {/* Keep the row together so Android Tab reaches the job summary before its actions. */}
@@ -725,7 +729,7 @@ export function DashboardScreen({ navigation }: any) {
                   </View>
                 </Card>
               ) : null}
-            </>
+            </View>
           )}
 
           {/* Remaining schedule */}
@@ -840,6 +844,15 @@ export function DashboardScreen({ navigation }: any) {
 }
 
 const useStyles = makeStyles((t) => ({
+  work: {
+    borderRadius: t.radius.card, borderColor: t.colors.hairline, borderWidth: 1,
+    backgroundColor: t.colors.surface, marginTop: t.space.s, marginHorizontal: -t.space.s, overflow: 'hidden',
+  },
+  jobHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: t.space.s },
+  heroStatus: {
+    backgroundColor: t.colors.ctaTint, paddingHorizontal: t.space.s, paddingVertical: t.space.xxs,
+    borderRadius: t.radius.pill, overflow: 'hidden', flexShrink: 1,
+  },
   narrow: { paddingHorizontal: t.space.m },
   scrollContent: {
     paddingHorizontal: t.size.screenPadding,
@@ -910,11 +923,11 @@ const useStyles = makeStyles((t) => ({
   },
 
   heroCard: {
-    paddingVertical: t.space.sm, gap: t.space.sm, borderBottomColor: t.colors.hairline, borderBottomWidth: 1,
+    padding: t.space.sm, gap: t.space.sm,
   },
-  heroBody: { flexDirection: 'row', gap: t.space.sm, alignItems: 'flex-start', minHeight: 48 },
-  jobDescription: { flex: 1, gap: t.space.xxs },
-  heroTopRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: t.space.s },
+  heroBody: { gap: t.space.s, minHeight: 48 },
+  jobDescription: { flex: 1, gap: t.space.xs },
+  heroTopRow: { justifyContent: 'space-between', flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: t.space.s },
   timeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: t.space.xs, maxWidth: '100%' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
   wrapActions: { flexWrap: 'wrap', justifyContent: 'space-evenly' },

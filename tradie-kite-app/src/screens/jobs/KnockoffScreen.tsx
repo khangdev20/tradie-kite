@@ -1,3 +1,4 @@
+import { Group } from '../../components/shared/Group'
 import React, { useState } from 'react'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
@@ -37,55 +38,57 @@ export function KnockoffScreen({ navigation }: Props) {
       contentStyle={[styles.content, compact && styles.narrow]}
       header={<NavHeader title="Knock-off" onLeadingPress={navigation.goBack} />}
     >
-      <Pressable
-        accessibilityRole="switch"
-        accessibilityLabel="Knock-off mode, quiet from 4:30 PM, preview only"
-        accessibilityState={{ checked: enabled }}
-        onPress={() => setEnabled((value) => !value)}
-        style={styles.hours}
-      >
-        <View style={styles.line}>
-          <Icon name="moon" size={20} color={colors.accentText} />
-          <AppText variant="bodyStrong" style={styles.flex}>
-            Quiet from
+      <Group spaced>
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityLabel="Knock-off mode, quiet from 4:30 PM, preview only"
+          accessibilityState={{ checked: enabled }}
+          onPress={() => setEnabled((value) => !value)}
+          style={styles.hours}
+        >
+          <View style={styles.line}>
+            <Icon name="moon" size={20} color={colors.accentText} />
+            <AppText variant="bodyStrong" style={styles.flex}>
+              Quiet from
+            </AppText>
+            <AppText variant="label" weight="600" tone={enabled ? 'accent' : 'muted'}>
+              {enabled ? 'On' : 'Off'}
+            </AppText>
+            <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Switch value={enabled} onValueChange={setEnabled} />
+            </View>
+          </View>
+          <AppText variant="title" maxFontSizeMultiplier={2}>
+            4:30 PM
           </AppText>
-          <AppText variant="label" weight="600" tone={enabled ? 'accent' : 'muted'}>
-            {enabled ? 'On' : 'Off'}
+        </Pressable>
+        <View style={styles.section}>
+          <AppText variant="headline" accessibilityRole="header">
+            Working days
           </AppText>
-          <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Switch value={enabled} onValueChange={setEnabled} />
+          <View style={styles.days}>
+            {WEEK_DAYS.map((day, i) => (
+              <Pressable
+                key={day.long}
+                accessibilityRole="checkbox"
+                accessibilityLabel={day.long}
+                accessibilityState={{ checked: days[i] }}
+                onPress={() => setDays((values) => values.map((v, index) => (index === i ? !v : v)))}
+                style={[styles.day, wrapDays && styles.wideDay, days[i] && styles.selected]}
+              >
+                <AppText variant="label" weight="600" tone={days[i] ? 'ctaTint' : 'muted'}>
+                  {wrapDays ? day.long.slice(0, 3) : day.short}
+                </AppText>
+                {days[i] && <Icon name="check" size={14} color={colors.ctaTintText} />}
+              </Pressable>
+            ))}
           </View>
         </View>
-        <AppText variant="title" maxFontSizeMultiplier={2}>
-          4:30 PM
-        </AppText>
-      </Pressable>
+      </Group>
       <AppText variant="label" tone="muted">
         Preview only. Changes stay on this screen. No alerts are paused or messages sent.
       </AppText>
-      <View style={styles.section}>
-        <AppText variant="headline" accessibilityRole="header">
-          Working days
-        </AppText>
-        <View style={styles.days}>
-          {WEEK_DAYS.map((day, i) => (
-            <Pressable
-              key={day.long}
-              accessibilityRole="checkbox"
-              accessibilityLabel={day.long}
-              accessibilityState={{ checked: days[i] }}
-              onPress={() => setDays((values) => values.map((v, index) => (index === i ? !v : v)))}
-              style={[styles.day, wrapDays && styles.wideDay, days[i] && styles.selected]}
-            >
-              <AppText variant="label" weight="600" tone={days[i] ? 'ctaTint' : 'muted'}>
-                {wrapDays ? day.long.slice(0, 3) : day.short}
-              </AppText>
-              {days[i] && <Icon name="check" size={14} color={colors.ctaTintText} />}
-            </Pressable>
-          ))}
-        </View>
-      </View>
-      <View style={styles.group}>
+      <Group>
         <SwitchRow title="Auto-reply to customers" value={reply} onValueChange={setReply} divider={false} />
         {reply && (
           <View style={styles.message}>
@@ -95,7 +98,9 @@ export function KnockoffScreen({ navigation }: Props) {
             <AppText variant="bodySm">{AUTO_REPLY}</AppText>
           </View>
         )}
-        <SwitchRow title="Urgent messages still ring" value={urgent} onValueChange={setUrgent} />
+      </Group>
+      <Group>
+        <SwitchRow title="Urgent messages still ring" value={urgent} onValueChange={setUrgent} divider={false} />
         <SwitchRow
           title="Morning summary"
           subtitle="6:30 AM"
@@ -103,7 +108,7 @@ export function KnockoffScreen({ navigation }: Props) {
           onValueChange={setSummary}
           divider={false}
         />
-      </View>
+      </Group>
       <AppText variant="caption" tone="muted">
         Payment and document alerts still come through.
       </AppText>
@@ -137,8 +142,8 @@ const useStyles = makeStyles((t) => ({
   },
   wideDay: { flexBasis: '23%', minWidth: 64 },
   selected: { backgroundColor: t.colors.ctaTint },
-  group: { borderTopWidth: 1, borderColor: t.colors.hairline, paddingTop: t.space.s },
   message: {
+    backgroundColor: t.colors.ctaTint, borderRadius: t.radius.control, padding: t.space.sm,
     gap: t.space.xs,
     marginBottom: t.space.sm,
   },
