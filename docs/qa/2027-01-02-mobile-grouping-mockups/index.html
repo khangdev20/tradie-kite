@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradieKite · So sánh Today và Job</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#111;--muted:#52525b;--blue:#124bc9;--line:#dcdce0;--ground:#f4f4f5}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,a,summary{font:inherit;cursor:pointer;touch-action:manipulation}
+button{border:0;background:transparent;color:var(--muted)}
+a,summary{color:var(--blue);text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+h1,h2,h3,p,figure,ol{margin:0}
+header{background:#fff;border-bottom:1px solid var(--line)}
+header>div{max-width:1264px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:10px 28px;gap:12px}
+h1{font-size:21px;font-weight:700;letter-spacing:-.6px}
+h1 span{font-size:15px;font-weight:500;letter-spacing:0;color:var(--muted);margin-left:13px;padding-left:13px;border-left:1px solid var(--line)}
+.controls{display:flex;align-items:center;gap:16px}
+.group{display:flex;align-items:center;background:var(--ground);border-radius:12px;padding:3px}
+.group button{min-height:44px;padding:0 15px;font-size:15px;font-weight:570;border-radius:9px;min-width:72px}
+.group button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 4px #1112}
+main{max-width:1264px;padding:0 28px;margin:auto}
+section{display:grid;grid-template-columns:auto minmax(230px,286px);align-items:center;justify-content:center;gap:clamp(32px,4.6vw,70px);padding:22px 0 34px}
+section[hidden]{display:none}
+.screens{display:flex;gap:clamp(20px,2.6vw,42px);align-items:start;justify-content:center}
+figure{width:min(390px,30vw,clamp(277px,calc((100svh - 182px) * .4599),390px));min-width:0}
+figcaption{font-size:14px;line-height:24px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--muted);padding:0 4px 10px}
+figcaption b{font-size:18px;font-weight:630;color:var(--ink)}
+.after b{color:var(--blue)}
+figure a{display:block;border-radius:10% / 4.6%;box-shadow:0 0 0 1px #1111,0 8px 22px #1111110a;cursor:zoom-in}
+figure img{display:block;width:100%;height:auto;border-radius:inherit}
+article{max-width:42ch}
+h2{font-size:clamp(33px,3.4vw,46px);letter-spacing:-.04em;line-height:1.15}
+article>p{color:var(--muted);margin:13px 0 24px;font-size:17px}
+ol{list-style:none;padding:0;border-bottom:1px solid var(--line)}
+li{padding:16px 0;color:var(--muted);font-size:15px;border-top:1px solid var(--line)}
+h3{font-size:16.5px;color:var(--ink);letter-spacing:-.2px;line-height:1.32;margin-bottom:5px}
+.pairlink{display:inline-flex;align-items:center;min-height:48px;margin-top:8px;font-size:15px;font-weight:570}
+aside{border-top:1px solid var(--line);padding:10px 0 24px;color:var(--muted);font-size:14px}
+summary{font-size:15px;font-weight:550;padding:12px 0;min-height:48px}
+details p{max-width:92ch;margin:8px 0 15px}
+code{font-size:.94em;overflow-wrap:anywhere}
+main[data-mode=before] .after,main[data-mode=after] .before{display:none}
+main:not([data-mode=both]) figure{width:min(420px,45vw,clamp(294px,calc((100svh - 182px)*.4599),420px))}
+main:not([data-mode=both]) section{gap:clamp(40px,7vw,102px)}
+@media(max-width:998px){
+  main{padding:0 22px}
+  section:not([hidden]),main:not([data-mode=both]) section:not([hidden]){display:flex;flex-direction:column;gap:30px}
+  article{max-width:740px;width:100%}
+  article>p{margin:8px 0 15px}
+  .screens{width:100%;gap:24px}
+  figure,main:not([data-mode=both]) figure{width:min(390px,calc((100% - 24px)/2),clamp(290px,calc((100svh - 168px)*.4599),390px))}
+  main:not([data-mode=both]) figure{width:min(390px,100%,clamp(290px,calc((100svh - 168px)*.4599),390px))}
+  h1 span{display:none}
+}
+@media(max-width:700px){
+  header>div{padding:8px 14px;flex-wrap:wrap;gap:6px}
+  h1{font-size:19px}
+  .controls{display:contents}
+  .group{padding:2px}
+  .group button{padding:0 10px;min-width:62px;font-size:14px}
+  .modes{width:100%}
+  .modes button{flex:1}
+  main{padding:0 14px}
+  section{padding:10px 0 17px}
+  .screens{gap:12px}
+  figure{width:calc((100% - 12px)/2)}
+  figcaption{padding:0 0 5px;font-size:13px}
+  figcaption b{font-size:15px}
+  main[data-mode=both] figcaption span{display:none}
+  main:not([data-mode=both]) figure{width:min(100%,390px,clamp(260px,calc((100svh - 184px)*.4599),390px))}
+  h2{font-size:26px}
+  article{max-width:430px}
+}
+@media print {
+  header,.controls,aside,.pairlink{display:none}
+  main section[hidden],main section{display:block;break-after:page}
+  main .screens figure,main[data-mode] .screens figure{display:block;width:280px}
+  article{max-width:none;margin:16px auto}
+  article h2{font-size:23px}article>p,li{margin:4px;padding:3px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<header><div>
+  <h1>TradieKite<span>So sánh giao diện</span></h1>
+  <div class="controls">
+    <div class="group" role="group" aria-label="Màn hình">
+      <button data-screen="today" aria-pressed="true">Today</button>
+      <button data-screen="job" aria-pressed="false">Job</button>
+    </div>
+    <div class="group modes" role="group" aria-label="Chọn cách xem">
+      <button data-display="before" aria-pressed="false">Trước</button>
+      <button data-display="after" aria-pressed="false">Sau</button>
+      <button data-display="both" aria-pressed="true">Cạnh nhau</button>
+    </div>
+  </div>
+</div></header>
+<main data-mode="both">
+  <section id="today" aria-labelledby="today-heading">
+    <div class="screens">
+      <figure class="before">
+        <figcaption><b>Trước</b><span>Today · Ảnh app</span></figcaption>
+        <a href="tk-today.webp" aria-label="Mở ảnh gốc Today"><img src="tk-today.webp" width="780" height="1696" alt="Today với bản đồ toàn chiều ngang, ba điểm hẹn và số tiền phải thu, đã thu."></a>
+      </figure>
+      <figure class="after">
+        <figcaption><b>Sau</b><span>Today · Mockup</span></figcaption>
+        <a href="today-after.png" aria-label="Mở mockup Today"><img src="today-after.png" width="780" height="1696" alt="Bản đồ và việc thay vòi nước nằm cùng khung. Hai giờ 11:00 AM và 3:30 PM thẳng cột bên phải."></a>
+      </figure>
+    </div>
+    <article>
+      <h2 id="today-heading">Today</h2>
+      <p>Nhìn ra ngay việc đang làm và lúc nào cần tới chỗ khách tiếp theo.</p>
+      <ol>
+        <li><h3>Việc đang làm</h3>Bản đồ, địa chỉ, tên khách và nút Open job nằm cùng một khung. Giờ kết thúc dự kiến tách khỏi tên việc.</li>
+        <li><h3>Hai ca tiếp theo</h3>Số 2 và 3 nối theo thứ tự trên bản đồ. Giờ hẹn nổi bật ở cột phải, trạng thái Confirmed nằm bên dưới.</li>
+        <li><h3>Công nợ và tiền đã thu</h3>Hai khoản vẫn ở trên thanh điều hướng. Số tiền lớn hơn nhãn để dễ phân biệt A$572 còn phải thu và A$286 đã thu hôm nay.</li>
+      </ol>
+      <a class="pairlink" href="today-comparison.png">Mở ảnh so sánh Today</a>
+    </article>
+  </section>
+  <section id="job" aria-labelledby="job-heading">
+    <div class="screens">
+      <figure class="before">
+        <figcaption><b>Trước</b><span>Job · Ảnh app</span></figcaption>
+        <a href="tk-job.webp" aria-label="Mở ảnh gốc Job"><img src="tk-job.webp" width="780" height="1696" alt="Job với trạng thái phía trên tiêu đề, bản đồ phía trên thông tin khách và hai hàng Notes, Photos."></a>
+      </figure>
+      <figure class="after">
+        <figcaption><b>Sau</b><span>Job · Mockup</span></figcaption>
+        <a href="job-after.png" aria-label="Mở mockup Job"><img src="job-after.png" width="780" height="1696" alt="Tên việc đứng đầu, thông tin khách và địa chỉ ở trên bản đồ. Notes và Photos chung một khung phía trên thanh vuốt."></a>
+      </figure>
+    </div>
+    <article>
+      <h2 id="job-heading">Job</h2>
+      <p>Mở việc là thấy tên khách, số điện thoại và các nút liên hệ trước bản đồ.</p>
+      <ol>
+        <li><h3>Tên việc trước, thời gian sau</h3>Trạng thái, giờ hẹn và thời lượng nằm ngay dưới tên việc để đọc cùng nhau.</li>
+        <li><h3>Khách và địa điểm</h3>Đặt số điện thoại cạnh các nút gọi, nhắn tin, chỉ đường. Địa chỉ có một hàng riêng ngay trên bản đồ.</li>
+        <li><h3>Ghi chú và ảnh</h3>Notes và Photos dùng chung một khung. Biểu tượng nằm bên trái, Edit và Add photo thẳng mép phải. Thanh vuốt giữ nguyên.</li>
+      </ol>
+      <a class="pairlink" href="job-comparison.png">Mở ảnh so sánh Job</a>
+    </article>
+  </section>
+  <aside>
+    <details>
+      <summary>Nguồn ảnh, phạm vi và kiểm tra</summary>
+      <p><strong>TRAD-250 · 02/01/2027.</strong> Bản xem thử cho Today và Job của TradieKite. Tham khảo cách nhóm thông tin của Fieldora. Chỉ có thao tác chọn màn, đổi cách xem và mở ảnh. Các nút bên trong ảnh là minh họa.</p>
+      <p><strong>Trước.</strong> Ảnh QA iOS Simulator ngày 30/12/2026, dữ liệu mẫu, được lưu ở <code>409ecbb</code> và đối chiếu ở <code>e566b52</code>. Ảnh gốc có trước điều chỉnh nền trung tính ở ADR-0181.</p>
+      <p><strong>Sau.</strong> Mockup tĩnh ở cùng kích thước 390 × 848 pt, dùng màu của Blue sáng tại <code>1ce753c</code>, gồm #124FED, #124BC9 và #EDF3FF. Dùng lại bản đồ, thanh hệ thống, dock hoặc thanh vuốt từ ảnh mẫu và biểu tượng của app. Đã giữ nguyên thông tin và hành động hiển thị, điều chỉnh cách nhóm, độ đậm, kích thước và thứ tự hiển thị.</p>
+      <p><strong>Kiểm tra cục bộ.</strong> Đã đối chiếu với mã tại <code>30ab5fc</code>, rà nhãn, giờ, thông tin liên hệ và số tiền trên hai cặp ảnh. Đã mở sáu ảnh và thử ba cách xem trên Chrome ở chiều rộng 320, 390, 820, 1024, 1280 và 1440 px. Cả hai màn hiển thị đúng phiên bản đã chọn, không tràn ngang.</p>
+      <p><strong>Giới hạn.</strong> Chưa triển khai vào app, chưa kiểm thử thiết bị, chữ lớn, giao diện tối hay các chủ đề khác. Bản xem này mở rộng ý tưởng từ ADR-0184 đang chờ duyệt, không thay đổi trạng thái phê duyệt.</p>
+    </details>
+  </aside>
+</main>
+<script>
+const main = document.querySelector('main')
+const mobile = matchMedia('(max-width:700px)')
+function setDisplay(mode) {
+  main.dataset.mode = mode
+  for (const button of document.querySelectorAll('[data-display]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.display === mode))
+  }
+}
+function selectScreen(name) {
+  for (const section of main.querySelectorAll('section')) section.hidden = section.id !== name
+  for (const button of document.querySelectorAll('[data-screen]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.screen === name))
+  }
+}
+for (const button of document.querySelectorAll('[data-screen]')) {
+  button.addEventListener('click', () => selectScreen(button.dataset.screen))
+}
+for (const button of document.querySelectorAll('[data-display]')) {
+  button.addEventListener('click', () => setDisplay(button.dataset.display))
+}
+selectScreen(new URL(location.href).searchParams.get('screen') === 'job' ? 'job' : 'today')
+setDisplay(mobile.matches ? 'after' : 'both')
+mobile.addEventListener('change', () => setDisplay(mobile.matches ? 'after' : 'both'))
+</script>
+</body>
+</html>
