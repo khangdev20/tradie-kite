@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QA Report — Business Panel Legal &amp; Australian Gov Design Spec</title>
+  <style>
+    body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; background: #FAFAF8; color: #1A1A1A; line-height: 1.55; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+    header { border-bottom: 1px solid #E8E6E0; padding-bottom: 18px; margin-bottom: 24px; }
+    h1 { margin: 0 0 8px; font-size: 1.6rem; }
+    h2 { margin: 28px 0 10px; font-size: 1.15rem; border-bottom: 1px solid #E8E6E0; padding-bottom: 6px; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: #EAF3DE; color: #2E6B45; border: 1px solid #C0DD97; }
+    .meta { font-size: 0.875rem; color: #5A5955; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+    code { font-family: ui-monospace, Menlo, monospace; font-size: 0.84em; background: #F4F3EF; padding: 1px 5px; border-radius: 4px; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 0.875rem; background: #fff; }
+    th, td { text-align: left; padding: 9px 12px; border: 1px solid #E8E6E0; }
+    th { background: #F4F3EF; }
+    figure { margin: 20px 0; border: 1px solid #E8E6E0; border-radius: 12px; overflow: hidden; background: #fff; }
+    figure img { display: block; width: 100%; height: auto; border-bottom: 1px solid #E8E6E0; }
+    figcaption { padding: 14px 16px; font-size: 0.875rem; }
+    figcaption dl { display: grid; grid-template-columns: 90px 1fr; gap: 4px 12px; margin: 8px 0 0; }
+    figcaption dt { font-weight: 600; color: #5A5955; }
+    figcaption dd { margin: 0; }
+    a { color: #2E6B45; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="badge">VERIFIED DOC</span>
+      <h1>Business Panel — Legal &amp; Australian Gov Compliance Design Spec QA Report</h1>
+      <div class="meta">
+        <span><strong>Date:</strong> 2027-01-01</span>
+        <span><strong>Commit:</strong> <code>b0990d1</code></span>
+        <span><strong>Spec File:</strong> <a href="../../specs/2027-01-01-business-panel-legal-and-gov-design-spec.md">docs/specs/2027-01-01-business-panel-legal-and-gov-design-spec.md</a></span>
+      </div>
+    </header>
+
+    <section>
+      <h2>Coverage Verification</h2>
+      <table>
+        <thead><tr><th>Framework</th><th>Source ADRs Grounded</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><code>GOV-ATO</code> (GST Act s 29-70, Tax Invoice >= A$1,000, BAS)</td><td>ADR-0119, ADR-0162, ADR-0171, ADR-0174</td><td>PASS</td></tr>
+          <tr><td><code>GOV-OAIC</code> (Privacy Act 1988, APP 5, APP 8, APP 11, OCR block)</td><td>ADR-0054, ADR-0096, ADR-0167, ADR-0172, ADR-0173, ADR-0175, ADR-0176</td><td>PASS</td></tr>
+          <tr><td><code>GOV-ACMA</code> (Spam Act 2003, 08:00–19:00, STOP, 30-day one-tap opt-out)</td><td>ADR-0173, ADR-0180</td><td>PASS</td></tr>
+          <tr><td><code>GOV-CORP</code> (Corporations Act s 156 no unregistered Pty Ltd, ACL honesty)</td><td>ADR-0172, ADR-0173, ADR-0174</td><td>PASS</td></tr>
+          <tr><td><code>GOV-LIC</code> (QBCC / NSW Fair Trading / VBA / White Card dispatch blocks &amp; Compliance Profile)</td><td>ADR-0173, ADR-0175</td><td>PASS</td></tr>
+          <tr><td><code>GOV-DDA</code> (WCAG 2.1 AA contrast &gt;= 4.5:1, 44/48px touch, OWASP MFA 2FA &amp; 12m audit log)</td><td>ADR-0176, ADR-0178, ADR-0179</td><td>PASS</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Rendered Document Evidence</h2>
+      <figure>
+        <img src="01-spec-rendered.png" alt="Rendered preview of docs/specs/2027-01-01-business-panel-legal-and-gov-design-spec.md showing the governing Australian legal frameworks and screen-by-screen compliance matrix" />
+        <figcaption>
+          <strong>Figure 1 — Rendered Legal &amp; Australian Gov Compliance Design Spec</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Created <code>docs/specs/2027-01-01-business-panel-legal-and-gov-design-spec.md</code> and rendered its contents in headless Chromium.</dd>
+            <dt>Expected</dt>
+            <dd>Dedicated spec file exists in <code>docs/specs/</code>, covers all 6 statutory frameworks, includes exact <code>en-AU</code> legal copy, screen-by-screen rules, WCAG 2.1 AA guardrails, and a Stitch prompt compliance block.</dd>
+            <dt>Observed</dt>
+            <dd>Spec committed as <code>b0990d1</code> with 112 structured lines across 6 sections and cross-linked from the Google Stitch redesign guide.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+    </section>
+  </div>
+</body>
+</html>
