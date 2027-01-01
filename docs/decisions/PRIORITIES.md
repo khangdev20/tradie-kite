@@ -4,12 +4,13 @@
 
 Ưu tiên hiện tại là **TRAD-13 trên staging**. Trong khi chuẩn bị bằng chứng, có thể đối chiếu các rủi ro dưới đây. Chỉ mở phần code liên quan sau khi xác nhận khoảng trống và có phê duyệt tương ứng. Không cần duyệt cả hàng chờ để phát hành.
 
-## Bảy đề xuất chờ duyệt
+## Tám đề xuất chờ duyệt
 
 Tất cả vẫn ở trạng thái `PENDING_HUMAN_APPROVAL`. Thứ tự dưới đây phản ánh rủi ro đối với luồng đang bán. Đề xuất chỉ được thực hiện theo phần con người xác nhận.
 
 | Khi nào | ADR | Việc cần quyết định |
 | --- | --- | --- |
+| Trước khi bỏ nút Start trip | [0186 · Chia sẻ hành trình](2027-01-02-mobile-trip-tap-confirmation.md) | Cho phép chạm thanh để mở xác nhận và giữ cách vuốt hiện tại. |
 | Trước khi chốt thanh toán và tracking | [0134 · Web khách](2026-12-29-web-ux-reaudit-fixes.md) | Tái hiện mục 04 trên [hóa đơn](../../tradie-kite-web/app/invoice/CustomerInvoice.tsx) khi chưa rõ giao dịch và mục 08 khi [tracking](../../tradie-kite-web/screens/TrackPage.tsx) trả 404/410. Kiểm tra 01, 05 khi mất bản đồ hoặc GPS. Tách lỗi ảnh hưởng tiền và riêng tư khỏi việc chỉnh hình thức. |
 | Trước khi chốt hóa đơn | [0171 · Tax Invoice PDF](2026-12-31-ato-tax-invoice-pdf-compliance.md) | Đối chiếu [PDF hiện tại](../../tradie-kite-api/src/services/pdf.service.ts) với đề xuất tên người mua cho hóa đơn GST từ A$1.000, đơn giá và cách giữ dữ liệu. Cần rà soát nội dung với chuyên gia. Nếu duyệt, cấp số migration còn trống. [0025 đã dùng cho intake](../../tradie-kite-api/drizzle/0025_panel_intake_links.sql). |
 | Cùng Customers trong B8 | [0005 · SMS mời khách](2026-11-28-mobile-invite-screen.md) · TRAD-15 | Chốt có gửi ở lần đầu và ghi nhận đồng ý ở đâu. Nếu hoãn phần này, xác nhận điều chỉnh B8. Không dùng việc đã có danh bạ để kết luận đã gửi được SMS. |
