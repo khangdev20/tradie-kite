@@ -752,7 +752,9 @@ export class InternalFacadeService {
     const money = await this.paymentsSummary(org)
     const dayStart = startOfUnitTz('day', org.timezone)
     const dayEnd = sql`((date_trunc('day', now() at time zone ${tzText(org.timezone)}) + interval '1 day') at time zone ${tzText(org.timezone)})`
-    const monthStart = startOfUnitTz('month', org.timezone)
+    // spent_on is a calendar date. Casting a timestamptz to date in a UTC
+    // session would include the previous month's last day in Australia.
+    const firstExpenseDay = sql`date_trunc('month', now() at time zone ${tzText(org.timezone)})::date`
 
     const todayRows = await db
       .select({
@@ -828,7 +830,7 @@ export class InternalFacadeService {
       .where(and(
         eq(expenses.orgId, org.orgId),
         activeExpense,
-        sql`${expenses.spentOn} >= (${monthStart})::date`,
+        sql`${expenses.spentOn} >= ${firstExpenseDay}`,
       ))
     const keepForBasCents = Math.max(0, money.gstCents - num(expAgg?.gst))
 

@@ -186,6 +186,17 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B2 money', () => {
     })
   })
 
+  it('only deducts expenses from the local first of the month even on a UTC database', async () => {
+    const org = await register()
+    await sql`update organisations set timezone = 'Australia/Sydney', gst_registered = true where id = ${org.orgId}`
+    const first = sql`date_trunc('month', now() at time zone 'Australia/Sydney')::date`
+    await invoice(org, await customer(org, 'Month boundary'), 'PAID')
+    await expense(org, 500, sql`${first} - 1`)
+    await expense(org, 300, first)
+    const { money } = await get(org, '/overview')
+    expect(money).toMatchObject({ gstCents: 1000, keepForBasCents: 700, afterBasCents: 10300 })
+  })
+
   it('reports give the period range, sales including GST and the current BAS quarter', async () => {
     const quarter = await get(A, '/reports?period=quarter')
     expect(quarter).toMatchObject({
