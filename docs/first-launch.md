@@ -4,7 +4,7 @@
 
 **TRAD-13 còn mở.** [Kết quả trên GCP Dev hiện tại](qa/2027-01-02-trad-13-auth/index.html) xác nhận hai tài khoản email vào đúng tổ chức. Tiếp theo cần một số di động Úc thử nghiệm được phép nhận SMS để xác minh đăng ký bằng điện thoại và giới hạn gửi OTP. Giữ nguyên cấu hình Dev.
 
-[8 đề xuất chờ duyệt và phần Panel còn thiếu](decisions/PRIORITIES.md) · [Tra cứu 189 hồ sơ ADR](decisions/LAUNCH-AUDIT.md) · [Phạm vi ADR-0015](decisions/2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) · [Trình tự ADR-0017](decisions/2026-12-01-launch-delivery-sequence.md)
+[7 đề xuất chờ duyệt và phần Panel còn thiếu](decisions/PRIORITIES.md) · [Tra cứu 190 hồ sơ ADR](decisions/LAUNCH-AUDIT.md) · [Phạm vi ADR-0015](decisions/2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md) · [Trình tự ADR-0017](decisions/2026-12-01-launch-delivery-sequence.md)
 
 ## Lần đầu phải làm được gì?
 

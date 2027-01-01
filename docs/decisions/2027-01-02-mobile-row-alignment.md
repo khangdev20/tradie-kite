@@ -1,6 +1,6 @@
 # ADR-0184 · Căn hàng ở Today và Job, giữ nguyên nội dung và giao diện hiện có
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: REJECTED`
 
 ## Decisions for review
 
@@ -65,7 +65,7 @@ Giữ tương phản AA từ 4,5:1 cho chữ thường và 3:1 cho chữ lớn, 
 
 ## 5. Human Sign-off
 
-- **Decision** `PENDING_HUMAN_APPROVAL`
-- **Approver** Chờ người dùng xác nhận
-- **Date approved** Chưa duyệt
+- **Decision** `REJECTED`
+- **Approver** Được thay bằng [ADR-0185](2027-01-02-mobile-screen-grouping.md) theo xác nhận của chủ sản phẩm ngày 02/01/2027
+- **Date approved** Không áp dụng
 - **Notes / Attached conditions** Giới hạn ở căn hàng và khoảng cách. Không thay đổi nội dung, màu hoặc theme.
