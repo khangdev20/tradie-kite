@@ -116,12 +116,17 @@ export function WeeklyRevenueChart({
           <h2 className="text-base font-semibold tracking-tight text-foreground">{title}</h2>
           <p className="text-xs text-muted-foreground">{subtitle}</p>
         </div>
-        {hasValues && lastPoint && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground tabular-nums shadow-card">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
-            W{lastPoint.week} · {formatAUD(lastPoint.value)}
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center rounded-full bg-surface-container px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+            Ex GST
           </span>
-        )}
+          {hasValues && lastPoint && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground tabular-nums shadow-card">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+              W{lastPoint.week} · {formatAUD(lastPoint.value)}
+            </span>
+          )}
+        </div>
       </CardHeader>
 
       <CardContent className="space-y-4 px-5 py-4">
@@ -229,7 +234,7 @@ export function WeeklyRevenueChart({
           </>
         ) : (
           <p className="py-6 text-sm text-muted-foreground">
-            No paid invoices recorded across this period yet.
+            {weekly.length ? 'No revenue recorded this period.' : 'Weekly figures are unavailable.'}
           </p>
         )}
       </CardContent>

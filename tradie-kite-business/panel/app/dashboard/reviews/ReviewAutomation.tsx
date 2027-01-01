@@ -70,11 +70,11 @@ export function ReviewAutomation() {
     <Card className="gap-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <span className="rounded-lg bg-emerald-50 p-2 text-emerald-800"><MessageSquareText className="size-5" aria-hidden /></span>
+          <span className="rounded-lg bg-success-container p-2 text-success-container-foreground"><MessageSquareText className="size-5" aria-hidden /></span>
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold">Auto-ask for review</h2>
-              <span role="status" className={status === 'On' ? 'rounded-full bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-900' : 'rounded-full bg-muted px-2 py-1 text-xs font-medium'}>{status}</span>
+              <span role="status" className={status === 'On' ? 'rounded-full bg-success-container px-2.5 py-0.5 text-xs font-medium text-success-container-foreground' : 'rounded-full bg-surface-container px-2.5 py-0.5 text-xs font-medium text-muted-foreground'}>{status}</span>
             </div>
             <p className="text-sm text-muted-foreground">Invite opted-in customers to review on {data.googleReviewUrl ? 'Google' : 'TradieKite'} 48 hours after payment.</p>
           </div>

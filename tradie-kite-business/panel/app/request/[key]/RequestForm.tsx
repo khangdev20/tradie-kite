@@ -168,7 +168,7 @@ export function RequestForm({ intakeKey }: { intakeKey: string }) {
       {loadState === 'ready' && info && submitted && (
         <Card className="mt-4">
           <CardHeader className="space-y-2">
-            <div className="flex items-center gap-2.5 text-emerald-700">
+            <div className="flex items-center gap-2.5 text-success">
               <CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />
               <span className="text-sm font-medium">Enquiry received</span>
             </div>

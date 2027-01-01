@@ -48,7 +48,7 @@ export default function InsightsLeadsPage() {
 
         <div className="flex flex-col gap-4">
           <Alert>
-            <CheckCircle2 className="size-4 text-emerald-700" aria-hidden="true" />
+            <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
             <AlertDescription className="space-y-3 text-foreground">
               <p>
                 <strong className="font-semibold">Past customers and referrals are 15% of enquiries but 34% of the money.</strong> 14 past customers are due a service. A text to them is worth more than a week of ads.
@@ -56,9 +56,9 @@ export default function InsightsLeadsPage() {
               <LinkButton href="/dashboard/insights/repeat" size="sm" variant="outline">See who</LinkButton>
             </AlertDescription>
           </Alert>
-          <Alert className="border-amber-200 bg-amber-50 text-amber-900">
+          <Alert className="border-warning/25 bg-warning-container text-warning-container-foreground">
             <AlertTriangle className="size-4" aria-hidden="true" />
-            <AlertDescription className="text-amber-900">
+            <AlertDescription className="text-warning-container-foreground">
               <strong className="font-semibold">Facebook brought 12 enquiries and 2 small jobs.</strong> If you pay for those ads, that is the place to cut first.
             </AlertDescription>
           </Alert>

@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { cn } from '../../../lib/utils'
 import { PanelPage } from '../../../components/panel-page'
 import { SegmentedControl } from '../../../components/segmented-control'
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../../../components/states'
 import { SummaryMetrics } from '../../../components/summary-metrics'
+import { WeeklyRevenueChart } from '../../../components/weekly-revenue-chart'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
 import { useReports } from '../../../lib/queries/facade'
 import type { ReportsSummary } from '../../../lib/api/facade'
@@ -74,7 +74,11 @@ function OwnerReports() {
                 </div>
 
                 <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-                  <WeeklyRevenue weekly={data.weeklyRevenueCents} />
+                  <WeeklyRevenueChart
+                    weekly={data.weeklyRevenueCents}
+                    title="Revenue each week"
+                    subtitle="Paid invoices settled each week, excluding GST (AUD)"
+                  />
                   <RevenueByPerson people={data.byProfile} />
                 </div>
               </>
@@ -96,73 +100,6 @@ function OwnerReports() {
         )}
       </div>
     </PanelPage>
-  )
-}
-
-function WeeklyRevenue({ weekly }: { weekly: number[] }) {
-  const interval = Math.max(1, Math.ceil(weekly.length / 8))
-  const max = Math.max(0, ...weekly)
-  const hasValues = weekly.some(value => value !== 0)
-
-  return (
-    <Card className="min-w-0">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
-        <CardTitle>
-          <h2 className="text-base font-semibold tracking-tight">Revenue each week</h2>
-        </CardTitle>
-        <span className="text-xs text-muted-foreground">Ex GST</span>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {hasValues ? (
-          <>
-            <div
-              role="img"
-              aria-label={`Weekly revenue in AUD, excluding GST, across ${weekly.length} weeks. See weekly amounts below.`}
-              className="flex h-40 items-end gap-1.5 pt-4"
-            >
-              {weekly.map((value, i) => {
-                const pct = max > 0 ? Math.max(value > 0 ? 4 : 0, Math.round((value / max) * 100)) : 0
-                const isLast = i === weekly.length - 1
-                const showTick = i % interval === 0
-                return (
-                  <div key={i} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
-                    <div className="flex w-full flex-1 items-end">
-                      <div
-                        className={cn(
-                          'w-full rounded-t-sm transition-all',
-                          isLast ? 'bg-primary' : 'bg-primary/30',
-                        )}
-                        style={{ height: `${pct}%` }}
-                      />
-                    </div>
-                    <span className="h-4 text-[11px] tabular-nums text-muted-foreground">
-                      {showTick ? `W${i + 1}` : ''}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-            <details className="text-sm">
-              <summary className="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-                Weekly amounts
-              </summary>
-              <ol className="mt-2 divide-y border-t">
-                {weekly.map((value, i) => (
-                  <li key={i} className="flex flex-wrap justify-between gap-x-4 py-2 text-sm">
-                    <span className="text-muted-foreground">Week {i + 1}</span>
-                    <span className="font-medium tabular-nums text-foreground">{formatAUD(value)}</span>
-                  </li>
-                ))}
-              </ol>
-            </details>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {weekly.length ? 'No revenue recorded this period.' : 'Weekly figures are unavailable.'}
-          </p>
-        )}
-      </CardContent>
-    </Card>
   )
 }
 

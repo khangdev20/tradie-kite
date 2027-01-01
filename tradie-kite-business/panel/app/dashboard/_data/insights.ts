@@ -13,7 +13,7 @@ export const profitByJobType: {
   { type: "Gas fitting", jobs: 5, avg: "$680", margin: 38, barColor: "bg-primary", hours: "2h / 2.2h" },
   { type: "Bathroom", jobs: 1, avg: "$6,200", margin: 33, barColor: "bg-primary/80", hours: "32h / 36h" },
   { type: "Taps, toilets", jobs: 28, avg: "$240", margin: 29, barColor: "bg-primary/60", hours: "1h / 1.2h" },
-  { type: "Blocked drains", jobs: 22, avg: "$260", margin: 18, barColor: "bg-amber-600", hours: "1h / 1.6h", overHours: true },
+  { type: "Blocked drains", jobs: 22, avg: "$260", margin: 18, barColor: "bg-warning", hours: "1h / 1.6h", overHours: true },
 ];
 
 export const cashFlow = [
@@ -24,13 +24,13 @@ export const cashFlow = [
 ];
 
 export const leadSources = [
-  { name: "Google search", enquiries: 41, jobs: 14, won: "34%", paid: "$8,960", share: 25.6, colorClassName: "bg-neutral-900" },
-  { name: "Your website, direct", enquiries: 18, jobs: 7, won: "39%", paid: "$4,380", share: 12.5, colorClassName: "bg-neutral-700" },
-  { name: "Past customers", enquiries: 9, jobs: 8, won: "89%", paid: "$6,720", share: 19.2, colorClassName: "bg-neutral-600" },
-  { name: "Referrals", enquiries: 6, jobs: 4, won: "67%", paid: "$5,200", share: 14.8, colorClassName: "bg-neutral-500" },
-  { name: "Facebook", enquiries: 12, jobs: 2, won: "17%", paid: "$640", share: 1.8, colorClassName: "bg-neutral-400" },
-  { name: "hipages", enquiries: 8, jobs: 2, won: "25%", paid: "$1,050", share: 3.0, colorClassName: "bg-neutral-300" },
-  { name: "Not recorded", enquiries: 6, jobs: 5, won: "83%", paid: "$8,100", share: 23.1, colorClassName: "bg-neutral-200" },
+  { name: "Google search", enquiries: 41, jobs: 14, won: "34%", paid: "$8,960", share: 25.6, colorClassName: "bg-primary" },
+  { name: "Your website, direct", enquiries: 18, jobs: 7, won: "39%", paid: "$4,380", share: 12.5, colorClassName: "bg-primary-hover" },
+  { name: "Past customers", enquiries: 9, jobs: 8, won: "89%", paid: "$6,720", share: 19.2, colorClassName: "bg-sage" },
+  { name: "Referrals", enquiries: 6, jobs: 4, won: "67%", paid: "$5,200", share: 14.8, colorClassName: "bg-info" },
+  { name: "Facebook", enquiries: 12, jobs: 2, won: "17%", paid: "$640", share: 1.8, colorClassName: "bg-warning" },
+  { name: "hipages", enquiries: 8, jobs: 2, won: "25%", paid: "$1,050", share: 3.0, colorClassName: "bg-muted-foreground/60" },
+  { name: "Not recorded", enquiries: 6, jobs: 5, won: "83%", paid: "$8,100", share: 23.1, colorClassName: "bg-surface-container-muted" },
 ];
 
 export const leadSuburbs: [string, number, string][] = [

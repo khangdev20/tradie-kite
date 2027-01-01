@@ -151,7 +151,7 @@ export function ComplianceBoard() {
               {person.documents.map((doc, index) => (
                 <li key={index} className="grid grid-cols-[1fr_auto] items-center gap-2 py-3 text-sm md:grid-cols-[1fr_8rem_12rem]">
                   <div className="col-span-2 flex items-center gap-3 md:col-span-1">
-                    <span className="rounded-full bg-emerald-50 p-2 text-emerald-800"><ShieldCheck className="size-4" aria-hidden /></span>
+                    <span className="rounded-full bg-success-container p-2 text-success-container-foreground"><ShieldCheck className="size-4" aria-hidden /></span>
                     <div className="min-w-0">
                       <h3 className="font-medium">{doc.label}</h3>
                       {doc.issuer && <p className="text-xs text-muted-foreground">{doc.issuer}</p>}
@@ -164,7 +164,7 @@ export function ComplianceBoard() {
             </ul>
           ) : <p className="text-sm text-muted-foreground">No verified, unexpired credentials shared with this business.</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            {!!person.documents.length && <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-900">Verified &amp; unexpired</span>}
+            {!!person.documents.length && <span className="rounded-full bg-success-container px-2.5 py-1 font-medium text-success-container-foreground">Verified &amp; unexpired</span>}
             <p role="status" className="text-muted-foreground">{person.linkExpiresAt
               ? 'Link active until ' + formatDate(person.linkExpiresAt, person.timezone, true) + ' (' + person.timezone + ')'
               : 'No active link'}</p>

@@ -38,7 +38,7 @@ export default function InsightsCrewPage() {
                   </p>
                   <div className="flex h-3 w-full overflow-hidden rounded-md bg-muted" role="img" aria-label={`On the job ${person.hours}h, Driving ${person.driving}h`}>
                     <div className="h-full bg-primary" style={{ width: `${person.share}%` }} />
-                    <div className="h-full bg-neutral-400" style={{ width: `${person.driveShare}%` }} />
+                    <div className="h-full bg-sage" style={{ width: `${person.driveShare}%` }} />
                   </div>
                   <p className="flex flex-wrap gap-4 text-xs text-muted-foreground">
                     <span>On the job {person.hours}h</span>
@@ -63,7 +63,7 @@ export default function InsightsCrewPage() {
 
           <div className="flex flex-col gap-3">
             <Alert>
-              <CheckCircle2 className="size-4 text-emerald-700" aria-hidden="true" />
+              <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
               <AlertDescription className="space-y-3 text-foreground">
                 <p>
                   <strong className="font-semibold">Dave drives 96 hours a quarter, 20% of his time.</strong> 11 of his jobs were in Hamilton or Bardon on the same days as Minh. Grouping by area would free about 25 hours.
@@ -71,9 +71,9 @@ export default function InsightsCrewPage() {
                 <LinkButton href="/dashboard/schedule" size="sm" variant="outline">Open schedule</LinkButton>
               </AlertDescription>
             </Alert>
-            <Alert className="border-amber-200 bg-amber-50 text-amber-900">
+            <Alert className="border-warning/25 bg-warning-container text-warning-container-foreground">
               <AlertTriangle className="size-4" aria-hidden="true" />
-              <AlertDescription className="space-y-3 text-amber-900">
+              <AlertDescription className="space-y-3 text-warning-container-foreground">
                 <p>
                   <strong className="font-semibold">Minh&apos;s licence ends 16 Dec.</strong> After that he cannot be given gas or drainage jobs.
                 </p>

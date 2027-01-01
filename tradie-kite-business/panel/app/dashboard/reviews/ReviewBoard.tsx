@@ -204,7 +204,7 @@ export function ReviewBoard() {
 
 function Stars({ value }: { value: number }) {
   return (
-    <span role="img" aria-label={`${value} out of 5 stars`} className="text-sm tracking-widest text-amber-600">
+    <span role="img" aria-label={`${value} out of 5 stars`} className="text-sm tracking-widest text-warning">
       <span aria-hidden="true">
         {"★".repeat(value)}
         <span className="text-muted-foreground/40">{"☆".repeat(5 - value)}</span>

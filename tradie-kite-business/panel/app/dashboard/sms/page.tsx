@@ -19,7 +19,7 @@ function MessageBubble({
   return (
     <li className="space-y-1.5">
       <p className="text-center text-xs text-muted-foreground">{date}</p>
-      <div className="max-w-[90%] rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5 text-sm leading-relaxed text-foreground">
+      <div className="max-w-[90%] rounded-lg rounded-bl-sm border border-border bg-surface-container px-4 py-2.5 text-sm leading-relaxed text-foreground">
         {children}
       </div>
       {linkPreview && <div className="pt-1">{linkPreview}</div>}

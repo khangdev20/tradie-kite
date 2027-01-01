@@ -53,7 +53,7 @@ function panelNavigation(owner: boolean, showWebsite: boolean): PanelNavGroup[] 
       label: 'Finance & Growth',
       items: [
         { label: 'Payments', href: '/dashboard/payments', icon: 'receipt' },
-        { label: 'Reports & BAS', href: '/dashboard/reports', icon: 'chart' },
+        { label: 'Reports', href: '/dashboard/reports', icon: 'chart' },
       ],
     })
   } else {

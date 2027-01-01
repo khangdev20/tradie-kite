@@ -40,13 +40,13 @@ export default function InsightsMoneyPage() {
 
               <div className="space-y-2">
                 <div className="flex h-4 w-full overflow-hidden rounded-md bg-muted" role="img" aria-label="Materials 28%, Labour 35%, Profit 37%">
-                  <div className="h-full bg-neutral-300" style={{ width: "28%" }} />
-                  <div className="h-full bg-neutral-500" style={{ width: "35%" }} />
+                  <div className="h-full bg-surface-container-muted" style={{ width: "28%" }} />
+                  <div className="h-full bg-sage" style={{ width: "35%" }} />
                   <div className="h-full bg-primary" style={{ width: "37%" }} />
                 </div>
                 <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-neutral-300" aria-hidden="true" />Materials $8,920</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-neutral-500" aria-hidden="true" />Labour $11,180</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-surface-container-muted" aria-hidden="true" />Materials $8,920</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-sage" aria-hidden="true" />Labour $11,180</span>
                   <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-primary" aria-hidden="true" />Profit $11,764</span>
                 </div>
               </div>
@@ -59,7 +59,7 @@ export default function InsightsMoneyPage() {
                 <div>
                   <dt className="text-xs text-muted-foreground">Margin</dt>
                   <dd className="mt-0.5 text-sm font-semibold text-foreground">
-                    37% <span className="text-xs font-medium text-emerald-700">up from 33%</span>
+                    37% <span className="text-xs font-medium text-success">up from 33%</span>
                   </dd>
                 </div>
                 <div>
@@ -96,7 +96,7 @@ export default function InsightsMoneyPage() {
                   <div key={week.label} className="space-y-1.5 text-center">
                     <div className="flex h-24 items-end justify-center gap-1.5">
                       <div className="w-3 rounded-t-xs bg-primary" style={{ height: `${Math.round((week.incoming / maxCash) * 100)}%` }} />
-                      <div className="w-3 rounded-t-xs bg-neutral-300" style={{ height: `${Math.round((week.outgoing / maxCash) * 100)}%` }} />
+                      <div className="w-3 rounded-t-xs bg-sage" style={{ height: `${Math.round((week.outgoing / maxCash) * 100)}%` }} />
                     </div>
                     <p className="text-xs text-muted-foreground">{week.label}</p>
                   </div>
@@ -133,9 +133,9 @@ export default function InsightsMoneyPage() {
           </section>
 
           <div className="flex flex-col gap-3">
-            <Alert className="border-amber-200 bg-amber-50 text-amber-900">
+            <Alert className="border-warning/25 bg-warning-container text-warning-container-foreground">
               <AlertTriangle className="size-4" aria-hidden="true" />
-              <AlertDescription className="space-y-2 text-amber-900">
+              <AlertDescription className="space-y-2 text-warning-container-foreground">
                 <p>
                   <strong className="font-semibold">Blocked drains take 1.6 hours, but you quote 1.</strong> That is about $1,520 of unpaid time over 22 jobs. Raising the drain price from $260 to $330 would cover it.
                 </p>
@@ -145,7 +145,7 @@ export default function InsightsMoneyPage() {
               </AlertDescription>
             </Alert>
             <Alert>
-              <CheckCircle2 className="size-4 text-emerald-700" aria-hidden="true" />
+              <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
               <AlertDescription className="space-y-2 text-foreground">
                 <p>
                   <strong className="font-semibold">Hot water pays best.</strong> 41% margin and $1,420 a job. It is 6% of your website traffic. Put it first on your site.

@@ -67,7 +67,7 @@ export default function RepeatWork() {
       ) : null
     }>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div role="group" aria-label="Work lists" className="flex flex-wrap gap-1 rounded-xl border bg-card p-1">
+        <div role="group" aria-label="Work lists" className="flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1">
           {(Object.keys(views) as RepeatQuery['view'][]).map(key => (
             <Button key={key} variant={key === view ? 'secondary' : 'ghost'} aria-pressed={key === view}
               className="min-h-11 px-3" onClick={() => switchView(key)}>{views[key][0]}</Button>

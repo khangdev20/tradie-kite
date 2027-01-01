@@ -48,9 +48,9 @@ export function TeamDirectory() {
 
       {section === "people" ? (
         <div className="space-y-4">
-          <Alert className="border-amber-200 bg-amber-50 text-amber-900">
+          <Alert className="border-warning/25 bg-warning-container text-warning-container-foreground">
             <AlertTriangle className="size-4" aria-hidden="true" />
-            <AlertDescription className="text-amber-900">
+            <AlertDescription className="text-warning-container-foreground">
               <strong className="font-semibold">2 people need attention.</strong> Minh&apos;s plumbing licence ends in 18 days. Luke cannot be given jobs until he uploads his White Card.
             </AlertDescription>
           </Alert>
@@ -110,7 +110,7 @@ export function TeamDirectory() {
                       >
                         {allowed ? (
                           <span className="inline-flex items-center justify-center" role="img" aria-label={`${matrixRoles[index]}: allowed`}>
-                            <Check className="size-4 text-emerald-700" aria-hidden="true" />
+                            <Check className="size-4 text-success" aria-hidden="true" />
                           </span>
                         ) : (
                           <span className="inline-flex items-center justify-center" role="img" aria-label={`${matrixRoles[index]}: no access`}>

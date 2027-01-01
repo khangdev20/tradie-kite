@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link2, MessageSquare, ReceiptText } from 'lucide-react'
+import { Link2, Lock, MessageSquare, ReceiptText } from 'lucide-react'
 import { receivablesSchema, type Receivables as Balances } from '@tradiemate/contracts/panel'
 import { usePanelSession } from '../../panel-session'
 import { request } from '../../../lib/api'
@@ -12,6 +12,7 @@ import { useShareInvoice } from '../../../lib/queries/facade'
 import { PanelPage } from '../../../components/panel-page'
 import { CreateLink } from '../../../components/private-link'
 import { ErrorState, LoadingState } from '../../../components/states'
+import { StatusBadge } from '../../../components/status-badge'
 import { Button } from '../../../components/ui/button'
 import { Card } from '../../../components/ui/card'
 import { ConfirmAction } from './InvoiceDetails'
@@ -42,7 +43,15 @@ export function Receivables() {
   const selected = dialog?.row
 
   return (
-    <PanelPage title="Accounts receivable" description="Outstanding invoices in AUD, including GST where applicable.">
+    <PanelPage
+      title="Accounts receivable"
+      description="Outstanding invoices in AUD, including GST where applicable."
+      badge={<StatusBadge tone="info">Manager Role · Collection Only</StatusBadge>}
+    >
+      <div className="flex items-start gap-2.5 rounded-lg border border-border bg-surface-container px-4 py-3 text-sm text-foreground">
+        <Lock className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
+        <p>Business-wide revenue totals, Stripe bank payouts, profit margins, and BAS reports are restricted to the <strong>Owner</strong> account.</p>
+      </div>
       {selected && (dialog.action === 'link' ? (
         <CreateLink customerName={selected.customerName!} onCancel={close} onClose={close} onReload={reload}
           onCreate={async idempotencyKey => {

@@ -97,7 +97,7 @@ export function PlanBoard() {
             <ul className="divide-y border-y text-sm">
               {addOnBenefits.map((benefit) => (
                 <li key={benefit} className="flex min-h-11 items-center gap-3 py-2">
-                  <Check className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                  <Check className="size-4 shrink-0 text-success" aria-hidden="true" />
                   <span>{benefit}</span>
                 </li>
               ))}

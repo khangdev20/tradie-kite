@@ -85,7 +85,7 @@ export default function SmsSettingsPage() {
             </div>
             <div className="space-y-2 border-t pt-5">
               <h3 className="flex items-center gap-2 text-sm font-medium"><MessageSquareText size={16} aria-hidden="true" />Message preview</h3>
-              <p className="break-words rounded-xl bg-muted p-4 text-sm leading-relaxed">
+              <p className="break-words rounded-lg border border-border bg-surface-container p-4 text-sm leading-relaxed">
                 {orgName || 'Your business'}: Sorry we missed your call. Tell us what you need: [request link]<br />
                 {settings.oneWay ? 'Replies not supported. Opt out any time: [unsubscribe link]' : 'Reply STOP to opt out.'}
               </p>
