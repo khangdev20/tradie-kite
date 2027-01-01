@@ -1,0 +1,3185 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>100 tình huống của một job · Đối chiếu và kế hoạch</title>
+<style>
+:root{--forest:#104b38;--ink:#132e26;--body:#344e45;--dim:#54675f;--line:#d9e3dd;--pale:#f3f7f4;--green:#14634b;--mint:#e0f3e9;--amber:#7c4d05;--yellow:#fff1ce;--rust:#993e2c;--blush:#fcece8;--width:1210px}
+*{box-sizing:border-box}
+body{font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;margin:0;color:var(--ink)}
+button,input,select{font:inherit;color:inherit;max-width:100%}button,a,select,summary{cursor:pointer;touch-action:manipulation}
+a{color:var(--forest);text-underline-offset:4px}button{border:0;background:none;padding:0}button:hover,a:hover,summary:hover{color:#046648}
+:focus-visible{outline:3px solid #057a61;outline-offset:3px}
+button:focus-visible{border-radius:6px}h1:focus{outline:none}
+h1,h2,h3,h4,p{margin:0;text-wrap:pretty}h1,h2,h3,h4{letter-spacing:-.033em;line-height:1.22}
+h1{font-size:clamp(1.87rem,3.4vw,2.7rem);color:var(--forest);margin:9px 0 10px}
+h2{font-size:1.45rem}h3{font-size:1.15rem}p{max-width:82ch;color:var(--body)}small,.sub{font-size:.875rem;color:var(--dim)}
+.wrap{width:min(calc(100% - 72px),var(--width));margin:auto}
+header{border-bottom:1px solid var(--line)}.row,nav,.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.between{justify-content:space-between}.bar{min-height:72px}.brand{text-decoration:none;font-weight:760;letter-spacing:-.04em;font-size:1.23rem;gap:5px}
+.brand svg{width:41px;height:41px;margin-left:-6px}.bar .sub{border-left:1px solid var(--line);padding-left:16px}
+.bar a:not(.brand),nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:550;font-size:.94rem}
+.bar .links{gap:23px}.lead{padding:30px 0 20px}
+.eyeline{color:var(--dim);font-weight:550;font-size:.89rem}
+nav{gap:26px;border-bottom:1px solid var(--line);margin-bottom:24px}nav a{text-decoration:none;border-bottom:3px solid transparent;color:var(--dim);padding:6px 0}
+nav a[aria-current]{color:var(--forest);border-bottom-color:var(--forest);font-weight:710}
+.summary{display:grid;grid-template-columns:1.06fr 1fr;gap:5%;align-items:center;margin:2px 0 24px}
+.total{font-size:1.2rem;font-weight:640;letter-spacing:-.025em}
+.total strong{font-size:2.2rem;font-weight:730;line-height:1;margin-right:4px;color:var(--green)}
+.stacked{display:flex;border-radius:4px;overflow:hidden;gap:3px;height:15px;margin:16px 0 10px}
+.stacked i{height:100%}.stacked i:nth-child(1){background:var(--green)}.stacked i:nth-child(2){background:#ddb04a}.stacked i:nth-child(3){background:#b65d4d}
+.legend button{font-weight:560;font-size:.93rem;min-height:40px;text-align:left;text-decoration:underline;text-decoration-color:#b4c3ba;text-underline-offset:4px}
+.legend{justify-content:space-between;gap:3px 12px}
+.summary p{font-size:.9rem;margin-top:7px;color:var(--dim)}
+.shortcut{display:flex;flex-wrap:wrap;gap:0 16px}.shortcut a{font-size:.91rem;font-weight:570;display:inline-flex;align-items:center;min-height:44px}.grid{display:grid;grid-template-columns:1.24fr .86fr 1.02fr .92fr;text-align:center;font-size:.9rem;align-items:center;gap:5px}
+.grid>*{padding:10px 3px}.grid>span{text-align:left;font-weight:570}.grid>small{font-size:.84rem;padding-bottom:3px}
+.D{background:var(--mint);color:var(--green)}.P{background:var(--yellow);color:var(--amber)}.M{background:var(--blush);color:var(--rust)}
+.grid button{font-size:1.01rem;font-weight:680;border-radius:6px;min-height:46px}
+.grid button:hover,.chip:hover{box-shadow:inset 0 0 0 1px currentColor}
+.hint{border-radius:10px;background:var(--pale);border-left:4px solid var(--forest);padding:14px 18px;display:flex;gap:16px;align-items:center;justify-content:space-between;margin:18px 0 23px}
+.hint p{font-size:.95rem}.hint a{font-weight:620;white-space:nowrap;min-height:42px;display:inline-flex;align-items:center}
+label{display:flex;flex-direction:column;gap:5px;font-weight:600;color:var(--body);font-size:.85rem;min-width:0}
+input,select{padding:8px 10px;border-radius:8px;border:1px solid #b8cbc0;background:white;width:100%;height:46px;color:var(--ink);font-size:.95rem;font-weight:470}
+.filters{display:grid;grid-template-columns:1.45fr 1.25fr 1.08fr 1fr 1fr .97fr;gap:10px;margin:18px 0 12px}
+.actions{min-height:45px;font-size:.92rem}.actions button{font-weight:560;min-height:44px;color:var(--forest);text-decoration:underline;text-underline-offset:4px}
+.list{border-top:1px solid var(--line)}
+.case, .thead{display:grid;grid-template-columns:59px minmax(210px,1fr) 108px 108px 108px 85px 18px;gap:9px;align-items:center}
+.thead{padding:10px 13px 10px 10px;background:var(--pale);font-size:.83rem;color:var(--dim);border-radius:9px 9px 0 0;letter-spacing:.005em}
+details{border-bottom:1px solid var(--line);scroll-margin-top:12px}
+summary{list-style:none}summary::-webkit-details-marker{display:none}
+.case{padding:13px 13px 13px 10px;min-height:69px}
+.case:hover,.reg[open]>.case{background:#f5f9f6}
+.case b{font-size:1rem;line-height:1.3;display:block}.case small{display:block;margin-bottom:2px;font-size:.8rem}
+.no{font-size:.89rem;font-variant-numeric:tabular-nums;color:var(--dim)}
+.tag{display:inline-flex;align-items:center;max-width:max-content;padding:4px 9px;font-size:.85rem;border-radius:6px;font-weight:590;white-space:nowrap}
+.tag em{display:none;font-style:normal}
+.prio{font-size:.9rem;white-space:nowrap;font-weight:620;color:var(--dim)}.prio.a{color:var(--rust)}
+.toggle{font-size:1.4rem;color:var(--forest)}.toggle:before{content:'+'}.reg[open] .toggle:before{content:'−'}
+.content{padding:15px 28px 25px 78px}
+.content p{margin:6px 0;font-size:.96rem}.content .action{color:var(--forest);font-weight:590}
+.rulePair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+.rule{padding:15px 16px;border:1px solid var(--line);border-radius:12px}
+.rule b{font-size:.98rem}.rule p:last-child{border-top:1px solid var(--line);padding-top:10px;margin-top:10px;margin-bottom:0}
+.rule p{font-size:.92rem}.end{margin:11px 0}
+.ref{display:block;overflow-wrap:anywhere;font-size:.8rem;line-height:1.55;font-family:ui-monospace,monospace;color:var(--dim);margin-top:5px}
+.refs{margin-top:15px;padding:12px 14px;background:var(--pale);border-radius:8px}
+.refs p{font-size:.88rem}.refs .ref{font-size:.78rem}.refs summary{color:var(--forest);font-weight:600;font-size:.91rem}
+.refs[open] summary{padding-bottom:6px}.refs summary:before{content:'＋ ';font-weight:bold}.refs[open] summary:before{content:'− '}
+.refs a{display:inline-block;min-height:40px;padding:8px 0}
+.detailnav{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0 0}.detailnav a{font-size:.92rem;font-weight:560}
+.empty{margin:24px 0}.badge{font-size:.9rem;color:var(--forest);background:var(--mint);padding:6px 10px;border-radius:7px}
+.plan{margin-top:25px}
+.wave{display:grid;grid-template-columns:60px 1fr;gap:19px;position:relative;padding:0 0 30px;scroll-margin-top:12px}
+.wave:before{content:"";position:absolute;top:38px;left:24px;width:2px;background:#c3d9ce;bottom:0}
+.wave:last-child:before{display:none}
+.id{width:50px;height:50px;display:grid;place-items:center;color:white;background:var(--forest);z-index:1;border-radius:50%;font-weight:660;font-size:1.2rem}
+.wave h3{margin:6px 0}.wave main{min-width:0}.wave p{margin:9px 0}
+.wave .pass{padding:12px 15px;border-left:3px solid #93b7a5;background:var(--pale);font-size:.96rem;max-width:90ch}
+.wave .pass b{color:var(--forest)}.wave .row a{font-size:.94rem;font-weight:570;min-height:44px;display:inline-flex;align-items:center}
+.blocks{display:grid;grid-template-columns:1fr 1fr;gap:24px 35px;margin:20px 0 30px}
+.block{border-top:1px solid var(--line);padding-top:17px;min-width:0}.block h3{margin-bottom:8px}
+.block p{font-size:.97rem}.block a{display:inline-block;min-height:44px;padding-top:9px}
+h2.section{margin-top:30px}
+.call{padding:15px 20px;background:var(--yellow);border-radius:12px;margin:15px 0;color:#5a400f}
+.call p{font-size:.96rem;color:inherit}.call a{color:inherit}
+.chart{display:grid;grid-template-columns:minmax(198px,2.2fr) repeat(4,1fr);gap:4px;align-items:center;max-width:870px;font-size:.94rem;margin-top:19px}
+.chart>*{padding:7px}.chart a{min-height:44px;display:flex;align-items:center}
+.chart span{text-align:center;font-variant-numeric:tabular-nums;background:var(--pale);border-radius:5px}
+.chart strong:not(:first-child){text-align:center;font-size:.82rem}
+footer{border-top:1px solid var(--line);margin-top:24px;padding:18px 0 40px;font-size:.86rem;color:var(--dim)}
+@media(max-width:980px){
+.wrap{width:calc(100% - 36px)}.filters{grid-template-columns:1fr 1fr 1fr}
+.case,.thead{grid-template-columns:45px 1fr 83px 83px 83px 63px 12px;gap:6px}
+.content{padding:14px}.tag{font-size:.79rem;padding:4px 6px}.summary{gap:3%}.legend{gap:2px 8px}
+}
+@media(max-width:780px){
+.summary,.rulePair,.blocks{grid-template-columns:1fr;gap:16px}
+.bar .sub{display:none}.bar .links{gap:12px}.bar{gap:4px}
+.bar a:not(.brand){font-size:.85rem}.brand{font-size:1.04rem}.brand svg{width:34px}
+.lead{padding:19px 0 12px}.lead p,.lead .eyeline{font-size:.94rem}
+nav{gap:4px 15px;margin-bottom:18px}nav a{font-size:.9rem}nav a[aria-current]{border-bottom-width:2px}
+.hint{display:block;padding:12px 14px}.filters{grid-template-columns:1fr 1fr}.filters input,.filters select{font-size:1rem}
+.thead{display:none}.case{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:14px 4px;position:relative}
+.case .name{flex:1 1 75%;padding-right:19px}.case .toggle{position:absolute;right:5px;top:20px}.case .no{min-width:45px}
+.case .tag{font-size:.79rem}.tag em{display:inline;margin-right:3px}.case .prio{font-size:.8rem}
+.content{padding:3px 2px 23px}.rule{padding:13px}.case .tag:nth-child(3){margin-left:0}
+.wave{grid-template-columns:36px 1fr;gap:10px}.id{width:34px;height:34px;font-size:.98rem}.wave:before{left:16px;top:29px}
+.wave .row{gap:2px 10px}.wave h3{font-size:1.11rem}.wave p{font-size:.94rem}
+.chart{grid-template-columns:1.7fr repeat(4,.75fr);font-size:.83rem;gap:2px}
+.chart>*{padding:5px 1px}.chart strong:not(:first-child){font-size:.75rem}
+}
+@media(max-width:450px){.wrap{width:calc(100% - 28px)}.filters{gap:9px}.filters label:nth-child(1),.filters label:nth-child(2){grid-column:1/-1}.bar .links a:last-child{display:none}
+.case{gap:6px}.case .tag{font-size:.75rem}.grid{font-size:.86rem}.grid>small{font-size:.79rem}.legend button{font-size:.81rem}.lead h1{font-size:1.78rem}.case .prio{font-size:.78rem}
+}
+</style></head>
+<body>
+<header><div class="wrap row bar between"><div class="row"><a href="#cases" class="brand"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="500" height="500"><path d="M42 69 C39 79 24 68 19 81" fill="none" stroke="#104B38" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round"/><path fill="#104B38" d="M14 37 L84 13 L44 51 L35 42 L29 48 L45.5 64.5 L40 70 Z"/><path fill="#EFAE22" d="M40 70 L77 32 L68 74 Z"/></svg> TradieKite</a><span class="sub">Rà soát nghiệp vụ</span></div>
+<div class="row links"><a href="../2027-01-02-job-lifecycle/index.html">Sơ đồ gốc</a><a href="audit.csv" download>Tải bảng CSV ↓</a></div></div></header>
+<div class="wrap">
+<div class="lead"><div class="eyeline">Free &amp; Solo · 02/01/2027 · 7293773</div>
+<h1 tabindex="-1">Đối chiếu 100 tình huống của một job</h1>
+<p>App làm được gì, Core bảo vệ bước nào và thợ còn phải tự nhớ điều gì?</p></div>
+<nav aria-label="Nội dung"><a href="#cases">100 tình huống</a><a href="#plan">Kế hoạch</a><a href="#proof">Bằng chứng</a></nav>
+<main id="body"></main>
+<footer class="row between"><span>TRAD-256 · Kết quả rà soát trước triển khai</span><a href="audit.csv" download>Tải CSV chi tiết</a><a href="../../qa/2027-01-02-job-lifecycle-audit/index.html">Ảnh kiểm tra</a></footer>
+</div>
+<script type="application/json" id="data">{
+ "rows": [
+  {
+   "id": "01.01",
+   "g": "01",
+   "title": "Tiếp nhận",
+   "slug": "nhan-1",
+   "name": "Khách tự gửi yêu cầu",
+   "action": "Thợ xác nhận nhu cầu",
+   "hard": "Chưa nhận việc thì chưa được báo khách là đã đặt lịch. Phải có phản hồi nhận việc.",
+   "soft": "Thợ có thể gọi lại vào giờ đã hứa nếu mô tả chưa đủ.",
+   "end": "Đã nhận và chọn cách tính tiền, hoặc báo từ chối.",
+   "code": "DDP",
+   "w": "F",
+   "ids": [
+    "req",
+    "decision",
+    "Treq"
+   ],
+   "now": "Accept và Decline chốt một kết quả trên hai máy. Nhận yêu cầu vẫn có thể chờ lịch.",
+   "h": "Core chặn bỏ qua quyết định.",
+   "s": "Có thể liên hệ, chưa hẹn được giờ gọi lại.",
+   "state": "P"
+  },
+  {
+   "id": "01.02",
+   "g": "01",
+   "title": "Tiếp nhận",
+   "slug": "nhan-2",
+   "name": "Khách gọi, thợ tạo việc",
+   "action": "Thợ ghi nhận người đặt và địa điểm",
+   "hard": "Không gửi thông tin cho liên hệ chưa xác minh. Đối chiếu khách và địa chỉ trước khi gửi.",
+   "soft": "Thợ có thể lưu trước rồi bổ sung khi khách gọi lại.",
+   "end": "Đã rõ nhu cầu, người nhận và nơi thực hiện.",
+   "code": "PPM",
+   "w": "F",
+   "ids": [
+    "new",
+    "mk",
+    "schema"
+   ],
+   "now": "Tạo tay, kiểm tra số và cảnh báo địa chỉ mơ hồ. Có thể lưu khi chưa xác minh số.",
+   "h": "Tìm số trùng chưa đủ để xác minh đúng người nhận lúc gửi.",
+   "s": "Chưa lưu yêu cầu thiếu thông tin để khách gọi lại.",
+   "state": "P"
+  },
+  {
+   "id": "01.03",
+   "g": "01",
+   "title": "Tiếp nhận",
+   "slug": "nhan-3",
+   "name": "Thiếu địa chỉ hoặc giờ hẹn",
+   "action": "Thợ xin thông tin còn thiếu",
+   "hard": "Không khởi hành khi địa chỉ chỉ có tên khu vực. Cần địa chỉ đủ để tìm đến.",
+   "soft": "Thợ được báo giá sơ bộ và hẹn gọi lại trong lúc chờ.",
+   "end": "Đã có địa chỉ, giờ hẹn hoặc khách dừng yêu cầu.",
+   "code": "PPP",
+   "w": "F",
+   "ids": [
+    "sched",
+    "pre",
+    "Tslot",
+    "Treq",
+    "new"
+   ],
+   "now": "Yêu cầu khách và việc từ báo giá cần số nhà, giờ. Tạo tay chỉ cần địa chỉ có chữ.",
+   "h": "Cần cùng điều kiện đủ địa chỉ khi khởi hành từ job tay.",
+   "s": "Có thể chờ lịch, chưa có mốc hỏi lại.",
+   "state": "P"
+  },
+  {
+   "id": "01.04",
+   "g": "01",
+   "title": "Tiếp nhận",
+   "slug": "nhan-4",
+   "name": "Người đặt khác người trả",
+   "action": "Thợ xác định ai duyệt và ai thanh toán",
+   "hard": "Chưa xác nhận bên chịu phí thì chưa gửi hóa đơn cho bên thứ ba. Phải có căn cứ ủy quyền.",
+   "soft": "Có thể hẹn khảo sát nếu đã rõ người chịu phí khảo sát. Hỏi lại trước khi sửa.",
+   "end": "Ghi rõ người mở cửa, người duyệt và người trả.",
+   "code": "MPM",
+   "w": "J",
+   "ids": [
+    "schema",
+    "data",
+    "write"
+   ],
+   "now": "Job có một khách liên kết, API so khớp người trên hóa đơn.",
+   "h": "Chưa phân vai người đặt, chủ nhà, người duyệt và người trả.",
+   "s": "Thiếu bước hẹn xác minh bên chịu phí.",
+   "state": "M"
+  },
+  {
+   "id": "01.05",
+   "g": "01",
+   "title": "Tiếp nhận",
+   "slug": "nhan-5",
+   "name": "Yêu cầu có vẻ trùng",
+   "action": "Thợ đối chiếu việc đang mở",
+   "hard": "Không tự gộp chỉ vì trùng số điện thoại. Xác nhận cùng hạng mục và địa điểm trước khi liên kết.",
+   "soft": "Thợ có thể tạo việc riêng nếu khách xác nhận là lỗi khác.",
+   "end": "Một yêu cầu có một đầu mối xử lý, hoặc hai phạm vi được phân biệt.",
+   "code": "PPP",
+   "w": "F",
+   "ids": [
+    "new",
+    "contact",
+    "mk",
+    "Trequest"
+   ],
+   "now": "Tìm khách theo số, tạo job có khóa thử lại. Chưa so hai yêu cầu độc lập.",
+   "h": "Có thể dùng lại liên hệ. Chưa xác minh cùng địa điểm và hạng mục trước khi gắn.",
+   "s": "Cần cho chọn mở việc cũ hoặc tạo việc khác sau khi so.",
+   "state": "P"
+  },
+  {
+   "id": "01.06",
+   "g": "01",
+   "title": "Tiếp nhận",
+   "slug": "nhan-6",
+   "name": "Việc khẩn cấp",
+   "action": "Thợ xác định phần xử lý ngay",
+   "hard": "Tính khẩn cấp không cho phép tự cộng phí. Chốt giới hạn xử lý và người đồng ý trước khi tính phí.",
+   "soft": "Có thể rút gọn phần mô tả, bổ sung sau khi ổn định tình hình.",
+   "end": "Phạm vi tối thiểu và mức phí đã được xác nhận.",
+   "code": "PMM",
+   "w": "D",
+   "ids": [
+    "pro",
+    "schema",
+    "go",
+    "V13"
+   ],
+   "now": "Có mức khẩn và thông tin phí gọi thợ trên hồ sơ.",
+   "h": "Chưa ghi phạm vi khẩn cấp và giới hạn phí được duyệt.",
+   "s": "Chưa nhắc bổ sung hồ sơ sau xử lý khẩn.",
+   "state": "P"
+  },
+  {
+   "id": "01.07",
+   "g": "01",
+   "title": "Tiếp nhận",
+   "slug": "nhan-7",
+   "name": "Không nhận được việc",
+   "action": "Thợ từ chối hoặc trả lại yêu cầu",
+   "hard": "Không khởi hành hay lập hóa đơn từ một yêu cầu chưa nhận. Nếu khách đổi ý thì cần nhận lại.",
+   "soft": "Thợ có thể nêu lý do, không cần hẹn lại khi đã từ chối dứt điểm.",
+   "end": "Đã phản hồi khách, gỡ mọi lịch tạm và dừng theo dõi yêu cầu.",
+   "code": "DDP",
+   "w": "F",
+   "ids": [
+    "req",
+    "decision",
+    "Treq",
+    "Tguard"
+   ],
+   "now": "Từ chối yêu cầu chuyển CANCELLED và bản ghi trong hộp thư được đánh dấu đã đọc.",
+   "h": "Chặn bắt đầu và lập hóa đơn từ yêu cầu đã từ chối.",
+   "s": "Chưa cho ghi lý do từ chối và xác nhận đã phản hồi tới khách.",
+   "state": "P"
+  },
+  {
+   "id": "01.08",
+   "g": "01",
+   "title": "Tiếp nhận",
+   "slug": "nhan-8",
+   "name": "Khách không trả lời sau khi yêu cầu",
+   "action": "Thợ kiểm tra cách liên hệ và lời hẹn",
+   "hard": "Không tự nhận việc, đặt lịch hay hủy hợp đồng có sẵn vì khách im lặng. Cần kiểm tra cam kết trước đó.",
+   "soft": "Có thể hẹn một lần gọi lại theo giờ phù hợp. Chủ việc dừng hỏi khi khách từ chối hoặc hết thời gian theo dõi đã chọn.",
+   "end": "Có phản hồi, hoặc đã ngừng theo dõi yêu cầu chưa cam kết và ghi lý do.",
+   "code": "PMM",
+   "w": "F",
+   "ids": [
+    "qv",
+    "dates",
+    "notify"
+   ],
+   "now": "Có trạng thái chờ của báo giá. Không có hẹn gọi lại theo yêu cầu chưa phản hồi.",
+   "h": "Chưa phân biệt ngừng theo dõi với tự nhận hoặc hủy một cam kết.",
+   "s": "Thiếu lần gọi lại cuối và điều kiện dừng.",
+   "state": "P"
+  },
+  {
+   "id": "02.01",
+   "g": "02",
+   "title": "Giá và phạm vi",
+   "slug": "gia-1",
+   "name": "Đã biết giá trọn gói",
+   "action": "Thợ gửi báo giá đúng phiên bản",
+   "hard": "Chưa được coi là đã duyệt chỉ vì khách đã mở link. Cần quyết định cho đúng nội dung và tổng tiền.",
+   "soft": "Thợ có thể giữ lịch dự kiến đến hạn phản hồi đã hẹn.",
+   "end": "Khách chấp thuận bản còn hiệu lực, ghi nhận phần đã bao gồm.",
+   "code": "DDP",
+   "w": "D",
+   "ids": [
+    "qa",
+    "qv",
+    "q",
+    "Tq"
+   ],
+   "now": "Tạo báo giá cố định, chia sẻ link và ghi quyết định riêng.",
+   "h": "Xem không tự duyệt. Core khóa quyết định theo báo giá.",
+   "s": "Chưa giữ lịch dự kiến có hạn theo thời điểm khách trả lời.",
+   "state": "P"
+  },
+  {
+   "id": "02.02",
+   "g": "02",
+   "title": "Giá và phạm vi",
+   "slug": "gia-2",
+   "name": "Cần đến khảo sát trước",
+   "action": "Thợ chốt phí đến và kiểm tra",
+   "hard": "Khách đồng ý khảo sát chỉ cho phép thực hiện phần khảo sát. Muốn sửa phải được duyệt riêng.",
+   "soft": "Thợ có thể hẹn khảo sát miễn phí. Nhắc báo lại giá sau khi kiểm tra.",
+   "end": "Rõ phí, kể cả bằng 0, và phạm vi lần đến đầu.",
+   "code": "PMM",
+   "w": "D",
+   "ids": [
+    "pro",
+    "view",
+    "saveq",
+    "V5"
+   ],
+   "now": "Có giá gọi đến công khai. Chưa tách lượt chỉ khảo sát khỏi phần sửa.",
+   "h": "Cần chặn sửa ngoài phần khảo sát được duyệt.",
+   "s": "Thiếu hẹn trả kết quả và phí khảo sát bằng 0 theo lần.",
+   "state": "P"
+  },
+  {
+   "id": "02.03",
+   "g": "02",
+   "title": "Giá và phạm vi",
+   "slug": "gia-3",
+   "name": "Tính theo giờ và vật tư",
+   "action": "Thợ chốt đơn giá và giới hạn",
+   "hard": "Chưa rõ cách tính thì chưa bắt đầu phần tính phí. Cần đơn giá, vật tư và mốc phải xin thêm.",
+   "soft": "Thợ có thể tiếp tục trong hạn mức. Nhắc trước khi chạm mức đã hẹn.",
+   "end": "Khách đồng ý nguyên tắc tính và mốc duyệt lại.",
+   "code": "PMM",
+   "w": "D",
+   "ids": [
+    "qa",
+    "items",
+    "lines"
+   ],
+   "now": "Có đơn giá, giờ lẻ và vật tư. Chưa có trần chi phí của công việc.",
+   "h": "Thiếu chốt cách tính và hạn mức trước khi làm.",
+   "s": "Chưa cảnh báo khi sắp dùng hết mức.",
+   "state": "P"
+  },
+  {
+   "id": "02.04",
+   "g": "02",
+   "title": "Giá và phạm vi",
+   "slug": "gia-4",
+   "name": "Đã thỏa thuận ngoài app",
+   "action": "Thợ ghi lại thỏa thuận",
+   "hard": "Không gắn nhãn khách đã duyệt qua link. Cần người đồng ý, thời điểm, nội dung và hình thức đồng ý.",
+   "soft": "Thợ có thể đề nghị khách xác nhận bằng văn bản. Xem lại trước việc phát sinh.",
+   "end": "Đã có căn cứ được chấp nhận theo chính sách của doanh nghiệp.",
+   "code": "MMM",
+   "w": "D",
+   "ids": [
+    "data",
+    "notes",
+    "go"
+   ],
+   "now": "Có ghi chú tự do, chưa có thỏa thuận ngoài app để kiểm tra.",
+   "h": "Thiếu người duyệt, giờ, phạm vi, hình thức và căn cứ.",
+   "s": "Thiếu yêu cầu xác nhận lại bằng văn bản nếu cần.",
+   "state": "M"
+  },
+  {
+   "id": "02.05",
+   "g": "02",
+   "title": "Giá và phạm vi",
+   "slug": "gia-5",
+   "name": "Báo giá chờ, hết hạn hoặc bị từ chối",
+   "action": "Thợ hỏi lại, sửa hoặc kết thúc",
+   "hard": "Không thi công theo bản hết hạn hay bị từ chối. Muốn tiếp tục phải có thỏa thuận mới.",
+   "soft": "Thợ có thể liên hệ lại vào ngày khách hẹn. Khách từ chối dứt điểm thì dừng nhắc.",
+   "end": "Có bản mới hoặc kết thúc đề nghị và xử lý riêng lịch đã có.",
+   "code": "PPP",
+   "w": "D",
+   "ids": [
+    "q",
+    "Tdecl",
+    "saveq",
+    "V4"
+   ],
+   "now": "Link hết hạn bị từ chối. Từ chối quote riêng không tạo job. Job tay đã liên kết vẫn bắt đầu được.",
+   "h": "Phải kiểm tra có thỏa thuận khác còn hiệu lực trước khi làm phần bị từ chối.",
+   "s": "Thiếu ngày hỏi lại và dừng liên hệ theo quyết định.",
+   "state": "P"
+  },
+  {
+   "id": "02.06",
+   "g": "02",
+   "title": "Giá và phạm vi",
+   "slug": "gia-6",
+   "name": "Đã duyệt, không cần cọc",
+   "action": "Thợ ghép việc và chốt lịch",
+   "hard": "Không tạo hai job khi khách bấm lại. Tìm đúng kết quả duyệt cũ trước khi tạo mới.",
+   "soft": "Thợ có thể xin thời gian phù hợp nếu khách chưa chọn lịch.",
+   "end": "Một việc gắn đúng bản đã duyệt và đúng khách.",
+   "code": "DDD",
+   "w": "K",
+   "ids": [
+    "q",
+    "Tq",
+    "Tquote",
+    "sched",
+    "Tslot"
+   ],
+   "now": "Duyệt tạo hoặc nối đúng job. Khi chưa hẹn, màn Job cho nhập lịch.",
+   "h": "Khóa khi quyết định và dùng lại kết quả khi thử lại.",
+   "s": "Cho bổ sung giờ và địa chỉ sau khi đồng ý.",
+   "state": "D"
+  },
+  {
+   "id": "02.07",
+   "g": "02",
+   "title": "Giá và phạm vi",
+   "slug": "gia-7",
+   "name": "Phải đặt cọc",
+   "action": "Thợ đối chiếu giao dịch cọc",
+   "hard": "Nếu hai bên đã quy định trả cọc trước, chỉ xác nhận điều kiện này sau khi có giao dịch hợp lệ hoặc thỏa thuận thay thế.",
+   "soft": "Có thể giữ chỗ tạm tới hạn cọc. Thợ kiểm tra lại khi đến hạn.",
+   "end": "Cọc đã xác nhận một lần, điều kiện thay đổi hoặc đã giải phóng lịch.",
+   "code": "PPP",
+   "w": "D",
+   "ids": [
+    "dec",
+    "Tdeposit",
+    "qa",
+    "go"
+   ],
+   "now": "Core tính cọc và có kiểm thử thanh toán. Không thấy cấu hình cọc trong trình báo giá Free/Solo.",
+   "h": "Chưa đối chiếu điều kiện cọc trước khi nhận lịch chính thức.",
+   "s": "Thiếu giữ chỗ tạm và hạn xem lại cọc.",
+   "state": "P"
+  },
+  {
+   "id": "02.08",
+   "g": "02",
+   "title": "Giá và phạm vi",
+   "slug": "gia-8",
+   "name": "Đổi phạm vi trước khi đi",
+   "action": "Thợ gửi lại phần thay đổi",
+   "hard": "Không thay giá đã duyệt một cách âm thầm. Chốt bản mới và giữ bản trước để đối chiếu.",
+   "soft": "Thợ có thể giữ lịch cũ nếu thời lượng vẫn phù hợp. Hỏi lại trước khi đi.",
+   "end": "Khách chọn phạm vi có hiệu lực, lịch và cọc đã khớp.",
+   "code": "PPP",
+   "w": "D",
+   "ids": [
+    "saveq",
+    "sendq",
+    "qv",
+    "move"
+   ],
+   "now": "Khóa báo giá đã đưa đi chia sẻ. Có thể đổi lịch riêng.",
+   "h": "Thiếu mối liên hệ giữa bản cũ và bản thay thế được duyệt.",
+   "s": "Chưa nhắc rà giờ, thời lượng và cọc khi đổi phạm vi.",
+   "state": "P"
+  },
+  {
+   "id": "03.01",
+   "g": "03",
+   "title": "Lịch hẹn",
+   "slug": "lich-1",
+   "name": "Đã đủ thông tin",
+   "action": "Thợ chốt khung giờ với khách",
+   "hard": "Chưa có giờ và địa chỉ cần thiết thì chưa thể xác nhận lần đến. Bổ sung trước khi điều đi.",
+   "soft": "Thợ có thể điều chỉnh thời lượng ước tính trước giờ hẹn.",
+   "end": "Có người làm, điểm đến và khung giờ đã thống nhất.",
+   "code": "DPP",
+   "w": "F",
+   "ids": [
+    "sched",
+    "pre",
+    "new",
+    "Tslot",
+    "V13"
+   ],
+   "now": "Đặt được giờ, địa chỉ và thời lượng cho job. Một số nguồn tạo có điều kiện khác nhau.",
+   "h": "Chưa chặn đồng nhất điểm đến không đủ và giờ tự sinh của job tay.",
+   "s": "Có chỉnh thời lượng lúc đặt lịch, chưa xác nhận lại mọi thay đổi trước khi đi.",
+   "state": "P"
+  },
+  {
+   "id": "03.02",
+   "g": "03",
+   "title": "Lịch hẹn",
+   "slug": "lich-2",
+   "name": "Chưa có người làm",
+   "action": "Chủ việc nhận hoặc phân công",
+   "hard": "Không giao việc cho người không có quyền. Chỉ người hợp lệ mới nhận thông tin của khách.",
+   "soft": "Chủ việc có thể giữ chỗ dự kiến và xem lại trước giờ đã hứa.",
+   "end": "Có người chịu trách nhiệm hoặc đã trả lịch cho khách.",
+   "code": "MPM",
+   "w": "J",
+   "ids": [
+    "data",
+    "mk",
+    "scope"
+   ],
+   "now": "Có chủ việc và trường phân công. Chưa có danh sách chờ người nhận trên Free/Solo.",
+   "h": "Có giới hạn hồ sơ, còn thiếu chốt người được giao theo từng lần đến.",
+   "s": "Thiếu giữ chỗ và hẹn kiểm tra người làm.",
+   "state": "M"
+  },
+  {
+   "id": "03.03",
+   "g": "03",
+   "title": "Lịch hẹn",
+   "slug": "lich-3",
+   "name": "Trùng giờ hoặc thiếu giờ di chuyển",
+   "action": "Thợ so hai lịch",
+   "hard": "Không tự dời hẹn đã xác nhận. Cần chốt với bên bị ảnh hưởng trước khi đổi.",
+   "soft": "Thợ có thể giữ hai khung dự kiến nếu sắp xếp được. Kiểm tra lại trước khi xác nhận.",
+   "end": "Có kế hoạch đến khả thi và người liên quan biết thay đổi.",
+   "code": "MMP",
+   "w": "F",
+   "ids": [
+    "moveapi",
+    "new",
+    "V9"
+   ],
+   "now": "Core cho lưu hai lịch trùng hoàn toàn. Có thể xem lịch và sửa riêng từng job.",
+   "h": "Không có căn cứ đã xác nhận đổi giờ với người bị ảnh hưởng.",
+   "s": "Thiếu cảnh báo trùng và thời gian di chuyển. Có thao tác dời tay.",
+   "state": "M"
+  },
+  {
+   "id": "03.04",
+   "g": "03",
+   "title": "Lịch hẹn",
+   "slug": "lich-4",
+   "name": "Khách hoặc thợ xin dời",
+   "action": "Thợ thống nhất giờ thay thế",
+   "hard": "Không ghi đè lịch mới hơn. Đọc lại lịch, đối chiếu và xác nhận giờ cuối cùng.",
+   "soft": "Thợ có thể chờ khách chọn giờ. Nhắc đúng ngày hẹn trả lời.",
+   "end": "Lưu lần thay đổi, biết ai đã nhận thông tin và giờ nào còn hiệu lực.",
+   "code": "DDP",
+   "w": "F",
+   "ids": [
+    "move",
+    "moveapi",
+    "Tmove",
+    "V10"
+   ],
+   "now": "Đổi lịch có kiểm tra phiên bản, đọc lại khi xung đột. Không tự báo khách.",
+   "h": "Từ chối lịch cũ và cho đối chiếu bản mới.",
+   "s": "Thiếu trạng thái chờ khách chọn giờ và mốc liên hệ lại.",
+   "state": "P"
+  },
+  {
+   "id": "03.05",
+   "g": "03",
+   "title": "Lịch hẹn",
+   "slug": "lich-5",
+   "name": "Trễ giờ trong ngày",
+   "action": "Thợ cập nhật giờ đến",
+   "hard": "Không ghi đã tới chỉ vì tới giờ hẹn. Cần xác nhận thực tế.",
+   "soft": "Thợ được tiếp tục đi hoặc gọi để dời. Nhắc ở mốc hẹn mới nếu chưa tới.",
+   "end": "Đã tới, dời lịch hoặc hủy theo xác nhận.",
+   "code": "PPP",
+   "w": "F",
+   "ids": [
+    "today",
+    "eta",
+    "move"
+   ],
+   "now": "Today có báo quá giờ trong ngày và có thao tác dời lịch trước khi khởi hành.",
+   "h": "Không tự ghi đến theo đồng hồ, nhưng chưa có bước xác nhận đến độc lập ở app.",
+   "s": "Thiếu hẹn ETA mới rồi nhắc nếu tiếp tục trễ.",
+   "state": "P"
+  },
+  {
+   "id": "03.06",
+   "g": "03",
+   "title": "Lịch hẹn",
+   "slug": "lich-6",
+   "name": "Đã qua ngày hẹn",
+   "action": "Thợ rà lại lần đến",
+   "hard": "Không tự ghi khách vắng hay hủy. Hỏi lại kết quả trước khi thay đổi.",
+   "soft": "Thợ có thể đặt giờ kiểm tra lại nếu đang chờ khách.",
+   "end": "Biết việc đã diễn ra, cần hẹn lại hay dừng.",
+   "code": "PPP",
+   "w": "E",
+   "ids": [
+    "list",
+    "today",
+    "day",
+    "V1"
+   ],
+   "now": "Lịch cũ còn ở Jobs. Today bỏ qua UPCOMING ngày trước.",
+   "h": "Không tự hủy theo ngày, chưa yêu cầu xác minh kết quả.",
+   "s": "Thiếu nhắc rà và mốc hỏi lại.",
+   "state": "P"
+  },
+  {
+   "id": "03.07",
+   "g": "03",
+   "title": "Lịch hẹn",
+   "slug": "lich-7",
+   "name": "Khách muốn hủy trước khi đi",
+   "action": "Thợ kiểm tra cam kết còn lại",
+   "hard": "Không giải phóng nhầm lịch hoặc cọc. Đối chiếu đúng lần hẹn và bên yêu cầu.",
+   "soft": "Thợ có thể đề xuất dời nếu khách còn nhu cầu. Chờ tới giờ đã hẹn.",
+   "end": "Thống nhất dời lần đến hoặc hủy cả việc.",
+   "code": "PPP",
+   "w": "G",
+   "ids": [
+    "move",
+    "tv",
+    "view"
+   ],
+   "now": "Có dời lịch. API hủy được, màn Job thiếu thao tác hủy lịch đã nhận.",
+   "h": "Chưa tách bỏ lần hẹn với hủy cả việc hoặc đối chiếu cọc.",
+   "s": "Cho dời lịch nhưng thiếu chờ khách trả lời trước khi xử lý.",
+   "state": "P"
+  },
+  {
+   "id": "03.08",
+   "g": "03",
+   "title": "Lịch hẹn",
+   "slug": "lich-8",
+   "name": "Thợ lỡ hẹn, khách vẫn chờ",
+   "action": "Thợ nhận trách nhiệm và liên hệ khách",
+   "hard": "Không ghi khách vắng hoặc tự thu phí đến. Cần xác minh có ai đã đến và ghi nhận kết quả thật.",
+   "soft": "Thợ có thể đề nghị giờ thay thế. Nhắc nội bộ đến mốc đã hứa gọi lại, không tự gửi tin.",
+   "end": "Khách chấp thuận lịch mới hoặc yêu cầu dừng và đã xử lý cam kết cũ.",
+   "code": "MMM",
+   "w": "F",
+   "ids": [
+    "today",
+    "data",
+    "dates"
+   ],
+   "now": "Có ngày giờ lịch, không có kết quả thợ lỡ hẹn.",
+   "h": "Chưa xác minh bên vắng và căn cứ phí đến.",
+   "s": "Thiếu mốc thợ phải gọi lại, dời hoặc giải quyết cam kết.",
+   "state": "M"
+  },
+  {
+   "id": "04.01",
+   "g": "04",
+   "title": "Di chuyển",
+   "slug": "di-1",
+   "name": "Chọn chia sẻ hành trình",
+   "action": "Thợ kiểm tra người nhận rồi vuốt hoặc xác nhận",
+   "hard": "Không chia sẻ khi sai người, sai hồ sơ hoặc chưa có chủ ý. Tải lại và xác nhận đúng người.",
+   "soft": "Thợ có thể đi mà không chia sẻ. Chỉ đề nghị lại khi thợ chủ động chọn.",
+   "end": "Có một phiên đúng job và biết kết quả gửi link.",
+   "code": "DDD",
+   "w": "K",
+   "ids": [
+    "trip",
+    "go",
+    "ack",
+    "live",
+    "sms",
+    "Ttap",
+    "Tmissing"
+   ],
+   "now": "Kéo đủ hoặc chạm xác nhận, đọc lại người nhận, hiển thị kết quả SMS và có cách làm tại chỗ.",
+   "h": "Từ chối dữ liệu người nhận đã đổi và thao tác chưa xác nhận.",
+   "s": "Có thể không chia sẻ và tự mở lại khi cần.",
+   "state": "D"
+  },
+  {
+   "id": "04.02",
+   "g": "04",
+   "title": "Di chuyển",
+   "slug": "di-2",
+   "name": "Đã ở địa điểm, không cần chia sẻ",
+   "action": "Thợ xác nhận có mặt",
+   "hard": "Không bật tracking hoặc gửi SMS khi chọn làm tại chỗ. Phải chọn chia sẻ riêng nếu thực sự cần.",
+   "soft": "Thợ có thể bỏ qua chỉ đường và xem phạm vi ngay.",
+   "end": "Đã kiểm tra địa điểm và phạm vi lần đến.",
+   "code": "DDP",
+   "w": "B",
+   "ids": [
+    "ack",
+    "go",
+    "Ttap",
+    "Tfree"
+   ],
+   "now": "Start work now chỉ đổi trạng thái. Free có thanh bắt đầu trực tiếp.",
+   "h": "Không gửi SMS hoặc mở phiên chia sẻ trong nhánh tại chỗ.",
+   "s": "Có thể bỏ qua chỉ đường, thiếu bước xem phạm vi đã thống nhất.",
+   "state": "P"
+  },
+  {
+   "id": "04.03",
+   "g": "04",
+   "title": "Di chuyển",
+   "slug": "di-3",
+   "name": "Thiếu số hoặc gửi SMS lỗi",
+   "action": "Thợ kiểm tra kết quả giao tin",
+   "hard": "Không báo đã gửi nếu chưa được xác nhận. Kiểm tra chuyến hiện tại trước khi thử lại.",
+   "soft": "Thợ có thể tự liên lạc với khách hoặc tiếp tục đi. Nhắc lại nếu cần giao link.",
+   "end": "Có kết quả liên lạc hoặc quyết định tiếp tục không gửi.",
+   "code": "DDP",
+   "w": "B",
+   "ids": [
+    "sms",
+    "live",
+    "Tmissing"
+   ],
+   "now": "Phân biệt gửi, chưa gửi và chưa rõ. Có link chia sẻ thủ công.",
+   "h": "Không khẳng định gửi SMS khi chưa có kết quả.",
+   "s": "Có thể liên hệ lại nhưng thiếu mốc theo dõi giao link.",
+   "state": "P"
+  },
+  {
+   "id": "04.04",
+   "g": "04",
+   "title": "Di chuyển",
+   "slug": "di-4",
+   "name": "Tới địa điểm",
+   "action": "Thợ kết thúc chia sẻ và xác nhận đến",
+   "hard": "Không để link tiếp tục phát tọa độ sau khi kết thúc. Nếu chưa có phản hồi, kiểm tra lại phiên từ máy chủ.",
+   "soft": "Thợ có thể kiểm tra đúng lối vào trước khi đánh dấu đến.",
+   "end": "Đã chốt lần đến và biết chắc phiên chia sẻ đã dừng.",
+   "code": "PPM",
+   "w": "B",
+   "ids": [
+    "go",
+    "end",
+    "view",
+    "Tlive"
+   ],
+   "now": "App gọi dừng theo dõi rồi bắt đầu làm. Lỗi end-commute bị bỏ qua.",
+   "h": "Thiếu xác nhận phiên đã dừng và thử lại khi kết quả chưa rõ.",
+   "s": "Thiếu bước kiểm tra lối vào trước khi đánh dấu đến.",
+   "state": "P"
+  },
+  {
+   "id": "04.05",
+   "g": "04",
+   "title": "Di chuyển",
+   "slug": "di-5",
+   "name": "Không có GPS, mất mạng hoặc gói không hỗ trợ",
+   "action": "Thợ đi không chia sẻ",
+   "hard": "Không giả lập vị trí trực tiếp. Muốn chia sẻ lại phải có quyền, kết nối và thao tác chủ động.",
+   "soft": "Thợ vẫn được làm tại chỗ nếu đủ điều kiện. Có thể mở lại bản đồ khi cần.",
+   "end": "Đã tới hoặc có quyết định dời lần hẹn.",
+   "code": "DPD",
+   "w": "B",
+   "ids": [
+    "trip",
+    "eta",
+    "go",
+    "view",
+    "gps",
+    "live",
+    "Tfree",
+    "Tgps"
+   ],
+   "now": "Thiếu quyền lợi, offline hoặc không có tọa độ vẫn có cách làm tại chỗ. ETA thiếu dữ liệu có trạng thái riêng.",
+   "h": "Không giả tọa độ. Nếu chọn chia sẻ, Core có thể cấp link trước khi điện thoại kiểm tra quyền GPS. Chưa xác minh đủ điều kiện chia sẻ lại.",
+   "s": "Không buộc phải có GPS để bắt đầu việc tại chỗ.",
+   "state": "P"
+  },
+  {
+   "id": "04.06",
+   "g": "04",
+   "title": "Di chuyển",
+   "slug": "di-6",
+   "name": "Đang đi thì khách hủy",
+   "action": "Thợ dừng hành trình, đối chiếu chi phí",
+   "hard": "Không tiếp tục gửi vị trí cho lịch bị hủy. Đảm bảo phiên cũ đã kết thúc.",
+   "soft": "Thợ có thể hẹn lại thay vì hủy cả việc. Kiểm tra phí đến trước khi chốt.",
+   "end": "Đã dừng chia sẻ và biết cần xử lý lần hẹn hay toàn bộ việc.",
+   "code": "PPM",
+   "w": "B",
+   "ids": [
+    "live",
+    "end",
+    "tv",
+    "view"
+   ],
+   "now": "Core có thể hủy job và kết thúc phiên riêng. App chưa có nhánh khách hủy trên đường.",
+   "h": "Chưa gắn kết quả hủy với dừng phiên và thu hồi chia sẻ.",
+   "s": "Chưa đề nghị dời lịch, kiểm tra phí đi lại.",
+   "state": "P"
+  },
+  {
+   "id": "04.07",
+   "g": "04",
+   "title": "Di chuyển",
+   "slug": "di-7",
+   "name": "Quá ETA hoặc chuyến từ hôm trước",
+   "action": "Thợ kiểm tra tình trạng thật",
+   "hard": "Không tự ghi đã đến hay tự bắt đầu làm khi hết ETA. Cần xác nhận của thợ.",
+   "soft": "Thợ có thể cập nhật ETA nếu vẫn di chuyển. Xem lại ở mốc mới.",
+   "end": "Đã tới, dời, dừng hoặc xác nhận vẫn đi với ETA mới.",
+   "code": "PPM",
+   "w": "E",
+   "ids": [
+    "today",
+    "day",
+    "eta",
+    "go"
+   ],
+   "now": "Chuyến cũ vẫn được ưu tiên. Có thời gian di chuyển, không có rà phiên quá hạn.",
+   "h": "Không tự nhận đã tới theo ETA. Thiếu xác minh trạng thái thật của chuyến cũ.",
+   "s": "Thiếu cập nhật ETA và hẹn kiểm tra lại một lần.",
+   "state": "P"
+  },
+  {
+   "id": "05.01",
+   "g": "05",
+   "title": "Tại hiện trường",
+   "slug": "den-1",
+   "name": "Đúng địa điểm và đã được duyệt",
+   "action": "Thợ đối chiếu phạm vi đã chốt",
+   "hard": "Không mở rộng sang hạng mục chưa được duyệt. Xác nhận lại trước khi làm phần khác.",
+   "soft": "Thợ có thể bắt đầu đúng phần đã chốt mà không cần GPS.",
+   "end": "Có căn cứ tính phí và xác nhận bắt đầu thực tế.",
+   "code": "PMP",
+   "w": "D",
+   "ids": [
+    "view",
+    "go",
+    "V4",
+    "V13"
+   ],
+   "now": "Bắt đầu tại chỗ được mà không cần GPS hoặc báo giá.",
+   "h": "Không kiểm tra phần được phép thực hiện trước khi bắt đầu.",
+   "s": "Bỏ qua GPS được, chưa chỉ rõ phần đã chốt.",
+   "state": "P"
+  },
+  {
+   "id": "05.02",
+   "g": "05",
+   "title": "Tại hiện trường",
+   "slug": "den-2",
+   "name": "Vào kiểm tra để báo giá",
+   "action": "Thợ khảo sát rồi đưa ra phương án",
+   "hard": "Không tự chuyển khảo sát thành sửa chữa. Phải có sự đồng ý mới trước khi sửa.",
+   "soft": "Thợ có thể báo giá tại chỗ hoặc hẹn gửi sau. Nhắc ở giờ đã hứa.",
+   "end": "Có quyết định sửa ngay, đặt lần khác hoặc chỉ tính phí khảo sát đã chốt.",
+   "code": "MMM",
+   "w": "D",
+   "ids": [
+    "view",
+    "saveq",
+    "V5"
+   ],
+   "now": "Sau khi đến và bắt đầu, Core từ chối tạo báo giá mới gắn job đang làm.",
+   "h": "Chưa phân tách quyền khảo sát và sửa.",
+   "s": "Thiếu báo giá tại chỗ hoặc hẹn gửi sau cho cùng lần đến.",
+   "state": "M"
+  },
+  {
+   "id": "05.03",
+   "g": "05",
+   "title": "Tại hiện trường",
+   "slug": "den-3",
+   "name": "GPS ở xa hoặc không tin cậy",
+   "action": "Thợ đối chiếu địa chỉ với thực tế",
+   "hard": "Vị trí không chứng minh sự đồng ý của khách. Phải kiểm tra địa điểm đúng và phần được phép làm.",
+   "soft": "Nếu vị trí đủ mới và lệch nhiều, thợ có thể xác nhận thủ công. Khi GPS yếu thì bỏ qua cảnh báo.",
+   "end": "Đã xác minh đúng điểm hoặc sửa địa chỉ trước khi tiếp tục.",
+   "code": "PMP",
+   "w": "F",
+   "ids": [
+    "new",
+    "eta",
+    "go"
+   ],
+   "now": "Cảnh báo địa chỉ mơ hồ khi tạo. Bắt đầu tại chỗ không phụ thuộc vị trí.",
+   "h": "Chưa kiểm tra đúng địa chỉ và phạm vi trước khi làm.",
+   "s": "Không buộc GPS nhưng chưa nhắc khi vị trí tin cậy ở xa.",
+   "state": "P"
+  },
+  {
+   "id": "05.04",
+   "g": "05",
+   "title": "Tại hiện trường",
+   "slug": "den-4",
+   "name": "Khách vắng, khóa cửa, không vào được",
+   "action": "Thợ ghi nhận lần đến và liên hệ",
+   "hard": "Không ghi hoàn thành dịch vụ chưa làm hoặc tự thu phí vắng mặt. Đối chiếu điều khoản đã chốt.",
+   "soft": "Thợ có thể chờ, hẹn giờ gọi lại hoặc rời đi. Hỏi lại khi kết thúc thời gian chờ.",
+   "end": "Có kết quả liên lạc và giờ quay lại, hoặc đã kết thúc lần đến.",
+   "code": "MMM",
+   "w": "G",
+   "ids": [
+    "view",
+    "moveapi",
+    "data"
+   ],
+   "now": "Không có kết quả không vào được hay khách vắng sau khi đến.",
+   "h": "Chưa chặn hoàn tất dịch vụ chưa làm hoặc tự ghi phí vắng mặt.",
+   "s": "Thiếu hẹn chờ, gọi lại, ghi nhận đã rời đi.",
+   "state": "M"
+  },
+  {
+   "id": "05.05",
+   "g": "05",
+   "title": "Tại hiện trường",
+   "slug": "den-5",
+   "name": "Sai địa chỉ hoặc sai khách",
+   "action": "Thợ dừng, kiểm tra người và điểm đến",
+   "hard": "Dừng chia sẻ sai đối tượng. Chỉ tiếp tục sau khi đã xác minh đúng khách và địa chỉ.",
+   "soft": "Thợ có thể gọi đầu mối đã xác thực để tìm lối vào. Xem lại nếu chưa liên hệ được.",
+   "end": "Đúng điểm và liên hệ, hoặc lịch đã được đặt lại.",
+   "code": "PPM",
+   "w": "B",
+   "ids": [
+    "new",
+    "end",
+    "go"
+   ],
+   "now": "Có kiểm tra địa chỉ lúc tạo và rà số khi bắt đầu chia sẻ.",
+   "h": "Thiếu dừng khẩn cấp và xác minh lại khi phát hiện nhầm người sau khi đi.",
+   "s": "Thiếu quy trình liên hệ đúng đầu mối và hẹn lại.",
+   "state": "P"
+  },
+  {
+   "id": "05.06",
+   "g": "05",
+   "title": "Tại hiện trường",
+   "slug": "den-6",
+   "name": "Khách duyệt tại chỗ",
+   "action": "Thợ ghi nhận giá, phạm vi và người duyệt",
+   "hard": "Chưa có căn cứ cho phần phát sinh thì không làm phần đó. Cần xác nhận hợp lệ trước.",
+   "soft": "Thợ có thể làm ngay phần đã duyệt nếu đủ vật tư. Nếu thiếu, hẹn ngày kiểm tra hàng.",
+   "end": "Ghi nhận quyết định đúng lần khảo sát và xác định có thể bắt đầu.",
+   "code": "MMM",
+   "w": "D",
+   "ids": [
+    "saveq",
+    "q",
+    "view",
+    "V5"
+   ],
+   "now": "Có thể duyệt trước khi đi. Chưa duyệt tại chỗ sau khi đã chuyển trạng thái.",
+   "h": "Chưa chặn làm phần phát sinh chưa duyệt.",
+   "s": "Thiếu chọn làm ngay phần được duyệt hoặc chờ vật tư.",
+   "state": "M"
+  },
+  {
+   "id": "05.07",
+   "g": "05",
+   "title": "Tại hiện trường",
+   "slug": "den-7",
+   "name": "Khách từ chối hoặc cần suy nghĩ",
+   "action": "Thợ chốt phần khảo sát riêng",
+   "hard": "Không tính phần sửa bị từ chối. Chỉ đối chiếu phí khảo sát đã thỏa thuận.",
+   "soft": "Thợ có thể hẹn hỏi lại nếu khách cần thời gian. Dừng hỏi khi khách từ chối.",
+   "end": "Đã tách phí lần đến và yêu cầu sửa còn chờ hoặc đã đóng.",
+   "code": "PPM",
+   "w": "D",
+   "ids": [
+    "Tdecl",
+    "saveq",
+    "items"
+   ],
+   "now": "Có từ chối báo giá độc lập. Không có kết quả tài chính riêng cho khảo sát.",
+   "h": "Chưa giới hạn thu đúng phần khảo sát sau khi từ chối sửa.",
+   "s": "Thiếu mốc suy nghĩ và dừng hỏi khi từ chối.",
+   "state": "P"
+  },
+  {
+   "id": "05.08",
+   "g": "05",
+   "title": "Tại hiện trường",
+   "slug": "den-8",
+   "name": "Thiếu điều kiện an toàn hoặc quyền vào",
+   "action": "Thợ dừng phần việc bị ảnh hưởng",
+   "hard": "Không tiếp tục phần chưa được phép. Chỉ tiếp tục khi người có trách nhiệm xác nhận điều kiện đã đủ.",
+   "soft": "Thợ có thể ghi nhận lý do và hẹn kiểm tra lại khi bên phụ trách phản hồi.",
+   "end": "Điều kiện đã được xác nhận hoặc đã dừng việc.",
+   "code": "MMM",
+   "w": "G",
+   "ids": [
+    "tv",
+    "view",
+    "data"
+   ],
+   "now": "Chưa có lần đến bị dừng do điều kiện tiếp cận hoặc an toàn.",
+   "h": "Thiếu điều kiện xác minh cho phép tiếp tục phần bị dừng.",
+   "s": "Thiếu người phụ trách và hạn xem lại.",
+   "state": "M"
+  },
+  {
+   "id": "05.09",
+   "g": "05",
+   "title": "Tại hiện trường",
+   "slug": "den-9",
+   "name": "App nhận trạng thái Arrived riêng",
+   "action": "Thợ kiểm tra mục đích lần đến",
+   "hard": "Chưa được tính thời gian sửa từ lúc tới. Phải xác nhận có thể vào và được phép làm phần tương ứng.",
+   "soft": "Có thể chờ khách, chuyển qua khảo sát hoặc ghi lại việc không vào được. Kiểm tra lại khi hết giờ hẹn chờ.",
+   "end": "Biết kết quả lần đến, xác nhận bước làm hoặc dời hẹn và dừng chia sẻ cũ.",
+   "code": "PMM",
+   "w": "B",
+   "ids": [
+    "tv",
+    "view",
+    "day"
+   ],
+   "now": "Core có ARRIVED. Bộ chọn thao tác chính màn Job không xử lý riêng trạng thái này.",
+   "h": "Chưa xác minh có thể vào và được làm trước khi tính công.",
+   "s": "Thiếu lựa chọn chờ, khảo sát hoặc không vào được.",
+   "state": "P"
+  },
+  {
+   "id": "06.01",
+   "g": "06",
+   "title": "Thi công",
+   "slug": "lam-1",
+   "name": "Hoàn thành trong một lần",
+   "action": "Thợ kiểm tra kết quả theo thỏa thuận",
+   "hard": "Không đánh dấu xong khi còn hạng mục bắt buộc. Cần làm xong hoặc thống nhất giảm phạm vi.",
+   "soft": "Thợ có thể bổ sung ghi chú và ảnh trước bàn giao.",
+   "end": "Mọi hạng mục đã được kiểm tra hoặc có thay đổi được duyệt.",
+   "code": "PMP",
+   "w": "G",
+   "ids": [
+    "go",
+    "view",
+    "photo"
+   ],
+   "now": "Đổi sang hoàn tất, có ghi chú và ảnh.",
+   "h": "Chưa so hạng mục còn lại với phạm vi đã duyệt.",
+   "s": "Có thể thêm bằng chứng, chưa nhắc kiểm tra trước bàn giao.",
+   "state": "P"
+  },
+  {
+   "id": "06.02",
+   "g": "06",
+   "title": "Thi công",
+   "slug": "lam-2",
+   "name": "Thiếu linh kiện",
+   "action": "Thợ kết thúc lần đến và hẹn kiểm tra hàng",
+   "hard": "Không đóng toàn bộ việc chỉ vì rời công trường. Cần ghi phần còn lại và ai lo vật tư.",
+   "soft": "Thợ có thể tiếp tục việc khác. Nhắc vào ngày nhà cung cấp hẹn trả lời.",
+   "end": "Đã có linh kiện hoặc phương án thay thế được khách chấp thuận.",
+   "code": "MMM",
+   "w": "G",
+   "ids": [
+    "data",
+    "tv",
+    "view"
+   ],
+   "now": "Có trường vật tư. Không có bước kết thúc lần đến để chờ hàng.",
+   "h": "Thiếu chốt phần còn lại và người đặt hàng trước khi dừng.",
+   "s": "Thiếu ngày kiểm tra nhà cung cấp.",
+   "state": "M"
+  },
+  {
+   "id": "06.03",
+   "g": "06",
+   "title": "Thi công",
+   "slug": "lam-3",
+   "name": "Phát hiện hỏng thêm",
+   "action": "Thợ tách phần phát sinh và xin duyệt",
+   "hard": "Không làm hoặc thu phần vượt thỏa thuận. Cần duyệt phần chênh lệch trước khi tính thêm.",
+   "soft": "Thợ có thể tiếp tục phần cũ độc lập. Nhắc khi cần quyết định để làm tiếp.",
+   "end": "Đã có quyết định, giá mới và ảnh hưởng tới lịch.",
+   "code": "MMM",
+   "w": "D",
+   "ids": [
+    "extra",
+    "items",
+    "Tsync",
+    "V5"
+   ],
+   "now": "Thêm dòng khi lập hóa đơn được. Chưa có yêu cầu duyệt phát sinh lúc đang làm.",
+   "h": "Thiếu ràng buộc với đồng ý trước khi làm hoặc thu thêm.",
+   "s": "Chưa tách phần làm tiếp và mốc xin quyết định.",
+   "state": "M"
+  },
+  {
+   "id": "06.04",
+   "g": "06",
+   "title": "Thi công",
+   "slug": "lam-4",
+   "name": "Khách duyệt một phần hoặc từ chối",
+   "action": "Thợ cập nhật phần sẽ thực hiện",
+   "hard": "Không gộp các phương án thay thế hoặc dòng bị từ chối. Chỉ giữ phần được duyệt.",
+   "soft": "Thợ có thể dời phần chưa quyết định và hẹn trao đổi riêng.",
+   "end": "Phạm vi còn lại rõ ràng và có thể làm tiếp, hoặc dừng nếu không thể tách.",
+   "code": "PPM",
+   "w": "D",
+   "ids": [
+    "q",
+    "Topt",
+    "items"
+   ],
+   "now": "Core cho chọn phương án lúc duyệt báo giá ban đầu. Chưa có thay đổi giữa công việc.",
+   "h": "Thiếu ràng buộc dòng phát sinh với quyết định từng phần.",
+   "s": "Thiếu lịch xử lý phần còn chờ và lý do dừng.",
+   "state": "P"
+  },
+  {
+   "id": "06.05",
+   "g": "06",
+   "title": "Thi công",
+   "slug": "lam-5",
+   "name": "Chờ khách, bên khác hoặc điều kiện làm việc",
+   "action": "Thợ ghi rõ lý do và người cần trả lời",
+   "hard": "Không báo xong khi điều kiện thực hiện chưa đủ. Cần kết quả xác nhận trước khi làm tiếp.",
+   "soft": "Thợ có thể chọn mốc kiểm tra thay vì nhận nhắc mỗi ngày.",
+   "end": "Đã có phản hồi, mốc theo dõi mới hoặc quyết định dừng.",
+   "code": "MMM",
+   "w": "G",
+   "ids": [
+    "data",
+    "tv",
+    "dates"
+   ],
+   "now": "Ghi chú không thể hiện rõ đang chờ ai và đến khi nào.",
+   "h": "Chưa chặn chốt toàn bộ khi một phần còn vướng.",
+   "s": "Thiếu mốc lấy phản hồi và điều kiện đổi người xử lý.",
+   "state": "M"
+  },
+  {
+   "id": "06.06",
+   "g": "06",
+   "title": "Thi công",
+   "slug": "lam-6",
+   "name": "Quay lại cùng hạng mục",
+   "action": "Thợ hẹn lần tiếp theo cho cùng việc",
+   "hard": "Không tính lại phần đã ghi hoặc tạo trùng việc. Đối chiếu lịch sử lần trước trước khi tiếp tục.",
+   "soft": "Thợ có thể đổi giờ quay lại sau khi thống nhất. Nhắc theo lịch mới.",
+   "end": "Có lịch tiếp theo, phần còn làm và phần đã tính được giữ riêng.",
+   "code": "MMM",
+   "w": "G",
+   "ids": [
+    "data",
+    "moveapi",
+    "V3",
+    "V6"
+   ],
+   "now": "Không dời job đã bắt đầu sang một lần đến tiếp theo được.",
+   "h": "Chưa nhận diện cùng hạng mục để tránh tính trùng khi quay lại.",
+   "s": "Thiếu lịch theo từng lần đến.",
+   "state": "M"
+  },
+  {
+   "id": "06.07",
+   "g": "06",
+   "title": "Thi công",
+   "slug": "lam-7",
+   "name": "Làm nhiều ngày hoặc qua nửa đêm",
+   "action": "Thợ xác nhận kế hoạch còn lại",
+   "hard": "Không tính toàn bộ thời gian qua đêm là giờ công. Cần đối chiếu các khoảng làm thực tế.",
+   "soft": "Thợ có thể xác nhận vẫn làm và hẹn mốc mới. Chưa qua mốc thì không nhắc.",
+   "end": "Đã chốt lần làm hiện tại và biết giờ tiếp tục hoặc giờ bàn giao.",
+   "code": "PMM",
+   "w": "G",
+   "ids": [
+    "today",
+    "data",
+    "schema",
+    "Tday"
+   ],
+   "now": "Có giờ dự kiến qua nửa đêm. Chưa có từng khoảng làm thực tế.",
+   "h": "Thiếu đối chiếu giờ công từng lần và phần qua đêm.",
+   "s": "Thiếu xác nhận vẫn làm và dời mốc kiểm tra.",
+   "state": "P"
+  },
+  {
+   "id": "06.08",
+   "g": "06",
+   "title": "Thi công",
+   "slug": "lam-8",
+   "name": "Dừng giữa chừng hoặc bàn giao người khác",
+   "action": "Chủ việc kiểm đếm phần đã thực hiện",
+   "hard": "Không chuyển quyền truy cập cho người chưa được phép. Đối chiếu người nhận và nghĩa vụ còn lại.",
+   "soft": "Chủ việc có thể sắp xếp lại người làm. Nhắc khi tới giờ bàn giao.",
+   "end": "Có người nhận tiếp hoặc có kết quả chấm dứt đã thống nhất.",
+   "code": "MPM",
+   "w": "J",
+   "ids": [
+    "scope",
+    "data",
+    "tv"
+   ],
+   "now": "Có quyền hồ sơ và trường phân công. Chưa có bàn giao phần dở cho người khác trong app này.",
+   "h": "Thiếu xác nhận nhận việc và danh sách phần còn lại.",
+   "s": "Thiếu nhắc tại mốc bàn giao.",
+   "state": "M"
+  },
+  {
+   "id": "06.09",
+   "g": "06",
+   "title": "Thi công",
+   "slug": "lam-9",
+   "name": "Sắp vượt giới hạn chi phí",
+   "action": "Thợ báo khách phần đã dùng và phần dự kiến thêm",
+   "hard": "Không làm phần tính phí vượt mức đã chốt khi chưa có đồng ý mới. Cần quyết định cho khoản tăng.",
+   "soft": "Thợ có thể làm phần còn nằm trong mức đã duyệt và đặt mốc hỏi lại trước khi vượt.",
+   "end": "Có giới hạn mới, thu hẹp phần làm hoặc thống nhất dừng.",
+   "code": "MMM",
+   "w": "D",
+   "ids": [
+    "extra",
+    "items",
+    "qa"
+   ],
+   "now": "Có đơn giá và tổng, chưa có giới hạn cho việc đang thực hiện.",
+   "h": "Không chặn vượt mức chưa được duyệt thêm.",
+   "s": "Chưa cảnh báo gần chạm mức.",
+   "state": "M"
+  },
+  {
+   "id": "07.01",
+   "g": "07",
+   "title": "Bàn giao",
+   "slug": "xong-1",
+   "name": "Đã hoàn thành toàn bộ",
+   "action": "Thợ ghi kết quả và giờ hoàn tất",
+   "hard": "Không coi bàn giao là đã thanh toán. Cần đối chiếu chứng từ riêng trước khi ghi nhận tiền.",
+   "soft": "Có thể hoàn tất rồi lập hóa đơn sau. Nhắc khi đến mốc lập hóa đơn.",
+   "end": "Kết quả đã được ghi và biết còn bước thu phí nào.",
+   "code": "DDP",
+   "w": "H",
+   "ids": [
+    "go",
+    "ack",
+    "Tquote",
+    "Tdt"
+   ],
+   "now": "Đánh dấu xong rồi chọn tạo hóa đơn hoặc Later. Tách trạng thái tiền.",
+   "h": "Hoàn thành không tự ghi đã thu.",
+   "s": "Có Later, chưa nhắc lại đúng mốc.",
+   "state": "P"
+  },
+  {
+   "id": "07.02",
+   "g": "07",
+   "title": "Bàn giao",
+   "slug": "xong-2",
+   "name": "Đã xong một phần",
+   "action": "Thợ ghi khối lượng và phần còn lại",
+   "hard": "Chưa đóng toàn bộ việc nếu khách vẫn chờ phần còn lại. Chỉ đóng khi làm xong hoặc giảm phạm vi được đồng ý.",
+   "soft": "Thợ có thể hẹn ngày tiếp theo. Nhắc ở mốc đã hứa.",
+   "end": "Đã thống nhất phần còn lại và lần xử lý sau.",
+   "code": "MMM",
+   "w": "G",
+   "ids": [
+    "tv",
+    "view",
+    "V6"
+   ],
+   "now": "Chưa có kết quả hoàn tất một phần trong app.",
+   "h": "Chưa ngăn đóng toàn bộ khi còn việc hoặc thiếu xác nhận giảm phạm vi.",
+   "s": "Thiếu hẹn lần sau và mốc nhắc.",
+   "state": "M"
+  },
+  {
+   "id": "07.03",
+   "g": "07",
+   "title": "Bàn giao",
+   "slug": "xong-3",
+   "name": "Khách vắng hoặc chưa ký",
+   "action": "Thợ lưu bằng chứng thực tế",
+   "hard": "Không ký hộ hoặc ghi khách đã nghiệm thu. Nếu thỏa thuận yêu cầu chữ ký thì cần đúng người xác nhận.",
+   "soft": "Có thể ghi thợ đã làm xong, chờ xác nhận riêng. Hẹn giờ liên hệ lại.",
+   "end": "Có kết quả xác nhận hoặc quyết định xử lý ngoại lệ được ghi rõ.",
+   "code": "PPP",
+   "w": "H",
+   "ids": [
+    "sig",
+    "proof",
+    "ok",
+    "Tqueue"
+   ],
+   "now": "Có chữ ký trên hóa đơn và dịch vụ bằng chứng. Endpoint duyệt hoàn thành chỉ kiểm tra rồi trả thành công.",
+   "h": "Thiếu xác nhận đúng người và điều kiện bắt buộc ký theo thỏa thuận.",
+   "s": "Có lưu chứng cứ, không có mốc hỏi lại khi khách vắng.",
+   "state": "P"
+  },
+  {
+   "id": "07.04",
+   "g": "07",
+   "title": "Bàn giao",
+   "slug": "xong-4",
+   "name": "Khách phản đối chất lượng",
+   "action": "Thợ ghi hạng mục tranh chấp",
+   "hard": "Không ghi khách đã chấp nhận, không tự xóa tiền. Cần thống nhất cách khắc phục trước khi chốt phần bị phản đối.",
+   "soft": "Thợ có thể hẹn kiểm tra lại. Ngừng nhắc khách về phần đang tranh chấp trong lúc rà soát.",
+   "end": "Có phương án sửa, điều chỉnh hoặc chấp thuận kết quả.",
+   "code": "MMM",
+   "w": "H",
+   "ids": [
+    "proof",
+    "ok",
+    "tv"
+   ],
+   "now": "Có dữ liệu kết quả. Không có nhánh khách phản đối hạng mục.",
+   "h": "Không có trạng thái chờ xử lý phần tranh chấp hoặc quyết định được ghi.",
+   "s": "Thiếu lịch kiểm tra và tạm dừng nhắc phần tranh chấp.",
+   "state": "M"
+  },
+  {
+   "id": "07.05",
+   "g": "07",
+   "title": "Bàn giao",
+   "slug": "xong-5",
+   "name": "Không thu phí hoặc chỉ thu khảo sát",
+   "action": "Thợ đối chiếu điều kiện ban đầu",
+   "hard": "Không tạo khoản thu giả để xóa nhắc. Chỉ tính phí đã thỏa thuận.",
+   "soft": "Có thể lưu lý do miễn phí. Chỉ nhắc khi chưa xác định có thu phí hay không.",
+   "end": "Miễn phí có căn cứ thì kết thúc phần tiền. Có phí thì lập đúng phần này.",
+   "code": "PMM",
+   "w": "H",
+   "ids": [
+    "go",
+    "ack",
+    "write"
+   ],
+   "now": "Để job hoàn tất chưa lập hóa đơn được, không phân biệt miễn phí và chưa xử lý.",
+   "h": "Chưa kiểm tra căn cứ miễn phí hoặc chỉ tính phí khảo sát đã chốt.",
+   "s": "Chưa ghi lý do để dừng nhắc đúng lúc.",
+   "state": "P"
+  },
+  {
+   "id": "07.06",
+   "g": "07",
+   "title": "Bàn giao",
+   "slug": "xong-6",
+   "name": "Quên ghi hoàn thành hôm trước",
+   "action": "Thợ xác nhận thời điểm thực tế",
+   "hard": "Không tự suy ra giờ xong từ ETA. Nếu điều chỉnh thì lưu cả thời điểm xác nhận và căn cứ.",
+   "soft": "Có thể rà lại ảnh, ghi chú hoặc hỏi khách. Nhắc khi hết thời gian kiểm tra đã chọn.",
+   "end": "Kết quả thật được xác nhận một lần và biết việc có cần hóa đơn.",
+   "code": "PMP",
+   "w": "E",
+   "ids": [
+    "transition",
+    "photo",
+    "go",
+    "V13"
+   ],
+   "now": "Có thể hoàn thành muộn. Core lấy giờ hiện tại khi đổi trạng thái.",
+   "h": "Không lưu tách giờ làm xong thực tế và giờ nhập bù.",
+   "s": "Có ảnh và ghi chú để rà, chưa có hẹn xác minh.",
+   "state": "P"
+  },
+  {
+   "id": "07.07",
+   "g": "07",
+   "title": "Bàn giao",
+   "slug": "xong-7",
+   "name": "Đánh dấu hoàn thành nhầm",
+   "action": "Thợ đối chiếu phần chưa xong và chứng từ",
+   "hard": "Không tự lùi trạng thái hay xóa chứng từ. Xác minh sai sót, quyền sửa và tác động tới khoản đã thu.",
+   "soft": "Có thể ghi yêu cầu sửa và tạm ngưng nhắc lập hóa đơn. Chủ việc hẹn rà tới khi có quyết định.",
+   "end": "Có lịch sử điều chỉnh, biết việc còn lại và cách xử lý hóa đơn liên quan.",
+   "code": "PPM",
+   "w": "H",
+   "ids": [
+    "tv",
+    "void",
+    "V14"
+   ],
+   "now": "Không thể quay lại IN_PROGRESS theo chuyển thông thường. Core cho chuyển COMPLETED sang CANCELLED.",
+   "h": "Thiếu thủ tục sửa nhầm có căn cứ, quyền và đối chiếu tiền.",
+   "s": "Thiếu mốc xem lại và tạm ngưng nhắc lập hóa đơn.",
+   "state": "P"
+  },
+  {
+   "id": "08.01",
+   "g": "08",
+   "title": "Hóa đơn",
+   "slug": "don-1",
+   "name": "Lập ngay sau khi xong",
+   "action": "Thợ kiểm tra hóa đơn và dòng tiền",
+   "hard": "Không tạo trùng chứng từ hiệu lực. Tìm cả bản nháp và yêu cầu đang đồng bộ trước khi tạo.",
+   "soft": "Thợ có thể nhập dòng thủ công nếu không có báo giá. Kiểm tra trước khi phát hành.",
+   "end": "Có đúng một hóa đơn gắn đúng khách và công việc.",
+   "code": "DDD",
+   "w": "K",
+   "ids": [
+    "go",
+    "read",
+    "lines",
+    "items",
+    "scope",
+    "Tquote",
+    "V7",
+    "V8"
+   ],
+   "now": "Lập hóa đơn thủ công hoặc theo quote. Server bảo vệ một bản hiệu lực, hàng đợi ngăn trùng job.",
+   "h": "Khóa theo việc, khách, chứng từ còn hiệu lực và khóa thử lại.",
+   "s": "Có thể nhập tay, xem dòng và tổng trước khi phát hành.",
+   "state": "D"
+  },
+  {
+   "id": "08.02",
+   "g": "08",
+   "title": "Hóa đơn",
+   "slug": "don-2",
+   "name": "Đã chọn Later",
+   "action": "Thợ rà việc cần lập hóa đơn",
+   "hard": "Không tự phát hành, không cộng công nợ khi chưa có chứng từ. Xác minh có thu phí, chưa có nháp và không chờ đồng bộ.",
+   "soft": "Thợ có thể hẹn giờ lập sau. Nhắc ở mốc đã chọn, kể cả việc cũ.",
+   "end": "Có nháp, đã phát hành hoặc đã xác nhận lý do không thu phí.",
+   "code": "PPM",
+   "w": "H",
+   "ids": [
+    "go",
+    "list",
+    "read",
+    "V7",
+    "V11",
+    "V12"
+   ],
+   "now": "Later có đường mở lại. Chưa có danh sách đủ điều kiện lập hóa đơn.",
+   "h": "Có kiểm tra chứng từ theo trạng thái, thiếu miễn phí và đối chiếu mọi nháp chờ khi nhắc.",
+   "s": "Thiếu giờ nhắc lập hóa đơn, kể cả với job từ hôm trước.",
+   "state": "P"
+  },
+  {
+   "id": "08.03",
+   "g": "08",
+   "title": "Hóa đơn",
+   "slug": "don-3",
+   "name": "Đã có bản nháp",
+   "action": "Thợ mở lại đúng nháp",
+   "hard": "Không tạo thêm bản khác khi còn nháp hiệu lực. Dùng lại hoặc xử lý hủy hợp lệ trước.",
+   "soft": "Thợ được sửa nháp và hẹn xem lại trước hạn gửi.",
+   "end": "Nháp đã phát hành, thu hợp lệ hoặc đã hủy hiệu lực.",
+   "code": "DDP",
+   "w": "H",
+   "ids": [
+    "ack",
+    "draft",
+    "items",
+    "V7",
+    "V8"
+   ],
+   "now": "Job mở bản đã có. Danh sách có Drafts. Chặn tạo thêm dù khác khóa.",
+   "h": "Mở đúng bản và từ chối tạo trùng.",
+   "s": "Chưa thấy hẹn xem lại và sửa dòng nháp đã lưu ngay từ Job.",
+   "state": "P"
+  },
+  {
+   "id": "08.04",
+   "g": "08",
+   "title": "Hóa đơn",
+   "slug": "don-4",
+   "name": "Giá khác báo giá hoặc đã nhận cọc",
+   "action": "Thợ đối chiếu dòng phát sinh, thuế và cọc",
+   "hard": "Không tự gộp nhiều báo giá hay trừ cọc hai lần. Cần đối chiếu phần được duyệt và số tiền đã ghi nhận.",
+   "soft": "Thợ có thể lưu nháp trong lúc chờ xác nhận. Nhắc trước khi phát hành.",
+   "end": "Đã giải thích chênh lệch và kiểm tra số dư thực tế.",
+   "code": "PPP",
+   "w": "C",
+   "ids": [
+    "items",
+    "extra",
+    "Tdeposit",
+    "Topt",
+    "Tsync"
+   ],
+   "now": "Bảo toàn dòng được duyệt, kiểm tra GST, có xử lý cọc. App cho thêm dòng.",
+   "h": "Chưa buộc đối chiếu phần tăng với quyết định và cọc trên mọi đường lập.",
+   "s": "Có nhập bổ sung. Thiếu báo chênh lệch cần xử lý trước khi gửi.",
+   "state": "P"
+  },
+  {
+   "id": "08.05",
+   "g": "08",
+   "title": "Hóa đơn",
+   "slug": "don-5",
+   "name": "Đủ điều kiện phát hành",
+   "action": "Thợ khóa nội dung và xác định hạn",
+   "hard": "Chưa đủ thông tin bên phát hành theo Core thì dừng phát hành. Bổ sung dữ liệu và kiểm tra người nhận.",
+   "soft": "Cho phép giữ nháp đến khi đủ thông tin. Thợ hẹn lại thời điểm kiểm tra.",
+   "end": "Có số, ngày phát hành, hạn trả và giá trị duy nhất.",
+   "code": "DDP",
+   "w": "H",
+   "ids": [
+    "bill",
+    "items",
+    "display",
+    "Tissuer",
+    "V8"
+   ],
+   "now": "Phát hành lưu ngày, hạn, trạng thái và tránh phát hành lặp. Kiểm tra ABN.",
+   "h": "Core bảo vệ điều kiện phát hành, kiểm tra từ lúc lập nháp.",
+   "s": "Giữ nháp được khi hợp lệ, thiếu mốc xem lại lúc thiếu thông tin.",
+   "state": "P"
+  },
+  {
+   "id": "08.06",
+   "g": "08",
+   "title": "Hóa đơn",
+   "slug": "don-6",
+   "name": "Đã phát hành, chưa rõ khách nhận",
+   "action": "Thợ kiểm tra kênh giao chứng từ",
+   "hard": "Không coi SENT là bằng chứng nhận tin. Không gửi sai người, phải xác minh liên hệ và link còn hiệu lực.",
+   "soft": "Thợ có thể chia sẻ lại cùng hóa đơn nếu khách chưa nhận. Xem lại ở mốc đã hẹn.",
+   "end": "Ghi riêng kết quả giao và số dư. Nếu không giao được thì có người theo dõi.",
+   "code": "PPP",
+   "w": "C",
+   "ids": [
+    "display",
+    "link",
+    "bill",
+    "V8"
+   ],
+   "now": "Ứng dụng biết hủy chia sẻ hoặc chưa xác nhận. SENT trên Core chỉ là phát hành.",
+   "h": "Chưa có xác minh đích thực tế ở bảng chia sẻ của hệ điều hành.",
+   "s": "Có thể chia sẻ lại, thiếu người và hạn theo dõi giao chứng từ.",
+   "state": "P"
+  },
+  {
+   "id": "08.07",
+   "g": "08",
+   "title": "Hóa đơn",
+   "slug": "don-7",
+   "name": "Sai hóa đơn, chưa thu",
+   "action": "Chủ việc kiểm tra điều kiện hủy chứng từ",
+   "hard": "Không hủy nếu đã nhận tiền hoặc giao dịch còn treo. Xác minh sổ tiền và quyền trước khi hủy.",
+   "soft": "Có thể dừng gửi để rà lại. Xem lại khi giao dịch có kết quả.",
+   "end": "Bản cũ mất hiệu lực, còn lý do và đã quyết định có cần bản thay thế.",
+   "code": "DDP",
+   "w": "H",
+   "ids": [
+    "void",
+    "display",
+    "Tvoid",
+    "V8"
+   ],
+   "now": "Hủy chứng từ chưa trả và lập lại được. Job về COMPLETED khi phù hợp.",
+   "h": "Từ chối khi đã thu hoặc có lần thu đang xử lý.",
+   "s": "Có thể chờ xem lại, thiếu bước nhắc kiểm tra nhu cầu thay thế.",
+   "state": "P"
+  },
+  {
+   "id": "08.08",
+   "g": "08",
+   "title": "Hóa đơn",
+   "slug": "don-8",
+   "name": "Khách yêu cầu chia hóa đơn",
+   "action": "Chủ việc kiểm tra thỏa thuận",
+   "hard": "Không tạo nhiều hóa đơn trùng giá trị để chia khoản thu. Phải chốt cách phân bổ và chính sách hỗ trợ trước.",
+   "soft": "Có thể hoãn phát hành để làm rõ bên trả và từng phần. Nhắc theo hạn gửi.",
+   "end": "Có phương án hợp lệ và tổng phải thu được đối chiếu.",
+   "code": "MPM",
+   "w": "J",
+   "ids": [
+    "items",
+    "write",
+    "Tvoid"
+   ],
+   "now": "Giới hạn hóa đơn hiệu lực bảo vệ khỏi lập trùng, chưa có phân bổ giữa người trả.",
+   "h": "Thiếu quy tắc chia phần và kiểm soát tổng theo bên trả.",
+   "s": "Thiếu hạn xác minh trước khi chia.",
+   "state": "M"
+  },
+  {
+   "id": "09.01",
+   "g": "09",
+   "title": "Thu tiền",
+   "slug": "thu-1",
+   "name": "Đã phát hành, chưa đến hạn",
+   "action": "Chủ việc kiểm tra số dư",
+   "hard": "Không coi khách mở link là đã trả. Chỉ cập nhật theo khoản thu có căn cứ.",
+   "soft": "Có thể đợi đến hạn đã ghi. Thợ xem lại khi đến hạn hoặc nhận xác nhận.",
+   "end": "Có khoản thu hoặc đã qua hạn với số dư dương.",
+   "code": "DDD",
+   "w": "K",
+   "ids": [
+    "bill",
+    "day",
+    "draft",
+    "pay",
+    "Tget"
+   ],
+   "now": "Theo dõi hạn và số dư. Mở link không phải sự kiện thanh toán.",
+   "h": "Chỉ ghi tiền qua đường thu hợp lệ.",
+   "s": "Có thể để chờ và xem lại danh sách theo hạn, không tự gửi tin.",
+   "state": "D"
+  },
+  {
+   "id": "09.02",
+   "g": "09",
+   "title": "Thu tiền",
+   "slug": "thu-2",
+   "name": "Trả tiền mặt hoặc chuyển khoản",
+   "action": "Thợ đối chiếu tiền thực nhận",
+   "hard": "Không xác nhận hai lần cùng khoản thu. Kiểm tra đúng phương thức, số dư và thời điểm nhận.",
+   "soft": "Thợ có thể lưu chờ đồng bộ. Kiểm tra khi có mạng trước khi thu tiếp.",
+   "end": "Khoản thu đã được ghi một lần và biết số dư sau thu.",
+   "code": "DDD",
+   "w": "K",
+   "ids": [
+    "cash",
+    "bank",
+    "pay",
+    "Tcash",
+    "Tmanual",
+    "Tbank"
+   ],
+   "now": "Xác nhận cash hoặc EFT, xử lý đã thu, tiền mặt có hàng đợi offline.",
+   "h": "Khóa khi đang thu, kiểm số dư và ghi một lần.",
+   "s": "Cho chờ đồng bộ tiền mặt. EFT cần mạng và có giải thích.",
+   "state": "D"
+  },
+  {
+   "id": "09.03",
+   "g": "09",
+   "title": "Thu tiền",
+   "slug": "thu-3",
+   "name": "Thanh toán online chưa rõ kết quả",
+   "action": "Chủ việc kiểm tra lần thử đang mở",
+   "hard": "Không thu lại khi chưa biết lần trước đã thành công chưa. Đối chiếu với máy chủ trước khi mở lần mới.",
+   "soft": "Có thể rời màn hình. Thợ kiểm tra lại khi có kết quả hoặc khi hết thời gian đợi.",
+   "end": "Đã xác minh thành công, thất bại hoặc giao người đối soát.",
+   "code": "DDD",
+   "w": "K",
+   "ids": [
+    "pending",
+    "attempt",
+    "pay",
+    "Tgate",
+    "Tget",
+    "Tcancel"
+   ],
+   "now": "Có trạng thái pending, mở lại, kiểm tra và đóng lần thu trước khi thử lại.",
+   "h": "Chặn thu lại khi giao dịch trước chưa được xác nhận.",
+   "s": "Được rời màn hình rồi quay lại kiểm tra trạng thái.",
+   "state": "D"
+  },
+  {
+   "id": "09.04",
+   "g": "09",
+   "title": "Thu tiền",
+   "slug": "thu-4",
+   "name": "Thanh toán thất bại hoặc khách thoát",
+   "action": "Thợ kiểm tra trạng thái giao dịch",
+   "hard": "Không phát biên nhận đã trả khi chưa có giao dịch thành công. Xác minh lần trước đã dừng.",
+   "soft": "Sau xác minh có thể chọn kênh khác. Hẹn lại theo yêu cầu của khách.",
+   "end": "Có lần thử mới hợp lệ hoặc quay về danh sách còn nợ.",
+   "code": "DDP",
+   "w": "I",
+   "ids": [
+    "pending",
+    "pay",
+    "Tgate",
+    "Tcancel"
+   ],
+   "now": "Chỉ mở phương thức khác sau khi xác minh hủy, không đưa biên nhận sớm.",
+   "h": "Kiểm tra lần trước và kết quả thật trước khi thu tiếp.",
+   "s": "Đổi kênh được. Chưa có hẹn ngày trả lại.",
+   "state": "P"
+  },
+  {
+   "id": "09.05",
+   "g": "09",
+   "title": "Thu tiền",
+   "slug": "thu-5",
+   "name": "Đã quá hạn",
+   "action": "Chủ việc đối chiếu trước khi nhắc khách",
+   "hard": "Không nhắc khoản đã trả, đã hủy hay đang chờ đối soát. Cần kiểm tra hạn và số dư mới nhất.",
+   "soft": "Chủ việc có thể hoãn, liên hệ thủ công hoặc hẹn ngày trả mới. Chỉ nhắc nội bộ khi đến mốc.",
+   "end": "Đã thanh toán, có mốc theo dõi mới hoặc chuyển xử lý tranh chấp.",
+   "code": "PPP",
+   "w": "I",
+   "ids": [
+    "remind",
+    "day",
+    "draft",
+    "pending"
+   ],
+   "now": "Có Overdue, nhắc thủ công và xem số dư.",
+   "h": "Cần kiểm tra lại lần thu đang xử lý trước khi nhắc trên mọi đường chia sẻ.",
+   "s": "Thiếu hoãn nhắc có hạn và ngày khách hứa trả.",
+   "state": "P"
+  },
+  {
+   "id": "09.06",
+   "g": "09",
+   "title": "Thu tiền",
+   "slug": "thu-6",
+   "name": "Trả một phần",
+   "action": "Thợ xác nhận phần còn thiếu",
+   "hard": "Không thu quá số còn nợ. Ví dụ A$350 đã ghi nhận A$100 thì chỉ còn A$250.",
+   "soft": "Thợ có thể chờ kỳ tiếp theo đã thống nhất. Nhắc theo hạn còn lại.",
+   "end": "Có số dư đã đối chiếu. Nếu còn nợ, tiếp tục theo hạn.",
+   "code": "PDP",
+   "w": "I",
+   "ids": [
+    "balance",
+    "bank",
+    "Tbal",
+    "Tcash",
+    "Tdeposit"
+   ],
+   "now": "Đọc được hóa đơn trả một phần và thu phần còn lại. Không có lịch nhiều đợt tùy ý trên mobile.",
+   "h": "Core so số dư và chặn thu vượt khoản còn thiếu.",
+   "s": "Đợi thu tiếp được. Chưa theo dõi ngày của từng kỳ.",
+   "state": "P"
+  },
+  {
+   "id": "09.07",
+   "g": "09",
+   "title": "Thu tiền",
+   "slug": "thu-7",
+   "name": "Đã trả đủ",
+   "action": "Thợ đối chiếu và giao biên nhận",
+   "hard": "Không đánh dấu đã trả chỉ từ ảnh chụp. Cần khoản thu hợp lệ đủ tổng tiền, đúng chứng từ.",
+   "soft": "Có thể gửi lại biên nhận khi khách cần. Dừng nhắc nợ ngay khi số dư đã được xác minh bằng 0.",
+   "end": "Tiền được đối chiếu, chứng từ đúng và không còn nghĩa vụ đang mở.",
+   "code": "DDD",
+   "w": "K",
+   "ids": [
+    "receipt",
+    "balance",
+    "day",
+    "remind",
+    "Tget",
+    "Tbal"
+   ],
+   "now": "Chờ xác nhận, mở lại biên nhận, loại PAID khỏi danh sách còn nợ.",
+   "h": "Kiểm đủ tổng và chứng từ trước khi xác nhận đã trả.",
+   "s": "Chia sẻ lại biên nhận, không nhắc nợ cho hóa đơn đã trả.",
+   "state": "D"
+  },
+  {
+   "id": "09.08",
+   "g": "09",
+   "title": "Thu tiền",
+   "slug": "thu-8",
+   "name": "Trả thừa, đòi hoàn hoặc tranh chấp",
+   "action": "Chủ việc đối soát giao dịch gốc",
+   "hard": "Không xóa khoản thu hay sửa lùi hóa đơn đã trả. Chỉ điều chỉnh sau khi có thẩm quyền và căn cứ.",
+   "soft": "Có thể tạm dừng nhắc khách, hẹn mốc trả lời và giữ hồ sơ đang xử lý.",
+   "end": "Có kết quả điều chỉnh, số dư mới và thông tin đã trả lời khách.",
+   "code": "MPM",
+   "w": "J",
+   "ids": [
+    "void",
+    "balance",
+    "Tvoid"
+   ],
+   "now": "Có khóa chứng từ đã thu. Không thấy quy trình hoàn hoặc tranh chấp job trong app.",
+   "h": "Chưa có điều chỉnh theo giao dịch gốc và quyền phê duyệt.",
+   "s": "Thiếu tạm ngưng nhắc và ngày phản hồi.",
+   "state": "M"
+  },
+  {
+   "id": "09.09",
+   "g": "09",
+   "title": "Thu tiền",
+   "slug": "thu-9",
+   "name": "Khách báo đã trả nhưng hệ thống còn nợ",
+   "action": "Chủ việc tìm giao dịch và đối chiếu người trả",
+   "hard": "Không ghi trả đủ hoặc yêu cầu trả lại chỉ theo lời báo. Đối chiếu đúng chứng từ và số tiền trước khi xử lý tiếp.",
+   "soft": "Chủ việc có thể hẹn ngày đối soát, tạm dừng nhắc khách và chủ động cập nhật kết quả.",
+   "end": "Tìm được khoản thu khớp, hoặc đã làm rõ phần còn thiếu và thống nhất bước sau.",
+   "code": "PPM",
+   "w": "I",
+   "ids": [
+    "pending",
+    "bank",
+    "cash",
+    "Tgate"
+   ],
+   "now": "Tra được trạng thái lần thu. Chưa có hồ sơ cho phản ánh khách đã chuyển khoản.",
+   "h": "Có bảo vệ một số lần thu. Chưa chặn đồng thời yêu cầu thu lại và đánh dấu theo lời báo.",
+   "s": "Thiếu mốc đối chiếu và tạm dừng nhắc khách.",
+   "state": "P"
+  },
+  {
+   "id": "10.01",
+   "g": "10",
+   "title": "Việc từ 30/12",
+   "slug": "tre-1",
+   "name": "Vẫn là Confirmed",
+   "action": "Thợ xác minh có đến hay chưa",
+   "hard": "Không suy ra khách hủy hay thợ đã làm từ lịch quá khứ. Cần xác nhận sự kiện thật.",
+   "soft": "Cho phép chờ khách đến giờ đã hẹn gọi lại. Thợ có thể nhận việc hôm nay.",
+   "end": "Đã ghi nhận vắng mặt, dời lịch, kết thúc hoặc bổ sung kết quả thực tế.",
+   "code": "PPM",
+   "w": "E",
+   "ids": [
+    "day",
+    "list",
+    "today",
+    "V1"
+   ],
+   "now": "UPCOMING từ hôm trước còn trong Jobs, không được chọn làm lịch kế tiếp.",
+   "h": "Chưa hỏi kết quả thực tế. Không tự hủy theo ngày.",
+   "s": "Chưa đưa ca cũ ra rà và hẹn lại.",
+   "state": "P"
+  },
+  {
+   "id": "10.02",
+   "g": "10",
+   "title": "Việc từ 30/12",
+   "slug": "tre-2",
+   "name": "Vẫn là On the way",
+   "action": "Thợ kiểm tra phiên và nơi đang có mặt",
+   "hard": "Không tự ghi đã tới. Nếu chuyến đã kết thúc phải kiểm tra dừng chia sẻ cũ trước khi chia sẻ lại.",
+   "soft": "Thợ có thể cập nhật ETA nếu vẫn đi. Hỏi lại ở ETA mới, tránh nhắc liên tục.",
+   "end": "Đã chốt phiên cũ hoặc xác nhận chuyến thực sự còn tiếp diễn.",
+   "code": "PPM",
+   "w": "B",
+   "ids": [
+    "day",
+    "trip",
+    "end",
+    "sms"
+   ],
+   "now": "Chuyến cũ có thể được tiếp tục khi mở lại job.",
+   "h": "Không tự ghi tới theo ngày nhưng chưa xác minh lại phiên cũ trước khi nối tiếp.",
+   "s": "Thiếu ETA mới và thời điểm xem lại.",
+   "state": "P"
+  },
+  {
+   "id": "10.03",
+   "g": "10",
+   "title": "Việc từ 30/12",
+   "slug": "tre-3",
+   "name": "In progress từ 30/12",
+   "action": "Thợ xác minh lần làm gần nhất",
+   "hard": "Không tự hoàn tất, hủy, ghi giờ công hay phát hành hóa đơn vì đã qua ngày. Cần xác nhận kết quả thật.",
+   "soft": "Đầu ca kế tiếp, hỏi thợ nếu đã qua mốc dự kiến hoặc chưa có mốc. Vẫn hiện lịch hôm nay. Thợ có thể hẹn giờ kiểm tra lại.",
+   "end": "Thợ đã xác nhận kết quả và có mốc tiếp theo nếu việc còn mở. Nếu hai máy khác nhau, kiểm tra lại sau đồng bộ.",
+   "code": "PPM",
+   "w": "E",
+   "ids": [
+    "day",
+    "today",
+    "Tday",
+    "V1",
+    "V2"
+   ],
+   "now": "Job cũ có thể lấn lịch mới. Chưa có nơi phân loại kết quả chuyến trước.",
+   "h": "Không tự đóng theo ngày. Thiếu bước xác minh trước khi kết luận kết quả.",
+   "s": "Thiếu nhắc đầu ca, hoãn theo mốc và cách giữ lịch mới dễ thấy.",
+   "state": "P"
+  },
+  {
+   "id": "10.04",
+   "g": "10",
+   "title": "Việc từ 30/12",
+   "slug": "tre-4",
+   "name": "Vẫn làm đúng kế hoạch",
+   "action": "Thợ xác nhận mốc dự kiến tiếp theo",
+   "hard": "Không coi ngày bắt đầu cũ là bằng chứng trễ. Đối chiếu với kế hoạch mới nhất.",
+   "soft": "Cho phép tiếp tục, không nhắc trước khi qua mốc đã xác nhận.",
+   "end": "Có mốc bàn giao hoặc lịch làm tiếp mới.",
+   "code": "PMM",
+   "w": "E",
+   "ids": [
+    "today",
+    "data",
+    "Tday"
+   ],
+   "now": "Có giờ dự kiến từ lịch ban đầu. Không có mốc mới sau khi bắt đầu.",
+   "h": "Không có kế hoạch mới được xác nhận để phân biệt đang làm với trễ.",
+   "s": "Chưa tắt nhắc đến mốc mới theo xác nhận của thợ.",
+   "state": "P"
+  },
+  {
+   "id": "10.05",
+   "g": "10",
+   "title": "Việc từ 30/12",
+   "slug": "tre-5",
+   "name": "Đã rời đi để chờ vật tư",
+   "action": "Thợ chốt lần đến, giữ việc mở",
+   "hard": "Chưa bàn giao thì không tự tạo khoản phải thu cuối cùng. Ghi phần còn lại trước khi dừng.",
+   "soft": "Thợ có thể hẹn kiểm tra khi nhà cung cấp phản hồi. Không hỏi lại sớm hơn.",
+   "end": "Có vật tư, lịch quay lại hoặc kết quả dừng việc.",
+   "code": "MMM",
+   "w": "G",
+   "ids": [
+    "tv",
+    "data",
+    "V3"
+   ],
+   "now": "Không có trạng thái chờ linh kiện và kết quả từng lần.",
+   "h": "Chưa chốt phần dở để phân biệt với hoàn tất.",
+   "s": "Chưa hẹn nhà cung cấp và ngừng hỏi trước hạn.",
+   "state": "M"
+  },
+  {
+   "id": "10.06",
+   "g": "10",
+   "title": "Việc từ 30/12",
+   "slug": "tre-6",
+   "name": "Đã làm xong nhưng quên cập nhật",
+   "action": "Thợ đối chiếu thời gian và ghi kết quả",
+   "hard": "Không lấy 02/01 làm ngày làm xong nếu thực tế là 30/12. Phải có căn cứ trước khi điều chỉnh ngày thực tế.",
+   "soft": "Thợ có thể kiểm tra lại trước khi xác nhận. Nhắc ở giờ đã chọn.",
+   "end": "Đã lưu kết quả đúng lần và kiểm tra hóa đơn liên quan.",
+   "code": "PMP",
+   "w": "E",
+   "ids": [
+    "transition",
+    "go",
+    "photo",
+    "V13"
+   ],
+   "now": "Đổi trạng thái muộn được nhưng giờ hoàn thành lấy theo lúc lưu.",
+   "h": "Chưa bảo vệ ngày thực tế khác ngày ghi nhận.",
+   "s": "Có ảnh để đối chiếu, chưa hẹn rà lại.",
+   "state": "P"
+  },
+  {
+   "id": "10.07",
+   "g": "10",
+   "title": "Việc từ 30/12",
+   "slug": "tre-7",
+   "name": "Khách báo đã hủy",
+   "action": "Thợ kiểm tra ai hủy và phần đã làm",
+   "hard": "Không hủy toàn bộ nếu chỉ bỏ một lần hẹn. Phải đối chiếu cọc, công việc và khoản thu trước.",
+   "soft": "Thợ có thể hẹn đối chiếu lại với người đặt nếu thông tin mâu thuẫn.",
+   "end": "Đã rõ phạm vi hủy và người chịu trách nhiệm phần còn lại.",
+   "code": "PPM",
+   "w": "G",
+   "ids": [
+    "tv",
+    "view",
+    "moveapi",
+    "V6"
+   ],
+   "now": "Có đường hủy trạng thái trong Core và dời lịch trước khi đi.",
+   "h": "Thiếu xác nhận hủy lần hẹn hay hủy việc và kiểm tra cọc.",
+   "s": "Chưa hẹn đối chiếu với người đặt.",
+   "state": "P"
+  },
+  {
+   "id": "10.08",
+   "g": "10",
+   "title": "Việc từ 30/12",
+   "slug": "tre-8",
+   "name": "Máy khác đã hoàn tất",
+   "action": "Thợ kiểm tra dữ liệu mới nhất",
+   "hard": "Không ghi đè kết quả mới bằng trạng thái cũ. Đọc lại phiên bản và xử lý thay đổi còn đợi.",
+   "soft": "Thợ có thể xem ghi chú ngoại tuyến. Chỉ hỏi lại khi đồng bộ vẫn còn xung đột.",
+   "end": "Hai máy cùng kết quả, không còn nhắc sai.",
+   "code": "PPP",
+   "w": "A",
+   "ids": [
+    "go",
+    "transition",
+    "sync",
+    "notes",
+    "V10"
+   ],
+   "now": "Có tải lại, so phiên bản offline và xử lý ghi chú. Lệnh trạng thái online thiếu expectedVersion.",
+   "h": "Không đảm bảo mọi máy phát hiện dữ liệu cũ.",
+   "s": "Có thể xem cục bộ. Chưa gỡ cảnh báo tồn đọng theo kết quả đồng bộ.",
+   "state": "P"
+  },
+  {
+   "id": "10.09",
+   "g": "10",
+   "title": "Việc từ 30/12",
+   "slug": "tre-9",
+   "name": "Đã xong, chưa rõ hóa đơn",
+   "action": "Thợ tìm nháp, bản có hiệu lực và hàng đợi",
+   "hard": "Không tự lập lại từ nhãn Done. Đối chiếu mọi chứng từ và phần miễn phí trước khi tạo.",
+   "soft": "Thợ có thể hẹn rà vào cuối ca. Dừng nhắc lập khi đã có nháp.",
+   "end": "Chỉ còn bước hợp lệ tiếp theo cho hóa đơn đó.",
+   "code": "PPM",
+   "w": "H",
+   "ids": [
+    "read",
+    "list",
+    "draft",
+    "V7",
+    "V12"
+   ],
+   "now": "Thợ mở lại được hóa đơn trong Job đã xong. Chưa có rà soát tổng hợp.",
+   "h": "Thiếu loại ca miễn phí, chứng từ chưa đồng bộ và nháp trên các máy khác trước khi đề nghị lập.",
+   "s": "Không có lịch cuối ca để xử lý phần còn thiếu.",
+   "state": "P"
+  },
+  {
+   "id": "10.10",
+   "g": "10",
+   "title": "Việc từ 30/12",
+   "slug": "tre-10",
+   "name": "Hai job cùng hiện In progress",
+   "action": "Thợ đối chiếu từng lần làm và lịch hôm nay",
+   "hard": "Không tự đóng việc cũ khi mở việc mới. Cần xác nhận riêng kết quả từng việc và kiểm tra phiên chia sẻ đang chạy.",
+   "soft": "Thợ có thể chuyển sang lịch mới, ghi việc còn chờ và hẹn kiểm tra lại. Chỉ nhắc việc chưa có kết quả sau mốc đó.",
+   "end": "Biết việc nào thực sự đang làm và mỗi việc còn mở có người phụ trách cùng mốc tiếp theo.",
+   "code": "PPM",
+   "w": "E",
+   "ids": [
+    "day",
+    "today",
+    "V2",
+    "V1"
+   ],
+   "now": "Core cho hai việc cùng IN_PROGRESS. Today ưu tiên một việc.",
+   "h": "Không tự đóng việc cũ. Chưa giải trình kết quả từng việc hoặc kiểm tra phiên còn phát.",
+   "s": "Chưa cho đặt mốc và phân công cho từng việc dở.",
+   "state": "P"
+  },
+  {
+   "id": "11.01",
+   "g": "11",
+   "title": "Hủy và dừng việc",
+   "slug": "huy-1",
+   "name": "Bỏ một lần hẹn trước khi đi",
+   "action": "Thợ xác minh khách có muốn hẹn lại",
+   "hard": "Không đóng cả việc chỉ vì lần hẹn bị bỏ. Xác nhận ý định trước khi giải phóng phạm vi.",
+   "soft": "Có thể giữ nhu cầu chờ ngày mới. Thợ hẹn mốc gọi lại.",
+   "end": "Đã giải phóng chỗ cũ và thống nhất kế hoạch tiếp theo.",
+   "code": "PPP",
+   "w": "G",
+   "ids": [
+    "move",
+    "moveapi",
+    "tv"
+   ],
+   "now": "Đổi lịch được nếu có giờ mới. Không giữ riêng lần hẹn bị bỏ.",
+   "h": "Chưa xác nhận phạm vi bỏ hẹn trước khi đóng cả việc.",
+   "s": "Có dời sang giờ khác. Thiếu hẹn gọi lại khi chưa có ngày.",
+   "state": "P"
+  },
+  {
+   "id": "11.02",
+   "g": "11",
+   "title": "Hủy và dừng việc",
+   "slug": "huy-2",
+   "name": "Hủy cả việc trước khi làm",
+   "action": "Thợ ghi người yêu cầu, lý do và giờ hủy",
+   "hard": "Không giữ chia sẻ vị trí hoặc tự tính phí hủy. Xác minh phần đã thỏa thuận và dừng phiên.",
+   "soft": "Thợ có thể đề nghị hẹn lại nếu khách đồng ý. Không tiếp tục nhắc lịch sau khi đã hủy.",
+   "end": "Không còn lịch đang chạy. Mọi cọc hoặc phí còn lại đã có hướng giải quyết.",
+   "code": "PPM",
+   "w": "G",
+   "ids": [
+    "tv",
+    "view",
+    "end",
+    "Tguard"
+   ],
+   "now": "API cho hủy, chặn lập hóa đơn cho job hủy. App không có hành động hủy job đã nhận.",
+   "h": "Chưa ghi người hủy, phí hợp lệ hoặc dừng phiên chắc chắn.",
+   "s": "Thiếu đề xuất hẹn lại và kết thúc nhắc theo lựa chọn.",
+   "state": "P"
+  },
+  {
+   "id": "11.03",
+   "g": "11",
+   "title": "Hủy và dừng việc",
+   "slug": "huy-3",
+   "name": "Dừng sau khi đã làm một phần",
+   "action": "Chủ việc đối chiếu khối lượng và sự đồng ý",
+   "hard": "Không hủy sạch lịch sử hay tính cả phần chưa làm. Cần thống nhất phần bàn giao và phí trước khi chốt.",
+   "soft": "Có thể chờ xác nhận, chuyển người làm hoặc thỏa thuận kết thúc sớm. Hẹn ngày trả lời.",
+   "end": "Có kết quả cho phần đã làm và phần bị bỏ, chứng từ phù hợp trước khi đóng.",
+   "code": "PMM",
+   "w": "G",
+   "ids": [
+    "tv",
+    "data",
+    "V6",
+    "V14"
+   ],
+   "now": "Có thể hủy giữa chừng trong Core. Thiếu biên bản phần đã thực hiện.",
+   "h": "Chưa tách phần đã làm và phần bỏ trước khi hủy.",
+   "s": "Thiếu thời gian xác nhận, chuyển người hoặc thỏa thuận dừng.",
+   "state": "P"
+  },
+  {
+   "id": "11.04",
+   "g": "11",
+   "title": "Hủy và dừng việc",
+   "slug": "huy-4",
+   "name": "Đã có cọc hoặc hóa đơn",
+   "action": "Chủ việc rà cam kết tài chính",
+   "hard": "Không tự động hoàn tiền, giữ cọc hay xóa chứng từ. Chờ quyết định và đối chiếu giao dịch.",
+   "soft": "Có thể dừng các nhắc thu liên quan trong khi rà. Chủ việc đặt mốc đối soát.",
+   "end": "Đã xử lý khoản phải thu, hoàn hoặc chứng từ thay thế và lưu căn cứ.",
+   "code": "PPM",
+   "w": "C",
+   "ids": [
+    "void",
+    "tv",
+    "Tdeposit",
+    "Tguard",
+    "Tvoid"
+   ],
+   "now": "Khóa hủy hóa đơn đã thu. Job, cọc và chứng từ có các đường xử lý khác nhau.",
+   "h": "Thiếu đối chiếu tổng thể khi hủy việc còn cam kết tài chính.",
+   "s": "Chưa hẹn rà và dừng nhắc liên quan trong lúc đối soát.",
+   "state": "P"
+  },
+  {
+   "id": "11.05",
+   "g": "11",
+   "title": "Hủy và dừng việc",
+   "slug": "huy-5",
+   "name": "Hủy nhầm hoặc yêu cầu mở lại",
+   "action": "Chủ việc đối chiếu hồ sơ gốc",
+   "hard": "Không khôi phục âm thầm lịch cũ, quyền chia sẻ hay công nợ. Cần yêu cầu mới có liên kết và người xác nhận.",
+   "soft": "Thợ có thể đề xuất lịch khác. Kiểm tra lại khi khách đồng ý.",
+   "end": "Việc cũ còn lịch sử, lần hẹn mới được xác nhận riêng hoặc yêu cầu đã đóng.",
+   "code": "MPM",
+   "w": "J",
+   "ids": [
+    "tv",
+    "mk",
+    "V14"
+   ],
+   "now": "Trạng thái hủy không có chuyển ngược. Không có chức năng phục hồi có liên kết.",
+   "h": "Chưa có yêu cầu mới liên kết lần hủy và phê duyệt mở lại.",
+   "s": "Thiếu đề nghị giờ mới và theo dõi quyết định.",
+   "state": "M"
+  },
+  {
+   "id": "12.01",
+   "g": "12",
+   "title": "Quay lại và bảo hành",
+   "slug": "sau-1",
+   "name": "Khách báo lỗi sau bàn giao",
+   "action": "Thợ đối chiếu hồ sơ, ảnh và hạng mục",
+   "hard": "Không kết luận lỗi do khách hoặc tự hứa miễn phí. Cần kiểm tra phạm vi ban đầu và nguyên nhân.",
+   "soft": "Thợ có thể hẹn khảo sát và báo rõ phí có thể có trước khi đi. Hẹn mốc phản hồi.",
+   "end": "Có kết luận phần còn thiếu, sửa lại hay công việc mới.",
+   "code": "MMM",
+   "w": "J",
+   "ids": [
+    "data",
+    "proof",
+    "tv"
+   ],
+   "now": "Có trường callbackOfJobId và chứng cứ gốc. Thiếu luồng tiếp nhận lỗi sau bàn giao.",
+   "h": "Không có kiểm tra nguyên nhân so với phạm vi cũ.",
+   "s": "Chưa hẹn kiểm tra và nhắc phản hồi.",
+   "state": "M"
+  },
+  {
+   "id": "12.02",
+   "g": "12",
+   "title": "Quay lại và bảo hành",
+   "slug": "sau-2",
+   "name": "Sửa lại trong phạm vi đã nhận",
+   "action": "Thợ lên lịch lần xử lý có liên kết",
+   "hard": "Không thu lần hai cho phần đã nhận sửa miễn phí. Giữ hóa đơn gốc và nêu phần được miễn.",
+   "soft": "Thợ có thể xếp giờ phù hợp. Nhắc theo ngày cam kết quay lại.",
+   "end": "Đã khắc phục và ghi kết quả, không còn việc chờ hoặc khoản tính lặp.",
+   "code": "MMM",
+   "w": "J",
+   "ids": [
+    "data",
+    "items",
+    "tv"
+   ],
+   "now": "Không thấy tạo lần sửa miễn phí gắn với job cũ trên app.",
+   "h": "Thiếu nhận diện phần đã cam kết tránh thu lại.",
+   "s": "Thiếu nhắc theo ngày quay lại bảo hành.",
+   "state": "M"
+  },
+  {
+   "id": "12.03",
+   "g": "12",
+   "title": "Quay lại và bảo hành",
+   "slug": "sau-3",
+   "name": "Lỗi mới, ngoài phạm vi cũ",
+   "action": "Thợ xác nhận nhu cầu mới",
+   "hard": "Không sửa báo giá hoặc hóa đơn gốc để gộp việc mới. Cần thỏa thuận riêng.",
+   "soft": "Thợ có thể tham chiếu lần trước để tiết kiệm nhập lại. Hẹn báo giá mới.",
+   "end": "Có yêu cầu mới liên kết hồ sơ cũ hoặc khách từ chối.",
+   "code": "PPM",
+   "w": "J",
+   "ids": [
+    "mk",
+    "data",
+    "sendq",
+    "void"
+   ],
+   "now": "Tạo việc mới được, bản đã phát hành có giới hạn thay đổi.",
+   "h": "Thiếu liên kết lỗi mới với thỏa thuận riêng và job cũ.",
+   "s": "Chưa lập lịch báo giá mới từ hồ sơ gốc.",
+   "state": "P"
+  },
+  {
+   "id": "12.04",
+   "g": "12",
+   "title": "Quay lại và bảo hành",
+   "slug": "sau-4",
+   "name": "Tranh chấp sau khi đã thu",
+   "action": "Chủ việc đối chiếu hồ sơ và khoản thu",
+   "hard": "Không đổi trạng thái tiền chỉ từ lời phản ánh. Cần quyết định xử lý và chứng từ cho điều chỉnh.",
+   "soft": "Có thể hẹn kiểm tra lại. Chủ việc theo dõi tới giờ trả lời đã hứa.",
+   "end": "Đã phản hồi, có kết quả xử lý và số dư đã đối chiếu.",
+   "code": "MPM",
+   "w": "J",
+   "ids": [
+    "void",
+    "balance",
+    "Tvoid"
+   ],
+   "now": "Có khóa hóa đơn đã trả, không có quản lý tranh chấp sau thu.",
+   "h": "Chưa có quyết định và chứng từ điều chỉnh truy ngược.",
+   "s": "Thiếu lịch phản hồi và xác nhận đã giải quyết.",
+   "state": "M"
+  },
+  {
+   "id": "12.05",
+   "g": "12",
+   "title": "Quay lại và bảo hành",
+   "slug": "sau-5",
+   "name": "Bảo trì định kỳ",
+   "action": "Thợ hỏi nhu cầu ở kỳ sau",
+   "hard": "Không tự tạo công nợ hoặc gửi tin ngoài thỏa thuận. Xác minh khách còn muốn hẹn trước khi đặt.",
+   "soft": "Chủ việc có thể đặt nhắc nội bộ vào kỳ đã thỏa thuận. Dừng khi khách không còn nhu cầu.",
+   "end": "Có lần hẹn mới được xác nhận hoặc kết thúc chu kỳ.",
+   "code": "MMM",
+   "w": "J",
+   "ids": [
+    "data",
+    "mk",
+    "dates"
+   ],
+   "now": "Chưa có kế hoạch bảo trì định kỳ trên màn Job Free/Solo.",
+   "h": "Thiếu căn cứ đồng ý theo từng kỳ trước đặt lịch và gửi tin.",
+   "s": "Chưa hẹn nhắc nội bộ theo chu kỳ và dừng khi khách từ chối.",
+   "state": "M"
+  },
+  {
+   "id": "13.01",
+   "g": "13",
+   "title": "Đồng bộ và quyền",
+   "slug": "mang-1",
+   "name": "Mất mạng khi đang làm",
+   "action": "Thợ lưu tạm trong đúng hồ sơ",
+   "hard": "Không tuyên bố máy chủ đã lưu, SMS đã gửi hoặc link đang chạy. Chờ xác nhận cụ thể.",
+   "soft": "Thợ có thể tiếp tục ghi chú hoặc cập nhật được hỗ trợ. Kiểm tra khi có mạng.",
+   "end": "Hàng đợi được xác nhận hoặc chỉ rõ mục cần giải quyết.",
+   "code": "DDD",
+   "w": "K",
+   "ids": [
+    "scope",
+    "queue",
+    "go",
+    "health",
+    "Treplay",
+    "Tmanual"
+   ],
+   "now": "Hàng đợi theo hồ sơ, nhãn chờ đồng bộ, tiếp tục ghi việc và kiểm tra khi có mạng.",
+   "h": "Không báo đã gửi SMS hoặc đã ghi tiền thật khi offline.",
+   "s": "Cho xử lý việc được hỗ trợ và xem lỗi để thử lại.",
+   "state": "D"
+  },
+  {
+   "id": "13.02",
+   "g": "13",
+   "title": "Đồng bộ và quyền",
+   "slug": "mang-2",
+   "name": "Hai máy cùng sửa",
+   "action": "Người đang xử lý so lại bản mới",
+   "hard": "Không ghi đè dữ liệu mới bằng lệnh cũ. Đọc lại và áp dụng đúng thay đổi còn hợp lệ.",
+   "soft": "Có thể giữ nháp riêng để xem lại. Nhắc khi người xử lý quay về đúng hồ sơ.",
+   "end": "Có một kết quả đã thống nhất và không còn lệnh cũ chờ gửi.",
+   "code": "PPP",
+   "w": "A",
+   "ids": [
+    "move",
+    "notes",
+    "sync",
+    "go",
+    "V10",
+    "Treplay"
+   ],
+   "now": "Ghi chú, đổi lịch và lệnh offline có xử lý xung đột. Online đổi trạng thái không gửi phiên bản.",
+   "h": "Cần bảo vệ đồng nhất lệnh trực tiếp và xếp hàng khi dữ liệu cũ.",
+   "s": "Có xem lại ghi chú, thiếu bước chọn lại trạng thái khi xung đột.",
+   "state": "P"
+  },
+  {
+   "id": "13.03",
+   "g": "13",
+   "title": "Đồng bộ và quyền",
+   "slug": "mang-3",
+   "name": "Bấm hai lần hoặc mất phản hồi",
+   "action": "Thợ đối chiếu kết quả lệnh trước",
+   "hard": "Không tạo chuyến, job, tin nhắn hoặc khoản thu thứ hai khi kết quả chưa rõ. Tìm kết quả gốc trước khi thử lại.",
+   "soft": "Có thể rời màn hình. Kiểm tra khi máy chủ trả kết quả hoặc qua mốc đợi.",
+   "end": "Có đúng một kết quả xác nhận hoặc biết chắc lần trước chưa thực hiện.",
+   "code": "PPP",
+   "w": "A",
+   "ids": [
+    "scope",
+    "live",
+    "go",
+    "Treplay",
+    "Ttap",
+    "Tcash"
+   ],
+   "now": "Có khóa tạo việc, tiền và bấm lặp. Tạo chuyến không có cùng cơ chế thử lại sau mất phản hồi.",
+   "h": "Không có đảm bảo một lần cho mọi chuyến và SMS sau retry.",
+   "s": "Có thông báo kiểm tra, thiếu trạng thái tra lại kết quả chuyến độc lập.",
+   "state": "P"
+  },
+  {
+   "id": "13.04",
+   "g": "13",
+   "title": "Đồng bộ và quyền",
+   "slug": "mang-4",
+   "name": "Đổi hồ sơ hoặc mất quyền",
+   "action": "Chủ việc kiểm tra quyền hiện tại",
+   "hard": "Không gửi lệnh hay hiện dữ liệu chéo tổ chức. Xác minh lại đúng hồ sơ và quyền còn hiệu lực.",
+   "soft": "Người dùng có thể xử lý việc khác. Mở lại bản nháp khi trở về đúng ngữ cảnh.",
+   "end": "Đã trao lại đúng người và không còn dữ liệu chéo hồ sơ.",
+   "code": "PPP",
+   "w": "A",
+   "ids": [
+    "scope",
+    "queue",
+    "go",
+    "Tprofile",
+    "Tscope"
+   ],
+   "now": "Ràng buộc hồ sơ trong hàng đợi và chuyến đi. Một số lệnh ghi online không mang cùng điều kiện.",
+   "h": "Cần xác minh nhất quán cả yêu cầu đang gửi khi đổi quyền. Chưa thấy bằng chứng rò dữ liệu.",
+   "s": "Có bản lưu theo hồ sơ, chưa có xử lý bàn giao khi mất quyền.",
+   "state": "P"
+  },
+  {
+   "id": "13.05",
+   "g": "13",
+   "title": "Đồng bộ và quyền",
+   "slug": "mang-5",
+   "name": "Ghi chú, ảnh hoặc chữ ký chưa lên",
+   "action": "Thợ kiểm tra mục còn đợi",
+   "hard": "Không coi tệp chưa tải xong là bằng chứng đã lưu. Cần xác nhận đủ tệp bắt buộc trước khi chốt bước phụ thuộc.",
+   "soft": "Thợ có thể tiếp tục phần khác và thử lại khi có mạng.",
+   "end": "Có bản lưu đúng job, hoặc người có quyền đã giải quyết mục bị lỗi.",
+   "code": "PPP",
+   "w": "A",
+   "ids": [
+    "sig",
+    "queue",
+    "health",
+    "photo",
+    "Tqueue",
+    "Treplay"
+   ],
+   "now": "Chữ ký, ảnh và ghi chú có hàng đợi, giữ một số thứ tự phụ thuộc.",
+   "h": "Chưa có quy tắc kiểm tra đủ mọi bằng chứng bắt buộc trước bước phụ thuộc.",
+   "s": "Thử lại được. Thiếu xử lý rõ theo từng bằng chứng và người giải quyết.",
+   "state": "P"
+  },
+  {
+   "id": "13.06",
+   "g": "13",
+   "title": "Đồng bộ và quyền",
+   "slug": "mang-6",
+   "name": "Giờ máy khác giờ nơi hẹn",
+   "action": "Thợ kiểm tra ngày làm và múi giờ",
+   "hard": "Không tự đổi ngày thực tế, hạn trả hay trạng thái chỉ vì máy chuyển múi giờ. Đối chiếu đúng mốc nghiệp vụ.",
+   "soft": "Thợ có thể xem lại ở đầu ngày làm việc địa phương. Không nhắc trùng khi qua nửa đêm.",
+   "end": "Lịch theo nơi hẹn, hạn tiền theo tổ chức, mỗi sự kiện chỉ tính một lần.",
+   "code": "PPP",
+   "w": "A",
+   "ids": [
+    "local",
+    "day",
+    "bill",
+    "Tcashdate",
+    "Tf"
+   ],
+   "now": "Lịch theo máy, hạn trả theo tổ chức, tiền mặt có rà ngày. Test F09 riêng của Panel đang lỗi.",
+   "h": "Chưa bảo toàn ngày nơi hẹn trong mọi múi giờ thiết bị.",
+   "s": "Có rà một số ngày thu. Chưa chống nhắc trùng qua ngày theo nơi hẹn.",
+   "state": "P"
+  },
+  {
+   "id": "13.07",
+   "g": "13",
+   "title": "Đồng bộ và quyền",
+   "slug": "mang-7",
+   "name": "Khách đổi số, link hết hạn hoặc sai mục đích",
+   "action": "Thợ kiểm tra lại liên hệ",
+   "hard": "Không dùng lại link sai mục đích hay gửi cho số cũ. Cần xác nhận đúng người và tạo link hợp lệ nếu còn quyền.",
+   "soft": "Thợ có thể dùng kênh liên hệ đã xác minh. Chỉ gửi lại khi có chủ ý.",
+   "end": "Người nhận và quyền truy cập đã khớp hoặc việc chia sẻ đã kết thúc.",
+   "code": "PPP",
+   "w": "B",
+   "ids": [
+    "go",
+    "live",
+    "link",
+    "Tdecl",
+    "Tmissing"
+   ],
+   "now": "Chuyến kiểm tra lại người nhận. Link có hạn và mục đích. Bảng chia sẻ thủ công không xác minh đích.",
+   "h": "Cần thống nhất kiểm người nhận và thu hồi link cũ trên các kênh.",
+   "s": "Chia sẻ lại chủ động, thiếu theo dõi thay đổi số và tình trạng giao.",
+   "state": "P"
+  }
+ ],
+ "refs": {
+  "req": [
+   "tradie-kite-app/src/components/jobs/RequestActions.tsx",
+   18,
+   79
+  ],
+  "decision": [
+   "tradie-kite-api/src/services/public-request.service.ts",
+   205,
+   250
+  ],
+  "new": [
+   "tradie-kite-app/src/screens/jobs/NewJobScreen.tsx",
+   148,
+   268
+  ],
+  "mk": [
+   "tradie-kite-api/src/services/job.service.ts",
+   163,
+   226
+  ],
+  "schema": [
+   "packages/contracts/src/core-api.ts",
+   102,
+   132
+  ],
+  "contact": [
+   "tradie-kite-api/src/services/public-request.service.ts",
+   124,
+   152
+  ],
+  "pro": [
+   "tradie-kite-app/src/screens/profile/PublicProfileScreen.tsx",
+   149,
+   156
+  ],
+  "sched": [
+   "tradie-kite-app/src/components/jobs/RequestSchedule.tsx",
+   17,
+   50
+  ],
+  "pre": [
+   "tradie-kite-api/src/services/job.service.ts",
+   284,
+   321
+  ],
+  "move": [
+   "tradie-kite-app/src/components/jobs/RescheduleJob.tsx",
+   92,
+   135
+  ],
+  "moveapi": [
+   "tradie-kite-api/src/routes/jobs/index.ts",
+   359,
+   388
+  ],
+  "tv": [
+   "tradie-kite-api/src/services/job.service.ts",
+   23,
+   32
+  ],
+  "transition": [
+   "tradie-kite-api/src/services/job.service.ts",
+   326,
+   400
+  ],
+  "view": [
+   "tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx",
+   441,
+   456
+  ],
+  "go": [
+   "tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx",
+   358,
+   438
+  ],
+  "trip": [
+   "tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx",
+   247,
+   267
+  ],
+  "ack": [
+   "tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx",
+   514,
+   565
+  ],
+  "sms": [
+   "tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx",
+   709,
+   727
+  ],
+  "live": [
+   "tradie-kite-api/src/routes/jobs/index.ts",
+   231,
+   333
+  ],
+  "end": [
+   "tradie-kite-api/src/routes/jobs/index.ts",
+   337,
+   355
+  ],
+  "data": [
+   "tradie-kite-api/src/db/schema/jobs.ts",
+   13,
+   68
+  ],
+  "eta": [
+   "tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx",
+   309,
+   355
+  ],
+  "today": [
+   "tradie-kite-app/src/screens/dashboard/DashboardScreen.tsx",
+   306,
+   392
+  ],
+  "day": [
+   "tradie-kite-api/src/routes/tradies/handler.ts",
+   26,
+   69
+  ],
+  "list": [
+   "tradie-kite-app/src/screens/jobs/JobListScreen.tsx",
+   159,
+   196
+  ],
+  "local": [
+   "tradie-kite-app/src/hooks/useWorkDay.ts",
+   1,
+   22
+  ],
+  "dates": [
+   "tradie-kite-app/src/screens/jobs/DeadlinesScreen.tsx",
+   108,
+   119
+  ],
+  "qa": [
+   "tradie-kite-app/src/screens/invoices/QuoteEditor.tsx",
+   89,
+   144
+  ],
+  "qv": [
+   "tradie-kite-app/src/screens/invoices/QuoteScreen.tsx",
+   145,
+   184
+  ],
+  "q": [
+   "tradie-kite-api/src/routes/public/quote.ts",
+   21,
+   128
+  ],
+  "dec": [
+   "tradie-kite-api/src/routes/public/quote.ts",
+   105,
+   158
+  ],
+  "saveq": [
+   "tradie-kite-api/src/services/quote.service.ts",
+   104,
+   169
+  ],
+  "sendq": [
+   "tradie-kite-api/src/services/quote.service.ts",
+   217,
+   239
+  ],
+  "lines": [
+   "tradie-kite-app/src/screens/invoices/InvoiceScreen.tsx",
+   357,
+   450
+  ],
+  "sig": [
+   "tradie-kite-app/src/screens/invoices/SignatureScreen.tsx",
+   76,
+   115
+  ],
+  "proof": [
+   "tradie-kite-api/src/services/job-completion-proof.service.ts",
+   43,
+   85
+  ],
+  "ok": [
+   "tradie-kite-api/src/routes/jobs/index.ts",
+   390,
+   403
+  ],
+  "read": [
+   "tradie-kite-api/src/routes/jobs/index.ts",
+   102,
+   124
+  ],
+  "write": [
+   "tradie-kite-api/src/services/invoice-write.service.ts",
+   48,
+   76
+  ],
+  "items": [
+   "tradie-kite-api/src/services/invoice-write.service.ts",
+   82,
+   153
+  ],
+  "draft": [
+   "tradie-kite-app/src/screens/invoices/InvoiceListScreen.tsx",
+   262,
+   309
+  ],
+  "bill": [
+   "tradie-kite-api/src/services/invoice-issue.service.ts",
+   8,
+   31
+  ],
+  "void": [
+   "tradie-kite-api/src/routes/invoices/index.ts",
+   309,
+   333
+  ],
+  "display": [
+   "tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx",
+   357,
+   432
+  ],
+  "link": [
+   "tradie-kite-app/src/screens/invoices/InvoiceLink.tsx",
+   17,
+   33
+  ],
+  "bank": [
+   "tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx",
+   290,
+   327
+  ],
+  "remind": [
+   "tradie-kite-app/src/screens/invoices/InvoiceDetailScreen.tsx",
+   750,
+   783
+  ],
+  "cash": [
+   "tradie-kite-app/src/screens/invoices/cashPayment.ts",
+   104,
+   176
+  ],
+  "pay": [
+   "tradie-kite-api/src/services/payment.service.ts",
+   263,
+   313
+  ],
+  "balance": [
+   "tradie-kite-api/src/services/payment.service.ts",
+   383,
+   471
+  ],
+  "attempt": [
+   "tradie-kite-api/src/services/payment.service.ts",
+   182,
+   214
+  ],
+  "pending": [
+   "tradie-kite-app/src/screens/invoices/PaymentScreen.tsx",
+   258,
+   319
+  ],
+  "receipt": [
+   "tradie-kite-app/src/screens/invoices/PaymentScreen.tsx",
+   450,
+   499
+  ],
+  "scope": [
+   "tradie-kite-app/src/hooks/useOfflineQueue.ts",
+   96,
+   119
+  ],
+  "queue": [
+   "tradie-kite-app/src/hooks/useOfflineQueue.ts",
+   179,
+   258
+  ],
+  "sync": [
+   "tradie-kite-api/src/routes/sync/index.ts",
+   96,
+   156
+  ],
+  "health": [
+   "tradie-kite-app/src/screens/settings/SyncHealthScreen.tsx",
+   140,
+   179
+  ],
+  "notes": [
+   "tradie-kite-api/src/services/job.service.ts",
+   255,
+   282
+  ],
+  "photo": [
+   "tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx",
+   739,
+   780
+  ],
+  "notify": [
+   "tradie-kite-app/src/screens/notifications/NotificationsScreen.tsx",
+   38,
+   55
+  ],
+  "Trequest": [
+   "tradie-kite-api/tests/integration/public-directory.test.ts",
+   364,
+   414
+  ],
+  "Tq": [
+   "tradie-kite-api/tests/integration/quotes.test.ts",
+   244,
+   311
+  ],
+  "Tquote": [
+   "tradie-kite-api/tests/integration/quotes.test.ts",
+   313,
+   363
+  ],
+  "Tdeposit": [
+   "tradie-kite-api/tests/integration/quotes.test.ts",
+   77,
+   165
+  ],
+  "Topt": [
+   "tradie-kite-api/tests/integration/quotes.test.ts",
+   167,
+   239
+  ],
+  "Tdecl": [
+   "tradie-kite-api/tests/integration/quotes.test.ts",
+   397,
+   421
+  ],
+  "Tsync": [
+   "tradie-kite-api/tests/integration/quotes.test.ts",
+   364,
+   390
+  ],
+  "Tf": [
+   "tradie-kite-api/tests/integration/panel-gaps-b0.test.ts",
+   248,
+   261
+  ],
+  "Ttap": [
+   "tradie-kite-app/__tests__/screens/designResyncJobs.test.tsx",
+   985,
+   1050
+  ],
+  "Tmove": [
+   "tradie-kite-app/__tests__/screens/rescheduleJob.test.tsx",
+   79,
+   137
+  ],
+  "Tdt": [
+   "tradie-kite-app/__tests__/screens/designParity.test.tsx",
+   603,
+   614
+  ],
+  "Tcash": [
+   "tradie-kite-api/tests/integration/phase-1-payments.test.ts",
+   452,
+   503
+  ],
+  "Tbal": [
+   "tradie-kite-api/tests/integration/phase-1-payments.test.ts",
+   419,
+   451
+  ],
+  "Tvoid": [
+   "tradie-kite-api/tests/integration/phase-1-payments.test.ts",
+   355,
+   396
+  ],
+  "Tguard": [
+   "tradie-kite-api/tests/integration/phase-1-payments.test.ts",
+   213,
+   265
+  ],
+  "Tissuer": [
+   "tradie-kite-api/tests/integration/phase-1-payments.test.ts",
+   330,
+   354
+  ],
+  "Tqueue": [
+   "tradie-kite-api/tests/integration/phase-1-payments.test.ts",
+   266,
+   292
+  ],
+  "Tscope": [
+   "tradie-kite-api/tests/integration/phase-1-payments.test.ts",
+   504,
+   533
+  ],
+  "Tcancel": [
+   "tradie-kite-api/tests/integration/phase-1-payments.test.ts",
+   591,
+   612
+  ],
+  "Tget": [
+   "tradie-kite-app/__tests__/screens/invoices.payment.test.tsx",
+   74,
+   119
+  ],
+  "Tmanual": [
+   "tradie-kite-app/__tests__/screens/invoices.payment.test.tsx",
+   129,
+   156
+  ],
+  "Tgate": [
+   "tradie-kite-app/__tests__/screens/invoices.payment.test.tsx",
+   157,
+   229
+  ],
+  "Tbank": [
+   "tradie-kite-app/__tests__/screens/invoiceMarkPaid.test.tsx",
+   194,
+   226
+  ],
+  "Treq": [
+   "tradie-kite-api/tests/integration/public-directory.test.ts",
+   452,
+   500
+  ],
+  "Tslot": [
+   "tradie-kite-app/__tests__/screens/designResyncJobs.test.tsx",
+   394,
+   431
+  ],
+  "Tprofile": [
+   "tradie-kite-app/__tests__/hooks/offlineAuth.test.ts",
+   120,
+   179
+  ],
+  "Treplay": [
+   "tradie-kite-app/__tests__/hooks/offlineAuth.test.ts",
+   262,
+   358
+  ],
+  "Tfree": [
+   "tradie-kite-app/__tests__/screens/designResyncJobs.test.tsx",
+   418,
+   430
+  ],
+  "Tmissing": [
+   "tradie-kite-app/__tests__/screens/designResyncJobs.test.tsx",
+   1027,
+   1079
+  ],
+  "Tday": [
+   "tradie-kite-app/__tests__/screens/todayDashboardUpgrade.test.tsx",
+   250,
+   351
+  ],
+  "Tcashdate": [
+   "tradie-kite-api/tests/integration/phase-1-payments.test.ts",
+   167,
+   211
+  ],
+  "extra": [
+   "tradie-kite-app/src/screens/invoices/InvoiceScreen.tsx",
+   542,
+   573
+  ],
+  "gps": [
+   "tradie-kite-app/src/services/location.ts",
+   134,
+   158
+  ],
+  "Tgps": [
+   "tradie-kite-app/__tests__/services/location.test.ts",
+   53,
+   67
+  ],
+  "Tlive": [
+   "tradie-kite-api/tests/unit/tracking.routes.test.ts",
+   150,
+   197
+  ]
+ },
+ "probes": {
+  "V1": [
+   "Hai lịch cách ba ngày",
+   "Khi cùng UPCOMING, lịch hiện tại được chọn. Khi việc cũ chuyển IN_PROGRESS, Today chọn việc cũ."
+  ],
+  "V2": [
+   "Bắt đầu tiếp việc thứ hai",
+   "Core chấp nhận cả hai lệnh, danh sách trả về hai job IN_PROGRESS. Chưa thể suy ra thời gian làm thực tế."
+  ],
+  "V3": [
+   "Dời lịch sau khi bắt đầu",
+   "Đổi lịch việc IN_PROGRESS trả 409. Không có lịch lần sau bằng thao tác này."
+  ],
+  "V4": [
+   "Khách từ chối báo giá gắn với job tay",
+   "Sau từ chối, lệnh bắt đầu vẫn trả 200. Không có dữ liệu thỏa thuận thay thế trong ca thử."
+  ],
+  "V5": [
+   "Báo giá sau khi bắt đầu",
+   "Tạo báo giá gắn job IN_PROGRESS trả 409. Đây là khoảng trống khi cần khảo sát rồi xin duyệt."
+  ],
+  "V6": [
+   "Thử quay về lịch hẹn",
+   "IN_PROGRESS về UPCOMING trả 400. Chuyển sang CANCELLED trả 200 ở Core, không đồng nghĩa app có nút hủy."
+  ],
+  "V7": [
+   "Hoàn thành rồi lập nháp",
+   "Trước khi lập, invoice rỗng. Sau khi lập, job vẫn COMPLETED và invoice là DRAFT. Tạo nháp thứ hai với khóa mới trả 409."
+  ],
+  "V8": [
+   "Phát hành rồi hủy hiệu lực",
+   "Sau phát hành, job là INVOICED và hóa đơn là SENT. Hủy hợp lệ trả về COMPLETED và chi tiết API không còn hóa đơn hiệu lực."
+  ],
+  "V9": [
+   "Hai lịch cùng giờ",
+   "Hai lần tạo cùng giờ và thời lượng đều trả 201. Đây là bằng chứng Core chấp nhận trùng, chưa chứng minh tình huống trùng nào cũng sai."
+  ],
+  "V10": [
+   "Hai thiết bị và lịch mới",
+   "Sau đổi lịch, gửi trạng thái với expectedVersion cũ trả 409. Bỏ phiên bản như đường online của app trả 200. Không có thay đổi xen giữa hai lần thử."
+  ],
+  "V11": [
+   "Nháp trước hoàn tất",
+   "Gọi trực tiếp API chuẩn với job UPCOMING và thông tin bên phát hành hợp lệ trả 201. Không kết luận màn Job có nút này."
+  ],
+  "V12": [
+   "Đọc job có nháp sớm",
+   "Cùng job, GET chi tiết trả invoice rỗng khi UPCOMING. Sau khi làm xong thì thấy DRAFT đó."
+  ],
+  "V13": [
+   "Bắt đầu không có báo giá",
+   "Job tạo tay ngày trước chuyển IN_PROGRESS rồi COMPLETED đều trả 200. Chưa có chốt chung về căn cứ tính phí."
+  ],
+  "V14": [
+   "Sửa hoàn thành nhầm",
+   "COMPLETED về IN_PROGRESS trả 400. Chuyển job chưa có hóa đơn sang CANCELLED trả 200. Hủy không khôi phục ca làm."
+  ]
+ },
+ "waves": {
+  "A": [
+   "P0",
+   "Phiên bản, quyền và đồng bộ",
+   "Chốt ai được đổi trạng thái, lịch, hóa đơn và xử lý xung đột. Làm trước các luồng có nhiều máy.",
+   "Core kiểm tra phiên bản và hồ sơ cho lệnh mới. App truyền cùng điều kiện khi online và khi phát lại. Giữ bản nháp nếu có xung đột, tra kết quả lần trước khi thử lại. Chốt ngày theo điểm hẹn, hạn tiền theo tổ chức.",
+   "Máy A đổi lịch, B bắt đầu từ bản cũ phải nhận yêu cầu xem lại. Thử offline, đổi hồ sơ, mất phản hồi và qua nửa đêm. Không tạo lần ghi thứ hai.",
+   "V10 · 13.02 · 13.03"
+  ],
+  "B": [
+   "P0",
+   "Chia sẻ và kết thúc hành trình",
+   "Sau A. Chốt kết thúc phiên, thời hạn link và xử lý thiếu GPS trước khi thêm nhánh hủy.",
+   "Tách trạng thái chuyến, hiển thị vị trí và kết quả SMS. Xác minh người nhận, quyền và phiên khi khởi hành, trở lại app, hủy hoặc đến. Cho phép làm tại chỗ, hoãn mọi chia sẻ khi còn nghi vấn.",
+   "Thử mất mạng lúc dừng, số thay đổi và link cũ. Kiểm tra bằng hai thiết bị rằng khách không còn thấy tọa độ mới. Gửi lại không tạo hai SMS. Có bước tiếp cho ARRIVED.",
+   "04.04 · 05.09 · 10.02"
+  ],
+  "C": [
+   "P0",
+   "Chứng từ và khoản thu không bị lặp",
+   "Sau A. Quyết định lúc nào được phép lập nháp trước khi xong, các ngoại lệ cọc, phí khảo sát và hủy.",
+   "Core trả về chứng từ có hiệu lực nhất quán và bảo vệ đối soát. App đối chiếu nháp, cọc, khoản đã nhận, số dư và người nhận. Tách phát hành với giao chứng từ. Tránh liên hệ khi đang xác minh.",
+   "Tạo nháp trước hoàn tất hoặc chặn rõ lý do. Luôn tìm được bản đã tạo. Hủy khi còn cọc phải có hướng xử lý. Thu A$100 trên A$350 chỉ còn A$250. Bấm lại vẫn một khoản.",
+   "V7 · V8 · V11 · V12"
+  ],
+  "D": [
+   "P0",
+   "Thỏa thuận trước khi tính phí",
+   "Sau A và cùng chính sách tiền với C. Chốt căn cứ hợp lệ cho việc khẩn, thỏa thuận ngoài app và trường hợp miễn phí.",
+   "Tách khảo sát với sửa. Ghi người đồng ý, phiên bản, phạm vi, phí hoặc cách tính và trần giá. Cho phép báo giá tại chỗ. Core kiểm tra khi bắt đầu phần tính phí và khi thêm dòng. Không ép mọi job phải có báo giá online.",
+   "Khách chỉ đồng ý khảo sát thì không tính phần sửa. Báo giá bị từ chối chỉ được thay bằng thỏa thuận có căn cứ. Thử đồng thời online và offline, duyệt từng phần, vượt trần và đổi giá.",
+   "V4 · V5 · 05.02 · 06.03"
+  ],
+  "E": [
+   "P1",
+   "Việc tồn từ ngày trước",
+   "Sau A. Có thể thử bản chỉ đọc song song B–D. Chỉ bật nút xử lý khi nhánh tương ứng đã an toàn.",
+   "Rà từng việc theo mốc đã hứa, tách việc hôm nay khỏi ca cũ, đối chiếu hàng đợi trước khi nhắc. Cho chọn vẫn làm, chờ, xong, hủy hoặc chưa rõ. Lưu giờ hoàn tất thực và thời điểm nhập bù riêng.",
+   "Dựng lại 30/12 đến 02/01. Lịch hôm nay vẫn thấy. Hẹn kiểm tra 05/01 thì 03/01 không nhắc. Máy khác đã hoàn tất thì gỡ nhắc. Không tự tính thêm công hoặc tự hủy.",
+   "V1 · V2 · 10.03 · 10.10"
+  ],
+  "F": [
+   "P1",
+   "Yêu cầu và lịch hẹn có người xử lý",
+   "Sau A. Dùng mốc kiểm tra của E. Cần D cho cam kết giá.",
+   "Xác minh liên hệ, phát hiện yêu cầu trùng, địa chỉ chưa đủ và lịch trùng kể cả di chuyển. Cho dời hẹn có lý do. Phân biệt thợ trễ, khách vắng, yêu cầu chờ phản hồi và bị từ chối.",
+   "Hai lần tạo cùng giờ phải được cảnh báo. Không tự dời lịch. Thử địa chỉ chỉ có khu vực, hai người trùng số, từ chối dứt điểm và hẹn gọi lại.",
+   "V9 · 01.03 · 03.08"
+  ],
+  "G": [
+   "P1",
+   "Một job có nhiều lần đến",
+   "Sau B, D, E và F. Cần C trước khi hủy có cọc.",
+   "Ghi kết quả từng lần, ai giữ việc, phần còn lại và mốc quay lại. Tách xong lượt, chờ vật tư, hủy hẹn, dừng cả việc và kết thúc sớm. Ghi lý do và quyết định cho phần đã làm.",
+   "Hai lần đến cùng job giữ được lịch sử và không tính hai lần. Hủy một lượt không đóng cả job. Không biến giờ chờ thành giờ công. Thử khách vắng và hủy trên đường.",
+   "V3 · V6 · 06.02 · 11.03"
+  ],
+  "H": [
+   "P1",
+   "Bàn giao và việc cần lập hóa đơn",
+   "Sau C, E. Cần G để chốt phần chưa xong. Có thể thử danh sách chỉ đọc trước.",
+   "Tách bằng chứng và chấp nhận của khách. Phân loại miễn phí, cần lập, đã có nháp, đang đồng bộ, đã phát hành và cần thay thế. Later có mốc xem lại. Không cộng nháp vào công nợ.",
+   "Thử đủ các nhánh sau khi thoát app, mất mạng và mở lại từ thiết bị khác. Huỷ chứng từ không tạo nhắc trùng. Sửa hoàn tất nhầm giữ lịch sử và đối chiếu khoản đã thu.",
+   "V7 · V8 · V14 · 08.02"
+  ],
+  "I": [
+   "P1",
+   "Theo dõi số dư và hẹn thu",
+   "Sau C và H. Dùng cùng quy tắc nhắc của E.",
+   "Tách đến hạn, đang đối chiếu, trả một phần, khách đã báo chuyển và đang tranh chấp. Đọc lại số dư trước mọi đề nghị thanh toán. Ghi ngày hứa trả, không tự động nhắn khách.",
+   "Cùng hóa đơn thử thanh toán lỗi, khách báo đã trả, giao dịch về muộn, thanh toán đủ và quá hạn. Không nhắc khách lúc đang đối soát, gỡ ngay khi số dư bằng 0.",
+   "09.04 · 09.05 · 09.09"
+  ],
+  "J": [
+   "P2",
+   "Ngoại lệ cần chốt thêm phạm vi",
+   "Sau các luồng tương ứng. Đánh giá riêng những việc vượt phạm vi Free/Solo. Không mở thêm tính năng Panel hoặc gói khác theo tài liệu này.",
+   "Tách người trả khác người đặt, chuyển người làm, chia chứng từ, hoàn tiền, tranh chấp, sửa lại và bảo trì. Trước khi có luồng riêng, giữ nguyên lịch sử và yêu cầu chủ việc rà thủ công nếu ảnh hưởng tới tiền.",
+   "Thử sửa miễn phí và công việc mới có phí sau khi đã thu. Mọi điều chỉnh có căn cứ truy về chứng từ gốc. Điều kiện bắt buộc liên quan tiền và quyền vẫn áp dụng từ P0.",
+   "01.04 · 08.08 · 12.01"
+  ],
+  "K": [
+   "Giữ",
+   "Giữ hành vi đã có",
+   "Chạy lại trong mọi đợt có liên quan. Không cần viết lại mặc định.",
+   "Bảo toàn liên kết báo giá, chia sẻ chủ động, tạo một chứng từ, thu tiền và khả năng làm khi mất mạng. Kiểm tra trợ năng, bản cũ và dịch vụ chậm trên cùng phiên bản Core.",
+   "Chạy các ca đạt hiện tại trên iOS, Android và môi trường thử có hai máy. Dừng phát hành nếu phát sinh thu lặp, lộ vị trí hoặc mất dữ liệu.",
+   "02.06 · 04.01 · 08.01 · 09.03"
+  ]
+ }
+}</script>
+<script>
+const {rows,refs,probes,waves}=JSON.parse(document.getElementById('data').textContent);
+const names={D:'Đủ',P:'Một phần',M:'Chưa thấy'}, $=s=>document.querySelector(s), page=$('#body');
+const group=Object.fromEntries(rows.map(r=>[r.g,r.title]));
+const vals=Object.keys(names);
+const stat=(arr,i,k)=>arr.filter(r=>(i===-1?r.state:r.code[i])===k).length;
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d');
+const byWave=w=>rows.filter(r=>r.w===w);
+const priority=r=>waves[r.w][0];
+function badge(k,label=''){return '<span class="tag '+k+'">'+(label?'<em>'+label+'</em>':'')+names[k]+'</span>'}
+function opt(data){return Object.entries(data).map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('')}
+function goCase(id){return '<a href="#c'+id+'">'+id+'</a>'}
+function ev(r){
+ return r.ids.map(k=>refs[k]?'<code class="ref">'+refs[k][0]+':'+refs[k].slice(1).join('–')+'</code>':'<p><a href="#'+k+'">'+k+'</a> · '+probes[k][1]+'</p>').join('')
+}
+function row(r){
+ const w=waves[r.w];
+ return `<details class="reg" id="case${r.id}"><summary class="case"><span class="no">${r.id}</span><span class="name"><small>${r.title}</small><b>${r.name}</b></span>
+ ${badge(r.code[0],'Luồng')}${badge(r.code[1],'H')}${badge(r.code[2],'S')}
+ <span class="prio ${w[0]==='P0'?'a':''}">${w[0]} · ${r.w}</span><span class="toggle" aria-hidden="true"></span></summary>
+ <div class="content"><p class="action">${r.action}</p><p>${r.now}</p>
+ <div class="rulePair">${[1,2].map(i=>`<div class="rule"><div class="row between"><b>${i===1?'H':'S'}${r.id} · ${i===1?'Hard rule':'Soft rule'}</b>${badge(r.code[i])}</div>
+ <p>${i===1?r.hard:r.soft}</p><p><strong>${r.code[i]==='D'?'Đã có':'Cần bổ sung'}</strong> · ${i===1?r.h:r.s}</p></div>`).join('')}</div>
+ <p class="end"><strong>Kết quả cần có để dừng nhắc</strong> · ${r.end}</p>
+ <div class="detailnav"><a href="#p${r.w}">${r.w} · ${w[1]}</a><a href="../2027-01-02-job-lifecycle/index.html#${r.slug}">Sơ đồ gốc</a><a href="#c${r.id}">Mở riêng ca này</a></div>
+ <details class="refs"><summary>Bằng chứng và vị trí trong mã · ${r.ids.length}</summary>${ev(r)}</details></div></details>`
+}
+const dims=['Luồng chính','Hard rule','Soft rule'];
+function listing(){
+ const counts=vals.map(k=>stat(rows,-1,k));
+ return `<section class="summary"><div>
+ <div class="total"><strong>${counts[0]}/100</strong> ca đủ luồng và cả hai quy tắc</div>
+ <div class="stacked" aria-hidden="true">${counts.map(v=>'<i style="flex:'+v+'"></i>').join('')}</div>
+ <div class="row legend">${['đủ cả ba','làm được một phần','chưa có luồng'].map((v,i)=>`<button data-key="state" data-v="${vals[i]}">${counts[i]} ${v}</button>`).join('')}</div>
+ <p>Đã có ${stat(rows,0,'D')} luồng chính trọn vẹn. Trong đó ${stat(rows,0,'D')-counts[0]} ca còn thiếu quy tắc. Bấm một số để lọc.</p><div class="shortcut"><a href="#gap-H">${rows.length-stat(rows,1,'D')} ca thiếu hard rule</a><a href="#gap-S">${rows.length-stat(rows,2,'D')} ca thiếu soft rule</a></div></div>
+ <div class="grid"><span></span><small>Đủ</small><small>Một phần</small><small>Chưa thấy</small>
+ ${dims.map((d,i)=>'<span>'+d+'</span>'+vals.map(k=>`<button class="${k}" data-key="v${i}" data-v="${k}" aria-label="${d} · ${names[k]} · ${stat(rows,i,k)}">${stat(rows,i,k)}</button>`).join('')).join('')}</div>
+ </section>
+ <div class="hint"><p><b>Job đang làm từ 30/12 vẫn đứng đầu Today ngày 02/01.</b> Core ưu tiên việc cũ đang làm, trong khi việc cũ chưa bắt đầu có thể biến mất khỏi Today. Cần hỏi kết quả thật và giữ lịch hôm nay dễ thấy.</p><a href="#c10.03">Mở ca 10.03 →</a></div>
+ <div class="row between"><h2>Đối chiếu từng ca</h2><a class="sub" href="#proof">Cách chấm và giới hạn</a></div>
+ <div class="filters">
+ <label>Tìm tình huống<input type="search" id="q" placeholder="H10.03, cọc, chờ vật tư…"></label>
+ <label>Chặng<select id="g"><option value="">Tất cả chặng</option>${Object.entries(group).sort().map(([n,t])=>'<option value="'+n+'">'+n+' · '+t+'</option>').join('')}</select></label>
+ <label>Luồng chính<select id="v0"><option value="">Tất cả</option>${opt(names)}</select></label>
+ <label>Hard rule<select id="v1"><option value="">Tất cả</option><option value="gap">Còn thiếu</option>${opt(names)}</select></label>
+ <label>Soft rule<select id="v2"><option value="">Tất cả</option><option value="gap">Còn thiếu</option>${opt(names)}</select></label>
+ <label>Ưu tiên<select id="p"><option value="">Tất cả</option><option>P0</option><option>P1</option><option>P2</option><option>Giữ</option></select></label></div>
+ <div class="row between actions" id="found"><b role="status" id="total"></b><button id="clear">Xóa bộ lọc</button></div>
+ <div class="thead"><span>Mã</span><span>Tình huống</span><span>Luồng</span><span>Hard rule</span><span>Soft rule</span><span>Đợt</span><span></span></div><div id="list" class="list"></div>`
+}
+let mode='',wave='',only='';
+function update(){
+ const text=norm($('#q').value.trim()).split(/\s+/);
+ const hits=rows.filter(r=>
+ (!mode||mode===r.state)&&(!wave||wave===r.w)&&(!only||only===r.id)&&
+ (!$('#g').value||$('#g').value===r.g)&&(!$('#p').value||$('#p').value===priority(r))&&
+ [0,1,2].every(i=>{let k=$('#v'+i).value;return !k||r.code[i]===k||k==='gap'&&r.code[i]!=='D'})&&
+ text.every(t=>norm([r.id,'h'+r.id,'s'+r.id,r.title,r.name,r.action,r.now,r.hard,r.soft,r.h,r.s].join(' ')).includes(t)));
+ const filter=mode?['đủ ba tiêu chí','làm được một phần','chưa có luồng chính'][vals.indexOf(mode)]:wave?'đợt '+wave:only?'ca '+only:$('#v1').value==='gap'&&$('#v2').value==='gap'?'thiếu cả hai quy tắc':$('#v1').value==='gap'?'thiếu hard rule':$('#v2').value==='gap'?'thiếu soft rule':'';
+ $('#total').textContent=hits.length+' / 100 ca'+(filter?' · '+filter:'');
+ $('#list').innerHTML=hits.map(row).join('')||'<p class="empty">Không có ca phù hợp. Thử bỏ bớt điều kiện lọc.</p>';
+ if(hits.length===1)$('#list details').open=true;
+}
+function reset(){mode=wave=only='';document.querySelectorAll('.filters input,.filters select').forEach(f=>f.value='')}
+function cleanHash(){history.replaceState(null,'','#cases')}
+function bind(){
+ $('#clear').onclick=()=>{reset();cleanHash();update()};
+ document.querySelectorAll('.filters input,.filters select').forEach(f=>f.oninput=()=>{only='';if(f.id==='p')wave='';cleanHash();update()});
+ document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{reset();cleanHash();const {key,v}=b.dataset;if(key==='state')mode=v;else $('#'+key).value=v;update();$('.filters').scrollIntoView({block:'start'});$('#q').focus({preventScroll:true})});
+}
+function plan(){
+ return `<h2>Thứ tự triển khai đề xuất</h2>
+ <div class="blocks">${[
+ ['P0','Bảo vệ dữ liệu, vị trí và chi phí','Một lần ghi sai có thể lộ vị trí, tính phí chưa duyệt hoặc làm lệch số dư. Bắt đầu bằng A. Làm B và C song song, chốt chính sách giá D cùng C.'],
+ ['P1','Đưa việc dở trở lại đúng lúc','Thử danh sách chỉ đọc E trước để việc cũ không che lịch hôm nay. Tiếp theo xử lý lịch hẹn, nhiều lần đến, bàn giao, lập hóa đơn rồi hẹn thu.'],
+ ['P2','Tách ngoại lệ cần chính sách','Chưa mở luồng riêng cho Team, bảo hành hoặc nhiều bên trả nếu chưa duyệt. Vẫn bảo vệ quyền và tiền từ P0.'],
+ ['Giữ','Bảo vệ hành vi hiện tại','Đưa những ca đã đủ vào kiểm thử hồi quy mỗi đợt. Chưa xem đây là bằng chứng nghiệm thu trên thiết bị.']
+ ].map(([p,a,b])=>`<div class="block"><h3>${p} · ${a}</h3><p>${b}</p><a href="#priority-${p==='Giữ'?'K':p}">Xem ${rows.filter(r=>priority(r)===p).length} ca →</a></div>`).join('')}</div>
+ <div class="call"><p><b>Trước khi sửa mã</b> · Duyệt từng nhóm theo quy trình ADR. Chốt quyền, ngoại lệ, trách nhiệm theo dõi, cách xử lý offline và mốc dừng nhắc. Không mặc định bắt buộc GPS, báo giá online hay khóa việc thứ hai.</p></div>
+ <p>Mỗi ca chỉ tính ở một đợt chính. Những đợt liên quan sẽ kiểm tra lại phần phụ thuộc. P0 là ưu tiên của điều kiện bắt buộc, không yêu cầu làm mọi nhắc nhở ngay. Chưa ước lượng ngày công khi chưa chốt phạm vi.</p>
+ <section class="plan">${Object.entries(waves).map(([id,[p,name,deps,task,done,links]])=>`<div class="wave" id="p${id}"><div class="id">${id}</div><div><h3>${p} · ${name}</h3><p class="sub">${byWave(id).length} ca · Còn thiếu hard rule ở ${byWave(id).filter(r=>r.code[1]!=='D').length} ca, soft rule ở ${byWave(id).filter(r=>r.code[2]!=='D').length} ca</p><p>${deps}</p><p>${task}</p>
+ <div class="pass"><b>Đạt khi</b> · ${done}</div>
+ <div class="row">${links.split(' · ').map(k=>k[0]==='V'?'<a href="#'+k+'">'+k+'</a>':goCase(k)).join('')}<a href="#wave-${id}">Xem ${byWave(id).length} ca của đợt ${id} →</a></div></div></div>`).join('')}</section>
+ <h2>Điều kiện trước phát hành</h2><p>Đối chiếu cùng bản Core, ứng dụng hiện tại và ứng dụng cũ. Thử hai máy, mất mạng, thử lại, đổi hồ sơ, màn hẹp, chữ 200%, VoiceOver và TalkBack. Theo dõi lệnh trùng, sai số dư, chia sẻ chưa kết thúc. Nếu có sai lệch, dừng bật luồng mới và giữ lịch sử để đối soát.</p>`;
+}
+function proof(){
+ return `<h2>Cách đọc kết quả</h2>
+ <div class="blocks">
+ <div class="block"><h3>Ba tiêu chí độc lập</h3><p>Luồng chính xét hành động và kết quả trên mobile Free/Solo cùng Core. H xét điều kiện chặn và cách gỡ. S xét lựa chọn đi tiếp, nhắc và dừng nhắc theo đúng nội dung S gốc. Không đòi có thông báo đẩy nếu quy tắc chỉ yêu cầu cho phép tiếp tục.</p></div>
+ <div class="block"><h3>Đủ, một phần, chưa thấy</h3><p>Đủ khi có đường thực hiện đáp ứng nội dung ở phạm vi đã nêu. Một phần khi chỉ có một số bước, một số kênh hoặc thiếu xác nhận. Chưa thấy là không tìm được cơ chế riêng trong đường đã rà. Ghi chú chung hay một cột dữ liệu không đủ để tính là đã xử lý.</p></div>
+ <div class="block"><h3>Đếm một lần cho mỗi mã</h3><p>8 ca đủ cả ba. 67 ca có luồng nhưng còn thiếu ít nhất một tiêu chí, bao gồm 13 ca đủ thao tác chính và 54 ca có một phần thao tác. 25 ca chưa có luồng chính, dù có thể có ràng buộc ở Core. 79 ca thiếu cả H lẫn S, 1 ca chỉ thiếu H, 12 ca chỉ thiếu S. “Thiếu” gồm cả một phần và chưa thấy.</p></div>
+ <div class="block"><h3>Giới hạn của đánh giá</h3><p>Đối chiếu theo nội dung TRAD-255 tại 7293773. Nhiều ca có thể cùng mô tả một thiếu sót. Kết quả không phải tỷ lệ hoàn thiện sản phẩm. Mã và kiểm thử cục bộ không thay cho thử nghiệm trên thiết bị thật, staging hoặc khảo sát thợ. Tính năng chỉ ở Panel không được tính đủ cho app.</p></div>
+ </div>
+ <h2>Phân bổ theo chặng</h2>
+ <p class="sub">Số H, S và luồng là số đạt trọn tiêu chí riêng. Bấm tên chặng để xem chi tiết.</p>
+ <div class="chart"><strong>Chặng</strong><strong>Luồng</strong><strong>H</strong><strong>S</strong><strong>Đủ cả ba</strong>
+ ${Object.keys(group).sort().map(g=>{const a=rows.filter(r=>r.g===g);return `<a href="#group-${g}">${g} · ${group[g]}</a>${[0,1,2,-1].map(i=>'<span>'+stat(a,i,'D')+'/'+a.length+'</span>').join('')}`}).join('')}</div>
+ <h2 class="section">Đã chạy kiểm tra gì?</h2>
+ <p>02/01/2027 · macOS, Node 24.14, PostgreSQL 15 và Redis tạm trên máy. Jest mobile đạt 967/967. Vitest Core đạt 835/836. Thêm 6 ca kiểm tra cục bộ qua Fastify trên bản sao cùng revision, ghi lại 14 quan sát V1–V14. Dùng dữ liệu giả, mô phỏng dịch vụ ngoài, không gửi SMS hoặc thu tiền thật.</p>
+ <div class="call"><p><b>Một kiểm thử Core chưa đạt.</b> F09 ở panel-gaps-b0.test.ts dòng 248–261 cho tỷ lệ duyệt báo giá bằng 0 thay vì 0,5 tại ranh giới tháng. Chạy riêng vẫn lỗi. Cần tách kiểm tra dữ liệu mẫu, thời điểm và truy vấn. Không dùng lỗi tổng hợp Panel để kết luận app từ chối duyệt báo giá.</p></div>
+ <p>32 ca có dẫn quan sát V từ sáu kiểm tra bổ sung. Với 68 ca còn lại, đối chiếu mã và các kiểm thử sẵn có khi phù hợp. Mỗi ca có đối chiếu từ ứng dụng, API, hợp đồng hoặc kiểm thử liên quan. Chưa chạy xuyên suốt 100 kịch bản giả định. “Đạt” ở ca thử bổ sung nghĩa là tái hiện được hành vi hiện tại, kể cả hành vi chưa mong muốn.</p>
+ <div class="blocks">${Object.entries(probes).map(([k,[a,b]])=>`<div class="block" id="${k}"><h3>${k} · ${a}</h3><p>${b}</p><div class="row">${rows.filter(r=>r.ids.includes(k)).map(r=>goCase(r.id)).join('')}</div></div>`).join('')}</div>`
+}
+function render(){
+ const key=location.hash.slice(1), view=key==='proof'||Object.hasOwn(probes,key)?'proof':key==='plan'||(key[0]==='p'&&Object.hasOwn(waves,key.slice(1)))?'plan':'cases';
+ document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ let dest=null;mode=wave=only='';
+ if(view==='cases'){
+  page.innerHTML=listing();bind();
+  if(key.startsWith('wave-')&&Object.hasOwn(waves,key.slice(5)))wave=key.slice(5);
+  if(key.startsWith('priority-'))$('#p').value=key.slice(9)==='K'?'Giữ':key.slice(9);
+  if(key==='gap-H'||key==='gap-S')$('#v'+(key==='gap-H'?1:2)).value='gap';
+  if(key.startsWith('group-'))$('#g').value=key.slice(6);
+  if(key[0]==='c'&&rows.some(r=>r.id===key.slice(1)))only=key.slice(1);
+  update();if(only||wave||key.startsWith('gap-')||$('#g').value||$('#p').value)dest=$('#found');
+ }else{
+  page.innerHTML=view==='proof'?proof():plan();
+  if(key!==view)dest=document.getElementById(key)
+ }
+ if(dest){dest.tabIndex=-1;dest.focus({preventScroll:true});dest.scrollIntoView({block:'start'})}
+ else {window.scrollTo(0,0);if(location.hash)$('h1').focus({preventScroll:true})}
+}
+window.addEventListener('hashchange',render);
+document.addEventListener('click',e=>{const a=e.target.closest('a');if(a&&a.getAttribute('href')?.startsWith('#')&&a.hash===location.hash){e.preventDefault();render()}});
+if('scrollRestoration' in history)history.scrollRestoration='manual';
+render();
+</script></body></html>
