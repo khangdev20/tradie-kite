@@ -51,9 +51,10 @@ Giữ vùng chạm ít nhất 44 × 44 pt trên iOS và 48 × 48 dp trên Androi
 
 ## 4. Verification Plan
 
-- [ ] Kiểm tra hai thao tác, số bị che, thiếu số, chữ lớn, màn hẹp, tiếng Anh và tiếng Trung. Chụp giao diện với dữ liệu mẫu.
-- [ ] Thử vuốt đủ, vuốt thiếu, chạm, hủy, xác nhận, kích hoạt trùng, đổi người nhận và Start work now. Dùng GPS, API và SMS mô phỏng. Kiểm tra hồi quy các thanh khác.
-- [ ] Chạy type-check, lint, Jest của app, kiểm tra thư viện liên quan. Ghi rõ môi trường và các kiểm tra còn thiếu trên máy thật, bàn phím, VoiceOver và TalkBack.
+- [x] [Ảnh trước và sau cùng kết quả TRAD-254](../qa/2027-01-02-mobile-trip-tap/index.html) tại `36ebdcc` ngày 02/01/2027. Kiểm tra hiển thị trên iOS 27.2 Simulator và Android 17 Emulator với dữ liệu mẫu, API, GPS và SMS mô phỏng. Có ảnh số bị che, thiếu số, tiếng Anh, tiếng Trung giản thể, Forest sáng và tối, màn 320 dp với chữ 200%.
+- [x] Trên Android, chạm chữ hoặc tay nắm mở xác nhận. Hủy hoặc kéo dở không tạo chuyến đi. Vuốt đủ và chạm rồi xác nhận mỗi cách gửi một yêu cầu khởi hành. Start work now chỉ cập nhật trạng thái. Tab đến thanh, Enter và Space mở xác nhận, Back trả tiêu điểm về thanh. Jest kiểm tra kích hoạt qua trợ năng, chống gửi lặp, đổi người nhận và các thanh khác.
+- [x] App đạt type-check và 967/967 kiểm thử Jest. Lint báo 0 lỗi và 11 cảnh báo ngoài thay đổi. Thư viện ui-native đạt type-check, 464/464 kiểm thử Jest và kiểm tra tương phản 14 bảng màu.
+- [ ] Còn thử tương tác trực tiếp trên iOS, thiết bị thật, bàn phím vật lý, VoiceOver, TalkBack và Switch Control. Chưa thử GPS hoặc SMS thật.
 
 ## 5. Human Sign-off
 

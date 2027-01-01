@@ -162,7 +162,7 @@ APPROVED · Kiểm tra khi chạy ca tương ứng. Một lần thử trên thi�
 | [ADR-0166 · Thư viện ngành](2026-12-30-web-trade-gallery.md) | Hồi quy liên kết tới tìm kiếm. | [QA](../qa/2026-12-30-web-trade-gallery/index.html) |
 | [ADR-0181 · Appearance](2027-01-01-mobile-appearance-accent-only-themes.md) | Dùng màu nhấn hiện tại khi kiểm tra độ đọc. | [QA](../qa/2027-01-01-mobile-appearance-accent-only-themes/index.html) |
 | [ADR-0185 · Nhóm thông tin mobile](2027-01-02-mobile-screen-grouping.md) | TRAD-252 · `7b32a40`. Đã kiểm tra 48 màn và 3 trạng thái trên máy ảo. Còn bản đồ iOS, trợ năng và luồng trên máy thật. | [Ảnh iOS và Android](../qa/2027-01-02-mobile-screen-grouping/index.html) |
-| [ADR-0186 · Chạm thanh chia sẻ hành trình](2027-01-02-mobile-trip-tap-confirmation.md) | TRAD-254. Dùng thanh chia sẻ để mở xác nhận khi không vuốt. | [Job](../../tradie-kite-app/src/screens/jobs/JobDetailScreen.tsx) |
+| [ADR-0186 · Chạm thanh chia sẻ hành trình](2027-01-02-mobile-trip-tap-confirmation.md) | TRAD-254 · `36ebdcc`. Đã thử chạm, vuốt và phím trên Android giả lập. Còn máy thật, trình đọc màn hình và thao tác iOS. | [Ảnh và kiểm tra](../qa/2027-01-02-mobile-trip-tap/index.html) |
 
 ## Hoãn hoặc giữ tắt · 9
 
