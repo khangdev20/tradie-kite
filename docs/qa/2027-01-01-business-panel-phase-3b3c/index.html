@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-241 · QA Business Panel · ADR-0173</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f8;color:#1c3138;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1200px;margin:auto;padding:48px 32px 72px}
+header{border-top:4px solid #0b6255;padding-top:24px}
+.meta{color:#066152;font-size:14px;letter-spacing:.025em;font-weight:650}
+h1,h2{color:#133d37;line-height:1.25}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.027em;margin:16px 0}
+h2{font-size:23px;margin:0 0 18px}p{max-width:88ch;margin:12px 0}
+nav{display:flex;flex-wrap:wrap;gap:4px 22px}a{color:#065e50;text-underline-offset:4px}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+a:focus-visible{outline:3px solid #1773bc;outline-offset:3px}
+section{margin-top:34px;border-top:1px solid #cddcda;padding-top:26px}
+figure{margin:0}figure a{display:block}img{display:block;width:100%;height:auto;border:1px solid #d7e0df;border-radius:10px}
+.pair{display:grid;grid-template-columns:minmax(0,3.46fr) minmax(0,1fr);align-items:start;gap:16px}
+figcaption{margin-top:16px;max-width:92ch;color:#334e54}
+li+li{margin-top:10px}ul,ol{padding-left:22px}code{font:600 .94em ui-monospace,monospace}
+#tests img{max-width:960px}
+@media(max-width:680px){main{padding:24px 16px 40px}.pair{grid-template-columns:1fr}.pair a:nth-child(2){max-width:300px;margin:auto}nav{gap:0 16px}h2{font-size:21px}}
+@media print{body{background:white}main{padding:0}figure{break-inside:avoid}nav{display:none}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.pair{grid-template-columns:minmax(0,3.1fr) minmax(0,1fr)}figure+figure{margin-top:0}#tests figure{max-width:960px}.pair figure:nth-child(2){max-width:330px}section>figure{max-width:960px}
+@media(max-width:760px){.two,.pair{grid-template-columns:1fr}.pair figure:nth-child(2){margin:auto}}
+.frame{max-width:960px;margin-bottom:24px}.two{align-items:start}.phones{max-width:800px;margin:auto}.meta{font-variant-numeric:tabular-nums}strong{font-weight:650}#sms .pair{margin-bottom:24px}.pair,.two{margin-bottom:32px}section>figure+figure{margin-top:28px}.phones img{max-width:320px}</style>
+</head>
+<body><main>
+<header>
+<div class="meta">TRADIEKITE · BUSINESS PANEL &nbsp; / &nbsp; 01.01.2027 &nbsp; / &nbsp; TRAD-241</div>
+<h1>Việc định kỳ và công nợ cho Manager</h1>
+<p><strong>ADR-0173 · Phase 3B + 3C</strong> &nbsp;·&nbsp; Commit đã kiểm tra <code>9b275d1</code></p>
+<p>Owner và Manager có thể đặt chu kỳ, xem trước tin nhắc và tạo việc nháp. Manager có danh sách công nợ riêng, chỉ gồm các hóa đơn đã phát hành còn số dư. Trạng thái quá hạn tính theo ngày của doanh nghiệp.</p>
+<nav aria-label="Các phần kiểm tra"><a href="#work">Chu kỳ</a><a href="#sms">Nhắc dịch vụ</a><a href="#draft">Xếp lịch</a><a href="#money">Công nợ</a><a href="#small">Màn hình hẹp</a><a href="#tests">Kiểm thử</a></nav>
+</header>
+<p>Ảnh chụp bản dựng Next.js chạy với Panel, Core, PostgreSQL và Redis cục bộ. Phiên Manager, khách hàng, đồng hồ ứng dụng, nhà cung cấp SMS và clipboard dùng dữ liệu hoặc dịch vụ giả lập. Mốc thử của ứng dụng là 13 giờ tại Brisbane ngày 01/01/2027. Nhật ký trong PostgreSQL dùng giờ thật khi chạy. Bấm vào ảnh để mở bản gốc.</p>
+<section id="work"><h2>3B · Tìm việc sắp đến hạn</h2>
+<div class="pair"><figure><a href="due.png"><img src="due.png" alt="Màn hình Repeat work hiển thị ngày đến hạn và trạng thái nhận tin của bốn khách mẫu"></a><figcaption>Mở Due soon để tìm các dịch vụ trong 60 ngày tới và những dịch vụ đã quá hạn. Bảng xếp Backflow quá hạn đầu tiên, tiếp theo là ba dịch vụ đến hạn từ hôm nay.</figcaption></figure>
+<figure><a href="repeat-mobile.png"><img src="repeat-mobile.png" alt="Danh sách dịch vụ và bộ lọc trên màn hình rộng 390 px"></a><figcaption>Thu màn hình còn 390 px để kiểm tra các nút hành động. Cả hai nút xem trước và bốn lựa chọn danh sách vẫn dùng được.</figcaption></figure></div>
+<div class="two"><figure><a href="cycle.png"><img src="cycle.png" alt="Hộp thoại đặt chu kỳ 90 ngày cho công việc kiểm tra máy bơm"></a><figcaption>Đặt chu kỳ cho Pump service trên một việc đã hoàn thành. Hộp thoại cho phép nhập 90 ngày. Sau khi lưu, công việc này xuất hiện trong Due soon.</figcaption></figure>
+<figure><a href="quiet.png"><img src="quiet.png" alt="Hai khách mẫu đã ngừng đặt dịch vụ trên 12 tháng, không kèm tổng chi tiêu"></a><figcaption>Chọn Quiet customers để xem nhóm khách lâu chưa quay lại. Hai khách đủ điều kiện xuất hiện với ngày đặt việc gần nhất. Manager không nhận số tiền đã chi.</figcaption></figure></div>
+<p>ADR chưa ấn định ngưỡng chi tiêu. Bản triển khai xếp hạng theo số tiền đã trả và lấy tối đa 20 khách có chi tiêu dương, không có việc đang mở và đã ngừng đặt việc ít nhất 12 tháng. Danh sách đến hạn dùng khoảng 60 ngày sắp tới, kèm các việc đã quá ngày bảo trì.</p>
+</section>
+<section id="sms"><h2>Xem trước tin nhắc và kiểm tra đồng ý nhận tin</h2>
+<div class="pair"><figure><a href="preview.png"><img src="preview.png" alt="Hai khách đã được chọn, hai khách còn lại bị khóa trong phần xem trước SMS"></a><figcaption>Bấm Select eligible để chỉ chọn khách đã cho phép. Hộp thoại ghi nhận hai khách, hai đoạn SMS và khóa cả khách chưa đồng ý lẫn khách đã nhắn STOP. Nhấn Escape đưa tiêu điểm về Review SMS.</figcaption></figure>
+<figure><a href="sms-mobile.png"><img src="sms-mobile.png" alt="Hộp thoại trên điện thoại hiển thị nội dung SMS, bốn số cuối và một người nhận được chọn"></a><figcaption>Chọn riêng Lighthouse Bakery ở chiều rộng 390 px. Bộ đếm ghi một người nhận và một đoạn tin. Sau xác nhận, dịch vụ SMS giả lập ghi nhận đúng một lần gửi trong lượt chạy.</figcaption></figure></div>
+<p>Khách đăng ký riêng bằng <code>START SERVICE SMS</code>. Hệ thống kiểm tra lại quyền, nội dung và lựa chọn của khách trước khi gửi. Mỗi số được nhắc tối đa một lần trong 24 giờ, từ 8 giờ đến trước 19 giờ địa phương. Tin chưa rõ kết quả được giữ lại để đối soát.</p>
+</section>
+<section id="draft"><h2>Tạo nháp và chuyển sang lịch</h2>
+<div class="two"><figure><a href="draft-preview.png"><img src="draft-preview.png" alt="Hai khách mẫu được chọn để tạo việc nháp, khách đã hủy nhận tin bị khóa"></a><figcaption>Chọn hai việc nháp để xem trước. Nút xác nhận tạo việc tách biệt với gửi SMS, kèm lưu ý về hạn mức và trạng thái chưa đặt lịch.</figcaption></figure>
+<figure><a href="drafts.png"><img src="drafts.png" alt="Danh sách Drafts chứa hai việc mới và nút Move to schedule trên mỗi dòng"></a><figcaption>Xác nhận tạo hai bản nháp. Cả hai vào Drafts và chờ thao tác chuyển lịch riêng.</figcaption></figure></div>
+<figure><a href="waiting.png"><img src="waiting.png" alt="Khu vực Waiting to schedule có một việc Gas safety của Corner Market với nút Set time"></a><figcaption>Chuyển riêng Gas safety rồi mở Schedule. Chỉ việc đã xác nhận xuất hiện trong Waiting to schedule. Nút Set time vẫn chờ chọn giờ.</figcaption></figure>
+</section>
+<section id="money"><h2>3C · Thu công nợ với quyền Manager</h2>
+<div class="pair"><figure><a href="balances.png"><img src="balances.png" alt="Danh sách bốn hóa đơn còn nợ trong tài khoản Manager, có một hóa đơn quá hạn"></a><figcaption>Mở Receivables dưới quyền Manager. Bốn hóa đơn còn dư nợ xuất hiện. INV-1044 đến hạn hôm nay vẫn là Due, INV-1043 quá hạn còn 170 AUD và hóa đơn đã thanh toán không có trong danh sách.</figcaption></figure>
+<figure><a href="balances-mobile.png"><img src="balances-mobile.png" alt="Các dòng hóa đơn và nút nhắc thanh toán hiển thị theo chiều dọc ở 390 px"></a><figcaption>Đổi về All outstanding trên điện thoại. Số dư, lần nhắc gần nhất và hai nút thao tác vẫn đọc được mà không cần cuộn ngang.</figcaption></figure></div>
+<div class="two"><figure><a href="link-confirmation.png"><img src="link-confirmation.png" alt="Hộp xác nhận tạo liên kết cho hóa đơn INV-1043 trước khi phát hành"></a><figcaption>Lọc Overdue only và chọn Payment link. Hộp thoại hiển thị đúng khách và số dư. Sau xác nhận, clipboard giả lập nhận đường dẫn HTTPS hợp lệ. Ảnh chỉ ghi bước trước khi cấp link.</figcaption></figure>
+<figure><a href="confirm.png"><img src="confirm.png" alt="Hộp xác nhận nhắc hóa đơn hiển thị số dư 170 AUD"></a><figcaption>Chọn Send reminder cho hóa đơn đã trả một phần. Màn xác nhận dùng số tiền còn thiếu là 170 AUD.</figcaption></figure></div>
+<figure><a href="sent.png"><img src="sent.png" alt="Trạng thái Reminder submitted và thời gian nhắc mới nhất của hóa đơn quá hạn"></a><figcaption>Xác nhận nhắc thanh toán. Trạng thái đã tiếp nhận và thời gian từ nhật ký thay cho None sent. Dịch vụ thử không phát SMS thật.</figcaption></figure>
+<p>Kiểm thử API xác nhận Manager bị chặn khi truy cập sổ hóa đơn, chi tiết, báo cáo và tổng doanh thu. API từ chối cấp biên nhận cho hóa đơn đã thanh toán và yêu cầu xác nhận lại khi số dư thay đổi.</p>
+</section>
+<section id="small"><h2>Kiểm tra bố cục ở 320 px</h2>
+<div class="two phones"><figure><a href="repeat-small.png"><img src="repeat-small.png" alt="Danh sách Repeat work ở chiều rộng 320 px sau khi gửi lời nhắc giả lập"></a><figcaption>Thu màn hình còn 320 px. Các bộ lọc xuống hàng, giữ trạng thái chọn và dòng đầu hiển thị Reminder submitted.</figcaption></figure>
+<figure><a href="narrow.png"><img src="narrow.png" alt="Màn công nợ ở 320 px với các nút được xếp dọc"></a><figcaption>Thu màn hình công nợ còn 320 px. Các nút thanh toán tự xuống dòng và nội dung nằm trong chiều ngang màn hình.</figcaption></figure></div>
+</section>
+<section id="tests"><h2>Kết quả và giới hạn kiểm tra</h2>
+<ul>
+<li>Khởi tạo cơ sở dữ liệu trống, chạy migration Core và Business, xác nhận vai trò hạn chế. Core đạt 823 bài, máy chủ Panel đạt 134 bài, Business Worker đạt 16 bài, không bỏ qua bài nào. UI Panel đạt 240 bài. Một bài Quotes vượt giới hạn 5 giây khi chạy đồng thời với các bản dựng. Lượt chạy lại toàn bộ UI đạt với giới hạn cũ.</li>
+<li>Kiểm tra F08 ở hai phía nửa đêm tại Sydney trong ngày chuyển giờ mùa hè. Overview, Customers, Payments và danh sách hóa đơn nhất quán. Các bài khác kiểm tra gửi lặp, thao tác đồng thời, STOP sau khi đăng ký lại, phân quyền và trường dữ liệu thừa.</li>
+<li>Kiểm tra kiểu của Contracts, Core và Panel, bản dựng Core, Next.js và OpenNext, kiểm thử HTTP Worker cục bộ, kiểm tra migration và tạo OpenAPI đều đạt. ESLint có một cảnh báo cũ về <code>_flags</code> trong <code>server/routes/sites.ts</code>.</li>
+<li>Playwright ghi cây trợ năng và kiểm tra 17 trạng thái ở 1440, 390 và 320 px. Không phát hiện tràn ngang hay vi phạm trong nhóm quy tắc WCAG 2.0 và 2.1 A/AA mà axe quét. Chưa kiểm tra bằng trình đọc màn hình thật.</li>
+</ul>
+<figure><a href="results.png"><img src="results.png" alt="Kết quả từ nhật ký kiểm thử Core, Panel, Worker, migration và kiểm tra trình duyệt"></a><figcaption>Đối chiếu các nhật ký của lượt chạy cuối. Ba bộ kiểm thử cơ sở dữ liệu hoàn tất, không bỏ qua bài nào. UI, Worker và kiểm tra migration đều đạt.</figcaption></figure>
+<p><strong>Phạm vi thử nghiệm.</strong> Một lần chạy ban đầu gọi Twilio bằng tài khoản mẫu và bị từ chối. Không có tin nhắn được phát. Đã cô lập nhánh gửi SMS giao dịch khi chạy test và bổ sung kiểm thử hồi quy. Chưa xác minh gửi hoặc nhận SMS thật, giao dịch thanh toán thật hay môi trường triển khai.</p>
+<p><strong>Trước khi phát hành.</strong> Áp dụng migration <code>0035_repeat_work_and_receivables.sql</code> trước Core rồi cập nhật Panel. Xác nhận tên miền Web HTTPS, Redis, khóa tùy chọn SMS, callback có chữ ký và số nhận tin hai chiều đã xác minh. Website Add-on tiếp tục được hoãn.</p>
+</section>
+</main></body></html>
