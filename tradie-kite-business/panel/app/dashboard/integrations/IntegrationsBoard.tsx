@@ -1,10 +1,21 @@
 "use client";
 
-import { Button } from "../../../components/ui/button";
-import { DashCard } from "../../../components/ui/card";
 import { useEffect, useRef, useState } from "react";
-import { Icon, StatusDot } from "@tradiemate/ui";
-import { integrations, type IntegrationSample } from "../_data/integrations";
+import { BarChart3, Calendar, CreditCard, MapPin, MessageSquare, Puzzle, type LucideIcon } from "lucide-react";
+import { StatusBadge } from "../../../components/status-badge";
+import { Badge } from "../../../components/ui/badge";
+import { Button } from "../../../components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader } from "../../../components/ui/card";
+import { integrations, type IntegrationIconKey, type IntegrationSample } from "../_data/integrations";
+
+const ICONS: Record<IntegrationIconKey, LucideIcon> = {
+  card: CreditCard,
+  chart: BarChart3,
+  mapPin: MapPin,
+  calendar: Calendar,
+  message: MessageSquare,
+  puzzle: Puzzle,
+};
 
 export function IntegrationsBoard() {
   const [items, setItems] = useState<IntegrationSample[]>(() => integrations.map((item) => ({ ...item })));
@@ -28,42 +39,42 @@ export function IntegrationsBoard() {
   }
 
   return (
-    <div className="mt-[26px] grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-      {items.map((item) => (
-        <DashCard key={item.key} as="article" className="flex min-h-[196px] flex-col items-start">
-          <div className="flex w-full items-center gap-3">
-            <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-tm-surface"><Icon name={item.icon} size={22} /></span>
-            <h2 className="min-w-0 flex-1 font-semibold">{item.name}</h2>
-            {item.connected ? (
-              <span className="inline-flex shrink-0 items-center gap-[7px] text-[13px] font-medium text-tm-cta">
-                <StatusDot tone="positive" />
-                Connected
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {items.map((item) => {
+        const ItemIcon = ICONS[item.icon];
+        return (
+          <Card key={item.key} className="flex flex-col">
+            <CardHeader className="flex flex-row items-center gap-3 pb-3">
+              <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg border bg-muted/50 text-foreground">
+                <ItemIcon className="size-5" />
               </span>
-            ) : null}
-            {item.later ? (
-              <span className="shrink-0 rounded-full bg-tm-hairline px-2.5 py-1 text-[11px] font-semibold tracking-[0.6px] text-tm-muted">LATER</span>
-            ) : null}
-          </div>
-          <div className="mt-3 flex-1 text-[13px] leading-5 text-tm-muted">
-            {item.description}
-            {item.detail ? <p className="mt-1.5 text-tm-ink">{item.detail}</p> : null}
-          </div>
-          {item.locked ? (
-            <p className="mt-3 text-[13px] text-tm-muted">Needed for payments. Change the bank account in Settings.</p>
-          ) : item.later ? null : (
-            <Button
-              size="sm"
-              variant={item.connected ? "secondary" : "outline"}
-              className="mt-3.5"
-              disabled={busy === item.key}
-              aria-busy={busy === item.key || undefined}
-              onClick={() => toggle(item.key)}
-            >
-              {busy === item.key ? "Connecting…" : item.connected ? "Disconnect" : `Connect ${item.name.split(" ")[0]}`}
-            </Button>
-          )}
-        </DashCard>
-      ))}
+              <h2 className="min-w-0 flex-1 text-sm font-semibold text-foreground">{item.name}</h2>
+              {item.connected && <StatusBadge tone="positive">Connected</StatusBadge>}
+              {item.later && <Badge variant="secondary">Later</Badge>}
+            </CardHeader>
+            <CardContent className="flex-1 space-y-1.5 text-sm text-muted-foreground">
+              <p>{item.description}</p>
+              {item.detail && <p className="text-xs font-medium text-foreground">{item.detail}</p>}
+            </CardContent>
+            <CardFooter className="pt-2">
+              {item.locked ? (
+                <p className="text-xs text-muted-foreground">Needed for payments. Change the bank account in Settings.</p>
+              ) : item.later ? null : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={item.connected ? "secondary" : "outline"}
+                  disabled={busy === item.key}
+                  aria-busy={busy === item.key || undefined}
+                  onClick={() => toggle(item.key)}
+                >
+                  {busy === item.key ? "Connecting…" : item.connected ? "Disconnect" : `Connect ${item.name.split(" ")[0]}`}
+                </Button>
+              )}
+            </CardFooter>
+          </Card>
+        );
+      })}
     </div>
   );
 }

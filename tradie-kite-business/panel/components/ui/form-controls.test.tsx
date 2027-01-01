@@ -1,31 +1,29 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { SearchField, SwitchField, TextField, TextareaField } from '../form-controls'
+import { SegmentedControl } from '../segmented-control'
 import { Checkbox } from './checkbox'
-import { FieldLabel } from './field'
-import { DashInput, Input, SearchInput } from './input'
-import { NativeSelect } from './native-select'
-import { Segmented } from './radio-group'
-import { DashSwitch } from './switch'
-import { DashTextarea } from './textarea'
+import { Label } from './label'
+import { NativeSelect, NativeSelectOption } from './native-select'
 
-describe('Panel form controls', () => {
+describe('Panel form controls (shadcn/ui New York)', () => {
   it('keeps labels, hints, validation references, native form values and focus refs', () => {
     const select = createRef<HTMLSelectElement>()
     render(
       <form aria-label="Job">
-        <SearchInput type="search" label="Find a customer" />
-        <DashInput label="Date" type="date" name="date" hint="Local time" aria-invalid aria-describedby="invalid-date" />
+        <SearchField label="Find a customer" />
+        <TextField label="Date" type="date" name="date" hint="Local time" aria-invalid aria-describedby="invalid-date" />
         <p id="invalid-date">Select another day</p>
-        <DashTextarea label="Notes" name="notes" hint="Internal only" />
-        <FieldLabel unstyled>
+        <TextareaField label="Notes" name="notes" hint="Internal only" />
+        <Label>
           Day
           <NativeSelect ref={select} name="day">
-            <option value="mon">Monday</option>
-            <option value="tue">Tuesday</option>
+            <NativeSelectOption value="mon">Monday</NativeSelectOption>
+            <NativeSelectOption value="tue">Tuesday</NativeSelectOption>
           </NativeSelect>
-        </FieldLabel>
-        <FieldLabel unstyled><Input unstyled type="radio" name="quote" value="1" />Quote 1</FieldLabel>
+        </Label>
+        <Label><input type="radio" name="quote" value="1" />Quote 1</Label>
       </form>,
     )
     expect(screen.getByRole('searchbox', { name: 'Find a customer' })).toBeTruthy()
@@ -46,9 +44,15 @@ describe('Panel form controls', () => {
   it('moves the selection and focus together, including when arrow keys wrap', async () => {
     const change = vi.fn()
     function Period() {
-      const [period, setPeriod] = useState('day')
-      return <Segmented label="Schedule view" value={period} onChange={next => { change(next); setPeriod(next) }}
-        options={[{ label: 'Day', value: 'day' }, { label: 'Week', value: 'week' }]} />
+      const [period, setPeriod] = useState<'day' | 'week'>('day')
+      return (
+        <SegmentedControl
+          label="Schedule view"
+          value={period}
+          onChange={next => { change(next); setPeriod(next) }}
+          options={[{ label: 'Day', value: 'day' }, { label: 'Week', value: 'week' }]}
+        />
+      )
     }
     render(<Period />)
     const day = screen.getByRole('radio', { name: 'Day', checked: true })
@@ -65,8 +69,13 @@ describe('Panel form controls', () => {
   })
 
   it('does not turn a sample period into a working filter', () => {
-    render(<Segmented label="Sample period" value="a"
-      options={[{ label: 'Today', value: 'a' }, { label: 'Month', value: 'b' }]} />)
+    render(
+      <SegmentedControl
+        label="Sample period"
+        value="a"
+        options={[{ label: 'Today', value: 'a' }, { label: 'Month', value: 'b' }]}
+      />,
+    )
     const month = screen.getByRole('radio', { name: 'Month' })
     expect(month.getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(month)
@@ -76,12 +85,16 @@ describe('Panel form controls', () => {
   it('changes a job form section without submitting or adding a value to the payload', () => {
     const submit = vi.fn()
     function Job() {
-      const [mode, setMode] = useState('existing')
+      const [mode, setMode] = useState<'existing' | 'new'>('existing')
       return (
         <form aria-label="New job" onSubmit={event => { event.preventDefault(); submit() }}>
-          <Segmented label="Customer type" value={mode} onChange={setMode}
-            options={[{ value: 'existing', label: 'Existing customer' }, { value: 'new', label: 'New customer' }]} />
-          <DashInput label="Job title" name="title" defaultValue="Inspection" />
+          <SegmentedControl
+            label="Customer type"
+            value={mode}
+            onChange={setMode}
+            options={[{ value: 'existing', label: 'Existing customer' }, { value: 'new', label: 'New customer' }]}
+          />
+          <TextField label="Job title" name="title" defaultValue="Inspection" />
         </form>
       )
     }
@@ -93,7 +106,7 @@ describe('Panel form controls', () => {
     expect(Object.fromEntries(data)).toEqual({ title: 'Inspection' })
   })
 
-  it('activates the editor checkbox by label and a setting switch exactly once per click', () => {
+  it('activates checkbox by label and a setting switch exactly once per click', () => {
     const checkbox = vi.fn()
     const toggle = vi.fn()
     function Preferences() {
@@ -101,11 +114,11 @@ describe('Panel form controls', () => {
       const [notify, setNotify] = useState(true)
       return (
         <>
-          <FieldLabel unstyled>
+          <Label>
             <Checkbox checked={show} onCheckedChange={value => { checkbox(value); setShow(value === true) }} />
             Show call button
-          </FieldLabel>
-          <DashSwitch label="Notify me" checked={notify} onChange={value => { toggle(value); setNotify(value) }} />
+          </Label>
+          <SwitchField label="Notify me" checked={notify} onChange={value => { toggle(value); setNotify(value) }} />
         </>
       )
     }

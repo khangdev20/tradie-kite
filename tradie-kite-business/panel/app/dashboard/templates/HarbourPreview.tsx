@@ -1,13 +1,13 @@
 "use client";
 
-import { CardHeading, DashCard } from "../../../components/ui/card";
-import { DashboardNote } from "../../../components/ui/alert";
-import { Segmented } from "../../../components/ui/radio-group";
-import { Avatar } from "../../../components/ui/avatar";
+import { CardHeading, DashCard } from "../../../components/legacy-website-ui/card";
+import { DashboardNote } from "../../../components/legacy-website-ui/alert";
+import { Segmented } from "../../../components/legacy-website-ui/radio-group";
+import { Avatar } from "../../../components/legacy-website-ui/avatar";
 import { useRef, useState } from "react";
 import { DashboardPage, Eyebrow, LeaderRow, Photo, TornPanel, Rating, cn } from "@tradiemate/ui";
-import { Button, ButtonLink, SampleAction, BackLink } from "../../../components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../../components/ui/dialog";
+import { Button, ButtonLink, SampleAction, BackLink } from "../../../components/legacy-website-ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../../components/legacy-website-ui/dialog";
 import { editorHref } from "../_links";
 
 const options = [{ value: "desktop", label: "Desktop" }, { value: "phone", label: "Phone" }] as const;

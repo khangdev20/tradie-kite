@@ -1,60 +1,47 @@
-import type { ComponentProps, ReactNode } from 'react'
-import { cva, type VariantProps } from 'class-variance-authority'
-import { Icon, type IconName, type StatusTone, onSoft } from '@tradiemate/ui'
-import { cn } from '../../lib/utils'
+import * as React from "react"
+import { cva, type VariantProps } from "class-variance-authority"
+import { cn } from "../../lib/utils"
+import { Slot } from "radix-ui"
 
-const badgeVariants = cva('group/badge inline-flex items-center whitespace-nowrap font-medium', {
-  variants: {
-    variant: {
-      site: 'panel-badge',
-      positive: 'bg-tm-os-tag-green-bg text-tm-forest',
-      warning: 'bg-tm-os-tag-amber-bg text-tm-os-tag-amber-text',
-      danger: 'bg-tm-danger-tint text-tm-danger-text',
-      neutral: 'bg-tm-os-row-line text-tm-os-tag-neutral-text',
-      solid: 'bg-primary text-primary-foreground',
-      outline: 'border border-tm-hairline-strong bg-card font-semibold text-tm-ink',
-      ink: 'bg-tm-ink font-semibold text-white',
-      soft: cn('bg-tm-fill-soft text-tm-ink', onSoft),
+const badgeVariants = cva(
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
+        secondary:
+          "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
+        destructive:
+          "bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90",
+        outline:
+          "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        link: "text-primary underline-offset-4 [a&]:hover:underline",
+      },
     },
-  },
-  defaultVariants: { variant: 'site' },
-})
+    defaultVariants: {
+      variant: "default",
+    },
+  }
+)
 
-export function Badge({ className, variant, ...props }: ComponentProps<'span'> & VariantProps<typeof badgeVariants>) {
-  return <span data-slot="badge" data-variant={variant} className={cn(badgeVariants({ variant }), className)} {...props} />
-}
+function Badge({
+  className,
+  variant = "default",
+  asChild = false,
+  ...props
+}: React.ComponentProps<"span"> &
+  VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot.Root : "span"
 
-const tagDots = {
-  positive: 'bg-tm-cta',
-  warning: 'bg-tm-os-tag-amber-dot',
-  danger: 'bg-tm-os-tag-red-dot',
-  neutral: 'bg-tm-os-tag-neutral-dot',
-}
-
-export function Tag({ tone = 'neutral', dot = true, className, children }: {
-  tone?: StatusTone
-  dot?: boolean
-  className?: string
-  children: ReactNode
-}) {
   return (
-    <Badge variant={tone} className={cn('tm-tag h-5 shrink-0 gap-[5px] rounded-[10px] px-2 text-[12px]', className)}>
-      {dot && <i aria-hidden className={cn('size-1.5 rounded-full', tagDots[tone])} />}
-      {children}
-    </Badge>
+    <Comp
+      data-slot="badge"
+      data-variant={variant}
+      className={cn(badgeVariants({ variant }), className)}
+      {...props}
+    />
   )
 }
 
-export function Pill({ tone = 'solid', icon, className, children }: {
-  tone?: 'solid' | 'outline' | 'ink' | 'soft'
-  icon?: IconName
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <Badge variant={tone} data-tone={tone} className={cn('tm-pill gap-1.5 rounded-full px-3 py-2 text-[13px] leading-none', className)}>
-      {icon && <Icon name={icon} size={14} strokeWidth={2} />}
-      {children}
-    </Badge>
-  )
-}
+export { Badge, badgeVariants }

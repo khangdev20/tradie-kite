@@ -88,7 +88,7 @@ describe('Reviews', () => {
     renderPage()
     await waitFor(() => expect(screen.getByText('Great work.')).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: 'Reply to Sarah K.' }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = screen.getByRole('alertdialog')
     const field = within(dialog).getByLabelText('Reply to Sarah K.')
     expect(document.activeElement).toBe(field)
     expect((within(dialog).getByRole('button', { name: 'Post reply' }) as HTMLButtonElement).disabled).toBe(true)

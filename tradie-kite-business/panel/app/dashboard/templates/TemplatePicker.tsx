@@ -1,11 +1,11 @@
 "use client";
 
-import { ButtonLink, TextLink } from "../../../components/ui/button";
-import { DashCard } from "../../../components/ui/card";
-import { DashboardNote } from "../../../components/ui/alert";
-import { Pill } from "../../../components/ui/badge";
-import { FieldLabel } from "../../../components/ui/field";
-import { Input } from "../../../components/ui/input";
+import { ButtonLink, TextLink } from "../../../components/legacy-website-ui/button";
+import { DashCard } from "../../../components/legacy-website-ui/card";
+import { DashboardNote } from "../../../components/legacy-website-ui/alert";
+import { Pill } from "../../../components/legacy-website-ui/badge";
+import { FieldLabel } from "../../../components/legacy-website-ui/field";
+import { Input } from "../../../components/legacy-website-ui/input";
 import { useState } from "react";
 import { Eyebrow, StatusText, cn, focusRing } from "@tradiemate/ui";
 import { PACKS, isFreePack, packTierLabel, type TemplatePack } from "../../../components/site-editor/packs";

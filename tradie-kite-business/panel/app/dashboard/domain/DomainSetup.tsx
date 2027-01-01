@@ -1,10 +1,10 @@
 "use client";
 
-import { Separator } from "../../../components/ui/separator";
-import { CardHeading, DashCard } from "../../../components/ui/card";
+import { Separator } from "../../../components/legacy-website-ui/separator";
+import { CardHeading, DashCard } from "../../../components/legacy-website-ui/card";
 import { DashboardTable } from "../../../components/data-table";
-import { DashInput } from "../../../components/ui/input";
-import { Button, ButtonLink } from "../../../components/ui/button";
+import { DashInput } from "../../../components/legacy-website-ui/input";
+import { Button, ButtonLink } from "../../../components/legacy-website-ui/button";
 import { useRef, useState } from "react";
 import { StatusDot, StatusText, cn, type StatusTone } from "@tradiemate/ui";
 import { useSites } from "../../../lib/queries/sites";

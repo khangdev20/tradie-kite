@@ -4,26 +4,21 @@ import { HarbourPreview } from '../app/dashboard/templates/HarbourPreview'
 import { ConfirmDialog } from './confirm'
 import { EntryField, FormDialog } from './form-dialog'
 
-describe('Panel dialogs', () => {
-  it('keeps the compact theme, skips hidden controls and guards a draft on Escape', () => {
+describe('Panel dialogs (shadcn/ui Dialog & AlertDialog)', () => {
+  it('skips hidden controls and guards an unsaved draft on Escape', () => {
     const onCancel = vi.fn()
     const onSubmit = vi.fn()
     const discard = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
     const form = (pending: boolean) => (
-      <div className="panel-work">
-        <div className="tm-os">
-          <FormDialog title="Add job" submitLabel="Save" pending={pending} onSubmit={onSubmit} onCancel={onCancel}>
-            <input type="hidden" name="jobId" value="demo" />
-            <input type="radio" aria-hidden="true" tabIndex={-1} />
-            <div hidden><input name="previousStep" /></div>
-            <EntryField label="Job title" name="title" />
-          </FormDialog>
-        </div>
-      </div>
+      <FormDialog title="Add job" submitLabel="Save" pending={pending} onSubmit={onSubmit} onCancel={onCancel}>
+        <input type="hidden" name="jobId" value="demo" />
+        <input type="radio" aria-hidden="true" tabIndex={-1} />
+        <div hidden><input name="previousStep" /></div>
+        <EntryField label="Job title" name="title" />
+      </FormDialog>
     )
     const { rerender } = render(form(false))
-    const dialog = screen.getByRole('dialog', { name: 'Add job' })
-    expect(dialog.closest('.panel-work .tm-os')).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Add job' })).toBeTruthy()
     const input = screen.getByRole('textbox', { name: 'Job title' })
     expect(document.activeElement).toBe(input)
     fireEvent.change(input, { target: { value: 'Replace tap' } })
@@ -47,7 +42,7 @@ describe('Panel dialogs', () => {
     expect(onCancel).toHaveBeenCalledTimes(1)
   })
 
-  it('does not dismiss a confirmation on backdrop interaction or accept repeated commands while pending', () => {
+  it('uses AlertDialog, ignores backdrop clicks, and locks repeated commands while pending', () => {
     const onCancel = vi.fn()
     const onConfirm = vi.fn()
     const confirmation = (pending: boolean) => (
@@ -56,9 +51,10 @@ describe('Panel dialogs', () => {
       </ConfirmDialog>
     )
     const { rerender } = render(confirmation(false))
+    expect(screen.getByRole('alertdialog', { name: 'Publish?' })).toBeTruthy()
     const publish = screen.getByRole('button', { name: 'Publish' })
     expect(document.activeElement).toBe(publish)
-    const overlay = document.querySelector('[data-slot="dialog-overlay"]')!
+    const overlay = document.querySelector('[data-slot="alert-dialog-overlay"]')!
     fireEvent.pointerDown(overlay)
     fireEvent.click(overlay)
     expect(onCancel).not.toHaveBeenCalled()

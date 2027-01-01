@@ -1,14 +1,11 @@
 'use client'
 
-import { Button } from './ui/button'
 import { useEffect, useRef } from 'react'
+import { Button } from './ui/button'
 
 /**
  * "Load more" for cursor lists (ADR-0039, ADR-0042 D14, ADR-0045).
- * - "Showing N of T …" only when T comes from the API.
- * - Otherwise "Showing N so far" while a next page exists; never imply the list is complete.
- * Announces via role="status". Focus stays on the button; when the last page arrives and the
- * button goes away, focus moves to the count so it is not lost.
+ * Announces via role="status". Focus moves to the count when the last page arrives.
  */
 export function LoadMore({
   loaded,
@@ -20,11 +17,8 @@ export function LoadMore({
   onLoadMore,
 }: {
   loaded: number
-  /** Plural noun, e.g. "customers". */
   noun: string
-  /** Singular noun; defaults to `noun` without its final "s". */
   singular?: string
-  /** Total available behind the pages, when a count is known from the API. */
   total?: number
   hasMore: boolean
   loading: boolean
@@ -40,7 +34,6 @@ export function LoadMore({
     }
   }, [loading, hasMore])
 
-  // The page already describes the empty state and its next action.
   if (!loaded && !hasMore && !loading) return null
 
   const unit = loaded === 1 ? singular : noun
@@ -55,20 +48,21 @@ export function LoadMore({
   }
 
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[13px] text-tm-os-muted">
-      <p ref={statusRef} role="status" tabIndex={-1}>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+      <p ref={statusRef} role="status" tabIndex={-1} className="outline-none">
         {countText}
       </p>
-      {hasMore ? (
+      {hasMore && (
         <Button
+          type="button"
           size="sm"
-          variant="secondary"
+          variant="outline"
           disabled={loading}
           onClick={() => { requested.current = true; onLoadMore() }}
         >
           {loading ? 'Loading…' : `Load more ${noun}`}
         </Button>
-      ) : null}
+      )}
     </div>
   )
 }

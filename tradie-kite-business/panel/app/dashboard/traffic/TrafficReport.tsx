@@ -1,8 +1,8 @@
 "use client";
 
-import { DashCard } from "../../../components/ui/card";
-import { Segmented } from "../../../components/ui/radio-group";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../../components/ui/table";
+import { DashCard } from "../../../components/legacy-website-ui/card";
+import { Segmented } from "../../../components/legacy-website-ui/radio-group";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../../components/legacy-website-ui/table";
 import { useState } from "react";
 import { BarChart, DashboardPage, Eyebrow, LeaderRow } from "@tradiemate/ui";
 import { useTraffic } from "../../../lib/queries/website";

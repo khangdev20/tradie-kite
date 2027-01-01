@@ -1,12 +1,12 @@
-import { DashboardPage } from "@tradiemate/ui";
+import { PanelPage } from "../../../components/panel-page";
 import { ReviewBoard } from "./ReviewBoard";
 
 export const metadata = { title: "Reviews" };
 
 export default function ReviewsPage() {
   return (
-    <DashboardPage currentHref="/dashboard/reviews" title="Reviews">
+    <PanelPage title="Reviews">
       <ReviewBoard />
-    </DashboardPage>
+    </PanelPage>
   );
 }

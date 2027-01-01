@@ -215,7 +215,7 @@ describe('D2 / D8 / D10: Schedule', () => {
     renderPage(<ScheduleBoard />)
     fireEvent.click(await screen.findByText('Outdoor tap, Red Hill'))
     fireEvent.click(screen.getByRole('gridcell', { name: 'Put here, Dave, Thu, 3 Dec' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Assign' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Assign' }))
     await waitFor(() => expect(callsTo(fn, '/assignment', 'PUT')).toHaveLength(1))
     const call = callsTo(fn, '/assignment', 'PUT')[0]!
     expect(JSON.parse(String((call[1] as RequestInit).body))).toEqual({ profileId: uuid('2'), day: '2026-12-03' })
@@ -228,7 +228,7 @@ describe('D2 / D8 / D10: Schedule', () => {
     fireEvent.click(await screen.findByText('Outdoor tap, Red Hill'))
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-12-04' } })
     fireEvent.click(screen.getByRole('button', { name: 'Dave' }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = screen.getByRole('alertdialog')
     expect(within(dialog).getByText(/Fri, 4 Dec/)).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }))
     await waitFor(() => expect(callsTo(fn, '/assignment', 'PUT')).toHaveLength(1))

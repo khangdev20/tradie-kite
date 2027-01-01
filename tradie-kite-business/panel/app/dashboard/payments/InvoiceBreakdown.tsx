@@ -8,24 +8,25 @@ export function InvoiceBreakdown({ totals, balance }: {
   balance?: Pick<PanelInvoiceDetail, 'paidCents' | 'outstandingCents'>
 }) {
   return (
-    <dl className="space-y-1 tabular-nums">
+    <dl className="space-y-1.5 text-sm tabular-nums">
       <Amount label="Subtotal" cents={totals.subtotalCents} />
       <Amount label="GST" cents={totals.gstCents} />
-      <Amount label="Total (AUD)" cents={totals.totalCents} />
+      <Amount label="Total (AUD)" cents={totals.totalCents} strong />
       {balance && (
         <>
           <Amount label="Paid" cents={balance.paidCents} />
-          <Amount label="Outstanding" cents={balance.outstandingCents} />
+          <Amount label="Outstanding" cents={balance.outstandingCents} strong />
         </>
       )}
     </dl>
   )
 }
 
-function Amount({ label, cents }: { label: string; cents: number }) {
+function Amount({ label, cents, strong = false }: { label: string; cents: number; strong?: boolean }) {
   return (
     <div className="flex flex-wrap justify-between gap-2">
-      <dt className="text-tm-os-muted">{label}</dt><dd className="font-medium">{formatAUD(cents)}</dd>
+      <dt className={strong ? 'font-semibold text-foreground' : 'text-muted-foreground'}>{label}</dt>
+      <dd className={strong ? 'font-semibold text-foreground' : 'font-medium text-foreground'}>{formatAUD(cents)}</dd>
     </div>
   )
 }

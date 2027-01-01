@@ -1,70 +1,112 @@
 "use client";
 
-import { Button } from "../../../components/ui/button";
-import { DashCard } from "../../../components/ui/card";
 import { useState } from "react";
-import { Eyebrow, Icon, LeaderRow } from "@tradiemate/ui";
+import { Check, CreditCard } from "lucide-react";
+import { Button } from "../../../components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../../../components/ui/card";
+import { Separator } from "../../../components/ui/separator";
 import { addOnBenefits, removeEffects } from "../_data/plan";
 
 export function PlanBoard() {
   const [on, setOn] = useState(true);
   const [confirm, setConfirm] = useState(false);
+
   return (
-    <div className="mt-8 grid items-start gap-7 xl:grid-cols-[minmax(0,440px)_minmax(0,1fr)] xl:gap-12">
-      <div className="rounded-tm-os-card border border-tm-os-line bg-tm-surface px-7 pt-6 pb-[22px]">
-        <div className="flex items-baseline justify-between gap-2 border-b border-dashed border-tm-hairline-strong pb-3">
-          <Eyebrow>YOUR PLAN</Eyebrow>
-          <p className="text-[13px] text-tm-muted">Next bill 1 Dec</p>
-        </div>
-        <div className="pt-2">
-          <LeaderRow label="TradieKite Solo" value="$19.00" />
-          {on ? <LeaderRow label="Website add-on" value="$15.00" /> : <p className="py-1.5 text-[13px] text-tm-muted">No website add-on</p>}
-          <LeaderRow label="GST included" value={on ? "$3.09" : "$1.73"} />
-          <LeaderRow label="Total a month" value={on ? "$34.00" : "$19.00"} strong />
-        </div>
-        <p className="mt-4 flex items-center gap-2.5 border-t border-dashed border-tm-hairline-strong pt-3.5 text-[13px] text-tm-muted">
-          <Icon name="card" size={20} />
-          Visa ending 4242
-        </p>
-      </div>
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
+      <Card>
+        <CardHeader className="flex flex-row items-baseline justify-between gap-2 border-b pb-4">
+          <CardTitle className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            Your plan
+          </CardTitle>
+          <span className="text-xs text-muted-foreground">Next bill 1 Dec</span>
+        </CardHeader>
+        <CardContent className="pt-4">
+          <dl className="divide-y text-sm tabular-nums">
+            <div className="flex justify-between gap-2 py-2.5 first:pt-0">
+              <dt className="text-muted-foreground">TradieKite Solo</dt>
+              <dd className="font-medium text-foreground">$19.00</dd>
+            </div>
+            {on ? (
+              <div className="flex justify-between gap-2 py-2.5">
+                <dt className="text-muted-foreground">Website add-on</dt>
+                <dd className="font-medium text-foreground">$15.00</dd>
+              </div>
+            ) : (
+              <div className="py-2.5 text-xs text-muted-foreground">No website add-on</div>
+            )}
+            <div className="flex justify-between gap-2 py-2.5">
+              <dt className="text-muted-foreground">GST included</dt>
+              <dd className="font-medium text-foreground">{on ? "$3.09" : "$1.73"}</dd>
+            </div>
+            <div className="flex justify-between gap-2 pt-3 font-semibold text-foreground">
+              <dt>Total a month</dt>
+              <dd>{on ? "$34.00" : "$19.00"}</dd>
+            </div>
+          </dl>
+        </CardContent>
+        <Separator />
+        <CardFooter className="gap-2.5 py-4 text-xs text-muted-foreground">
+          <CreditCard className="size-4 shrink-0" aria-hidden="true" />
+          <span>Visa ending 4242</span>
+        </CardFooter>
+      </Card>
+
       {on ? (
-        <section className="min-w-0">
-          <h2 className="text-[15px]! font-semibold">If you remove the website</h2>
-          <ul className="mt-2 border-t border-tm-hairline">
+        <section className="min-w-0 space-y-4">
+          <h2 className="text-base font-semibold tracking-tight text-foreground">If you remove the website</h2>
+          <ul className="divide-y border-y">
             {removeEffects.map(([title, description]) => (
-              <li key={title} className="border-b border-tm-hairline py-3.5">
-                <h3 className="text-[13px]! font-medium">{title}</h3>
-                <p className="mt-0.5 text-[13px] leading-5 text-tm-muted">{description}</p>
+              <li key={title} className="py-3.5">
+                <h3 className="text-sm font-medium text-foreground">{title}</h3>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
               </li>
             ))}
           </ul>
           {confirm ? (
-            <DashCard className="mt-6">
-              <p className="text-[13px] leading-[22px]">Remove the website from your plan? It stops at the end of this billing period, 30 Nov.</p>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <Button size="sm" className="border-tm-danger-text! bg-tm-danger-text! text-tm-surface!" onClick={() => { setOn(false); setConfirm(false); }}>Yes, remove it</Button>
-                <Button size="sm" variant="secondary" onClick={() => setConfirm(false)}>Keep it</Button>
-              </div>
-            </DashCard>
+            <Card>
+              <CardContent className="space-y-4 pt-6">
+                <p className="text-sm text-foreground">
+                  Remove the website from your plan? It stops at the end of this billing period, 30 Nov.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="destructive" onClick={() => { setOn(false); setConfirm(false); }}>
+                    Yes, remove it
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setConfirm(false)}>
+                    Keep it
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           ) : (
-            <Button size="sm" variant="secondary" className="mt-6 text-tm-danger-text!" onClick={() => setConfirm(true)}>Remove the website</Button>
+            <Button type="button" size="sm" variant="outline" className="text-destructive" onClick={() => setConfirm(true)}>
+              Remove the website
+            </Button>
           )}
         </section>
       ) : (
-        <DashCard className="p-7!">
-          <Eyebrow>WEBSITE ADD-ON</Eyebrow>
-          <p className="mt-2 text-[20px] font-semibold tracking-[-0.2px]">$15 a month</p>
-          <p className="mt-0.5 text-[13px] text-tm-muted">GST included. Cancel any time.</p>
-          <ul className="mt-4 border-t border-dashed border-tm-hairline-strong">
-            {addOnBenefits.map((benefit) => (
-              <li key={benefit} className="flex min-h-11 items-center gap-3 border-b border-dashed border-tm-hairline-strong text-[13px]">
-                <Icon name="check" size={20} className="shrink-0 text-tm-cta" />
-                {benefit}
-              </li>
-            ))}
-          </ul>
-          <Button fullWidth size="sm" className="mt-5" onClick={() => setOn(true)}>Add the website</Button>
-        </DashCard>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              Website add-on
+            </CardTitle>
+            <p className="text-2xl font-semibold tracking-tight text-foreground">$15 a month</p>
+            <CardDescription>GST included. Cancel any time.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <ul className="divide-y border-y text-sm">
+              {addOnBenefits.map((benefit) => (
+                <li key={benefit} className="flex min-h-11 items-center gap-3 py-2">
+                  <Check className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                  <span>{benefit}</span>
+                </li>
+              ))}
+            </ul>
+            <Button type="button" className="w-full" onClick={() => setOn(true)}>
+              Add the website
+            </Button>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

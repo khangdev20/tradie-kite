@@ -1,89 +1,117 @@
 'use client'
 
-import { DashboardPage, Icon } from '@tradiemate/ui'
-import { ButtonLink, TextLink } from '../../components/ui/button'
-import { Group, CardHeader } from '../../components/ui/card'
-import { Tag } from '../../components/ui/badge'
+import Link from 'next/link'
+import { ArrowRight, ChevronDown, ChevronRight, CreditCard, MessageSquare, Star } from 'lucide-react'
 import { NewJobButton } from '../../components/new-job'
+import { PanelPage } from '../../components/panel-page'
+import { ErrorState, LoadingState } from '../../components/states'
+import { StatusBadge } from '../../components/status-badge'
 import { SummaryMetrics } from '../../components/summary-metrics'
+import { Button } from '../../components/ui/button'
+import { Card, CardContent, CardHeader } from '../../components/ui/card'
 import { usePanelSession } from '../panel-session'
 import { useOverview } from '../../lib/queries/facade'
 import {
   overviewTiles, overviewToday, overviewTasks, overviewPayments, overviewWebsite,
   type OverviewJob, type OverviewTask,
 } from '../../lib/adapters/wave23'
-import { ErrorState, LoadingState } from '../../components/states'
 import { BUSINESS_TZ } from '../../lib/format'
 import { editorHref } from './_links'
 
-const CHIP = {
-  neutral: 'bg-tm-os-row-line text-tm-os-tag-neutral-text',
-  red: 'bg-tm-danger-tint text-tm-danger-text',
-  amber: 'bg-tm-os-tag-amber-bg text-tm-os-tag-amber-text',
+const TASK_ICON = {
+  message: MessageSquare,
+  card: CreditCard,
+  star: Star,
 }
-const header = 'flex min-h-14 flex-wrap items-center justify-between gap-x-3 border-b border-tm-os-row-line px-4 py-1.5'
-const heading = 'font-semibold tracking-tight'
-const rows = 'divide-y divide-tm-os-row-line'
-const row = 'px-4 py-3 text-[14px] leading-5 wrap-anywhere hover:bg-tm-fill-soft'
-const note = 'text-[13px] text-tm-os-muted'
-const empty = 'px-4 py-5 text-[14px] text-tm-os-muted'
+
+const CHIP = {
+  neutral: 'bg-secondary text-secondary-foreground',
+  red: 'bg-destructive/10 text-destructive',
+  amber: 'bg-amber-50 text-amber-900 border border-amber-200',
+}
 
 function Today({ jobs }: { jobs: OverviewJob[] }) {
   return (
-    <Group aria-labelledby="today-title">
-      <CardHeader className={header}>
-        <h2 id="today-title" className={heading}>Today</h2>
-        <TextLink href="/dashboard/schedule">View schedule</TextLink>
-      </CardHeader>
-      {jobs.length ? (
-        <ul className={rows}>
-          {jobs.map(job => (
-            <li key={job.id}>
-              <ButtonLink href={job.href} unstyled className={`${row} grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-1.5 sm:grid-cols-[5rem_1fr_auto_auto] sm:gap-x-3`}>
-                <span className="font-medium tabular-nums">{job.time}</span>
-                <span className="col-span-full row-start-2 min-w-0 sm:col-span-1 sm:row-auto">
-                  <span className="block font-medium">{job.work}</span>
-                  <span className={note}>{job.suburb && `${job.suburb} · `}{job.person}</span>
-                </span>
-                <Tag tone={job.tone}>{job.status}</Tag>
-                <Icon name="chevronRight" size={16} className="text-tm-os-muted" />
-              </ButtonLink>
-            </li>
-          ))}
-        </ul>
-      ) : <p className={empty}>No jobs scheduled today.</p>}
-    </Group>
+    <section aria-labelledby="today-title" className="min-w-0">
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5">
+          <h2 id="today-title" className="text-base font-semibold tracking-tight text-foreground">Today</h2>
+          <Button variant="link" size="sm" asChild className="px-0">
+            <Link href="/dashboard/schedule">View schedule</Link>
+          </Button>
+        </CardHeader>
+        <CardContent className="p-0">
+          {jobs.length ? (
+            <ul className="divide-y">
+              {jobs.map(job => (
+                <li key={job.id}>
+                  <Link
+                    href={job.href}
+                    className="grid min-h-14 grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-1.5 px-5 py-3 text-sm transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[5.25rem_1fr_auto_auto] sm:gap-x-3"
+                  >
+                    <span className="font-medium tabular-nums text-foreground">{job.time}</span>
+                    <span className="col-span-full row-start-2 min-w-0 sm:col-span-1 sm:row-auto">
+                      <span className="block break-words font-medium text-foreground">{job.work}</span>
+                      <span className="block break-words text-xs text-muted-foreground">
+                        {job.suburb && `${job.suburb} · `}{job.person}
+                      </span>
+                    </span>
+                    <StatusBadge tone={job.tone}>{job.status}</StatusBadge>
+                    <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-5 py-6 text-sm text-muted-foreground">No jobs scheduled today.</p>
+          )}
+        </CardContent>
+      </Card>
+    </section>
   )
 }
 
 function Attention({ tasks }: { tasks: OverviewTask[] }) {
   return (
-    <Group id="attention" tabIndex={-1} aria-labelledby="attention-title">
-      <CardHeader className={header}>
-        <h2 id="attention-title" className={heading}>Needs attention</h2>
-      </CardHeader>
-      {tasks.length ? (
-        <ul className={rows}>
-          {tasks.map(task => (
-            <li key={task.id}>
-              <ButtonLink href={task.href} unstyled aria-label={`${task.action}: ${task.title}${task.detail ? ' · ' + task.detail : ''}`}
-                className={`${row} flex items-start gap-3`}>
-                <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-lg ${CHIP[task.chip]}`}>
-                  <Icon name={task.icon} size={17} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-medium">{task.title}</span>
-                  {task.detail && <span className={`block ${note}`}>{task.detail}</span>}
-                  <span className="mt-1 inline-flex items-center gap-1 text-[13px] font-medium text-tm-cta">
-                    {task.action}<Icon name="arrowRight" size={14} />
-                  </span>
-                </span>
-              </ButtonLink>
-            </li>
-          ))}
-        </ul>
-      ) : <p className={empty}>No follow-ups pending.</p>}
-    </Group>
+    <section id="attention" tabIndex={-1} aria-labelledby="attention-title" className="min-w-0 outline-none">
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardHeader className="flex flex-row items-center justify-between border-b px-5 py-3.5">
+          <h2 id="attention-title" className="text-base font-semibold tracking-tight text-foreground">Needs attention</h2>
+        </CardHeader>
+        <CardContent className="p-0">
+          {tasks.length ? (
+            <ul className="divide-y">
+              {tasks.map(task => {
+                const TaskIcon = TASK_ICON[task.icon]
+                return (
+                  <li key={task.id}>
+                    <Link
+                      href={task.href}
+                      aria-label={`${task.action}: ${task.title}${task.detail ? ' · ' + task.detail : ''}`}
+                      className="flex min-h-14 items-start gap-3 px-5 py-3.5 text-sm transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                      <span aria-hidden="true" className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-md ${CHIP[task.chip]}`}>
+                        <TaskIcon className="size-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words font-medium text-foreground">{task.title}</span>
+                        {task.detail && <span className="block break-words text-xs text-muted-foreground">{task.detail}</span>}
+                        <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-foreground underline underline-offset-4">
+                          {task.action}
+                          <ArrowRight className="size-3.5" aria-hidden="true" />
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="px-5 py-6 text-sm text-muted-foreground">No follow-ups pending.</p>
+          )}
+        </CardContent>
+      </Card>
+    </section>
   )
 }
 
@@ -93,7 +121,6 @@ export default function OverviewPage() {
   const timeZone = session.timezone ?? BUSINESS_TZ
   const core = overview.data?.core
   const native = overview.data?.native
-  // Also guard the view while a previously cached profile is being replaced.
   const data = core && session.role !== 'owner' ? { ...core, money: null } : core
   const enquiryTask: OverviewTask[] = native && native.enquiriesNew > 0
     ? [{
@@ -116,64 +143,97 @@ export default function OverviewPage() {
   const shortDate = new Intl.DateTimeFormat('en-AU', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(now)
 
   return (
-    <DashboardPage title="Overview" actions={<NewJobButton />}>
+    <PanelPage
+      title="Overview"
+      description={
+        <>
+          <span className="max-[380px]:hidden">{date}</span>
+          <span className="min-[380px]:hidden">{shortDate}</span>
+        </>
+      }
+      actions={<NewJobButton />}
+    >
       {overview.isLoading && <LoadingState label="Loading overview" />}
       {overview.error && <ErrorState message={overview.error.message} onRetry={() => overview.refetch()} />}
+
       {data && (
         <>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 text-[14px] text-tm-os-muted">
-            <p><span className="max-[380px]:hidden">{date}</span><span className="min-[380px]:hidden">{shortDate}</span></p>
-            {tasks.length > 0 && (
-              <a className="inline-flex min-h-11 items-center gap-1 font-medium text-tm-cta hover:underline xl:hidden" href="#attention">
-                Needs attention <Icon name="chevronDown" size={16} />
-              </a>
-            )}
-          </div>
-          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)]">
+          {tasks.length > 0 && (
+            <div className="xl:hidden">
+              <Button variant="link" size="sm" asChild className="px-0">
+                <a href="#attention">
+                  Needs attention
+                  <ChevronDown className="size-4" aria-hidden="true" />
+                </a>
+              </Button>
+            </div>
+          )}
+
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)]">
             <Today jobs={overviewToday(data, timeZone)} />
             <Attention tasks={tasks} />
           </div>
+
           {data.money && (
-            <section className="mt-4" aria-labelledby="money-title">
-              <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3">
-                <h2 id="money-title" className={heading}>Money <span className={`${note} font-normal`}>(AUD)</span></h2>
-                <TextLink href="/dashboard/payments">All payments</TextLink>
+            <section className="space-y-4" aria-labelledby="money-title">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="money-title" className="text-base font-semibold tracking-tight text-foreground">
+                  Money <span className="text-sm font-normal text-muted-foreground">(AUD)</span>
+                </h2>
+                <Button variant="link" size="sm" asChild className="px-0">
+                  <Link href="/dashboard/payments">All payments</Link>
+                </Button>
               </div>
-              <SummaryMetrics label="Money summary" items={overviewTiles(data).map(({ label, value, sub, subTone }) => ({
-                label, value, note: sub, noteTone: subTone,
-              }))} />
+              <SummaryMetrics
+                label="Money summary"
+                items={overviewTiles(data).map(({ label, value, sub, subTone }) => ({
+                  label, value, note: sub, noteTone: subTone,
+                }))}
+              />
               {data.recentPayments.length > 0 && (
-                <Group className="mt-4" aria-labelledby="payments-title">
-                  <CardHeader className={header}>
-                    <h3 id="payments-title" className={heading}>Recent payments</h3>
+                <Card className="gap-0 overflow-hidden py-0" aria-labelledby="payments-title">
+                  <CardHeader className="border-b px-5 py-3.5">
+                    <h3 id="payments-title" className="text-sm font-semibold text-foreground">Recent payments</h3>
                   </CardHeader>
-                  <ul className={rows}>
-                    {overviewPayments(data).map(payment => (
-                      <li key={payment.id}>
-                        <ButtonLink unstyled href={`/dashboard/payments?invoice=${encodeURIComponent(payment.id)}`}
-                          className={`${row} flex items-center justify-between gap-3`}>
-                          <span className="min-w-0 font-medium">
-                            {payment.name}
-                            {payment.meta && <span className={`block font-normal ${note}`}>{payment.meta}</span>}
-                          </span>
-                          <span className="text-right font-medium tabular-nums">
-                            {payment.amount}<span className={`block font-normal ${note}`}>{payment.when}</span>
-                          </span>
-                        </ButtonLink>
-                      </li>
-                    ))}
-                  </ul>
-                </Group>
+                  <CardContent className="p-0">
+                    <ul className="divide-y">
+                      {overviewPayments(data).map(payment => (
+                        <li key={payment.id}>
+                          <Link
+                            href={`/dashboard/payments?invoice=${encodeURIComponent(payment.id)}`}
+                            className="flex min-h-14 items-center justify-between gap-3 px-5 py-3 text-sm transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                          >
+                            <span className="min-w-0 font-medium text-foreground">
+                              {payment.name}
+                              {payment.meta && (
+                                <span className="block text-xs font-normal text-muted-foreground">{payment.meta}</span>
+                              )}
+                            </span>
+                            <span className="text-right font-medium tabular-nums text-foreground">
+                              {payment.amount}
+                              <span className="block text-xs font-normal text-muted-foreground">{payment.when}</span>
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
               )}
             </section>
           )}
+
           {website && website.length > 0 && (
-            <section className="mt-4" aria-labelledby="website-title">
-              <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3">
-                <h2 id="website-title" className={heading}>Your website</h2>
+            <section className="space-y-4" aria-labelledby="website-title">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="website-title" className="text-base font-semibold tracking-tight text-foreground">Your website</h2>
                 <div className="flex gap-4">
-                  <TextLink href={editorHref}>Edit site</TextLink>
-                  <TextLink href="/dashboard/traffic">Traffic</TextLink>
+                  <Button variant="link" size="sm" asChild className="px-0">
+                    <Link href={editorHref}>Edit site</Link>
+                  </Button>
+                  <Button variant="link" size="sm" asChild className="px-0">
+                    <Link href="/dashboard/traffic">Traffic</Link>
+                  </Button>
                 </div>
               </div>
               <SummaryMetrics label="Website activity" items={website} />
@@ -181,6 +241,6 @@ export default function OverviewPage() {
           )}
         </>
       )}
-    </DashboardPage>
+    </PanelPage>
   )
 }

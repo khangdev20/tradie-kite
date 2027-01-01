@@ -1,9 +1,9 @@
 "use client";
 
-import { DashCard } from "../../../../components/ui/card";
-import { Segmented } from "../../../../components/ui/radio-group";
-import { Button } from "../../../../components/ui/button";
-import { Pill } from "../../../../components/ui/badge";
+import { DashCard } from "../../../../components/legacy-website-ui/card";
+import { Segmented } from "../../../../components/legacy-website-ui/radio-group";
+import { Button } from "../../../../components/legacy-website-ui/button";
+import { Pill } from "../../../../components/legacy-website-ui/badge";
 import { useMemo, useRef, useState } from "react";
 import { StatusText, cn, focusRing } from "@tradiemate/ui";
 import { useTemplates } from "../../../../lib/queries/website";

@@ -3,78 +3,146 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Icon, type DashDensity, type SidebarGroup } from '@tradiemate/ui'
-import { Sidebar, SidebarContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '../ui/sidebar'
+import {
+  ArrowLeft,
+  BarChart3,
+  Calendar,
+  FileText,
+  Globe,
+  Home,
+  LayoutGrid,
+  MessageSquare,
+  PenSquare,
+  Receipt,
+  Star,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarSeparator,
+  useSidebar,
+} from '../ui/sidebar'
 
-function SidebarBrand({ compact }: { compact: boolean }) {
-  const size = compact ? 24 : 32
-  return (
-    <div className={compact ? 'flex items-center gap-2 px-2 md:pt-1 md:pb-3.5' : 'flex items-center gap-2.5 px-3'}>
-      <Image src="/brand/tradiekite-mark-on-light.svg" alt="" width={size} height={size} unoptimized />
-      {compact ? (
-        <span className="text-[16px] font-semibold tracking-tight text-tm-ink">TradieKite</span>
-      ) : (
-        <span className="leading-tight">
-          <span className="block text-[16px] font-semibold tracking-[-0.2px] text-tm-ink">TradieKite</span>
-          <span className="block text-[12px] text-tm-muted">Business</span>
-        </span>
-      )}
-    </div>
-  )
+export type PanelNavIcon =
+  | 'home'
+  | 'message'
+  | 'users'
+  | 'calendar'
+  | 'document'
+  | 'star'
+  | 'receipt'
+  | 'chart'
+  | 'globe'
+  | 'pen'
+  | 'window'
+
+export type PanelNavItem = {
+  label: string
+  href: string
+  icon: PanelNavIcon
+}
+
+export type PanelNavGroup = {
+  label: string
+  items: PanelNavItem[]
+}
+
+const iconMap: Record<PanelNavIcon, LucideIcon> = {
+  home: Home,
+  message: MessageSquare,
+  users: Users,
+  calendar: Calendar,
+  document: FileText,
+  star: Star,
+  receipt: Receipt,
+  chart: BarChart3,
+  globe: Globe,
+  pen: PenSquare,
+  window: LayoutGrid,
 }
 
 type PanelSidebarProps = {
-  groups: SidebarGroup[]
+  groups: PanelNavGroup[]
   pathname: string
   backHref: string
-  density: DashDensity
   accountMenu: ReactNode
-  container: HTMLElement | null
 }
 
-export function PanelSidebar({ groups, pathname, backHref, density, accountMenu, container }: PanelSidebarProps) {
-  const compact = density === 'os'
-  const size = compact ? 18 : 20
-  const idleIcon = compact ? 'text-tm-os-nav-icon' : undefined
+export function PanelSidebar({ groups, pathname, backHref, accountMenu }: PanelSidebarProps) {
+  const { setOpenMobile } = useSidebar()
+
   return (
-    <Sidebar key={pathname} brand={<SidebarBrand compact={compact} />} density={density} container={container}>
-      {compact && accountMenu}
-      <SidebarContent
-        aria-label={compact ? 'Control panel' : 'Business'}
-        className={compact ? 'mt-0.5 flex flex-col gap-px' : 'mt-2 p-0.5'}
-      >
-        {groups.map(group => (
-          <div key={group.label} data-slot="sidebar-group">
-            <p data-slot="sidebar-group-label" className={compact
-              ? 'px-2.5 pt-4 pb-1 text-[12px] font-semibold text-tm-os-group-label'
-              : 'px-3 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-[0.8px] text-tm-muted uppercase'}
-            >
-              {group.label}
-            </p>
-            <SidebarMenu className={compact ? 'grid grid-cols-2 gap-x-1 md:block' : undefined}>
-              {group.items.map(item => {
-                const active = item.href === pathname
-                return (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton isActive={active} density={density}>
-                      <Link href={item.href}>
-                        <Icon name={item.icon} size={size} aria-hidden className={active ? 'text-tm-cta' : idleIcon} />
-                        <span className="flex-1 truncate">{item.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )
-              })}
-            </SidebarMenu>
-          </div>
-        ))}
-      </SidebarContent>
-      <SidebarMenuButton density={density} className="mt-1 shrink-0">
-        <Link href={backHref}>
-          <Icon name="chevronLeft" size={size} aria-hidden className={idleIcon} />
-          Back to the app
+    <Sidebar collapsible="offcanvas" variant="inset">
+      <SidebarHeader className="px-3 py-3">
+        <Link
+          href="/dashboard"
+          onClick={() => setOpenMobile(false)}
+          className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-1.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <Image src="/brand/tradiekite-mark-on-light.svg" alt="" width={28} height={28} unoptimized />
+          <span className="leading-tight">
+            <span className="block text-sm font-semibold tracking-tight text-sidebar-foreground">TradieKite</span>
+            <span className="block text-xs text-muted-foreground">Business Panel</span>
+          </span>
         </Link>
-      </SidebarMenuButton>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <nav aria-label="Control panel" className="flex flex-1 flex-col">
+          {groups.map(group => (
+            <SidebarGroup key={group.label}>
+              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {group.items.map(item => {
+                    const active = item.href === pathname
+                    const ItemIcon = iconMap[item.icon]
+                    return (
+                      <SidebarMenuItem key={item.href}>
+                        <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
+                          <Link
+                            href={item.href}
+                            aria-current={active ? 'page' : undefined}
+                            onClick={() => setOpenMobile(false)}
+                          >
+                            <ItemIcon aria-hidden="true" />
+                            <span>{item.label}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    )
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
+        </nav>
+      </SidebarContent>
+
+      <SidebarFooter className="gap-2 p-3">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild>
+              <Link href={backHref} onClick={() => setOpenMobile(false)}>
+                <ArrowLeft aria-hidden="true" />
+                <span>Back to the app</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+        <SidebarSeparator />
+        {accountMenu}
+      </SidebarFooter>
     </Sidebar>
   )
 }

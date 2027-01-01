@@ -1,5 +1,5 @@
-import { DashCard } from "../../../components/ui/card";
-import { ButtonLink, BackLink } from "../../../components/ui/button";
+import { DashCard } from "../../../components/legacy-website-ui/card";
+import { ButtonLink, BackLink } from "../../../components/legacy-website-ui/button";
 import { DashboardPage, WebsiteAddress, Icon, type IconName } from "@tradiemate/ui";
 import { SampleDataTag } from "../../../components/states";
 

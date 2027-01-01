@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ErrorState } from '../../components/states'
-import { Badge } from '../../components/ui/badge'
+import { Badge } from '../../components/legacy-website-ui/badge'
 import type { SiteSummary, SiteVersions } from '../../lib/api/sites'
 import { scopedKey, usePanelScope } from '../../lib/queries/keys'
 import { useSiteVersions } from '../../lib/queries/sites'

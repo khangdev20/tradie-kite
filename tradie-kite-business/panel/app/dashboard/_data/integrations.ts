@@ -1,12 +1,12 @@
-// Sample data for the Integrations board (design/SiteIntegrations.dc.html).
-// Prototype only — no API (ADR-0033).
-import type { IconName } from "@tradiemate/ui";
+// Sample data for the Integrations board. Prototype only — no API.
+
+export type IntegrationIconKey = "card" | "chart" | "mapPin" | "calendar" | "message" | "puzzle";
 
 export interface IntegrationSample {
   key: string;
   name: string;
   description: string;
-  icon: IconName;
+  icon: IntegrationIconKey;
   detail?: string;
   connected?: boolean;
   later?: boolean;

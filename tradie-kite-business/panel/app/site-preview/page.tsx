@@ -1,4 +1,5 @@
 // Server-rendered preview of a design template pack, using the same Puck config as the editor.
+import "../legacy-website.css";
 import type { Metadata } from "next";
 import { Render } from "@measured/puck/rsc";
 import { createPuckConfig } from "../../components/site-editor/puck.config";

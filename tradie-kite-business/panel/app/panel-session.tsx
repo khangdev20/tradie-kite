@@ -1,10 +1,15 @@
 'use client'
 
-import { AccountMenu } from '../components/shell/AccountMenu'
-import { Button } from '../components/ui/button'
+import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePathname } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AlertCircle, ShieldAlert } from 'lucide-react'
+import { AccountMenu } from '../components/shell/AccountMenu'
+import { Alert, AlertDescription } from '../components/ui/alert'
+import { Button } from '../components/ui/button'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '../components/ui/card'
+import { Skeleton } from '../components/ui/skeleton'
 import { getPanelSession, onPanelSessionChange, PanelApiError, type PanelSession } from '../lib/api'
 import { panelWorkspace } from '../lib/workspace'
 
@@ -78,7 +83,6 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
     if (conflict) setNotice('Your active profile changed. Check the current business before trying again.')
 
     try {
-      // Only the browser-facing Core endpoint can renew the browser cookie.
       const renewal = await fetch(coreAuthUrl + '/get-session', {
         credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8_000),
       })
@@ -103,9 +107,6 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
     }
   }, [coreAuthUrl, panelOrigin, queries, webOrigin])
 
-  // Resolve session once on mount / auth events — not on every route change.
-  // Defer the first refresh so setState is not called synchronously inside the effect
-  // (react-hooks/set-state-in-effect) while keeping the same refresh + clear behaviour.
   useEffect(() => {
     let cancelled = false
     const requests = requestId
@@ -169,48 +170,83 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
     [notice, signOut, signingOut],
   )
 
-  const signOutButton = (
-    <Button variant="panelSecondary" type="button" disabled={signingOut}
-      onClick={() => void signOut()}>{signingOut ? 'Signing out…' : 'Sign out'}</Button>
-  )
-
   if (!session || status !== 'ready' || restricted || websiteDeferred) {
     const forbidden = status === 'forbidden' || restricted
+    const headingText = websiteDeferred
+      ? 'Website Add-on is not enabled'
+      : forbidden
+        ? 'You don’t have access'
+        : status === 'unavailable'
+          ? 'Can’t check your session'
+          : 'Checking your session'
+
     return (
-      <main className="panel-main panel-auth-state">
-        <h1 ref={stateHeading} tabIndex={-1} className="panel-h1">
-          {websiteDeferred
-            ? 'Website Add-on is not enabled'
-            : forbidden
-              ? 'You don’t have access'
-              : status === 'unavailable'
-                ? 'Can’t check your session'
-                : 'Checking your session'}
-        </h1>
-        {websiteDeferred && (
-          <>
-            <p className="panel-sub">
-              Your Business Panel runs independently without a website. Use Enquiries, Customers, Schedule, Quotes, and Payments from your dashboard.
-            </p>
-            <Button variant="panelSecondary" className="panel-auth-link" asChild>
-              <a href="/dashboard">Back to overview</a>
-            </Button>
-          </>
-        )}
-        {!websiteDeferred && forbidden && (
-          <>
-            <p className="panel-sub">{restricted ? 'Only the business owner can open this page.' : 'Ask your business owner for manager access.'}</p>
-            {restricted ? <Button variant="panelSecondary" className="panel-auth-link" asChild><a href="/dashboard">Back to overview</a></Button> : signOutButton}
-          </>
-        )}
-        {!websiteDeferred && status === 'unavailable' && (
-          <>
-            <p className="panel-sub">TradieKite couldn’t confirm your access. Check your connection and try again.</p>
-            <Button variant="panel" type="button" onClick={() => void refresh(true)}>Try again</Button>
-          </>
-        )}
-        {!websiteDeferred && status === 'loading' && !restricted && <p role="status" className="panel-sub">Checking whether you can open the Business panel…</p>}
-        {notice && <p role="alert" className="panel-sub">{notice}</p>}
+      <main className="flex min-h-dvh items-center justify-center bg-muted/30 px-4 py-12">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <div className="flex items-center gap-2.5">
+              {forbidden && <ShieldAlert className="size-5 shrink-0 text-destructive" aria-hidden="true" />}
+              {!forbidden && status === 'unavailable' && <AlertCircle className="size-5 shrink-0 text-destructive" aria-hidden="true" />}
+              <h1 ref={stateHeading} tabIndex={-1} className="text-xl font-semibold tracking-tight leading-none">
+                {headingText}
+              </h1>
+            </div>
+            {websiteDeferred && (
+              <CardDescription>
+                Your Business Panel runs independently without a website. Use Enquiries, Customers, Schedule, Quotes, and Payments from your dashboard.
+              </CardDescription>
+            )}
+            {!websiteDeferred && forbidden && (
+              <CardDescription>
+                {restricted ? 'Only the business owner can open this page.' : 'Ask your business owner for manager access.'}
+              </CardDescription>
+            )}
+            {!websiteDeferred && status === 'unavailable' && (
+              <CardDescription>
+                TradieKite couldn’t confirm your access. Check your connection and try again.
+              </CardDescription>
+            )}
+          </CardHeader>
+
+          <CardContent className="space-y-4">
+            {!websiteDeferred && status === 'loading' && !restricted && (
+              <div role="status" className="space-y-3">
+                <p className="text-sm text-muted-foreground">Checking whether you can open the Business panel…</p>
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
+              </div>
+            )}
+            {notice && (
+              <Alert variant="destructive">
+                <AlertDescription>{notice}</AlertDescription>
+              </Alert>
+            )}
+          </CardContent>
+
+          <CardFooter className="flex flex-wrap gap-2">
+            {websiteDeferred && (
+              <Button variant="outline" asChild>
+                <Link href="/dashboard">Back to overview</Link>
+              </Button>
+            )}
+            {!websiteDeferred && forbidden && (
+              restricted ? (
+                <Button variant="outline" asChild>
+                  <Link href="/dashboard">Back to overview</Link>
+                </Button>
+              ) : (
+                <Button variant="outline" type="button" disabled={signingOut} onClick={() => void signOut()}>
+                  {signingOut ? 'Signing out…' : 'Sign out'}
+                </Button>
+              )
+            )}
+            {!websiteDeferred && status === 'unavailable' && (
+              <Button type="button" onClick={() => void refresh(true)}>
+                Try again
+              </Button>
+            )}
+          </CardFooter>
+        </Card>
       </main>
     )
   }
@@ -221,19 +257,22 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
   return (
     <SessionContext.Provider value={session} key={identityKey}>
       <SessionActionsContext.Provider value={actions}>
-        <div className="flex h-dvh flex-col overflow-hidden">
+        <div className="min-h-dvh">
           {standalonePreview && (
-            <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-b border-[var(--border)] bg-[var(--base)] px-4 py-2">
-              {notice ? <p role="alert" className="mr-auto text-[13px] text-[var(--warning-text)]">{notice}</p> : null}
+            <div className="flex flex-wrap items-center justify-end gap-3 border-b bg-background px-4 py-2">
+              {notice ? <p role="alert" className="mr-auto text-sm text-destructive">{notice}</p> : null}
               <AccountMenu
                 account={account}
-                options={[{ name: "Business overview", initials, href: "/dashboard" }]}
+                align="end"
+                side="bottom"
+                fullWidth={false}
+                options={[{ name: 'Business overview', initials, href: '/dashboard' }]}
                 onSignOut={() => { void signOut() }}
                 signingOut={signingOut}
               />
             </div>
           )}
-          <div ref={container} className="min-h-0 flex-1 overflow-hidden">{children}</div>
+          <div ref={container} className="min-w-0">{children}</div>
         </div>
       </SessionActionsContext.Provider>
     </SessionContext.Provider>

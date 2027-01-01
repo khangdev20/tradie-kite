@@ -111,7 +111,7 @@ describe('Sites page', () => {
     renderPage()
     await waitFor(() => expect(screen.getByRole('button', { name: /Publish site daves-plumbing/ })).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: /Publish site daves-plumbing/ }))
-    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(screen.getByRole('alertdialog')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => {
       const call = fn.mock.calls.find(([u]) => String(u).includes('/publish'))

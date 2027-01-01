@@ -1,11 +1,34 @@
 'use client'
 
-import { DashInput } from './ui/input'
-import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
-import { cn } from '@tradiemate/ui'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import type { ZodError } from 'zod'
+import { AlertCircle } from 'lucide-react'
+import { TextField } from './form-controls'
+import { Alert, AlertDescription } from './ui/alert'
 import { Button } from './ui/button'
-import { Dialog, DialogContent, DialogFooter, DialogTitle, firstDialogField } from './ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog'
+
+const FIELD_SELECTOR = 'input:not([type=hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled)'
+
+/** Find the first visible editable control in a dialog, skipping hidden steps and radios. */
+export function firstDialogField(container: HTMLElement | null, includeSelect = false): HTMLElement | null {
+  if (!container) return null
+  const selector = includeSelect
+    ? FIELD_SELECTOR
+    : 'input:not([type=hidden]):not([type=radio]):not(:disabled), textarea:not(:disabled), select:not(:disabled)'
+  for (const el of container.querySelectorAll<HTMLElement>(selector)) {
+    if (el.getAttribute('aria-hidden') === 'true' || el.tabIndex < 0) continue
+    if (el.closest('[hidden], [aria-hidden="true"]')) continue
+    return el
+  }
+  return null
+}
 
 /** One key per write intent. Retrying an unchanged form never creates a second record. */
 export function useIntentKey() {
@@ -35,15 +58,8 @@ export function fieldIssues(error: ZodError): FormIssues {
   return issues
 }
 
-export function EntryField({ error, className, ...props }: ComponentProps<typeof DashInput> & { error?: string }) {
-  const id = useId()
-  return (
-    <div className="min-w-0">
-      <DashInput {...props} className={cn('min-h-11! min-w-0 text-base! sm:text-sm!', className)}
-        aria-invalid={!!error} aria-describedby={error ? id : undefined} />
-      {error && <p className="mt-1 text-[13px] text-tm-danger-text" id={id}>{error}</p>}
-    </div>
-  )
+export function EntryField(props: ComponentProps<typeof TextField>) {
+  return <TextField {...props} />
 }
 
 type FormDialogProps = {
@@ -67,8 +83,16 @@ export function FormDialog({
 }: FormDialogProps) {
   const dialog = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
   const [changed, setChanged] = useState(false)
   const unsaved = dirty ?? changed
+
+  useEffect(() => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    return () => {
+      if (opener.current?.isConnected) opener.current.focus()
+    }
+  }, [])
 
   function focusStep() {
     const target = firstDialogField(dialog.current) ?? heading.current
@@ -98,23 +122,72 @@ export function FormDialog({
 
   return (
     <Dialog open onOpenChange={open => { if (!open) cancel() }}>
-      <DialogContent ref={dialog} aria-describedby={undefined} className="max-w-lg shadow-lg"
-        onOpenAutoFocus={event => { event.preventDefault(); focusStep() }}>
-        <form noValidate onChange={() => setChanged(true)}
+      <DialogContent
+        ref={dialog}
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="max-h-[90dvh] overflow-y-auto p-0 sm:max-w-lg"
+        onOpenAutoFocus={event => { event.preventDefault(); focusStep() }}
+        onEscapeKeyDown={event => {
+          if (pending) {
+            event.preventDefault()
+            return
+          }
+          event.preventDefault()
+          cancel()
+        }}
+        onPointerDownOutside={event => {
+          event.preventDefault()
+          cancel()
+        }}
+      >
+        <form
+          noValidate
+          onChange={() => setChanged(true)}
           onSubmit={(event) => {
             event.preventDefault()
             if (!pending && !disabled) onSubmit(new FormData(event.currentTarget))
-          }}>
-          <DialogTitle tabIndex={-1} ref={heading} className="px-5 pt-5 text-lg! outline-none">{title}</DialogTitle>
-          <fieldset disabled={pending} className="min-w-0 space-y-4 p-5">
+          }}
+        >
+          <DialogHeader className="border-b px-6 py-4 text-left">
+            <DialogTitle tabIndex={-1} ref={heading} className="text-lg font-semibold outline-none">
+              {title}
+            </DialogTitle>
+          </DialogHeader>
+
+          <fieldset disabled={pending} className="min-w-0 space-y-4 p-6">
             {children}
-            {issues && Object.keys(issues).length > 0 && <p role="alert" className="text-tm-danger-text">Check the highlighted fields.</p>}
-            {error && <p role="alert" className="break-words rounded-tm-os-control bg-tm-danger-tint p-3 text-[13px] text-tm-danger-text">{error}</p>}
+            {issues && Object.keys(issues).length > 0 && (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                Check the highlighted fields.
+              </p>
+            )}
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="size-4" aria-hidden="true" />
+                <AlertDescription className="break-words">{error}</AlertDescription>
+              </Alert>
+            )}
           </fieldset>
-          <DialogFooter className="items-center border-t border-tm-os-line p-4">
-            {!hideCancel && <Button type="button" className="mr-auto min-h-11!" variant="secondary" disabled={pending} onClick={cancel}>Cancel</Button>}
-            {onBack && <Button type="button" className="min-h-11!" variant="secondary" disabled={pending} onClick={onBack}>Edit</Button>}
-            <Button type="submit" className="min-h-12!" disabled={disabled} aria-disabled={pending || disabled}>{pending ? 'Saving…' : submitLabel}</Button>
+
+          <DialogFooter className="border-t bg-muted/30 px-6 py-4 sm:justify-between">
+            <div className="flex items-center gap-2">
+              {!hideCancel && (
+                <Button type="button" variant="outline" disabled={pending} onClick={cancel}>
+                  Cancel
+                </Button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {onBack && (
+                <Button type="button" variant="secondary" disabled={pending} onClick={onBack}>
+                  Edit
+                </Button>
+              )}
+              <Button type="submit" disabled={disabled} aria-disabled={pending || disabled || undefined}>
+                {pending ? 'Saving…' : submitLabel}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

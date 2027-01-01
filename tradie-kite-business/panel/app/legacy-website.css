@@ -1,0 +1,51 @@
+/* Isolated legacy styles for deferred Website Add-on routes only (ADR-0178).
+   Active Business Panel routes use pure shadcn/ui New York + Neutral in app/globals.css. */
+@import "@tradiemate/ui/tokens.css";
+@import "@tradiemate/ui/os.css";
+
+@source "../../../packages/ui/src";
+
+.panel-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--tm-cta);
+  background: var(--tm-cta);
+  color: var(--tm-surface);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.panel-btn-secondary { background: var(--tm-surface); color: var(--tm-cta); }
+.panel-btn:disabled, .panel-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+
+.panel-table { width: 100%; border-collapse: collapse; background: var(--tm-surface); border: 1px solid var(--tm-hairline); border-radius: 14px; overflow: hidden; }
+.panel-table caption { text-align: left; padding: 12px; color: var(--tm-muted); caption-side: top; }
+.panel-table th, .panel-table td { text-align: left; padding: 12px; border-bottom: 1px solid var(--tm-hairline); }
+.panel-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--tm-muted); }
+.panel-table tr:last-child td { border-bottom: none; }
+
+.panel-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 500; }
+.panel-badge-draft { background: var(--tm-fill-soft); color: var(--tm-shell-stone); }
+.panel-badge-queued { background: var(--tm-shell-info-pale); color: var(--tm-workspace); }
+.panel-badge-building { background: var(--tm-shell-warning-pale); color: var(--tm-warn-text); }
+.panel-badge-live { background: var(--tm-shell-cta-pale); color: var(--tm-forest); }
+.panel-badge-failed { background: var(--tm-danger-tint); color: var(--tm-danger-text); }
+
+.tm-editor {
+  --puck-color-white: var(--tm-surface);
+  --puck-color-grey-12: var(--tm-fill);
+  --puck-color-grey-11: var(--tm-fill-button);
+  --puck-color-grey-09: var(--tm-hairline);
+  --puck-color-grey-08: var(--tm-muted);
+  --puck-color-grey-05: var(--tm-muted);
+  --puck-color-grey-04: var(--tm-ink);
+  --puck-color-grey-03: var(--tm-ink);
+  --puck-color-azure-04: var(--tm-cta-hover);
+  --puck-color-azure-05: var(--tm-cta);
+  --puck-color-azure-06: var(--tm-cta);
+  --puck-color-azure-11: var(--tm-cta-tint);
+  --puck-color-azure-12: var(--tm-cta-tint);
+  --puck-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}

@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { BarChart, DashboardPage, LeaderRow, cn, focusRing } from '@tradiemate/ui'
-import { CardHeading, Group } from '../../../components/ui/card'
-import { Segmented } from '../../../components/ui/radio-group'
-import { SummaryMetrics } from '../../../components/summary-metrics'
+import { cn } from '../../../lib/utils'
+import { PanelPage } from '../../../components/panel-page'
+import { SegmentedControl } from '../../../components/segmented-control'
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../../../components/states'
+import { SummaryMetrics } from '../../../components/summary-metrics'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
 import { useReports } from '../../../lib/queries/facade'
 import type { ReportsSummary } from '../../../lib/api/facade'
 import { reportMetrics } from '../../../lib/adapters/wave23'
@@ -20,7 +21,11 @@ const periods = [
 
 export default function ReportsPage() {
   if (usePanelSession().role !== 'owner') {
-    return <ForbiddenState message="Only the business owner can open reports." />
+    return (
+      <PanelPage title="Reports">
+        <ForbiddenState message="Only the business owner can open reports." />
+      </PanelPage>
+    )
   }
   return <OwnerReports />
 }
@@ -32,45 +37,57 @@ function OwnerReports() {
   const empty = data && !data.revenueCents && !data.jobsCount && !data.repeatRate
 
   return (
-    <DashboardPage currentHref="/dashboard/reports" title="Reports">
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <Segmented className="mb-0! max-w-full flex-wrap! [&_button]:min-h-11! max-sm:w-full max-sm:[&_button]:flex-auto! max-sm:[&_button]:px-2!"
-            label="Report period" options={periods} value={period} onChange={setPeriod} />
+    <PanelPage title="Reports">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl
+            label="Report period"
+            options={periods}
+            value={period}
+            onChange={setPeriod}
+          />
           {data?.from && data.to && (
-            <p role="status" className="text-sm font-medium">
+            <p role="status" className="text-sm font-medium text-foreground">
               {formatDate(data.from, 'UTC')} – {formatDate(data.to, 'UTC')}
             </p>
           )}
         </div>
+
         {reports.isLoading && <LoadingState label="Loading reports" rows={2} />}
         {reports.error && <ErrorState message={reports.error.message} onRetry={() => reports.refetch()} />}
+
         {data && (
           <>
-            {empty
-              ? <EmptyState title="No revenue or completed jobs this period" message="Choose another period or check back after an invoice is paid or a job is completed." />
-              : (
-                <>
-                  <div>
-                    <SummaryMetrics label="Period totals in AUD" items={reportMetrics(data)} />
-                    <p className="mt-2 text-[13px] text-tm-os-muted">
-                      Revenue counts paid invoices in AUD, excluding GST. {data.previous &&
-                        `Compared with ${formatDate(data.previous.from, 'UTC')} – ${formatDate(data.previous.to, 'UTC')}.`}
-                    </p>
-                  </div>
-                  <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-                    <WeeklyRevenue weekly={data.weeklyRevenueCents} />
-                    <RevenueByPerson people={data.byProfile} />
-                  </div>
-                </>
-              )}
+            {empty ? (
+              <EmptyState
+                title="No revenue or completed jobs this period"
+                message="Choose another period or check back after an invoice is paid or a job is completed."
+              />
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <SummaryMetrics label="Period totals in AUD" items={reportMetrics(data)} />
+                  <p className="text-xs text-muted-foreground">
+                    Revenue counts paid invoices in AUD, excluding GST.{' '}
+                    {data.previous && `Compared with ${formatDate(data.previous.from, 'UTC')} – ${formatDate(data.previous.to, 'UTC')}.`}
+                  </p>
+                </div>
+
+                <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                  <WeeklyRevenue weekly={data.weeklyRevenueCents} />
+                  <RevenueByPerson people={data.byProfile} />
+                </div>
+              </>
+            )}
+
             <BasEstimate bas={data.bas} />
+
             {data.exclusions.length > 0 && (
-              <details className="text-[13px]">
-                <summary className={cn('min-h-11 w-fit cursor-pointer rounded-sm py-3 font-medium text-tm-cta', focusRing)}>
+              <details className="text-sm">
+                <summary className="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
                   How these figures are calculated
                 </summary>
-                <ul className="list-disc space-y-1 ps-5 text-tm-os-muted">
+                <ul className="mt-2 list-disc space-y-1 ps-5 text-muted-foreground">
                   {data.exclusions.map(line => <li key={line}>{line}</li>)}
                 </ul>
               </details>
@@ -78,93 +95,157 @@ function OwnerReports() {
           </>
         )}
       </div>
-    </DashboardPage>
+    </PanelPage>
   )
 }
 
 function WeeklyRevenue({ weekly }: { weekly: number[] }) {
-  // Label up to eight ticks so a full financial year fits the same chart as a month.
-  const interval = Math.ceil(weekly.length / 8)
+  const interval = Math.max(1, Math.ceil(weekly.length / 8))
+  const max = Math.max(0, ...weekly)
+  const hasValues = weekly.some(value => value !== 0)
+
   return (
-    <Group className="min-w-0 px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardHeading>Revenue each week</CardHeading>
-        <p className="text-[13px] text-tm-os-muted">Ex GST</p>
-      </div>
-      {weekly.some(value => value !== 0) ? (
-        <>
-          <BarChart className="mt-4" unit="dollars" highlightLast
-            bars={weekly.map((value, i) => ({ value: value / 100, label: i % interval === 0 ? `W${i + 1}` : '' }))}
-            ariaLabel={`Weekly revenue in AUD, excluding GST, across ${weekly.length} weeks. See weekly amounts below.`} />
-          <details className="text-[13px]">
-            <summary className={cn('min-h-11 w-fit cursor-pointer rounded-sm py-3 font-medium text-tm-cta', focusRing)}>Weekly amounts</summary>
-            <ol className="divide-y divide-tm-os-row-line">
-              {weekly.map((value, i) => (
-                <li key={i} className="flex flex-wrap justify-between gap-x-4 py-2">
-                  <span>Week {i + 1}</span><span className="font-medium tabular-nums">{formatAUD(value)}</span>
-                </li>
-              ))}
-            </ol>
-          </details>
-        </>
-      ) : <p className="mt-2 text-[13px] text-tm-os-muted">{weekly.length ? 'No revenue recorded this period.' : 'Weekly figures are unavailable.'}</p>}
-    </Group>
+    <Card className="min-w-0">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
+        <CardTitle>
+          <h2 className="text-base font-semibold tracking-tight">Revenue each week</h2>
+        </CardTitle>
+        <span className="text-xs text-muted-foreground">Ex GST</span>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {hasValues ? (
+          <>
+            <div
+              role="img"
+              aria-label={`Weekly revenue in AUD, excluding GST, across ${weekly.length} weeks. See weekly amounts below.`}
+              className="flex h-40 items-end gap-1.5 pt-4"
+            >
+              {weekly.map((value, i) => {
+                const pct = max > 0 ? Math.max(value > 0 ? 4 : 0, Math.round((value / max) * 100)) : 0
+                const isLast = i === weekly.length - 1
+                const showTick = i % interval === 0
+                return (
+                  <div key={i} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
+                    <div className="flex w-full flex-1 items-end">
+                      <div
+                        className={cn(
+                          'w-full rounded-t-sm transition-all',
+                          isLast ? 'bg-primary' : 'bg-primary/30',
+                        )}
+                        style={{ height: `${pct}%` }}
+                      />
+                    </div>
+                    <span className="h-4 text-[11px] tabular-nums text-muted-foreground">
+                      {showTick ? `W${i + 1}` : ''}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+            <details className="text-sm">
+              <summary className="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                Weekly amounts
+              </summary>
+              <ol className="mt-2 divide-y border-t">
+                {weekly.map((value, i) => (
+                  <li key={i} className="flex flex-wrap justify-between gap-x-4 py-2 text-sm">
+                    <span className="text-muted-foreground">Week {i + 1}</span>
+                    <span className="font-medium tabular-nums text-foreground">{formatAUD(value)}</span>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {weekly.length ? 'No revenue recorded this period.' : 'Weekly figures are unavailable.'}
+          </p>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
 function RevenueByPerson({ people }: { people: ReportsSummary['byProfile'] }) {
   const max = people?.reduce((m, person) => Math.max(m, person.revenueCents), 0) ?? 0
   return (
-    <Group className="min-w-0 px-4 py-3">
-      <CardHeading lead="Revenue by the person assigned to each job.">By person</CardHeading>
-      {people?.length ? (
-        <ul className="mt-2 divide-y divide-tm-os-row-line">
-          {people.map((person, i) => (
-            <li className="py-2.5" key={person.profileId ?? `none-${i}`}>
-              <div className="flex flex-wrap justify-between gap-x-2 text-sm">
-                <span className="min-w-0 wrap-anywhere">{person.name ?? 'No one assigned'}</span>
-                <span className="font-medium tabular-nums">{formatAUD(person.revenueCents)}</span>
-              </div>
-              {max > 0 && (
-                <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-[3px] bg-tm-os-photo">
-                  <span className="block h-full rounded-[3px] bg-tm-cta" style={{ width: `${(person.revenueCents / max) * 100}%` }} />
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : <p className="mt-2 text-[13px] text-tm-os-muted">{people ? 'No revenue to split yet.' : 'The breakdown by person is unavailable.'}</p>}
-    </Group>
+    <Card className="min-w-0">
+      <CardHeader className="pb-3">
+        <CardTitle>
+          <h2 className="text-base font-semibold tracking-tight">By person</h2>
+        </CardTitle>
+        <CardDescription>Revenue by the person assigned to each job.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {people?.length ? (
+          <ul className="divide-y">
+            {people.map((person, i) => (
+              <li className="py-3 first:pt-0 last:pb-0" key={person.profileId ?? `none-${i}`}>
+                <div className="flex flex-wrap justify-between gap-x-2 text-sm">
+                  <span className="min-w-0 break-words text-foreground">{person.name ?? 'No one assigned'}</span>
+                  <span className="font-medium tabular-nums text-foreground">{formatAUD(person.revenueCents)}</span>
+                </div>
+                {max > 0 && (
+                  <span aria-hidden="true" className="mt-2 block h-2 overflow-hidden rounded-full bg-muted">
+                    <span
+                      className="block h-full rounded-full bg-primary"
+                      style={{ width: `${(person.revenueCents / max) * 100}%` }}
+                    />
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {people ? 'No revenue to split yet.' : 'The breakdown by person is unavailable.'}
+          </p>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
 function BasEstimate({ bas }: { bas: ReportsSummary['bas'] }) {
   if (!bas) {
     return (
-      <p className="text-[13px] text-tm-os-muted">
+      <p className="text-sm text-muted-foreground">
         {bas === null ? 'Not registered for GST, so there is no BAS estimate.' : 'The BAS estimate is unavailable.'}
       </p>
     )
   }
 
-  // The current BAS quarter stays independent of the report period (ADR-0042 B2).
   return (
-    <Group className="grid gap-3 px-4 py-4 sm:grid-cols-2 sm:gap-6">
-      <div>
-        <CardHeading>BAS estimate</CardHeading>
-        <p className="mt-1 text-sm font-medium">BAS quarter · {formatDate(bas.from, 'UTC')} – {formatDate(bas.to, 'UTC')}</p>
-        <p className="mt-2 max-w-prose text-[13px] text-tm-os-muted">
-          Based on paid invoices in AUD for the current quarter. This is a guide only, not tax advice. Monthly lodgers are not covered.
-        </p>
-      </div>
-      <div className="min-w-0 wrap-anywhere">
-        <LeaderRow label="Sales, inc GST" value={formatAUD(bas.salesInclGstCents)} />
-        <LeaderRow label="GST collected" value={formatAUD(bas.gstCollectedCents)} />
-        <LeaderRow label="GST on expenses" value={formatAUD(bas.gstOnExpensesCents)} />
-        <LeaderRow strong className="mt-1 border-t border-tm-os-line"
-          label={bas.basGstToPayCents < 0 ? 'GST refund so far' : 'GST to pay so far'}
-          value={formatAUD(Math.abs(bas.basGstToPayCents))} />
-      </div>
-    </Group>
+    <Card>
+      <CardContent className="grid gap-6 py-6 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <h2 className="text-base font-semibold tracking-tight text-foreground">BAS estimate</h2>
+          <p className="text-sm font-medium text-foreground">
+            BAS quarter · {formatDate(bas.from, 'UTC')} – {formatDate(bas.to, 'UTC')}
+          </p>
+          <p className="max-w-prose text-xs text-muted-foreground">
+            Based on paid invoices in AUD for the current quarter. This is a guide only, not tax advice. Monthly lodgers are not covered.
+          </p>
+        </div>
+        <dl className="min-w-0 divide-y text-sm tabular-nums">
+          <div className="flex flex-wrap justify-between gap-2 py-2 first:pt-0">
+            <dt className="text-muted-foreground">Sales, inc GST</dt>
+            <dd className="font-medium text-foreground">{formatAUD(bas.salesInclGstCents)}</dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-2 py-2">
+            <dt className="text-muted-foreground">GST collected</dt>
+            <dd className="font-medium text-foreground">{formatAUD(bas.gstCollectedCents)}</dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-2 py-2">
+            <dt className="text-muted-foreground">GST on expenses</dt>
+            <dd className="font-medium text-foreground">{formatAUD(bas.gstOnExpensesCents)}</dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-2 pt-3 font-semibold text-foreground">
+            <dt>{bas.basGstToPayCents < 0 ? 'GST refund so far' : 'GST to pay so far'}</dt>
+            <dd>{formatAUD(Math.abs(bas.basGstToPayCents))}</dd>
+          </div>
+        </dl>
+      </CardContent>
+    </Card>
   )
 }

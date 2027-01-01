@@ -1,6 +1,6 @@
-import { CardHeading, DashCard } from "../../../components/ui/card";
-import { DashInput } from "../../../components/ui/input";
-import { ButtonLink, SampleAction, TextLink } from "../../../components/ui/button";
+import { CardHeading, DashCard } from "../../../components/legacy-website-ui/card";
+import { DashInput } from "../../../components/legacy-website-ui/input";
+import { ButtonLink, SampleAction, TextLink } from "../../../components/legacy-website-ui/button";
 import { DashboardPage, Eyebrow, LeaderRow, TornPanel, Icon, StatusText } from "@tradiemate/ui";
 import { editorHref } from "../_links";
 import { SampleDataTag } from "../../../components/states";

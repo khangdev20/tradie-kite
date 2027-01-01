@@ -81,7 +81,7 @@ describe('Enquiries', () => {
     const add = await screen.findByRole('button', { name: 'Add to my jobs' })
     add.focus()
     fireEvent.click(add)
-    const dialog = screen.getByRole('dialog', { name: 'Add this enquiry to your jobs?' })
+    const dialog = screen.getByRole('alertdialog', { name: 'Add this enquiry to your jobs?' })
     expect(dialog.textContent).toContain('Sarah K.')
     expect(document.activeElement?.textContent).toBe('Add job')
 

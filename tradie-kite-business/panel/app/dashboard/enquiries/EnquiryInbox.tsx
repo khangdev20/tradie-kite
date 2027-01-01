@@ -1,20 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Check, ChevronLeft, Link2, Plus } from "lucide-react";
 import { createEnquiryBodySchema, type CustomerCandidate } from "@tradiemate/contracts/panel";
-import { Icon, StatusDot, cn, focusRing, type StatusTone } from "@tradiemate/ui";
-import { Avatar } from "../../../components/ui/avatar";
-import { Tag } from "../../../components/ui/badge";
-import { Button, ButtonLink } from "../../../components/ui/button";
-import { DashCard, Group } from "../../../components/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from "../../../components/ui/dialog";
-import { DashField } from "../../../components/ui/field";
-import { NativeSelect } from "../../../components/ui/native-select";
-import { Textarea } from "../../../components/ui/textarea";
+import { cn } from "../../../lib/utils";
+import { LinkButton } from "../../../components/action-button";
 import { ConfirmDialog } from "../../../components/confirm";
+import { TextareaField } from "../../../components/form-controls";
 import { EntryField, FormDialog, fieldIssues, useIntentKey, type FormIssues } from "../../../components/form-dialog";
 import { LoadMore } from "../../../components/load-more";
 import { EmptyState, ErrorState, LoadingState } from "../../../components/states";
+import { StatusBadge, type StatusTone } from "../../../components/status-badge";
+import { Alert, AlertDescription } from "../../../components/ui/alert";
+import { Avatar, AvatarFallback } from "../../../components/ui/avatar";
+import { Badge } from "../../../components/ui/badge";
+import { Button } from "../../../components/ui/button";
+import { Card, CardContent, CardHeader } from "../../../components/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../../../components/ui/dialog";
+import { Label } from "../../../components/ui/label";
+import { NativeSelect, NativeSelectOption } from "../../../components/ui/native-select";
 import {
   useAcceptEnquiry,
   useCloseEnquiry,
@@ -33,7 +37,6 @@ import { usePanelSession } from "../../panel-session";
 import { useMediaQuery } from "../../../lib/use-media-query";
 import { formatDateTime } from "../../../lib/format";
 
-// UI label -> API status value. "All" sends no status filter.
 const FILTERS: { label: string; status?: string }[] = [
   { label: "All" },
   { label: "New", status: "new" },
@@ -42,9 +45,14 @@ const FILTERS: { label: string; status?: string }[] = [
   { label: "Booked", status: "booked" },
   { label: "Closed", status: "closed" },
 ];
+
 const TONE: Record<EnquiryRow["statusTone"], StatusTone> = {
-  positive: "positive", neutral: "neutral", warning: "warning", danger: "danger",
+  positive: "positive",
+  neutral: "neutral",
+  warning: "warning",
+  danger: "danger",
 };
+
 const CLOSE_REASONS: Array<{ value: "no_reply" | "not_interested" | "lost" | "duplicate" | "spam" | "other"; label: string }> = [
   { value: "no_reply", label: "Customer didn’t reply" },
   { value: "not_interested", label: "Customer not going ahead" },
@@ -54,34 +62,20 @@ const CLOSE_REASONS: Array<{ value: "no_reply" | "not_interested" | "lost" | "du
   { value: "other", label: "Other" },
 ];
 
-function FilterChip({ children, selected, onSelect }: { children: string; selected: boolean; onSelect: () => void }) {
-  return (
-    <Button unstyled
-      type="button"
-      aria-pressed={selected}
-      onClick={onSelect}
-      data-on={selected}
-      className={cn(
-        "tm-chip inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors",
-        selected ? "bg-tm-ink text-white" : "bg-tm-fill-button text-tm-ink hover:bg-tm-hairline",
-        focusRing,
-      )}
-    >
-      {children}
-    </Button>
-  );
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "?";
 }
 
 function readCandidates(error: unknown): CustomerCandidate[] {
-  if (!(error instanceof PanelApiError)) return []
-  const details = error.details as { code?: string; candidates?: unknown } | undefined
+  if (!(error instanceof PanelApiError)) return [];
+  const details = error.details as { code?: string; candidates?: unknown } | undefined;
   if (error.code !== "CONFLICT" || details?.code !== "CUSTOMER_AMBIGUOUS" || !Array.isArray(details.candidates)) {
-    return []
+    return [];
   }
   return details.candidates.filter(
     (c): c is CustomerCandidate =>
       !!c && typeof c === "object" && typeof (c as CustomerCandidate).id === "string" && typeof (c as CustomerCandidate).name === "string",
-  )
+  );
 }
 
 function NewEnquiryDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
@@ -128,33 +122,39 @@ function NewEnquiryDialog({ onClose, onCreated }: { onClose: () => void; onCreat
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <EntryField label="Customer name" name="name" required autoComplete="name" error={issues?.name} />
-        <EntryField label="Phone number" name="phone" type="tel" maxLength={20} required autoComplete="tel"
-          hint="Up to 20 characters" error={issues?.phone} />
+        <EntryField
+          label="Phone number"
+          name="phone"
+          type="tel"
+          maxLength={20}
+          required
+          autoComplete="tel"
+          hint="Up to 20 characters"
+          error={issues?.phone}
+        />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <EntryField label="Suburb (optional)" name="suburb" error={issues?.suburb} />
-        <DashField label="Request type">
-          {(ids) => (
-            <NativeSelect {...ids} name="kind" defaultValue="quote" className="min-h-11!">
-              <option value="quote">Quote request</option>
-              <option value="booking">Booking request</option>
-            </NativeSelect>
-          )}
-        </DashField>
+        <div className="min-w-0 space-y-1.5">
+          <Label htmlFor="new-enq-kind">Request type</Label>
+          <NativeSelect id="new-enq-kind" name="kind" defaultValue="quote" className="w-full">
+            <NativeSelectOption value="quote">Quote request</NativeSelectOption>
+            <NativeSelectOption value="booking">Booking request</NativeSelectOption>
+          </NativeSelect>
+        </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <EntryField label="Street address (optional)" name="address" error={issues?.address} />
         <EntryField label="Email (optional)" name="email" type="email" error={issues?.email} />
       </div>
-      <DashField label="Job details" describedBy={issues?.message ? "new-enq-msg-err" : undefined}>
-        {(ids) => (
-          <>
-            <Textarea {...ids} name="message" rows={3} required aria-invalid={!!issues?.message}
-              placeholder="What does the customer need done?" />
-            {issues?.message && <p id="new-enq-msg-err" className="mt-1 text-[13px] text-tm-danger-text">{issues.message}</p>}
-          </>
-        )}
-      </DashField>
+      <TextareaField
+        label="Job details"
+        name="message"
+        rows={3}
+        required
+        error={issues?.message}
+        placeholder="What does the customer need done?"
+      />
     </FormDialog>
   );
 }
@@ -178,10 +178,12 @@ function IntakeLinkDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-lg shadow-lg">
-        <DialogTitle className="px-5 pt-5 text-lg!">Shareable TradieKite request link</DialogTitle>
-        <div className="space-y-4 p-5 text-[14px] leading-5">
-          <p className="text-tm-os-muted">
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Shareable TradieKite request link</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 text-sm">
+          <p className="text-muted-foreground">
             Share this link in SMS replies, quotes, or social profiles so customers can send requests straight to your Inbox—no website needed.
           </p>
           {link.isLoading && <LoadingState label="Loading request link" rows={2} />}
@@ -189,31 +191,47 @@ function IntakeLinkDialog({ onClose }: { onClose: () => void }) {
           {link.data && (
             <>
               {link.data.enabled && link.data.url ? (
-                <div className="space-y-3 rounded-lg border border-tm-os-line bg-tm-fill-soft p-3.5">
-                  <p className="text-[12px] font-semibold uppercase tracking-wide text-tm-cta">Active · Version {link.data.version}</p>
-                  <p className="break-all font-mono text-[13px] text-tm-ink">{link.data.url}</p>
+                <div className="space-y-3 rounded-lg border bg-muted/40 p-4">
+                  <div className="flex items-center gap-2">
+                    <StatusBadge tone="positive">Active · Version {link.data.version}</StatusBadge>
+                  </div>
+                  <p className="break-all font-mono text-xs text-foreground">{link.data.url}</p>
                   <div className="flex flex-wrap gap-2">
-                    <Button size="sm" className="min-h-11!" onClick={() => { void copyUrl(link.data.url!); }}>
+                    <Button type="button" size="sm" onClick={() => { void copyUrl(link.data.url!); }}>
                       {copied ? "Link copied" : "Copy link"}
                     </Button>
-                    <Button size="sm" variant="secondary" className="min-h-11!" disabled={rotate.isPending || revoke.isPending}
-                      onClick={() => setConfirmAction("rotate")}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={rotate.isPending || revoke.isPending}
+                      onClick={() => setConfirmAction("rotate")}
+                    >
                       Rotate link
                     </Button>
-                    <Button size="sm" variant="secondary" className="min-h-11!" disabled={rotate.isPending || revoke.isPending}
-                      onClick={() => setConfirmAction("revoke")}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={rotate.isPending || revoke.isPending}
+                      onClick={() => setConfirmAction("revoke")}
+                    >
                       Disable link
                     </Button>
                   </div>
                 </div>
               ) : (
-                <div className="space-y-3 rounded-lg border border-tm-os-line p-3.5">
-                  <p className="font-medium text-tm-ink">Request link is turned off</p>
-                  <p className="text-tm-os-muted">
+                <div className="space-y-3 rounded-lg border p-4">
+                  <p className="font-medium text-foreground">Request link is turned off</p>
+                  <p className="text-muted-foreground">
                     Turn on your link to accept customer job requests directly into your Enquiries inbox.
                   </p>
-                  <Button size="sm" className="min-h-11!" disabled={rotate.isPending}
-                    onClick={() => rotate.mutate(crypto.randomUUID())}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={rotate.isPending}
+                    onClick={() => rotate.mutate(crypto.randomUUID())}
+                  >
                     {rotate.isPending ? "Enabling…" : "Enable request link"}
                   </Button>
                 </div>
@@ -222,47 +240,56 @@ function IntakeLinkDialog({ onClose }: { onClose: () => void }) {
                 {copied ? "Request link copied to clipboard." : ""}
               </div>
               {confirmAction === "rotate" && (
-                <div role="region" aria-label="Confirm rotate link" className="space-y-2.5 rounded-lg border border-tm-warn-text/30 bg-tm-warn-tint p-3">
-                  <p className="text-[13px] text-tm-warn-text">
+                <div role="region" aria-label="Confirm rotate link" className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-3.5">
+                  <p className="text-xs text-amber-900">
                     Rotating creates a new link and immediately stops the previous link from accepting requests.
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <Button size="sm" className="min-h-11!" disabled={rotate.isPending}
-                      onClick={() => rotate.mutate(crypto.randomUUID(), { onSuccess: () => setConfirmAction(null) })}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={rotate.isPending}
+                      onClick={() => rotate.mutate(crypto.randomUUID(), { onSuccess: () => setConfirmAction(null) })}
+                    >
                       {rotate.isPending ? "Rotating…" : "Confirm rotate"}
                     </Button>
-                    <Button size="sm" variant="secondary" className="min-h-11!" onClick={() => setConfirmAction(null)}>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setConfirmAction(null)}>
                       Cancel
                     </Button>
                   </div>
                 </div>
               )}
               {confirmAction === "revoke" && (
-                <div role="region" aria-label="Confirm disable link" className="space-y-2.5 rounded-lg border border-tm-danger-text/30 bg-tm-danger-tint p-3">
-                  <p className="text-[13px] text-tm-danger-text">
+                <div role="region" aria-label="Confirm disable link" className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3.5">
+                  <p className="text-xs text-destructive">
                     Disabling immediately revokes the current link. Existing enquiries stay in your inbox.
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <Button size="sm" className="min-h-11!" disabled={revoke.isPending}
-                      onClick={() => revoke.mutate(crypto.randomUUID(), { onSuccess: () => setConfirmAction(null) })}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      disabled={revoke.isPending}
+                      onClick={() => revoke.mutate(crypto.randomUUID(), { onSuccess: () => setConfirmAction(null) })}
+                    >
                       {revoke.isPending ? "Disabling…" : "Confirm disable"}
                     </Button>
-                    <Button size="sm" variant="secondary" className="min-h-11!" onClick={() => setConfirmAction(null)}>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setConfirmAction(null)}>
                       Cancel
                     </Button>
                   </div>
                 </div>
               )}
               {(rotate.error || revoke.error) && (
-                <p role="alert" className="text-[13px] text-tm-danger-text">
-                  {(rotate.error ?? revoke.error)?.message}
-                </p>
+                <Alert variant="destructive">
+                  <AlertDescription>{(rotate.error ?? revoke.error)?.message}</AlertDescription>
+                </Alert>
               )}
             </>
           )}
         </div>
-        <DialogFooter className="border-t border-tm-os-line p-4">
-          <Button type="button" variant="secondary" className="min-h-11!" onClick={onClose}>Done</Button>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>Done</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -360,184 +387,288 @@ export function EnquiryInbox() {
   }
 
   return (
-    <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5 [&_button]:text-[13px]!" role="group" aria-label="Enquiry status">
-          {FILTERS.map(({ label }) => (
-            <FilterChip key={label} selected={filter === label} onSelect={() => setStatusFilter(label)}>{label}</FilterChip>
-          ))}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Enquiry status">
+          {FILTERS.map(({ label }) => {
+            const active = filter === label;
+            return (
+              <Button
+                key={label}
+                type="button"
+                size="sm"
+                variant={active ? "default" : "outline"}
+                aria-pressed={active}
+                data-on={active || undefined}
+                onClick={() => setStatusFilter(label)}
+              >
+                {label}
+              </Button>
+            );
+          })}
         </div>
         <div className="flex flex-wrap gap-2">
           {role === "owner" && (
-            <Button variant="secondary" size="sm" className="min-h-11!" onClick={() => setLinkOpen(true)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setLinkOpen(true)}>
+              <Link2 className="size-4" aria-hidden="true" />
               Share request link
             </Button>
           )}
-          <Button size="sm" className="min-h-11!" onClick={() => setNewOpen(true)}>
+          <Button type="button" size="sm" onClick={() => setNewOpen(true)}>
+            <Plus className="size-4" aria-hidden="true" />
             New enquiry
           </Button>
         </div>
       </div>
 
-      <div role="status" aria-live="polite">
+      <div role="status" aria-live="polite" className="space-y-2 empty:hidden">
         {booked && (
-          <p className="mb-3 text-tm-cta">
-            Enquiry booked.{" "}
-            <a ref={confirmationLink} className={cn("inline-flex min-h-11 items-center underline", focusRing)}
-              href={`/dashboard/schedule#job-${booked.jobId}`}>View booked job</a>
-          </p>
+          <Alert>
+            <Check className="size-4" aria-hidden="true" />
+            <AlertDescription className="flex flex-wrap items-center gap-2">
+              <span>Enquiry booked.</span>
+              <a
+                ref={confirmationLink}
+                className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
+                href={`/dashboard/schedule#job-${booked.jobId}`}
+              >
+                View booked job
+              </a>
+            </AlertDescription>
+          </Alert>
         )}
-        {statusNotice && <p className="mb-3 text-tm-cta">{statusNotice}</p>}
+        {statusNotice && (
+          <Alert>
+            <AlertDescription>{statusNotice}</AlertDescription>
+          </Alert>
+        )}
       </div>
 
-      <div className={cn("grid items-start gap-4", selected && "lg:grid-cols-[minmax(0,42%)_minmax(0,1fr)]")}>
-        <div ref={list} hidden={detailOnly} tabIndex={-1} className="min-w-0 scroll-mt-32 space-y-3">
+      <div className={cn("grid items-start gap-6", selected && "lg:grid-cols-[minmax(0,42%)_minmax(0,1fr)]")}>
+        <div ref={list} hidden={detailOnly} tabIndex={-1} className="min-w-0 space-y-3 outline-none">
           <h2 className="sr-only">Enquiries list</h2>
           {enquiries.isLoading && <LoadingState label="Loading enquiries" />}
           {enquiries.error && <ErrorState message={enquiries.error.message} onRetry={() => enquiries.refetch()} />}
           {enquiries.data && !enquiries.error && !rows.length && (
             status ? (
-              <EmptyState title={`No ${status} enquiries`}
-                action={<Button variant="secondary" onClick={() => {
-                  setStatusFilter("All");
-                  list.current?.querySelector("button")?.focus();
-                }}>Show all enquiries</Button>}
+              <EmptyState
+                title={`No ${status} enquiries`}
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setStatusFilter("All");
+                      list.current?.querySelector("button")?.focus();
+                    }}
+                  >
+                    Show all enquiries
+                  </Button>
+                }
               />
             ) : (
               <EmptyState
                 title="No enquiries yet"
                 message="Requests from your TradieKite link, phone calls, and manual entries appear here."
-                action={<Button onClick={() => setNewOpen(true)}>Add first enquiry</Button>}
+                action={<Button type="button" onClick={() => setNewOpen(true)}>Add first enquiry</Button>}
               />
             )
           )}
           {rows.length > 0 && (
-            <Group as="div">
-              <ul aria-label="Enquiries" className="divide-y divide-tm-os-row-line">
-                {rows.map((item) => (
-                  <li key={item.id}>
-                    <Button unstyled type="button" aria-pressed={item.id === selected?.id}
-                      onClick={(event) => {
-                        opener.current = event.currentTarget;
-                        moveFocus.current = item.id !== selection;
-                        if (!moveFocus.current) heading.current?.focus();
-                        setSelection(item.id);
-                      }}
-                      className={cn("flex w-full gap-3 px-3.5 py-3 text-left hover:bg-tm-os-row-hover focus-visible:-outline-offset-2!",
-                        item.id === selected?.id && "bg-tm-os-row-on shadow-[inset_3px_0_0_var(--tm-cta)]", focusRing)}>
-                      <Avatar name={item.name} tone="soft" size={28} />
-                      <span className="grid min-w-0 flex-1 gap-1">
-                        <span className="flex flex-wrap justify-between gap-x-2 text-[13px]">
-                          <span className={cn("wrap-anywhere text-[15px] leading-5", item.status === "new" ? "font-semibold" : "font-medium")}>{item.name}</span>
-                          <span className="whitespace-nowrap text-tm-muted">{item.received}</span>
+            <Card className="overflow-hidden py-0">
+              <ul aria-label="Enquiries" className="divide-y">
+                {rows.map((item) => {
+                  const isSelected = item.id === selected?.id;
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={(event) => {
+                          opener.current = event.currentTarget;
+                          moveFocus.current = item.id !== selection;
+                          if (!moveFocus.current) heading.current?.focus();
+                          setSelection(item.id);
+                        }}
+                        className={cn(
+                          "flex w-full gap-3 px-4 py-3.5 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                          isSelected && "bg-accent",
+                        )}
+                      >
+                        <Avatar className="mt-0.5 size-8 shrink-0">
+                          <AvatarFallback className="text-xs font-medium">{initials(item.name)}</AvatarFallback>
+                        </Avatar>
+                        <span className="grid min-w-0 flex-1 gap-1">
+                          <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                            <span className={cn("break-words text-sm text-foreground", item.status === "new" ? "font-semibold" : "font-medium")}>
+                              {item.name}
+                            </span>
+                            <span className="whitespace-nowrap text-xs text-muted-foreground">{item.received}</span>
+                          </span>
+                          {item.preview && (
+                            <span className="line-clamp-2 break-words text-sm text-muted-foreground">{item.preview}</span>
+                          )}
+                          <span className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-muted-foreground">
+                            <StatusBadge tone={TONE[item.statusTone]}>{item.statusLabel}</StatusBadge>
+                            <span>{item.kindLabel}</span>
+                            {item.suburb && <span>· {item.suburb}</span>}
+                            <span>· {item.channelLabel}</span>
+                          </span>
                         </span>
-                        {item.preview ? <span className="line-clamp-2 wrap-anywhere text-[14px] leading-5">{item.preview}</span> : null}
-                        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px]">
-                          <StatusDot tone={TONE[item.statusTone]} />
-                          <span>{item.statusLabel} · {item.kindLabel}</span>
-                          {item.suburb ? <span className="text-tm-muted">· {item.suburb}</span> : null}
-                          <span className="text-tm-muted">· {item.channelLabel}</span>
-                        </span>
-                      </span>
-                    </Button>
-                  </li>
-                ))}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
-            </Group>
+            </Card>
           )}
-          {enquiries.data && !!rows.length ? (
-            <LoadMore loaded={rows.length} noun="enquiries" singular="enquiry" hasMore={!!enquiries.hasNextPage}
-              loading={enquiries.isFetchingNextPage} onLoadMore={() => { void enquiries.fetchNextPage(); }} />
-          ) : null}
+          {enquiries.data && !!rows.length && (
+            <LoadMore
+              loaded={rows.length}
+              noun="enquiries"
+              singular="enquiry"
+              hasMore={!!enquiries.hasNextPage}
+              loading={enquiries.isFetchingNextPage}
+              onLoadMore={() => { void enquiries.fetchNextPage(); }}
+            />
+          )}
         </div>
-        {selected ? (
+
+        {selected && (
           <div className="min-w-0 space-y-3">
             {detailOnly && (
-              <Button icon="chevronLeft" variant="secondary" onClick={backToList}>Back to enquiries</Button>
+              <Button type="button" variant="outline" onClick={backToList}>
+                <ChevronLeft className="size-4" aria-hidden="true" />
+                Back to enquiries
+              </Button>
             )}
-            <DashCard className="wrap-anywhere">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h2 ref={heading} tabIndex={-1} className={cn("scroll-mt-32 text-[16px]! font-semibold", focusRing)}>{selected.name}</h2>
-                  {current?.phone && <p className="mt-1 text-[14px]">{current.phone}</p>}
-                  {current?.email && <p className="mt-1 text-[14px]">{current.email}</p>}
+            <Card className="break-words">
+              <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 border-b pb-4">
+                <div className="min-w-0 space-y-1">
+                  <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold tracking-tight outline-none">
+                    {selected.name}
+                  </h2>
+                  {current?.phone && <p className="text-sm text-foreground">{current.phone}</p>}
+                  {current?.email && <p className="text-sm text-foreground">{current.email}</p>}
                   {(current?.address || current?.suburb) && (
-                    <p className="mt-1 text-[13px] text-tm-os-muted">
+                    <p className="text-sm text-muted-foreground">
                       {[current.address, current.suburb].filter(Boolean).join(" · ")}
                     </p>
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Tag tone="neutral">{selected.channelLabel}</Tag>
-                  <span className="inline-flex items-center gap-1.5 text-[13px] font-medium">
-                    <StatusDot tone={TONE[selected.statusTone]} />
+                  <Badge variant="secondary">{selected.channelLabel}</Badge>
+                  <StatusBadge tone={acceptedJobId ? "positive" : TONE[selected.statusTone]}>
                     {acceptedJobId ? "Booked" : selected.statusLabel}
-                  </span>
+                  </StatusBadge>
                 </div>
-              </div>
-              <div className="mt-4 space-y-2 border-t border-tm-os-row-line pt-4">
-                <p className="text-[13px] text-tm-os-muted">{selected.kindLabel}
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+                <p className="text-xs text-muted-foreground">
+                  {selected.kindLabel}
                   {current && ` · ${formatDateTime(current.createdAt, timezone ?? undefined)}`}
                 </p>
-                {detail.isLoading ? <LoadingState label="Loading enquiry" rows={2} /> : null}
-                {detail.error ? <ErrorState message={detail.error.message} onRetry={() => detail.refetch()} /> : null}
+
+                {detail.isLoading && <LoadingState label="Loading enquiry" rows={2} />}
+                {detail.error && <ErrorState message={detail.error.message} onRetry={() => detail.refetch()} />}
                 {detail.data && !detail.error && !current && (
                   <ErrorState message="Couldn’t open this enquiry. Select it again or retry." onRetry={() => detail.refetch()} />
                 )}
-                {current?.name && current.message && <p className="max-w-prose whitespace-pre-line text-[15px] leading-6">{current.message}</p>}
-                {current?.name && current.preferredTime && <p>Preferred time · {formatDateTime(current.preferredTime, timezone ?? undefined)}</p>}
-                {current?.name && current.photoCount > 0 && (
-                  <p className="text-tm-muted">{current.photoCount} {current.photoCount === 1 ? "photo" : "photos"} attached</p>
+                {current?.name && current.message && (
+                  <p className="max-w-prose whitespace-pre-line text-sm leading-relaxed text-foreground">{current.message}</p>
                 )}
-                {linkedQuoteId && (
-                  <p className="text-[14px]">
-                    <ButtonLink variant="secondary" size="sm" className="min-h-11!" href={`/dashboard/quotes?quote=${encodeURIComponent(linkedQuoteId)}`}>
-                      Open linked quote draft
-                    </ButtonLink>
+                {current?.name && current.preferredTime && (
+                  <p className="text-sm text-foreground">
+                    Preferred time · {formatDateTime(current.preferredTime, timezone ?? undefined)}
                   </p>
                 )}
-              </div>
-              {selected.status === "booked" || current?.status === "booked" || acceptedJobId ? (
-                <p className="mt-5 flex items-center gap-2 text-[14px] font-medium text-tm-cta">
-                  <Icon name="check" size={16} />
-                  Job created
-                </p>
-              ) : current && !current.name ? (
-                <p className="mt-4 text-tm-muted">Contact details have been removed. You can’t book this enquiry.</p>
-              ) : current ? (
-                <div className="mt-[22px] flex flex-wrap gap-2.5">
-                  <Button size="sm" className="min-h-12! text-[14px]!" onClick={() => {
-                    accept.reset();
-                    setCandidates([]);
-                    setIntent({ id: selected.id, name: selected.name, key: crypto.randomUUID() });
-                  }}>Add to my jobs</Button>
-                  <Button size="sm" variant="secondary" className="min-h-11! text-[14px]!" onClick={() => {
-                    reply.reset();
-                    setReplyOpen(true);
-                  }}>Reply by SMS</Button>
-                  <Button size="sm" variant="secondary" className="min-h-11! text-[14px]!" disabled={quote.isPending} onClick={() => {
-                    quote.mutate(
-                      { id: selected.id, key: crypto.randomUUID() },
-                      {
-                        onSuccess: (res) => {
-                          setQuoted({ enquiryId: selected.id, quoteId: res.quoteId });
-                          setStatusNotice(res.quoteId ? "Quote draft created from enquiry." : "Enquiry marked as quoted.");
-                        },
-                      },
-                    );
-                  }}>{quote.isPending ? "Creating quote…" : "Create quote"}</Button>
-                  {!isClosed && (
-                    <Button size="sm" variant="secondary" className="min-h-11! text-[14px]!" onClick={() => {
-                      close.reset();
-                      setCloseOpen(true);
-                    }}>Close</Button>
-                  )}
-                </div>
-              ) : null}
-              {quote.error && <p role="alert" className="mt-3 text-[13px] text-tm-danger-text">{quote.error.message}</p>}
-            </DashCard>
+                {current?.name && current.photoCount > 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    {current.photoCount} {current.photoCount === 1 ? "photo" : "photos"} attached
+                  </p>
+                )}
+                {linkedQuoteId && (
+                  <div>
+                    <LinkButton variant="outline" size="sm" href={`/dashboard/quotes?quote=${encodeURIComponent(linkedQuoteId)}`}>
+                      Open linked quote draft
+                    </LinkButton>
+                  </div>
+                )}
+
+                {selected.status === "booked" || current?.status === "booked" || acceptedJobId ? (
+                  <p className="flex items-center gap-2 pt-2 text-sm font-medium text-emerald-800">
+                    <Check className="size-4" aria-hidden="true" />
+                    Job created
+                  </p>
+                ) : current && !current.name ? (
+                  <p className="pt-2 text-sm text-muted-foreground">
+                    Contact details have been removed. You can’t book this enquiry.
+                  </p>
+                ) : current ? (
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        accept.reset();
+                        setCandidates([]);
+                        setIntent({ id: selected.id, name: selected.name, key: crypto.randomUUID() });
+                      }}
+                    >
+                      Add to my jobs
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        reply.reset();
+                        setReplyOpen(true);
+                      }}
+                    >
+                      Reply by SMS
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={quote.isPending}
+                      onClick={() => {
+                        quote.mutate(
+                          { id: selected.id, key: crypto.randomUUID() },
+                          {
+                            onSuccess: (res) => {
+                              setQuoted({ enquiryId: selected.id, quoteId: res.quoteId });
+                              setStatusNotice(res.quoteId ? "Quote draft created from enquiry." : "Enquiry marked as quoted.");
+                            },
+                          },
+                        );
+                      }}
+                    >
+                      {quote.isPending ? "Creating quote…" : "Create quote"}
+                    </Button>
+                    {!isClosed && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          close.reset();
+                          setCloseOpen(true);
+                        }}
+                      >
+                        Close
+                      </Button>
+                    )}
+                  </div>
+                ) : null}
+
+                {quote.error && (
+                  <Alert variant="destructive">
+                    <AlertDescription>{quote.error.message}</AlertDescription>
+                  </Alert>
+                )}
+              </CardContent>
+            </Card>
           </div>
-        ) : null}
+        )}
       </div>
 
       {newOpen && (
@@ -573,9 +704,15 @@ export function EnquiryInbox() {
             );
           }}
         >
-          <DashField label={`SMS to ${current.phone ?? "customer"}`} hint="Up to 480 characters">
-            {(ids) => <Textarea {...ids} name="text" rows={4} maxLength={480} required placeholder="Hi, thanks for reaching out…" />}
-          </DashField>
+          <TextareaField
+            label={`SMS to ${current.phone ?? "customer"}`}
+            hint="Up to 480 characters"
+            name="text"
+            rows={4}
+            maxLength={480}
+            required
+            placeholder="Hi, thanks for reaching out…"
+          />
         </FormDialog>
       )}
 
@@ -600,13 +737,14 @@ export function EnquiryInbox() {
             );
           }}
         >
-          <DashField label="Reason">
-            {(ids) => (
-              <NativeSelect {...ids} name="reason" defaultValue="no_reply" className="min-h-11!">
-                {CLOSE_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-              </NativeSelect>
-            )}
-          </DashField>
+          <div className="space-y-1.5">
+            <Label htmlFor="close-enquiry-reason">Reason</Label>
+            <NativeSelect id="close-enquiry-reason" name="reason" defaultValue="no_reply" className="w-full">
+              {CLOSE_REASONS.map((r) => (
+                <NativeSelectOption key={r.value} value={r.value}>{r.label}</NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
         </FormDialog>
       )}
 
@@ -625,34 +763,47 @@ export function EnquiryInbox() {
           <div className="space-y-3">
             <p>
               Another customer record uses this phone number. Select which customer to link, or create a new customer for{" "}
-              <strong>{intent?.name}</strong>:
+              <strong className="text-foreground">{intent?.name}</strong>:
             </p>
             <fieldset className="space-y-2">
               <legend className="sr-only">Customer selection</legend>
               {candidates.map((c) => (
-                <label key={c.id} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-tm-os-line px-3 py-2">
-                  <input type="radio" name="customerChoice" value={c.id}
-                    checked={customerChoice === c.id} onChange={() => setCustomerChoice(c.id)} />
+                <label
+                  key={c.id}
+                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-foreground"
+                >
+                  <input
+                    type="radio"
+                    name="customerChoice"
+                    value={c.id}
+                    checked={customerChoice === c.id}
+                    onChange={() => setCustomerChoice(c.id)}
+                  />
                   <span>
                     <strong className="font-medium">{c.name}</strong> · {c.phone}
                     {c.suburb ? ` · ${c.suburb}` : ""}
                   </span>
                 </label>
               ))}
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-tm-os-line px-3 py-2">
-                <input type="radio" name="customerChoice" value="new"
-                  checked={customerChoice === "new"} onChange={() => setCustomerChoice("new")} />
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-foreground">
+                <input
+                  type="radio"
+                  name="customerChoice"
+                  value="new"
+                  checked={customerChoice === "new"}
+                  onChange={() => setCustomerChoice("new")}
+                />
                 <span>Create a new customer record for {intent?.name}</span>
               </label>
             </fieldset>
           </div>
         ) : (
-          <>Create an unscheduled job for {intent?.name} and mark the enquiry as booked.</>
+          <p>Create an unscheduled job for {intent?.name} and mark the enquiry as booked.</p>
         )}
         {accept.error && candidates.length === 0 && (
-          <p role="alert" className="mt-3 text-tm-danger-text">{accept.error.message}</p>
+          <p role="alert" className="mt-2 font-medium text-destructive">{accept.error.message}</p>
         )}
       </ConfirmDialog>
-    </>
+    </div>
   );
 }

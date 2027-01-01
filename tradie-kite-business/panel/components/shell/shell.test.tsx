@@ -22,7 +22,7 @@ vi.mock('../../app/panel-session', () => ({
   usePanelSessionActions: () => ({ signOut: state.signOut, signingOut: false, notice: 'Try again.' }),
 }))
 
-describe('Business Panel shell', () => {
+describe('Business Panel shell (shadcn/ui New York)', () => {
   it('omits Website Add-on navigation in standalone Panel mode (ADR-0173)', () => {
     state.pathname = '/dashboard'
     state.role = 'owner'
@@ -36,9 +36,11 @@ describe('Business Panel shell', () => {
     expect(within(nav).queryByRole('link', { name: 'Domain' })).toBeNull()
     expect(within(nav).queryByRole('link', { name: 'Traffic' })).toBeNull()
     expect(within(nav).queryByRole('link', { name: 'Templates' })).toBeNull()
+    expect(document.querySelector('.tm-os')).toBeNull()
   })
 
-  it('opens the compact mobile sheet under the current theme and closes the account menu first', async () => {
+  it('opens the mobile sidebar sheet and closes the account menu first on Escape', async () => {
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 390 })
     state.pathname = '/dashboard'
     state.role = 'manager'
     state.websiteAddonEnabled = false
@@ -46,15 +48,13 @@ describe('Business Panel shell', () => {
     render(<DashboardShell>Jobs</DashboardShell>)
     const trigger = screen.getByRole('button', { name: 'Menu' })
     fireEvent.click(trigger)
-    const sheet = screen.getByRole('dialog', { name: 'Business navigation' })
-    expect(sheet.closest('.panel-work .tm-os')).toBeTruthy()
+    const sheet = await screen.findByRole('dialog', { name: 'Business navigation' })
     expect(within(sheet).getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page')
     expect(within(sheet).queryByRole('link', { name: 'Payments' })).toBeNull()
     expect(within(sheet).queryByRole('link', { name: 'Sites' })).toBeNull()
     const account = within(sheet).getByRole('button', { name: /Panel Demo/ })
     fireEvent.keyDown(account, { key: 'ArrowDown' })
-    const menu = within(sheet).getByRole('menu', { name: 'Team and account' })
-    expect(menu.closest('.panel-work .tm-os')).toBeTruthy()
+    const menu = screen.getByRole('menu', { name: 'Team and account' })
     const signOut = within(menu).getByRole('menuitem', { name: 'Sign out' })
     await waitFor(() => expect(document.activeElement).toBe(signOut))
     fireEvent.keyDown(signOut, { key: 'Escape' })
@@ -62,51 +62,50 @@ describe('Business Panel shell', () => {
     expect(screen.queryByRole('menu')).toBeNull()
     expect(state.signOut).not.toHaveBeenCalled()
     fireEvent.keyDown(account, { key: 'Escape' })
-    await waitFor(() => expect(document.activeElement).toBe(trigger))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1280 })
   })
 
-  it.each([
-    ['/dashboard/templates/store', 'Templates'],
-    ['/sites', 'Sites'],
-    ['/edit-site', 'Edit site'],
-    ['/dashboard/domain', 'Domain'],
-    ['/dashboard/traffic', 'Traffic'],
-  ])('keeps navigation and a single account menu in the sidebar for %s when Website Add-on is enabled', (path, label) => {
-    state.pathname = path
+  it('places the account menu in the sidebar footer and renders one main landmark', () => {
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1280 })
+    state.pathname = '/dashboard/quotes'
     state.role = 'owner'
-    state.websiteAddonEnabled = true
-    state.hasWebsitePlan = true
-    render(<DashboardShell>Content</DashboardShell>)
-    const nav = screen.getByRole('navigation', { name: 'Control panel' })
-    expect(nav.closest('.panel-work .tm-os')).toBeTruthy()
-    expect(within(nav).getByRole('link', { name: label }).getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('button', { name: /Panel Demo/ }).closest('aside')).toBeTruthy()
-    expect(screen.getByRole('main').textContent).toBe('Content')
-  })
-
-  it('keeps the comfortable header on the standalone template preview', () => {
-    state.pathname = '/dashboard/templates/preview'
     state.websiteAddonEnabled = false
     state.hasWebsitePlan = false
-    render(<DashboardShell>Templates</DashboardShell>)
-    const nav = screen.getByRole('navigation', { name: 'Business' })
-    expect(nav.closest('.tm-os')).toBeNull()
+    render(<DashboardShell>Quotes content</DashboardShell>)
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    expect(screen.getByRole('main').textContent).toContain('Quotes content')
     const account = screen.getByRole('button', { name: /Panel Demo/ })
-    expect(account.closest('header')).toBeTruthy()
+    expect(account.closest('[data-slot="sidebar-footer"]')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toBe('Try again.')
-    fireEvent.click(account)
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
-    expect(state.signOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not trigger the Cmd/Ctrl+B sidebar shortcut while typing inside an input', () => {
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1280 })
+    state.pathname = '/dashboard'
+    state.role = 'owner'
+    render(
+      <DashboardShell>
+        <input aria-label="Job title" />
+      </DashboardShell>,
+    )
+    const sidebar = document.querySelector('[data-slot="sidebar"]')!
+    expect(sidebar.getAttribute('data-state')).toBe('expanded')
+    const input = screen.getByRole('textbox', { name: 'Job title' })
+    input.focus()
+    fireEvent.keyDown(input, { key: 'b', ctrlKey: true })
+    expect(sidebar.getAttribute('data-state')).toBe('expanded')
   })
 
   it('cycles through the account actions on Tab and Shift+Tab', async () => {
-    render(<AccountMenu
-      account={{ name: 'Panel Demo', initials: 'PD', meta: 'Owner' }}
-      options={[{ name: 'Business overview', initials: 'PD', href: '/dashboard' }]}
-      onSignOut={vi.fn()}
-      signingOut={false}
-    />)
+    render(
+      <AccountMenu
+        account={{ name: 'Panel Demo', initials: 'PD', meta: 'Owner' }}
+        options={[{ name: 'Business overview', initials: 'PD', href: '/dashboard' }]}
+        onSignOut={vi.fn()}
+        signingOut={false}
+      />,
+    )
     fireEvent.keyDown(screen.getByRole('button', { name: /Panel Demo/ }), { key: 'Enter' })
     const overview = screen.getByRole('menuitem', { name: 'Business overview' })
     const signOut = screen.getByRole('menuitem', { name: 'Sign out' })

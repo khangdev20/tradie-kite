@@ -348,7 +348,7 @@ describe('Editor MVP (ADR-0043)', () => {
     renderEditor()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Publish' })).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = screen.getByRole('alertdialog')
     expect(dialog.textContent).toContain('daves-plumbing')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }))
     await waitFor(() => {
@@ -381,7 +381,7 @@ describe('Editor MVP (ADR-0043)', () => {
     renderEditor()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Restore version 3' })).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: 'Restore version 3' }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = screen.getByRole('alertdialog')
     expect(dialog.textContent).toMatch(/Restore version 3/)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Restore version 3' }))
     await waitFor(() => {

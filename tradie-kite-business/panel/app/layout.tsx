@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import './globals.css'
 import { Providers } from './providers'
 import { PanelSessionGate } from './panel-session'
+import { TooltipProvider } from '../components/ui/tooltip'
 import { env } from '../config/env'
 import { webAppUrl } from '../config/web-url'
 
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#104B38',
+  themeColor: '#ffffff',
 }
 
 export const dynamic = 'force-dynamic'
@@ -33,13 +34,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <Providers>
-          <PanelSessionGate urls={{
-            coreAuthUrl: env.CORE_AUTH_URL.replace(/\/$/, ''),
-            webOrigin: new URL(webAppUrl).origin,
-            panelOrigin: new URL(panelBase).origin,
-          }}>
-            {children}
-          </PanelSessionGate>
+          <TooltipProvider>
+            <PanelSessionGate urls={{
+              coreAuthUrl: env.CORE_AUTH_URL.replace(/\/$/, ''),
+              webOrigin: new URL(webAppUrl).origin,
+              panelOrigin: new URL(panelBase).origin,
+            }}>
+              {children}
+            </PanelSessionGate>
+          </TooltipProvider>
         </Providers>
       </body>
     </html>

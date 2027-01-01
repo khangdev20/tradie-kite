@@ -1,10 +1,11 @@
 'use client'
 
-import { Button } from './ui/button'
-import { FieldLabel } from './ui/field'
-import { Input } from './ui/input'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Copy, Check } from 'lucide-react'
 import { FormDialog } from './form-dialog'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
+import { Label } from './ui/label'
 
 /** Keep the private URL in this open dialog only. Never put it in a query or mutation cache. */
 export function PrivateLink({ customerName, expiry, url, onClose }: {
@@ -25,17 +26,37 @@ export function PrivateLink({ customerName, expiry, url, onClose }: {
   }
 
   return (
-    <FormDialog title="Private link created" pending={false} dirty={false} hideCancel
-      submitLabel="Done" onSubmit={onClose} onCancel={onClose}>
-      <p className="break-words">Copy this link and share it privately with <strong>{customerName}</strong>. {expiry}</p>
-      <Button className="min-h-12!" variant="secondary" onClick={() => { void copy() }}>Copy link</Button>
-      <p role="status" className="empty:hidden">{status === 'copied' ? 'Link copied.' : ''}</p>
+    <FormDialog
+      title="Private link created"
+      pending={false}
+      dirty={false}
+      hideCancel
+      submitLabel="Done"
+      onSubmit={onClose}
+      onCancel={onClose}
+    >
+      <p className="break-words text-sm text-foreground">
+        Copy this link and share it privately with <strong>{customerName}</strong>. {expiry}
+      </p>
+      <Button type="button" variant="outline" onClick={() => { void copy() }}>
+        {status === 'copied' ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+        Copy link
+      </Button>
+      <p role="status" className="text-sm text-muted-foreground empty:hidden">
+        {status === 'copied' ? 'Link copied.' : ''}
+      </p>
       {status === 'manual' && (
-        <FieldLabel unstyled className="block">
-          Select the link and copy it manually.
-          <Input unstyled readOnly type="text" autoComplete="off" value={url} onFocus={event => event.target.select()}
-            className="mt-2 min-h-11 w-full rounded-tm-os-control border border-tm-os-control-line px-2" />
-        </FieldLabel>
+        <div className="space-y-1.5">
+          <Label htmlFor="manual-private-link">Select the link and copy it manually.</Label>
+          <Input
+            id="manual-private-link"
+            readOnly
+            type="text"
+            autoComplete="off"
+            value={url}
+            onFocus={event => event.target.select()}
+          />
+        </div>
       )}
     </FormDialog>
   )
@@ -77,15 +98,29 @@ export function CreateLink({ customerName, onCreate, onCancel, onClose, onReload
   if (link) return <PrivateLink {...link} customerName={customerName} onClose={onClose} />
   if (failed) {
     return (
-      <FormDialog title="Check the latest version" pending={false} dirty={false}
-        submitLabel="Reload" onCancel={onClose} onSubmit={onReload}>
-        <p role="alert">We couldn’t confirm the link. Reload the latest details before deciding whether to create another one.</p>
+      <FormDialog
+        title="Check the latest version"
+        pending={false}
+        dirty={false}
+        submitLabel="Reload"
+        onCancel={onClose}
+        onSubmit={onReload}
+      >
+        <p role="alert" className="text-sm text-destructive">
+          We couldn’t confirm the link. Reload the latest details before deciding whether to create another one.
+        </p>
       </FormDialog>
     )
   }
   return (
-    <FormDialog title="Create a private link?" submitLabel="Create private link" pending={pending} dirty={false}
-      onCancel={onCancel} onSubmit={() => { void issue() }}>
+    <FormDialog
+      title="Create a private link?"
+      submitLabel="Create private link"
+      pending={pending}
+      dirty={false}
+      onCancel={onCancel}
+      onSubmit={() => { void issue() }}
+    >
       {children}
     </FormDialog>
   )

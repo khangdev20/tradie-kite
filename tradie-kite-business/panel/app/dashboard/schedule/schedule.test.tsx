@@ -79,7 +79,7 @@ describe('Schedule', () => {
     await waitFor(() => expect(screen.getByText('Outdoor tap, Red Hill')).toBeTruthy())
     fireEvent.click(screen.getByText('Outdoor tap, Red Hill'))
     fireEvent.click(screen.getByRole('button', { name: 'Dave' }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = screen.getByRole('alertdialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }))
     await waitFor(() => {
       const call = fn.mock.calls.find(([u, i]) => String(u).includes('/assignment') && (i as RequestInit)?.method === 'PUT')
@@ -99,7 +99,7 @@ describe('Schedule', () => {
     await waitFor(() => expect(screen.getByText('Outdoor tap, Red Hill')).toBeTruthy())
     fireEvent.click(screen.getByText('Outdoor tap, Red Hill'))
     fireEvent.click(screen.getByRole('button', { name: 'Dave' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Assign' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Assign' }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Licence missing.'))
     expect(screen.getByText('Outdoor tap, Red Hill')).toBeTruthy()
   })
@@ -137,7 +137,7 @@ describe('Schedule', () => {
     fireEvent.click(job)
     expect(document.activeElement).toBe(screen.getByLabelText('Day'))
     fireEvent.click(screen.getByRole('button', { name: 'Dave' }))
-    expect(screen.getByRole('dialog', { name: 'Assign this job?' })).toBeTruthy()
+    expect(screen.getByRole('alertdialog', { name: 'Assign this job?' })).toBeTruthy()
   })
 
   it('error with retry', async () => {
@@ -197,7 +197,7 @@ describe('ADR-0156 · Schedule operations', () => {
     fireEvent.click(screen.getByRole('button', { name: /18:30.*Hot water/ }))
     expect(document.activeElement).toBe(screen.getByLabelText('Day'))
     fireEvent.click(button('Lin'))
-    expect(within(screen.getByRole('dialog')).getByText(/Hot water/)).toBeTruthy()
+    expect(within(screen.getByRole('alertdialog')).getByText(/Hot water/)).toBeTruthy()
     fireEvent.click(button('Assign'))
     await waitFor(() => expect(requests.mock.calls.find(([url]) => url.includes('/assignment'))).toBeTruthy())
     const [url, init] = requests.mock.calls.find(([url]) => url.includes('/assignment'))!
