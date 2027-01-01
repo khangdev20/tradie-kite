@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-0173 · Phase 1 sau ADR-0180 · TRAD-233</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8f9;color:#182f32;font:16px/1.6 system-ui,sans-serif}main{width:min(960px,94%);margin:32px auto}header,section{border-radius:14px;background:white;border:1px solid #dce4e5;padding:clamp(16px,3vw,32px);margin-bottom:18px}
+h1,h2{color:#0f5142;line-height:1.23;margin:0 0 16px}h1{font-size:clamp(25px,4vw,38px)}h2{font-size:22px}p{margin:8px 0}header{border-top:5px solid #0f6559}header small{color:#34615b;font-weight:650;display:block;margin-bottom:14px}nav{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px}a{color:#075d53;text-underline-offset:3px}a:focus-visible{outline:3px solid #1171cf;outline-offset:3px}
+table{border-collapse:collapse;width:100%}td,th{vertical-align:top;text-align:left;padding:12px 8px;border-bottom:1px solid #dce4e5}th{color:#0f5142}code{font-size:.94em;overflow-wrap:anywhere}figure{margin:20px 0 0}img{display:block;width:100%;height:auto;border-radius:10px}figcaption{font-size:14px;color:#385155;padding:10px 0}li{margin-bottom:10px}ol{padding-left:22px}.flag{background:#fff5e4;padding:14px;border-left:3px solid #bc6414}
+@media(max-width:600px){table,tbody,th,td,tr{display:block}tr{border-bottom:1px solid #dce4e5;padding:12px 0}td,th{padding:2px;border:none}main{margin:12px auto}}
+</style>
+</head>
+<body>
+<main id="top">
+<header>
+<small>TRAD-233 · TRADIEKITE BUSINESS PANEL · 01/01/2027</small>
+<h1>Phase 1 còn thiếu gì sau ADR-0180?</h1>
+<p><strong>Ưu tiên để mỗi yêu cầu chỉ tạo một công việc và luôn tìm lại được việc chưa hẹn.</strong> Hai trong ba trình tự thử nghiệm sinh ra hai công việc. Cần sửa trước khi tự động nhắc báo giá hoặc thu cọc.</p>
+<p>Đối chiếu ADR-0173 dòng 91–123 và 178 với nhánh dev tại <code>eec4c9f</code>. Lần rà soát này chỉ bổ sung tài liệu và bằng chứng.</p>
+<nav aria-label="Trong báo cáo"><a href="#scope">Phạm vi</a><a href="#evidence">Kết quả API</a><a href="#next">Thứ tự đề xuất</a><a href="#limits">Giới hạn</a></nav>
+</header>
+<section id="scope">
+<h2>Phạm vi đã có và còn thiếu</h2>
+<table aria-label="Đối chiếu từng hạng mục Phase 1"><tbody>
+<tr><th scope="row">Inbox và CRM</th><td>Đã có Inbox độc lập, tạo tay, liên kết nhận yêu cầu, địa chỉ và ảnh riêng tư, chọn khách trùng số, trả lời, đóng, lưu nháp báo giá, tạo việc chưa hẹn và đếm yêu cầu theo tháng. Cần hoàn thiện liên kết giữa hai đường tạo việc và hiển thị trạng thái chờ hẹn.</td></tr>
+<tr><th scope="row">Cuộc gọi nhỡ</th><td>Đã có lời nhắn, công tắc Owner, kiểm tra đồng ý, STOP và hủy qua liên kết. SMS mặc định tắt. ADR-0180 chỉ xử lý tin sau cuộc gọi nhỡ. Phải kiểm tra riêng quyền nhận lời nhắc báo giá.</td></tr>
+<tr><th scope="row">Price Book &amp; Kits</th><td>Đã có bảng vật tư. Còn thiếu quản lý nhân công, vật tư, bộ nhiều dòng và GST theo doanh nghiệp, tìm và chèn vào Quotes và Invoices, cho chỉnh riêng trên chứng từ.</td></tr>
+<tr><th scope="row">Gói báo giá và cọc</th><td>Khách đã có thể duyệt hoặc từ chối giá cố định. Còn thiếu hạng mục tùy chọn, chọn gói, tính lại tổng và GST, khóa lựa chọn, cọc cố định hoặc theo phần trăm qua Stripe Connect, xác nhận và trừ đúng một lần vào hóa đơn.</td></tr>
+<tr><th scope="row">Hết hạn và nhắc báo giá</th><td>F09 còn lệch giữa danh sách và tỷ lệ thắng. F10 chỉ gửi thủ công theo lô tối đa 20 bản, dùng <code>nudgeRevision</code>. Cần mốc gửi thật, chọn từng báo giá, xem mã, việc, tiền, người nhận, nội dung và số đoạn trước khi xác nhận. Thiếu nhắc tự động tối đa hai lần mỗi bản.</td></tr>
+<tr><th scope="row">Fast replies win</th><td>Đã có chỉ số phản hồi trung bình. Chưa có tỷ lệ thắng theo thời gian từ lúc nhận yêu cầu đến lần phản hồi đầu tiên, chia dưới một giờ, còn lại trong ngày và từ ngày sau. Chỉ hiển thị khi đủ ít nhất năm báo giá từ yêu cầu.</td></tr>
+</tbody></table>
+</section>
+<section id="evidence">
+<h2>Thử lại ba thứ tự tạo việc</h2>
+<p>Dùng Fastify inject trên bản sao mã nguồn, PostgreSQL 15 và Redis tạm. Mỗi trình tự có một yêu cầu mới, một khách giả lập và một báo giá. Mô phỏng tra địa chỉ. Khách duyệt qua API giao dịch công khai. Không gửi tin hoặc thu tiền.</p>
+<table aria-label="Một yêu cầu phải cho một công việc"><tbody>
+<tr><th scope="row">Tạo việc → lập báo giá → khách duyệt</th><td>Đúng. Hai đường cùng trả về một mã việc.</td></tr>
+<tr><th scope="row">Lập báo giá → tạo việc → khách duyệt</th><td>Hai mã việc. Một bản ghi có nguồn PANEL và bản còn lại có nguồn WEBSITE.</td></tr>
+<tr><th scope="row">Lập báo giá → khách duyệt → tạo việc</th><td>Hai mã việc. Thao tác từ Enquiries không dùng lại việc đã tạo khi khách duyệt.</td></tr>
+</tbody></table>
+<p class="flag">Đây là ba trình tự có chủ đích để tái hiện lỗi. Kết quả không cho biết tần suất lỗi trong thực tế.</p>
+<figure><a href="core.png"><img src="core.png" alt="Bảy kết quả Core ghi nhận số việc, trạng thái lịch, thời điểm gửi và tỷ lệ thắng"></a>
+<figcaption>Chạy ba trình tự và đọc lại API cùng dữ liệu. Mong đợi một việc, có thể tìm khi chưa hẹn, không tự điền giờ và thống kê nhất quán. Ảnh chụp trích đoạn nhật ký cho thấy hai ca trùng, việc thiếu trên lịch, giờ 09:00 và tỷ lệ thắng 100% dù danh sách có một bản hết hạn. Nhấn ảnh để đọc bản gốc.</figcaption></figure>
+<p><strong>Lịch.</strong> Việc có giờ trống không xuất hiện trong kết quả ngày đã chọn. Khi chỉ gửi ngày và người nhận việc, API phân công trả 200 và gán 09:00 theo giờ Sydney. Inbox vẫn hiển thị Booked.</p>
+<p><strong>Báo giá.</strong> Chỉ tạo liên kết đã ghi một sự kiện gửi. Với một bản được duyệt và một bản hết hiệu lực từ đầu ngày 01/01 tại Sydney, danh sách ghi nhận hết hạn nhưng tỷ lệ thắng vẫn là 100%. Phần tính tỷ lệ chỉ đọc trạng thái đã lưu. Cần thống nhất ngày ghi nhận hết hạn khi chuyển tháng.</p>
+<figure><a href="panel.png"><img src="panel.png" alt="Vitest ghi nhận 70 bài kiểm thử giao diện đạt trong bảy tệp"></a>
+<figcaption>Chạy lại các bài kiểm thử Panel liên quan bằng jsdom và API mô phỏng. Mong đợi bộ hiện có chạy thành công. Cả 70 bài đều đạt. Ba trình tự liên thông ở trên được kiểm tra riêng trên Core bằng công cụ tạm.</figcaption></figure>
+</section>
+<section id="next">
+<h2>Thứ tự đề xuất</h2>
+<ol>
+<li><strong>Enquiry → Quote → Job.</strong> Dùng lại một mã việc theo tổ chức và yêu cầu dù thao tác theo thứ tự nào, đồng thời hoặc gửi lại. Giữ nguồn tiếp nhận. Đưa danh sách Waiting to schedule tối thiểu của Phase 2 lên sớm theo ADR-0173 dòng 178. Mở lại đúng việc từ Inbox và yêu cầu xác nhận giờ.</li>
+<li><strong>F09 và F10.</strong> Thống nhất hết hạn, phân biệt tạo link với gửi, ghi nhận phản hồi đầu tiên và cho chọn từng báo giá để nhắc thủ công.</li>
+<li><strong>Price Book &amp; Kits.</strong> Dùng chung cho báo giá và hóa đơn. Thay đổi giá mẫu không được đổi chứng từ đã lập.</li>
+<li><strong>Gói tùy chọn rồi tiền cọc.</strong> Chốt dòng, GST và tổng trước khi thu. Thử webhook gửi lặp, thanh toán lại và phần còn nợ.</li>
+<li><strong>Nhắc tự động và Fast replies win.</strong> Chỉ bật khi đủ dữ liệu, kiểm tra đồng ý đúng mục đích, giới hạn số lần và vận hành worker ổn định. Chỉ số có thể triển khai sớm hơn khi đủ mẫu.</li>
+</ol>
+</section>
+<section id="limits">
+<h2>Phạm vi xác minh</h2>
+<p>Đã đối chiếu các commit <code>16b9a1c</code> về Panel độc lập, <code>096e5dc</code> về Enquiries và CRM, <code>ae1dcfe</code> về SMS và <code>eec4c9f</code> về QA. Các tệp chính gồm <code>job-from-enquiry.service.ts</code>, <code>panel-quote.service.ts</code>, <code>routes/public/quote.ts</code>, <code>internal-facade.service.ts</code>, <code>core-internal.ts</code>, <code>NudgeQuotes.tsx</code> và <code>QuoteDecision.tsx</code>.</p>
+<p>Chưa kiểm tra GCP, R2, nhà cung cấp SMS, thanh toán hoặc dữ liệu thật trong lần rà soát này. Khi phát hành cần đối chiếu migration 0026 và 0027, cấu hình kho ảnh riêng, worker và điều kiện kích hoạt SMS. Website Add-on vẫn hoãn đến khi Panel và ứng dụng hoàn thành.</p>
+<a href="#top">Trở về đầu</a>
+</section>
+</main>
+</body>
+</html>
