@@ -576,7 +576,7 @@ export function DashboardScreen({ navigation }: any) {
                 />
               ) : null}
               {nextJob && (nextAt || inProgress) ? (
-                <View style={styles.heroCard}>
+                <View style={[styles.heroCard, height < 700 && styles.compactHero]}>
                   <DashboardButton
                     accessibilityLabel={[
                       isActiveHero
@@ -846,7 +846,7 @@ export function DashboardScreen({ navigation }: any) {
 const useStyles = makeStyles((t) => ({
   work: {
     borderRadius: t.radius.card, borderColor: t.colors.hairline, borderWidth: 1,
-    backgroundColor: t.colors.surface, marginTop: t.space.s, marginHorizontal: -t.space.s, overflow: 'hidden',
+    backgroundColor: t.colors.surface, marginTop: t.space.m, marginHorizontal: -t.space.s, overflow: 'hidden',
   },
   jobHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: t.space.s },
   heroStatus: {
@@ -901,7 +901,7 @@ const useStyles = makeStyles((t) => ({
   summarySkeleton: { gap: t.space.ml, marginTop: t.space.m },
 
   // Summary and daily progress
-  summary: { marginTop: t.space.m },
+  summary: { marginTop: t.space.ml },
   summaryFocus: { outlineWidth: 2, outlineOffset: 2, outlineColor: t.colors.text },
   moneySlip: { backgroundColor: t.colors.ctaTint, borderRadius: t.radius.control },
   columns: { flexDirection: 'row' },
@@ -913,7 +913,7 @@ const useStyles = makeStyles((t) => ({
   moneyContent: { flex: 1, gap: t.space.xxs },
   verticalDivider: { marginVertical: t.space.sm, width: 1, backgroundColor: t.colors.hairline },
   horizontalDivider: { marginHorizontal: t.space.sm, height: 1, backgroundColor: t.colors.hairline },
-  progressFooter: { minHeight: 48, justifyContent: 'center', paddingVertical: t.space.sm, gap: t.space.s },
+  progressFooter: { minHeight: 48, justifyContent: 'center', paddingVertical: t.space.m, gap: t.space.s },
   progressHeader: {
     flexWrap: 'wrap',
     flexDirection: 'row',
@@ -923,10 +923,11 @@ const useStyles = makeStyles((t) => ({
   },
 
   heroCard: {
-    padding: t.space.sm, gap: t.space.sm,
+    paddingHorizontal: t.space.sm, paddingVertical: t.space.m, gap: t.space.m,
   },
-  heroBody: { gap: t.space.s, minHeight: 48 },
-  jobDescription: { flex: 1, gap: t.space.xs },
+  compactHero: { paddingVertical: t.space.sm, gap: t.space.sm },
+  heroBody: { gap: t.space.sm, minHeight: 48 },
+  jobDescription: { flex: 1, gap: t.space.s },
   heroTopRow: { justifyContent: 'space-between', flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: t.space.s },
   timeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: t.space.xs, maxWidth: '100%' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: t.space.s },
@@ -982,7 +983,7 @@ const useStyles = makeStyles((t) => ({
   scheduleSectionLabel: {
     marginTop: t.space.l,
   },
-  scheduleWithAction: { marginTop: 0 },
+  scheduleWithAction: { marginTop: t.space.s },
   noJobCard: {
     alignItems: 'center',
     justifyContent: 'center',
