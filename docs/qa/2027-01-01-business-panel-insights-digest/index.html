@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA Report — ADR-0173 Wave 4: Owner Insights &amp; Monday Morning Digest</title>
+  <style>
+    :root {
+      --bg: #FAFAF8;
+      --surface: #FFFFFF;
+      --surface-alt: #F3F2EE;
+      --ink: #1A1A1A;
+      --muted: #5C5B55;
+      --line: #E8E6E0;
+      --primary: #2D6A4F;
+      --primary-soft: #E8F3EC;
+      --warn: #9A5B13;
+      --warn-soft: #FDF3E3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+    header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+    h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+    h2 { margin: 32px 0 12px; font-size: 18px; letter-spacing: -0.01em; }
+    h3 { margin: 0 0 6px; font-size: 15px; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 13px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--ink); font-weight: 500;
+    }
+    .pill.ok { background: var(--primary-soft); border-color: #C7E2D2; color: var(--primary); }
+    .pill.warn { background: var(--warn-soft); border-color: #F2D8A7; color: var(--warn); }
+    .banner {
+      background: var(--warn-soft); border: 1px solid #F2D8A7; color: var(--warn);
+      border-radius: 8px; padding: 12px 16px; font-size: 13.5px; margin: 16px 0 24px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+      padding: 18px 20px; margin-bottom: 18px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-weight: 600; color: var(--muted); background: var(--surface-alt); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+      background: var(--surface-alt); padding: 1px 5px; border-radius: 4px;
+    }
+    .shot-grid { display: grid; gap: 22px; }
+    figure {
+      margin: 0; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 8px; overflow: hidden;
+    }
+    figure img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line); }
+    figure.mobile img { max-width: 390px; margin: 16px auto; border: 1px solid var(--line); border-radius: 6px; }
+    figcaption { padding: 14px 18px; font-size: 13.5px; color: var(--ink); }
+    figcaption dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 8px 0 0; }
+    figcaption dt { font-weight: 600; color: var(--muted); }
+    figcaption dd { margin: 0; }
+    ul { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+    li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>QA Report — ADR-0173 Wave 4: Owner Insights &amp; Monday Morning Digest</h1>
+      <p>
+        End-to-end implementation of Owner-only Job Profitability by Service, Top Suburbs, and Monday Morning Digest
+        across <code>@tradiemate/contracts</code>, <code>tradie-kite-api</code>, and <code>tradie-kite-business/panel</code>,
+        built exclusively with <strong>TradieKite Field-Clarity</strong> design tokens (ADR-0182) and zero legacy remnants.
+      </p>
+      <div class="meta">
+        <span class="pill ok">ADR-0173 Wave 4 · APPROVED</span>
+        <span class="pill ok">ADR-0182 Field-Clarity · 0 Remnants</span>
+        <span class="pill">Code Commit: <code>b9462bd</code></span>
+        <span class="pill">Branch: <code>dev</code></span>
+        <span class="pill warn">Screenshots use simulated local CDP stub data</span>
+      </div>
+    </header>
+
+    <div class="banner">
+      <strong>Test Data Notice:</strong> All UI screenshots below were captured from a production Next.js 16 build
+      (<code>next start</code>) in headless Chrome with simulated, synthetic fixtures served via Chrome DevTools Protocol
+      interception for <code>/v1/me</code>, <code>/v1/insights/profitability</code>, <code>/v1/insights/suburbs</code>,
+      and <code>/v1/digest/latest</code>. No production credentials, real customer data, or private links were used.
+    </div>
+
+    <h2>1. Implemented Scope</h2>
+    <div class="card">
+      <ul>
+        <li><strong>Contracts (<code>packages/contracts</code>):</strong> Added Zod schemas &amp; TypeScript types for <code>insightsPeriodSchema</code>, <code>insightsQuerySchema</code>, <code>insightsProfitabilitySchema</code>, <code>insightsSuburbsSchema</code>, and <code>mondayDigestSchema</code>; extended <code>CoreApiClient</code> and <code>unsupportedCoreFacade()</code>.</li>
+        <li><strong>Core API (<code>tradie-kite-api</code>):</strong> Added <code>src/services/insights-digest.service.ts</code> (pure calculators + org-scoped DB queries using paid invoices ex GST, active job-linked expenses, sent quotes, active crew trade documents, and org BAS quarters) and 3 Owner-only (<code>requireFinanceOwner</code>) internal routes: <code>GET /orgs/:orgId/insights/profitability</code>, <code>GET /orgs/:orgId/insights/suburbs</code>, <code>GET /orgs/:orgId/digest/latest</code>. Flags <code>incompleteCostCount</code> / <code>incompleteTimeCount</code> explicitly and caps Monday priorities at 3 real items.</li>
+        <li><strong>Business Panel Server &amp; UI (<code>tradie-kite-business/panel</code>):</strong> Exposed Owner-only <code>/v1/insights/profitability</code>, <code>/v1/insights/suburbs</code>, and <code>/v1/digest/latest</code>; enforced Owner role gates on exact <code>/dashboard/insights</code> and <code>/dashboard/digest</code> while keeping <code>/dashboard/insights/repeat</code> open to Managers; added collapsible <em>Reports → BAS &amp; GST / Insights &amp; Digest / Monday Digest</em> navigation and <code>⌘K</code> search actions; rebuilt both pages in pure <code>Field-Clarity</code>.</li>
+      </ul>
+    </div>
+
+    <h2>2. Automated Verification Checks</h2>
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Check</th>
+            <th>Scope</th>
+            <th>Result</th>
+            <th>Evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Zero-Remnant Gate</td>
+            <td>All modified Wave 4 Panel files</td>
+            <td><strong>PASS (0 hits)</strong></td>
+            <td><code>ZERO_REMNANTS_ON_WAVE4_OK</code> — no <code>tm-</code>, <code>--tm-</code>, <code>oklch(</code>, <code>backdrop-blur</code>, <code>rounded-xl/2xl</code>, or hardcoded Tailwind colours.</td>
+          </tr>
+          <tr>
+            <td>Contracts Build &amp; Types</td>
+            <td><code>packages/contracts</code></td>
+            <td><strong>PASS</strong></td>
+            <td><code>npm run type-check &amp;&amp; npm run build</code> exited 0.</td>
+          </tr>
+          <tr>
+            <td>Core API Type-Check &amp; Tests</td>
+            <td><code>tradie-kite-api</code></td>
+            <td><strong>PASS (16/16)</strong></td>
+            <td><code>tsc --noEmit</code> PASS; <code>insights-digest.test.ts</code> (4/4) + <code>internal-facade.routes.test.ts</code> (12/12).</td>
+          </tr>
+          <tr>
+            <td>Panel Type-Check &amp; Lint</td>
+            <td><code>tradie-kite-business/panel</code></td>
+            <td><strong>PASS (0 errors)</strong></td>
+            <td><code>tsc --noEmit</code> PASS; <code>eslint</code> 0 errors (1 pre-existing warning in untouched <code>server/routes/sites.ts</code>).</td>
+          </tr>
+          <tr>
+            <td>Panel UI Tests</td>
+            <td><code>tradie-kite-business/panel</code></td>
+            <td><strong>PASS (245/245)</strong></td>
+            <td>30/30 test files passed including new <code>app/dashboard/insights/insights.test.tsx</code> (3/3) and updated <code>b0-defects.test.tsx</code>.</td>
+          </tr>
+          <tr>
+            <td>Panel Server Tests</td>
+            <td><code>tradie-kite-business/panel</code></td>
+            <td><strong>PASS (129/129)</strong></td>
+            <td>12 passed, 1 skipped (storefront deferred). Includes new Owner 200 / Manager 403 isolation assertions in <code>facade-routes.test.ts</code>.</td>
+          </tr>
+          <tr>
+            <td>Production Next.js Build</td>
+            <td><code>tradie-kite-business/panel</code></td>
+            <td><strong>PASS</strong></td>
+            <td><code>next build</code> compiled cleanly in 1.1s, TypeScript finished in 5.1s; <code>/dashboard/insights</code> &amp; <code>/dashboard/digest</code> built as dynamic routes.</td>
+          </tr>
+          <tr>
+            <td>Responsive Overflow &amp; DOM A11y Audit</td>
+            <td>Headless Chrome on <code>next start</code></td>
+            <td><strong>PASS (0px overflow)</strong></td>
+            <td><code>320px: 0</code>, <code>390px: 0</code>, <code>768px: 0</code>, <code>1024px: 0</code>, <code>1440px: 0</code>. Single <code>&lt;main&gt;</code> and single <code>&lt;h1&gt;</code> on all tested views.</td>
+          </tr>
+          <tr>
+            <td>Manager Finance Isolation</td>
+            <td>Browser CDP Network Trace</td>
+            <td><strong>PASS (0 calls)</strong></td>
+            <td><code>managerBlockedApiCalls: []</code> — browser never requested <code>/v1/insights/*</code> or <code>/v1/digest/*</code>; zero Owner finance text rendered.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>3. Visual Verification Screenshots (Production Build + Simulated Local Stub)</h2>
+    <div class="shot-grid">
+      <figure>
+        <img src="./owner-insights-1440.png" alt="Owner Insights and Monday Digest desktop view at 1440px showing KPI cards, incomplete cost/time data warning banner, Job Profitability by Service table, Monday Digest preview, and Top Suburbs table" />
+        <figcaption>
+          <h3>1. Owner Insights &amp; Monday Digest — Desktop (1440px full page, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Signed in as Owner (<code>Dave Mitchell</code>) and navigated to <code>/dashboard/insights</code> in production build.</dd>
+            <dt>Expected</dt>
+            <dd>Render 4 period KPI cards (ex GST), explicit incomplete cost/time warning banner and per-service badges, Job Profitability table, Top Suburbs table with unassigned suburb count, and Monday Digest preview in <code>Field-Clarity</code> styling with 0px overflow.</dd>
+            <dt>Observed</dt>
+            <dd>All 4 KPI cards (<code>$48,600.00</code>, <code>$18,420.00</code>, <code>62.1%</code>, <code>42/48</code>), amber incomplete-data alert, per-row badges, Top Suburbs table (<code>Paddington</code>, <code>New Farm</code>, <code>Ashgrove</code>, <code>West End</code>, plus <code>6 jobs without suburb</code>), and 3-item Monday Digest card rendered cleanly with <code>overflowPx: 0</code>, <code>mainCount: 1</code>, <code>h1Count: 1</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure class="mobile">
+        <img src="./owner-insights-390.png" alt="Owner Insights mobile view at 390px showing stacked KPI cards, period switcher, and incomplete cost/time alert without horizontal overflow" />
+        <figcaption>
+          <h3>2. Owner Insights — Mobile (390px viewport, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Resized <code>/dashboard/insights</code> across 320px, 390px, 768px, and 1024px viewports.</dd>
+            <dt>Expected</dt>
+            <dd>Period controls and KPI cards stack cleanly with readable touch targets and 0px horizontal overflow.</dd>
+            <dt>Observed</dt>
+            <dd>Clean single-column card stacking at 390px; measured <code>0px</code> horizontal overflow across 320px, 390px, 768px, and 1024px.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./owner-digest-1440.png" alt="Owner Monday Morning Digest desktop view at 1440px showing last week summary metrics, three numbered priority actions with links, Open Overview button, and BAS disclaimer" />
+        <figcaption>
+          <h3>3. Owner Monday Morning Digest — Desktop (1440px, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Navigated as Owner to <code>/dashboard/digest</code> via sidebar <em>Reports → Monday Digest</em>.</dd>
+            <dt>Expected</dt>
+            <dd>Display briefing card with last week's paid revenue (ex GST), completed jobs, overdue balance, estimated BAS set-aside, up to 3 real priority actions with action links, and the <em>"Guide only, not tax advice."</em> footer.</dd>
+            <dt>Observed</dt>
+            <dd>Rendered 4-column summary strip (<code>$6,420.00</code>, <code>9</code>, <code>$2,870.00</code>, <code>$4,358.00</code>), 3 actionable priorities, Forest Pine <em>Open Overview</em> CTA, and BAS disclaimer with <code>overflowPx: 0</code>, <code>mainCount: 1</code>, <code>h1Count: 1</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./manager-insights-blocked-1440.png" alt="Manager role blocked state on /dashboard/insights showing You don't have access card and Back to overview button" />
+        <figcaption>
+          <h3>4. Manager Access Guard — Desktop (1440px, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Switched active role to Manager (<code>Liam O'Connor</code>) and directly navigated to <code>/dashboard/insights</code>.</dd>
+            <dt>Expected</dt>
+            <dd>Block page immediately with Owner-only access state, hide all profitability/digest metrics, and fire zero network requests to <code>/v1/insights/*</code> or <code>/v1/digest/*</code>.</dd>
+            <dt>Observed</dt>
+            <dd>Displayed <em>"You don’t have access — Only the business owner can open this page."</em> with <em>Back to overview</em> link. CDP network capture confirmed <code>managerBlockedApiCalls: []</code> and <code>leakedFinanceData: false</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+    </div>
+
+    <h2>4. Remaining Unverified / Out-of-Scope Notes</h2>
+    <div class="card">
+      <ul>
+        <li><strong>Live PostgreSQL integration smoke test:</strong> Core API SQL queries in <code>insights-digest.service.ts</code> are verified by TypeScript compilation and unit tests for all aggregation/windowing/priority-cap logic; full live database seeding against local PostgreSQL + Redis was not run in this step.</li>
+        <li><strong>Scheduled Monday push/email delivery:</strong> Per ADR-0173 Wave 4 scope, this slice delivers the live Owner-only Panel digest and Core API endpoint; automated Monday 07:00 outbound delivery remains a separate worker follow-up if needed.</li>
+        <li><strong>Website Add-on untouched:</strong> All 11 deferred Website Add-on routes remain isolated behind <code>ENABLE_WEBSITE_ADDON=false</code>.</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>
