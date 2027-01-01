@@ -34,6 +34,12 @@
   li { margin:10px 0 }
   blockquote { margin:14px 0 26px; font-size:18px; background:#eef3f4; padding:20px 24px }
   .closing { margin:20px 0 }
+  table { border-collapse:collapse; width:100%; font-size:16px }
+  caption { text-align:left; font-weight:640; padding:20px 0 12px }
+  th,td { text-align:left; vertical-align:top; padding:10px 16px 10px 0; border-bottom:1px solid var(--rule) }
+  thead th { color:var(--soft); font-size:14px }
+  tbody th { width:18% }
+  td:first-of-type { width:27% }
   footer { border-top:1px solid var(--rule); margin-top:38px }
   section,aside { scroll-margin-top:18px }
   @media(max-width:720px) {
@@ -45,6 +51,12 @@
     nav a { font-size:15px }
     h2 { margin-top:27px }
     article { grid-template-columns:100%; gap:12px; padding:19px 0 }
+    table { font-size:15px }
+    thead { position:absolute; clip-path:inset(50%); height:1px; width:1px; overflow:hidden }
+    tbody { display:block }
+    tbody tr { display:grid; grid-template-columns:42% 1fr; gap:5px; padding:12px 0; border-bottom:1px solid var(--rule) }
+    tbody th,td,td:first-of-type { display:block; width:auto; padding:0; border:0 }
+    td:last-child { grid-column:1/-1; color:var(--soft) }
     .price, .term { display:inline-block; margin:5px 10px 0 0 }
     .price { font-size:18px }
     aside,blockquote { padding:15px }
@@ -65,6 +77,7 @@
 <nav aria-label="Mục lục">
   <a href="#now">Dịch vụ đang dùng</a>
   <a href="#cloud">Google Cloud</a>
+  <a href="#rates">Tỷ lệ duyệt</a>
   <a href="#later">Các lựa chọn khác</a>
   <a href="#apply">Hồ sơ &amp; mẫu tiếng Anh</a>
 </nav>
@@ -116,9 +129,34 @@
   </div>
 </article>
 </section>
+<section id="rates">
+<h2>Tỷ lệ duyệt và thời gian phản hồi</h2>
+<p class="closing"><strong>Chưa xác minh được tỷ lệ duyệt cuối cùng cho 10 gói credit bên dưới.</strong> Qua các nguồn công khai, chưa tìm thấy số đơn tự nộp và số được cấp cùng kỳ, cùng gói, hoặc tỷ lệ riêng cho Pty Ltd tại Úc. Không dùng số liệu của chương trình qua đối tác hay suy ra xác suất từ tốc độ xét hồ sơ.</p>
+<aside>
+  <p><strong>Một gói miễn phí có số liệu.</strong> <a href="https://amplitude.com/startups">Amplitude for Startups</a> cho biết <strong>96%</strong> startup nộp đơn được nhận. Hãng không nêu cỡ mẫu, kỳ đo hay tỷ lệ tại Úc. Đây là số liệu chung cho gói phân tích sản phẩm Growth miễn phí một năm, không dùng để ước tính xác suất của TradieKite.</p>
+  <p>Nếu cần đo tỷ lệ tạo hóa đơn đầu tiên, có thể cân nhắc Amplitude. Điều kiện dưới 20 nhân viên và vốn huy động dưới US$10 triệu. Tạo tài khoản miễn phí rồi nộp trong ứng dụng. Năm đầu không cần thẻ.</p>
+</aside>
+<table>
+  <caption>Thời gian hãng dự kiến phản hồi và điểm cần kiểm tra</caption>
+  <thead><tr><th scope="col">Nguồn</th><th scope="col">Phản hồi</th><th scope="col">Lưu ý cho TradieKite</th></tr></thead>
+  <tbody>
+    <tr><th scope="row"><a href="https://neon.com/startups">Neon</a></th><td>Vài ngày làm việc</td><td>Đúng nhóm tự tài trợ nếu đang làm MVP và dưới ngưỡng vốn.</td></tr>
+    <tr><th scope="row"><a href="https://sentry.io/for/startups/apply/">Sentry</a></th><td>Thường 2–3 ngày</td><td>Kiểm tra lịch sử trả phí trước khi nâng gói.</td></tr>
+    <tr><th scope="row"><a href="https://www.cloudflare.com/startups/">Cloudflare</a></th><td>Tùy lượng đơn</td><td>Sau hai tuần chưa có kết quả, liên hệ hãng. Tránh nộp trùng.</td></tr>
+    <tr><th scope="row"><a href="https://cloud.google.com/startup">Google Start</a></th><td>Thường 5–7 ngày</td><td>Bỏ qua nếu chưa có kế hoạch gọi vốn sớm.</td></tr>
+    <tr><th scope="row"><a href="https://learn.microsoft.com/en-us/startups/microsoft-for-startups/program-faqs">Microsoft</a></th><td>Thường 3 ngày làm việc</td><td>Đây là thời gian xét đơn chung. Xác minh pháp nhân là bước riêng.</td></tr>
+    <tr><th scope="row"><a href="https://aws.amazon.com/startups/credits/?lang=en-US">AWS Founders</a></th><td>5–10 ngày làm việc</td><td>Xét mức khởi điểm và mức nâng thêm riêng.</td></tr>
+    <tr><th scope="row"><a href="https://kiro.dev/startups/">Kiro Pro+</a></th><td>Xét liên tục</td><td>Nếu muốn dùng cả hai gói của AWS, xét Kiro trước Activate.</td></tr>
+    <tr><th scope="row"><a href="https://posthog.com/handbook/marketing/startups">PostHog</a></th><td>Duyệt trước, kiểm tra sau</td><td>Email cá nhân bị loại tự động. Duyệt ban đầu chưa đảm bảo giữ được credit.</td></tr>
+    <tr><th scope="row"><a href="https://deepgram.com/startup-program">Deepgram</a></th><td>Thường trong một tuần</td><td>Chỉ cân nhắc nếu có kế hoạch ra mắt tính năng giọng nói cụ thể.</td></tr>
+    <tr><th scope="row"><a href="https://elevenlabs.io/startup-grants">ElevenLabs</a></th><td>Trong một tuần nếu được nhận</td><td>Chỉ một lần nộp cho mỗi công ty. Nên chuẩn bị bản demo trước.</td></tr>
+  </tbody>
+</table>
+</section>
+
 <section id="later">
 <h2>Chỉ nộp khi có nhu cầu dùng dịch vụ</h2>
-<p class="closing">Cả năm gói đều cho phép tự nộp. Chưa cần đổi hạ tầng hay nhà cung cấp AI chỉ để dùng credit.</p>
+<p class="closing">Cả sáu gói đều cho phép tự nộp. Chưa cần đổi hạ tầng hay nhà cung cấp AI chỉ để dùng credit.</p>
 <article>
   <div><h3>Microsoft for Startups</h3><p class="price">US$200 → US$5,000</p><p class="term">90 ngày đầu · Sau xác minh tối đa 180 ngày</p></div>
   <div>
@@ -129,6 +167,14 @@
       <a href="https://learn.microsoft.com/en-us/startups/microsoft-for-startups/program-faqs">Thời hạn</a>
       <a href="https://learn.microsoft.com/en-us/startups/standard-benefits/unlock-more-benefits">Các mốc</a>
       <a href="https://learn.microsoft.com/en-us/startups/build/getting-started/foundry-model-sponsorship-coverage">Phí AI</a></p>
+  </div>
+</article>
+<article>
+  <div><h3>Kiro Pro+ của AWS</h3><p class="price">Tối đa một năm</p><p class="term">Gói Starter cho tối đa 2 người</p></div>
+  <div>
+    <p><strong>Nộp Kiro trước nếu muốn dùng cả AWS Activate.</strong> Kiro cho phép startup đã nhận ưu đãi Kiro nộp Activate sau khi đủ điều kiện. Chiều ngược lại bị hạn chế khi đã tham gia Activate.</p>
+    <p>Ưu đãi có thời hạn cho startup từ giai đoạn sớm đến Series A. Email doanh nghiệp phải khớp với tài khoản AWS và tên miền startup. Cần AWS IAM Identity Center để sử dụng. Credit hiệu lực ngay khi cấp. Hết credit, Kiro chuyển sang tính phí thông thường.</p>
+    <p class="links"><a href="https://kiro.dev/startups/">Xem ưu đãi Kiro và cách nộp</a></p>
   </div>
 </article>
 <article>
