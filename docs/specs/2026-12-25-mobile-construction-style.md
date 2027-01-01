@@ -2,6 +2,8 @@
 
 **Duyệt ngày 25/12/2026** · iOS và Android · [ADR-0085 đã duyệt](../decisions/2026-12-25-mobile-construction-style-rollout.md)
 
+> **Cập nhật 02/01/2027.** [ADR-0185](../decisions/2027-01-02-mobile-screen-grouping.md) áp dụng bố cục Sau cho 48 màn và 3 trạng thái. Gom thông tin theo việc, khách và chứng từ, giữ nguyên dock, thẻ Ready for jobs và màu của theme hiện tại. Xem [ảnh đối chiếu trên iOS và Android](../qa/2027-01-02-mobile-screen-grouping/index.html).
+
 > **Cập nhật 30/12/2026.** [ADR-0145](../decisions/2026-12-30-mobile-option-b-app-wide.md) thay quy tắc bố cục và trang trí bên dưới bằng Option B cho 53 điểm vào thuộc 49 màn hình. Ưu tiên công việc hiện tại, thông tin để quyết định và một hành động chính. Appearance có bảy chủ đề với Blue làm mặc định, giữ lựa chọn đã lưu. Giữ nguyên bottom dock và kiểu thẻ Ready for jobs. Xem [ảnh iOS, Android và kết quả kiểm tra](../design/2026-12-30-mobile-option-b/README.md). Phần dưới lưu thiết kế ngày 25/12 để đối chiếu.
 
 Khi mở app ở công trường, thợ cần nhìn ra ngay **việc đang làm, thông tin quan trọng và bước tiếp theo**. Ba màn Invoice đã giải quyết việc này bằng cách dành diện tích cho nội dung, thu gọn khu vực thao tác và dùng nét bản vẽ công trình ở vài vị trí có chủ đích. Spec này mô tả cách áp dụng cho các tác vụ khác.

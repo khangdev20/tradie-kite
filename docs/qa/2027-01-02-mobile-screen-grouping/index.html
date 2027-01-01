@@ -1,0 +1,760 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradieKite · Kết quả triển khai mobile</title>
+<style>
+:root{--ink:#10192c;--sub:#536079;--blue:#124fed;--line:#dee4ee;--tint:#edf3ff;--paper:#f4f6fa;--rail:260px;--w:min(390px,max(265px,calc(46dvh - 101px)));font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}
+body,h1,p,figure,h2{margin:0}
+button,input{font:inherit;color:inherit}
+button,summary{cursor:pointer}
+button{border:none;background:none;padding:0;font-weight:550}
+button,a,input{-webkit-tap-highlight-color:transparent}
+a{color:var(--blue)}
+svg{flex:none;vertical-align:middle}
+:focus-visible{outline:3px solid #124fed;outline-offset:3px}
+[hidden]{display:none!important}
+.row,button,nav a,.search,.group,.actions,.brand,figcaption,.modes{display:flex;align-items:center;gap:9px}
+.between{justify-content:space-between}
+aside{width:var(--rail);position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;background:white;border-right:1px solid var(--line);z-index:5}
+aside header{padding:22px 16px 12px}
+.brand{font-size:21px;font-weight:720;letter-spacing:-.8px}
+.brand span{color:#fff;background:var(--blue);border-radius:11px;height:35px;width:35px;display:grid;place-items:center}
+.kicker{font-size:13px;color:var(--sub);margin:12px 0 16px;letter-spacing:0}
+.search{padding:0 12px;border:1px solid var(--line);border-radius:11px;color:var(--sub);height:43px;background:#fafbfe}
+.search:focus-within{box-shadow:0 0 0 2px var(--blue)}
+input{min-width:0;width:100%;outline:none!important;padding:0;background:none;border:0;font-size:15px;color:var(--ink)}
+input::placeholder{color:var(--sub)}
+nav{overflow:auto;padding:0 12px 26px;scrollbar-width:thin;overscroll-behavior:contain}
+.group{font-size:13px;color:var(--sub);font-weight:600;gap:8px}
+nav h2{padding:20px 6px 8px}
+nav section:first-child h2{padding-top:6px}
+nav h2 span{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums}
+nav a{min-height:39px;padding:8px 10px 8px 13px;border-radius:9px;text-decoration:none;color:#242e40;justify-content:space-between;font-size:14px;font-weight:490}
+nav a svg{visibility:hidden;color:var(--blue)}
+nav a:hover,button:hover{background:#f3f6fa}
+nav a[aria-current]{background:var(--tint);font-weight:650;color:#124bc9}
+nav a[aria-current] svg{visibility:visible}
+#empty{font-size:14px;padding:10px;color:var(--sub)}
+aside footer{padding:13px 17px;border-top:1px solid var(--line);font-size:13px}
+aside footer a{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--sub);min-height:30px;font-weight:540}
+main{margin-left:var(--rail);min-height:100vh}
+main>header{background:white;border-bottom:1px solid var(--line);padding:17px clamp(20px,3.2vw,56px) 16px}
+.head{max-width:1200px;margin:auto}
+h1{font-size:clamp(23px,2.2vw,31px);line-height:1.19;letter-spacing:-.85px;font-weight:710}
+#description{color:#404e68;margin-top:9px;max-width:930px;font-size:15px;line-height:1.48}
+#category{color:#124bc9;font-weight:610;font-size:13px;margin-bottom:4px}
+.actions{gap:18px;flex-shrink:0}
+.modes{background:#eff1f5;gap:1px;border-radius:11px;padding:4px}
+.modes button{justify-content:center;min-height:36px;padding:0 14px;font-size:14px;color:var(--sub);border-radius:8px}
+.modes button[aria-pressed=true]{background:#fff;color:#124bc9;box-shadow:0 1px 4px #14233a20;font-weight:640}
+.square{min-height:42px;min-width:42px;border-radius:12px;justify-content:center;border:1px solid var(--line);background:white}
+#counter{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums;text-align:center;min-width:51px}
+#board{display:flex;align-items:flex-start;gap:clamp(24px,4vw,64px);justify-content:center;padding:17px 24px 24px}
+figure{width:var(--w);min-width:0}
+figcaption{justify-content:center;font-size:14px;font-weight:500;margin-bottom:12px;color:var(--sub)}
+figcaption b{font-size:15px;color:#202a3c}
+figcaption span{color:#8491a4}
+#after b{color:#124bc9}
+figure a{display:block;border-radius:10%/4.62%;box-shadow:0 0 0 1px #12254414,0 7px 20px #1c325313;cursor:zoom-in;background:white}
+figure img{display:block;width:100%;height:auto;border-radius:inherit}
+#evidence{max-width:840px;margin:12px auto 0;padding:16px 24px 48px;color:#465670;font-size:14px}
+details{border-top:1px solid #d7dfea;padding-top:14px}
+summary{font-weight:580;color:#34415b}
+details p{margin:12px 0}
+details a{font-weight:570}
+code{color:var(--ink)}
+#mobileNav,#dismiss,#shade{display:none}
+@media(max-width:1060px){
+ :root{--rail:226px}
+ .actions{gap:10px}.modes button{padding:0 10px}
+ main>header{padding:15px 20px}
+ .brand{font-size:20px}.kicker{font-size:12px}
+ #board{gap:23px;padding-inline:18px}
+}
+@media(max-width:970px){
+ :root{--rail:282px}
+ aside{display:none}
+ body.menuOpen{overflow:hidden}
+ .menuOpen aside{display:flex}
+ #mobileNav,#dismiss{display:flex}
+ .menuOpen #shade{display:block;position:fixed;inset:0;z-index:3;background:#11182751}
+ main{margin:0}
+ #mobileNav{border:0;min-height:38px;min-width:38px}
+ .identity{display:flex;gap:10px;align-items:center}
+ nav a{min-height:44px}
+ input{font-size:16px}
+}
+@media(max-width:740px){
+ :root{--w:min(390px,100%)}
+ main>header{padding:11px 14px 13px}
+ .head>.row{display:grid;grid-template-columns:1fr auto;row-gap:11px}
+ .actions{display:contents}
+ .modes{grid-row:2;grid-column:1/-1}
+ .modes button{flex:1;min-height:39px}
+ .identity{gap:6px}
+ h1{font-size:21px;letter-spacing:-.55px}
+ #category{font-size:12px}
+ #description{font-size:14px;margin-top:10px;line-height:1.42}
+ .pager{gap:5px}
+ #counter{font-size:13px;min-width:43px}
+ #board{padding:14px 12px 20px;gap:10px}
+ figcaption{margin-bottom:8px;gap:6px;font-size:13px}
+ figure a{box-shadow:0 1px 10px #1c325314,0 0 0 1px #14233a0d}
+ #board[data-view=both] figcaption{font-size:0;gap:0}
+ #board[data-view=both] figcaption b{font-size:14px}
+ #evidence{padding:10px 15px 40px}
+}
+@media(max-width:420px){
+ #category{display:none}.square{min-height:40px;min-width:38px}
+ #mobileNav{min-width:29px}
+ .head>.row{column-gap:4px}
+ h1{font-size:19px;overflow-wrap:anywhere}
+}
+.proof{width:100%;margin:18px auto}
+.proof a,.proof img{border-radius:10px}
+.proof figcaption{font-size:14px;line-height:1.5;margin-top:12px}
+
+  .modes button{padding:0 10px}
+  .modes button:nth-child(n+4){display:none}
+  #evidence h2{font-size:21px;letter-spacing:-.5px;color:var(--ink);margin:0 0 6px}
+  #evidence p{line-height:1.6;margin-bottom:13px}
+  #evidence details{margin-top:15px}
+  .samples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:10px 0}
+  .samples figure{width:100%}
+  .samples figcaption{display:block;font-size:13px;line-height:1.45;margin-top:12px;font-weight:400}
+  .samples strong{color:var(--ink)}
+  .case summary{font-weight:640;color:var(--ink);padding:6px 0}
+  .case:last-of-type .samples{grid-template-columns:repeat(2,minmax(0,1fr));max-width:605px;margin:auto}
+  figcaption{flex-wrap:wrap}
+  #board figcaption small{display:block;line-height:1.42;width:100%;font-size:12px;text-align:center}
+  #board figcaption{gap:5px;min-height:42px}
+  #board figcaption b{color:#124bc9}
+  #mapWarning{margin:7px 0 0;color:#7f4c0e;font-size:14px}
+  @media(max-width:740px){
+    .modes button:nth-child(n+4){display:flex}
+    .modes button:nth-child(-n+3){display:none}
+    .modes button{padding:0 4px}
+    .samples{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+    #board figcaption{min-height:0}
+  }
+  </style>
+</head>
+<body>
+<div id="shade"></div>
+<aside id="catalog" aria-label="Danh mục màn hình">
+  <header>
+    <div class="row between">
+      <div class="brand"><span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M3 13h18"/></svg></span>TradieKite</div>
+      <button id="dismiss" class="square" aria-label="Đóng mục lục"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <p class="kicker">48 màn hình · 3 trạng thái bổ sung</p>
+    <label class="search"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="query" aria-label="Tìm màn hình" type="search" placeholder="Tìm màn hình…" autocomplete="off"></label>
+  </header>
+  <nav aria-label="Chọn màn để so sánh"><p id="empty" hidden>Không tìm thấy màn phù hợp.</p></nav>
+  <footer><a href="#evidence"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg> Ảnh bổ sung và kiểm tra</a></footer>
+</aside>
+<main>
+  <header>
+    <div class="head">
+      <div class="row between">
+        <div class="identity">
+          <button id="mobileNav" class="square" aria-label="Mở mục lục" aria-controls="catalog" aria-expanded="false">
+            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+          </button>
+          <div aria-live="polite"><p id="category"></p><h1></h1></div>
+        </div>
+        <div class="actions">
+          <div class="modes" role="group" aria-label="Cách xem">
+            <button data-view="change">Trước và sau</button><button data-view="design">Mẫu và iOS</button><button data-view="live">iOS và Android</button>
+            <button data-view="before">Trước</button><button data-view="mock">Mẫu</button><button data-view="ios">iOS</button><button data-view="android">Android</button>
+          </div>
+          <div class="row pager">
+            <button class="square" id="prev" aria-label="Màn trước"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <span id="counter"></span>
+            <button class="square" id="next" aria-label="Màn tiếp theo"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <p id="description"></p><p id="mapWarning" hidden></p>
+    </div>
+  </header>
+  <section id="board" aria-label="So sánh bố cục" aria-describedby="description">
+    <figure id="before">
+      <figcaption><b>Trước</b><span>·</span>Ảnh iOS</figcaption>
+      <a target="_blank" rel="noopener"><img alt=""></a>
+    </figure>
+    <figure id="after">
+      <figcaption><b>Sau</b><span>·</span>Mockup</figcaption>
+      <a target="_blank" rel="noopener"><img alt=""></a>
+    </figure>
+  </section>
+  <section id="evidence" aria-label="Kiểm tra và giới hạn">
+    <h2>Kết quả kiểm tra · TRAD-252</h2>
+    <p><b>48 màn hình và 3 trạng thái bổ sung</b> · 02/01/2027 · React Native 0.85.3</p>
+    <p>Đã áp dụng cách nhóm của bản Sau tại <code>cb86783</code> theo ADR-0185 <code>bac2d9d</code>. Mã app <code>7b32a40</code> sắp xếp lại màn đăng nhập, lịch, công việc, hóa đơn và hồ sơ. Giữ nguyên dock, thẻ Ready for jobs, nội dung, điều kiện hiển thị và luồng nghiệp vụ. Cột có thể chuyển thành hàng để giữ vùng chạm, chữ và thứ tự đọc.</p>
+    <p><strong>Ảnh app.</strong> Mở từng màn bằng trình điều hướng React Native trên iPhone 14 Simulator với iOS 27.2, 390 × 844 pt và máy ảo Android 17, 360 × 780 dp. Bản Debug cục bộ chạy mã giao diện mới với dữ liệu giả và phản hồi API mô phỏng. Không thu tiền, gửi tin hoặc ghi vào tài khoản thật. Giờ, bàn phím và bước chụp có thể khác nhau. Ảnh Trước và Mẫu lấy từ bộ TRAD-251.</p>
+    <p><strong>Bản đồ.</strong> Với dữ liệu mẫu, Today trên iOS ẩn bản đồ và Job hiện Map unavailable. Android tải được nền bản đồ và các điểm đánh dấu trên cả Today và Job. Đây là ảnh kiểm tra khung và cách xử lý thiếu bản đồ. Chưa xác minh tuyến đường thật.</p>
+    <p><strong>Đã chạy tại máy.</strong> <code>npm run type-check</code> đạt. <code>npm run lint</code> có 0 lỗi và 11 cảnh báo ở các tệp ngoài thay đổi. <code>npm test -- --runInBand</code> đạt 966/966 kiểm thử trong 78 bộ. <code>npm run check:contrast</code> đạt 33 cặp màu trên mỗi bảng màu, tổng cộng 14 bảng. Jest kiểm tra đổi và lưu lựa chọn theme, chế độ một hoặc hai cột, thứ tự menu, nút thu tiền và các luồng nghiệp vụ đã có.</p>
+    <p><strong>Giới hạn.</strong> Mỗi ảnh là một khung nhìn, có thể còn nội dung bên dưới. Chữ lớn và màn hẹp được thử trên các màn đại diện. Chưa kiểm tra toàn bộ tổ hợp ngôn ngữ, cỡ chữ và thiết bị. Còn kiểm tra trên máy thật với VoiceOver, TalkBack, bàn phím ngoài, đồng bộ ngoại tuyến, luồng ký và thanh toán đầy đủ. Không dùng bộ ảnh này để xác nhận môi trường Dev, staging hoặc phát hành.</p>
+    <details class="case"><summary>Màn hẹp · Android 320 dp · 6 ảnh</summary><p>Các hàng có nhiều dữ liệu xếp dọc. Giữ cùng số tiền, giờ hẹn và các nút của từng mục.</p><div class="samples"><figure><a href="android/NewJobNarrow.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/NewJobNarrow.webp" alt="New job · Nhóm Client và Job details tách riêng, Save job ở đáy màn."></a><figcaption><strong>Mở New job với 320 dp.</strong> Nhóm Client và Job details tách riêng, Save job ở đáy màn.</figcaption></figure>
+<figure><a href="android/InvoiceListNarrow.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/InvoiceListNarrow.webp" alt="Invoices · Số tiền và Collect nằm dưới tên trong cùng hóa đơn."></a><figcaption><strong>Mở Invoices với 320 dp.</strong> Số tiền và Collect nằm dưới tên trong cùng hóa đơn.</figcaption></figure>
+<figure><a href="android/JobListNarrow.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/JobListNarrow.webp" alt="Jobs · Giờ và thao tác chuyển xuống bên dưới thông tin việc."></a><figcaption><strong>Mở Jobs với 320 dp.</strong> Giờ và thao tác chuyển xuống bên dưới thông tin việc.</figcaption></figure>
+<figure><a href="android/AppearanceNarrow.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/AppearanceNarrow.webp" alt="Appearance · Các theme xếp thành một cột, có dấu chọn hiện tại."></a><figcaption><strong>Mở Appearance với 320 dp.</strong> Các theme xếp thành một cột, có dấu chọn hiện tại.</figcaption></figure>
+<figure><a href="android/AccountNarrow.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/AccountNarrow.webp" alt="Profile · Thẻ sẵn sàng hiển thị tiến độ bằng chữ, các mục bên dưới xếp dọc."></a><figcaption><strong>Mở Profile với 320 dp.</strong> Thẻ sẵn sàng hiển thị tiến độ bằng chữ, các mục bên dưới xếp dọc.</figcaption></figure>
+<figure><a href="android/JobListLong.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/JobListLong.webp" alt="Jobs · Giờ và tên nhiều dòng vẫn thuộc cùng một việc."></a><figcaption><strong>Mở Jobs với tên việc dài.</strong> Giờ và tên nhiều dòng vẫn thuộc cùng một việc.</figcaption></figure></div></details>
+<details class="case"><summary>Cỡ chữ 200% · Android 320 dp · 8 ảnh</summary><p>Chọn tiếng Trung giản thể trong app và đặt cỡ chữ hệ thống ở 200%. Những chuỗi vốn chỉ có tiếng Anh được giữ nguyên. Thanh dưới cố định, vùng nội dung cuộn được.</p><div class="samples"><figure><a href="android/JobListLarge.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/JobListLarge.webp" alt="Jobs · Giờ và thao tác chuyển xuống bên dưới thông tin việc."></a><figcaption><strong>Mở Jobs với chữ lớn.</strong> Giờ và thao tác chuyển xuống bên dưới thông tin việc.</figcaption></figure>
+<figure><a href="android/AppearanceLarge.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/AppearanceLarge.webp" alt="Appearance · Các theme xếp thành một cột, có dấu chọn hiện tại."></a><figcaption><strong>Mở Appearance với chữ lớn.</strong> Các theme xếp thành một cột, có dấu chọn hiện tại.</figcaption></figure>
+<figure><a href="android/InvoiceListLarge.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/InvoiceListLarge.webp" alt="Invoices · Số tiền và Collect nằm dưới tên trong cùng hóa đơn."></a><figcaption><strong>Mở Invoices với chữ lớn.</strong> Số tiền và Collect nằm dưới tên trong cùng hóa đơn.</figcaption></figure>
+<figure><a href="android/CustomersLarge.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/CustomersLarge.webp" alt="Customers · Invite và lịch sử chi tiêu xuống hàng riêng."></a><figcaption><strong>Mở Customers với chữ lớn.</strong> Invite và lịch sử chi tiêu xuống hàng riêng.</figcaption></figure>
+<figure><a href="android/LoginLarge.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/LoginLarge.webp" alt="Sign in · Các cách đăng nhập xếp dọc và có thể cuộn."></a><figcaption><strong>Mở Sign in với chữ lớn.</strong> Các cách đăng nhập xếp dọc và có thể cuộn.</figcaption></figure>
+<figure><a href="android/AccountLarge.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/AccountLarge.webp" alt="Profile · Thẻ sẵn sàng hiển thị tiến độ bằng chữ, các mục bên dưới xếp dọc."></a><figcaption><strong>Mở Profile với chữ lớn.</strong> Thẻ sẵn sàng hiển thị tiến độ bằng chữ, các mục bên dưới xếp dọc.</figcaption></figure>
+<figure><a href="android/QuickJobLarge.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/QuickJobLarge.webp" alt="Quick Job · Nhãn và ô nhập theo chiều dọc, phần lịch bắt đầu bên dưới."></a><figcaption><strong>Mở Quick Job với chữ lớn.</strong> Nhãn và ô nhập theo chiều dọc, phần lịch bắt đầu bên dưới.</figcaption></figure>
+<figure><a href="android/InvoiceDetailLarge.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/InvoiceDetailLarge.webp" alt="Invoice details · Thông tin khách, hạng mục và số tiền nằm trong từng nhóm riêng."></a><figcaption><strong>Mở Invoice details với chữ lớn.</strong> Thông tin khách, hạng mục và số tiền nằm trong từng nhóm riêng.</figcaption></figure></div></details>
+<details class="case"><summary>Forest tối · Android 360 dp · 5 ảnh</summary><p>Mở lại năm màn với màu Forest trong chế độ tối. Kiểm tra tiêu đề, nút và mục đang chọn.</p><div class="samples"><figure><a href="android/JobListDark.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/JobListDark.webp" alt="Jobs · Các khối và nút dùng màu của theme đang chọn."></a><figcaption><strong>Mở Jobs với Forest tối.</strong> Các khối và nút dùng màu của theme đang chọn.</figcaption></figure>
+<figure><a href="android/InvoiceListDark.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/InvoiceListDark.webp" alt="Invoices · Các khối và nút dùng màu của theme đang chọn."></a><figcaption><strong>Mở Invoices với Forest tối.</strong> Các khối và nút dùng màu của theme đang chọn.</figcaption></figure>
+<figure><a href="android/AppearanceDark.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/AppearanceDark.webp" alt="Appearance · Các khối và nút dùng màu của theme đang chọn."></a><figcaption><strong>Mở Appearance với Forest tối.</strong> Các khối và nút dùng màu của theme đang chọn.</figcaption></figure>
+<figure><a href="android/CustomersDark.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/CustomersDark.webp" alt="Customers · Các khối và nút dùng màu của theme đang chọn."></a><figcaption><strong>Mở Customers với Forest tối.</strong> Các khối và nút dùng màu của theme đang chọn.</figcaption></figure>
+<figure><a href="android/AccountDark.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/AccountDark.webp" alt="Profile · Các khối và nút dùng màu của theme đang chọn."></a><figcaption><strong>Mở Profile với Forest tối.</strong> Các khối và nút dùng màu của theme đang chọn.</figcaption></figure></div></details>
+<details class="case"><summary>Biểu mẫu có bàn phím · Android 360 dp · 2 ảnh</summary><p>Mở Invoice có khách và tên công việc, chọn Add item, nhập mô tả và chuyển đến Price.</p><div class="samples"><figure><a href="android/InvoicePrice.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/InvoicePrice.webp" alt="Invoice · Ô giá đang nhập và nút Add item cùng ở trên bàn phím."></a><figcaption><strong>Mở Invoice với bàn phím mở.</strong> Ô giá đang nhập và nút Add item cùng ở trên bàn phím.</figcaption></figure>
+<figure><a href="android/InvoiceLine.webp" target="_blank" rel="noopener"><img loading="lazy" src="android/InvoiceLine.webp" alt="Invoice · Sau khi bấm Add item, đơn giá 14,50 AUD cho kết quả 15,95 AUD gồm GST. Dừng trước khi tạo hóa đơn."></a><figcaption><strong>Mở Invoice với một hạng mục mới.</strong> Sau khi bấm Add item, đơn giá 14,50 AUD cho kết quả 15,95 AUD gồm GST. Dừng trước khi tạo hóa đơn.</figcaption></figure></div></details>
+<details class="case"><summary>Tên dài, danh sách rỗng và chế độ tối · iOS 390 pt · 6 ảnh</summary><p>Đối chiếu giờ hẹn khi tiêu đề xuống dòng, hướng dẫn khi không có dữ liệu và phân cấp thông tin trong chế độ tối.</p><div class="samples"><figure><a href="ios/JobListLong.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/JobListLong.webp" alt="Jobs · Giờ và tên nhiều dòng vẫn thuộc cùng một việc."></a><figcaption><strong>Mở Jobs với tên việc dài.</strong> Giờ và tên nhiều dòng vẫn thuộc cùng một việc.</figcaption></figure>
+<figure><a href="ios/InvoiceListEmpty.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/InvoiceListEmpty.webp" alt="Invoices · Có hướng dẫn và nút tiếp tục khi chưa có dữ liệu."></a><figcaption><strong>Mở Invoices với danh sách trống.</strong> Có hướng dẫn và nút tiếp tục khi chưa có dữ liệu.</figcaption></figure>
+<figure><a href="ios/JobListEmpty.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/JobListEmpty.webp" alt="Jobs · Có hướng dẫn và nút tiếp tục khi chưa có dữ liệu."></a><figcaption><strong>Mở Jobs với danh sách trống.</strong> Có hướng dẫn và nút tiếp tục khi chưa có dữ liệu.</figcaption></figure>
+<figure><a href="ios/JobListDark.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/JobListDark.webp" alt="Jobs · Các khối và nút dùng màu của theme đang chọn."></a><figcaption><strong>Mở Jobs với Forest tối.</strong> Các khối và nút dùng màu của theme đang chọn.</figcaption></figure>
+<figure><a href="ios/InvoiceListDark.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/InvoiceListDark.webp" alt="Invoices · Các khối và nút dùng màu của theme đang chọn."></a><figcaption><strong>Mở Invoices với Forest tối.</strong> Các khối và nút dùng màu của theme đang chọn.</figcaption></figure>
+<figure><a href="ios/CustomersDark.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/CustomersDark.webp" alt="Customers · Các khối và nút dùng màu của theme đang chọn."></a><figcaption><strong>Mở Customers với Forest tối.</strong> Các khối và nút dùng màu của theme đang chọn.</figcaption></figure></div></details>
+<details class="case"><summary>Bảy theme · iOS 390 pt · 14 ảnh</summary><p>Mỗi cặp ảnh thể hiện cùng một theme ở chế độ sáng và tối. Dấu chọn trong bảng màu và phần xem trước khớp nhau.</p><div class="samples"><figure><a href="ios/Theme-blue-light.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-blue-light.webp" alt="TradieKite Blue · sáng · Bản xem trước và dấu chọn cùng hiển thị TradieKite Blue."></a><figcaption><strong>Kiểm tra Appearance với TradieKite Blue · sáng.</strong> Bản xem trước và dấu chọn cùng hiển thị TradieKite Blue.</figcaption></figure>
+<figure><a href="ios/Theme-blue-dark.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-blue-dark.webp" alt="TradieKite Blue · tối · Bản xem trước và dấu chọn cùng hiển thị TradieKite Blue."></a><figcaption><strong>Kiểm tra Appearance với TradieKite Blue · tối.</strong> Bản xem trước và dấu chọn cùng hiển thị TradieKite Blue.</figcaption></figure>
+<figure><a href="ios/Theme-forest-light.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-forest-light.webp" alt="TradieKite Forest · sáng · Bản xem trước và dấu chọn cùng hiển thị TradieKite Forest."></a><figcaption><strong>Kiểm tra Appearance với TradieKite Forest · sáng.</strong> Bản xem trước và dấu chọn cùng hiển thị TradieKite Forest.</figcaption></figure>
+<figure><a href="ios/Theme-forest-dark.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-forest-dark.webp" alt="TradieKite Forest · tối · Bản xem trước và dấu chọn cùng hiển thị TradieKite Forest."></a><figcaption><strong>Kiểm tra Appearance với TradieKite Forest · tối.</strong> Bản xem trước và dấu chọn cùng hiển thị TradieKite Forest.</figcaption></figure>
+<figure><a href="ios/Theme-hivis-light.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-hivis-light.webp" alt="Hi-Vis Site · sáng · Bản xem trước và dấu chọn cùng hiển thị Hi-Vis Site."></a><figcaption><strong>Kiểm tra Appearance với Hi-Vis Site · sáng.</strong> Bản xem trước và dấu chọn cùng hiển thị Hi-Vis Site.</figcaption></figure>
+<figure><a href="ios/Theme-hivis-dark.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-hivis-dark.webp" alt="Hi-Vis Site · tối · Bản xem trước và dấu chọn cùng hiển thị Hi-Vis Site."></a><figcaption><strong>Kiểm tra Appearance với Hi-Vis Site · tối.</strong> Bản xem trước và dấu chọn cùng hiển thị Hi-Vis Site.</figcaption></figure>
+<figure><a href="ios/Theme-tokyo-night-light.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-tokyo-night-light.webp" alt="Tokyo Night · sáng · Bản xem trước và dấu chọn cùng hiển thị Tokyo Night."></a><figcaption><strong>Kiểm tra Appearance với Tokyo Night · sáng.</strong> Bản xem trước và dấu chọn cùng hiển thị Tokyo Night.</figcaption></figure>
+<figure><a href="ios/Theme-tokyo-night-dark.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-tokyo-night-dark.webp" alt="Tokyo Night · tối · Bản xem trước và dấu chọn cùng hiển thị Tokyo Night."></a><figcaption><strong>Kiểm tra Appearance với Tokyo Night · tối.</strong> Bản xem trước và dấu chọn cùng hiển thị Tokyo Night.</figcaption></figure>
+<figure><a href="ios/Theme-nord-light.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-nord-light.webp" alt="Nord · sáng · Bản xem trước và dấu chọn cùng hiển thị Nord."></a><figcaption><strong>Kiểm tra Appearance với Nord · sáng.</strong> Bản xem trước và dấu chọn cùng hiển thị Nord.</figcaption></figure>
+<figure><a href="ios/Theme-nord-dark.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-nord-dark.webp" alt="Nord · tối · Bản xem trước và dấu chọn cùng hiển thị Nord."></a><figcaption><strong>Kiểm tra Appearance với Nord · tối.</strong> Bản xem trước và dấu chọn cùng hiển thị Nord.</figcaption></figure>
+<figure><a href="ios/Theme-dracula-light.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-dracula-light.webp" alt="Dracula · sáng · Bản xem trước và dấu chọn cùng hiển thị Dracula."></a><figcaption><strong>Kiểm tra Appearance với Dracula · sáng.</strong> Bản xem trước và dấu chọn cùng hiển thị Dracula.</figcaption></figure>
+<figure><a href="ios/Theme-dracula-dark.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-dracula-dark.webp" alt="Dracula · tối · Bản xem trước và dấu chọn cùng hiển thị Dracula."></a><figcaption><strong>Kiểm tra Appearance với Dracula · tối.</strong> Bản xem trước và dấu chọn cùng hiển thị Dracula.</figcaption></figure>
+<figure><a href="ios/Theme-solarized-light.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-solarized-light.webp" alt="Solarized · sáng · Bản xem trước và dấu chọn cùng hiển thị Solarized."></a><figcaption><strong>Kiểm tra Appearance với Solarized · sáng.</strong> Bản xem trước và dấu chọn cùng hiển thị Solarized.</figcaption></figure>
+<figure><a href="ios/Theme-solarized-dark.webp" target="_blank" rel="noopener"><img loading="lazy" src="ios/Theme-solarized-dark.webp" alt="Solarized · tối · Bản xem trước và dấu chọn cùng hiển thị Solarized."></a><figcaption><strong>Kiểm tra Appearance với Solarized · tối.</strong> Bản xem trước và dấu chọn cùng hiển thị Solarized.</figcaption></figure></div></details>
+  </section>
+</main>
+
+<script>
+const catalog = [
+  [
+    "Công việc & lịch",
+    "briefcase",
+    [
+      [
+        "JobList",
+        "Jobs",
+        "Gom việc đang làm với Directions và Call. Các lịch hẹn tiếp theo có một cột giờ cố định, yêu cầu chưa xếp lịch nằm riêng.",
+        "danh sách việc"
+      ],
+      [
+        "Dashboard",
+        "Today",
+        "Việc đang làm và các nút liên hệ nằm chung một khối với bản đồ khi có dữ liệu. Giờ của lịch sau thẳng hàng với tên việc. Hai khoản tiền nằm cạnh nhau.",
+        "hôm nay"
+      ],
+      [
+        "Calendar",
+        "Schedule",
+        "Đóng khung lịch tháng, đặt danh sách của ngày được chọn ngay bên dưới. Tên việc, giờ bắt đầu và thời lượng có vị trí cố định.",
+        "lịch hẹn tháng"
+      ],
+      [
+        "JobDetail",
+        "Job",
+        "Tên việc đứng trên trạng thái và giờ hẹn. Thông tin liên hệ, địa chỉ và bản đồ nằm chung một nhóm. Ghi chú và ảnh nằm ngay dưới, thanh vuốt ở cuối màn.",
+        "chi tiết công việc"
+      ],
+      [
+        "NewJob",
+        "New job",
+        "Find a customer nằm cạnh Client. Các trường khách hàng và thông tin việc ở hai nhóm riêng. Thời gian đặt lịch nằm ngay trên Save job.",
+        "tạo việc mới"
+      ],
+      [
+        "QuickJob",
+        "Quick Job",
+        "Nhóm khách hàng và địa điểm trong một khối. Giờ đã chọn đứng đầu phần lịch, các mốc giờ gợi ý ở ngay bên dưới.",
+        "thêm nhanh"
+      ],
+      [
+        "Notifications",
+        "Notifications",
+        "Giữ nhóm theo ngày. Biểu tượng, nội dung và đường dẫn mở hóa đơn đi cùng một thông báo. Giờ gửi thẳng cột bên phải.",
+        "thông báo"
+      ],
+      [
+        "Knockoff",
+        "Knock-off",
+        "Đặt giờ nghỉ và ngày làm việc cạnh nhau. Tin nhắn mẫu nằm ngay dưới công tắc tự trả lời, các ngoại lệ nằm riêng.",
+        "giờ nghỉ tan ca"
+      ],
+      [
+        "Deadlines",
+        "Deadlines",
+        "Đặt hạn BAS cạnh số ngày còn lại và nhấn số GST cần trả. Danh sách các hạn khác có cột đếm ngược riêng.",
+        "hạn chót"
+      ],
+      [
+        "Supplies",
+        "Nearby Supplies",
+        "Khi thiếu quyền vị trí, hướng dẫn mở Settings và cách thử lại tách thành hai dòng trong cùng một thông báo.",
+        "vật tư cửa hàng gần đây vị trí"
+      ]
+    ]
+  ],
+  [
+    "Hóa đơn & báo giá",
+    "receipt",
+    [
+      [
+        "InvoiceList",
+        "Invoices",
+        "Hai tổng tiền ở đầu danh sách. Mỗi hóa đơn có cột số tiền và nút Collect riêng. Cảnh báo quá hạn nằm ngay dưới ngày đến hạn.",
+        "danh sách thu tiền"
+      ],
+      [
+        "Invoice",
+        "Invoice",
+        "Khách hàng và công việc đứng đầu màn. Nhóm hạng mục chứa nút Add item, bên dưới là các mục có sẵn và phần tổng tiền.",
+        "tạo hóa đơn theo việc"
+      ],
+      [
+        "InvoiceBuilder",
+        "Invoice · No job",
+        "Đưa nút thêm vào khối hạng mục trống. Nhóm các mục có sẵn theo cặp, tách phần tính tiền cuối hóa đơn.",
+        "tạo hóa đơn trống"
+      ],
+      [
+        "InvoiceDetail",
+        "Invoice details",
+        "Đưa hạn thanh toán lên cạnh số dư. Thông tin liên hệ, từng khoản và tổng tiền thành ba phần riêng, các nút thu tiền giữ nguyên.",
+        "chi tiết hóa đơn"
+      ],
+      [
+        "Payment",
+        "Collect payment",
+        "Mã hóa đơn, số tiền cần thu và khách hàng cùng một khối. Cách ghi nhận tiền mặt tách khỏi thông báo Tap to Pay.",
+        "thu tiền thanh toán"
+      ],
+      [
+        "Signature",
+        "Customer Signature",
+        "Tên việc và số tiền đứng trước các hạng mục cần xác nhận. Vùng ký bên dưới có nút Clear riêng.",
+        "chữ ký"
+      ],
+      [
+        "SnapDocket",
+        "Snap a docket",
+        "Gắn tổng tiền và GST với bản xem trước. Đặt thông tin khách và ngày làm việc thành một nhóm để soát lại.",
+        "chụp phiếu"
+      ],
+      [
+        "Quote",
+        "Quotes",
+        "Giữ tổng tiền theo trạng thái ở đầu màn. Mỗi dòng đặt khách và trạng thái bên trái, số tiền và mốc ngày bên phải.",
+        "danh sách báo giá"
+      ],
+      [
+        "QuoteForm",
+        "Quote · Choose customer",
+        "Ô chọn ở đầu mỗi dòng. Tên, khu vực và số điện thoại của khách xếp riêng từng dòng để phân biệt người trùng tên.",
+        "chọn khách"
+      ],
+      [
+        "QuoteDetail",
+        "Quote · Accepted",
+        "Gắn tên khách với tổng tiền và trạng thái chấp nhận. Tách bảng hạng mục và GST trước nút mở công việc.",
+        "chi tiết báo giá"
+      ]
+    ]
+  ],
+  [
+    "Khách hàng & đội ngũ",
+    "user",
+    [
+      [
+        "Customers",
+        "Customers",
+        "Đặt tên và khu vực cạnh ảnh đại diện. Tách lịch sử chi tiêu khỏi số điện thoại, căn các nút Invite theo một cột.",
+        "danh sách"
+      ],
+      [
+        "CustomerDetail",
+        "Customer details",
+        "Gom thông tin liên hệ, địa chỉ và ghi chú của khách. Tách số đã trả và còn nợ khỏi công việc và hóa đơn gần nhất.",
+        "chi tiết khách"
+      ],
+      [
+        "Invite",
+        "Invite customers",
+        "Khách được chọn có nền nhấn và dấu kiểm. Tin nhắn mẫu cùng số người nhận nằm ngay trước nút xem thử.",
+        "mời"
+      ],
+      [
+        "Reviews",
+        "Reviews",
+        "Tách thống kê chung khỏi từng đánh giá. Điểm và thời gian ở đầu mỗi đánh giá, phản hồi nằm ngay dưới nội dung liên quan.",
+        "đánh giá"
+      ],
+      [
+        "Team",
+        "Team",
+        "Đưa vai trò sát tên từng người, giữ nghề và số liên lạc trên hai dòng riêng. Nút Invite vẫn nằm trên thanh điều hướng.",
+        "thành viên"
+      ]
+    ]
+  ],
+  [
+    "Thu chi & thuế",
+    "chart",
+    [
+      [
+        "Earnings",
+        "Earnings",
+        "Đặt doanh thu và phần GST cạnh nhau, gắn biểu đồ với tháng đã chọn. Tách giao dịch gần đây khỏi ba chỉ số công việc.",
+        "thu nhập doanh thu"
+      ],
+      [
+        "Expenses",
+        "Expenses",
+        "Đặt báo cáo thuế cạnh tổng tháng. Mỗi lần mua có tên, chứng từ và ngày ở trái, số tiền cùng GST ở phải.",
+        "chi phí"
+      ],
+      [
+        "AddExpense",
+        "Add expense",
+        "Đặt hai lựa chọn GST ngay dưới số tiền. Nhà cung cấp, ngày mua và hai phím chọn nhanh nằm trong cùng nhóm.",
+        "thêm khoản chi"
+      ],
+      [
+        "TaxReport",
+        "Tax report",
+        "Tách số liệu trong quý và phần BAS. Căn thẳng cột tiền, đặt kết quả ở cuối từng nhóm để dễ đối chiếu.",
+        "báo cáo thuế"
+      ],
+      [
+        "PayoutSetup",
+        "Get paid",
+        "Đặt bước cần thực hiện tiếp theo ở đầu màn. Tách trạng thái từng bước xác minh khỏi lịch nhận tiền và phí thẻ.",
+        "nhận tiền stripe"
+      ]
+    ]
+  ],
+  [
+    "Hồ sơ & doanh nghiệp",
+    "document",
+    [
+      [
+        "Account",
+        "Profile",
+        "Nhóm Business & clients chứa khách hàng và hồ sơ. Earnings và Expenses chuyển sang Money & billing. Thẻ Ready for jobs giữ nguyên.",
+        "tài khoản cá nhân"
+      ],
+      [
+        "Profile",
+        "Account & Plan",
+        "Gom gói đang dùng, hạn mức và tình trạng đồng bộ. So sánh từng gói theo cùng thứ tự giá, quyền lợi và thao tác.",
+        "gói thuê bao"
+      ],
+      [
+        "Readiness",
+        "Ready for jobs",
+        "Đưa kết quả 3 trên 3 và tiến độ vào cùng khối. Mỗi điều kiện có dấu kiểm và thông tin xác minh riêng.",
+        "sẵn sàng"
+      ],
+      [
+        "Documents",
+        "Documents",
+        "Chia giấy tờ đã kiểm tra và giấy tờ còn thiếu thành hai nhóm. Ngày hết hạn hoặc thao tác tải lên ở ngay dưới tên giấy tờ.",
+        "giấy tờ"
+      ],
+      [
+        "PublicProfile",
+        "Public profile",
+        "Nhóm đường dẫn, tên và giới thiệu doanh nghiệp. Tách phần khu vực phục vụ và vị trí công khai bên dưới.",
+        "công khai"
+      ],
+      [
+        "Integrations",
+        "Integrations",
+        "Gom trạng thái kết nối, quyền dùng theo gói và nút Connect Xero dưới cùng một dịch vụ.",
+        "tích hợp xero"
+      ],
+      [
+        "VoiceAgent",
+        "AI Voice Agent",
+        "Đưa điều kiện sử dụng cạnh công tắc nghe máy. Kịch bản và yêu cầu thông báo ghi âm ở khối riêng.",
+        "trợ lý giọng nói"
+      ]
+    ]
+  ],
+  [
+    "Cài đặt & hỗ trợ",
+    "settings",
+    [
+      [
+        "Settings",
+        "Settings",
+        "Các mục cài đặt app và thanh toán có hai khung riêng. Tên tùy chọn đi cùng giá trị hiện tại, phần trợ giúp nằm cuối màn.",
+        "thiết lập"
+      ],
+      [
+        "Appearance",
+        "Appearance",
+        "Ghép chế độ và bản xem thử. Đặt các bảng màu theo hai cột, giữ nguyên mẫu màu và đánh dấu lựa chọn hiện tại.",
+        "giao diện màu chủ đề"
+      ],
+      [
+        "Language",
+        "Language",
+        "Nhóm hai ngôn ngữ cụ thể và tách lựa chọn theo thiết bị. Làm nổi cả hàng đang được chọn.",
+        "ngôn ngữ"
+      ],
+      [
+        "SyncHealth",
+        "Offline & sync",
+        "Đưa trạng thái kết nối và số thay đổi chờ tải về cùng một điểm nhìn. Giữ khoảng trống cho danh sách khi có dữ liệu.",
+        "ngoại tuyến đồng bộ"
+      ],
+      [
+        "SettingsInfo",
+        "Help",
+        "Đặt biểu tượng theo chủ đề trước từng câu hỏi. Câu trả lời thẳng với tiêu đề và thông tin hỗ trợ nằm riêng.",
+        "trợ giúp"
+      ]
+    ]
+  ],
+  [
+    "Đăng nhập & thiết lập",
+    "lock",
+    [
+      [
+        "Login",
+        "Sign in",
+        "Số điện thoại, phí tin nhắn và nút nhận mã nằm cùng một khung. Các cách đăng nhập khác nằm bên dưới, tùy nền tảng.",
+        "đăng nhập"
+      ],
+      [
+        "OTP",
+        "Enter your code",
+        "Tách số nhận mã khỏi lời dẫn, đặt thời gian đếm ngược cạnh thao tác gửi lại.",
+        "nhập mã"
+      ],
+      [
+        "Register",
+        "Let’s set you up",
+        "Đặt lời giải thích cạnh ô tên, gom tên và email vào cùng nhóm. Tách đường dẫn đăng nhập khỏi nút tiếp tục.",
+        "đăng ký"
+      ],
+      [
+        "VerifyMobile",
+        "Verify your mobile",
+        "Nhóm số điện thoại và nút nhận mã thành một bước. Đặt đổi tài khoản ở ngoài nhóm.",
+        "xác minh số điện thoại"
+      ],
+      [
+        "ForgotPassword",
+        "Reset password",
+        "Đưa nút gửi liên kết sát ô email. Đặt phương án dùng điện thoại cùng câu hỏi về quyền truy cập.",
+        "quên mật khẩu"
+      ],
+      [
+        "ResetPassword",
+        "New password",
+        "Đặt độ mạnh và ba điều kiện ngay dưới mật khẩu để kiểm tra từng dòng khi nhập.",
+        "mật khẩu mới"
+      ],
+      [
+        "TradeType",
+        "Choose your trade",
+        "Đưa lựa chọn về đầu dòng và chia mỗi nghề thành tên chính cùng mô tả phụ. Thanh tiến độ và nút tiếp tục giữ nguyên.",
+        "chọn nghề"
+      ],
+      [
+        "ABN",
+        "Activate Profile",
+        "Thông tin cá nhân và thông tin doanh nghiệp có hai nhóm riêng. Họ tên nằm cùng hàng khi đủ chỗ và xếp dọc trên màn hẹp.",
+        "kích hoạt"
+      ],
+      [
+        "DocumentUpload",
+        "Document Verification",
+        "Mỗi giấy tờ có yêu cầu, mô tả và hai cách nộp trong cùng một khối. Các nút xếp dọc khi chiều rộng không đủ.",
+        "xác minh giấy tờ"
+      ]
+    ]
+  ]
+]
+const get = selector => document.querySelector(selector)
+const all = selector => Array.from(document.querySelectorAll(selector))
+const narrow = matchMedia('(max-width:740px)')
+const drawer = matchMedia('(max-width:970px)')
+const normalize = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d')
+const groups = {
+  "briefcase": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" fill=\"none\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2.5\"/><path d=\"M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7\"/><path d=\"M3 13h18\"/></svg>",
+  "receipt": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" fill=\"none\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 3h12v18l-3-2-3 2-3-2-3 2z\"/><path d=\"M9.5 8h5M9.5 12h5\"/></svg>",
+  "user": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" fill=\"none\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4.5 20c.6-3.6 3.8-5.5 7.5-5.5s6.9 1.9 7.5 5.5\"/></svg>",
+  "chart": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" fill=\"none\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 20V10M12 20V4M19 20v-7\"/></svg>",
+  "document": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" fill=\"none\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 3h7l4 4v14H7z\"/><path d=\"M14 3v4h4\"/></svg>",
+  "settings": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" fill=\"none\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1\"/></svg>",
+  "lock": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" fill=\"none\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5\"/></svg>"
+}
+const entries = []
+let current
+for (const [group, icon, items] of catalog) {
+  const section = document.createElement('section')
+  const heading = document.createElement('h2')
+  heading.className = 'group'
+  heading.innerHTML = groups[icon] + group + '<span>' + items.length + '</span>'
+  section.append(heading)
+  for (const [id, name, note, keywords] of items) {
+    const link = document.createElement('a')
+    link.href = '#' + id
+    link.append(name)
+    link.insertAdjacentHTML('beforeend', '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>')
+    section.append(link)
+    entries.push({id, name, note, group, link, label:normalize([name, id, group, keywords].join(' '))})
+    link.addEventListener('click', () => {
+      get('#query').value = ''
+      filter()
+      closeMenu()
+      if (current?.id === id) {
+        link.scrollIntoView({block:'nearest'})
+        window.scrollTo(0, 0)
+      }
+    })
+  }
+  get('nav').append(section)
+}
+function filter() {
+  const q = normalize(get('#query').value.trim())
+  for (const entry of entries) entry.link.hidden = !entry.label.includes(q)
+  for (const section of all('nav section')) {
+    const count = section.querySelectorAll('a:not([hidden])').length
+    section.hidden = !count
+    section.querySelector('h2 span').textContent = count
+  }
+  get('#empty').hidden = entries.some(entry => !entry.link.hidden)
+}
+const sources = {
+  before: ['../2027-01-02-mobile-screen-gallery/before', 'Trước', 'iOS · bản gốc'],
+  mock: ['../2027-01-02-mobile-screen-gallery/after', 'Mẫu Sau', 'Bố cục đã duyệt'],
+  ios: ['ios', 'iOS', '390 pt · Simulator'],
+  android: ['android', 'Android', '360 dp · Máy ảo']
+}
+const comparison = { change: ['before','ios'], design: ['mock','ios'], live: ['ios','android'] }
+function setView(view) {
+  get('#board').dataset.view = view
+  for (const button of all('.modes button')) button.setAttribute('aria-pressed', String(button.dataset.view === view))
+  if (current) displayPhotos()
+}
+function displayPhotos(){
+  const view = get('#board').dataset.view
+  const active = comparison[view] || [view]
+  const {id,name,note}=current
+  const map=get('#mapWarning')
+  map.hidden=!['Dashboard','JobDetail'].includes(id)
+  map.textContent='Android tải bản đồ với tọa độ mẫu. Trên iOS, Today ẩn bản đồ và Job hiển thị Map unavailable.'
+  for(const [i,figure] of all('#board figure').entries()){
+    const key=active[i]
+    figure.hidden=!key
+    if(!key) continue
+    const [folder,title,subtitle]=sources[key]
+    const src=folder+'/'+id+'.webp'
+    const img=figure.querySelector('img')
+    const label = key==='mock' ? 'Đối chiếu cách phân nhóm' : key==='before' ? 'Ảnh gốc để so sánh' : 'Ảnh app · Dữ liệu mô phỏng'
+    figure.querySelector('figcaption').innerHTML='<b>'+title+'</b><span>·</span>'+subtitle+'<small>'+label+'</small>'
+    figure.querySelector('figcaption').setAttribute('aria-describedby','description')
+    img.alt=name+' · '+title+'. '+(key==='before'?'Giao diện cũ để đối chiếu.':note)
+    img.width=key==='android'?720:780
+    img.height=key==='android'?1560:['Dashboard','JobDetail'].includes(id)&&['before','mock'].includes(key)?1696:1688
+    img.src=src
+    const a=figure.querySelector('a')
+    a.href=src
+    a.setAttribute('aria-label','Mở ảnh '+name+' · '+title+' trong thẻ mới')
+  }
+}
+function showScreen() {
+  const id = location.hash.slice(1)
+  current = entries.find(entry => entry.id === id) ?? current ?? entries[0]
+  const { group, name, note, link } = current
+  for (const entry of entries) entry.link.removeAttribute('aria-current')
+  link.setAttribute('aria-current','page')
+  get('#counter').textContent = (entries.indexOf(current) + 1) + ' / ' + entries.length
+  document.title = name + ' · TradieKite'
+  get('h1').textContent = name
+  get('#category').textContent = group
+  get('#description').textContent = note
+  displayPhotos()
+  link.scrollIntoView({block:'nearest'})
+  window.scrollTo(0, 0)
+}
+function step(delta) {
+  const id = location.hash.slice(1) || current.id
+  const idx = entries.findIndex(entry => entry.id === id)
+  const next = (idx + delta + entries.length) % entries.length
+  get('#query').value = ''
+  filter()
+  location.hash = entries[next].id
+}
+function closeMenu() {
+  if (!document.body.classList.contains('menuOpen')) return
+  document.body.classList.remove('menuOpen')
+  get('main').inert = false
+  get('#mobileNav').setAttribute('aria-expanded','false')
+  get('#mobileNav').focus({preventScroll:true})
+}
+get('#mobileNav').onclick = () => {
+  document.body.classList.add('menuOpen')
+  get('main').inert = true
+  get('#mobileNav').setAttribute('aria-expanded','true')
+  current.link.scrollIntoView({block:'nearest'})
+  get('#dismiss').focus()
+}
+get('#shade').onclick = get('#dismiss').onclick = closeMenu
+get('#query').oninput = filter
+get('#query').onkeydown = event => {
+  if (event.key === 'Enter') {
+    const first = get('nav a:not([hidden])')
+    if (!first) return
+    first.click()
+    get('h1').tabIndex = -1
+    get('h1').focus({preventScroll:true})
+  }
+}
+get('#next').onclick = () => step(1)
+get('#prev').onclick = () => step(-1)
+for (const button of all('.modes button')) button.onclick = () => setView(button.dataset.view)
+get('aside footer a').onclick = event => {
+  event.preventDefault()
+  closeMenu()
+  get('#evidence h2').tabIndex = -1
+  get('#evidence h2').focus()
+  get('#evidence').scrollIntoView({block:'start'})
+}
+window.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeMenu()
+  if (event.target.matches('input') || event.altKey || event.metaKey || event.ctrlKey || document.body.classList.contains('menuOpen')) return
+  if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+    event.preventDefault()
+    step(event.key === 'ArrowRight' ? 1 : -1)
+  }
+})
+function defaultView() { setView(narrow.matches ? 'ios' : 'live') }
+window.addEventListener('hashchange', showScreen)
+narrow.addEventListener('change', defaultView)
+drawer.addEventListener('change', closeMenu)
+defaultView()
+showScreen()
+</script>
+</body>
+</html>

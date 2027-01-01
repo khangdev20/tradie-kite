@@ -161,7 +161,7 @@ APPROVED · Kiểm tra khi chạy ca tương ứng. Một lần thử trên thi�
 | [ADR-0165 · Giá Team](2026-12-30-web-team-pricing.md) | Chỉ thông báo sắp có. Không mở gói. | [QA](../qa/2026-12-30-web-team-pricing/index.html) |
 | [ADR-0166 · Thư viện ngành](2026-12-30-web-trade-gallery.md) | Hồi quy liên kết tới tìm kiếm. | [QA](../qa/2026-12-30-web-trade-gallery/index.html) |
 | [ADR-0181 · Appearance](2027-01-01-mobile-appearance-accent-only-themes.md) | Dùng màu nhấn hiện tại khi kiểm tra độ đọc. | [QA](../qa/2027-01-01-mobile-appearance-accent-only-themes/index.html) |
-| [ADR-0185 · Nhóm thông tin mobile](2027-01-02-mobile-screen-grouping.md) | TRAD-252. Đã duyệt 48 màn và 3 trạng thái. Đối chiếu mã với bản Sau và kiểm tra trợ năng. | [Mẫu](../qa/2027-01-02-mobile-screen-gallery/index.html) |
+| [ADR-0185 · Nhóm thông tin mobile](2027-01-02-mobile-screen-grouping.md) | TRAD-252 · `7b32a40`. Đã kiểm tra 48 màn và 3 trạng thái trên máy ảo. Còn bản đồ iOS, trợ năng và luồng trên máy thật. | [Ảnh iOS và Android](../qa/2027-01-02-mobile-screen-grouping/index.html) |
 
 ## Hoãn hoặc giữ tắt · 9
 

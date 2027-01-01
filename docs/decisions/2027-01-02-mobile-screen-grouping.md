@@ -67,9 +67,12 @@ Dùng token sáng và tối của theme hiện tại cho nền, chữ, đường
 ## 4. Verification Plan
 
 - [x] Đối chiếu năm nhóm điều hướng và bộ 51 cặp tại `cb86783`. Ảnh cột Sau là mockup, không phải kết quả chạy app.
-- [ ] Đối chiếu ảnh React Native với từng mẫu cùng trạng thái, gồm iOS và Android, 320, 360 và 390 pt/dp, en-AU và zh-Hans, chữ mặc định và 200%. Kiểm tra bảy theme sáng và tối cùng lựa chọn đã lưu.
-- [ ] Thử dữ liệu dài, rỗng, đang tải, lỗi, ngoại tuyến, hạn chế quyền, mất kết nối, nhập dở, bàn phím và trình đọc màn hình. Kiểm tra bản đồ, dock, thao tác độc lập, thanh ký và vuốt. Không dùng giao dịch thật.
-- [ ] Chạy `npm run type-check`, `npm run lint`, `npm test -- --runInBand` trong app và `npm run check:contrast` trong `packages/ui-native`. Báo cáo theo bản sửa và môi trường. Hoàn nguyên nhóm trình bày bị lỗi nếu mất nội dung, trạng thái hoặc thao tác.
+- [x] Đối chiếu 51 trường hợp trên iOS 27.2 Simulator 390 pt và Android 17 Emulator 360 dp với dữ liệu mô phỏng en-AU. Thử các màn đại diện ở 320 dp, zh-Hans và chữ 200%. Kiểm tra bảy theme sáng và tối trong Appearance, đổi và lưu lựa chọn bằng Jest.
+- [x] Thử tên việc dài, danh sách rỗng, từ chối quyền vị trí, trạng thái chưa có Tap to Pay và bàn phím ảo. Trên Android, nhập hạng mục 14,50 AUD trong Invoice. Giá và nút thêm cùng hiện trên bàn phím, tổng sau khi thêm là 15,95 AUD gồm GST. Dừng trước khi tạo hóa đơn.
+- [x] Tại `7b32a40`, app đạt `npm run type-check`, `npm run lint` (0 lỗi, 11 cảnh báo ngoài tệp thay đổi) và `npm test -- --runInBand` (966/966, 78 bộ). `npm run check:contrast` trong `packages/ui-native` đạt 33 cặp trên cả 14 bảng màu.
+- [ ] Kiểm tra trên thiết bị thật với VoiceOver, TalkBack, bàn phím ngoài, tải chậm, lỗi, mất mạng, đồng bộ, đổi hồ sơ, ký và vuốt. Android hiển thị bản đồ và điểm đánh dấu với tọa độ mẫu. Trên iOS mới kiểm tra trạng thái thiếu bản đồ. Chưa xác minh tuyến đường thật.
+
+[Báo cáo TRAD-252](../qa/2027-01-02-mobile-screen-grouping/index.html) · 02/01/2027 · 102 ảnh của 51 trường hợp trên hai nền tảng và 41 ảnh bổ sung. Dùng bản Debug cục bộ với mã React Native và API mô phỏng. Kết quả này không xác nhận Dev, staging hay phát hành.
 
 ## 5. Human Sign-off
 
