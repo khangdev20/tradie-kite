@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-236 · Price Book &amp; Kits dùng chung · QA</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f8;color:#1c3138;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1200px;margin:auto;padding:48px 32px 72px}
+header{border-top:4px solid #0b6255;padding-top:24px}
+.meta{color:#066152;font-size:14px;letter-spacing:.025em;font-weight:650}
+h1,h2{color:#133d37;line-height:1.25}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.027em;margin:16px 0}
+h2{font-size:23px;margin:0 0 18px}p{max-width:88ch;margin:12px 0}
+nav{display:flex;flex-wrap:wrap;gap:4px 22px}a{color:#065e50;text-underline-offset:4px}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+a:focus-visible{outline:3px solid #1773bc;outline-offset:3px}
+section{margin-top:34px;border-top:1px solid #cddcda;padding-top:26px}
+figure{margin:0}figure a{display:block}img{display:block;width:100%;height:auto;border:1px solid #d7e0df;border-radius:10px}
+.pair{display:grid;grid-template-columns:minmax(0,3.46fr) minmax(0,1fr);align-items:start;gap:16px}
+figcaption{margin-top:16px;max-width:92ch;color:#334e54}
+li+li{margin-top:10px}ul,ol{padding-left:22px}code{font:600 .94em ui-monospace,monospace}
+#tests img{max-width:960px}
+@media(max-width:680px){main{padding:24px 16px 40px}.pair{grid-template-columns:1fr}.pair a:nth-child(2){max-width:300px;margin:auto}nav{gap:0 16px}h2{font-size:21px}}
+@media print{body{background:white}main{padding:0}figure{break-inside:avoid}nav{display:none}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.pair{grid-template-columns:minmax(0,3.1fr) minmax(0,1fr)}figure+figure{margin-top:0}#tests figure{max-width:960px}.pair figure:nth-child(2){max-width:330px}section>figure{max-width:960px}
+@media(max-width:760px){.two,.pair{grid-template-columns:1fr}.pair figure:nth-child(2){margin:auto}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="meta">TradieKite · Business Panel · TRAD-236 · ADR-0173 / Phase 1C · 01/01/2027</div>
+<h1>Một bảng giá cho báo giá và hóa đơn</h1>
+<p><strong>Đã xác minh tại commit <code>31410dd</code>.</strong> Cùng một kit được dùng trên hai chứng từ. Sau khi sửa giá mẫu và ẩn kit, Core vẫn trả về báo giá <strong>357,50 AUD</strong> và hóa đơn <strong>473,00 AUD</strong>.</p>
+<p>Ảnh chụp Chrome từ bản build Next.js cục bộ. Phiên Owner, tổ chức, khách hàng, số điện thoại và công việc đều là dữ liệu thử. Trình duyệt dùng phiên mô phỏng và chuyển yêu cầu nghiệp vụ tới Panel API, Core và PostgreSQL cục bộ. Website Add-on tắt. Chọn từng ảnh để mở bản gốc.</p>
+<nav aria-label="Mục kiểm tra">
+<a href="#catalog">Bảng giá</a><a href="#kit">Tạo kit</a><a href="#search">Tìm theo vật tư</a><a href="#drafts">Chứng từ</a><a href="#history">Lịch sử</a><a href="#tests">Kiểm thử</a>
+</nav>
+</header>
+<section id="catalog">
+<h2>Quản lý theo doanh nghiệp</h2>
+<p>Owner và Manager có thể tìm, thêm, sửa và ẩn mẫu qua <code>/v1/price-book</code>. Quyền mở Payments và lập hóa đơn vẫn thuộc Owner. Migration <code>0030_panel_price_book</code> mở rộng <code>parts_library_items</code> với loại, cách ghi giá GST và các dòng của kit. Danh sách chỉ lấy mục còn hoạt động, có giá và thuộc tổ chức hiện tại.</p>
+<div class="pair">
+<figure><a href="library.png"><img src="library.png" alt="Bảng giá trong Quotes có nhân công, vật tư và kit gắn nhãn GST"></a><figcaption><strong>Quotes → Price Book.</strong> Sau khi lưu, danh sách cần có cả ba loại mẫu. Màn hình 1440 × 900 hiển thị năm mục, giá AUD, nhãn GST, thao tác sửa và lưu trữ.</figcaption></figure>
+<figure><a href="mobile-book-320.png"><img src="mobile-book-320.png" alt="Bảng giá trên màn hình rộng 320 px với tên và giá xuống dòng"></a><figcaption><strong>Thu về 320 px.</strong> Giá và thao tác cần nằm trong khung. Các dòng đã xuống hàng và hộp thoại chỉ cuộn dọc.</figcaption></figure>
+</div>
+</section>
+<section id="kit">
+<h2>Tạo kit gồm nhiều dòng</h2>
+<figure><a href="editor.png"><img src="editor.png" alt="Form kit có 1,5 đơn vị nhân công giá 132 AUD và một vòi giá 165 AUD"></a><figcaption><strong>New item → Kit → GST included.</strong> Với 1,5 × 132 và 1 × 165, tổng dự kiến là 363 AUD. Form hiển thị đúng hai dòng, tổng và nút lưu trên cùng màn hình. Mỗi kit nhận từ 2 đến 50 dòng nhân công hoặc vật tư.</figcaption></figure>
+</section>
+<section id="search">
+<h2>Tìm kit bằng tên vật tư bên trong</h2>
+<div class="pair">
+<figure><a href="picker.png"><img src="picker.png" alt="Hộp thoại thêm kit vào báo giá khi tìm kitchen mixer"></a><figcaption><strong>New quote → Add from Price Book.</strong> Tìm “kitchen mixer” cần ra kit chứa vật tư đó. Kết quả đúng là Mixer tap replacement. Tab và Enter chèn đủ hai dòng, Escape trả tiêu điểm về nút mở.</figcaption></figure>
+<figure><a href="payments-search.png"><img src="payments-search.png" alt="Payments ở 390 px hiển thị cùng kit khi tìm tên vật tư"></a><figcaption><strong>Tìm từ Payments.</strong> Với cùng mẫu thử, kết quả phải giống Quotes. Ở 390 px, tên kit, hai thành phần và giá 363 AUD khớp.</figcaption></figure>
+</div>
+</section>
+<section id="drafts">
+<h2>Giá từng chứng từ có thể khác nhau</h2>
+<p>Với tổ chức đã đăng ký GST, giá gồm thuế được đổi sang đơn giá trước thuế, làm tròn đến cent gần nhất. Core tính GST của chứng từ. Do làm tròn từng đơn giá, tổng sau thuế có thể lệch vài cent so với giá gốc khi nhân số lượng. Tổ chức chưa đăng ký GST giữ nguyên đơn giá và không cộng thuế.</p>
+<div class="two">
+<figure><a href="quote.png"><img src="quote.png" alt="Chi tiết báo giá với vật tư được chỉnh riêng còn 145 AUD và tổng 357,50 AUD"></a><figcaption><strong>Đổi riêng giá vật tư trên báo giá.</strong> Dự kiến nhân công 180 AUD, vật tư 145 AUD và GST 32,50 AUD. Đã lưu đúng tổng 357,50 AUD.</figcaption></figure>
+<figure><a href="invoice-saved.png"><img src="invoice-saved.png" alt="Hóa đơn nháp giữ khoản đã duyệt và tách hai dòng phát sinh với tổng 473 AUD"></a><figcaption><strong>Lập hóa đơn từ việc có báo giá đã duyệt.</strong> Dòng 100 AUD cần được giữ nguyên. Kit vào Additional work với giá 180 và 150 AUD. Tổng đã lưu là 473 AUD, gồm 43 AUD GST.</figcaption></figure>
+</div>
+</section>
+<section id="history">
+<h2>Giữ lịch sử sau khi thay giá và ẩn mẫu</h2>
+<div class="pair">
+<figure><a href="archive-kit.png"><img src="archive-kit.png" alt="Hộp thoại yêu cầu xác nhận lưu trữ kit Mixer tap replacement"></a><figcaption><strong>Đổi giá kit thành 528 AUD rồi chọn Archive.</strong> Cần xác nhận trước khi ẩn. Sau xác nhận, tìm kiếm không còn kit. API đọc lại hai bản nháp vẫn trả 35.750 và 47.300 cent. Bài kiểm thử SQL cũng xác minh bản ghi còn tồn tại với <code>is_active = false</code>.</figcaption></figure>
+<figure><a href="payments-header.png"><img src="payments-header.png" alt="Tiêu đề Payments ở 390 px nằm trên hai nút và hóa đơn nháp giữ tổng 473 AUD"></a><figcaption><strong>Kiểm tra bố cục sau khi ẩn.</strong> Hai nút không được che tên trang. Ở 320 và 390 px, hàng nút nằm cách chân tiêu đề 16 px trên cả Quotes và Payments.</figcaption></figure>
+</div>
+</section>
+<section id="tests">
+<h2>Kết quả và giới hạn kiểm thử</h2>
+<ul>
+<li>Build và type-check Core, contracts và Panel đã qua. <code>npm run ci:db-tests</code> chạy trên PostgreSQL và Redis riêng với 793 bài Core, 130 bài Business API, 14 bài Business Worker. Không bỏ qua bài nào.</li>
+<li>232 bài UI và 1 bài kiểm thử HTTP Worker cục bộ đã qua. Lint không có lỗi, còn cảnh báo <code>_flags</code> có sẵn tại <code>server/routes/sites.ts</code> dòng 150.</li>
+<li>Kiểm tra hồ sơ khác tổ chức, vai trò thợ, Owner và Manager, chống tạo trùng khi thử lại, xung đột phiên bản, dữ liệu không hợp lệ, thiếu chỗ cho cả kit và thay đổi GST.</li>
+<li>Đọc cây trợ năng và chạy axe-core trên 28 trạng thái ở 1440 × 900, 720 × 450, 390 × 844, 320 × 740 và khi tăng phông lên 200%. Không có vi phạm trong nhóm quy tắc WCAG 2 A, AA và 2.1 AA đã chạy. Tab ở trong hộp thoại và Escape hỏi trước khi bỏ thay đổi.</li>
+<li>Chưa kiểm tra đăng nhập thật, trình đọc màn hình trên thiết bị thật hoặc triển khai từ xa. Khi phát hành, chạy migration 0030 trước Core rồi cập nhật Panel. Không gửi báo giá hay phát hành hóa đơn thật.</li>
+</ul>
+<figure><a href="checks.png"><img src="checks.png" alt="Trích kết quả kiểm thử cơ sở dữ liệu, UI, lint, build, Worker và Chrome"></a><figcaption><strong>Kiểm tra lại log.</strong> Yêu cầu các bộ kiểm thử và build thành công, tổng chứng từ không thay đổi. Ảnh chụp các dòng kết quả đã lọc từ log cục bộ cho thấy các kiểm tra đều đạt và một cảnh báo lint.</figcaption></figure>
+</section>
+</main>
+</body>
+</html>
