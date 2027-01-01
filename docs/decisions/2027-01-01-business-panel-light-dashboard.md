@@ -7,6 +7,7 @@
 - [ ] Bổ sung cho ADR-0178 một giao diện sáng với sidebar trái, thanh tìm kiếm phía trên, nền trắng ngà, thẻ trắng bo tròn, bóng nhẹ, icon pastel và điểm nhấn xanh ngọc. Giữ shadcn/ui, Radix và Lucide.
 - [ ] Trên Overview của Owner, đặt bốn KPI theo kỳ ở hàng đầu. Đặt biểu đồ vùng doanh thu cạnh các việc cần xử lý, sau đó là lịch hôm nay. Manager giữ lịch và công việc theo quyền hiện có.
 - [ ] Tìm kiếm nhanh các trang và thao tác được phép. Dùng dữ liệu Overview và Reports sẵn có, giữ đăng nhập qua Web, không mở Website Add-on hay thay API.
+- [ ] Áp dụng cùng thông số desktop 1440 × 900 cho tám màn Work và Money. Giữ hai cột cho Enquiries và Customers, phân quyền và nội dung hiện tại.
 
 ## Serious impacts
 
@@ -17,8 +18,8 @@
 ## Metadata
 
 - **Date created:** 2027-01-01
-- **Ticket:** TRAD-228
-- **Scope of impact:** Khung điều hướng của Business Panel, trang `/dashboard` và các thành phần trình bày dùng chung trong Panel độc lập. Mốc khảo sát `1e8b7f1`.
+- **Ticket:** TRAD-228, TRAD-229
+- **Scope of impact:** Khung điều hướng và tám màn Work và Money của Business Panel độc lập. Mốc khảo sát `1e8b7f1`.
 - **Related specs:** [Mô-đun](../specs/2026-12-02-business-panel-modules.md), [API](../specs/2026-12-02-business-panel-api.md), [Design System v2](../web_design_system_v2_spec.md).
 - **Related decisions:** [0015](2026-11-30-scope-freeze-and-anti-over-engineering-boundaries.md), [0042](2026-12-05-panel-api-gaps-v2.md), [0156](2026-12-30-business-panel-operations.md), [0169](2026-12-31-business-panel-production-ux.md), [0173](2027-01-01-business-panel-growth-and-dispatch-features.md), [0177](2027-01-01-business-panel-cloud-run-and-web-sign-in.md), [0178](2027-01-01-business-panel-default-shadcn-ui.md).
 
@@ -28,9 +29,9 @@
 
 ADR-0178 đã duyệt giao diện trung tính, đặt lịch và việc cần xử lý lên trước chỉ số. Hai hình tham chiếu mới bổ sung màu pastel, thẻ có chiều sâu, biểu đồ vùng chuyển sắc và tìm kiếm ở thanh trên. Hình đầu gợi ý phân cấp số liệu. Hình thứ hai gợi ý sidebar và cách chia lưới. Nội dung dùng nghiệp vụ TradieKite, không dùng tên người, thương hiệu hoặc dữ liệu trong các ảnh tham chiếu.
 
-![Mockup minh họa trang Overview của Owner, với bốn chỉ số, biểu đồ doanh thu theo tuần, việc cần xử lý và lịch hôm nay](../design/business-panel-light-dashboard/overview-owner.png)
+![Mockup minh họa trang Overview của Owner, với bốn chỉ số, biểu đồ doanh thu theo tuần, việc cần xử lý và lịch hôm nay](../design/business-panel-light-dashboard/desktop/overview.png)
 
-*Bản concept được tạo bằng AI, dùng dữ liệu giả định để duyệt hướng thiết kế. Nhãn ngày, số tiền, số phần trăm và hình dạng đường biểu diễn là minh họa độc lập. Khi triển khai, số liệu và kỳ so sánh phải khớp với Reports. Dùng tài sản logo chính thức của dự án.*
+*Bản thiết kế, dữ liệu mô phỏng. [Bản phác thảo ban đầu](../design/business-panel-light-dashboard/overview-owner.png) dùng để đối chiếu. Khi triển khai, số liệu và kỳ so sánh phải khớp với Reports.*
 
 ---
 
@@ -40,7 +41,30 @@ ADR-0178 đã duyệt giao diện trung tính, đặt lịch và việc cần x�
 
 **Phạm vi thay đổi.** Khi được duyệt, quyết định này điều chỉnh phần màu nhấn, bóng thẻ, thanh trên và thứ tự Overview của ADR-0169 và ADR-0178. Giữ luồng Web sign-in, quyền, URL, hộp thoại xác nhận và dữ liệu thật. Giữ nguyên giao diện website chính, app di động, DB và hạ tầng. [Website Add-on tiếp tục hoãn](../../AGENTS.md#business-panel-and-mobile-app-first).
 
-**Bố cục.** Sidebar trắng rộng khoảng 248 px, có thể thu gọn. Giữ Work, Money và menu tài khoản theo [quyền hiện có](../../tradie-kite-business/panel/app/dashboard/DashboardShell.tsx). Thanh trên có tìm kiếm và nút New job khi được phép. Nền `#F6F8F9`, thẻ `#FFFFFF`, bo góc 16 px, đường viền mảnh, bóng nhẹ, khoảng cách 16–24 px. Dùng Inter, chữ tối, số có độ rộng cố định, icon Lucide trên nền mint, xanh nhạt, cam nhạt và tím nhạt. Đặt màu trên biến giao diện của Panel. Chỉ vùng dưới đường biểu đồ dùng gradient. Không thêm banner quảng cáo.
+### Bản desktop 1440 × 900 · TRAD-229
+
+[Xem cả tám màn và phóng to 100%](../design/business-panel-light-dashboard/desktop/index.html). Đây là các bản thiết kế tĩnh dùng dữ liệu minh họa cùng một hồ sơ Owner. Bộ này là chuẩn về tỷ lệ và bố cục khi duyệt, thay cho ảnh Overview ban đầu. Mỗi ảnh là bản chụp phẳng, không kèm khung trình duyệt.
+
+| Màn hình | Điểm cần giữ khi triển khai |
+| --- | --- |
+| [Overview](../design/business-panel-light-dashboard/desktop/overview.png) | Bốn KPI, doanh thu tuần, việc cần xử lý và lịch. |
+| [Enquiries](../design/business-panel-light-dashboard/desktop/enquiries.png) | Hai cột, yêu cầu đang chọn và nội dung tương ứng. Giữ bước xác nhận trước khi gửi SMS hay đóng yêu cầu. |
+| [Customers](../design/business-panel-light-dashboard/desktop/customers.png) | Danh bạ, bộ lọc, hồ sơ Harbour Cafe, ghi chú và lịch sử. Ẩn số tiền khi không đủ quyền. |
+| [Schedule](../design/business-panel-light-dashboard/desktop/schedule.png) | Lịch ngày và tuần, giờ địa phương, việc chưa phân công. Có cách giao việc không yêu cầu kéo thả. |
+| [Quotes](../design/business-panel-light-dashboard/desktop/quotes.png) | Phân biệt bản gửi và bản nháp. Kiểm tra người nhận trước khi nhắc. Chỉ dùng đường xu hướng khi nguồn có dữ liệu thật. |
+| [Reviews](../design/business-panel-light-dashboard/desktop/reviews.png) | Điểm số, phân bố sao, lọc và kiểm tra phản hồi công khai trước khi đăng. |
+| [Payments](../design/business-panel-light-dashboard/desktop/payments.png) | Chỉ Owner. Khoản quá hạn là một phần của tổng công nợ. Mở đúng hóa đơn. |
+| [Reports](../design/business-panel-light-dashboard/desktop/reports.png) | Chỉ Owner. Ghi kỳ, tiền tệ, doanh thu chưa GST và phần ước tính BAS riêng. |
+
+**Thông số desktop.** Theo lưới cơ sở 8 px, ưu tiên các kích thước cụ thể dưới đây khi có khác biệt. Bộ ảnh dùng Inter, logo chính thức và biểu tượng Lucide.
+
+- Sidebar 230 px, header 56 px, nền trắng và viền 1 px `#E5E7EB`. Mục menu và nút cao 36 px, bo 8 px, chữ 13 px Medium, icon 16 px nét 1.5 px. Mục hiện tại dùng `#E6F7F1` và `#0F5142`. Chỉ nút New job có nền đặc `#0F5142`, chữ trắng. Nút cấp trang nền trắng, viền `#D1D5DB`.
+- Nền `#F6F8F9`, lề ngoài 24 px. Thẻ cách nhau 20 px, đệm 20 px, nền trắng, bo 14 px, viền 1 px `#E5E7EB` và bóng `0 1px 3px rgba(0,0,0,0.04)`. Hàng danh sách cao 52 px, phân cách `#F1F5F9`. Avatar tròn 34 px. Hàng được chọn nền `#ECFDF5`, bo 10 px. Chi tiết dùng khoảng cách nhóm 16 px và nhãn trạng thái cao 22 px.
+- Tiêu đề trang 22 px SemiBold xanh rừng, tiêu đề thẻ 15 px SemiBold, chữ chính 13.5 px Medium `#111827`, chữ phụ 12 px Regular `#6B7280`, nhãn 11 px Medium. Đầu cột 11 px SemiBold viết hoa, giãn chữ. Giữ `#9CA3AF` theo yêu cầu trong bản thiết kế. Màu này trên trắng chỉ đạt khoảng 2.54:1. Trước khi phát hành, cần xác minh màu đậm hơn đạt 4.5:1. Hình dáng 36 px ở desktop phải đi với vùng bấm đủ lớn, không chồng nhau. Mở rộng khoảng cách và điều khiển khi dùng cảm ứng hoặc phóng to.
+
+### Bố cục và hành vi chung
+
+**Bố cục.** Sidebar trắng rộng 230 px, có thể thu gọn. Giữ Work, Money và menu tài khoản theo [quyền hiện có](../../tradie-kite-business/panel/app/dashboard/DashboardShell.tsx). Thanh trên có tìm kiếm và nút New job khi được phép. Nền `#F6F8F9`, thẻ `#FFFFFF`, bo góc 14 px, đường viền mảnh, bóng nhẹ, khoảng cách 20 px. Dùng Inter, chữ tối, số có độ rộng cố định, icon Lucide trên nền mint, xanh nhạt, cam nhạt và tím nhạt. Đặt màu trên biến giao diện của Panel. Chỉ vùng dưới đường biểu đồ dùng gradient. Không thêm banner quảng cáo.
 
 | Kích thước | Thứ tự và cách bố trí |
 | --- | --- |
@@ -91,6 +115,7 @@ Kiểm tra WCAG AA, tương phản chữ thường 4.5:1, chữ lớn và điề
 
 ## 4. Verification Plan
 
+- [ ] So sánh tám màn với PNG ở 1440 × 900, zoom 100%. Kiểm tra màu đầu cột, cỡ chữ, vùng chạm, nút chính duy nhất, trạng thái chọn và khoảng cách giữa thẻ.
 - [ ] Kiểm tra type-check, lint, test, test:server và build của Panel. Xác minh khớp số liệu Reports, đổi kỳ, khách quay lại, kỳ trước bằng 0, thiếu dữ liệu và lỗi riêng từng khối.
 - [ ] Kiểm tra quyền Owner, Manager, chuyển hồ sơ, lựa chọn từ tìm kiếm, phím tắt khi đang nhập, trạng thái rỗng và đăng xuất. Manager không phát sinh truy vấn báo cáo kể cả khi vừa chuyển từ Owner.
 - [ ] Kiểm tra lịch, liên kết công việc, công nợ, tạo việc và các thẻ thanh toán hiện có. Kiểm tra bộ chọn kỳ không đổi ngày trong lịch. Dùng dữ liệu thử, không tạo giao dịch thật.

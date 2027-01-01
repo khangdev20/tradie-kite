@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradieKite · Desktop 1440 × 900</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf1f2;color:#152922;font:14px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+header{background:#fff;border-bottom:1px solid #d7dfe1;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:17px;letter-spacing:-.45px;margin:0}
+small{font-size:12px;color:#50635e}
+.actions,nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button,a{font:inherit;font-weight:500;color:inherit;text-decoration:none;display:inline-flex;justify-content:center;align-items:center;border:1px solid #d7dfe1;background:white;min-width:44px;min-height:44px;padding:0 13px;border-radius:8px;cursor:pointer}
+button:hover,a:hover{border-color:#0f5142}
+:is(a,button):focus-visible{outline:3px solid #118877;outline-offset:2px}
+button[aria-pressed=true],a[aria-current=page]{background:#0f5142;color:white;border-color:#0f5142}
+nav{justify-content:center;padding:10px 0;flex-wrap:nowrap;overflow:auto}
+nav a{font-size:13px;flex:none;border:none;background:transparent}
+nav a:hover{box-shadow:inset 0 0 0 1px #96aaa5}
+button[aria-label]{font-size:20px}
+#stage{overflow:auto;max-width:100%;padding-bottom:8px}
+figure{margin:0 auto;width:min(1440px,calc(100% - 32px),max(640px,calc((100vh - 193px)*1.6)))}
+figure img{display:block;width:100%;height:auto;box-shadow:0 1px 5px #0f26301c;outline:1px solid #dfe6e6}
+#stage.actual figure{width:1440px}
+#stage.actual{max-height:calc(100vh - 144px)}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;margin:6px 24px 24px}
+#grid a{padding:0;display:block;overflow:hidden;color:#18392e}
+#grid img{width:100%;display:block;border-bottom:1px solid #e3e9eb}
+#grid span{display:block;padding:12px 16px;font-weight:600}
+[hidden]{display:none!important}
+footer{text-align:center;color:#405751;font-size:13px;padding:5px 16px 16px}
+@media(max-width:870px){nav{justify-content:flex-start;padding-inline:8px}header{padding:10px 12px}.actions{gap:4px}button,.actions a{font-size:12px;padding:0 8px}#stage.actual{max-height:65vh}}
+@media print{header,nav,footer,#stage{display:none!important}#grid[hidden],#grid{display:block!important;margin:0}#grid a{break-after:page;border:0}#grid span{display:none}body{background:white}@page{size:landscape;margin:0}}
+</style>
+</head>
+<body>
+<header>
+<div><h1>TradieKite · Business Panel</h1><small>8 bản thiết kế desktop · 1440 × 900 px · Dữ liệu minh họa</small></div>
+<div class="actions">
+<button id="prev" aria-label="Màn trước">←</button><button id="next" aria-label="Màn tiếp theo">→</button>
+<button id="zoom" aria-pressed="false">100%</button><button id="all" aria-pressed="false">Tất cả</button>
+<a id="download" target="_blank" rel="noopener">Mở PNG</a>
+</div>
+</header>
+<nav aria-label="Chọn màn hình"></nav>
+<main>
+<div id="stage" tabindex="0" aria-label="Khung xem bản thiết kế"><figure><img id="picture" width="1440" height="900" alt=""></figure></div>
+<div id="grid" hidden></div>
+</main>
+<footer><span id="status" aria-live="polite"></span> · Dùng ← và → để chuyển màn · Chọn 100% để xem kích thước gốc</footer>
+<script>
+const titles=['Overview','Enquiries','Customers','Schedule','Quotes','Reviews','Payments','Reports']
+const alt=['Doanh thu, công việc cần xử lý và lịch hôm nay','Hộp thư và yêu cầu sửa vòi nước ở New Farm','Danh bạ và lịch sử công việc của Harbour Cafe','Lịch ngày cho ba nhóm và hai việc chưa phân công','Báo giá chờ phản hồi và quyết định của khách','Phân bố đánh giá và bản nháp trả lời','Danh sách hóa đơn, khoản đã trả và công nợ','Doanh thu theo tuần, theo nhóm và ước tính BAS']
+const el=id=>document.getElementById(id)
+const nav=document.querySelector('nav'),stage=el('stage'),grid=el('grid'),picture=el('picture')
+const keys=titles.map(t=>t.toLowerCase())
+let index=2
+titles.forEach((s,i)=>{
+ const link=document.createElement('a')
+ link.textContent=s
+ link.href='#'+keys[i]
+ nav.append(link)
+ const card=document.createElement('a')
+ card.href=link.href
+ const img=new Image(1440,900)
+ img.removeAttribute('height')
+ img.src=keys[i]+'.png'
+ img.alt=alt[i]
+ const name=document.createElement('span')
+ name.textContent=String(i+1).padStart(2,'0')+'  ·  '+s
+ card.append(img,name)
+ grid.append(card)
+})
+function show(){
+ const key=location.hash.slice(1)
+ const multi=key==='all'
+ if(!multi)index=keys.includes(key)?keys.indexOf(key):2
+ for(let i=0;i<titles.length;i++){
+ const item=nav.children[i]
+ if(!multi&&i===index){item.setAttribute('aria-current','page');if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft=item.offsetLeft-12}
+ else item.removeAttribute('aria-current')
+ }
+ stage.hidden=multi
+ grid.hidden=!multi
+ el('all').setAttribute('aria-pressed',multi)
+ el('download').hidden=el('zoom').hidden=multi
+ picture.src=keys[index]+'.png'
+ picture.alt=titles[index]+' — '+alt[index]
+ el('download').href=picture.src
+
+ el('status').textContent=multi?'8 màn hình':(index+1)+' / 8 · '+titles[index]
+ document.title=(multi?'Bộ thiết kế':titles[index])+' · TradieKite'
+ stage.scrollTo(0,0)
+ window.scrollTo(0,0)
+}
+function move(by){location.hash=keys[(index+by+titles.length)%titles.length]}
+el('prev').onclick=()=>move(-1)
+el('next').onclick=()=>move(1)
+el('all').onclick=()=>{location.hash=grid.hidden?'all':keys[index]}
+el('zoom').onclick=()=>{const active=stage.classList.toggle('actual');el('zoom').setAttribute('aria-pressed',active);el('zoom').textContent=active?'Vừa khung':'100%';stage.scrollTo(0,0)}
+addEventListener('hashchange',show)
+addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;if(e.target===stage&&stage.classList.contains('actual')&&stage.scrollWidth>stage.clientWidth)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowRight'?1:-1)}})
+show()
+</script>
+</body>
+</html>
