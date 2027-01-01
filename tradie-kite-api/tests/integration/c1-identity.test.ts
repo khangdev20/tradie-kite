@@ -1,4 +1,6 @@
+import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { promisify } from 'node:util'
 import type { FastifyInstance } from 'fastify'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -109,6 +111,29 @@ describe.skipIf(!testUrl)('C1 identity backfill database integration', () => {
     expect(group.json().data.group.id).toBe(legacy.id)
     await expect(outbox.findOwnedOrgId(owner.id)).resolves.toBe(legacy.id)
     expect(await outbox.resolveOrgEntitlements(legacy.id)).toMatchObject({ orgId: legacy.id })
+  })
+
+  it('accepts a closed personal identity but still flags a live grant after deletion', async () => {
+    const owner = await signup('Closure')
+    async function checkIdentity() {
+      const { stdout } = await promisify(execFile)(process.execPath, ['scripts/backfill-c1-identity.mjs', '--dry-run'], {
+        env: { DIRECT_DATABASE_URL: testUrl, DOTENV_CONFIG_PATH: '/dev/null' },
+      })
+      const { issues }: { issues: { kind: string; count: string }[] } = JSON.parse(stdout)
+      const count = (kind: string) => Number(issues.find(issue => issue.kind === kind)?.count ?? 0)
+      return { invalid: count('invalid_personal_owner_profile'), missingAuth: count('account_without_auth_user') }
+    }
+
+    const before = await checkIdentity()
+    const closed = await app.inject({
+      method: 'DELETE', url: '/account', headers: owner.headers,
+      payload: { accountId: owner.id, confirm: 'DELETE' },
+    })
+    expect(closed.statusCode).toBe(202)
+    expect(await checkIdentity()).toEqual(before)
+
+    await sql`UPDATE profiles SET status = 'active', removed_at = NULL WHERE account_id = ${owner.id}`
+    expect(await checkIdentity()).toEqual({ ...before, invalid: before.invalid + 1 })
   })
 
   it('lets concurrent callers claim a legacy invite once and keeps assignments on the legacy team', async () => {

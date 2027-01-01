@@ -90,7 +90,13 @@ async function report(sql) {
       SELECT 'invalid_personal_owner_profile', t.id::text, o.id::text, true
       FROM public.tradies AS t JOIN public.organisations AS o ON o.owner_id = t.id AND o.kind = 'personal'
       LEFT JOIN public.profiles AS p ON p.org_id = o.id AND p.account_id = t.id
-      WHERE p.id IS NULL OR p.role != 'owner' OR p.status != 'active' OR (t.is_active AND NOT o.is_active)
+      -- ADR-0097 retains the personal org and owner profile as closed records.
+      WHERE p.id IS NULL OR p.role != 'owner' OR
+        CASE WHEN t.deleted_at IS NOT NULL THEN
+          t.is_active OR o.is_active OR p.status != 'removed' OR p.removed_at IS NULL
+        ELSE
+          p.status != 'active' OR (t.is_active AND NOT o.is_active)
+        END
       UNION ALL
       SELECT 'legacy_owner_role_conflict', m.tradie_id::text, o.id::text, true
       FROM legacy_orgs AS o JOIN public.tradie_group_members AS m ON m.group_id = o.id
@@ -116,7 +122,7 @@ async function report(sql) {
       )
       UNION ALL
       SELECT 'account_without_auth_user', t.id::text, NULL, false FROM public.tradies AS t
-      WHERE NOT EXISTS (SELECT 1 FROM public."user" AS u WHERE u.id = t.auth_user_id::text)
+      WHERE t.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM public."user" AS u WHERE u.id = t.auth_user_id::text)
       UNION ALL
       SELECT 'account_without_name', t.id::text, NULL, false FROM public.tradies AS t
       WHERE btrim(t.first_name) = '' AND btrim(t.last_name) = ''
