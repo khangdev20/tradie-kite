@@ -29,7 +29,7 @@ vi.mock('../../src/services/outbox.service', () => ({ OutboxService: { resolveOr
 vi.mock('../../src/services/job-from-enquiry.service', () => ({ JobFromEnquiryService: {} }))
 vi.mock('../../src/services/sms.service', () => ({ sendTransactionalSms: vi.fn() }))
 vi.mock('../../src/services/internal-payment.service', () => ({ InternalPaymentService: {} }))
-vi.mock('../../src/services/panel-create.service', () => ({ requirePanelOwner: vi.fn() }))
+vi.mock('../../src/services/panel-create.service', () => ({ requirePanelOwner: vi.fn(), requirePanelActor: vi.fn() }))
 vi.mock('../../src/services/internal-facade.service', () => ({ InternalFacadeService: facade }))
 vi.mock('../../src/services/internal-org.service', () => ({
   InternalOrgService: {

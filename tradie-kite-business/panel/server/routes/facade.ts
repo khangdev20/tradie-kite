@@ -4,6 +4,7 @@ import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import {
+  repeatActionSchema, repeatBoardSchema, repeatResultSchema, repeatQuerySchema, receivablesSchema, receivablesQuerySchema,
   complianceListSchema, complianceResultSchema, complianceWriteSchema, reviewSettingsSchema, reviewSettingsWriteSchema,
   importCommitBodySchema, importPreviewBodySchema, importPreviewSchema, importResultSchema,
   customerCandidateSchema,
@@ -122,10 +123,12 @@ async function checkedCore<T>(schema: z.ZodType<T>, call: () => Promise<T>, unav
           const details = z.object({ candidates: z.array(customerCandidateSchema) }).safeParse(error.details)
           throw conflict('Select the correct customer from the list.', details.success ? { code, ...details.data } : undefined)
         }
+        case 'REPEAT_DUPLICATE': throw conflict('Choose one service per mobile number.', { code })
+        case 'REPEAT_CHANGED': throw conflict('Work or contact preferences changed. Refresh and check your selection.', { code })
+        case 'CYCLE_CONFLICT': throw conflict('This service already uses a different interval. Use a distinct service name.', { code })
         case 'COMPLIANCE_UNAVAILABLE': throw notFound('This compliance profile is no longer available.')
-        case 'LINK_ALREADY_ISSUED': throw conflict('That link was already issued. Replace it for a new copy.', { code })
         case 'COMPLIANCE_CHANGED': throw conflict('Check the updated credentials before sharing.', { code })
-        case 'VERSION_CONFLICT': throw conflict('The settings changed. Check the latest values.', { code })
+        case 'VERSION_CONFLICT': throw conflict('The record changed. Check the latest values.', { code })
         case 'SMS_NOT_READY': throw conflict('Check the SMS line and worker before enabling invitations.', { code })
         case 'JOB_CHANGED': throw conflict('This job changed. Check the latest schedule before booking it again.', { code })
         case 'DOCS_EXPIRED': throw conflict('Choose another team member. A licence or insurance document has expired.', { code })
@@ -371,6 +374,37 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
     return { orgId: session.orgId, ctx: ctxOf(request, session.profileId) }
   }
 
+  async function collectionContext(request: FastifyRequest) {
+    const session = await app.requireSession(request, true)
+    if (session.role !== 'owner' && session.role !== 'manager') throw forbiddenRole()
+    if (request.headers['x-expected-profile-id'] !== session.profileId) {
+      throw new ApiError('PROFILE_CHANGED', 'Check your active profile and try again.')
+    }
+    return { orgId: session.orgId, ctx: ctxOf(request, session.profileId) }
+  }
+
+  app.get('/v1/payments/receivables', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const { orgId, ctx } = await collectionContext(request)
+    const query = parse(receivablesQuerySchema, request.query, 'receivables')
+    return checkedCore(receivablesSchema, () => core.listReceivables(orgId, query, ctx), 'Could not load open balances.')
+  })
+
+  app.get('/v1/insights/repeat', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const { orgId, ctx } = await collectionContext(request)
+    const query = parse(repeatQuerySchema, request.query, 'repeat work')
+    return checkedCore(repeatBoardSchema, () => core.repeatBoard(orgId, query, ctx), 'Could not load repeat work.')
+  })
+
+  app.post('/v1/insights/repeat', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const { orgId, ctx } = await collectionContext(request)
+    const body = parse(repeatActionSchema, request.body, 'repeat action')
+    const key = intentKey(request)
+    return checkedCore(repeatResultSchema, () => core.changeRepeat(orgId, body, key, ctx))
+  })
+
   app.get('/v1/payments/summary', async (request) => {
     const { orgId, ctx } = await financeContext(request)
     return checkedCore(paymentsSummarySchema, () => core.getPaymentsSummary(orgId, ctx), 'Could not load payments.')
@@ -431,7 +465,7 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
 
   app.post('/v1/payments/invoices/:id/link', async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store')
-    const { orgId, ctx } = await financeContext(request)
+    const { orgId, ctx } = await collectionContext(request)
     const id = paramId(request)
     const body = parse(panelInvoiceActionSchema, request.body, 'invoice balance')
     const key = intentKey(request)
@@ -440,7 +474,7 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
   })
 
   app.post('/v1/payments/invoices/:id/remind', async (request) => {
-    const { orgId, ctx } = await financeContext(request)
+    const { orgId, ctx } = await collectionContext(request)
     const id = paramId(request)
     const body = parse(remindInvoiceBodySchema, request.body, 'invoice balance')
     const key = intentKey(request)

@@ -1,87 +1,146 @@
-import { CheckCircle2 } from "lucide-react";
-import { SampleAction } from "../../../../components/action-button";
-import { StatusBadge } from "../../../../components/status-badge";
-import { SummaryMetrics } from "../../../../components/summary-metrics";
-import { Alert, AlertDescription } from "../../../../components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../../components/ui/card";
-import { InsightsPage } from "../InsightsPage";
-import { repeatDue, repeatQuiet } from "../../_data/insights";
+'use client'
 
-export const metadata = { title: "Repeat work" };
+import Link from 'next/link'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { CalendarDays, FilePlus2, MessageSquare, Repeat2, Search } from 'lucide-react'
+import { repeatBoardSchema, type RepeatBoard, type RepeatQuery } from '@tradiemate/contracts/panel'
+import { PanelPage } from '../../../../components/panel-page'
+import { ErrorState, LoadingState } from '../../../../components/states'
+import { Button } from '../../../../components/ui/button'
+import { Card } from '../../../../components/ui/card'
+import { Input } from '../../../../components/ui/input'
+import { usePanelSession } from '../../../panel-session'
+import { scopedKey } from '../../../../lib/queries/keys'
+import { request } from '../../../../lib/api'
+import { formatDate } from '../../../../lib/format'
+import { RepeatDialog, type Selection, smsState } from './RepeatDialog'
 
-export default function InsightsRepeatPage() {
+const views = {
+  due: ['Due soon', 'Overdue services and work due in the next 60 days. Set service intervals in Completed jobs.'],
+  quiet: ['Quiet customers', 'Up to 20 of your highest-spending customers with no new work in the last 12 months.'],
+  history: ['Completed jobs', 'Set an interval on a completed job to track the next service for that customer.'],
+  drafts: ['Drafts', 'Move a draft to Waiting to schedule when the customer is ready to book.'],
+} as const
+
+export default function RepeatWork() {
+  const { orgId, profileId } = usePanelSession()
+  const [view, setView] = useState<RepeatQuery['view']>('due')
+  const [page, setPage] = useState(1)
+  const [q, setSearch] = useState('')
+  const [selection, setSelection] = useState<Selection>()
+  const [notice, setNotice] = useState('')
+  const params = new URLSearchParams({ view, page: String(page) })
+  if (q.trim()) params.set('q', q.trim())
+  const board = useQuery({
+    queryKey: scopedKey(orgId, profileId, 'repeat', params.toString()),
+    queryFn: () => request<RepeatBoard>('/v1/insights/repeat?' + params, {
+      headers: { 'X-Expected-Profile-Id': profileId },
+    }, { schema: repeatBoardSchema }),
+    gcTime: 0,
+  })
+  const data = !board.error && board.data
+  const batch = view === 'due' || view === 'quiet'
+  function switchView(next: RepeatQuery['view']) {
+    setView(next)
+    setPage(1)
+    setSearch('')
+    setNotice('')
+  }
+  function open(action: Selection) {
+    setNotice('')
+    setSelection(action)
+  }
   return (
-    <InsightsPage currentHref="/dashboard/insights/repeat">
-      <div className="space-y-6">
-        <SummaryMetrics
-          label="Repeat work summary"
-          items={[
-            { label: "Customers who came back", value: "38%", note: "Up from 31% last year", noteTone: "positive" },
-            { label: "Repeat work this quarter", value: "$11,920", note: "34% of all work" },
-            { label: "Due in the next 60 days", value: "$17,580", note: "30 jobs you could book now" },
-          ]}
-        />
-
-        <div className="grid items-start gap-6 xl:grid-cols-[1.5fr_1fr]">
-          <Card className="gap-0 overflow-hidden py-0">
-            <CardHeader className="border-b px-5 py-4">
-              <CardTitle>
-                <h2 className="text-base font-semibold tracking-tight">Work that is due</h2>
-              </CardTitle>
-              <CardDescription>Worked out from past jobs. Set which jobs repeat in your price list.</CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
-              <ul aria-label="Work that is due" className="divide-y">
-                {repeatDue.map(({ work, customer, due, dueTone, value, action }, index) => (
-                  <li key={work} className="flex flex-wrap items-center gap-3 px-5 py-3.5 text-sm">
-                    <span className="min-w-0 flex-1 basis-40">
-                      <span className="block font-medium text-foreground">{work}</span>
-                      <span className="block text-xs text-muted-foreground">{customer}</span>
-                    </span>
-                    <span className="shrink-0">
-                      <StatusBadge tone={dueTone} dot={false}>{due}</StatusBadge>
-                    </span>
-                    <span className="w-24 shrink-0 text-right font-semibold tabular-nums text-foreground">{value}</span>
-                    <span className="flex shrink-0 justify-end">
-                      <SampleAction label={action} variant={index === 0 ? "default" : "outline"} size="sm" />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-
-          <div className="flex flex-col gap-4">
-            <Alert>
-              <CheckCircle2 className="size-4 text-emerald-700" aria-hidden="true" />
-              <AlertDescription className="text-foreground">
-                <strong className="font-semibold">Text before you need the work.</strong> The 14 backflow tests are a law requirement, so most people say yes. Last year 11 of 13 booked after one text.
-              </AlertDescription>
-            </Alert>
-
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold">Good customers gone quiet</CardTitle>
-                <CardDescription>Spent the most, no job in 12 months or more. 23 in total.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <ul className="divide-y text-sm">
-                  {repeatQuiet.map(([name, note, amount]) => (
-                    <li key={name} className="flex items-center justify-between gap-2.5 py-2.5 first:pt-0 last:pb-0">
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium text-foreground">{name}</span>
-                        <span className="block text-xs text-muted-foreground">{note}</span>
-                      </span>
-                      <span className="shrink-0 font-medium tabular-nums text-foreground">{amount}</span>
-                    </li>
-                  ))}
-                </ul>
-                <SampleAction label="Write to all 23" variant="outline" size="sm" />
-              </CardContent>
-            </Card>
-          </div>
+    <PanelPage title="Repeat work" actions={
+      view === 'drafts' ? (
+        <Button variant="outline" className="min-h-11" asChild><Link href="/dashboard/schedule"><CalendarDays aria-hidden /> Schedule</Link></Button>
+      ) : batch && data && data.rows.length ? (
+        <>
+          <Button variant="outline" className="min-h-11" onClick={() => open({ action: 'draft', view, rows: data.rows })}>
+            <FilePlus2 aria-hidden /> Review drafts
+          </Button>
+          <Button variant="outline" className="min-h-11" onClick={() => open({ action: 'sms', view, rows: data.rows })}>
+            <MessageSquare aria-hidden /> Review SMS
+          </Button>
+        </>
+      ) : null
+    }>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div role="group" aria-label="Work lists" className="flex flex-wrap gap-1 rounded-xl border bg-card p-1">
+          {(Object.keys(views) as RepeatQuery['view'][]).map(key => (
+            <Button key={key} variant={key === view ? 'secondary' : 'ghost'} aria-pressed={key === view}
+              className="min-h-11 px-3" onClick={() => switchView(key)}>{views[key][0]}</Button>
+          ))}
+        </div>
+        <div className="relative w-full sm:w-72">
+          <Search aria-hidden className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
+          <Input type="search" className="min-h-11 pl-9" maxLength={100} aria-label="Search customers or work"
+            placeholder="Search customers or work" value={q} onChange={e => { setPage(1); setSearch(e.target.value) }} />
         </div>
       </div>
-    </InsightsPage>
-  );
+      <p role="status" className="empty:hidden text-sm font-medium">{notice}</p>
+      <Card className="gap-0 py-0">
+        <div className="space-y-1 border-b p-5">
+          <h2 className="text-base font-semibold">{views[view][0]}</h2>
+          <p className="text-sm text-muted-foreground">{views[view][1]}</p>
+        </div>
+        {board.error ? <ErrorState message={board.error.message} onRetry={() => board.refetch()} />
+          : !data ? <LoadingState label="Loading repeat work" />
+          : !data.rows.length ? (
+            <div className="space-y-4 p-6 text-sm">
+              <p role="status">{q || page > 1 ? 'No matches on this page.' : 'No work in this list yet.'}</p>
+              {view === 'due' && !q && <Button variant="outline" onClick={() => switchView('history')}>Find a completed job</Button>}
+            </div>
+          ) : (
+            <ul className="divide-y">
+              {data.rows.map(row => (
+                <li key={row.id} className="grid items-center gap-4 break-words p-5 text-sm sm:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="rounded-full bg-muted p-2.5"><Repeat2 aria-hidden className="size-4" /></span>
+                    <div className="min-w-0 space-y-1">
+                      <p className="font-medium">{row.customer}</p>
+                      <p className="text-xs text-muted-foreground">{view === 'quiet' ? 'Last job ' : row.title + ' · '}{view === 'drafts' && 'Created '}{formatDate(row.lastOn, 'UTC')}</p>
+                    </div>
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <p>{row.service || (row.days ? row.title : view === 'history' ? 'No interval' : 'Customer follow-up')}</p>
+                    {row.days && <p className="text-xs text-muted-foreground">Every {row.days} {row.days === 1 ? 'day' : 'days'}</p>}
+                  </div>
+                  <div className="space-y-1 lg:text-right">
+                    {batch ? (
+                      <>
+                        {view === 'due' && row.dueOn && <p className="font-medium">
+                          {row.dueOn < data.today ? 'Overdue' : 'Due'} · {formatDate(row.dueOn, 'UTC')}
+                        </p>}
+                        <p className="text-xs text-muted-foreground">{smsState[row.state]}</p>
+                      </>
+                    ) : view === 'history' ? (
+                      <Button variant="outline" className="min-h-11" onClick={() => open({ action: 'cycle', row })}>
+                        {row.days ? 'Edit interval' : 'Set interval'}
+                      </Button>
+                    ) : (
+                      <Button variant="outline" className="min-h-11" onClick={() => open({ action: 'schedule', row })}>Move to schedule</Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        {(page > 1 || (data && data.hasMore)) && (
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t p-4">
+            <span className="mr-auto text-sm">Page {page}</span>
+            <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
+            <Button variant="outline" disabled={!data || !data.hasMore} onClick={() => setPage(page + 1)}>Next</Button>
+          </div>
+        )}
+      </Card>
+      {batch && <p className="text-sm text-muted-foreground">
+        Customers can text START SERVICE SMS to your two-way number to opt in. Reminders are available from 8 am to 7 pm
+        {data && ' (' + data.timezone + ')'}, once per mobile in 24 hours.
+      </p>}
+      {selection && <RepeatDialog selection={selection} close={() => setSelection(undefined)}
+        done={message => { setSelection(undefined); setNotice(message) }} />}
+    </PanelPage>
+  )
 }

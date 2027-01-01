@@ -233,7 +233,7 @@ describe('facade auth + validation', () => {
     const manager = appFor(core, 'manager')
     try {
       expect((await tradie.instance.inject({ url: '/v1/customers', headers: headersA })).statusCode).toBe(403)
-      // ADR-0042 D11: every Payments read and the invoice reminder are owner only.
+      // ADR-0173 keeps the full ledger and reports restricted.
       for (const url of ['/v1/payments/summary', '/v1/reports', '/v1/payments/invoices']) {
         const res = await manager.instance.inject({ url, headers: headersA })
         expect(res.statusCode, url).toBe(403)
@@ -242,8 +242,7 @@ describe('facade auth + validation', () => {
       const remind = await manager.instance.inject({
         method: 'POST', url: `/v1/payments/invoices/${ENTITY}/remind`, headers: { ...headersA, 'idempotency-key': 'm-1' },
       })
-      expect(remind.statusCode).toBe(403)
-      expect(remind.json().code).toBe('FORBIDDEN_ROLE')
+      expect(remind.statusCode).toBe(422) // A manager still needs to confirm the balance.
       expect(core.getPaymentsSummary).not.toHaveBeenCalled()
       expect(core.listInvoices).not.toHaveBeenCalled()
       expect(core.remindInvoice).not.toHaveBeenCalled()

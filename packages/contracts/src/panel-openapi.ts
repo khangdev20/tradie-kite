@@ -63,6 +63,7 @@ import {
   okResponseSchema,
   panelCustomerCreateBodySchema,
   panelCustomerCreatedSchema,
+  repeatActionSchema, repeatBoardSchema, repeatResultSchema, receivablesSchema,
   complianceListSchema, complianceWriteSchema, complianceResultSchema, reviewSettingsSchema, reviewSettingsWriteSchema,
   smsSettingsSchema, smsSettingsWriteSchema, smsUnsubscribeSchema, smsStoppedSchema,
   enquiryQuoteBodySchema, missedCallsSchema, importPreviewBodySchema, importPreviewSchema, importCommitBodySchema, importResultSchema,
@@ -141,6 +142,10 @@ const schemas: Record<string, JsonSchema> = {
   EnquiryCloseBody: toSchema(enquiryCloseBodySchema),
   EnquiryCloseResponse: toSchema(enquiryCloseResponseSchema),
   EnquiryAcceptResponse: toSchema(enquiryAcceptResponseSchema),
+  Receivables: toSchema(receivablesSchema),
+  RepeatBoard: toSchema(repeatBoardSchema),
+  RepeatAction: toSchema(repeatActionSchema),
+  RepeatResult: toSchema(repeatResultSchema),
   ComplianceList: toSchema(complianceListSchema),
   ComplianceWrite: toSchema(complianceWriteSchema),
   ComplianceResult: toSchema(complianceResultSchema),
@@ -625,6 +630,22 @@ export const panelOpenApiDocument = {
         params: { id: idParam },
       }),
     },
+    '/v1/payments/receivables': {
+      get: op('Open invoice balances, local due status and latest reminder', {
+        tag: 'Facade', expectedProfile: true, response: 'Receivables',
+        query: { ...cursorQuery, overdue: { type: 'string', enum: ['true'] } },
+      }),
+    },
+    '/v1/insights/repeat': {
+      get: op('Repeat work and customer-specific reminder previews', {
+        tag: 'Facade', expectedProfile: true, response: 'RepeatBoard',
+        requiredQuery: { view: { type: 'string', enum: ['due', 'quiet', 'history', 'drafts'] } },
+        query: { q: { type: 'string', maxLength: 100 }, page: { type: 'integer', minimum: 1, maximum: 10000 } },
+      }),
+      post: op('Set a service cycle, create drafts, confirm reminders or queue a draft for scheduling', {
+        tag: 'Facade', intent: true, body: 'RepeatAction', response: 'RepeatResult',
+      }),
+    },
     '/v1/payments/summary': {
       get: op('Payments summary (owner)', { tag: 'Facade', expectedProfile: true, response: 'PaymentsSummary' }),
     },
@@ -661,12 +682,12 @@ export const panelOpenApiDocument = {
       }),
     },
     '/v1/payments/invoices/{id}/link': {
-      post: op('Create a private invoice link (owner)', {
+      post: op('Create a payment link for an open invoice or share a receipt (owner only for receipts)', {
         tag: 'Facade', intent: true, params: { id: idParam }, body: 'InvoiceAction', response: 'InvoiceLink',
       }),
     },
     '/v1/payments/invoices/{id}/remind': {
-      post: op('Text a payment reminder for the confirmed balance (owner)', {
+      post: op('Text a payment reminder for the confirmed balance', {
         tag: 'Facade', intent: true, body: 'RemindInvoiceBody',
         response: 'RemindInvoiceResponse',
         params: { id: idParam },

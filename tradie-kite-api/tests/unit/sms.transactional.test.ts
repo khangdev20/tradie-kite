@@ -43,6 +43,7 @@ describe('sendTransactionalSms', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.clearAllMocks()
   })
 
@@ -56,6 +57,19 @@ describe('sendTransactionalSms', () => {
       timezone: 'Australia/Brisbane',
     })
     expect(result.messageId).toMatch(/^test-/)
+  })
+
+  it('keeps transactional sends local when CI supplies webhook credentials', async () => {
+    process.env.TWILIO_ACCOUNT_SID = 'AC' + '0'.repeat(32)
+    vi.useFakeTimers({ toFake: ['Date'] }).setSystemTime(new Date('2027-01-01T00:00:00Z'))
+    process.env.TWILIO_AUTH_TOKEN = 'fixture'
+    const { sendTransactionalSms } = await import('../../src/services/sms.service')
+    const result = await sendTransactionalSms({
+      orgId: '00000000-0000-0000-0000-0000000000aa', to: '+61491570157',
+      body: 'Invoice reminder', purpose: 'payment_reminder', timezone: 'Australia/Brisbane',
+    })
+    expect(result.messageId).toMatch(/^test-/)
+    expect(twilioCreate).not.toHaveBeenCalled()
   })
 
   it('refuses opted-out recipients', async () => {

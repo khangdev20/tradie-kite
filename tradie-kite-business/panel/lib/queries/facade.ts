@@ -140,7 +140,7 @@ function useRefreshInvoices() {
   const qc = useQueryClient()
   const { orgId, profileId } = usePanelSession()
   return useCallback(() => Promise.all([
-    'invoices', 'invoice', 'invoice-jobs', 'invoice-job', 'payments-summary',
+    'invoices', 'invoice', 'invoice-jobs', 'invoice-job', 'payments-summary', 'receivables',
     'overview', 'reports', 'customer', 'customers', 'customer-jobs',
   ].map(resource => qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, resource) }))), [qc, orgId, profileId])
 }

@@ -70,7 +70,7 @@ describe('PanelSessionGate', () => {
     vi.unstubAllGlobals()
   })
 
-  it.each(['/dashboard/payments', '/dashboard/reports'])('blocks managers from opening %s', async (route) => {
+  it.each(['/dashboard/reports'])('blocks managers from opening %s', async (route) => {
     pathname = route
     sessionResponse = { ...sessionA, role: 'manager' }
     renderGate(new QueryClient())
@@ -80,7 +80,8 @@ describe('PanelSessionGate', () => {
     expect(screen.getByRole('link', { name: 'Back to overview' }).getAttribute('href')).toBe('/dashboard')
   })
 
-  it('opens payments for the owner', async () => {
+  it.each(['manager', 'owner'] as const)('opens the role-specific payments page for %s', async (role) => {
+    sessionResponse = { ...sessionA, role }
     pathname = '/dashboard/payments'
     renderGate(new QueryClient())
     await screen.findByText('panel body')

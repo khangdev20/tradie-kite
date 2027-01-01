@@ -171,6 +171,11 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     quoteFromEnquiry: (orgId, body, idempotencyKey, ctx) =>
       post(`${org(orgId)}/quotes/from-enquiry`, body, { idempotencyKey, ...ctx }),
     archiveCall: (orgId, id, ctx) => post(`${org(orgId)}/missed-calls/${encodeURIComponent(id)}/archive`, {}, ctx),
+    listReceivables: (orgId, query, ctx) => get(`${org(orgId)}/payments/receivables`, query, ctx),
+    repeatBoard: (orgId, query, ctx) => get(`${org(orgId)}/insights/repeat`, query, ctx),
+    // A batch can submit up to 20 individually rechecked messages (3.5 s provider timeout each).
+    changeRepeat: (orgId, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/insights/repeat`, body, { idempotencyKey, ...ctx }, body.action === 'sms' ? 85_000 : 12_000),
     listCompliance: (orgId, ctx) => get(`${org(orgId)}/compliance`, undefined, ctx),
     changeCompliance: (orgId, profileId, body, idempotencyKey, ctx) =>
       post(`${org(orgId)}/compliance/${encodeURIComponent(profileId)}`, body, { idempotencyKey, ...ctx }),

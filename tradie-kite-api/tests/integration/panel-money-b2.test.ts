@@ -217,7 +217,7 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B2 money', () => {
     expect(await get(B, '/payments/summary')).toMatchObject({ invoiceCount: 2, owedCount: 1, overdueCount: 1 })
   })
 
-  it('requires the current owner for financial reads and writes, even with a valid service token', async () => {
+  it('requires the current owner for full financial reads, even with a valid service token', async () => {
     const [manager] = await sql`insert into profiles (org_id, account_id, role, display_name, status)
       values (${A.orgId}, ${B.accountId}, 'manager', 'Manager', 'active') returning id`
     const { items } = await get(A, '/payments/invoices')
@@ -226,6 +226,12 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B2 money', () => {
       for (const path of ['payments/invoices', 'payments/summary', 'reports?period=month']) {
         const res = await api.inject({ url: `/internal/orgs/${A.orgId}/${path}`, headers: actor })
         expect(res.statusCode, res.body).toBe(403)
+      }
+      if (id === manager.id) {
+        const response = await api.inject({ url: `/internal/orgs/${A.orgId}/payments/receivables`, headers: actor })
+        expect(response.statusCode, response.body).toBe(200)
+        expect(response.json().data.items).toHaveLength(4)
+        continue
       }
       const res = await api.inject({
         method: 'POST', url: `/internal/orgs/${A.orgId}/payments/invoices/${items[0].id}/remind`,

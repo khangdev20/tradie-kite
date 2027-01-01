@@ -202,6 +202,24 @@ For a first appointment send `X-Expected-Profile-Id` and `Idempotency-Key` with 
 
 **Rollout.** Apply Core migration `0034_compliance_and_review_requests.sql`. Deploy Core, customer Web and Panel with the correct HTTPS `WEB_APP_URL` and `NEXT_PUBLIC_API_URL`. Run the Business worker in `panel` mode with its database and durable Redis, Core URL and internal service token. Configure the verified line, SMS preference keys and inbound callback as in [SMS setup](../business-panel-missed-call-sms.md). Enable `SMS_REVIEW_AUTOMATION_ENABLED=true` on Core including any payment workers. The default is off. A worker heartbeat expires after 180 seconds. Wait for readiness before the owner enables invitations. Website Add-on is independent.
 
+#### ADR-0173 Phase 3B + 3C · Repeat work and accounts receivable · TRAD-241
+
+**Repeat work**
+
+- Owners and managers use `/dashboard/insights/repeat`. Read `/v1/insights/repeat?view=due|quiet|history|drafts` with optional customer or service search (`q`) and one-based `page`. Each page contains up to 20 records.
+- In Completed jobs, attach a named service and an interval of 1–3,650 days or remove the association. An interval shared with other jobs needs a new service name to change it. Due soon uses the latest completed or invoiced job per customer and service, with local calendar dates through the next 60 days including overdue services. An existing open job for that service suppresses another suggestion.
+- Quiet customers shows up to 20 customers with positive spend, no active work and no job for at least 12 months. Core ranks by paid spend, falling back to the customer record if there are no relevant invoices. Spend and full phone numbers stay in Core.
+- Review the exact selections before creating drafts or submitting reminders. Send the observed IDs and revisions, up to 20 per batch. A draft consumes a job slot, has no appointment and leaves the customer's last job date unchanged. Moving a draft to Waiting to schedule activates the same job without sending SMS.
+- Customers opt in with `START SERVICE SMS` on a verified, two-way business line. The signed callback and provider record must agree. A STOP blocks new drafts and reminders. Other SMS subscriptions do not authorise service reminders. Core checks consent, sender, content, local time (08:00 inclusive to 19:00 exclusive) and the 24-hour per-mobile limit. The preview includes masked phone endings and SMS segments. An uncertain submission stays pending for reconciliation. Never blindly resend it.
+
+**Accounts receivable**
+
+- Managers opening Payments see only the receivables list, including from an invoice deep link. The server returns issued invoices with positive unpaid balances, the customer name, reference, due date and local overdue flag, latest reminder time and reminder availability. Filter with `overdue=true` before cursor paging.
+- An invoice stays due through the end of its business-local due date across Overview, Customers, Payments and the manager view (F08). The stored overdue flag is a fallback only when the date is missing.
+- Confirm `expectedOutstandingCents` before creating a payment link or sending a reminder. Recheck the current profile and balance in Core. Only the owner can access invoice details, issue invoices, share receipts or open financial summaries and reports.
+
+**Rollout.** Apply Core migration `0035_repeat_work_and_receivables.sql` after 0034. Deploy Core before Panel. Use the existing HTTPS customer Web origin, durable Redis, SMS preference keys, signed inbound callback and verified SMS line. Validate STOP and delivery with approved test recipients before live use. Reads and writes require `X-Expected-Profile-Id`. Writes also require `Idempotency-Key`. The Website Add-on remains deferred.
+
 #### ADR-0173 Phase 1B · Quote decisions and manual reminders · TRAD-235
 
 - A quote is valid through its last local calendar day. List, detail and reminder eligibility use business time. An expiry counts once at midnight on the following local day, even across a month boundary. Accepted and declined quotes use their corresponding decision event. Win rate is accepted divided by accepted, declined and expired. Customer answer time requires both a confirmed send and a decision.
@@ -225,7 +243,10 @@ For a first appointment send `X-Expected-Profile-Id` and `Idempotency-Key` with 
 | `GET /v1/payments/summary` | O | **Built** | `/payments/summary` |
 | `GET /v1/payments/invoices?status=` | O | **Built** | `/payments/invoices` |
 | `GET /v1/payments/payouts` | O | **Deferred** | Not in ADR-0037 phase 2/3 surface |
-| `POST /v1/payments/invoices/:id/remind` | W | **Built** | via core `/sms` |
+| `GET /v1/payments/receivables` | W | **Built** | Positive balances only |
+| `POST /v1/payments/invoices/:id/remind` | W | **Built** | Confirmed open invoice balance |
+| `POST /v1/payments/invoices/:id/link` | W | **Built** | Payment link, owner only for receipts |
+| `GET /v1/insights/repeat`, `POST /v1/insights/repeat` | W | **Built** | Review, set cycle, draft, submit SMS or move to schedule |
 | `GET /v1/quotes?state=`, `GET /v1/quotes/summary` | R | **Built** | `/quotes`, `/quotes/summary` |
 | `POST /v1/quotes/:id/share` | W | **Built** | Issue a link without sending |
 | `POST /v1/quotes/:id/sent` | W | **Built** | Confirm an external send |

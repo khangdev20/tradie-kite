@@ -32,6 +32,7 @@ function panelNavigation(owner: boolean, showWebsite: boolean): PanelNavGroup[] 
         { label: 'Customers', href: '/dashboard/customers', icon: 'users' },
         { label: 'Schedule', href: '/dashboard/schedule', icon: 'calendar' },
         { label: 'Quotes', href: '/dashboard/quotes', icon: 'document' },
+        { label: 'Repeat work', href: '/dashboard/insights/repeat', icon: 'repeat' },
         { label: 'Compliance', href: '/dashboard/compliance', icon: 'shield' },
         { label: 'Reviews', href: '/dashboard/reviews', icon: 'star' },
       ],
@@ -45,6 +46,8 @@ function panelNavigation(owner: boolean, showWebsite: boolean): PanelNavGroup[] 
         { label: 'Reports', href: '/dashboard/reports', icon: 'chart' },
       ],
     })
+  } else {
+    groups.push({ label: 'Money', items: [{ label: 'Receivables', href: '/dashboard/payments', icon: 'receipt' }] })
   }
   groups.push({ label: 'Settings', items: [
     { label: 'SMS & Automations', href: '/dashboard/settings/sms', icon: 'message' },
@@ -78,7 +81,7 @@ const routeTitles: Record<string, { label: string; group?: string }> = {
   '/dashboard/insights': { label: 'Insights', group: 'Sample' },
   '/dashboard/insights/crew': { label: 'Crew insights', group: 'Sample' },
   '/dashboard/insights/leads': { label: 'Lead insights', group: 'Sample' },
-  '/dashboard/insights/repeat': { label: 'Repeat customers', group: 'Sample' },
+  '/dashboard/insights/repeat': { label: 'Repeat work', group: 'Work' },
   '/dashboard/integrations': { label: 'Integrations', group: 'Sample' },
   '/dashboard/plan': { label: 'Plan', group: 'Sample' },
   '/dashboard/settings/sms': { label: 'SMS & Automations', group: 'Settings' },
@@ -102,7 +105,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const showWebsite = session.websiteAddonEnabled === true && session.hasWebsitePlan === true
   const groups = panelNavigation(session.role === 'owner', showWebsite)
   const workspace = panelWorkspace(session)
-  const current = routeTitles[pathname] ?? { label: 'Business Panel' }
+  const current = session.role === 'manager' && pathname === '/dashboard/payments'
+    ? { label: 'Receivables', group: 'Money' }
+    : routeTitles[pathname] ?? { label: 'Business Panel' }
 
   const accountMenu = (
     <AccountMenu

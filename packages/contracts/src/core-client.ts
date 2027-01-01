@@ -1,6 +1,7 @@
 import type { StorefrontSnapshot } from './events'
 import type { EntitlementKey } from '@tradiemate/domain'
 import type {
+  RepeatAction, RepeatBoard, RepeatQuery, RepeatResult, ReceivablesQuery, Receivables,
   ComplianceList, ComplianceWrite, ComplianceResult, ReviewSettings, ReviewSettingsWrite,
   SmsSettings, SmsSettingsWrite, QuoteFromEnquiry, MissedCalls, ImportPreview, ImportCommit, ImportResult,
   CreateJobFromEnquiryBody,
@@ -96,6 +97,9 @@ export interface CoreApiClient {
   /** POST /internal/orgs/:orgId/jobs/from-enquiry */
   quoteFromEnquiry?(orgId: string, input: QuoteFromEnquiry, key: string, ctx: CoreCallContext): Promise<{ quoteId: string; customerId: string }>
   archiveCall?(orgId: string, id: string, ctx: CoreCallContext): Promise<{ id: string }>
+  listReceivables(orgId: string, query: ReceivablesQuery, ctx: CoreCallContext): Promise<Receivables>
+  repeatBoard(orgId: string, query: RepeatQuery, ctx: CoreCallContext): Promise<RepeatBoard>
+  changeRepeat(orgId: string, body: RepeatAction, key: string, ctx: CoreCallContext): Promise<RepeatResult>
   listCompliance(orgId: string, ctx: CoreCallContext): Promise<ComplianceList>
   changeCompliance(orgId: string, profileId: string, body: ComplianceWrite, key: string, ctx: CoreCallContext): Promise<ComplianceResult>
   reviewSettings(orgId: string, ctx: CoreCallContext): Promise<ReviewSettings>
@@ -183,6 +187,7 @@ export function unsupportedCoreFacade(): Pick<
   CoreApiClient,
   | 'listCustomers' | 'getCustomer' | 'listCustomerJobs' | 'getPaymentsSummary' | 'listInvoices' | 'getReports'
   | 'getOverview' | 'getSchedule' | 'getQuotesSummary' | 'listQuotes' | 'getReviewsSummary'
+  | 'listReceivables' | 'repeatBoard' | 'changeRepeat'
   | 'listCompliance' | 'changeCompliance' | 'reviewSettings' | 'changeReviewSettings'
   | 'listReviews' | 'getPanelContext' | 'updateCustomerNotes' | 'scheduleJob' | 'assignJob' | 'nudgeQuotes'
   | 'replyToReview' | 'remindInvoice' | 'switchProfile'
@@ -224,6 +229,9 @@ export function unsupportedCoreFacade(): Pick<
     createCustomer: notWired('createCustomer'),
     createJob: notWired('createJob'),
     updateCustomerNotes: notWired('updateCustomerNotes'),
+    listReceivables: notWired('listReceivables'),
+    repeatBoard: notWired('repeatBoard'),
+    changeRepeat: notWired('changeRepeat'),
     listCompliance: notWired('listCompliance'),
     changeCompliance: notWired('changeCompliance'),
     reviewSettings: notWired('reviewSettings'),

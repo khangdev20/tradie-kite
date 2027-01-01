@@ -113,6 +113,7 @@ export type TransactionalSmsInput = {
   to: string
   timezone?: string
 } & (
+  | { purpose: 'service_reminder'; beforeServiceSend: () => Promise<{ from: string; body: string }> }
   | { purpose: 'review_request'; beforeReviewSend: () => Promise<{ from: string; body: string }> }
   | {
       purpose: Exclude<SmsPurpose, 'review_request'> | 'schedule_change'
@@ -134,9 +135,10 @@ export async function sendTransactionalSms(input: TransactionalSmsInput): Promis
   }
   assertQuietHours(input.purpose, timezone)
   await assertRateLimits(input.orgId, phone ?? input.to)
-  if (input.purpose === 'review_request' || input.purpose === 'quote_nudge' || input.purpose === 'schedule_change') {
+  if (input.purpose === 'service_reminder' || input.purpose === 'review_request' || input.purpose === 'quote_nudge' || input.purpose === 'schedule_change') {
     if (!phone) throw unavailable()
-    const prepared = input.purpose === 'review_request' ? await input.beforeReviewSend() : {
+    const prepared = input.purpose === 'service_reminder' ? await input.beforeServiceSend()
+      : input.purpose === 'review_request' ? await input.beforeReviewSend() : {
       body: input.body,
       from: input.purpose === 'quote_nudge' ? await input.beforeQuoteSend?.() : await input.beforeScheduleSend?.(),
     }
@@ -151,7 +153,8 @@ export async function sendTransactionalSms(input: TransactionalSmsInput): Promis
   await assertPanelSmsAllowed(input.orgId, input.to)
 
   const body = input.body
-  const c = getClient()
+  // CI supplies credentials for webhook verification, not for sending transactional messages.
+  const c = env.NODE_ENV === 'test' ? null : getClient()
   const from = process.env.TWILIO_FROM_NUMBER
 
   if (!c || !from) {

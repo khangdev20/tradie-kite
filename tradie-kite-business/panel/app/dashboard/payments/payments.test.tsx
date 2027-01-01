@@ -197,12 +197,20 @@ describe('ADR-0156 · Invoice operations', () => {
     return { calls, qc, writes }
   }
 
-  it('denies managers including deep links without requesting financial data', () => {
+  it('limits manager deep links to the outstanding projection and confirms the current balance', async () => {
     viewer.role = 'manager'
     viewer.query = 'invoice=' + invoice.id
-    const { calls } = setup()
-    expect(screen.getByRole('alert').textContent).toContain('owner')
-    expect(calls).not.toHaveBeenCalled()
+    const { calls, writes } = setup(url => url.startsWith('/v1/payments/receivables')
+      ? Response.json({ items: [{ id: invoice.id, number: invoice.number, customerName: invoice.customerName,
+          owedCents: 51500, dueAt: invoice.dueAt, overdue: true, lastRemindedAt: null, canRemind: true }], nextCursor: null })
+      : undefined)
+    await click('Overdue only')
+    await click('Send reminder')
+    expect(screen.getByRole('dialog').textContent).toContain('$515')
+    expect(screen.queryByText('New invoice')).toBeNull()
+    expect(calls.mock.calls.every(([url]) => url.startsWith('/v1/payments/receivables'))).toBe(true)
+    expect(calls.mock.calls.at(-1)?.[0]).toContain('overdue=true')
+    expect(writes()).toHaveLength(0)
   })
 
   it('opens only the requested invoice, never another returned id', async () => {

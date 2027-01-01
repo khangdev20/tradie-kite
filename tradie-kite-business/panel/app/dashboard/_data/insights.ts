@@ -53,17 +53,3 @@ export const crewInsights = [
     work: "$16,110", callbacks: "3 of 58", note: "Most of the drain jobs. Two of the call-backs were the same blocked drain in Milton.",
   },
 ];
-
-export const repeatDue: { work: string; customer: string; due: string; dueTone: "warning" | "neutral"; value: string; action: string }[] = [
-  { work: "Backflow test (yearly)", customer: "14 customers", due: "Due this month", dueTone: "warning", value: "$3,080", action: "Text all 14" },
-  { work: "Hot water over 8 years old", customer: "9 customers", due: "Likely to fail soon", dueTone: "neutral", value: "$12,780", action: "Offer a check" },
-  { work: "Grease trap (every 6 weeks)", customer: "Hamilton Cafe", due: "Due 15 Dec", dueTone: "warning", value: "$640", action: "Book it" },
-  { work: "Annual gas check", customer: "6 customers", due: "Due in January", dueTone: "neutral", value: "$1,080", action: "Remind in Jan" },
-];
-
-export const repeatQuiet: [string, string, string][] = [
-  ["Milton Court BC", "14 jobs · last in Oct", "$8,420"],
-  ["George Hall", "4 jobs · 3 rentals · last in Oct", "$1,960"],
-  ["Belinda Ross", "3 jobs · last 14 months ago", "$1,410"],
-  ["Coorparoo Dental", "5 jobs · last 13 months ago", "$2,150"],
-];

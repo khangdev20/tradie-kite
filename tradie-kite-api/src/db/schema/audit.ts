@@ -21,6 +21,8 @@ export const auditLog = pgTable('audit_log', {
 }, (t) => [
   primaryKey({ name: 'audit_log_id_at_pk', columns: [t.id, t.at] }),
   unique('audit_log_org_id_id_at_key').on(t.orgId, t.id, t.at),
+  index('audit_last_invoice_reminder').on(t.orgId, t.entityId, t.at.desc())
+    .where(sql`${t.action} = 'invoice.reminded' and ${t.entity} = 'invoice'`),
   index('audit_log_org_id_at_idx').on(t.orgId, t.at.desc()),
   check('audit_log_source_check', sql`${t.source} in ('app', 'panel', 'website', 'webhook', 'worker')`),
 ])

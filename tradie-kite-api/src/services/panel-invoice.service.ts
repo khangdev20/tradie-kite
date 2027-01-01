@@ -14,10 +14,11 @@ import { AppError } from '../utils/errors'
 import { issueDocumentLink } from './customer-link.service'
 import { InternalAuditService } from './internal-audit.service'
 import type { ResolvedOrg } from './internal-org.service'
+import { invoiceDates } from './invoice-dates'
 import { issueInvoice } from './invoice-issue.service'
 import { invoiceInOrg, lockInvoice } from './invoice-lifecycle.service'
 import { prepareInvoiceDraft, readInvoiceIssuer, writeInvoiceDraft } from './invoice-write.service'
-import { panelWriteIntent, requirePanelOwner, type PanelWriteContext } from './panel-create.service'
+import { panelWriteIntent, requirePanelActor, requirePanelOwner, type PanelWriteContext } from './panel-create.service'
 import { acceptedJobQuotes } from './quote.service'
 
 async function requireInvoiceOwner(tx: DbTransaction, org: ResolvedOrg, profileId: string) {
@@ -91,11 +92,12 @@ function outstanding(row: Pick<typeof invoices.$inferSelect, 'status' | 'totalCe
 export function getPanelInvoice(org: ResolvedOrg, profileId: string, id: string) {
   return db.transaction(async tx => {
     await requireInvoiceOwner(tx, org, profileId)
+    const dates = invoiceDates(org.orgId)
     const [invoice] = await tx.select({
-      id: invoices.id, status: invoices.status, number: invoices.invoiceNumber, jobId: invoices.jobId,
+      id: invoices.id, status: dates.status, number: invoices.invoiceNumber, jobId: invoices.jobId,
       jobTitle: jobs.title, customerId: invoices.customerId, customerName: customers.name,
       subtotalCents: invoices.subtotalCents, gstCents: invoices.gstCents, totalCents: invoices.totalCents,
-      paidCents: invoices.paidCents, issuedAt: invoices.issuedAt, dueAt: invoices.dueAt,
+      paidCents: invoices.paidCents, issuedAt: invoices.issuedAt, dueAt: dates.dueAt,
       sentAt: invoices.sentAt, paidAt: invoices.paidAt, quoteId: quotes.id,
       approvedLineCount: sql<number>`(select count(*)::int from ${quoteItems}
         where ${quoteItems.orgId} = ${invoices.orgId} and ${quoteItems.quoteId} = ${quotes.id} and ${quoteItems.isSelected})`,
@@ -130,7 +132,9 @@ export function changePanelInvoice(org: ResolvedOrg, ctx: PanelWriteContext, com
   const { action } = command
   const intent = panelWriteIntent(orgId, ctx, action, command)
   return db.transaction(async tx => {
-    await requireInvoiceOwner(tx, org, profileId)
+    const collector = action === 'invoice.link_issued' ? await requirePanelActor(tx, org, profileId) : null
+    if (!collector) await requireInvoiceOwner(tx, org, profileId)
+    if (collector && !collector.onboarded) throw new AppError('Complete business setup.', 403, 'ONBOARDING_INCOMPLETE')
     const saved = await intent.claim(tx)
     if (saved) {
       if (action === 'invoice.link_issued') {
@@ -150,6 +154,9 @@ export function changePanelInvoice(org: ResolvedOrg, ctx: PanelWriteContext, com
     } else {
       id = command.id
       const invoice = await lockInvoice(tx, { orgId, invoiceId: id })
+      if (collector?.role === 'manager' && outstanding(invoice) <= 0) {
+        throw new AppError('Open invoice not found.', 404, 'INVOICE_NOT_FOUND')
+      }
       const issue = action === 'invoice.issued'
       if (!issue && !['SENT', 'OVERDUE', 'PAID'].includes(invoice.status)) {
         throw new AppError('Only issued invoices and receipts can be shared.', 409, 'INVOICE_NOT_ISSUED')
@@ -169,7 +176,7 @@ export function changePanelInvoice(org: ResolvedOrg, ctx: PanelWriteContext, com
       }
     }
     await InternalAuditService.write({
-      orgId, accountId: ownerId, requestId, profileId, entity: 'invoice', entityId: id, action,
+      orgId, accountId: collector?.accountId ?? ownerId, requestId, profileId, entity: 'invoice', entityId: id, action,
     }, tx)
     const result = panelInvoiceSavedSchema.parse({ id })
     await intent.complete(tx, result)

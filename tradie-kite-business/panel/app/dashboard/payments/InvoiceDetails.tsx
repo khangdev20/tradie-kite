@@ -61,6 +61,8 @@ export function InvoiceDetails({ id, job, onClose }: InvoiceSelection & { onClos
       <ConfirmAction
         action={step.name}
         invoice={step.snapshot}
+        amount={step.name === 'issue' ? step.snapshot.totalCents - step.snapshot.paidCents : step.snapshot.outstandingCents}
+        showTotal={!step.snapshot.paidCents}
         onCancel={back}
         onReload={reload}
         onSuccess={message => { setNotice(message); back() }}
@@ -155,9 +157,11 @@ export function InvoiceDetails({ id, job, onClose }: InvoiceSelection & { onClos
   )
 }
 
-function ConfirmAction({ action, invoice, onCancel, onReload, onSuccess }: {
+export function ConfirmAction({ action, invoice, onCancel, onReload, onSuccess, amount, showTotal }: {
   action: 'issue' | 'remind'
-  invoice: PanelInvoiceDetail
+  invoice: Pick<PanelInvoiceDetail, 'id' | 'number' | 'customerName'>
+  amount: number
+  showTotal?: boolean
   onCancel: () => void
   onReload: () => void
   onSuccess: (message: string) => void
@@ -168,7 +172,6 @@ function ConfirmAction({ action, invoice, onCancel, onReload, onSuccess }: {
   const issuing = action === 'issue'
   const { error, isPending } = issuing ? issue : remind
   const changed = error instanceof PanelApiError && error.status === 409
-  const amount = issuing ? invoice.totalCents - invoice.paidCents : invoice.outstandingCents
 
   function submit() {
     const body = { id: invoice.id, expectedOutstandingCents: amount }
@@ -191,7 +194,7 @@ function ConfirmAction({ action, invoice, onCancel, onReload, onSuccess }: {
         <strong>{invoice.number}</strong> · {invoice.customerName}
       </p>
       <p className="text-sm text-foreground">
-        {issuing && !invoice.paidCents ? 'Total' : 'Outstanding'} · <strong>{formatAUD(amount)}</strong>
+        {issuing && showTotal ? 'Total' : 'Outstanding'} · <strong>{formatAUD(amount)}</strong>
       </p>
       <p className="text-sm text-muted-foreground">
         {issuing

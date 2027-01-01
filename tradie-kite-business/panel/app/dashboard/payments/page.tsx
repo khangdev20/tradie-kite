@@ -12,12 +12,15 @@ import { Button } from '../../../components/ui/button'
 import { usePanelSession } from '../../panel-session'
 import { usePaymentsSummary } from '../../../lib/queries/facade'
 import { toPaymentMetrics } from '../../../lib/adapters/payments'
+import { Receivables } from './Receivables'
 import { PaymentTables } from './PaymentTables'
 import { InvoiceDraft } from './InvoiceDraft'
 import { InvoiceDetails, type InvoiceSelection } from './InvoiceDetails'
 
 export default function PaymentsPage() {
-  if (usePanelSession().role !== 'owner') {
+  const { role } = usePanelSession()
+  if (role === 'manager') return <Receivables />
+  if (role !== 'owner') {
     return (
       <PanelPage title="Payments">
         <ForbiddenState message="Only the owner can see payments." />

@@ -708,7 +708,8 @@ describe.skipIf(!fixtureUrl)('ADR-0156 Panel operations', () => {
         for (const res of [
           await denied('invoice-jobs'), await denied('invoice-jobs/' + body.jobId), await denied('invoices/' + id),
           await denied('invoices/preview', body), await denied('invoices', { ...body, expectedTotalCents: 10000 }),
-          await denied(`invoices/${id}/issue`, amount), await denied(`invoices/${id}/link`, amount),
+          await denied(`invoices/${id}/issue`, amount),
+          ...(actor === manager ? [] : [await denied(`invoices/${id}/link`, amount)]),
         ]) expect(res.statusCode, res.body).toBe(403)
       }
       const foreign = await invoiceJob('Private', 'COMPLETED', other)

@@ -6,7 +6,7 @@ import { smsPreferences as prefs } from '../../db/schema/sms-preferences'
 import { idempotencyKeys } from '../../db/schema/audit'
 import { AppError } from '../../utils/errors'
 import { InternalAuditService } from '../internal-audit.service'
-import { CONSENT_VERSION, DAY, keys, mac, mobile, PURPOSE, QUOTE_VERSION, REVIEW_VERSION, SCHEDULE_VERSION, unavailable } from './config'
+import { CONSENT_VERSION, DAY, keys, mac, mobile, PURPOSE, QUOTE_VERSION, REVIEW_VERSION, SERVICE_VERSION, SCHEDULE_VERSION, unavailable } from './config'
 
 type Row = typeof prefs.$inferSelect
 export function consented(row: Row, now: Date) {
@@ -76,7 +76,7 @@ async function stop(tx: DbTransaction, orgId: string, id: string, source: 'link'
 }
 
 // A missed call, a CRM import and a generic START are never evidence of consent.
-export function inboundChoice(orgId: string, phone: string, event: string, optedInAt: Date | null, purpose: typeof PURPOSE | 'quote_nudge' | 'schedule_change' | 'review_request' = PURPOSE) {
+export function inboundChoice(orgId: string, phone: string, event: string, optedInAt: Date | null, purpose: typeof PURPOSE | 'quote_nudge' | 'schedule_change' | 'review_request' | 'service_reminder' = PURPOSE) {
   return withTenant(orgId, () => db.transaction(async tx => {
     if (!await claimEvent(tx, orgId, event)) return
     const row = await preference(tx, orgId, phone, true)
@@ -85,12 +85,15 @@ export function inboundChoice(orgId: string, phone: string, event: string, opted
     const quote = purpose === 'quote_nudge'
     const schedule = purpose === 'schedule_change'
     const review = purpose === 'review_request'
-    const previous = review ? row.reviewConsentAt : schedule ? row.scheduleConsentAt : quote ? row.quoteConsentAt : row.consentAt
-    const version = review ? REVIEW_VERSION : schedule ? SCHEDULE_VERSION : quote ? QUOTE_VERSION : CONSENT_VERSION
+    const service = purpose === 'service_reminder'
+    const previous = service ? row.serviceConsentAt : review ? row.reviewConsentAt : schedule ? row.scheduleConsentAt : quote ? row.quoteConsentAt : row.consentAt
+    const version = service ? SERVICE_VERSION : review ? REVIEW_VERSION : schedule ? SCHEDULE_VERSION : quote ? QUOTE_VERSION : CONSENT_VERSION
     const time = optedInAt.getTime()
     if (!Number.isFinite(time) || time > Date.now() || time < Date.now() - 300_000 ||
         (row.stoppedAt && row.stoppedAt >= optedInAt) || (previous && previous >= optedInAt)) return
-    await tx.update(prefs).set(review
+    await tx.update(prefs).set(service
+      ? { serviceConsentAt: optedInAt, serviceConsentSource: 'inbound_keyword', serviceConsentVersion: version }
+      : review
       ? { reviewConsentAt: optedInAt, reviewConsentSource: 'inbound_keyword', reviewConsentVersion: version }
       : schedule
       ? { scheduleConsentAt: optedInAt, scheduleConsentSource: 'inbound_keyword', scheduleConsentVersion: version }
@@ -124,7 +127,25 @@ export async function unsubscribe(token: string) {
     // An old link is still valid after a fresh opt-in. A retry without any change is a no-op.
     const [row] = await tx.select().from(prefs).where(and(eq(prefs.orgId, orgId), eq(prefs.id, id))).for('update')
     if (!row) throw invalidLink()
-    if (!row.stoppedAt || [row.consentAt, row.quoteConsentAt].some(at => at && at > row.stoppedAt!)) await stop(tx, orgId, id, 'link')
+    const choices = [row.consentAt, row.quoteConsentAt, row.scheduleConsentAt, row.reviewConsentAt, row.serviceConsentAt]
+    if (!row.stoppedAt || choices.some(at => at && at > row.stoppedAt!)) await stop(tx, orgId, id, 'link')
   }))
   return { stopped: true }
+}
+
+// Number hashes stay inside Core. Read a page in one query, including previous key versions.
+export async function preferenceRows(tx: DbTransaction | typeof db, orgId: string, phones: string[]) {
+  const ring = keys()
+  if (!await readable(tx, orgId)) throw unavailable()
+  if (!ring.length || !phones.length) return new Map<string, Row | undefined>()
+  const hashes = new Map([...new Set(phones)].map(phone =>
+    [phone, ring.map(k => mac(k.secret, `number:${orgId}:${phone}`))]))
+  const rows = await tx.select().from(prefs).where(and(eq(prefs.orgId, orgId),
+    inArray(prefs.phoneHash, [...hashes.values()].flat())))
+  const byHash = new Map(rows.map(row => [row.phoneHash, row]))
+  return new Map([...hashes].map(([phone, values]) => {
+    const matches = values.map(h => byHash.get(h)).filter(Boolean)
+    if (matches.length > 1) throw unavailable()
+    return [phone, matches[0]]
+  }))
 }

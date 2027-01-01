@@ -91,6 +91,8 @@ export const jobs = pgTable('jobs', {
   check('jobs_quoted_minutes_check', sql`${table.quotedMinutes} >= 0`),
   index('jobs_tradie_status_idx').on(table.tradieId, table.status),
   index('jobs_tradie_scheduled_idx').on(table.tradieId, table.scheduledAt),
+  index('jobs_repeat_completed').on(table.orgId, table.customerId, table.jobTypeId, table.completedAt.desc())
+    .where(sql`${table.status} in ('COMPLETED','INVOICED')`),
   index('jobs_customer_idx').on(table.customerId),
   index('jobs_tracking_token_idx').on(table.trackingToken),
   index('jobs_status_scheduled_idx').on(table.status, table.scheduledAt),

@@ -1,9 +1,8 @@
-import { and, eq, inArray } from 'drizzle-orm'
 import { db, type DbTransaction } from '../../config/db'
 import { env } from '../../config/env'
 import { smsPreferences as prefs } from '../../db/schema/sms-preferences'
-import { keys, lines, mac, origin, QUOTE_VERSION, unavailable } from './config'
-import { preference, readable } from './preferences'
+import { keys, lines, origin, QUOTE_VERSION, unavailable } from './config'
+import { preference, preferenceRows } from './preferences'
 
 export function quoteLine(orgId: string) {
   const line = lines().find(l => l.orgId === orgId)
@@ -19,20 +18,10 @@ function authorised(row: typeof prefs.$inferSelect | undefined) {
     ? row.quoteConsentAt.toISOString() : null
 }
 
-// Number hashes stay inside Core. Read a page in one query, including previous key versions.
 export async function reminderPermissions(orgId: string, phones: string[]) {
-  const ring = keys()
-  if (!ring.length || !await readable(db, orgId)) throw unavailable()
-  const hashes = new Map([...new Set(phones)].map(phone =>
-    [phone, ring.map(k => mac(k.secret, `number:${orgId}:${phone}`))]))
-  const rows = await db.select().from(prefs).where(and(eq(prefs.orgId, orgId),
-    inArray(prefs.phoneHash, [...hashes.values()].flat())))
-  const byHash = new Map(rows.map(row => [row.phoneHash, row]))
-  return new Map([...hashes].map(([phone, values]) => {
-    const matches = values.map(h => byHash.get(h)).filter(Boolean)
-    if (matches.length > 1) throw unavailable()
-    return [phone, authorised(matches[0])]
-  }))
+  if (!keys().length) throw unavailable()
+  const rows = await preferenceRows(db, orgId, phones)
+  return new Map([...rows].map(([phone, row]) => [phone, authorised(row)]))
 }
 
 export async function lockReminderPermission(tx: DbTransaction, orgId: string, phone: string) {

@@ -1003,3 +1003,50 @@ export type ListReviewsQuery = z.infer<typeof listReviewsQuerySchema>
 export type AssignJobBody = z.infer<typeof assignJobBodySchema>
 export type PanelProfile = z.infer<typeof panelProfileSchema>
 export type PanelContextResponse = z.infer<typeof panelContextResponseSchema>
+
+// ADR-0173. This allowlist is independent of the owner invoice schema.
+export const receivablesQuerySchema = cursorQuerySchema.extend({ overdue: z.literal('true').optional() }).strict()
+export const receivablesSchema = cursorPageSchema(z.object({
+  id: uuid, number: z.string(), customerName: z.string().nullable(), owedCents: z.number().int().positive(),
+  dueAt: isoDateTime.nullable(), overdue: z.boolean(), lastRemindedAt: isoDateTime.nullable(),
+  canRemind: z.boolean(),
+}))
+export type ReceivablesQuery = z.infer<typeof receivablesQuerySchema>
+export type Receivables = z.infer<typeof receivablesSchema>
+
+const workView = z.enum(['due', 'quiet', 'history', 'drafts'])
+export const repeatQuerySchema = z.object({
+  view: workView, q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+}).strict()
+const workRow = z.object({
+  id: uuid, title: z.string(), customer: z.string(), lastOn: dayString, dueOn: dayString.nullable(),
+  service: z.string().nullable(), days: z.number().int().positive().nullable(),
+  phoneSuffix: z.string().nullable(), revision: z.string().length(64),
+  canDraft: z.boolean(), state: z.enum(['ready', 'stopped', 'no_consent', 'unavailable', 'quiet_hours',
+    'not_mobile', 'sent', 'pending', 'recent', 'draft', 'history']),
+  sms: z.string().nullable(), segments: z.number().int().nonnegative(),
+})
+export const repeatBoardSchema = z.object({
+  rows: z.array(workRow), hasMore: z.boolean(), today: dayString, timezone: z.string(),
+})
+const selectedWork = z.array(z.object({ id: uuid, revision: z.string().length(64) }).strict())
+  .min(1).max(20).refine(rows => new Set(rows.map(r => r.id)).size === rows.length)
+const repeatBatch = { view: z.enum(['due', 'quiet']), rows: selectedWork }
+export const repeatActionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('cycle'), id: uuid, revision: z.string().length(64),
+    cycle: z.object({ service: z.string().trim().min(1).max(80).regex(/^[^\x00-\x1f]+$/),
+      days: z.number().int().min(1).max(3650) }).strict().nullable() }).strict(),
+  z.object({ action: z.literal('schedule'), id: uuid, revision: z.string().length(64) }).strict(),
+  z.object({ action: z.literal('draft'), ...repeatBatch }).strict(),
+  z.object({ action: z.literal('sms'), ...repeatBatch }).strict(),
+])
+export const repeatResultSchema = z.object({
+  changed: z.number().int().nonnegative(), uncertain: z.number().int().nonnegative(),
+  skipped: z.number().int().nonnegative(),
+})
+export type RepeatQuery = z.infer<typeof repeatQuerySchema>
+export type RepeatRow = z.infer<typeof workRow>
+export type RepeatBoard = z.infer<typeof repeatBoardSchema>
+export type RepeatAction = z.infer<typeof repeatActionSchema>
+export type RepeatResult = z.infer<typeof repeatResultSchema>

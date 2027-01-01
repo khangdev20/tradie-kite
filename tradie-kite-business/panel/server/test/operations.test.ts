@@ -287,6 +287,27 @@ describe('Panel invoices (ADR-0156)', () => {
   const reads = ['summary', 'invoices', 'invoices/' + id, 'invoice-jobs', 'invoice-jobs/' + jobId]
   const posts = ['invoices/preview', 'invoices', ...['issue', 'link', 'remind'].map(action => 'invoices/' + id + '/' + action)]
 
+  it('strips owner fields from the manager projection and forwards confirmed collection actions', async () => {
+    const fetchCore = vi.fn<typeof fetch>()
+    vi.stubGlobal('fetch', fetchCore)
+    const app = buildApp(options('manager'))
+    const item = { id, customerName: 'Sam', number: detail.number, dueAt: null, overdue: false,
+      owedCents: 10000, lastRemindedAt: null, canRemind: true }
+    try {
+      fetchCore.mockResolvedValueOnce(result({ items: [{ ...detail, ...item }], nextCursor: null, paidThisMonthCents: 80000 }))
+      const res = await app.inject({ url: '/v1/payments/receivables', headers })
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toEqual({ items: [item], nextCursor: null })
+      for (const [action, response] of [['link', link], ['remind', { messageId: 'sent' }]] as const) {
+        fetchCore.mockResolvedValueOnce(result(response))
+        const reply = await app.inject({ method: 'POST', url: '/v1/payments/invoices/' + id + '/' + action,
+          headers, payload: balance })
+        expect(reply.statusCode).toBe(200)
+        expect(reply.json()).toEqual(response)
+      }
+    } finally { await app.close() }
+  })
+
   it('rechecks mixed-role reads and hides nested balances even if an owner session was cached', async () => {
     const config = options('owner')
     const fresh = options('manager').verifier
@@ -312,7 +333,7 @@ describe('Panel invoices (ADR-0156)', () => {
     } finally { await app.close() }
   })
 
-  it.each(['manager', 'tradie'] as const)('blocks a %s on all financial reads, previews and writes', async role => {
+  it.each(['manager', 'tradie'] as const)('blocks a %s on owner-only financial reads, previews and writes', async role => {
     const fetchCore = vi.fn()
     vi.stubGlobal('fetch', fetchCore)
     const app = buildApp(options(role))
@@ -322,6 +343,7 @@ describe('Panel invoices (ADR-0156)', () => {
       }
       expect((await app.inject({ url: '/v1/reports?period=month', headers })).statusCode).toBe(403)
       for (const path of posts) {
+        if (role === 'manager' && (path.endsWith('/link') || path.endsWith('/remind'))) continue
         expect((await app.inject({ method: 'POST', url: '/v1/payments/' + path, headers, payload: {} })).statusCode).toBe(403)
       }
       expect(fetchCore).not.toHaveBeenCalled()
