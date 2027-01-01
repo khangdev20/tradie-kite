@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA Report — ADR-0182 Business Panel Stitch Field-Clarity (Stage 2 Gate)</title>
+  <style>
+    :root {
+      --bg: #FAFAF8;
+      --surface: #FFFFFF;
+      --surface-soft: #F4F3EF;
+      --border: #E8E6E0;
+      --text: #1A1A1A;
+      --muted: #5A5955;
+      --primary: #2E6B45;
+      --primary-soft: #EAF3DE;
+      --warn: #8A5203;
+      --warn-soft: #FAEEDA;
+      --info: #1D63A8;
+      --info-soft: #E6F1FB;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 24px 64px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+    main { max-width: 1120px; margin: 0 auto; }
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+    h2 { margin: 28px 0 12px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+    p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .badge {
+      display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 9999px;
+      font-size: 12px; font-weight: 600;
+    }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .badge.ok { background: var(--primary-soft); color: var(--primary); }
+    .badge.info { background: var(--info-soft); color: var(--info); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      margin-bottom: 20px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-soft); font-weight: 600; color: var(--text); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; background: var(--surface-soft); padding: 2px 6px; border-radius: 4px;
+    }
+    figure {
+      margin: 16px 0 24px; padding: 14px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--surface);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    figure img { width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid var(--border); }
+    figcaption { margin-top: 12px; font-size: 13px; color: var(--muted); }
+    figcaption strong { color: var(--text); }
+    a { color: var(--primary); text-decoration: none; font-weight: 500; }
+    a:hover { text-decoration: underline; }
+    ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+    li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>ADR-0182 · Business Panel Stitch <code>TradieKite Field-Clarity</code> (Phase 0 / Stage 2 Gate)</h1>
+      <p>
+        Pre-decision design contract, ADR proposal, and Zero-Remnant baseline audit for standardising
+        <code>tradie-kite-business/panel</code> to Stitch project <code>16908565270069993817</code>
+        (<code>TradieKite Business Panel Redesign</code>). No production source code has been modified pending human sign-off.
+      </p>
+      <div class="badges">
+        <span class="badge warn">STATUS: PENDING_HUMAN_APPROVAL</span>
+        <span class="badge ok">Design System: TradieKite Field-Clarity</span>
+        <span class="badge info">Stitch Project: 16908565270069993817 (19 screens)</span>
+        <span class="badge info">Baseline: 67 legacy style hits in 20 active files</span>
+        <span class="badge ok">ADR Commit: 2061fad</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>1. Scope &amp; Deliverables in Phase 0</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Artifact</th>
+            <th>Purpose</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><a href="../../decisions/2027-01-01-business-panel-stitch-field-clarity.md"><code>docs/decisions/2027-01-01-business-panel-stitch-field-clarity.md</code></a></td>
+            <td>ADR-0182 proposal (Field-Clarity tokens, canonical 17-screen shell, <code>lucide-react</code>, ChronoKit theme sync, Zero-Remnant Gate, WCAG AA A11y audit).</td>
+            <td><code>PENDING_HUMAN_APPROVAL</code></td>
+          </tr>
+          <tr>
+            <td><a href="../../design/business-panel-stitch-field-clarity.md"><code>docs/design/business-panel-stitch-field-clarity.md</code></a></td>
+            <td>Version-controlled Field-Clarity design contract (colours, typography, spacing, radius, elevation, 1-to-1 Lucide icon map, AU voice).</td>
+            <td>Verified</td>
+          </tr>
+          <tr>
+            <td><code>.stitch/DESIGN.md</code> (local, gitignored)</td>
+            <td>Local Stitch design system specification for the <code>stitch-design</code> skill.</td>
+            <td>Synced</td>
+          </tr>
+          <tr>
+            <td><a href="../../decisions/README.md"><code>docs/decisions/README.md</code></a></td>
+            <td>Registered ADR-0182 in the Business Panel index and marked ADR-0179 Light Dashboard as proposed to be superseded.</td>
+            <td>Updated</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>2. Verification Checks &amp; Still Unverified</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Check</th>
+            <th>Expected</th>
+            <th>Observed</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Stitch MCP verification (<code>get_project</code>, <code>list_screens</code>, <code>list_design_systems</code>, <code>download_file</code>)</td>
+            <td>Connect cleanly to <code>projects/16908565270069993817</code> and extract tokens + all 19 screens.</td>
+            <td>PASS — retrieved <code>TradieKite Field-Clarity</code> tokens and 19 screens; identified duplicate <code>Airy SaaS</code> variant and <code>tradie-kite-web</code> Public Quote boundary.</td>
+          </tr>
+          <tr>
+            <td>Zero-Remnant baseline scan on active <code>tradie-kite-business/panel</code></td>
+            <td>Inventory all old Neutral / hardcoded Tailwind colour &amp; <code>backdrop-blur</code> traces to eliminate in Phases 1–5a.</td>
+            <td>PASS — captured 67 matches across 20 active files (target at Phase 6: 0).</td>
+          </tr>
+          <tr>
+            <td>Stage 2 safety check (<code>git diff</code>)</td>
+            <td>Zero edits to Panel/Web/App/API source code prior to ADR-0182 approval.</td>
+            <td>PASS — documentation &amp; QA artifacts only.</td>
+          </tr>
+          <tr>
+            <td>Implementation checks (Phases 1–6)</td>
+            <td>Panel build/tests, Playwright 320–1440px screenshots, Accessibility Tree snapshots, Zero-Remnant Gate = 0.</td>
+            <td>UNVERIFIED — intentionally blocked until human approval of ADR-0182.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>3. Visual Evidence (Simulated Stitch Design Data &amp; Baseline Scan)</h2>
+
+      <figure>
+        <img src="./adr-0182-and-remnant-scan.png" alt="Rendered summary of ADR-0182 pending human approval alongside the Zero-Remnant baseline scan listing 67 old design style hits across 20 active Panel files" />
+        <figcaption>
+          <strong>Action:</strong> Rendered ADR-0182 proposal header, Field-Clarity colour swatches, and live grep baseline output from <code>tradie-kite-business/panel</code>.<br />
+          <strong>Expected:</strong> ADR status clearly marked <code>PENDING_HUMAN_APPROVAL</code> and exact remnant file counts recorded.<br />
+          <strong>Observed:</strong> ADR-0182 formatted to template with Decisions &amp; Serious Impacts checklists; 67 hardcoded style/colour hits logged across 20 active files.
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./stitch-overview-1440.png" alt="Stitch design target for Owner Overview at 1440 by 1024 pixels showing Warm Sunlight Off-White canvas, Forest Green primary button, 4 KPI cards, weekly revenue chart, Needs attention list, and Today's schedule" />
+        <figcaption>
+          <strong>Action:</strong> Rendered canonical Stitch <code>Overview</code> screen (<code>node_944226677019912329</code>) at <code>1440×1024</code> via headless Chrome (<em>simulated Stitch design data — Mitchell Trade Services</em>).<br />
+          <strong>Expected:</strong> Canonical 240px sidebar, 56px solid white topbar with <code>⌘K</code> search and no topbar primary CTA, 4 period KPI cards, 8/4 split revenue chart + Needs attention, and Today's schedule.<br />
+          <strong>Observed:</strong> Matches <code>TradieKite Field-Clarity</code> tokens and canonical shell approved for ADR-0182.
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./stitch-manager-receivables-1280.png" alt="Stitch design target for Manager Field Receivables view at 1280 by 1024 pixels showing restricted Collections navigation and unpaid invoice balances without Owner financial totals" />
+        <figcaption>
+          <strong>Action:</strong> Rendered Stitch <code>Manager Receivables View</code> screen (<code>node_2981765715141651148</code>) at <code>1280×1024</code> via headless Chrome (<em>simulated Stitch design data — Liam O'Connor · Manager</em>).<br />
+          <strong>Expected:</strong> Manager sidebar hides Owner financial sections (Reports &amp; BAS, Stripe Payouts, Settings) and scopes view to unpaid receivables.<br />
+          <strong>Observed:</strong> Role separation matches ADR-0173 / ADR-0182 constraints cleanly.
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="card">
+      <h2>4. Next Step (Blocked on Approval)</h2>
+      <ul>
+        <li>Review and approve <a href="../../decisions/2027-01-01-business-panel-stitch-field-clarity.md">ADR-0182</a>.</li>
+        <li>Once approved: mark ADR-0182 <code>APPROVED</code>, archive <code>ADR-0179 (Light Dashboard)</code> as <code>SUPERSEDED</code>, and execute Phases 1–6 sequentially with Zero-Remnant Gate = 0.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
