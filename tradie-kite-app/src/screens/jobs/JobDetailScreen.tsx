@@ -512,12 +512,20 @@ export function JobDetailScreen({ route, navigation }: any) {
 
   // The centred label reserves a 64 pt handle lane at each end of the track.
   const trackWidth = width - 2 * (width < 360 ? space.m : size.screenPadding)
-  const shortSlide = (trackWidth - 128) / fontScale < (job.status === 'COMMUTING' ? 215 : 180)
+  const shortSlide = !offerCommute && (trackWidth - 128) / fontScale < (job.status === 'COMMUTING' ? 215 : 180)
   const compactLabel =
-    job.status === 'IN_PROGRESS' ? 'Slide to finish' : job.status === 'COMMUTING' ? 'Arrive & start' : offerCommute ? t('fieldEditor.trip') : 'Start job'
+    job.status === 'IN_PROGRESS' ? 'Slide to finish' : job.status === 'COMMUTING' ? 'Arrive & start' : 'Start job'
+  const confirmTrip = () => {
+    if (transitioning.current || tripPreview.current !== job) return
+    Alert.alert(t('fieldEditor.tripQuestion'), tripNotice, [
+      { text: t('auth.cancel'), style: 'cancel' },
+      { text: t('fieldEditor.shareTrip'), onPress: slideAction },
+    ], { cancelable: true })
+  }
   const primaryAction = slideText ? (
     <SlideAction
       label={shortSlide ? compactLabel : slideText}
+      tapAlternative={offerCommute ? { label: t('fieldEditor.tapTrip'), onPress: confirmTrip } : undefined}
       accessibilityHint={offerCommute ? t('fieldEditor.tripHint', { preview: tripNotice }) :
         shortSlide ? slideText + '. Double tap to confirm.' : undefined}
       onComplete={slideAction}
@@ -549,18 +557,10 @@ export function JobDetailScreen({ route, navigation }: any) {
     <View style={styles.trip}>
       <AppText variant="label">{tripNotice}</AppText>
       {primaryAction}
-      <View style={styles.tripActions}>
-        <Button label={t('fieldEditor.trip')} size="sm" wrapLabel style={styles.tripButton} variant="text"
-          accessibilityHint={tripNotice}
-          onPress={() => Alert.alert(t('fieldEditor.tripQuestion'), tripNotice, [
-            { text: t('auth.cancel'), style: 'cancel' },
-            { text: t('fieldEditor.trip'), onPress: slideAction },
-          ])} />
-        <View style={styles.tripButton}>
-          <Button label={t('fieldEditor.startWork')} size="sm" wrapLabel fullWidth style={styles.action} variant="text"
-            accessibilityHint={t('fieldEditor.workHint')} onPress={() => handleStatusTransition('IN_PROGRESS')} />
-          <AppText variant="caption" tone="muted" style={styles.tripCaption}>{t('fieldEditor.workLabel')}</AppText>
-        </View>
+      <View>
+        <Button label={t('fieldEditor.startWork')} size="sm" wrapLabel fullWidth style={styles.action} variant="text"
+          accessibilityHint={t('fieldEditor.workHint')} onPress={() => handleStatusTransition('IN_PROGRESS')} />
+        <AppText variant="caption" tone="muted" style={styles.tripCaption}>{t('fieldEditor.workLabel')}</AppText>
       </View>
     </View>
   ) : primaryAction
@@ -818,8 +818,6 @@ const useStyles = makeStyles((t) => ({
   narrow: { paddingHorizontal: t.space.m },
   action: { minHeight: 48 },
   trip: { gap: t.space.xs },
-  tripActions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.s, alignItems: 'flex-start' },
-  tripButton: { flexBasis: 136, flexGrow: 1, minHeight: 48 },
   tripCaption: { textAlign: 'center' },
   unsyncedIcon: {
     width: t.size.touch,

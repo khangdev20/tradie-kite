@@ -114,17 +114,74 @@ describe('SlideAction reduced motion', () => {
     }
   }
 
-  function slidePastThreshold(cancel = false) {
-    const track = screen.getByRole('adjustable', { name: 'Slide to start commute' })
+  function dragKnob(distance = 240, cancel = false) {
+    const track = screen.getByLabelText('Slide to start commute')
     fireEvent(track, 'layout', { nativeEvent: { layout: { width: 300, height: 64 } } })
-    const knob = screen.UNSAFE_root.find((n) => typeof n.props.onResponderRelease === 'function')
+    const knob = screen.UNSAFE_root.find((n) =>
+      typeof n.props.onResponderRelease === 'function' && flat(n.props.style)?.width === 52,
+    )
     act(() => {
       knob.props.onResponderGrant({ nativeEvent: {}, touchHistory: touchAt(0, 1) })
-      knob.props.onResponderMove({ nativeEvent: {}, touchHistory: touchAt(240, 2) })
+      knob.props.onResponderMove({ nativeEvent: {}, touchHistory: touchAt(distance, 2) })
       const end = cancel ? knob.props.onResponderTerminate : knob.props.onResponderRelease
-      end({ nativeEvent: {}, touchHistory: touchAt(240, 3) })
+      end({ nativeEvent: {}, touchHistory: touchAt(distance, 3) })
     })
   }
+
+  it.each(['press', 'accessibilityTap', 'accessibilityAction', 'knob'])(
+    'routes %s to the optional confirmation once, without completing the slide',
+    async event => {
+      const onPress = jest.fn()
+      const onComplete = jest.fn()
+      renderWithTheme(<SlideAction label="Slide to start commute" onComplete={onComplete}
+        tapAlternative={{ label: 'Or tap to confirm', onPress }} />)
+      await act(async () => {})
+      const track = screen.getByRole('button', { name: 'Slide to start commute' })
+      if (event === 'knob') dragKnob(0)
+      else fireEvent(track, event, { nativeEvent: { actionName: 'activate' } })
+      expect(onPress).toHaveBeenCalledTimes(1)
+      fireEvent.press(track)
+      fireEvent(track, 'accessibilityTap')
+      expect(onPress).toHaveBeenCalledTimes(1)
+      expect(onComplete).not.toHaveBeenCalled()
+    },
+  )
+
+  it('ignores interrupted and partial drags and only completes a full swipe', async () => {
+    mockReduceMotion(true)
+    const onPress = jest.fn()
+    const onComplete = jest.fn()
+    renderWithTheme(<SlideAction label="Slide to start commute" onComplete={onComplete}
+      tapAlternative={{ label: 'Or tap to confirm', onPress }} />)
+    await act(async () => {})
+    const track = screen.getByRole('button')
+    const finger = (pageX: number) => ({ nativeEvent: { pageX, pageY: 32, touches: [{}] } })
+    fireEvent(track, 'touchStart', finger(110))
+    fireEvent(track, 'touchMove', finger(180))
+    fireEvent.press(track, finger(110))
+    expect(onPress).not.toHaveBeenCalled()
+    dragKnob(115)
+    dragKnob(240, true)
+    expect(onComplete).not.toHaveBeenCalled()
+    expect(onPress).not.toHaveBeenCalled()
+    dragKnob()
+    expect(onComplete).toHaveBeenCalledTimes(1)
+    expect(onPress).not.toHaveBeenCalled()
+  })
+
+  it('does not offer confirmation while disabled', async () => {
+    const onPress = jest.fn()
+    const onComplete = jest.fn()
+    renderWithTheme(<SlideAction label="Slide to start commute" onComplete={onComplete} disabled
+      tapAlternative={{ label: 'Or tap to confirm', onPress }} />)
+    await act(async () => {})
+    const track = screen.getByRole('button', { disabled: true })
+    fireEvent.press(track)
+    fireEvent(track, 'accessibilityTap')
+    fireEvent(track, 'accessibilityAction', { nativeEvent: { actionName: 'activate' } })
+    expect(onPress).not.toHaveBeenCalled()
+    expect(onComplete).not.toHaveBeenCalled()
+  })
 
   it('completes without Animated.timing when Reduce Motion is on', async () => {
     mockReduceMotion(true)
@@ -132,7 +189,7 @@ describe('SlideAction reduced motion', () => {
     const onComplete = jest.fn()
     renderWithTheme(<SlideAction label="Slide to start commute" onComplete={onComplete} />)
     await act(async () => {})
-    slidePastThreshold()
+    dragKnob()
     expect(onComplete).toHaveBeenCalledTimes(1)
     expect(timing).not.toHaveBeenCalled()
   })
@@ -142,9 +199,9 @@ describe('SlideAction reduced motion', () => {
     const onComplete = jest.fn()
     renderWithTheme(<SlideAction label="Slide to start commute" onComplete={onComplete} />)
     await act(async () => {})
-    slidePastThreshold(true)
+    dragKnob(240, true)
     expect(onComplete).not.toHaveBeenCalled()
-    slidePastThreshold()
+    dragKnob()
     expect(onComplete).toHaveBeenCalledTimes(1)
   })
 
@@ -158,7 +215,7 @@ describe('SlideAction reduced motion', () => {
       stop: jest.fn(),
       reset: jest.fn(),
     })
-    slidePastThreshold()
+    dragKnob()
     expect(onComplete).not.toHaveBeenCalled()
   })
 
@@ -167,7 +224,7 @@ describe('SlideAction reduced motion', () => {
     const timing = jest.spyOn(Animated, 'timing')
     renderWithTheme(<SlideAction label="Slide to start commute" onComplete={() => {}} />)
     await act(async () => {})
-    slidePastThreshold()
+    dragKnob()
     // On a 300 pt track the right gap must match the initial left gap.
     expect(timing).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ toValue: 300 - 52 - 2 * 6 }))
   })

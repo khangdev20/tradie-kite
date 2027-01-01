@@ -982,17 +982,24 @@ describe('ADR-0149 · sharing a trip', () => {
     </I18nextProvider>)
   }
 
-  it('shows the recipient before the slide, supports cancellation and starts on site without SMS', async () => {
+  it('offers tap confirmation on the slider and keeps on-site work independent of sharing', async () => {
     const r = await open()
     const notice = 'Share live location by SMS link with Mia · ••0012.'
     expect(hasText(r, notice)).toBe(true)
+    expect(pressable(r, 'Start trip')).toBeUndefined()
+    expect(hasText(r, 'Or tap to confirm')).toBe(true)
     expect(r.root.findByType(SlideAction).props.accessibilityHint).toContain(notice)
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     try {
-      await press(r, 'Start trip')
+      await press(r, 'Slide to share trip')
+      expect(alert).toHaveBeenCalledTimes(1)
+      expect(alert.mock.calls[0][0]).toBe('Start sharing your trip?')
       expect(alert.mock.calls[0][1]).toBe(notice)
       expect(alert.mock.calls[0][2]?.[0].style).toBe('cancel')
+      expect(alert.mock.calls[0][2]?.[1].text).toBe('Share trip')
+      await act(async () => { alert.mock.calls[0][2]?.[0].onPress?.() })
       expect(mockApi.post).not.toHaveBeenCalled()
+      expect(mockApi.patch).not.toHaveBeenCalled()
       mockApi.patch.mockResolvedValueOnce({ success: true, data: { status: 'IN_PROGRESS' } })
       await press(r, 'Start work now')
       expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j1/status', { status: 'IN_PROGRESS' })
@@ -1016,6 +1023,29 @@ describe('ADR-0149 · sharing a trip', () => {
       expect(hasText(r, expected)).toBe(true)
     },
   )
+
+  it('requires confirmation without a phone number and only starts the commute once', async () => {
+    const r = await open('')
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    try {
+      mockApi.post.mockResolvedValueOnce({ success: true, data: { smsSent: false } })
+      await press(r, 'Slide to start commute')
+      expect(alert.mock.calls[0][1]).toContain('No number shown')
+      expect(alert.mock.calls[0][1]).not.toContain('SMS')
+      expect(mockApi.post).not.toHaveBeenCalled()
+      const confirm = alert.mock.calls[0][2]?.[1].onPress
+      expect(confirm).toBeDefined()
+      await act(async () => { await Promise.all([confirm?.(), confirm?.()]) })
+      expect(mockApi.post).toHaveBeenCalledTimes(1)
+      expect(mockApi.post).toHaveBeenCalledWith('/jobs/j1/start-commute', {}, {
+        headers: { 'X-Expected-Profile-Id': 'trip-profile' },
+      })
+      expect(r.root.findByType(SlideAction).props.tapAlternative).toBeUndefined()
+      expect(hasText(r, 'Or tap to confirm')).toBe(false)
+    } finally {
+      alert.mockRestore()
+    }
+  })
 
   it.each([
     { customerName: 'Alex', customerPhone: '0400000088' },
@@ -1051,12 +1081,12 @@ describe('ADR-0149 · sharing a trip', () => {
     }
   })
 
-  it('checks job status once when the confirmed alternate button loses the trip response', async () => {
+  it('checks job status once when the confirmed tap loses the trip response', async () => {
     const r = await open()
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     try {
       mockApi.post.mockRejectedValueOnce(new Error('timeout'))
-      await press(r, 'Start trip')
+      await press(r, 'Slide to share trip')
       await act(async () => { await alert.mock.calls[0][2]?.[1].onPress?.() })
       expect(alert.mock.calls[1][0]).toBe('Trip status unknown')
       expect(mockApi.post).toHaveBeenCalledTimes(1)
