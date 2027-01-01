@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-237 · Báo giá Good / Better / Best · TradieKite</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f8;color:#1c3138;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1200px;margin:auto;padding:48px 32px 72px}
+header{border-top:4px solid #0b6255;padding-top:24px}
+.meta{color:#066152;font-size:14px;letter-spacing:.025em;font-weight:650}
+h1,h2{color:#133d37;line-height:1.25}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.027em;margin:16px 0}
+h2{font-size:23px;margin:0 0 18px}p{max-width:88ch;margin:12px 0}
+nav{display:flex;flex-wrap:wrap;gap:4px 22px}a{color:#065e50;text-underline-offset:4px}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+a:focus-visible{outline:3px solid #1773bc;outline-offset:3px}
+section{margin-top:34px;border-top:1px solid #cddcda;padding-top:26px}
+figure{margin:0}figure a{display:block}img{display:block;width:100%;height:auto;border:1px solid #d7e0df;border-radius:10px}
+.pair{display:grid;grid-template-columns:minmax(0,3.46fr) minmax(0,1fr);align-items:start;gap:16px}
+figcaption{margin-top:16px;max-width:92ch;color:#334e54}
+li+li{margin-top:10px}ul,ol{padding-left:22px}code{font:600 .94em ui-monospace,monospace}
+#tests img{max-width:960px}
+@media(max-width:680px){main{padding:24px 16px 40px}.pair{grid-template-columns:1fr}.pair a:nth-child(2){max-width:300px;margin:auto}nav{gap:0 16px}h2{font-size:21px}}
+@media print{body{background:white}main{padding:0}figure{break-inside:avoid}nav{display:none}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.pair{grid-template-columns:minmax(0,3.1fr) minmax(0,1fr)}figure+figure{margin-top:0}#tests figure{max-width:960px}.pair figure:nth-child(2){max-width:330px}section>figure{max-width:960px}
+@media(max-width:760px){.two,.pair{grid-template-columns:1fr}.pair figure:nth-child(2){margin:auto}}
+</style>
+</head>
+<body><main>
+<header>
+<div class="meta">TRADIEKITE · BUSINESS PANEL · ADR-0173 PHASE 1D · TRAD-237 · 01/01/2027</div>
+<h1>Khách chọn Better, hóa đơn ghi 352 AUD</h1>
+<p>Ba mức giá đã gồm phần việc chung và GST. Khách chọn Better với giá 319 AUD rồi thêm dịch vụ tháo phụ kiện cũ với giá 33 AUD. Core kiểm tra lại tổng khi khách xác nhận. Hóa đơn nháp giữ đúng ba dòng đã duyệt.</p>
+<p>Đã kiểm tra commit <code>d606c2d</code> trên máy cục bộ. Toàn bộ tên, số điện thoại, công việc và giá ở đây là dữ liệu thử. Phiên đăng nhập được mô phỏng, trình duyệt chuyển tiếp yêu cầu tới Panel và Core chạy với PostgreSQL và Redis riêng. Website Add-on tắt.</p>
+<nav aria-label="Mục lục"><a href="#draft">Soạn báo giá</a><a href="#offer">Chọn gói</a><a href="#invoice">Lập hóa đơn</a><a href="#cases">Tình huống khác</a><a href="#tests">Kiểm thử</a></nav>
+</header>
+<section id="draft"><h2>01 · Chèn kit từ Price Book</h2>
+<div class="pair">
+<figure><a href="draft.png"><img src="draft.png" alt="Trình soạn báo giá hiển thị ba gói và hai dòng kit nằm trong Good."></a><figcaption>Chèn kit sửa vòi vào Good. Cả hai dòng cần giữ cùng gói. Trình soạn hiển thị Good 187 AUD, Better 319 AUD và Best 451 AUD, chưa tính hạng mục tùy chọn.</figcaption></figure>
+<figure><a href="draft-small.png"><img src="draft-small.png" alt="Thông tin khách hàng và giá từng gói trong hộp thoại rộng 320 px."></a><figcaption>Thu nhỏ màn hình còn 320 px. Các mức giá cần đọc được theo chiều dọc. Hộp thoại xếp lại thành một cột và không tràn ngang.</figcaption></figure>
+</div>
+</section>
+<section id="offer"><h2>02 · So sánh ba mức giá</h2>
+<div class="pair">
+<figure><a href="details.png"><img src="details.png" alt="Bản nháp trong Panel nhóm các dòng chung, Good, Better, Best và phần tùy chọn."></a><figcaption>Lưu rồi mở lại bản nháp. Phần chuẩn bị 50 AUD trước thuế cần được tính đúng một lần cho mỗi gói. Giá khởi điểm là 187 AUD và từng gói có danh sách vật tư, nhân công riêng.</figcaption></figure>
+<figure><a href="offer-mobile.png"><img src="offer-mobile.png" alt="Ba nút chọn gói và nút chấp nhận đang bị vô hiệu hóa trên điện thoại."></a><figcaption>Mở trang khách ở 390 px. Khách phải tự chọn một gói. Trang bắt đầu ở mức 187 AUD, chưa tích gói nào và khóa nút chấp nhận.</figcaption></figure>
+</div>
+</section>
+<section><h2>03 · Duyệt giá sau thuế</h2>
+<div class="pair">
+<figure><a href="selection.png"><img src="selection.png" alt="Better được chọn cùng hạng mục phụ trội 33 AUD đã gồm GST, tổng 352 AUD."></a><figcaption>Dùng phím cách, mũi tên phải và Tab để chọn Better và thêm dịch vụ. Giá cần tăng 33 AUD. Trang hiển thị 320 AUD trước thuế, 32 AUD GST và tổng 352 AUD.</figcaption></figure>
+<figure><a href="review-mobile.png"><img src="review-mobile.png" alt="Màn hình xác nhận Better trên điện thoại chỉ có công việc khách chọn."></a><figcaption>Nhấn Escape ở bước xác nhận rồi mở lại. Lựa chọn cần được giữ nguyên. Tiêu đề xác nhận đọc đúng Better và 352 AUD, chỉ ba dòng được chọn còn hiển thị.</figcaption></figure>
+</div>
+</section>
+<section id="invoice"><h2>04 · Từ báo giá đã duyệt đến hóa đơn nháp</h2>
+<div class="pair">
+<figure><a href="panel-accepted.png"><img src="panel-accepted.png" alt="Chi tiết báo giá đã duyệt trong Panel với nhãn Selected package · Better."></a><figcaption>Mở lại trên Panel sau khi khách xác nhận. Panel phải bỏ giá khởi điểm và hiển thị lựa chọn cuối. Kết quả là Better, 352 AUD và một Job gắn với báo giá.</figcaption></figure>
+<figure><a href="accepted-mobile.png"><img src="accepted-mobile.png" alt="Thông báo khách đã duyệt báo giá, không thu tiền."></a><figcaption>Xác nhận trên điện thoại rồi tải lại trên máy tính. Cả hai lần đều hiển thị kết quả đã duyệt, không còn điều khiển đổi gói và không thu tiền.</figcaption></figure>
+</div>
+<div class="two" style="margin-top:28px">
+<figure><a href="invoice.png"><img src="invoice.png" alt="Hóa đơn nháp INV-0001 gồm lắp vòi, chuẩn bị và tháo phụ kiện cũ."></a><figcaption>Đặt Job thử nghiệm về trạng thái hoàn thành trong cơ sở dữ liệu rồi tạo hóa đơn qua Panel. Hóa đơn cần khớp báo giá. INV-0001 có đúng ba dòng, tổng 352 AUD. Hóa đơn vẫn là bản nháp.</figcaption></figure>
+<figure><a href="declined.png"><img src="declined.png" alt="Trang báo giá hai gói sau khi khách từ chối."></a><figcaption>Từ chối báo giá chỉ có Good và Best, không chọn gói. Trang cho phép từ chối trực tiếp và khóa quyết định sau bước xác nhận.</figcaption></figure>
+</div>
+</section>
+<section id="cases"><h2>05 · Báo giá không chia gói</h2>
+<div class="two">
+<figure><a href="extras.png"><img src="extras.png" alt="Báo giá gồm phần bắt buộc và phụ kiện tùy chọn có tổng 111,21 AUD."></a><figcaption>Tích thêm phụ kiện 1,05 AUD trước thuế vào dịch vụ 100,05 AUD. GST cần được làm tròn một lần trên tổng. Trang hiển thị đúng 111,21 AUD.</figcaption></figure>
+<figure><a href="fixed.png"><img src="fixed.png" alt="Báo giá cố định đã được chấp nhận với tổng 137,50 AUD."></a><figcaption>Duyệt báo giá cố định 125 AUD trước thuế. Luồng cũ cần hoạt động trực tiếp. Trang xác nhận 137,50 AUD mà không yêu cầu chọn gói.</figcaption></figure>
+</div></section>
+<section id="tests"><h2>06 · Kết quả kiểm thử và giới hạn</h2>
+<figure><a href="results.png"><img src="results.png" alt="Trích xuất kết quả kiểm thử Core, Business API, Worker, Panel, migration và Playwright."></a><figcaption>Chạy lại trên cơ sở dữ liệu trống. Ảnh chụp các dòng kết quả từ nhật ký cục bộ cho thấy cả ba bộ kiểm thử dữ liệu đều qua, không bỏ qua bài nào. Ba lượt kiểm tra trình duyệt đều có danh sách lỗi trống.</figcaption></figure>
+<ul>
+<li>Core 796, Business API 130 và Business Worker 14 bài đạt. Hai liên kết duyệt hai gói cùng lúc chỉ chốt một gói và một Job. Gửi lại cùng lựa chọn cho cùng kết quả. Core từ chối tổng sai, dòng ngoài danh sách, lựa chọn lặp và hóa đơn thiếu dòng đã duyệt.</li>
+<li>Panel đạt 234 bài, bản dựng OpenNext và kiểm tra Worker bằng Wrangler cục bộ đều qua. Kiểm tra kiểu dữ liệu cho domain, contracts, Core, Panel và Web đều qua. Core và Web dựng thành công. Web lint sạch. Panel lint còn một cảnh báo có sẵn về <code>_flags</code> trong <code>server/routes/sites.ts</code>.</li>
+<li>Playwright với Chrome kiểm tra 20 trạng thái trên các khung 1440 × 900, 390 × 844 và 320 × 740. Riêng khung 720 × 450 được thử với cỡ chữ gốc 200%. Đã xem cây trợ năng, trạng thái radio, checkbox, nút xác nhận và tiêu điểm. Không ghi nhận tràn ngang trang hoặc hộp thoại, hay lỗi trong các quy tắc axe-core WCAG 2 A, AA và 2.1 AA đã chạy. Chưa kiểm tra bằng trình đọc màn hình hoặc thiết bị thật.</li>
+<li>Migration <code>0031_quote_options</code> áp dụng thành công trên PostgreSQL thử nghiệm. Khi phát hành, chạy migration trước, cập nhật Core và Web trước khi bật trình soạn trên Panel. Chưa triển khai ngoài máy cục bộ, chưa gửi SMS thật, chưa phát hành hóa đơn hay xử lý tiền cọc. Trình soạn trên ứng dụng di động nằm ngoài đợt này.</li>
+</ul></section>
+</main></body></html>
