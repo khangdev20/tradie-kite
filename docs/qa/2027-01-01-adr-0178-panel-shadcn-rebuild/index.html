@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA Report — ADR-0178 Business Panel Default shadcn/ui New York Neutral Rebuild</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --ink: #0a0a0a;
+      --muted: #525252;
+      --border: #e5e5e5;
+      --header: #171717;
+      --pass-bg: #ecfdf5;
+      --pass-ink: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-ink: #92400e;
+      --code-bg: #f5f5f5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    header {
+      background: var(--header);
+      color: #fafafa;
+      border-radius: 12px;
+      padding: 28px 32px;
+      margin-bottom: 24px;
+    }
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 1.6rem;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 0;
+      color: #d4d4d4;
+      font-size: 0.95rem;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .meta-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .meta-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #a3a3a3;
+      margin-bottom: 4px;
+    }
+    .meta-value {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #ffffff;
+      word-break: break-word;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 22px 24px;
+      margin-bottom: 20px;
+    }
+    h2 {
+      margin: 0 0 14px;
+      font-size: 1.14rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    h3 {
+      margin: 18px 0 8px;
+      font-size: 0.96rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      vertical-align: middle;
+    }
+    .badge-pass { background: var(--pass-bg); color: var(--pass-ink); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-ink); }
+    .badge-neutral { background: #f5f5f5; color: #404040; border: 1px solid #e5e5e5; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: #fafafa;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      background: var(--code-bg);
+      padding: 1px 5px;
+      border-radius: 4px;
+      word-break: break-word;
+    }
+    pre {
+      background: #171717;
+      color: #e5e5e5;
+      padding: 14px 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      line-height: 1.48;
+    }
+    .shot-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    .mobile-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    figure {
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-bottom: 1px solid var(--border);
+      background: #ffffff;
+    }
+    figure.mobile-shot img {
+      max-width: 390px;
+      margin: 16px auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    }
+    figcaption {
+      padding: 14px 16px;
+      font-size: 0.87rem;
+    }
+    figcaption dl {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 6px 12px;
+      margin: 8px 0 0;
+    }
+    figcaption dt { font-weight: 600; color: var(--muted); }
+    figcaption dd { margin: 0; }
+    .callout {
+      background: var(--warn-bg);
+      border: 1px solid #fde68a;
+      color: var(--warn-ink);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 0.89rem;
+    }
+    .table-wrap { overflow-x: auto; }
+    ul { margin: 8px 0; padding-left: 20px; }
+    li { margin-bottom: 5px; }
+    a { color: #171717; text-decoration: underline; text-underline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>ADR-0178 · Business Panel Default shadcn/ui New York + Neutral Rebuild</h1>
+      <p>Complete UI rebuild of the standalone Business Panel using official <code>shadcn@3.6.2</code> New York + Radix + Neutral + Lucide primitives, preserving all business rules, URLs, permissions, draft guards, and Web sign-in (ADR-0177).</p>
+      <div class="meta-grid">
+        <div class="meta-card">
+          <div class="meta-label">Decision / Ticket</div>
+          <div class="meta-value">ADR-0178 · TRAD-227</div>
+        </div>
+        <div class="meta-card">
+          <div class="meta-label">Date &amp; Branch</div>
+          <div class="meta-value">2027-01-01 · <code>dev</code></div>
+        </div>
+        <div class="meta-card">
+          <div class="meta-label">Verified Commits</div>
+          <div class="meta-value"><code>1e8b7f1</code> (ADR) · <code>fa7a17e</code> (Code)</div>
+        </div>
+        <div class="meta-card">
+          <div class="meta-label">Data Scope</div>
+          <div class="meta-value">Simulated synthetic fixtures (labeled below)</div>
+        </div>
+      </div>
+    </header>
+
+    <section>
+      <h2>1. Automated Checks, Build &amp; Boundary Verification</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Check</th>
+              <th>Details</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>npm run type-check</code></td>
+              <td>TypeScript strict check across all 33 Panel routes, 27 shadcn New York primitives, shared components, and server code</td>
+              <td><span class="badge badge-pass">PASS · 0 errors</span></td>
+            </tr>
+            <tr>
+              <td><code>npm run lint</code></td>
+              <td>ESLint v9 + Next.js + React 19 purity rules</td>
+              <td><span class="badge badge-pass">PASS · 0 errors</span></td>
+            </tr>
+            <tr>
+              <td><code>npm test</code> (UI Vitest)</td>
+              <td>25/25 test suites (Overview, Enquiries, Customers, Schedule, Quotes, Reviews, Payments, Reports, B0 defects, RequestForm, Shell, Dialog/AlertDialog, Form controls, Session gate, isolated deferred routes)</td>
+              <td><span class="badge badge-pass">PASS · 212/212 tests</span></td>
+            </tr>
+            <tr>
+              <td><code>npm run test:server</code></td>
+              <td>12 passed / 1 skipped storefront suite (independent panel, operations, origin &amp; URL guards, auth)</td>
+              <td><span class="badge badge-pass">PASS · 117/117 tests</span></td>
+            </tr>
+            <tr>
+              <td>Production <code>next build</code></td>
+              <td>Next.js 16.3.4 Turbopack build with <code>NEXT_PUBLIC_ENABLE_WEBSITE_ADDON=false</code></td>
+              <td><span class="badge badge-pass">PASS · 33/33 routes</span></td>
+            </tr>
+            <tr>
+              <td>Legacy CSS &amp; Token Isolation</td>
+              <td>Active Panel tree has <strong>0</strong> <code>@tradiemate/ui</code> imports and <strong>0</strong> <code>.tm-os</code> / <code>.panel-btn</code> / <code>--tm-*</code> DOM nodes. <code>packages/ui</code>, <code>tradie-kite-web</code>, <code>tradie-kite-api</code>, and <code>tradie-kite-app</code> have 0 file changes.</td>
+              <td><span class="badge badge-pass">VERIFIED</span></td>
+            </tr>
+            <tr>
+              <td>Playwright Chromium Audit</td>
+              <td>19 interactive routes + 5 responsive viewports (<code>320×740</code>, <code>390×844</code>, <code>768×1024</code>, <code>1024×900</code>, <code>1440×900</code>) + Owner/Manager role checks against production build with synthetic API mocks</td>
+              <td><span class="badge badge-pass">0 errors · 0px overflow</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Decision record: <a href="../../decisions/2027-01-01-business-panel-default-shadcn-ui.md"><code>ADR-0178</code></a> · Registry config: <code>tradie-kite-business/panel/components.json</code> (<code>new-york</code>, <code>neutral</code>, <code>lucide</code>).</p>
+    </section>
+
+    <section>
+      <h2>2. Complete 33-Route Verification Matrix</h2>
+      <p>All 33 <code>page.tsx</code> routes in <code>tradie-kite-business/panel/app/</code> accounted for per ADR-0178 Section 4. Browser checks used safe synthetic fixtures (labeled <em>Harbour Plumbing Demo</em>; no live API writes or real customer data).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Routes</th>
+              <th>UI Status</th>
+              <th>Verification Evidence</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Overview (1)</strong></td>
+              <td><code>/dashboard</code></td>
+              <td>Rebuilt · shadcn New York Neutral</td>
+              <td><span class="badge badge-pass">PASS</span> 1 <code>main</code>, 1 <code>h1</code>, 0px overflow at 320–1440px, Today &amp; Needs attention first, Money AUD cards, Manager hides Money.</td>
+            </tr>
+            <tr>
+              <td><strong>Work (5)</strong></td>
+              <td><code>/dashboard/enquiries</code>, <code>/dashboard/customers</code>, <code>/dashboard/schedule</code>, <code>/dashboard/quotes</code>, <code>/dashboard/reviews</code></td>
+              <td>Rebuilt · shadcn New York Neutral</td>
+              <td><span class="badge badge-pass">PASS</span> Desktop &amp; Chromium audited, AlertDialog confirmations, shadcn Calendar date picker in Schedule, 0 legacy nodes, all unit/integration tests pass.</td>
+            </tr>
+            <tr>
+              <td><strong>Money (2)</strong></td>
+              <td><code>/dashboard/payments</code>, <code>/dashboard/reports</code></td>
+              <td>Rebuilt · shadcn New York Neutral</td>
+              <td><span class="badge badge-pass">PASS</span> Owner audited in Chromium (KPI cards, Table, weekly revenue bars, BAS estimate); Manager blocked cleanly with <em>You don’t have access</em>.</td>
+            </tr>
+            <tr>
+              <td><strong>Sample Screens (10)</strong></td>
+              <td><code>/dashboard/digest</code>, <code>/dashboard/sms</code>, <code>/dashboard/team</code>, <code>/dashboard/settings</code>, <code>/dashboard/plan</code>, <code>/dashboard/integrations</code>, <code>/dashboard/insights</code>, <code>/dashboard/insights/leads</code>, <code>/dashboard/insights/crew</code>, <code>/dashboard/insights/repeat</code></td>
+              <td>Rebuilt · shadcn New York Neutral</td>
+              <td><span class="badge badge-pass">PASS</span> All 10 rendered in Chromium with 1 <code>main</code>, 1 <code>h1</code>, 0px overflow, <code>Sample data</code> badge, excluded from operational sidebar, no new write commands.</td>
+            </tr>
+            <tr>
+              <td><strong>Public Request Form (1)</strong></td>
+              <td><code>/request/[key]</code></td>
+              <td>Rebuilt · standalone shadcn form</td>
+              <td><span class="badge badge-pass">PASS</span> Verified at 1440×900 and 390×844; no admin sidebar; APP 5 privacy notice, validation, and single-submit idempotency preserved.</td>
+            </tr>
+            <tr>
+              <td><strong>Redirects &amp; 404 (3)</strong></td>
+              <td><code>/</code>, <code>/sign-in</code>, <code>/dashboard/track</code></td>
+              <td>Preserved per ADR-0177 / ADR-0178</td>
+              <td><span class="badge badge-pass">PASS</span> Next build + <code>track.test.tsx</code> + <code>panel-session.test.tsx</code> verified.</td>
+            </tr>
+            <tr>
+              <td><strong>Website Add-on Deferred (11)</strong></td>
+              <td><code>/sites</code>, <code>/edit-site</code>, <code>/site-preview</code>, <code>/dashboard/domain</code>, <code>/dashboard/intro</code>, <code>/dashboard/published</code>, <code>/dashboard/traffic</code>, <code>/dashboard/templates</code>, <code>/dashboard/templates/buy</code>, <code>/dashboard/templates/preview</code>, <code>/dashboard/templates/store</code></td>
+              <td>Isolated (<code>legacy-website.css</code> &amp; <code>legacy-website-ui/</code>)</td>
+              <td><span class="badge badge-neutral">ISOLATED</span> Omitted from standalone sidebar; existing test suites (<code>sites</code>, <code>editor</code>, <code>domain</code>, <code>traffic</code>, <code>templates</code>) remain 100% green.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Desktop Screenshots (1440×900 · Simulated Fixtures)</h2>
+      <div class="shot-grid">
+        <figure>
+          <img src="01-overview-desktop.png" alt="Desktop 1440x900 screenshot of rebuilt Overview page in shadcn/ui New York Neutral showing left sidebar with Work and Money groups, account menu at bottom, Today schedule, Needs attention list, AUD Money summary cards, and Recent payments." />
+          <figcaption>
+            <strong>Figure 1 — Overview (<code>/dashboard</code>, Owner, 1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>/dashboard</code> as Owner with synthetic <em>Harbour Plumbing Demo</em> overview data.</dd>
+              <dt>Expected</dt><dd>Neutral shadcn/ui Dashboard 01 shell (Work/Money sidebar, AccountMenu in footer, header toggle + breadcrumb), Today &amp; Needs attention first, then AUD Money summary cards, black primary <em>New job</em> CTA.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> White canvas, neutral hairline cards, 0 legacy nodes, 0px overflow, clean visual hierarchy.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="02-enquiries-desktop.png" alt="Desktop 1440x900 screenshot of rebuilt Enquiries inbox showing status filter buttons, Share request link and New enquiry actions, split list of enquiries with neutral avatars and status badges, and enquiry detail card with action buttons." />
+          <figcaption>
+            <strong>Figure 2 — Enquiries Inbox (<code>/dashboard/enquiries</code>, 1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>/dashboard/enquiries</code> with two synthetic enquiries (panel link &amp; manual entry).</dd>
+              <dt>Expected</dt><dd>Status filter bar, Share request link &amp; New enquiry controls, split list + detail card with SMS reply, quote creation, job booking, and close actions.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Crisp shadcn neutral cards, badges with text labels, 44px+ buttons, 0 console errors.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="03-customers-desktop.png" alt="Desktop 1440x900 screenshot of rebuilt Customers directory showing search input, segmented filters, Owing toggle, neutral data table with customer rows, and right-hand customer details panel with New job CTA and Internal note card." />
+          <figcaption>
+            <strong>Figure 3 — Customers Directory &amp; Details (<code>/dashboard/customers</code>, 1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>/dashboard/customers</code> with synthetic customers and selected Sarah Kowalski.</dd>
+              <dt>Expected</dt><dd>SearchField, SegmentedControl filters, shadcn Table, and side details panel with New job, History, and Internal note.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Uniform shadcn neutral styling, tabular figures, zero legacy CSS classes.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="04-schedule-desktop.png" alt="Desktop 1440x900 screenshot of rebuilt Schedule board showing week range, previous/next/Today controls, shadcn Pick date calendar button, Day/Week segmented toggle, weekly crew grid with licence status indicators, and Unassigned jobs card." />
+          <figcaption>
+            <strong>Figure 4 — Schedule Board (<code>/dashboard/schedule</code>, 1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>/dashboard/schedule?day=2027-01-01</code> with Dave Mitchell, Minh Tran (expiring licence), scheduled job, and unassigned job.</dd>
+              <dt>Expected</dt><dd>First-party week grid rebuilt with Neutral tokens, shadcn Calendar date picker popover trigger, licence text + indicator dot, and Unassigned jobs region.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Grid, unassigned work, and keyboard assignment controls render cleanly with 0px overflow.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="05-quotes-desktop.png" alt="Desktop 1440x900 screenshot of rebuilt Quotes page showing Issued/Drafts segmented control, Nudge open quotes action, AUD KPI cards, Awaiting response and Decisions lists, and Won this month card." />
+          <figcaption>
+            <strong>Figure 5 — Quotes (<code>/dashboard/quotes</code>, 1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>/dashboard/quotes</code> with synthetic issued quotes, win rate metrics, and Won this month summary.</dd>
+              <dt>Expected</dt><dd>Segmented Issued/Drafts tabs, Nudge open quotes button, AUD metric cards, quote action rows, and Won this month summary.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Consistent neutral cards, tabular AUD figures, clear Open quote &amp; View customer actions.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="06-payments-desktop.png" alt="Desktop 1440x900 screenshot of rebuilt Payments page showing Owed to you, Overdue, Paid this month, and Next payout summary cards above the Invoices data table with Overdue and Paid badges." />
+          <figcaption>
+            <strong>Figure 6 — Payments (<code>/dashboard/payments</code>, Owner, 1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>/dashboard/payments</code> as Owner with overdue and paid synthetic invoices.</dd>
+              <dt>Expected</dt><dd>4 AUD summary KPI cards, warning contrast on overdue total, shadcn Table with clickable invoice numbers and status badges.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Crisp table alignment, accessible badges, and Manager access verified blocked separately.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="07-reports-desktop.png" alt="Desktop 1440x900 screenshot of rebuilt Reports page showing period selector, 4 AUD summary cards, neutral Revenue each week bar chart with Weekly amounts disclosure, By person breakdown, and BAS estimate card." />
+          <figcaption>
+            <strong>Figure 7 — Reports (<code>/dashboard/reports</code>, Owner, 1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>/dashboard/reports</code> with synthetic quarter revenue, weekly bars, crew breakdown, and BAS estimate.</dd>
+              <dt>Expected</dt><dd>Neutral bar chart (no legacy <code>@tradiemate/ui</code> chart), expandable Weekly amounts list, By person bars, and BAS estimate table.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> High-contrast neutral chart and clean BAS breakdown rendered with 0 errors.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="08-reviews-desktop.png" alt="Desktop 1440x900 screenshot of rebuilt Reviews page showing filter buttons, By tradie chips with counts, customer review card with 5-star rating and Reply button, and right-hand Business rating distribution card." />
+          <figcaption>
+            <strong>Figure 8 — Reviews (<code>/dashboard/reviews</code>, 1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>/dashboard/reviews</code> with synthetic customer review and business rating distribution.</dd>
+              <dt>Expected</dt><dd>Filter buttons, tradie filter chips with counts, review list with Reply action (opening AlertDialog), and neutral Business rating sidebar card.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Clean layout, clear star ratings with screen-reader text, zero legacy components.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="09-sample-settings-desktop.png" alt="Desktop 1440x900 screenshot of rebuilt Settings sample screen showing Sample data badge, segmented tabs for Business, Website and Google, and Security and activity, business detail inputs, Opening hours card, and Invoices GST switch." />
+          <figcaption>
+            <strong>Figure 9 — Sample Screen: Settings (<code>/dashboard/settings</code>, 1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>/dashboard/settings</code> directly by URL (excluded from operational sidebar).</dd>
+              <dt>Expected</dt><dd>Identical shadcn New York Neutral design language with visible <code>Sample data</code> badge and no new write API calls.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Matches all live Panel screens; all 10 sample screens verified similarly.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="10-request-form-desktop.png" alt="Desktop 1440x900 screenshot of rebuilt standalone public Request Form at /request/demo-key showing TradieKite logo header, APP 5 Privacy collection notice with policy links, and neutral shadcn form inputs without any admin sidebar." />
+          <figcaption>
+            <strong>Figure 10 — Public Standalone Request Form (<code>/request/demo-key</code>, 1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>/request/demo-key</code> without session or admin shell.</dd>
+              <dt>Expected</dt><dd>Standalone shadcn form (no sidebar), TradieKite mark, APP 5 privacy collection notice prior to input, clean labels and 44px+ controls.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Renders cleanly standalone with zero sidebar chrome and valid ARIA structure.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. Mobile Screenshots (390×844 · Simulated Fixtures)</h2>
+      <p>Responsive layout audited at <code>320×740</code>, <code>390×844</code>, <code>768×1024</code>, and <code>1024×900</code> — <strong>0px horizontal overflow</strong> on every breakpoint.</p>
+      <div class="mobile-grid">
+        <figure class="mobile-shot">
+          <img src="11-overview-mobile-390.png" alt="Mobile 390x844 screenshot of rebuilt Overview page showing top header with sidebar toggle button, Overview heading with New job button, Needs attention jump link, Today card, and Needs attention card with zero horizontal overflow." />
+          <figcaption>
+            <strong>Figure 11 — Mobile Overview (390×844)</strong>
+            <dl>
+              <dt>Action</dt><dd>Loaded <code>/dashboard</code> at <code>390×844</code>.</dd>
+              <dt>Expected</dt><dd>Single-column stack, touch-friendly buttons, 0px horizontal overflow.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Clean vertical stack, <code>0px</code> overflow.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure class="mobile-shot">
+          <img src="12-mobile-sidebar-sheet-390.png" alt="Mobile 390x844 screenshot of open shadcn Sheet sidebar navigation showing TradieKite Business Panel branding, Work and Money navigation groups with Lucide icons, Back to the app link, and Harbour Plumbing Demo Owner account menu at bottom." />
+          <figcaption>
+            <strong>Figure 12 — Mobile Sidebar Sheet (390×844)</strong>
+            <dl>
+              <dt>Action</dt><dd>Tapped the Menu button on mobile to open the shadcn <code>Sheet</code> navigation drawer.</dd>
+              <dt>Expected</dt><dd>Accessible <code>dialog</code> named <em>Business navigation</em> with Work/Money groups and footer AccountMenu; closes cleanly on Escape.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Full drawer opens smoothly with AccountMenu pinned in footer and closes on Escape.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure class="mobile-shot">
+          <img src="13-request-form-mobile-390.png" alt="Mobile 390x844 screenshot of standalone public Request Form showing responsive single-column privacy notice and form fields with zero horizontal overflow." />
+          <figcaption>
+            <strong>Figure 13 — Mobile Request Form (390×844)</strong>
+            <dl>
+              <dt>Action</dt><dd>Loaded <code>/request/demo-key</code> at <code>390×844</code>.</dd>
+              <dt>Expected</dt><dd>Readable single-column customer intake form with 44px+ touch inputs and 0px overflow.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Clean mobile layout, <code>0px</code> overflow.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>5. Captured Accessibility Tree Snapshots (Playwright <code>ariaSnapshot</code>)</h2>
+      <h3>Overview (<code>/dashboard</code>)</h3>
+      <pre>- main:
+  - button "Menu": Toggle Sidebar
+  - navigation "breadcrumb":
+    - list:
+      - listitem:
+        - link "Overview" [disabled]
+  - heading "Overview" [level=1]
+  - paragraph: Friday 1 January
+  - button "New job"
+  - region "Today":
+    - heading "Today" [level=2]
+    - link "View schedule"
+    - list:
+      - listitem: link "10:30 am Hot water replacement Paddington · Dave Mitchell In progress"
+      - listitem: link "1:00 pm Backflow valve test Ashgrove · Unassigned Upcoming"
+  - region "Needs attention":
+    - heading "Needs attention" [level=2]
+    - list: (3 actionable links)
+  - region "Money (AUD)":
+    - heading "Money (AUD)" [level=2]
+    - link "All payments"
+    - term/definition KPIs + Recent payments list</pre>
+
+      <h3>Public Request Form (<code>/request/demo-key</code>)</h3>
+      <pre>- main:
+  - paragraph: TradieKite Request Form
+  - heading "Send a request to Harbour Plumbing Demo" [level=1]
+  - region "Privacy collection notice":
+    - heading "Privacy collection notice" [level=2]
+    - link "Privacy Policy (opens in a new tab)"
+    - link "Terms &amp; Conditions (opens in a new tab)"
+  - combobox "What do you need?"
+  - textbox "Your name", "Phone number", "Suburb (optional)", "Email (optional)", "Street address (optional)", "How can we help?"
+  - checkbox "I understand my details will be shared with Harbour Plumbing Demo..."
+  - button "Send request"</pre>
+    </section>
+
+    <section>
+      <h2>6. Still Unverified / Follow-up Checks</h2>
+      <div class="callout">
+        <ul>
+          <li><strong>Live GCP Dev deployment:</strong> Infrastructure deployment is explicitly out of scope for ADR-0178. Once ready, deploy <code>tm-business-temp</code> using <a href="../../deploy-business-gcp.md"><code>docs/deploy-business-gcp.md</code></a> and run signed-in UAT on <code>https://dev-sites.tradiekite.com.au</code>.</li>
+          <li><strong>Manual screen-reader &amp; zoom pass:</strong> Automated ARIA snapshots, focus return, keyboard shortcuts, and 320–1440px responsive checks passed; a manual VoiceOver/NVDA + 200% browser zoom verification pass is recommended before production release.</li>
+          <li><strong>Website Add-on:</strong> Remains intentionally deferred and isolated (<code>ENABLE_WEBSITE_ADDON=false</code>) per <code>AGENTS.md</code>.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
