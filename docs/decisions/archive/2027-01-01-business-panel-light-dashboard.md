@@ -1,6 +1,6 @@
 # ADR-0179 · Dashboard sáng với lưới thẻ KPI, tìm kiếm và biểu đồ doanh thu
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: REJECTED` *(Archived — superseded by [ADR-0182](../2027-01-01-business-panel-stitch-field-clarity.md))*
 
 ## Decisions for review
 
@@ -125,7 +125,7 @@ Kiểm tra WCAG AA, tương phản chữ thường 4.5:1, chữ lớn và điề
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** Chưa có.
-- **Date approved:** Chưa có.
-- **Notes / Attached conditions:** Bản thiết kế và dữ liệu minh họa để duyệt. ADR-0178 vẫn có hiệu lực đến khi chủ dự án duyệt các điều chỉnh trên.
+- **Decision:** `REJECTED` (Superseded by [ADR-0182](../2027-01-01-business-panel-stitch-field-clarity.md))
+- **Approver:** Chủ dự án (đã duyệt ADR-0182 ngày 2027-01-01).
+- **Date approved:** 2027-01-01
+- **Notes / Attached conditions:** Được thay thế hoàn toàn bởi hệ thiết kế Stitch `TradieKite Field-Clarity` trong ADR-0182 (khắc phục lỗi tương phản `#9CA3AF` và đồng bộ toàn bộ Business Panel).
