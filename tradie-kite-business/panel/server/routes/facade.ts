@@ -5,6 +5,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import {
   repeatActionSchema, repeatBoardSchema, repeatResultSchema, repeatQuerySchema, receivablesSchema, receivablesQuerySchema,
+  insightsQuerySchema, insightsProfitabilitySchema, insightsSuburbsSchema, mondayDigestSchema,
   complianceListSchema, complianceResultSchema, complianceWriteSchema, reviewSettingsSchema, reviewSettingsWriteSchema,
   importCommitBodySchema, importPreviewBodySchema, importPreviewSchema, importResultSchema,
   customerCandidateSchema,
@@ -487,6 +488,36 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
     const { orgId, ctx } = await financeContext(request)
     const query = parse(reportsQuerySchema, request.query, 'query')
     return checkedCore(reportsSummarySchema, () => core.getReports(orgId, query, ctx), 'Could not load the report.')
+  })
+
+  // —— Insights & Monday Digest (owner · ADR-0173 Wave 4) ——
+  app.get('/v1/insights/profitability', async (request) => {
+    const { orgId, ctx } = await financeContext(request)
+    const query = parse(insightsQuerySchema, request.query, 'insights profitability')
+    return checkedCore(
+      insightsProfitabilitySchema,
+      () => core.getInsightsProfitability(orgId, query, ctx),
+      'Could not load job profitability.',
+    )
+  })
+
+  app.get('/v1/insights/suburbs', async (request) => {
+    const { orgId, ctx } = await financeContext(request)
+    const query = parse(insightsQuerySchema, request.query, 'insights suburbs')
+    return checkedCore(
+      insightsSuburbsSchema,
+      () => core.getInsightsSuburbs(orgId, query, ctx),
+      'Could not load suburb insights.',
+    )
+  })
+
+  app.get('/v1/digest/latest', async (request) => {
+    const { orgId, ctx } = await financeContext(request)
+    return checkedCore(
+      mondayDigestSchema,
+      () => core.getLatestDigest(orgId, ctx),
+      'Could not load the Monday digest.',
+    )
   })
 
   app.get('/v1/price-book', async (request, reply) => {

@@ -2,6 +2,7 @@ import type { StorefrontSnapshot } from './events'
 import type { EntitlementKey } from '@tradiemate/domain'
 import type {
   RepeatAction, RepeatBoard, RepeatQuery, RepeatResult, ReceivablesQuery, Receivables,
+  InsightsQuery, InsightsProfitability, InsightsSuburbs, MondayDigest,
   ComplianceList, ComplianceWrite, ComplianceResult, ReviewSettings, ReviewSettingsWrite,
   SmsSettings, SmsSettingsWrite, QuoteFromEnquiry, MissedCalls, ImportPreview, ImportCommit, ImportResult,
   CreateJobFromEnquiryBody,
@@ -136,6 +137,9 @@ export interface CoreApiClient {
   previewInvoice(orgId: string, body: PanelInvoicePreviewBody, ctx: CoreCallContext): Promise<PanelInvoicePreview>
   getInvoice(orgId: string, id: string, ctx: CoreCallContext): Promise<PanelInvoiceDetail>
   getReports(orgId: string, query: { period: string; from?: string }, ctx: CoreCallContext): Promise<ReportsSummaryDto>
+  getInsightsProfitability(orgId: string, query: InsightsQuery, ctx: CoreCallContext): Promise<InsightsProfitability>
+  getInsightsSuburbs(orgId: string, query: InsightsQuery, ctx: CoreCallContext): Promise<InsightsSuburbs>
+  getLatestDigest(orgId: string, ctx: CoreCallContext): Promise<MondayDigest>
   getOverview(orgId: string): Promise<OverviewDto>
   getSchedule(orgId: string, query: { from: string; to: string }): Promise<ScheduleResponseDto>
   getQuotesSummary(orgId: string): Promise<QuotesSummaryDto>
@@ -186,6 +190,7 @@ const notWired = (name: string) => async (): Promise<never> => {
 export function unsupportedCoreFacade(): Pick<
   CoreApiClient,
   | 'listCustomers' | 'getCustomer' | 'listCustomerJobs' | 'getPaymentsSummary' | 'listInvoices' | 'getReports'
+  | 'getInsightsProfitability' | 'getInsightsSuburbs' | 'getLatestDigest'
   | 'getOverview' | 'getSchedule' | 'getQuotesSummary' | 'listQuotes' | 'getReviewsSummary'
   | 'listReceivables' | 'repeatBoard' | 'changeRepeat'
   | 'listCompliance' | 'changeCompliance' | 'reviewSettings' | 'changeReviewSettings'
@@ -210,6 +215,9 @@ export function unsupportedCoreFacade(): Pick<
     issueInvoice: notWired('issueInvoice'),
     shareInvoice: notWired('shareInvoice'),
     getReports: notWired('getReports'),
+    getInsightsProfitability: notWired('getInsightsProfitability'),
+    getInsightsSuburbs: notWired('getInsightsSuburbs'),
+    getLatestDigest: notWired('getLatestDigest'),
     getOverview: notWired('getOverview'),
     getSchedule: notWired('getSchedule'),
     getQuotesSummary: notWired('getQuotesSummary'),

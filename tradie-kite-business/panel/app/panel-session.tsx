@@ -20,7 +20,8 @@ const SessionActionsContext = createContext<{
   notice: string
 } | null>(null)
 
-const ownerRoutes = ['/dashboard/reports', '/dashboard/plan', '/dashboard/templates/buy']
+const ownerRoutes = ['/dashboard/reports', '/dashboard/digest', '/dashboard/plan', '/dashboard/templates/buy']
+const ownerExactRoutes = ['/dashboard/insights']
 const websiteAddonRoutes = ['/sites', '/edit-site', '/dashboard/domain', '/dashboard/templates', '/dashboard/traffic']
 
 export function usePanelSession() {
@@ -127,7 +128,8 @@ function ProtectedPanel({ children, path, urls }: { children: ReactNode; path: s
   }, [refresh])
 
   const restricted = !!session && session.role === 'manager'
-    && ownerRoutes.some((route) => path === route || path.startsWith(`${route}/`))
+    && (ownerRoutes.some((route) => path === route || path.startsWith(`${route}/`))
+      || ownerExactRoutes.includes(path))
   const websiteDeferred = !!session && session.websiteAddonEnabled === false
     && websiteAddonRoutes.some((route) => path === route || path.startsWith(`${route}/`))
   const identityKey = session && `${session.accountId}:${session.orgId}:${session.profileId}:${session.role}`

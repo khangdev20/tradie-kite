@@ -53,7 +53,16 @@ function panelNavigation(owner: boolean, showWebsite: boolean): PanelNavGroup[] 
       label: 'Finance & Growth',
       items: [
         { label: 'Payments', href: '/dashboard/payments', icon: 'receipt' },
-        { label: 'Reports', href: '/dashboard/reports', icon: 'chart' },
+        {
+          label: 'Reports',
+          href: '/dashboard/reports',
+          icon: 'chart',
+          children: [
+            { label: 'BAS & GST', href: '/dashboard/reports' },
+            { label: 'Insights & Digest', href: '/dashboard/insights' },
+            { label: 'Monday Digest', href: '/dashboard/digest' },
+          ],
+        },
       ],
     })
   } else {
@@ -102,6 +111,8 @@ function commandItems(owner: boolean, showWebsite: boolean): CommandSearchItem[]
     items.push(
       { id: 'page-payments', label: 'Payments & Invoices', group: 'Finance & Growth', keywords: 'invoices cash owed overdue', href: '/dashboard/payments' },
       { id: 'page-reports', label: 'Reports & BAS', group: 'Finance & Growth', keywords: 'revenue gst tax quarterly', href: '/dashboard/reports' },
+      { id: 'page-insights', label: 'Insights & Profitability', group: 'Finance & Growth', keywords: 'margin suburbs profit service', href: '/dashboard/insights' },
+      { id: 'page-digest', label: 'Monday Morning Digest', group: 'Finance & Growth', keywords: 'weekly briefing summary priorities', href: '/dashboard/digest' },
     )
   } else {
     items.push(
@@ -142,8 +153,8 @@ const routeTitles: Record<string, { label: string; group: string }> = {
   '/dashboard/payments': { label: 'Payments', group: 'Finance & Growth' },
   '/dashboard/reports': { label: 'Reports & BAS', group: 'Finance & Growth' },
   '/dashboard/settings/sms': { label: 'SMS & Automations', group: 'Workspace' },
-  '/dashboard/digest': { label: 'Insights & Digest', group: 'Sample' },
-  '/dashboard/insights': { label: 'Insights', group: 'Sample' },
+  '/dashboard/digest': { label: 'Monday Digest', group: 'Finance & Growth' },
+  '/dashboard/insights': { label: 'Insights & Digest', group: 'Finance & Growth' },
   '/dashboard/insights/crew': { label: 'Crew insights', group: 'Sample' },
   '/dashboard/insights/leads': { label: 'Lead insights', group: 'Sample' },
   '/dashboard/integrations': { label: 'Integrations', group: 'Sample' },

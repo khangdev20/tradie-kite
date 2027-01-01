@@ -1,4 +1,9 @@
 import { changeCompliance, listCompliance } from '../../services/compliance.service'
+import {
+  getInsightsProfitability,
+  getInsightsSuburbs,
+  getLatestMondayDigest,
+} from '../../services/insights-digest.service'
 import { readReviewSettings, changeReviewSettings, dispatchReviews } from '../../services/review-requests'
 import { withTenant } from '@tradiemate/contracts/tenant-db'
 import { getStorefrontStatus, getStorefrontSnapshot, readOrgDirectory } from '../../services/storefront.service'
@@ -7,6 +12,7 @@ import { timingSafeEqual } from 'node:crypto'
 import type { ZodType } from 'zod'
 import {
   repeatActionSchema, repeatQuerySchema, receivablesQuerySchema,
+  insightsQuerySchema, insightsProfitabilitySchema, insightsSuburbsSchema, mondayDigestSchema,
   complianceWriteSchema, reviewSettingsWriteSchema,
   assignJobBodySchema, assignmentPreviewBodySchema, scheduleJobBodySchema, enquiryJobQuerySchema, enquiryJobsSchema,
   createJobFromEnquiryBodySchema,
@@ -511,6 +517,30 @@ export async function internalRoutes(fastify: FastifyInstance) {
     await requireFinanceOwner(request, org)
     const query = parseOrThrow(reportsQuerySchema, request.query, 'query')
     const data = reportsSummarySchema.parse(await InternalFacadeService.reports(org, query))
+    return reply.send({ success: true, data })
+  })
+
+  // ADR-0173 Wave 4: Owner-only Insights (Profitability & Suburbs) + Monday Morning Digest
+  fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/insights/profitability', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    await requireFinanceOwner(request, org)
+    const query = parseOrThrow(insightsQuerySchema, request.query, 'insights profitability')
+    const data = insightsProfitabilitySchema.parse(await getInsightsProfitability(org, query))
+    return reply.send({ success: true, data })
+  })
+
+  fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/insights/suburbs', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    await requireFinanceOwner(request, org)
+    const query = parseOrThrow(insightsQuerySchema, request.query, 'insights suburbs')
+    const data = insightsSuburbsSchema.parse(await getInsightsSuburbs(org, query))
+    return reply.send({ success: true, data })
+  })
+
+  fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/digest/latest', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    await requireFinanceOwner(request, org)
+    const data = mondayDigestSchema.parse(await getLatestMondayDigest(org))
     return reply.send({ success: true, data })
   })
 

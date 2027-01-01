@@ -996,6 +996,52 @@ describe('POST /v1/templates/:id/checkout', () => {
   })
 })
 
+describe('ADR-0173 Wave 4 · Owner-only Insights & Monday Digest facade routes', () => {
+  it('returns 200 for owner and 403 for manager without calling Core', async () => {
+    const prof = {
+      period: 'quarter' as const, from: '2026-10-01', to: '2027-01-01', timezone: 'Australia/Brisbane',
+      summary: {
+        revenueCents: 100000, recordedCostCents: 20000, grossMarginCents: 80000, grossMarginPct: 80,
+        jobsCount: 1, jobsWithCostCount: 1, jobsWithTimeCount: 1, incompleteCostCount: 0, incompleteTimeCount: 0,
+      },
+      byJobType: [],
+    }
+    const sub = {
+      period: 'quarter' as const, from: '2026-10-01', to: '2027-01-01', timezone: 'Australia/Brisbane',
+      suburbs: [], unassignedSuburbJobsCount: 0,
+    }
+    const dig = {
+      weekStart: '2026-12-21', weekEnd: '2026-12-27', timezone: 'Australia/Brisbane',
+      generatedAt: '2027-01-01T00:00:00.000Z',
+      summary: { paidLastWeekCents: 50000, jobsCompletedLastWeek: 2, estimatedBasSetAsideCents: 4500, overdueCents: 0, overdueCount: 0 },
+      basNote: 'Guide only, not tax advice.',
+      priorities: [],
+    }
+    const core = makeCore({
+      getInsightsProfitability: vi.fn(async () => prof),
+      getInsightsSuburbs: vi.fn(async () => sub),
+      getLatestDigest: vi.fn(async () => dig),
+    })
+    const owner = appFor(core, 'owner')
+    const manager = appFor(core, 'manager')
+    try {
+      for (const url of ['/v1/insights/profitability?period=quarter', '/v1/insights/suburbs?period=quarter', '/v1/digest/latest']) {
+        expect((await manager.instance.inject({ url, headers: headersA })).statusCode).toBe(403)
+      }
+      expect(core.getInsightsProfitability).not.toHaveBeenCalled()
+      expect(core.getInsightsSuburbs).not.toHaveBeenCalled()
+      expect(core.getLatestDigest).not.toHaveBeenCalled()
+
+      expect((await owner.instance.inject({ url: '/v1/insights/profitability?period=quarter', headers: headersA })).statusCode).toBe(200)
+      expect((await owner.instance.inject({ url: '/v1/insights/suburbs?period=quarter', headers: headersA })).statusCode).toBe(200)
+      expect((await owner.instance.inject({ url: '/v1/digest/latest', headers: headersA })).statusCode).toBe(200)
+    } finally {
+      await owner.instance.close()
+      await manager.instance.close()
+    }
+  })
+})
+
 describe('OpenAPI document', () => {
   it('uses real JSON Schemas and lists the Facade + new Native paths', async () => {
     const { instance } = appFor(makeCore())

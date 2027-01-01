@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import {
   priceBookPageSchema, priceBookSavedSchema, type PriceBookItem, type PriceBookUpdate,
+  insightsProfitabilitySchema, insightsSuburbsSchema, mondayDigestSchema,
+  type InsightsPeriod, type InsightsProfitability, type InsightsSuburbs, type MondayDigest,
   customerDetailSchema,
   customerJobSchema,
   customerSummarySchema,
@@ -158,6 +160,7 @@ export type OverviewResponse = z.infer<typeof overviewResponseSchema>
 /** Core part of `/v1/overview`; `money` is null for managers (ADR-0042 D11). */
 export type Overview = OverviewResponse['core']
 export type ReportsSummary = z.infer<typeof reportsSummarySchema>
+export type { InsightsPeriod, InsightsProfitability, InsightsSuburbs, MondayDigest }
 export type QuotesSummary = z.infer<typeof quotesSummarySchema>
 export type QuoteListItem = z.infer<typeof quoteListItemSchema>
 export type { PanelQuoteDraft, PanelQuoteDetail, PanelQuoteLink }
@@ -172,6 +175,21 @@ export function fetchOverview(profileId: string) {
 }
 export function fetchReports(profileId: string, period: string) {
   return request(`/v1/reports?period=${encodeURIComponent(period)}`, forProfile(profileId), { schema: reportsSummarySchema })
+}
+export function fetchInsightsProfitability(profileId: string, period: InsightsPeriod) {
+  return request(`/v1/insights/profitability?period=${encodeURIComponent(period)}`, forProfile(profileId), {
+    schema: insightsProfitabilitySchema,
+  })
+}
+export function fetchInsightsSuburbs(profileId: string, period: InsightsPeriod) {
+  return request(`/v1/insights/suburbs?period=${encodeURIComponent(period)}`, forProfile(profileId), {
+    schema: insightsSuburbsSchema,
+  })
+}
+export function fetchLatestDigest(profileId: string) {
+  return request('/v1/digest/latest', forProfile(profileId), {
+    schema: mondayDigestSchema,
+  })
 }
 export function fetchPriceBook(profileId: string, q: string, cursor?: string) {
   const params = new URLSearchParams()

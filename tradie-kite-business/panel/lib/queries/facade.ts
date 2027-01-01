@@ -213,9 +213,10 @@ export function useRemindInvoice() {
 }
 // —— Wave 2/3 ——
 import {
-  fetchOverview, fetchReports, fetchQuotes, fetchQuotesSummary, fetchReviews, fetchReviewsSummary,
+  fetchOverview, fetchReports, fetchInsightsProfitability, fetchInsightsSuburbs, fetchLatestDigest,
+  fetchQuotes, fetchQuotesSummary, fetchReviews, fetchReviewsSummary,
   fetchQuote, saveQuote, shareQuote, markQuoteSent, type SaveQuoteInput, type ShareQuoteInput,
-  fetchSchedule, scheduleJob, nudgeQuotes, replyToReview, assignJob,
+  fetchSchedule, scheduleJob, nudgeQuotes, replyToReview, assignJob, type InsightsPeriod,
 } from '../api/facade'
 
 export function useOverview() {
@@ -227,6 +228,30 @@ export function useReports(period: string) {
   return useQuery({
     queryKey: scopedKey(orgId, profileId, 'reports', period),
     queryFn: () => fetchReports(profileId, period), enabled: role === 'owner',
+  })
+}
+export function useInsightsProfitability(period: InsightsPeriod) {
+  const { orgId, profileId, role } = usePanelSession()
+  return useQuery({
+    queryKey: scopedKey(orgId, profileId, 'insights-profitability', period),
+    queryFn: () => fetchInsightsProfitability(profileId, period),
+    enabled: role === 'owner',
+  })
+}
+export function useInsightsSuburbs(period: InsightsPeriod) {
+  const { orgId, profileId, role } = usePanelSession()
+  return useQuery({
+    queryKey: scopedKey(orgId, profileId, 'insights-suburbs', period),
+    queryFn: () => fetchInsightsSuburbs(profileId, period),
+    enabled: role === 'owner',
+  })
+}
+export function useLatestDigest() {
+  const { orgId, profileId, role } = usePanelSession()
+  return useQuery({
+    queryKey: scopedKey(orgId, profileId, 'digest-latest'),
+    queryFn: () => fetchLatestDigest(profileId),
+    enabled: role === 'owner',
   })
 }
 export function usePriceBook(search: string) {

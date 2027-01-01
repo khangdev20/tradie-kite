@@ -1,163 +1,363 @@
-import Link from "next/link";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
-import { DashboardTable, type DataColumn } from "../../../components/data-table";
-import { StatusBadge } from "../../../components/status-badge";
-import { Alert, AlertDescription } from "../../../components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
-import { InsightsPage } from "./InsightsPage";
-import { editorHref } from "../_links";
-import { cashFlow, profitByJobType } from "../_data/insights";
+'use client'
 
-export const metadata = { title: "Money insights" };
+import Link from 'next/link'
+import { useState } from 'react'
+import { AlertTriangle, ArrowRight, CalendarClock, MapPin, TrendingUp } from 'lucide-react'
+import { PanelPage } from '../../../components/panel-page'
+import { SegmentedControl } from '../../../components/segmented-control'
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../../../components/states'
+import { StatusBadge } from '../../../components/status-badge'
+import { SummaryMetrics } from '../../../components/summary-metrics'
+import { Alert, AlertDescription } from '../../../components/ui/alert'
+import { Button } from '../../../components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table'
+import { useInsightsProfitability, useInsightsSuburbs, useLatestDigest } from '../../../lib/queries/facade'
+import type { InsightsPeriod } from '../../../lib/api/facade'
+import { formatAUD, formatDate } from '../../../lib/format'
+import { usePanelSession } from '../../panel-session'
 
-const columns: DataColumn[] = [
-  { header: "Job type" },
-  { header: "Jobs", numeric: true, width: "60px" },
-  { header: "Avg", numeric: true, width: "84px" },
-  { header: "Margin", width: "160px" },
-  { header: "Quoted / real", numeric: true, width: "110px" },
-];
+const PERIOD_OPTIONS: Array<{ value: InsightsPeriod; label: string }> = [
+  { value: 'month', label: 'This month' },
+  { value: 'quarter', label: 'This quarter' },
+  { value: 'year', label: 'Financial year' },
+]
+
+function formatDuration(minutes: number | null): string {
+  if (minutes == null) return 'Not recorded'
+  if (minutes < 60) return `${minutes} min`
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return m === 0 ? `${h}h` : `${h}h ${m}m`
+}
 
 export default function InsightsMoneyPage() {
-  const maxCash = Math.max(...cashFlow.flatMap(w => [w.incoming, w.outgoing]));
+  if (usePanelSession().role !== 'owner') {
+    return (
+      <PanelPage title="Insights & Monday Digest">
+        <ForbiddenState message="Only the business owner can view profitability insights and the Monday digest." />
+      </PanelPage>
+    )
+  }
+  return <OwnerInsights />
+}
+
+function OwnerInsights() {
+  const [period, setPeriod] = useState<InsightsPeriod>('quarter')
+  const profitability = useInsightsProfitability(period)
+  const suburbs = useInsightsSuburbs(period)
+  const digest = useLatestDigest()
+
+  const prof = profitability.error ? undefined : profitability.data
+  const sub = suburbs.error ? undefined : suburbs.data
+  const dig = digest.error ? undefined : digest.data
+
+  const hasIncomplete = prof != null
+    && (prof.summary.incompleteCostCount > 0 || prof.summary.incompleteTimeCount > 0)
 
   return (
-    <InsightsPage currentHref="/dashboard/insights">
-      <div className="space-y-6">
-        <div className="grid gap-6 xl:grid-cols-[1.25fr_1fr]">
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
-              <CardTitle>
-                <h2 className="text-base font-semibold tracking-tight">Profit, last 90 days</h2>
-              </CardTitle>
-              <StatusBadge tone="positive" dot={false}>Margin 37%</StatusBadge>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
-                <strong className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">$11,764</strong>
-                <span>kept from $31,864 of work (ex GST)</span>
-              </p>
-
-              <div className="space-y-2">
-                <div className="flex h-4 w-full overflow-hidden rounded-md bg-muted" role="img" aria-label="Materials 28%, Labour 35%, Profit 37%">
-                  <div className="h-full bg-surface-container-muted" style={{ width: "28%" }} />
-                  <div className="h-full bg-sage" style={{ width: "35%" }} />
-                  <div className="h-full bg-primary" style={{ width: "37%" }} />
-                </div>
-                <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-surface-container-muted" aria-hidden="true" />Materials $8,920</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-sage" aria-hidden="true" />Labour $11,180</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-primary" aria-hidden="true" />Profit $11,764</span>
-                </div>
-              </div>
-
-              <p className="text-xs text-muted-foreground">
-                Materials come from receipts linked to jobs. Labour is hours on the job times each person&apos;s cost rate, set in Team.
-              </p>
-
-              <dl className="grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-3">
-                <div>
-                  <dt className="text-xs text-muted-foreground">Margin</dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-foreground">
-                    37% <span className="text-xs font-medium text-success">up from 33%</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Profit per job</dt>
-                  <dd className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">$184</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Profit per hour on the job</dt>
-                  <dd className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">$18</dd>
-                </div>
-              </dl>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-baseline justify-between gap-2 pb-3">
-              <CardTitle>
-                <h2 className="text-base font-semibold tracking-tight">Next 30 days</h2>
-              </CardTitle>
-              <CardDescription>Expected, not promised</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <dl className="flex flex-wrap gap-x-6 gap-y-2">
-                {[["Coming in", "$9,860"], ["Going out", "$2,410"], ["Set aside for BAS", "$2,774"]].map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-xs text-muted-foreground">{label}</dt>
-                    <dd className="text-lg font-semibold tabular-nums text-foreground">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-
-              <div className="grid grid-cols-4 gap-3 pt-2" role="img" aria-label="Weekly expected cash flow comparison">
-                {cashFlow.map(week => (
-                  <div key={week.label} className="space-y-1.5 text-center">
-                    <div className="flex h-24 items-end justify-center gap-1.5">
-                      <div className="w-3 rounded-t-xs bg-primary" style={{ height: `${Math.round((week.incoming / maxCash) * 100)}%` }} />
-                      <div className="w-3 rounded-t-xs bg-sage" style={{ height: `${Math.round((week.outgoing / maxCash) * 100)}%` }} />
-                    </div>
-                    <p className="text-xs text-muted-foreground">{week.label}</p>
-                  </div>
-                ))}
-              </div>
-
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                BAS due 28 Feb: GST of $3,186.36 collected, less $412.00 paid on expenses. An estimate from your records, not tax advice.{" "}
-                <Link href="/dashboard/reports" className="font-medium text-foreground underline underline-offset-4">See BAS</Link>
-              </p>
-            </CardContent>
-          </Card>
+    <PanelPage
+      title="Insights & Monday Digest"
+      description="Job profitability by service, top suburbs by revenue and travel time, and your Monday briefing."
+      actions={
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SegmentedControl
+            label="Insights period"
+            options={PERIOD_OPTIONS}
+            value={period}
+            onChange={(next) => setPeriod(next as InsightsPeriod)}
+          />
+          <Button variant="outline" asChild>
+            <Link href="/dashboard/digest">
+              <CalendarClock className="size-4" aria-hidden="true" />
+              Monday Digest
+            </Link>
+          </Button>
         </div>
+      }
+    >
+      {profitability.isLoading && <LoadingState label="Loading profitability insights" rows={3} />}
+      {profitability.error && (
+        <ErrorState message={profitability.error.message} onRetry={() => profitability.refetch()} />
+      )}
 
-        <div className="grid items-start gap-6 xl:grid-cols-[1.25fr_1fr]">
-          <section className="min-w-0 space-y-3">
-            <h2 className="text-base font-semibold tracking-tight text-foreground">Profit by job type</h2>
-            <DashboardTable
-              label="Profit by job type"
-              columns={columns}
-              rows={profitByJobType.map(({ type, jobs, avg, margin, barColor, hours, overHours }) => [
-                type,
-                jobs,
-                avg,
-                <span key="margin" className="flex w-full items-center gap-2.5">
-                  <span aria-hidden="true" className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
-                    <span className={`block h-full rounded-full ${barColor}`} style={{ width: `${margin * 2}%` }} />
-                  </span>
-                  <span className="w-9 shrink-0 text-right font-semibold tabular-nums">{margin}%</span>
-                </span>,
-                <span key="hours" className={overHours ? "font-semibold text-destructive" : undefined}>{hours}</span>,
-              ])}
+      {prof && (
+        <>
+          <div className="space-y-2">
+            <SummaryMetrics
+              label="Profitability summary in AUD, excluding GST"
+              items={[
+                {
+                  label: 'Revenue (ex GST)',
+                  value: formatAUD(prof.summary.revenueCents),
+                  note: `${prof.summary.jobsCount} ${prof.summary.jobsCount === 1 ? 'job' : 'jobs'}`,
+                  noteTone: 'neutral',
+                },
+                {
+                  label: 'Recorded job costs (ex GST)',
+                  value: formatAUD(prof.summary.recordedCostCents),
+                  note: prof.summary.incompleteCostCount > 0
+                    ? `${prof.summary.incompleteCostCount} missing cost`
+                    : 'All jobs costed',
+                  noteTone: prof.summary.incompleteCostCount > 0 ? 'warning' : 'positive',
+                  warn: prof.summary.incompleteCostCount > 0,
+                },
+                {
+                  label: 'Gross margin (ex GST)',
+                  value: prof.summary.grossMarginPct != null ? `${prof.summary.grossMarginPct}%` : '—',
+                  note: formatAUD(prof.summary.grossMarginCents),
+                  noteTone: prof.summary.grossMarginCents >= 0 ? 'positive' : 'danger',
+                },
+                {
+                  label: 'Time records',
+                  value: `${prof.summary.jobsWithTimeCount}/${prof.summary.jobsCount}`,
+                  note: prof.summary.incompleteTimeCount > 0
+                    ? `${prof.summary.incompleteTimeCount} incomplete`
+                    : 'Complete',
+                  noteTone: prof.summary.incompleteTimeCount > 0 ? 'warning' : 'positive',
+                },
+              ]}
             />
-          </section>
+            <p className="text-xs text-muted-foreground">
+              {formatDate(prof.from, 'UTC')} – {formatDate(prof.to, 'UTC')} · {prof.timezone} · Figures in AUD, excluding GST.
+            </p>
+          </div>
 
-          <div className="flex flex-col gap-3">
+          {hasIncomplete && (
             <Alert className="border-warning/25 bg-warning-container text-warning-container-foreground">
               <AlertTriangle className="size-4" aria-hidden="true" />
-              <AlertDescription className="space-y-2 text-warning-container-foreground">
-                <p>
-                  <strong className="font-semibold">Blocked drains take 1.6 hours, but you quote 1.</strong> That is about $1,520 of unpaid time over 22 jobs. Raising the drain price from $260 to $330 would cover it.
-                </p>
-                <Link href={editorHref} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
-                  Edit price list
-                </Link>
+              <AlertDescription className="text-warning-container-foreground">
+                <strong className="font-semibold">Incomplete cost/time data:</strong>{' '}
+                {prof.summary.incompleteCostCount > 0 && `${prof.summary.incompleteCostCount} completed ${prof.summary.incompleteCostCount === 1 ? 'job has' : 'jobs have'} no linked expenses. `}
+                {prof.summary.incompleteTimeCount > 0 && `${prof.summary.incompleteTimeCount} ${prof.summary.incompleteTimeCount === 1 ? 'job is' : 'jobs are'} missing start or completion timestamps. `}
+                Margins below reflect only recorded costs and are flagged per service.
               </AlertDescription>
             </Alert>
-            <Alert>
-              <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
-              <AlertDescription className="space-y-2 text-foreground">
-                <p>
-                  <strong className="font-semibold">Hot water pays best.</strong> 41% margin and $1,420 a job. It is 6% of your website traffic. Put it first on your site.
-                </p>
-                <Link href={editorHref} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
-                  Edit site
-                </Link>
-              </AlertDescription>
-            </Alert>
+          )}
+
+          <div className="grid min-w-0 gap-6 xl:grid-cols-12">
+            <section aria-labelledby="profitability-title" className="min-w-0 xl:col-span-8">
+              <Card className="gap-0 overflow-hidden py-0">
+                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
+                  <div className="space-y-0.5">
+                    <CardTitle className="flex items-center gap-2 text-base font-semibold">
+                      <TrendingUp className="size-4 text-primary" aria-hidden="true" />
+                      <h2 id="profitability-title">Job Profitability by Service</h2>
+                    </CardTitle>
+                    <CardDescription>Paid revenue vs. job-linked expenses (AUD, ex GST).</CardDescription>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  {prof.byJobType.length === 0 ? (
+                    <div className="p-6">
+                      <EmptyState
+                        title="No completed jobs in this period"
+                        message="Profitability by service appears once jobs are completed and invoiced."
+                      />
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableCaption className="sr-only">Job profitability grouped by service type</TableCaption>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead scope="col">Service</TableHead>
+                            <TableHead scope="col" className="text-right">Jobs</TableHead>
+                            <TableHead scope="col" className="text-right">Revenue</TableHead>
+                            <TableHead scope="col" className="text-right">Margin</TableHead>
+                            <TableHead scope="col" className="text-right">Quoted / Actual</TableHead>
+                            <TableHead scope="col">Data quality</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {prof.byJobType.map((row) => {
+                            const rowIncomplete = row.incompleteCostCount > 0 || row.incompleteTimeCount > 0
+                            return (
+                              <TableRow key={row.jobTypeId ?? row.name}>
+                                <TableCell className="font-medium text-foreground">{row.name}</TableCell>
+                                <TableCell className="text-right tabular-nums">{row.jobsCount}</TableCell>
+                                <TableCell className="text-right font-medium tabular-nums">
+                                  {formatAUD(row.revenueCents)}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                  {row.grossMarginPct != null ? `${row.grossMarginPct}%` : '—'}
+                                </TableCell>
+                                <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
+                                  {formatDuration(row.avgQuotedMinutes)} / {formatDuration(row.avgActualMinutes)}
+                                </TableCell>
+                                <TableCell>
+                                  {rowIncomplete ? (
+                                    <StatusBadge tone="warning">Incomplete cost/time data</StatusBadge>
+                                  ) : (
+                                    <StatusBadge tone="positive">Complete</StatusBadge>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            )
+                          })}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </section>
+
+            <section aria-labelledby="digest-preview-title" className="min-w-0 xl:col-span-4">
+              <Card className="gap-0 overflow-hidden py-0">
+                <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border px-5 py-4">
+                  <div className="space-y-0.5">
+                    <h2 id="digest-preview-title" className="text-base font-semibold text-foreground">
+                      Monday Digest
+                    </h2>
+                    {dig && (
+                      <p className="text-xs text-muted-foreground">
+                        Last week · {formatDate(dig.weekStart, 'UTC')} – {formatDate(dig.weekEnd, 'UTC')}
+                      </p>
+                    )}
+                  </div>
+                  <Button variant="link" size="sm" asChild className="px-0">
+                    <Link href="/dashboard/digest">
+                      Open
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-4 px-5 py-4">
+                  {digest.isLoading && <LoadingState label="Loading Monday digest" rows={2} />}
+                  {digest.error && (
+                    <ErrorState message={digest.error.message} onRetry={() => digest.refetch()} />
+                  )}
+                  {dig && (
+                    <>
+                      <dl className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-surface-container p-3.5 text-sm">
+                        <div>
+                          <dt className="text-xs text-muted-foreground">Paid last week</dt>
+                          <dd className="mt-0.5 font-bold tabular-nums text-foreground">
+                            {formatAUD(dig.summary.paidLastWeekCents)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">Overdue</dt>
+                          <dd className="mt-0.5 font-bold tabular-nums text-foreground">
+                            {formatAUD(dig.summary.overdueCents)}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {dig.priorities.length > 0 ? (
+                        <ol className="divide-y divide-border">
+                          {dig.priorities.map((item, idx) => (
+                            <li key={item.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+                              <span
+                                aria-hidden="true"
+                                className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums"
+                              >
+                                {idx + 1}
+                              </span>
+                              <div className="min-w-0 space-y-1">
+                                <p className="text-sm font-medium text-foreground">{item.title}</p>
+                                <p className="text-xs text-muted-foreground">{item.detail}</p>
+                                <Link
+                                  href={item.href}
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-primary-hover"
+                                >
+                                  {item.actionLabel}
+                                  <ArrowRight className="size-3" aria-hidden="true" />
+                                </Link>
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">
+                          Nothing urgent flagged for Monday — all caught up.
+                        </p>
+                      )}
+                      <p className="text-xs text-muted-foreground">{dig.basNote}</p>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            </section>
           </div>
-        </div>
-      </div>
-    </InsightsPage>
-  );
+        </>
+      )}
+
+      <section aria-labelledby="suburbs-title" className="min-w-0">
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
+            <div className="space-y-0.5">
+              <CardTitle className="flex items-center gap-2 text-base font-semibold">
+                <MapPin className="size-4 text-primary" aria-hidden="true" />
+                <h2 id="suburbs-title">Top Suburbs</h2>
+              </CardTitle>
+              <CardDescription>
+                Completed jobs, revenue (AUD, ex GST), average job value, and recorded commute time by suburb.
+              </CardDescription>
+            </div>
+            {sub && sub.unassignedSuburbJobsCount > 0 && (
+              <StatusBadge tone="neutral">
+                {sub.unassignedSuburbJobsCount} {sub.unassignedSuburbJobsCount === 1 ? 'job' : 'jobs'} without suburb
+              </StatusBadge>
+            )}
+          </CardHeader>
+          <CardContent className="p-0">
+            {suburbs.isLoading && <div className="p-5"><LoadingState label="Loading suburb insights" rows={3} /></div>}
+            {suburbs.error && (
+              <div className="p-5">
+                <ErrorState message={suburbs.error.message} onRetry={() => suburbs.refetch()} />
+              </div>
+            )}
+            {sub && (
+              sub.suburbs.length === 0 ? (
+                <div className="p-6">
+                  <EmptyState
+                    title="No suburb breakdown yet"
+                    message="Suburb revenue and drive times appear once jobs with suburbs are completed."
+                  />
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableCaption className="sr-only">Revenue and average travel time by suburb</TableCaption>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead scope="col">Suburb</TableHead>
+                        <TableHead scope="col" className="text-right">Jobs</TableHead>
+                        <TableHead scope="col" className="text-right">Revenue (ex GST)</TableHead>
+                        <TableHead scope="col" className="text-right">Avg. job</TableHead>
+                        <TableHead scope="col" className="text-right">Avg. drive</TableHead>
+                        <TableHead scope="col" className="text-right">Avg. on-site</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {sub.suburbs.map((row) => (
+                        <TableRow key={row.suburb}>
+                          <TableCell className="font-medium text-foreground">{row.suburb}</TableCell>
+                          <TableCell className="text-right tabular-nums">{row.jobsCount}</TableCell>
+                          <TableCell className="text-right font-medium tabular-nums">
+                            {formatAUD(row.revenueCents)}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {row.avgJobCents != null ? formatAUD(row.avgJobCents) : '—'}
+                          </TableCell>
+                          <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
+                            {formatDuration(row.avgTravelMinutes)}
+                          </TableCell>
+                          <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
+                            {formatDuration(row.avgActualMinutes)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )
+            )}
+          </CardContent>
+        </Card>
+      </section>
+    </PanelPage>
+  )
 }

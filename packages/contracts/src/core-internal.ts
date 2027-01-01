@@ -1050,3 +1050,102 @@ export type RepeatRow = z.infer<typeof workRow>
 export type RepeatBoard = z.infer<typeof repeatBoardSchema>
 export type RepeatAction = z.infer<typeof repeatActionSchema>
 export type RepeatResult = z.infer<typeof repeatResultSchema>
+
+// ADR-0173 Wave 4: Owner-only Insights (Profitability by job type, Suburbs) & Monday Morning Digest.
+export const insightsPeriodSchema = z.enum(['month', 'quarter', 'year'])
+export const insightsQuerySchema = z.object({
+  period: insightsPeriodSchema.default('quarter'),
+}).strict()
+
+export const insightsProfitabilityRowSchema = z.object({
+  jobTypeId: uuid.nullable(),
+  name: z.string(),
+  jobsCount: z.number().int().nonnegative(),
+  revenueCents: z.number().int(),
+  recordedCostCents: z.number().int().nonnegative(),
+  grossMarginCents: z.number().int(),
+  grossMarginPct: z.number().nullable(),
+  avgQuotedMinutes: z.number().int().nonnegative().nullable(),
+  avgActualMinutes: z.number().int().nonnegative().nullable(),
+  incompleteCostCount: z.number().int().nonnegative(),
+  incompleteTimeCount: z.number().int().nonnegative(),
+})
+
+export const insightsProfitabilitySchema = z.object({
+  period: insightsPeriodSchema,
+  from: dayString,
+  to: dayString,
+  timezone: z.string(),
+  summary: z.object({
+    revenueCents: z.number().int(),
+    recordedCostCents: z.number().int().nonnegative(),
+    grossMarginCents: z.number().int(),
+    grossMarginPct: z.number().nullable(),
+    jobsCount: z.number().int().nonnegative(),
+    jobsWithCostCount: z.number().int().nonnegative(),
+    jobsWithTimeCount: z.number().int().nonnegative(),
+    incompleteCostCount: z.number().int().nonnegative(),
+    incompleteTimeCount: z.number().int().nonnegative(),
+  }),
+  byJobType: z.array(insightsProfitabilityRowSchema),
+})
+
+export const insightsSuburbRowSchema = z.object({
+  suburb: z.string(),
+  jobsCount: z.number().int().nonnegative(),
+  revenueCents: z.number().int(),
+  avgJobCents: z.number().int().nullable(),
+  avgTravelMinutes: z.number().int().nonnegative().nullable(),
+  avgActualMinutes: z.number().int().nonnegative().nullable(),
+  incompleteTimeCount: z.number().int().nonnegative(),
+})
+
+export const insightsSuburbsSchema = z.object({
+  period: insightsPeriodSchema,
+  from: dayString,
+  to: dayString,
+  timezone: z.string(),
+  suburbs: z.array(insightsSuburbRowSchema),
+  unassignedSuburbJobsCount: z.number().int().nonnegative(),
+})
+
+export const digestPriorityKindSchema = z.enum([
+  'overdue_invoices',
+  'stale_quotes',
+  'expiring_licences',
+  'repeat_due',
+])
+
+export const mondayDigestPrioritySchema = z.object({
+  id: z.string(),
+  kind: digestPriorityKindSchema,
+  title: z.string(),
+  detail: z.string(),
+  actionLabel: z.string(),
+  href: z.string(),
+})
+
+export const mondayDigestSchema = z.object({
+  weekStart: dayString,
+  weekEnd: dayString,
+  timezone: z.string(),
+  generatedAt: isoDateTime,
+  summary: z.object({
+    paidLastWeekCents: z.number().int(),
+    jobsCompletedLastWeek: z.number().int().nonnegative(),
+    estimatedBasSetAsideCents: z.number().int().nullable(),
+    overdueCents: z.number().int().nonnegative(),
+    overdueCount: z.number().int().nonnegative(),
+  }),
+  basNote: z.string(),
+  priorities: z.array(mondayDigestPrioritySchema).max(3),
+})
+
+export type InsightsPeriod = z.infer<typeof insightsPeriodSchema>
+export type InsightsQuery = z.infer<typeof insightsQuerySchema>
+export type InsightsProfitabilityRow = z.infer<typeof insightsProfitabilityRowSchema>
+export type InsightsProfitability = z.infer<typeof insightsProfitabilitySchema>
+export type InsightsSuburbRow = z.infer<typeof insightsSuburbRowSchema>
+export type InsightsSuburbs = z.infer<typeof insightsSuburbsSchema>
+export type MondayDigestPriority = z.infer<typeof mondayDigestPrioritySchema>
+export type MondayDigest = z.infer<typeof mondayDigestSchema>
