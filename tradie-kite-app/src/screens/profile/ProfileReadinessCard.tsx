@@ -2,7 +2,7 @@ import { useAppTranslation } from '../../i18n'
 import React from 'react'
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import Svg, { Circle, Path } from 'react-native-svg'
-import { AppText, BRAND_01A, Icon, makeStyles, Skeleton, useTheme } from '@tradiemate/ui-native'
+import { AppText, Icon, makeStyles, Skeleton, useTheme } from '@tradiemate/ui-native'
 import type { ReadinessItem } from '../../utils/readiness'
 
 interface Props {
@@ -50,11 +50,9 @@ function ProgressRing({ ready, total, color, ink }: { ready: number; total: numb
 export function ProfileReadinessCard({ loading, items, completeData, trade, onPress }: Props) {
   const { t } = useAppTranslation()
   const styles = useStyles()
-  const { colors, themeId, scheme } = useTheme()
+  const { colors } = useTheme()
   const { width, fontScale } = useWindowDimensions()
-  const forest = themeId === 'forest' && scheme === 'light'
   const ink = colors.onAccent
-  const mint = forest ? '#A3E2BC' : ink
   const expired = items.find((item) => item.state === 'danger')
   const next = expired ?? (completeData ? items.find((item) => item.state !== 'positive') : undefined)
   const total = completeData ? items.length : 0
@@ -97,12 +95,12 @@ export function ProfileReadinessCard({ loading, items, completeData, trade, onPr
       <View style={styles.summary}>
         <View style={styles.line}>
           <Svg width={21} height={12} accessible={false}>
-            <Path d="M1 12 5 1h3L4 12Zm6 0L11 1h3l-4 11Zm6 0L17 1h3l-4 11Z" fill={forest ? BRAND_01A.gold : ink} />
+            <Path d="M1 12 5 1h3L4 12Zm6 0L11 1h3l-4 11Zm6 0L17 1h3l-4 11Z" fill={ink} />
           </Svg>
           <AppText
             variant="label"
             weight="600"
-            style={[styles.caption, { color: forest && expired ? BRAND_01A.gold : mint }]}
+            style={[styles.caption, { color: ink }]}
           >
             {caption}
           </AppText>
@@ -122,14 +120,14 @@ export function ProfileReadinessCard({ loading, items, completeData, trade, onPr
           <Icon name="arrowRight" size={18} color={ink} />
         </View>
       </View>
-      {showRing && <ProgressRing ready={ready} total={total} color={mint} ink={ink} />}
+      {showRing && <ProgressRing ready={ready} total={total} color={ink} ink={ink} />}
     </Pressable>
   )
 }
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.themeId === 'forest' && t.scheme === 'light' ? '#133F33' : t.colors.accent,
+    backgroundColor: t.colors.accent,
     minHeight: 128,
     borderRadius: 20,
     paddingHorizontal: t.space.ml,

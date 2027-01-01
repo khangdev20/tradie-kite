@@ -169,86 +169,138 @@ export const forestDark: Palette = {
   ink: '#F2F1EC',
 }
 
-// The Option B job sheet uses white paper, navy type and a single action colour.
-export const lightPalette: Palette = {
+// Shared neutral Black & White base (ADR-0181).
+// Switching themes only swaps Primary & Secondary button and highlight tokens;
+// Light and Dark backgrounds, surfaces, text, borders, and semantic status colours stay invariant.
+
+export interface AccentTokens {
+  /** Primary action background (primary button, active switch, slide action, FAB, active chart bar) */
+  accent: string
+  /** Foreground text/icon on top of accent */
+  onAccent: string
+  /** Primary highlight text/icon colour (text buttons, links, active tab label, focused input border) */
+  accentText: string
+  /** Secondary button background */
+  fillButton: string
+  /** Soft highlight card / active dock pill / badge background */
+  ctaTint: string
+  /** Text/icon inside ctaTint surfaces */
+  ctaTintText: string
+  /** Secondary (inactive) chart bar tint */
+  chartBar: string
+}
+
+export type BasePalette = Omit<
+  Palette,
+  keyof AccentTokens | 'fabBg' | 'fabFg' | 'chartBarActive'
+>
+
+export const neutralLightBase: BasePalette = {
   bg: '#FFFFFF',
   surface: '#FFFFFF',
-  fill: '#F3F5F9',
-  fillButton: '#E5EBF4',
-  fillSoft: '#EFF3F9',
+  fill: '#F4F4F5',
+  fillSoft: '#EFEFF1',
   segmentSelected: '#FFFFFF',
-  text: '#0C192E',
-  textMuted: '#4D6179',
-  textSubtle: '#566980',
-  hairline: '#E0E6EE',
-  hairlineStrong: '#8191A7',
-  hairlineOnFill: '#CFDAEC',
-  track: '#BBC9DE',
-  accent: '#124FED',
-  onAccent: '#FFFFFF',
-  accentText: '#124BC9',
+
+  text: '#111111',
+  textMuted: '#52525B',
+  textSubtle: '#5C5C66',
+
+  hairline: '#E4E4E7',
+  hairlineStrong: '#A1A1AA',
+  hairlineOnFill: '#D4D4D8',
+  track: '#C7C7CE',
+
   positiveDot: '#0B7355',
   warnText: '#854500',
   warnDot: '#AD5F08',
   dangerText: '#B1342B',
   dangerDot: '#C63F38',
-  neutralDot: '#647790',
-  ctaTint: '#EDF3FF',
-  ctaTintText: '#124BC9',
+  neutralDot: '#6B6B74',
+
   warnTint: '#FFF3D6',
   dangerTint: '#FFECEB',
-  chartBar: '#CBDAF9',
-  chartBarActive: '#124FED',
-  chartBarEmpty: '#DFE6F1',
-  inverse: '#0C192E',
+
+  chartBarEmpty: '#E4E4E7',
+
+  inverse: '#111111',
   onInverse: '#FFFFFF',
-  fabBg: '#124FED',
-  fabFg: '#FFFFFF',
-  avatarStrongBg: '#0C192E',
+
+  avatarStrongBg: '#111111',
   avatarStrongFg: '#FFFFFF',
+
   knob: '#FFFFFF',
-  ink: '#0C192E',
+  ink: '#111111',
 }
 
-export const darkPalette: Palette = {
-  bg: '#0B1220',
-  surface: '#131E31',
-  fill: '#1B293E',
-  fillButton: '#263650',
-  fillSoft: '#182438',
-  segmentSelected: '#31425E',
-  text: '#F4F7FF',
-  textMuted: '#BAC9DE',
-  textSubtle: '#A7B5CC',
-  hairline: '#2B3B56',
-  hairlineStrong: '#758CAB',
-  hairlineOnFill: '#415475',
-  track: '#536682',
-  accent: '#87B0FF',
-  onAccent: '#071A3D',
-  accentText: '#9DBFFF',
+export const neutralDarkBase: BasePalette = {
+  bg: '#09090B',
+  surface: '#141416',
+  fill: '#1D1D20',
+  fillSoft: '#17171A',
+  segmentSelected: '#2C2C31',
+
+  text: '#FAFAFA',
+  textMuted: '#B8B8C2',
+  textSubtle: '#A8A8B3',
+
+  hairline: '#27272A',
+  hairlineStrong: '#71717A',
+  hairlineOnFill: '#3F3F46',
+  track: '#52525B',
+
   positiveDot: '#5DDEB1',
   warnText: '#FFD188',
   warnDot: '#FFBC5D',
   dangerText: '#FFB5AF',
   dangerDot: '#FF918C',
-  neutralDot: '#90A5C2',
-  ctaTint: '#192F57',
-  ctaTintText: '#A9C9FF',
-  warnTint: '#422E13',
-  dangerTint: '#4B2227',
-  chartBar: '#30476D',
-  chartBarActive: '#87B0FF',
-  chartBarEmpty: '#233551',
-  inverse: '#DEE9FD',
-  onInverse: '#0C192E',
-  fabBg: '#87B0FF',
-  fabFg: '#071A3D',
-  avatarStrongBg: '#C5DBFF',
-  avatarStrongFg: '#0C192E',
+  neutralDot: '#8E8E98',
+
+  warnTint: '#362610',
+  dangerTint: '#3D1D22',
+
+  chartBarEmpty: '#27272A',
+
+  inverse: '#FAFAFA',
+  onInverse: '#09090B',
+
+  avatarStrongBg: '#E4E4E7',
+  avatarStrongFg: '#09090B',
+
   knob: '#FFFFFF',
-  ink: '#0C192E',
+  ink: '#FAFAFA',
 }
+
+export function createAccentPalette(base: BasePalette, tokens: AccentTokens): Palette {
+  return {
+    ...base,
+    ...tokens,
+    fabBg: tokens.accent,
+    fabFg: tokens.onAccent,
+    chartBarActive: tokens.accent,
+  }
+}
+
+// Default (TradieKite Blue) on the shared Black & White Light/Dark base.
+export const lightPalette: Palette = createAccentPalette(neutralLightBase, {
+  accent: '#124FED',
+  onAccent: '#FFFFFF',
+  accentText: '#124BC9',
+  fillButton: '#E6EEFF',
+  ctaTint: '#EDF3FF',
+  ctaTintText: '#124BC9',
+  chartBar: '#BFD3FA',
+})
+
+export const darkPalette: Palette = createAccentPalette(neutralDarkBase, {
+  accent: '#6EA3FF',
+  onAccent: '#071633',
+  accentText: '#8BB6FF',
+  fillButton: '#1B2942',
+  ctaTint: '#162540',
+  ctaTintText: '#A6C8FF',
+  chartBar: '#2C436B',
+})
 
 export const palettes: Record<ColorScheme, Palette> = {
   light: lightPalette,

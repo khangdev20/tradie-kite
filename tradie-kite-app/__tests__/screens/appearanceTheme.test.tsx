@@ -1,10 +1,13 @@
 import React from 'react'
-import { AccessibilityInfo } from 'react-native'
+import { AccessibilityInfo, StyleSheet } from 'react-native'
 import ReactTestRenderer, { act } from 'react-test-renderer'
 import {
   SegmentedControl,
   THEME_PRESETS,
+  THEME_SCHEMAS,
   ThemeProvider,
+  neutralDarkBase,
+  neutralLightBase,
 } from '@tradiemate/ui-native'
 import { createThemeStore, useThemeStore } from '../../src/store/theme.store'
 import { AppearanceScreen } from '../../src/screens/settings/AppearanceScreen'
@@ -200,4 +203,37 @@ describe('ADR-0074: Theme store & AppearanceScreen', () => {
 
     announce.mockRestore()
   })
+
+  it.each(['light', 'dark'] as const)(
+    'keeps neutral Black & White base while changing only Primary, Secondary, and highlight in %s mode',
+    async (scheme) => {
+      useThemeStore.getState().setScheme(scheme)
+      const r = await render(
+        <LiveAppShell>
+          <AppearanceScreen navigation={navigation as any} route={{} as any} />
+        </LiveAppShell>,
+      )
+
+      const expectedBase = scheme === 'light' ? neutralLightBase : neutralDarkBase
+      for (const preset of ['blue', 'dracula', 'solarized'] as const) {
+        const row = r.root
+          .findAll((n) => n.props?.accessibilityRole === 'radio')
+          .find((n) => String(n.props.accessibilityLabel || '').startsWith(THEME_SCHEMAS[preset].name))
+        await act(async () => {
+          row?.props.onPress()
+        })
+
+        const palette = THEME_SCHEMAS[preset].palettes[scheme]
+        const previewCard = r.root.findByProps({ testID: 'appearance-preview-card' })
+        const highlight = r.root.findByProps({ testID: 'appearance-preview-highlight' })
+        const primary = r.root.findByProps({ testID: 'appearance-preview-primary' })
+        const secondary = r.root.findByProps({ testID: 'appearance-preview-secondary' })
+
+        expect(StyleSheet.flatten(previewCard.props.style).backgroundColor).toBe(expectedBase.surface)
+        expect(StyleSheet.flatten(highlight.props.style).backgroundColor).toBe(palette.ctaTint)
+        expect(StyleSheet.flatten(primary.props.style).backgroundColor).toBe(palette.accent)
+        expect(StyleSheet.flatten(secondary.props.style).backgroundColor).toBe(palette.fillButton)
+      }
+    },
+  )
 })

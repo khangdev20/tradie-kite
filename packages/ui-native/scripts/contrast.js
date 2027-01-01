@@ -19,6 +19,7 @@ const TEXT_PAIRS = [
   ['text', 'bg'],
   ['text', 'fill'],
   ['text', 'fillSoft'],
+  ['text', 'fillButton'],
   ['text', 'surface'],
   ['textMuted', 'bg'],
   ['textMuted', 'fill'],

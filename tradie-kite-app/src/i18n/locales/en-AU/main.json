@@ -729,16 +729,18 @@
     "live": "Live preview",
     "preview": "Preview, {{name}}, {{mode}} mode. Kitchen Mixer Repair, $280.50, paid.",
     "job": "Kitchen Mixer Repair",
+    "primaryAction": "Primary",
+    "secondaryAction": "Secondary",
     "theme": "Colour theme"
   },
   "themes": {
-    "blue": "Clear blue actions and navy text (default)",
-    "forest": "Brand Pack 01A warm ivory and deep forest green",
-    "hivis": "High-contrast safety amber tuned for bright outdoor sun",
-    "tokyo-night": "Crisp indigo daylight and deep Tokyo midnight slate",
-    "nord": "Arctic snow storm and polar night frost blue",
-    "dracula": "Classic VS Code dark charcoal with vivid violet accents",
-    "solarized": "Warm parchment light and deep ocean teal dark"
+    "blue": "Blue buttons and soft sky highlights (default)",
+    "forest": "Forest green buttons and soft sage highlights",
+    "hivis": "High-contrast safety amber buttons and warm highlights",
+    "tokyo-night": "Indigo buttons and cool periwinkle highlights",
+    "nord": "Arctic frost blue buttons and icy highlights",
+    "dracula": "Vivid violet buttons and soft lavender highlights",
+    "solarized": "Ocean teal buttons and cool mist highlights"
   },
   "security": {
     "offline": "Connection required",

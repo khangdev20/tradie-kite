@@ -1,18 +1,18 @@
 # ADR-0181 · Accent-Only Mobile Appearance Themes on Shared Black & White Light/Dark Base
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
-- [ ] **Lock Light and Dark base surfaces, text, borders, and semantic status tokens to a single neutral Black & White base across every mobile theme** — Light mode always uses pure white (`#FFFFFF`) background/cards with neutral zinc greys and near-black (`#111111`) text; Dark mode always uses deep neutral black (`#09090B`) background, dark charcoal cards (`#141416` / `#1D1D20`), and white (`#FAFAFA`) text. Switching themes no longer tints the page background, cards, typography, dividers, or status colours.
-- [ ] **Scope theme selection strictly to Primary & Secondary button and highlight tokens** — Each preset overrides only 10 accent tokens derived from a curated Primary + Secondary pair: Primary (`accent`, `onAccent`, `accentText`, `fabBg`, `fabFg`, `chartBarActive`) and Secondary (`fillButton`, `ctaTint`, `ctaTintText`, `chartBar`).
-- [ ] **Preserve all 7 existing `ThemePresetId` keys (`blue` default, `forest`, `hivis`, `tokyo-night`, `nord`, `dracula`, `solarized`) with zero breaking changes to saved MMKV preferences** — Keep `DEFAULT_THEME_ID = 'blue'` and retain exported Brand Pack 01A reference palettes (`forestLight` / `forestDark`) for design-rules parity tests while generating all 7 runtime `THEME_SCHEMAS` from the shared neutral base + per-preset Primary/Secondary accents.
-- [ ] **Update `AppearanceScreen` live preview, 2-dot Primary/Secondary swatches, and EN/ZH copy** — Show only the 2 changing colours `[Primary, Secondary]` on each theme row, render a neutral Black & White live preview card containing Primary button, Secondary button, and Highlight badge previews, and update `en-AU` / `zh-Hans` descriptions so they accurately describe accent-only themes.
-- [ ] **Pass automated WCAG AA contrast checks (`npm run check:contrast`) across all 14 palettes with zero dark-mode exemptions needed** — Including `forest` Dark (`accent` `#4CC38A` on `#09090B` = `8.98:1`, `onAccent` `#061F14` = `7.81:1`).
+- [x] **Lock Light and Dark base surfaces, text, borders, and semantic status tokens to a single neutral Black & White base across every mobile theme** — Light mode always uses pure white (`#FFFFFF`) background/cards with neutral zinc greys and near-black (`#111111`) text; Dark mode always uses deep neutral black (`#09090B`) background, dark charcoal cards (`#141416` / `#1D1D20`), and white (`#FAFAFA`) text. Switching themes no longer tints the page background, cards, typography, dividers, or status colours.
+- [x] **Scope theme selection strictly to Primary & Secondary button and highlight tokens** — Each preset overrides only 10 accent tokens derived from a curated Primary + Secondary pair: Primary (`accent`, `onAccent`, `accentText`, `fabBg`, `fabFg`, `chartBarActive`) and Secondary (`fillButton`, `ctaTint`, `ctaTintText`, `chartBar`).
+- [x] **Preserve all 7 existing `ThemePresetId` keys (`blue` default, `forest`, `hivis`, `tokyo-night`, `nord`, `dracula`, `solarized`) with zero breaking changes to saved MMKV preferences** — Keep `DEFAULT_THEME_ID = 'blue'` and retain exported Brand Pack 01A reference palettes (`forestLight` / `forestDark`) for design-rules parity tests while generating all 7 runtime `THEME_SCHEMAS` from the shared neutral base + per-preset Primary/Secondary accents.
+- [x] **Update `AppearanceScreen` live preview, 2-dot Primary/Secondary swatches, and EN/ZH copy** — Show only the 2 changing colours `[Primary, Secondary]` on each theme row, render a neutral Black & White live preview card containing Primary button, Secondary button, and Highlight badge previews, and update `en-AU` / `zh-Hans` descriptions so they accurately describe accent-only themes.
+- [x] **Pass automated WCAG AA contrast checks (`npm run check:contrast`) across all 14 palettes with zero dark-mode exemptions needed** — Including `forest` Dark (`accent` `#4CC38A` on `#09090B` = `8.98:1`, `onAccent` `#061F14` = `7.81:1`).
 
 ## Serious impacts
-- [ ] **Existing tests asserting legacy tinted backgrounds (`forest` `#FFFDF2` / `#121211`, `tokyo-night` `#1A1B26`, `darkPalette` `#0B1220`)** — Affects `@tradiemate/ui-native` unit tests (`themePresets.test.tsx`, `contrast.test.ts`). Mitigation: keep `forestLight` and `forestDark` exported unchanged for `palette.test.ts` and `parity.test.ts`, update `lightPalette` / `darkPalette` to the neutral Black & White base + Blue accent, and update `themePresets.test.tsx` to explicitly assert that all 7 presets share identical neutral base tokens while changing Primary/Secondary tokens.
-- [ ] **Outdoor legibility and dark-mode contrast on tinted secondary buttons (`fillButton`) and highlight cards (`ctaTint`)** — Affects tradies reading screens in bright sun or dark mode. Mitigation: enforce `>= 4.5:1` for `text` and `textMuted` on `fillButton`, `ctaTintText` on `ctaTint`, `onAccent` on `accent`, and `>= 3:1` for `accent` on `bg` across all 14 palettes in `scripts/check-contrast.mjs`.
-- [ ] **Native iOS floating dock (`TMGlassDock`) and embedded Stripe Connect modals** — Affects tab bar and payout onboarding surfaces. Mitigation: both already read `colors.surface` (now neutral white/black), `colors.accent`, `colors.accentText`, `colors.ctaTint`, and `colors.ctaTintText`, so they inherit the neutral base + Primary/Secondary accent automatically without native code changes.
+- [x] **Existing tests asserting legacy tinted backgrounds (`forest` `#FFFDF2` / `#121211`, `tokyo-night` `#1A1B26`, `darkPalette` `#0B1220`)** — Affects `@tradiemate/ui-native` unit tests (`themePresets.test.tsx`, `contrast.test.ts`). Mitigation: keep `forestLight` and `forestDark` exported unchanged for `palette.test.ts` and `parity.test.ts`, update `lightPalette` / `darkPalette` to the neutral Black & White base + Blue accent, and update `themePresets.test.tsx` to explicitly assert that all 7 presets share identical neutral base tokens while changing Primary/Secondary tokens.
+- [x] **Outdoor legibility and dark-mode contrast on tinted secondary buttons (`fillButton`) and highlight cards (`ctaTint`)** — Affects tradies reading screens in bright sun or dark mode. Mitigation: enforce `>= 4.5:1` for `text` and `textMuted` on `fillButton`, `ctaTintText` on `ctaTint`, `onAccent` on `accent`, and `>= 3:1` for `accent` on `bg` across all 14 palettes in `scripts/check-contrast.mjs`.
+- [x] **Native iOS floating dock (`TMGlassDock`) and embedded Stripe Connect modals** — Affects tab bar and payout onboarding surfaces. Mitigation: both already read `colors.surface` (now neutral white/black), `colors.accent`, `colors.accentText`, `colors.ctaTint`, and `colors.ctaTintText`, so they inherit the neutral base + Primary/Secondary accent automatically without native code changes.
 
 ## Metadata
 - **Date created:** 2027-01-01
@@ -145,14 +145,19 @@ Split the 38 `Palette` tokens into two clear layers:
 ---
 
 ## 4. Verification Plan
-- [ ] `packages/ui-native`: `npm run check:contrast` (all 14 palettes PASS with 0 failures and 0 active-theme exemptions), `npm run type-check`, `npm test` (including updated `themePresets.test.tsx`, `palette.test.ts`, `parity.test.ts`, `contrast.test.ts`).
-- [ ] `tradie-kite-app`: `npm run type-check`, `npm run lint` (`0 errors`), `npm test -- --runInBand` (including `appearanceTheme.test.tsx`, `moneyResync.test.tsx`, `darkModeAndLegacyScreens.test.tsx`, `stripeConnectEmbedded.test.tsx`).
-- [ ] Capture visual verification screenshots in `docs/qa/2027-01-01-mobile-appearance-accent-only-themes/index.html` showing before/after comparison, contrast gate output, and neutral Light/Dark preview across presets.
+- [x] `packages/ui-native`: `npm run check:contrast` (all 14 palettes PASS with 0 failures and 0 active-theme exemptions), `npm run type-check`, `npm test` (including updated `themePresets.test.tsx`, `palette.test.ts`, `parity.test.ts`, `contrast.test.ts`).
+- [x] `tradie-kite-app`: `npm run type-check`, `npm run lint` (`0 errors`), `npm test -- --runInBand` (including `appearanceTheme.test.tsx`, `moneyResync.test.tsx`, `darkModeAndLegacyScreens.test.tsx`, `stripeConnectEmbedded.test.tsx`).
+- [x] Capture visual verification screenshots in `docs/qa/2027-01-01-mobile-appearance-accent-only-themes/index.html` showing before/after comparison, contrast gate output, and neutral Light/Dark preview across presets.
+
+### Verification results · 2027-01-01
+- `packages/ui-native`: `npm run check:contrast` PASS (`14/14` palettes, `33` text & non-text pairs each including `text` on `fillButton`, 0 active-theme accent exemptions); `npm run type-check` PASS; `npm test` PASS (`45/45` suites, `458/458` tests).
+- `tradie-kite-app`: `npm run type-check` PASS; `npm run lint` PASS (`0 errors`, `11 pre-existing warnings` outside touched files); `npm test -- --runInBand` PASS (`78/78` suites, `963/963` tests).
+- Remaining unverified: physical iOS/Android simulator visual pass on `AppearanceScreen` and native `TMGlassDock` (documented in QA report).
 
 ---
 
 ## 5. Human Sign-off
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** `<Pending user approval>`
-- **Date approved:** `<YYYY-MM-DD>`
-- **Notes / Attached conditions:** `<Awaiting confirmation of Option A vs Option B>`
+- **Decision:** `APPROVED`
+- **Approver:** Project owner (explicit approval in chat: "approve")
+- **Date approved:** `2027-01-01`
+- **Notes / Attached conditions:** Option A approved (shared neutral Black & White Light/Dark base with accent-only Primary & Secondary theme presets).

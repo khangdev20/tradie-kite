@@ -7,31 +7,45 @@ import {
   THEME_SCHEMAS,
   ThemeProvider,
   darkPalette,
+  forestDark,
+  forestLight,
   getThemeSchema,
   isThemePresetId,
   lightPalette,
   makeStyles,
+  neutralDarkBase,
+  neutralLightBase,
   useTheme,
+  type BasePalette,
 } from '../src/theme'
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { checkPalette } = require('../scripts/contrast.js')
 
+const BASE_KEYS = Object.keys(neutralLightBase) as Array<keyof BasePalette>
+
 const useProbeStyles = makeStyles((t) => ({
   box: {
     backgroundColor: t.colors.bg,
     borderColor: t.colors.accent,
+    shadowColor: t.colors.fillButton,
   },
 }))
 
 function ThemeProbe() {
   const styles = useProbeStyles()
   const theme = useTheme()
-  return <View testID="probe" accessibilityLabel={`${theme.themeId}:${theme.scheme}`} style={styles.box} />
+  return (
+    <View
+      testID="probe"
+      accessibilityLabel={`${theme.themeId}:${theme.scheme}:${theme.colors.ctaTint}`}
+      style={styles.box}
+    />
+  )
 }
 
-describe('ADR-0074: VS Code-style theme schemas & ThemeProvider', () => {
-  it('defaults to Blue and preserves the original Forest palettes', () => {
+describe('ADR-0074 & ADR-0181: Accent-only theme schemas on neutral Black & White base', () => {
+  it('defaults to Blue, keeps all 7 preset IDs, and preserves Brand Pack 01A forest reference exports', () => {
     expect(THEME_PRESETS.map((p) => p.id)).toEqual([
       'blue',
       'forest',
@@ -41,8 +55,8 @@ describe('ADR-0074: VS Code-style theme schemas & ThemeProvider', () => {
       'dracula',
       'solarized',
     ])
-    expect(THEME_SCHEMAS.forest.palettes.light.bg).toBe('#FFFDF2')
-    expect(THEME_SCHEMAS.forest.palettes.dark.bg).toBe('#121211')
+    expect(forestLight.bg).toBe('#FFFDF2')
+    expect(forestDark.bg).toBe('#121211')
     expect(THEME_SCHEMAS[DEFAULT_THEME_ID].palettes.light).toBe(lightPalette)
     expect(THEME_SCHEMAS[DEFAULT_THEME_ID].palettes.dark).toBe(darkPalette)
     expect(isThemePresetId('tokyo-night')).toBe(true)
@@ -52,22 +66,39 @@ describe('ADR-0074: VS Code-style theme schemas & ThemeProvider', () => {
     expect(THEME_SCHEMAS.blue.palettes.light.accent).toBe('#124FED')
   })
 
+  it.each(['light', 'dark'] as const)(
+    'locks all 7 presets to the exact same neutral %s base while varying Primary & Secondary tokens',
+    (scheme) => {
+      const expectedBase = scheme === 'light' ? neutralLightBase : neutralDarkBase
+      const accents = new Set<string>()
+      const tints = new Set<string>()
+
+      for (const preset of THEME_PRESETS) {
+        const palette = preset.palettes[scheme]
+        for (const key of BASE_KEYS) {
+          expect(palette[key]).toBe(expectedBase[key])
+        }
+        expect(preset.swatches[scheme]).toEqual([palette.accent, palette.ctaTint])
+        accents.add(palette.accent)
+        tints.add(palette.ctaTint)
+      }
+
+      expect(accents.size).toBe(THEME_PRESETS.length)
+      expect(tints.size).toBe(THEME_PRESETS.length)
+    },
+  )
+
   it.each(THEME_PRESETS.flatMap((p) => (['light', 'dark'] as const).map((s) => [p.id, s] as const)))(
-    '%s (%s) passes WCAG AA contrast checks',
+    '%s (%s) passes WCAG AA contrast checks with zero accent exemptions',
     (id, scheme) => {
       const palette = THEME_SCHEMAS[id].palettes[scheme]
       const { failures, exempt } = checkPalette(palette, scheme, id)
       expect(failures).toEqual([])
-      const accentException = expect.objectContaining({ fg: 'accent', bg: 'bg' })
-      if (id === 'forest' && scheme === 'dark') {
-        expect(exempt).toContainEqual(accentException)
-      } else {
-        expect(exempt).not.toContainEqual(accentException)
-      }
+      expect(exempt).not.toContainEqual(expect.objectContaining({ fg: 'accent', bg: 'bg' }))
     },
   )
 
-  it('dynamically updates makeStyles and useTheme when themeId or scheme changes', () => {
+  it('keeps neutral background constant across presets while updating Primary/Secondary live', () => {
     let renderer: ReactTestRenderer.ReactTestRenderer
     act(() => {
       renderer = ReactTestRenderer.create(
@@ -78,8 +109,30 @@ describe('ADR-0074: VS Code-style theme schemas & ThemeProvider', () => {
     })
 
     const initial = renderer!.root.findByProps({ testID: 'probe' })
-    expect(initial.props.accessibilityLabel).toBe('forest:light')
-    expect(StyleSheet.flatten(initial.props.style).backgroundColor).toBe(THEME_SCHEMAS.forest.palettes.light.bg)
+    expect(initial.props.accessibilityLabel).toBe(
+      `forest:light:${THEME_SCHEMAS.forest.palettes.light.ctaTint}`,
+    )
+    expect(StyleSheet.flatten(initial.props.style).backgroundColor).toBe('#FFFFFF')
+    expect(StyleSheet.flatten(initial.props.style).borderColor).toBe(
+      THEME_SCHEMAS.forest.palettes.light.accent,
+    )
+
+    act(() => {
+      renderer!.update(
+        <ThemeProvider themeId="dracula" scheme="light">
+          <ThemeProbe />
+        </ThemeProvider>,
+      )
+    })
+
+    const switchedLight = renderer!.root.findByProps({ testID: 'probe' })
+    expect(StyleSheet.flatten(switchedLight.props.style).backgroundColor).toBe('#FFFFFF')
+    expect(StyleSheet.flatten(switchedLight.props.style).borderColor).toBe(
+      THEME_SCHEMAS.dracula.palettes.light.accent,
+    )
+    expect(StyleSheet.flatten(switchedLight.props.style).shadowColor).toBe(
+      THEME_SCHEMAS.dracula.palettes.light.fillButton,
+    )
 
     act(() => {
       renderer!.update(
@@ -89,12 +142,12 @@ describe('ADR-0074: VS Code-style theme schemas & ThemeProvider', () => {
       )
     })
 
-    const updated = renderer!.root.findByProps({ testID: 'probe' })
-    expect(updated.props.accessibilityLabel).toBe('tokyo-night:dark')
-    expect(StyleSheet.flatten(updated.props.style).backgroundColor).toBe(
-      THEME_SCHEMAS['tokyo-night'].palettes.dark.bg,
+    const updatedDark = renderer!.root.findByProps({ testID: 'probe' })
+    expect(updatedDark.props.accessibilityLabel).toBe(
+      `tokyo-night:dark:${THEME_SCHEMAS['tokyo-night'].palettes.dark.ctaTint}`,
     )
-    expect(StyleSheet.flatten(updated.props.style).borderColor).toBe(
+    expect(StyleSheet.flatten(updatedDark.props.style).backgroundColor).toBe('#09090B')
+    expect(StyleSheet.flatten(updatedDark.props.style).borderColor).toBe(
       THEME_SCHEMAS['tokyo-night'].palettes.dark.accent,
     )
 

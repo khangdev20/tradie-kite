@@ -114,20 +114,37 @@ export function AppearanceScreen({ navigation }: Props) {
           </AppText>
         </View>
         <View
+          testID="appearance-preview-card"
           accessible
           accessibilityLabel={t('appearance.preview', { name: activeSchema.name, mode: spokenMode(resolvedScheme) })}
           style={styles.preview}
         >
           <View style={styles.previewHeader}>
-            <View style={styles.invoice}>
-              <Icon name="receipt" size={17} color={colors.accentText} />
-              <AppText variant="caption" tone="accent" weight="600">INV-0042</AppText>
+            <View testID="appearance-preview-highlight" style={styles.invoicePill}>
+              <Icon name="receipt" size={15} color={colors.ctaTintText} />
+              <AppText variant="caption" weight="600" style={styles.invoicePillText}>INV-0042</AppText>
             </View>
             <StatusText label={t('invoices.paid')} tone="positive" size="sm" />
           </View>
           <View style={styles.previewHeader}>
             <AppText variant="bodyStrong">{t('appearance.job')}</AppText>
             <AppText variant="navTitle" tabular>$280.50</AppText>
+          </View>
+          <View
+            style={styles.previewActions}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View testID="appearance-preview-primary" style={[styles.previewAction, styles.previewPrimary]}>
+              <AppText variant="caption" weight="600" tone="onAccent" numberOfLines={1}>
+                {t('appearance.primaryAction')}
+              </AppText>
+            </View>
+            <View testID="appearance-preview-secondary" style={[styles.previewAction, styles.previewSecondary]}>
+              <AppText variant="caption" weight="600" numberOfLines={1}>
+                {t('appearance.secondaryAction')}
+              </AppText>
+            </View>
           </View>
         </View>
       </View>
@@ -185,15 +202,39 @@ const useStyles = makeStyles((t) => ({
   section: { gap: t.space.s },
   preview: {
     borderRadius: t.radius.card,
-    backgroundColor: t.colors.ctaTint,
+    backgroundColor: t.colors.surface,
+    borderWidth: 1,
+    borderColor: t.colors.hairline,
     padding: t.space.m,
-    gap: t.space.s,
+    gap: t.space.sm,
   },
   previewHeader: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
     justifyContent: 'space-between', gap: t.space.s,
   },
-  invoice: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
+  invoicePill: {
+    flexDirection: 'row', alignItems: 'center', gap: t.space.xs,
+    backgroundColor: t.colors.ctaTint,
+    paddingHorizontal: t.space.s,
+    paddingVertical: 4,
+    borderRadius: t.radius.pill,
+  },
+  invoicePillText: { color: t.colors.ctaTintText },
+  previewActions: {
+    flexDirection: 'row', flexWrap: 'wrap', gap: t.space.s,
+  },
+  previewAction: {
+    flexGrow: 1,
+    flexBasis: 100,
+    minHeight: 34,
+    paddingHorizontal: t.space.sm,
+    paddingVertical: 6,
+    borderRadius: t.radius.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewPrimary: { backgroundColor: t.colors.accent },
+  previewSecondary: { backgroundColor: t.colors.fillButton },
   themeRow: {
     minHeight: 56, paddingVertical: t.space.sm, flexDirection: 'row', alignItems: 'center',
     gap: t.space.s, borderTopWidth: 1, borderTopColor: t.colors.hairline,
@@ -211,6 +252,6 @@ const useStyles = makeStyles((t) => ({
   swatches: { flexDirection: 'row', paddingLeft: 5 },
   swatch: {
     width: 24, height: 24, borderRadius: 12, borderWidth: 1,
-    marginLeft: -5, borderColor: t.colors.hairline,
+    marginLeft: -5, borderColor: t.colors.hairlineStrong,
   },
 }))
