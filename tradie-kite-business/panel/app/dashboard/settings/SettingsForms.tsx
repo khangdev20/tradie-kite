@@ -245,7 +245,7 @@ export function SettingsForms() {
           </div>
         ) : null
       ) : (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
           <Card className="min-w-0">
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
@@ -331,7 +331,6 @@ export function SettingsForms() {
                             <TableHead>When</TableHead>
                             <TableHead>Who</TableHead>
                             <TableHead>Activity</TableHead>
-                            <TableHead>Area</TableHead>
                             <TableHead>Source</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -344,9 +343,11 @@ export function SettingsForms() {
                               <TableCell className="whitespace-nowrap font-medium text-foreground">
                                 {entry.actorName}
                               </TableCell>
-                              <TableCell className="text-foreground">{entry.summary}</TableCell>
-                              <TableCell className="whitespace-nowrap text-muted-foreground">
-                                {formatEntityLabel(entry.entity)}
+                              <TableCell className="whitespace-normal text-foreground">
+                                <span>{entry.summary}</span>
+                                <span className="mt-0.5 block text-xs text-muted-foreground">
+                                  {formatEntityLabel(entry.entity)}
+                                </span>
                               </TableCell>
                               <TableCell className="whitespace-nowrap text-muted-foreground">
                                 {SOURCE_LABELS[entry.source] ?? entry.source}
