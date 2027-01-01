@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA Report — ADR-0183: Business Panel Airy SaaS Flat White Surface &amp; Sidebar Shell</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --sidebar: #FAFAF8;
+      --ink: #1A1A1A;
+      --muted: #5A5955;
+      --line: #E8E6E0;
+      --primary: #2E6B45;
+      --primary-soft: #EAF3DE;
+      --warn: #8A5203;
+      --warn-soft: #FAEEDA;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+    header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+    h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+    h2 { margin: 32px 0 12px; font-size: 18px; letter-spacing: -0.01em; }
+    h3 { margin: 0 0 6px; font-size: 15px; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 13px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--sidebar); color: var(--ink); font-weight: 500;
+    }
+    .pill.ok { background: var(--primary-soft); border-color: #C7E2D2; color: var(--primary); }
+    .pill.warn { background: var(--warn-soft); border-color: #F2D8A7; color: var(--warn); }
+    .banner {
+      background: var(--warn-soft); border: 1px solid #F2D8A7; color: var(--warn);
+      border-radius: 6px; padding: 12px 16px; font-size: 13.5px; margin: 16px 0 24px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-weight: 600; color: var(--muted); background: var(--sidebar); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+      background: var(--sidebar); padding: 1px 5px; border-radius: 4px;
+    }
+    .shot-grid { display: grid; gap: 26px; }
+    figure { margin: 0; border-top: 1px solid var(--line); padding-top: 18px; }
+    figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+    figure.mobile img { max-width: 390px; margin: 0 auto; }
+    figcaption { padding: 12px 2px 0; font-size: 13.5px; color: var(--ink); }
+    figcaption dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 8px 0 0; }
+    figcaption dt { font-weight: 600; color: var(--muted); }
+    figcaption dd { margin: 0; }
+    ul { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+    li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>QA Report — ADR-0183: Business Panel Airy SaaS Flat White Surface &amp; Sidebar Shell</h1>
+      <p>
+        Standardisation of the standalone Business Panel (<code>tradie-kite-business/panel</code>) to the
+        Stitch <strong>Airy SaaS</strong> visual architecture (<code>node_9261198589402574340</code>): pure white
+        <code>#FFFFFF</code> edge-to-edge main workspace canvas, warm sunlit <code>#FAFAF8</code> persistent sidebar
+        with <code>Quick actions ⌘K</code> and pinned Account switcher, zero floating boxed white cards sitting on a
+        tinted canvas, and flat hairline-divided tables &amp; KPI strips.
+      </p>
+      <div class="meta">
+        <span class="pill ok">ADR-0183 · APPROVED</span>
+        <span class="pill ok">Zero Remnants · 0 Boxed Cards on Team</span>
+        <span class="pill">Code Commits: <code>a2ebd20</code>, <code>1469ee2</code></span>
+        <span class="pill">Branch: <code>dev</code></span>
+        <span class="pill warn">Screenshots use simulated local CDP stub data</span>
+      </div>
+    </header>
+
+    <div class="banner">
+      <strong>Test Data Notice:</strong> All screenshots below were captured from a production Next.js 16 build
+      (<code>next start</code>) in headless Chrome using synthetic, safe fixtures intercepted via Chrome DevTools Protocol.
+      No real credentials, customer data, phone numbers, or private links were used.
+    </div>
+
+    <h2>1. Implemented Scope</h2>
+    <ul>
+      <li><strong>Surface Tokens &amp; Flat Primitives:</strong> Inverted <code>--background</code> to pure <code>#FFFFFF</code> and <code>--sidebar</code> to <code>#FAFAF8</code>, added <code>--surface-subtle: #FAFAF8</code>, set <code>--shadow-card: none</code>, and converted <code>SummaryMetrics</code>, <code>DashboardTable</code>, and <code>Table</code> into flat hairline-divided strips directly on <code>#FFFFFF</code>.</li>
+      <li><strong>Airy SaaS Sidebar &amp; Minimal Topbar:</strong> Moved <code>Quick actions ⌘K</code> + search icon into the top of the <code>#FAFAF8</code> sidebar and pinned <code>AccountMenu</code> to the sidebar footer; streamlined the <code>56px</code> solid <code>#FFFFFF</code> topbar to Breadcrumb + timezone indicator + notifications bell.</li>
+      <li><strong>1-to-1 Team &amp; Licences (<code>/dashboard/team</code>):</strong> Inline count chip, compact <code>JOIN CODE</code> header button opening the 24h Join Code modal, <code>+ Invite member</code> CTA opening the Invite modal, 2-tier flat control bar (<code>Table</code> / <code>Pending invites</code> / <code>Roles &amp; access</code> tabs + inline search + <code>Role</code> &amp; <code>Compliance</code> filters + compact red <em>expired licence blocks dispatch</em> pill), icon-led full-bleed hairline table, and clean inline text actions.</li>
+      <li><strong>Flattened Core Pages:</strong> Removed floating card boxes across <code>Overview</code>, <code>WeeklyRevenueChart</code>, <code>Insights &amp; Monday Digest</code>, <code>Monday Morning Digest</code>, and <code>Settings &amp; Activity</code>.</li>
+    </ul>
+
+    <h2>2. Automated Verification Checks</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Check</th>
+          <th>Scope</th>
+          <th>Result</th>
+          <th>Evidence</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Computed Surface Audit</td>
+          <td>Production Chrome on <code>/dashboard/team</code></td>
+          <td><strong>PASS</strong></td>
+          <td><code>bodyBg: rgb(255, 255, 255)</code>, <code>mainBg: rgb(255, 255, 255)</code>, <code>sidebarBg: rgb(250, 250, 248)</code>, <code>cardBoxesOnTeamPage: 0</code>.</td>
+        </tr>
+        <tr>
+          <td>Zero-Remnant Gate</td>
+          <td>All modified Airy SaaS files</td>
+          <td><strong>PASS (0 hits)</strong></td>
+          <td>Zero legacy tokens, zero <code>backdrop-blur</code>, zero <code>oklch(</code>, zero <code>rounded-xl/2xl</code>, zero hardcoded Tailwind colours, zero active <code>shadow-card</code> classes.</td>
+        </tr>
+        <tr>
+          <td>Panel Type-Check &amp; Lint</td>
+          <td><code>tradie-kite-business/panel</code></td>
+          <td><strong>PASS (0 errors)</strong></td>
+          <td><code>tsc --noEmit</code> PASS; <code>eslint</code> 0 errors (only 1 pre-existing warning in untouched <code>server/routes/sites.ts</code>).</td>
+        </tr>
+        <tr>
+          <td>Panel UI &amp; Server Tests</td>
+          <td><code>tradie-kite-business/panel</code></td>
+          <td><strong>PASS (251/251 UI, 131/131 Server)</strong></td>
+          <td>32/32 UI test files passed (including updated <code>shell.test.tsx</code> &amp; <code>team.test.tsx</code>); 12/12 active server suites passed.</td>
+        </tr>
+        <tr>
+          <td>Production Next.js Build</td>
+          <td><code>tradie-kite-business/panel</code></td>
+          <td><strong>PASS</strong></td>
+          <td><code>next build</code> compiled cleanly in 841ms, TypeScript passed in 5.5s.</td>
+        </tr>
+        <tr>
+          <td>Responsive Overflow Sweep</td>
+          <td><code>320 / 390 / 768 / 1024 / 1440 px</code></td>
+          <td><strong>PASS (0px overflow)</strong></td>
+          <td><code>320px: 0</code>, <code>390px: 0</code>, <code>768px: 0</code>, <code>1024px: 0</code>, <code>1440px: 0</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Visual Verification Screenshots (Production Build + Simulated Local Stub)</h2>
+    <div class="shot-grid">
+      <figure>
+        <img src="./airy-team-1440.png" alt="Team and Licences Airy SaaS desktop view at 1440px showing #FAFAF8 sidebar with Quick actions Cmd+K and pinned Account switcher, pure #FFFFFF workspace canvas, inline Join Code and Invite member triggers, 2-tier filter bar, and full-bleed hairline crew table" />
+        <figcaption>
+          <h3>1. Team &amp; Licences — Airy SaaS 1-to-1 Match (1440px, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Opened <code>/dashboard/team</code> as Owner in production build at <code>1440×1024</code>.</dd>
+            <dt>Expected</dt>
+            <dd>Match Stitch <code>node_9261198589402574340</code>: pure <code>#FFFFFF</code> main canvas with zero card blocks, <code>#FAFAF8</code> sidebar with <code>Quick actions ⌘K</code> and pinned Account menu, inline <code>JOIN CODE</code> &amp; <code>+ Invite member</code> header buttons, 2-tier control bar with inline red licence-block pill, and icon-led flat hairline table.</dd>
+            <dt>Observed</dt>
+            <dd>Exact Airy SaaS hierarchy rendered cleanly (<code>bodyBg: rgb(255,255,255)</code>, <code>sidebarBg: rgb(250,250,248)</code>, <code>cardBoxesOnTeamPage: 0</code>, <code>overflowPx: 0</code>).</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./airy-overview-1440.png" alt="Owner Overview Airy SaaS desktop view at 1440px with pure white canvas, flat hairline KPI strip, flat weekly revenue chart alongside Needs attention column, and hairline-divided Today's schedule" />
+        <figcaption>
+          <h3>2. Owner Overview — Flat Airy SaaS Canvas (1440px, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Navigated to <code>/dashboard</code> as Owner.</dd>
+            <dt>Expected</dt>
+            <dd>KPI strip, Weekly revenue chart, Needs attention column, and Today's schedule sit directly on <code>#FFFFFF</code> separated by <code>1px</code> hairlines with zero floating card boxes.</dd>
+            <dt>Observed</dt>
+            <dd>Crisp flat layout with clear visual hierarchy across all sections and <code>0px</code> overflow.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./airy-insights-1440.png" alt="Insights and Monday Digest Airy SaaS desktop view at 1440px showing flat hairline KPI strip, Job Profitability table, hairline-divided Monday Digest side panel, and Top Suburbs table on pure white background" />
+        <figcaption>
+          <h3>3. Insights &amp; Monday Digest — Flat Hairline Tables (1440px full page, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Navigated to <code>/dashboard/insights</code> as Owner.</dd>
+            <dt>Expected</dt>
+            <dd>Render profitability summary strip, incomplete-data notice, Job Profitability table, Monday Digest panel, and Top Suburbs table directly on <code>#FFFFFF</code>.</dd>
+            <dt>Observed</dt>
+            <dd>All tables and sidebars rendered cleanly without nested card boxes; zero clipping or horizontal overflow.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./airy-settings-activity-1440.png" alt="Settings and Activity Airy SaaS desktop view at 1440px showing flat hairline-separated Session and security column beside the 12-month Activity Log table on pure white background" />
+        <figcaption>
+          <h3>4. Settings &amp; Activity — Flat Split Layout (1440px, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Opened <code>/dashboard/settings</code> and selected <em>Security &amp; Activity</em>.</dd>
+            <dt>Expected</dt>
+            <dd>Session details and 12-month Activity Log table sit directly on <code>#FFFFFF</code> separated by a crisp vertical hairline with zero inner scrollbars.</dd>
+            <dt>Observed</dt>
+            <dd>Clean side-by-side split with all Activity Log columns fully visible and <code>0px</code> overflow.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure class="mobile">
+        <img src="./airy-team-390.png" alt="Team and Licences Airy SaaS mobile view at 390px showing stacked header controls, search input, filter selects, inline red licence-block pill, and flat crew list with 0px page overflow" />
+        <figcaption>
+          <h3>5. Team &amp; Licences — Mobile (390px viewport, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Tested <code>/dashboard/team</code> across 320px, 390px, 768px, and 1024px viewports.</dd>
+            <dt>Expected</dt>
+            <dd>Controls stack cleanly with <code>44px+</code> touch targets and <code>0px</code> document horizontal overflow.</dd>
+            <dt>Observed</dt>
+            <dd>Verified <code>0px</code> horizontal overflow at <code>320px</code>, <code>390px</code>, <code>768px</code>, and <code>1024px</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+    </div>
+
+    <h2>4. Remaining Unverified Notes</h2>
+    <ul>
+      <li>Remaining secondary Panel screens (<code>Enquiries</code>, <code>Customers</code>, <code>Schedule</code>, <code>Quotes</code>, <code>Payments</code>, <code>Reports</code>, <code>Reviews</code>, <code>Compliance</code>) automatically inherit the pure <code>#FFFFFF</code> canvas, <code>#FAFAF8</code> sidebar, <code>--shadow-card: none</code>, flat <code>SummaryMetrics</code>, and flat <code>DashboardTable</code>; any remaining per-page <code>&lt;Card&gt;</code> borders on those screens can be progressively simplified alongside upcoming feature waves (such as ADR-0174 Expenses &amp; Money).</li>
+    </ul>
+  </div>
+</body>
+</html>
