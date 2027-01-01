@@ -62,6 +62,7 @@ import {
   okResponseSchema,
   panelCustomerCreateBodySchema,
   panelCustomerCreatedSchema,
+  smsSettingsSchema, smsSettingsWriteSchema, smsUnsubscribeSchema, smsStoppedSchema,
   enquiryQuoteBodySchema, missedCallsSchema, importPreviewBodySchema, importPreviewSchema, importCommitBodySchema, importResultSchema,
   panelInvoiceActionSchema,
   panelInvoiceCreateBodySchema,
@@ -136,6 +137,10 @@ const schemas: Record<string, JsonSchema> = {
   EnquiryCloseBody: toSchema(enquiryCloseBodySchema),
   EnquiryCloseResponse: toSchema(enquiryCloseResponseSchema),
   EnquiryAcceptResponse: toSchema(enquiryAcceptResponseSchema),
+  SmsSettings: toSchema(smsSettingsSchema),
+  SmsSettingsWrite: toSchema(smsSettingsWriteSchema),
+  SmsUnsubscribe: toSchema(smsUnsubscribeSchema),
+  SmsStopped: toSchema(smsStoppedSchema),
   MissedCalls: toSchema(missedCallsSchema),
   CallEnquiry: toSchema(panelCustomerCreatedSchema),
   ImportPreviewBody: toSchema(importPreviewBodySchema),
@@ -409,6 +414,13 @@ export const panelOpenApiDocument = {
     },
     '/v1/imports/commit': {
       post: op('Import selected customers', { tag: 'Customers', intent: true, body: 'ImportCommitBody', response: 'ImportResult' }),
+    },
+    '/v1/settings/missed-call-sms': {
+      get: op('Read missed-call text-back settings', { tag: 'Enquiries', expectedProfile: true, response: 'SmsSettings' }),
+      post: op('Set missed-call text-back (owner)', { tag: 'Enquiries', intent: true, body: 'SmsSettingsWrite', response: 'SmsSettings' }),
+    },
+    '/public/panel/sms/unsubscribe': {
+      post: op('Stop texts from this business', { tag: 'Enquiries', security: false, body: 'SmsUnsubscribe', response: 'SmsStopped' }),
     },
     '/v1/inbox/calls': {
       get: op('Confirmed missed calls', { tag: 'Enquiries', response: 'MissedCalls' }),

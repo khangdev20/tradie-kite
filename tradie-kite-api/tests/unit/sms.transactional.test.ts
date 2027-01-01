@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const twilioCreate = vi.hoisted(() => vi.fn(async () => ({ sid: 'SM_TEST_123' })))
 
+// PostgreSQL suppression and cross-profile behaviour are covered with restricted integration fixtures.
+vi.mock('../../src/services/sms/preferences', () => ({ assertPanelSmsAllowed: vi.fn() }))
+
 vi.mock('twilio', () => ({
   default: vi.fn(() => ({
     messages: { create: twilioCreate },

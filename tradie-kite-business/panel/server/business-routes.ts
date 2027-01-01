@@ -13,6 +13,7 @@ import { sitesRoutes, type QueueBuildSite } from './routes/sites'
 import { assetsRoutes } from './routes/assets'
 import { domainsRoutes } from './routes/domains'
 import { enquiriesRoutes } from './routes/enquiries'
+import { smsRoutes } from './routes/sms'
 import { intakeRoutes } from './routes/intake'
 import { trafficRoutes } from './routes/traffic'
 import type { PublicLimit } from './lib/storefront-rate-limit'
@@ -76,6 +77,7 @@ export function registerPanelCoreRoutes(app: Pick<FastifyInstance, 'register' | 
   app.register(planPlugin, { db: opts.db, core: opts.core, queueApplyEvent: opts.queueApplyEvent })
   app.register(meRoutes, { core: opts.core, websiteAddon })
   app.register(enquiriesRoutes, { db: opts.db, core: opts.core, photoStore: opts.photoStore })
+  app.register(smsRoutes, { core: opts.core, intakeReady: opts.publicIntakeEnabled !== false })
   app.register(intakeRoutes, {
     db: opts.db,
     core: opts.core,

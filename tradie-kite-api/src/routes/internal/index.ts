@@ -71,6 +71,9 @@ import { quoteFromEnquiry } from '../../services/panel-quote.service'
 import { archiveCall, listConfirmedCalls } from '../../services/missed-call/inbox'
 import { previewCustomers, importCustomers } from '../../services/customer-import.service'
 import { JobFromEnquiryService } from '../../services/job-from-enquiry.service'
+import { smsSettingsWriteSchema, smsUnsubscribeSchema } from '@tradiemate/contracts'
+import { readSmsSettings, changeSmsSettings } from '../../services/sms/settings'
+import { unsubscribe } from '../../services/sms/preferences'
 import { OrgIntakeLinkService } from '../../services/org-intake-link.service'
 import { sendTransactionalSms } from '../../services/sms.service'
 import { InternalPaymentService } from '../../services/internal-payment.service'
@@ -570,6 +573,25 @@ export async function internalRoutes(fastify: FastifyInstance) {
       return reply.send({ success: true, data })
     })
   }
+
+  fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/settings/missed-call-sms', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const data = await readSmsSettings(org, requirePanelProfileId(request))
+    return reply.header('Cache-Control', 'private, no-store').send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/settings/missed-call-sms', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const body = parseOrThrow(smsSettingsWriteSchema, request.body, 'text-back setting')
+    const data = await changeSmsSettings(org, panelCreateContext(request), body)
+    return reply.header('Cache-Control', 'private, no-store').send({ success: true, data })
+  })
+
+  fastify.post('/sms/unsubscribe', async (request, reply) => {
+    const { token } = parseOrThrow(smsUnsubscribeSchema, request.body, 'unsubscribe link')
+    const data = await unsubscribe(token)
+    return reply.header('Cache-Control', 'no-store').send({ success: true, data })
+  })
 
   fastify.post<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/missed-calls/:id/archive', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))

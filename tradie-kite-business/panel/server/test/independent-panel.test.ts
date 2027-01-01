@@ -236,6 +236,48 @@ describe('ADR-0173 · Independent Business Panel (websiteAddon: false)', () => {
     }
   })
 
+  it('allows only the owner to enable SMS and accepts a signed unsubscribe without login or a site', async () => {
+    const url = '/v1/settings/missed-call-sms'
+    const details = { enabled: false, active: false, revision: 1, timezone: 'Australia/Sydney', reason: null, oneWay: false }
+    let writes = 0
+    const core = createMockCore({
+      async smsSettings() { return details },
+      async changeSmsSettings(orgId, body, key, ctx) {
+        expect([orgId, body, key, ctx.actorProfileId]).toEqual([
+          ORG_NO_SITE, { enabled: true, revision: 1 }, 'save-sms', PROFILE_OWNER,
+        ])
+        writes++
+        return { ...details, active: true, enabled: true, revision: 2 }
+      },
+      async unsubscribeSms(token) { expect(token).toBe('x'.repeat(90)); return { stopped: true } },
+    })
+    const build = (role: 'owner' | 'manager', publicIntakeEnabled = true) => buildApp({
+      db, core, publicIntakeEnabled, websiteAddon: false, panelOrigin: PANEL_ORIGIN, logger: false,
+      verifier: verifierFor(ORG_NO_SITE, role === 'manager' ? PROFILE_MANAGER : PROFILE_OWNER, role),
+    })
+    const owner = build('owner')
+    const manager = build('manager')
+    const disabled = build('owner', false)
+    try {
+      const write = { method: 'POST' as const, url, payload: { enabled: true, revision: 1 },
+        headers: { ...ownerHeaders, 'idempotency-key': 'save-sms' } }
+      expect((await manager.inject({ url, headers: managerHeaders })).json()).toMatchObject({ enabled: false })
+      expect((await manager.inject({ ...write, headers: managerHeaders })).statusCode).toBe(403)
+      expect((await owner.inject({ ...write, headers: managerHeaders })).statusCode).toBe(409)
+      expect((await disabled.inject(write)).statusCode).toBe(409)
+      expect((await owner.inject(write)).json()).toMatchObject({ enabled: true, revision: 2 })
+      expect(writes).toBe(1)
+      const post = { method: 'POST' as const, url: '/public/panel/sms/unsubscribe' }
+      expect((await disabled.inject({ ...post, payload: { token: 'invalid' } })).statusCode).toBe(422)
+      const stopped = await disabled.inject({ ...post, payload: { token: 'x'.repeat(90) } })
+      expect(stopped.json()).toEqual({ stopped: true })
+      expect(stopped.headers['cache-control']).toContain('no-store')
+      const docs = (await owner.inject('/docs/openapi.json')).json()
+      expect(docs.paths[post.url].post.security ?? docs.security ?? []).toEqual([])
+      expect(docs.paths[url].post).toBeTruthy()
+    } finally { await Promise.all([owner.close(), manager.close(), disabled.close()]) }
+  })
+
   it('allows manual enquiry creation, F03 overview counting, F04 quote draft, and F01 customer disambiguation without any site', async () => {
     const core = createMockCore()
     const app = buildApp({

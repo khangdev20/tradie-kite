@@ -190,6 +190,13 @@
       "when": 1798761601000,
       "tag": "0026_enquiry_quote",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798761602000,
+      "tag": "0027_sms_preferences",
+      "breakpoints": true
     }
   ]
 }

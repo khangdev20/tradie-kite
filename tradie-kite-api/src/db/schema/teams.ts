@@ -28,6 +28,8 @@ export const organisations = pgTable('organisations', {
   showPublicAbn: boolean('show_public_abn').notNull().default(false),
   gstRegistered:   boolean('gst_registered').default(false),
   seatLimit:       integer('seat_limit'),
+  missedCallSmsEnabledAt: timestamp('missed_call_sms_enabled_at', { withTimezone: true }),
+  missedCallSmsRevision: integer('missed_call_sms_revision').default(0).notNull(),
   intakeEnabled:   boolean('intake_enabled').notNull().default(false),
   intakeKey:       text('intake_key'),
   intakeKeyVersion: integer('intake_key_version').notNull().default(0),

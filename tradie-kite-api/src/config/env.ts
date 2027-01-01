@@ -69,6 +69,10 @@ const envSchema = z.object({
   REDIS_URL: z.string().url(),
 
   // Twilio
+  SMS_PREFERENCE_KEYS: z.string().optional(),
+  SMS_TEXT_BACK_LINES: z.string().optional(),
+  SMS_WEBHOOK_ORIGIN: z.string().optional(),
+  SMS_TEXT_BACK_ENABLED: z.enum(['true', 'false']).default('false'),
   TWILIO_ACCOUNT_SID: z.string(),
   TWILIO_AUTH_TOKEN: z.string(),
   TWILIO_FROM_NUMBER: z.string().startsWith('+61'),

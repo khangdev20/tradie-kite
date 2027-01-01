@@ -41,6 +41,7 @@ import { voiceAgentRoutes } from './routes/voice-agent'
 import { stripeWebhookHandler } from './routes/webhooks/stripe'
 import { stripeBillingWebhookHandler } from './routes/webhooks/stripe-billing'
 import { internalRoutes } from './routes/internal'
+import { missedCallSmsWebhooks } from './routes/webhooks/missed-call-sms'
 import { twilioCallWebhookHandler } from './routes/webhooks/twilio-call'
 import { partnerRoutes } from './routes/partner'
 import { registerDevVoiceIngress } from './services/missed-call/dev-ingress'
@@ -243,6 +244,7 @@ export async function buildApp() {
   }, stripeBillingWebhookHandler)
 
   fastify.post('/webhooks/twilio-call', twilioCallWebhookHandler)
+  await fastify.register(missedCallSmsWebhooks)
   registerDevVoiceIngress(fastify)
 
   return fastify

@@ -45,6 +45,9 @@ function panelNavigation(owner: boolean, showWebsite: boolean): PanelNavGroup[] 
       ],
     })
   }
+  groups.push({ label: 'Settings', items: [
+    { label: 'SMS & Automations', href: '/dashboard/settings/sms', icon: 'message' },
+  ] })
   if (showWebsite) {
     groups.push({
       label: 'Website',
@@ -76,6 +79,7 @@ const routeTitles: Record<string, { label: string; group?: string }> = {
   '/dashboard/insights/repeat': { label: 'Repeat customers', group: 'Sample' },
   '/dashboard/integrations': { label: 'Integrations', group: 'Sample' },
   '/dashboard/plan': { label: 'Plan', group: 'Sample' },
+  '/dashboard/settings/sms': { label: 'SMS & Automations', group: 'Settings' },
   '/dashboard/settings': { label: 'Settings', group: 'Sample' },
   '/dashboard/sms': { label: 'SMS', group: 'Sample' },
   '/dashboard/team': { label: 'Team', group: 'Sample' },

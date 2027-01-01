@@ -1,3 +1,4 @@
+import { dispatchTextBack } from '../services/sms/text-back'
 import { expireCallMessages } from '../services/missed-call/inbox'
 import { sweepDeletedAccounts } from '../services/account-cleanup.service'
 import { dueXeroConnections, syncXero } from '../services/xero-sync.service'
@@ -207,6 +208,7 @@ const webhookReplayWorker = new Worker(
 const outboxDispatchWorker = new Worker(
   'outbox-dispatch',
   async () => {
+    await dispatchTextBack().catch(() => console.warn('[TextBack] Dispatch unavailable'))
     const summary = await OutboxService.dispatchPending(20)
     if (summary.sent || summary.failed) console.log('[OutboxDispatch]', summary)
     const partner = await PartnerWebhookService.dispatchPending(20)

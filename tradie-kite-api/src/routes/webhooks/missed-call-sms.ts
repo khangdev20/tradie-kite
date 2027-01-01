@@ -1,0 +1,65 @@
+import type { FastifyPluginAsync } from 'fastify'
+import twilio from 'twilio'
+import { env } from '../../config/env'
+import { lines, mobile, OPT_IN, origin } from '../../services/sms/config'
+import { lookupConsent } from '../../services/sms/provider'
+import { inboundChoice } from '../../services/sms/preferences'
+import { queueMissedCall } from '../../services/sms/text-back'
+
+const stopWords = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT', 'REVOKE', 'OPTOUT', 'OPT OUT'])
+const dialPath = '/webhooks/twilio/missed-call'
+const choicePath = '/webhooks/twilio/sms-choice'
+
+// Dedicated, signed AI dial-action callback only. Never subscribe the direct-line rehearsal to this handler.
+export const missedCallSmsWebhooks: FastifyPluginAsync = async app => {
+  app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 16384 }, (_, body, done) => {
+    const fields: Record<string, string> = Object.create(null)
+    for (const [key, value] of new URLSearchParams(String(body))) {
+      if (Object.hasOwn(fields, key)) return done(null, null)
+      fields[key] = value
+    }
+    done(null, fields)
+  })
+  for (const path of [dialPath, choicePath]) {
+    app.post<{ Body: Record<string, string> }>(path, { bodyLimit: 16384 }, async (request, reply) => {
+      const base = origin(env.SMS_WEBHOOK_ORIGIN)
+      const signature = request.headers['x-twilio-signature']
+      const fields = request.body
+      const reject = () => reply.code(403).send({ error: 'Invalid callback' })
+      if (!base || request.url !== path || !env.TWILIO_AUTH_TOKEN || typeof signature !== 'string' ||
+          request.headers['content-type']?.split(';')[0].trim() !== 'application/x-www-form-urlencoded' ||
+          !fields || fields.AccountSid !== env.TWILIO_ACCOUNT_SID ||
+          !twilio.validateRequest(env.TWILIO_AUTH_TOKEN, signature, base + path, fields)) return reject()
+
+      const line = lines().find(l => l.number === fields.To)
+      if (!line) return reject()
+      const phone = mobile(fields.From ?? '')
+      const ack = () => reply.type('text/xml').send('<Response/>')
+      if (!phone) return ack()
+      try {
+        if (path === choicePath) {
+          const sid = fields.MessageSid
+          if (!/^SM[0-9a-f]{32}$/i.test(sid)) return reject()
+          const word = fields.Body?.trim().toUpperCase()
+          if (fields.OptOutType === 'STOP' || stopWords.has(word)) {
+            // Honour STOP even when new sends are disabled.
+            await inboundChoice(line.orgId, phone, sid, null)
+          } else if (line.verified && word === OPT_IN) {
+            const issued = await lookupConsent(sid, fields.From, fields.To)
+            if (!issued) return reject()
+            await inboundChoice(line.orgId, phone, sid, issued)
+          }
+        } else {
+          if (!/^CA[0-9a-f]{32}$/i.test(fields.CallSid) || fields.Direction !== 'inbound') return reject()
+          const failed = ['busy', 'no-answer', 'failed', 'canceled'].includes(fields.DialCallStatus)
+          const early = fields.DialCallStatus === 'completed' && /^[0-5]$/.test(fields.DialCallDuration)
+          if (failed || early) await queueMissedCall(line.orgId, fields.CallSid, phone, fields.To)
+        }
+        return ack()
+      } catch {
+        // Provider SDK errors can include phone numbers and private URLs.
+        return reply.code(503).send({ error: 'Callback temporarily unavailable' })
+      }
+    })
+  }
+}

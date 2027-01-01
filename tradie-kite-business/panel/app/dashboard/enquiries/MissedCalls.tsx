@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { missedCallsSchema, panelCustomerCreatedSchema, type MissedCalls } from '@tradiemate/contracts/panel'
 import { PhoneMissed } from 'lucide-react'
@@ -50,7 +51,13 @@ export function MissedCalls({ onOpen }: { onOpen: (call: Call, quote: boolean) =
         </div>
       </li>)}</ul>
       {convert.error && <p role="alert">{convert.error.message}</p>}
-      <p className="text-sm text-muted-foreground">Automatic SMS replies are off. No texts are sent when you open a message.</p>
+      <div className="text-sm text-muted-foreground">
+        {calls.data && <p>{calls.data.textBackEnabled
+          ? 'Automatic SMS replies are on for eligible callers. Opening a message never sends a text.'
+          : 'Automatic SMS replies are off. No texts are sent when you open a message.'}</p>}
+        <Link className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
+          href="/dashboard/settings/sms">SMS &amp; Automations</Link>
+      </div>
     </DialogContent>
   </Dialog>
 }

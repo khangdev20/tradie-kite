@@ -50,7 +50,22 @@ export const missedCallSchema = z.object({
   id: uuid, name: z.string(), phone: z.string(), suburb: z.string(), message: z.string(),
   preferredTime: z.string(), confirmedAt: isoDateTime,
 })
-export const missedCallsSchema = z.object({ items: z.array(missedCallSchema), textBackEnabled: z.literal(false) })
+export const missedCallsSchema = z.object({ items: z.array(missedCallSchema), textBackEnabled: z.boolean() })
+export const smsSettingsSchema = z.object({
+  enabled: z.boolean(),
+  active: z.boolean(),
+  revision: z.number().int().nonnegative(),
+  timezone: z.string().nullable(),
+  reason: z.enum(['configuration', 'request_link', 'timezone', 'preferences', 'paused']).nullable(),
+  oneWay: z.boolean(),
+}).strict()
+export const smsSettingsWriteSchema = z.object({
+  enabled: z.boolean(), revision: z.number().int().nonnegative(),
+}).strict()
+export const smsUnsubscribeSchema = z.object({ token: z.string().min(50).max(350).regex(/^[a-zA-Z0-9_.-]+$/) }).strict()
+export const smsStoppedSchema = z.object({ stopped: z.literal(true) }).strict()
+export type SmsSettings = z.infer<typeof smsSettingsSchema>
+export type SmsSettingsWrite = z.infer<typeof smsSettingsWriteSchema>
 export type MissedCalls = z.infer<typeof missedCallsSchema>
 
 export const customerCandidateSchema = z.object({

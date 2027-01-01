@@ -1,7 +1,7 @@
 import type { StorefrontSnapshot } from './events'
 import type { EntitlementKey } from '@tradiemate/domain'
 import type {
-  QuoteFromEnquiry, MissedCalls, ImportPreview, ImportCommit, ImportResult,
+  SmsSettings, SmsSettingsWrite, QuoteFromEnquiry, MissedCalls, ImportPreview, ImportCommit, ImportResult,
   CreateJobFromEnquiryBody,
   CreateJobFromEnquiryResponse,
   OrgIntakeLink,
@@ -94,6 +94,9 @@ export interface CoreApiClient {
   /** POST /internal/orgs/:orgId/jobs/from-enquiry */
   quoteFromEnquiry?(orgId: string, input: QuoteFromEnquiry, key: string, ctx: CoreCallContext): Promise<{ quoteId: string; customerId: string }>
   archiveCall?(orgId: string, id: string, ctx: CoreCallContext): Promise<{ id: string }>
+  smsSettings?(orgId: string, ctx: CoreCallContext): Promise<SmsSettings>
+  changeSmsSettings?(orgId: string, body: SmsSettingsWrite, key: string, ctx: CoreCallContext): Promise<SmsSettings>
+  unsubscribeSms?(token: string): Promise<{ stopped: true }>
   missedCalls?(orgId: string, ctx: CoreCallContext, id?: string): Promise<MissedCalls>
   previewCustomers?(orgId: string, input: { csv: string }, ctx: CoreCallContext): Promise<ImportPreview>
   importCustomers?(orgId: string, input: ImportCommit, key: string, ctx: CoreCallContext): Promise<ImportResult>

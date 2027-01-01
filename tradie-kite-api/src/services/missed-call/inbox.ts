@@ -8,6 +8,7 @@ import { callLogs } from '../../db/schema/calls'
 import { profiles } from '../../db/schema/profiles'
 import { AppError } from '../../utils/errors'
 import type { ResolvedOrg } from '../internal-org.service'
+import { configuration } from '../sms/settings'
 import { requirePanelActor } from '../panel-create.service'
 import { voiceMessage, type ConfirmedMessage } from './message'
 
@@ -69,8 +70,8 @@ export function listConfirmedCalls(org: ResolvedOrg, profileId: string, id?: str
       sql`${callLogs.extractedData}->>'orgId' = ${org.orgId}`,
       confirmed, eq(profiles.id, profileId), gt(callLogs.processedAt, cutoff), id ? eq(callLogs.id, id) : undefined,
     )).orderBy(desc(callLogs.processedAt), desc(callLogs.id)).limit(100)
-    // SMS suppression is currently Redis-only. Never send on missing durable STOP or consent evidence.
-    return missedCallsSchema.parse({ textBackEnabled: false, items: messages.flatMap(row => {
+    const { settings } = await configuration(tx, org.orgId)
+    return missedCallsSchema.parse({ textBackEnabled: settings.active, items: messages.flatMap(row => {
       const checked = envelope.safeParse(row.data)
       if (!checked.success || !row.time) return []
       const m = checked.data.message

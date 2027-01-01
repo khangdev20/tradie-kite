@@ -57,7 +57,7 @@ function signInUrl(urls: AuthUrls) {
 
 export function PanelSessionGate({ children, urls }: { children: ReactNode; urls: AuthUrls }) {
   const path = usePathname()
-  if (!path || path === '/' || path === '/sign-in' || path === '/request' || path.startsWith('/request/')) return children
+  if (!path || path === '/' || path === '/sign-in' || path === '/sms/unsubscribe' || path === '/request' || path.startsWith('/request/')) return children
   return <ProtectedPanel path={path} urls={urls}>{children}</ProtectedPanel>
 }
 

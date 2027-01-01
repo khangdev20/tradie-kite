@@ -1,5 +1,6 @@
+import { EVENT as TEXT_BACK_EVENT } from './sms/config'
 import { randomUUID } from 'node:crypto'
-import { eq, and, lte, isNull, or, sql } from 'drizzle-orm'
+import { eq, ne, and, lte, isNull, or, sql } from 'drizzle-orm'
 import { db, type DB } from '../config/db'
 import { env } from '../config/env'
 import { outbox, orgVersions } from '../db/schema/outbox'
@@ -59,7 +60,7 @@ export class OutboxService {
   }
 
   /** Increment the org's version in the same transaction and return the new version. */
-  private static async bumpVersion(orgId: string, tx: Executor): Promise<number> {
+  static async bumpVersion(orgId: string, tx: Executor): Promise<number> {
     const [row] = await tx
       .insert(orgVersions)
       .values({ orgId, version: 1, updatedAt: new Date() })
@@ -126,7 +127,7 @@ export class OutboxService {
     const now = new Date()
     const rows = await db.transaction(async (tx) => {
       const claimed = await tx.select().from(outbox)
-        .where(and(eq(outbox.status, 'pending'), lte(outbox.nextAttemptAt, now),
+        .where(and(ne(outbox.type, TEXT_BACK_EVENT), eq(outbox.status, 'pending'), lte(outbox.nextAttemptAt, now),
           or(isNull(outbox.leaseUntil), lte(outbox.leaseUntil, now))))
         .orderBy(outbox.createdAt).limit(Math.min(limit, 20)).for('update', { skipLocked: true })
       for (const row of claimed) {

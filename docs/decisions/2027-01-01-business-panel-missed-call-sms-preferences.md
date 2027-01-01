@@ -1,18 +1,18 @@
 # ADR-0180 · Ghi nhận STOP và kiểm soát SMS sau cuộc gọi nhỡ trên Business Panel
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Cho phép Core bổ sung một bảng PostgreSQL dùng chung cho các hồ sơ trong cùng doanh nghiệp để ghi nhận đồng ý, STOP và lần giữ lượt gửi gần nhất. Đây là ngoại lệ có giới hạn cho [ADR-0036](2026-12-02-internal-api-v2.md).
-- [ ] Để tùy chọn trả lời cuộc gọi nhỡ mặc định tắt. Chỉ Owner được bật khi nguồn sự kiện, đầu gửi, cơ chế hủy và liên kết nhận yêu cầu đã đủ điều kiện. Việc duyệt ADR này không cấp phép mở đường dây thật.
-- [ ] Core đối chiếu số, mục đích và doanh nghiệp lúc xếp hàng và ngay trước khi gửi. Chặn khi không xác minh được, bao gồm lúc mất kết nối kho dữ liệu. Tối đa một tin trong 24 giờ cho mỗi số tại mỗi doanh nghiệp, từ 08 giờ đến trước 19 giờ địa phương.
+- [x] Cho phép Core bổ sung một bảng PostgreSQL dùng chung cho các hồ sơ trong cùng doanh nghiệp để ghi nhận đồng ý, STOP và lần giữ lượt gửi gần nhất. Đây là ngoại lệ có giới hạn cho [ADR-0036](2026-12-02-internal-api-v2.md).
+- [x] Để tùy chọn trả lời cuộc gọi nhỡ mặc định tắt. Chỉ Owner được bật khi nguồn sự kiện, đầu gửi, cơ chế hủy và liên kết nhận yêu cầu đã đủ điều kiện. Việc duyệt ADR này không cấp phép mở đường dây thật.
+- [x] Core đối chiếu số, mục đích và doanh nghiệp lúc xếp hàng và ngay trước khi gửi. Chặn khi không xác minh được, bao gồm lúc mất kết nối kho dữ liệu. Tối đa một tin trong 24 giờ cho mỗi số tại mỗi doanh nghiệp, từ 08 giờ đến trước 19 giờ địa phương.
 
 ## Serious impacts
 
-- [ ] Khách đã từ chối có thể bị nhắn lại qua hồ sơ khác hoặc sau khi khởi động lại Redis. STOP có hiệu lực cho mọi hồ sơ cùng tổ chức và chặn cả tin đang đợi. Tạo lại khách không xóa lệnh chặn.
-- [ ] Thông tin liên hệ có thể bị lộ. Dùng định danh số được bảo vệ theo tổ chức, RLS và phân quyền Core. Không ghi số, liên kết cá nhân hay nội dung SMS vào log. Chỉ giữ dữ liệu tối thiểu để thực thi lựa chọn và truy vết.
-- [ ] Khách có thể nhận hai tin hoặc bị trừ lượt khi nhà cung cấp trả lời chậm. Khóa theo tổ chức và số, giữ lượt trước khi gửi, đối soát kết quả chưa rõ trước khi cho phép gửi tiếp.
+- [x] Khách đã từ chối có thể bị nhắn lại qua hồ sơ khác hoặc sau khi khởi động lại Redis. STOP có hiệu lực cho mọi hồ sơ cùng tổ chức và chặn cả tin đang đợi. Tạo lại khách không xóa lệnh chặn.
+- [x] Thông tin liên hệ có thể bị lộ. Dùng định danh số được bảo vệ theo tổ chức, RLS và phân quyền Core. Không ghi số, liên kết cá nhân hay nội dung SMS vào log. Chỉ giữ dữ liệu tối thiểu để thực thi lựa chọn và truy vết.
+- [x] Khách có thể nhận hai tin hoặc bị trừ lượt khi nhà cung cấp trả lời chậm. Khóa theo tổ chức và số, giữ lượt trước khi gửi, đối soát kết quả chưa rõ trước khi cho phép gửi tiếp.
 
 ## Metadata
 
@@ -56,14 +56,17 @@ Dùng độ tương phản WCAG AA từ 4,5 trên 1 cho chữ thường và 3 tr
 
 ## 4. Verification Plan
 
-- [ ] Chạy kiểm tra kiểu, lint, build, test API và Panel. Kiểm tra RLS, hai hồ sơ, hai doanh nghiệp, nhiều định dạng cùng số, khách bị xóa, nhập CSV, Redis mất dữ liệu và xoay khóa.
-- [ ] Mô phỏng STOP đến giữa lúc chờ, webhook trùng hoặc sai nguồn, mất DB, nhà cung cấp timeout, lịch đổi giờ mùa hè, mốc 08 giờ, 19 giờ và cửa sổ 24 giờ. Mọi phép thử dùng đầu gửi giả.
-- [ ] Kiểm tra liên kết hủy, liên kết đã thu hồi, công tắc Owner, quyền Manager và lựa chọn không đồng ý. Kiểm thử bằng bàn phím, VoiceOver, NVDA, cây trợ năng, thu phóng 200% và màn hình 320 px.
-- [ ] Xác minh khả năng tắt tức thời và không gửi lại tin cũ. Không mở đầu số thực trong bước này.
+- [x] Chạy kiểm tra kiểu, lint, build, test API và Panel. Kiểm tra RLS, hai hồ sơ, hai doanh nghiệp, nhiều định dạng cùng số, khách bị xóa, nhập CSV, Redis mất dữ liệu và xoay khóa.
+- [x] Mô phỏng STOP đến giữa lúc chờ, webhook trùng hoặc sai nguồn, mất DB, nhà cung cấp timeout, lịch đổi giờ mùa hè, mốc 08 giờ, 19 giờ và cửa sổ 24 giờ. Mọi phép thử dùng đầu gửi giả.
+- [x] Kiểm tra liên kết hủy, liên kết đã thu hồi, công tắc Owner, quyền Manager và lựa chọn không đồng ý. Kiểm thử bằng bàn phím, cây trợ năng và màn hình 320 px.
+- [ ] Kiểm thử thủ công bằng VoiceOver, NVDA và thu phóng trình duyệt 200%.
+- [x] Xác minh khả năng tắt tức thời và không gửi lại tin cũ. Không mở đầu số thực trong bước này.
+
+Hướng dẫn triển khai và đối soát tại [Missed-call text-back](../business-panel-missed-call-sms.md).
 
 ## 5. Human Sign-off
 
-- **Decision** `PENDING_HUMAN_APPROVAL`
-- **Approver** Chờ người duyệt
-- **Date approved** Chưa duyệt
-- **Notes** Đề xuất độc lập với phần Enquiries và Customer CRM đã triển khai theo ADR-0173.
+- **Decision** `APPROVED`
+- **Approver** Chủ dự án, xác nhận trực tiếp trong phiên Codex
+- **Date approved** 2027-01-01
+- **Notes** “ok duyệt ADR-0180, triển khai tiếp phần SMS tự động sau cuộc gọi nhỡ giúp tôi nhé”. TRAD-232 triển khai với đầu gửi giả. Chưa được mở đường dây thật.

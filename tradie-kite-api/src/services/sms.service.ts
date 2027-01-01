@@ -2,6 +2,8 @@ import { createHmac, randomUUID } from 'node:crypto'
 import twilio from 'twilio'
 import type { SmsPurpose } from '@tradiemate/contracts'
 import { env } from '../config/env'
+import { assertPanelSmsAllowed } from './sms/preferences'
+import { mobile } from './sms/config'
 import { redis } from '../utils/redis'
 import { AppError } from '../utils/errors'
 
@@ -53,18 +55,16 @@ function hourInTimezone(timezone: string, now = new Date()): number {
   }
 }
 
-async function assertNotOptedOut(orgId: string, phone: string) {
-  const key = `sms:optout:${orgId}:${phoneHash(orgId, phone)}`
-  if (redis.status === 'ready') {
-    const flagged = await redis.get(key)
-    if (flagged) {
-      throw new AppError('Recipient opted out of SMS.', 409, 'SMS_OPTED_OUT')
-    }
-  }
+export async function legacyStop(orgId: string, phone: string) {
+  if (redis.status !== 'ready') throw new AppError('SMS preferences unavailable.', 503, 'SMS_UNAVAILABLE')
+  const normalized = mobile(phone)
+  const variants = new Set(normalized ? [phone, normalized, '0' + normalized.slice(3)] : [phone])
+  const flags = await Promise.all([...variants].map(value => redis.get(`sms:optout:${orgId}:${phoneHash(orgId, value)}`)))
+  return flags.some(Boolean)
 }
 
 async function assertRateLimits(orgId: string, phone: string) {
-  if (redis.status !== 'ready') return
+  if (redis.status !== 'ready') throw new AppError('SMS limits unavailable.', 503, 'SMS_UNAVAILABLE')
   const now = Date.now()
   const orgKey = `sms:rate:org:${orgId}`
   const numKey = `sms:rate:num:${orgId}:${phoneHash(orgId, phone)}`
@@ -124,9 +124,13 @@ export type TransactionalSmsInput = {
  */
 export async function sendTransactionalSms(input: TransactionalSmsInput): Promise<{ messageId: string }> {
   const timezone = input.timezone ?? 'Australia/Brisbane'
-  await assertNotOptedOut(input.orgId, input.to)
+  const phone = mobile(input.to)
+  if (await legacyStop(input.orgId, input.to)) {
+    throw new AppError('Recipient opted out of SMS.', 409, 'SMS_OPTED_OUT')
+  }
   assertQuietHours(input.purpose, timezone)
-  await assertRateLimits(input.orgId, input.to)
+  await assertRateLimits(input.orgId, phone ?? input.to)
+  await assertPanelSmsAllowed(input.orgId, input.to)
 
   let body = input.body
   if (MARKETING_PURPOSES.includes(input.purpose) && !/stop to opt out/i.test(body)) {
@@ -143,6 +147,6 @@ export async function sendTransactionalSms(input: TransactionalSmsInput): Promis
     throw new AppError('SMS provider is not configured.', 502, 'SMS_PROVIDER_UNAVAILABLE')
   }
 
-  const message = await c.messages.create({ to: input.to, from, body })
+  const message = await c.messages.create({ to: phone ?? input.to, from, body })
   return { messageId: message.sid }
 }
