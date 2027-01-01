@@ -2,7 +2,7 @@
 
 [Baseline và việc tiếp theo](../first-launch.md) · [Quyết định cần xem](PRIORITIES.md) · TRAD-247 · 02/01/2027 · `35a1a45`
 
-**191 hồ sơ** gồm 180 `APPROVED` (46 trong `complete/`, 134 ngoài thư mục đó), 7 `PENDING_HUMAN_APPROVAL` và 4 `REJECTED`. Hai hồ sơ từ chối trong `archive/`, ADR-0160 và ADR-0184 ở thư mục chính.
+**192 hồ sơ** gồm 180 `APPROVED` (46 trong `complete/`, 134 ngoài thư mục đó), 8 `PENDING_HUMAN_APPROVAL` và 4 `REJECTED`. Hai hồ sơ từ chối trong `archive/`, ADR-0160 và ADR-0184 ở thư mục chính.
 
 Đếm theo đường dẫn của từng file quyết định trong Git. Có 11 tiêu đề không có số và 6 số được dùng hai lần (0019, 0034, 0038, 0074, 0143, 0179). Mỗi dòng có một nhóm chính. Nhãn nhóm mô tả việc còn lại theo bằng chứng ở mốc này, không cấp quyền triển khai. Cột cuối dẫn tới một điểm đối chiếu. Sự tồn tại của file, ô đã đánh dấu hay kết quả Dev đều chưa đủ để kết luận chạy được trên staging.
 
@@ -26,7 +26,7 @@ APPROVED · Các phần dưới đây còn thiếu chức năng hoặc bước t
 | [ADR-0175 · Thành viên](2027-01-01-business-panel-team-and-membership.md) | Có quản trị, mã tham gia và gỡ thành viên. Còn gửi SMS và phía người nhận tham gia trên app/web. | [QA](../qa/2027-01-01-business-panel-team-licences/index.html) |
 | [ADR-0176 · Bảo mật và lịch](2027-01-01-business-panel-security-settings-and-calendar.md) | Đã có chặng 2 cài đặt và nhật ký. Còn chặng 1 gồm 2FA, khôi phục và thu hồi phiên, chặng 3 đồng bộ lịch. | [QA](../qa/2027-01-01-business-panel-settings-activity/index.html) |
 
-## Chờ quyết định · 7
+## Chờ quyết định · 8
 
 PENDING_HUMAN_APPROVAL · Chưa được triển khai đề xuất. Bằng chứng ở đây mô tả hiện trạng hoặc tài liệu liên quan.
 
@@ -39,6 +39,7 @@ PENDING_HUMAN_APPROVAL · Chưa được triển khai đề xuất. Bằng chứ
 | [ADR-0153 · Gỡ tích hợp cũ](2026-12-30-retire-legacy-third-party-remnants.md) | TRAD-172. Phần quyền riêng tư đã tách sang 0167. Chưa duyệt dọn SDK, lockfile và CI. | [QA](../qa/2026-12-31-ocr-image-privacy/index.html) |
 | [ADR-0163 · Kế toán nhiều nhà cung cấp](2026-12-30-multi-provider-accounting-sync.md) | Không mở MYOB hoặc QuickBooks theo 0174. Kiểm thử Xero hiện có riêng. | [QA](../qa/2026-12-30-multi-provider-accounting-sync/index.html) |
 | [ADR-0171 · Tax Invoice PDF](2026-12-31-ato-tax-invoice-pdf-compliance.md) | Đề xuất tên người mua từ A$1.000, đơn giá, thông báo GST. Mã 0025 đã dùng. | [Core](../../tradie-kite-api/src/services/pdf.service.ts) |
+| [ADR-0187 · Phiên bản job, quyền và đồng bộ](2027-01-02-job-lifecycle-p0-a.md) | TRAD-257 · P0 đợt A, 10.08 và 13.02–13.06. Tại `cee34a6` lệnh online còn thiếu phiên bản. Chờ duyệt cách xử lý máy cũ và ngày nơi hẹn. | [Đối chiếu V10](../design/2027-01-02-job-lifecycle-audit/index.html#V10) |
 
 ## Kiểm chứng bản phát hành · 36
 
