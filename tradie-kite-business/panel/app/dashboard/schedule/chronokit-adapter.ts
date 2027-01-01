@@ -17,8 +17,8 @@ export const PERSON_ROLE_LABEL: Record<NonNullable<SchedulePerson["role"]>, stri
 };
 
 export const SCHEDULE_CATEGORIES: CalendarCategory[] = [
-  { id: "confirmed", name: "Confirmed", color: "zinc-800", visible: true },
-  { id: "waiting", name: "Awaiting confirmation", color: "amber-600", visible: true },
+  { id: "confirmed", name: "Confirmed", color: "#2E6B45", visible: true },
+  { id: "waiting", name: "Awaiting confirmation", color: "#8A5203", visible: true },
 ];
 
 export const SCHEDULE_CHRONO_THEME: CalendarThemeConfig = {
@@ -27,15 +27,15 @@ export const SCHEDULE_CHRONO_THEME: CalendarThemeConfig = {
   colors: {
     canvas: "var(--background)",
     surface: "var(--card)",
-    surfaceSubtle: "var(--muted)",
-    hover: "var(--accent)",
+    surfaceSubtle: "var(--surface-container)",
+    hover: "var(--surface-container)",
     border: "var(--border)",
     borderSubtle: "var(--border)",
     textPrimary: "var(--foreground)",
     textSecondary: "var(--foreground)",
     textMuted: "var(--muted-foreground)",
     accent: "var(--primary)",
-    accentSoft: "var(--muted)",
+    accentSoft: "var(--primary-container)",
     accentText: "var(--primary-foreground)",
     todayIndicator: "var(--primary)",
   },
@@ -119,10 +119,10 @@ export function businessNowWallDate(timeZone: string, now: Date = new Date()): D
 }
 
 const ASSIGNEE_COLOR: Record<SchedulePerson["licenceTone"], string> = {
-  ok: "zinc-800",
-  expiring: "amber-600",
-  blocked: "red-600",
-  none: "zinc-500",
+  ok: "#2E6B45",
+  expiring: "#8A5203",
+  blocked: "#C53030",
+  none: "#5A5955",
 };
 
 export function buildChronoAssignees(
@@ -220,7 +220,7 @@ export function buildChronoEvents(
           end,
           allDay,
           calendarId: job.status === "ok" ? "confirmed" : "waiting",
-          color: job.status === "ok" ? "zinc-700" : "amber-600",
+          color: job.status === "ok" ? "#2E6B45" : "#8A5203",
           assigneeIds: [person.id],
           status: job.status === "ok" ? "confirmed" : "pending",
           meta: {

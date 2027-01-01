@@ -3,10 +3,11 @@ import { cn } from '../lib/utils'
 import { Card } from './ui/card'
 
 const noteColours = {
-  positive: 'text-emerald-800',
-  warning: 'text-amber-800',
-  danger: 'text-destructive',
-  neutral: 'text-muted-foreground',
+  positive: 'bg-success-container text-success-container-foreground',
+  warning: 'bg-warning-container text-warning-container-foreground',
+  danger: 'bg-destructive-container text-destructive-container-foreground',
+  info: 'bg-info-container text-info-container-foreground',
+  neutral: 'bg-surface-container text-muted-foreground',
 }
 
 export type SummaryMetric = {
@@ -37,21 +38,28 @@ export function SummaryMetrics({ label, items, className }: SummaryMetricsProps)
       )}
     >
       {items.map(({ label: title, value, note, noteTone, warn }) => (
-        <Card key={title} className="gap-1.5 px-5 py-4 shadow-xs">
-          <dt className="text-sm font-medium text-muted-foreground">{title}</dt>
-          <dd
-            className={cn(
-              'text-2xl font-semibold tracking-tight tabular-nums',
-              warn ? 'text-amber-800' : 'text-foreground',
-            )}
-          >
-            {value}
-          </dd>
-          {note != null && (
-            <dd className={cn('text-xs font-medium', noteColours[noteTone ?? 'neutral'])}>
-              {note}
+        <Card key={title} className="gap-2 px-5 py-4 shadow-card">
+          <dt className="text-xs font-medium text-muted-foreground">{title}</dt>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <dd
+              className={cn(
+                'text-[28px] leading-[34px] font-bold tracking-[-0.02em] tabular-nums',
+                warn ? 'text-warning' : 'text-foreground',
+              )}
+            >
+              {value}
             </dd>
-          )}
+            {note != null && (
+              <dd
+                className={cn(
+                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums',
+                  noteColours[noteTone ?? 'neutral'],
+                )}
+              >
+                {note}
+              </dd>
+            )}
+          </div>
         </Card>
       ))}
     </dl>
