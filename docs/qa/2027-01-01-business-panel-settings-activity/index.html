@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA Report — ADR-0176 Stage 2: Org Settings, Invoice Terms &amp; 12-Month Activity Log</title>
+  <style>
+    :root {
+      --bg: #FAFAF8;
+      --surface: #FFFFFF;
+      --surface-alt: #F3F2EE;
+      --ink: #1A1A1A;
+      --muted: #5C5B55;
+      --line: #E8E6E0;
+      --primary: #2D6A4F;
+      --primary-soft: #E8F3EC;
+      --warn: #9A5B13;
+      --warn-soft: #FDF3E3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+    header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+    h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+    h2 { margin: 32px 0 12px; font-size: 18px; letter-spacing: -0.01em; }
+    h3 { margin: 0 0 6px; font-size: 15px; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 13px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--ink); font-weight: 500;
+    }
+    .pill.ok { background: var(--primary-soft); border-color: #C7E2D2; color: var(--primary); }
+    .pill.warn { background: var(--warn-soft); border-color: #F2D8A7; color: var(--warn); }
+    .banner {
+      background: var(--warn-soft); border: 1px solid #F2D8A7; color: var(--warn);
+      border-radius: 8px; padding: 12px 16px; font-size: 13.5px; margin: 16px 0 24px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+      padding: 18px 20px; margin-bottom: 18px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-weight: 600; color: var(--muted); background: var(--surface-alt); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+      background: var(--surface-alt); padding: 1px 5px; border-radius: 4px;
+    }
+    .shot-grid { display: grid; gap: 22px; }
+    figure {
+      margin: 0; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 8px; overflow: hidden;
+    }
+    figure img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line); }
+    figure.mobile img { max-width: 390px; margin: 16px auto; border: 1px solid var(--line); border-radius: 6px; }
+    figcaption { padding: 14px 18px; font-size: 13.5px; color: var(--ink); }
+    figcaption dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 8px 0 0; }
+    figcaption dt { font-weight: 600; color: var(--muted); }
+    figcaption dd { margin: 0; }
+    ul { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+    li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>QA Report — ADR-0176 Stage 2: Org Settings, Default Invoice Terms &amp; 12-Month Activity Log</h1>
+      <p>
+        End-to-end implementation of Owner-only organisation settings (7, 14, or 30-day default invoice payment terms
+        snapshotted at first invoice issue) and the immutable 12-month organisation Activity Log across
+        <code>@tradiemate/contracts</code>, <code>tradie-kite-api</code>, and <code>tradie-kite-business/panel</code>,
+        in pure <strong>TradieKite Field-Clarity</strong> (ADR-0182) with zero legacy remnants and zero Website Add-on coupling.
+      </p>
+      <div class="meta">
+        <span class="pill ok">ADR-0176 Stage 2 · APPROVED</span>
+        <span class="pill ok">ADR-0182 Field-Clarity · 0 Remnants</span>
+        <span class="pill">Code Commits: <code>cc432bb</code>, <code>ca3c017</code></span>
+        <span class="pill">Branch: <code>dev</code></span>
+        <span class="pill warn">Screenshots use simulated local CDP stub data</span>
+      </div>
+    </header>
+
+    <div class="banner">
+      <strong>Test Data Notice:</strong> All UI screenshots below were captured from a production Next.js 16 build
+      (<code>next start</code>) in headless Chrome with simulated, synthetic fixtures intercepted via Chrome DevTools Protocol
+      for <code>/v1/me</code>, <code>/v1/settings</code>, and <code>/v1/settings/activity</code>. No real credentials,
+      production customer records, tokens, or private links were used.
+    </div>
+
+    <h2>1. Implemented Scope</h2>
+    <div class="card">
+      <ul>
+        <li><strong>Contracts (<code>packages/contracts</code>):</strong> Added <code>invoiceDueDaysSchema</code> (<code>7 | 14 | 30</code>), <code>orgSettingsSchema</code>, <code>orgSettingsUpdateSchema</code>, <code>activityLogQuerySchema</code>, <code>activityLogEntrySchema</code>, and <code>activityLogPageSchema</code>; extended <code>CoreApiClient</code> and <code>unsupportedCoreFacade()</code>.</li>
+        <li><strong>Core API (<code>tradie-kite-api</code>):</strong>
+          <ul>
+            <li>Added Drizzle migration <code>0036_org_invoice_due_days.sql</code> adding <code>default_invoice_due_days</code> (default <code>7</code>, constrained to <code>7 | 14 | 30</code>) and <code>settings_revision</code> on <code>organisations</code>.</li>
+            <li>Updated <code>invoiceDueAt()</code>, <code>readInvoiceIssuer()</code>, and <code>issueInvoice()</code> to snapshot the organisation's default payment terms in its local timezone at first invoice issue while leaving already-issued invoices unchanged.</li>
+            <li>Added <code>org-settings.service.ts</code> and 3 Owner-only (<code>requireFinanceOwner</code>) internal routes: <code>GET /orgs/:orgId/settings</code>, <code>PATCH /orgs/:orgId/settings</code> (idempotent + optimistic revision lock + transactional <code>audit_log</code> entry), and <code>GET /orgs/:orgId/settings/activity</code> (immutable 12-month retention window, cursor-paginated, privacy-safe summary formatting without raw change secrets/PII).</li>
+          </ul>
+        </li>
+        <li><strong>Business Panel (<code>tradie-kite-business/panel</code>):</strong> Exposed Owner-only <code>GET /v1/settings</code>, <code>PATCH /v1/settings</code> (requiring <code>Idempotency-Key</code>, <code>Origin</code>, and <code>X-Expected-Profile-Id</code>), and <code>GET /v1/settings/activity</code>; locked exact <code>/dashboard/settings</code> to Owner while keeping <code>/dashboard/settings/sms</code> unchanged; added Owner-only <em>Settings</em> sidebar nav and <code>⌘K</code> command entry; removed all sample data, fake 2FA toggle, and Website/Google SEO tab from <code>SettingsForms.tsx</code>.</li>
+      </ul>
+    </div>
+
+    <h2>2. Automated Verification Checks</h2>
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Check</th>
+            <th>Scope</th>
+            <th>Result</th>
+            <th>Evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Zero-Remnant Gate</td>
+            <td>All modified ADR-0176 Panel files</td>
+            <td><strong>PASS (0 hits)</strong></td>
+            <td><code>ZERO_REMNANTS_SETTINGS_OK</code> — zero legacy tokens, <code>backdrop-blur</code>, <code>oklch(</code>, <code>rounded-xl/2xl</code>, or hardcoded Tailwind colours.</td>
+          </tr>
+          <tr>
+            <td>Contracts Build &amp; Types</td>
+            <td><code>packages/contracts</code></td>
+            <td><strong>PASS</strong></td>
+            <td><code>npm run type-check &amp;&amp; npm run build</code> exited 0.</td>
+          </tr>
+          <tr>
+            <td>Core API Type-Check &amp; Unit Tests</td>
+            <td><code>tradie-kite-api</code></td>
+            <td><strong>PASS (20/20)</strong></td>
+            <td><code>tsc --noEmit</code> PASS; <code>org-settings.test.ts</code> (4/4: DST 7/14/30d calculation, 12-month cutoff, cursor validation, PII/secret redaction) + <code>insights-digest.test.ts</code> (4/4) + <code>internal-facade.routes.test.ts</code> (12/12).</td>
+          </tr>
+          <tr>
+            <td>Panel Type-Check &amp; Lint</td>
+            <td><code>tradie-kite-business/panel</code></td>
+            <td><strong>PASS (0 errors)</strong></td>
+            <td><code>tsc --noEmit</code> PASS; <code>eslint</code> 0 errors (1 pre-existing warning in untouched <code>server/routes/sites.ts</code>).</td>
+          </tr>
+          <tr>
+            <td>Panel UI Tests</td>
+            <td><code>tradie-kite-business/panel</code></td>
+            <td><strong>PASS (248/248)</strong></td>
+            <td>31/31 test files passed including new <code>app/dashboard/settings/settings.test.tsx</code> (3/3) and updated <code>b0-defects.test.tsx</code>.</td>
+          </tr>
+          <tr>
+            <td>Panel Server Tests</td>
+            <td><code>tradie-kite-business/panel</code></td>
+            <td><strong>PASS (130/130)</strong></td>
+            <td>12 passed, 1 skipped (deferred storefront). Includes Owner 200 / Manager 403 / missing Idempotency-Key 422 assertions in <code>facade-routes.test.ts</code>.</td>
+          </tr>
+          <tr>
+            <td>Production Next.js Build</td>
+            <td><code>tradie-kite-business/panel</code></td>
+            <td><strong>PASS</strong></td>
+            <td><code>next build</code> compiled cleanly in 361ms, TypeScript finished in 5.7s.</td>
+          </tr>
+          <tr>
+            <td>Responsive Overflow &amp; DOM A11y Audit</td>
+            <td>Headless Chrome on <code>next start</code></td>
+            <td><strong>PASS (0px overflow)</strong></td>
+            <td><code>320px: 0</code>, <code>390px: 0</code>, <code>768px: 0</code>, <code>1024px: 0</code>, <code>1440px: 0</code>. Single <code>&lt;main&gt;</code> &amp; <code>&lt;h1&gt;</code>; zero inner horizontal scrollbar in Activity Log table at 1440px.</td>
+          </tr>
+          <tr>
+            <td>Manager Isolation</td>
+            <td>Browser CDP Network Trace</td>
+            <td><strong>PASS (0 calls)</strong></td>
+            <td><code>managerBlockedApiCalls: []</code> — browser never requested <code>/v1/settings</code> or <code>/v1/settings/activity</code>; <code>leakedData: false</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>3. Visual Verification Screenshots (Production Build + Simulated Local Stub)</h2>
+    <div class="shot-grid">
+      <figure>
+        <img src="./owner-settings-business-1440.png" alt="Owner Settings Business and Invoicing tab at 1440px showing live Core business profile, ABN verified badge, GST registered badge, and 7/14/30 day invoice payment terms selector" />
+        <figcaption>
+          <h3>1. Owner Settings — Business &amp; Invoicing (1440px, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Signed in as Owner (<code>Dave Mitchell</code>) and opened <em>Workspace → Settings</em> (<code>/dashboard/settings</code>).</dd>
+            <dt>Expected</dt>
+            <dd>Render live Core organisation details (no <em>Sample data</em> tag, no <em>Website and Google</em> tab), verified ABN &amp; GST badges, and interactive <code>7 / 14 / 30 days</code> default payment terms selector with snapshot explanation.</dd>
+            <dt>Observed</dt>
+            <dd>Displayed <code>Mitchell Trade Services</code>, formatted ABN <code>51 824 753 556</code> with <em>ABN verified</em> badge, <em>Registered for GST (10%)</em>, <code>Australia/Brisbane</code>, and active <code>14 days</code> payment terms selector. Audit confirmed <code>hasSampleTag: false</code>, <code>hasWebsiteTab: false</code>, <code>overflowPx: 0</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./owner-settings-activity-1440.png" alt="Owner Settings Security and Activity tab at 1440px showing active browser session card, 2FA Stage 1 notice, and 12-month immutable Activity Log table with five events and Load more pagination" />
+        <figcaption>
+          <h3>2. Owner Settings — Security &amp; 12-Month Activity Log (1440px, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Switched segmented control to <em>Security &amp; Activity</em> on <code>/dashboard/settings</code>.</dd>
+            <dt>Expected</dt>
+            <dd>Show current session metadata with working Sign out button, honest ADR-0176 Stage 1 2FA rollout note (no fake toggle), and a readable 12-month immutable Activity Log table with <code>Load more</code> pagination and no clipped columns.</dd>
+            <dt>Observed</dt>
+            <dd>Rendered 5 recorded events across <code>When</code>, <code>Who</code>, <code>Activity</code> (with entity sub-label), and <code>Source</code> with zero horizontal scrollbar, <em>Last 12 months</em> badge, and <em>Load more</em> control (<code>rowCount: 5</code>, <code>hasLoadMore: true</code>, <code>overflowPx: 0</code>).</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure class="mobile">
+        <img src="./owner-settings-390.png" alt="Owner Settings mobile view at 390px showing stacked Business details card and segmented tabs without horizontal overflow" />
+        <figcaption>
+          <h3>3. Owner Settings — Mobile (390px viewport, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Resized <code>/dashboard/settings</code> across 320px, 390px, 768px, and 1024px viewports.</dd>
+            <dt>Expected</dt>
+            <dd>Header actions, section switcher, and details cards stack cleanly with 0px horizontal overflow.</dd>
+            <dt>Observed</dt>
+            <dd>Clean single-column stacking at 390px with measured <code>0px</code> horizontal overflow across 320px, 390px, 768px, and 1024px.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./manager-settings-blocked-1440.png" alt="Manager role blocked screen on /dashboard/settings showing You don't have access card and Back to overview link" />
+        <figcaption>
+          <h3>4. Manager Access Guard — Desktop (1440px, simulated stub)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Switched active role to Manager (<code>Liam O'Connor</code>) and navigated directly to <code>/dashboard/settings</code>.</dd>
+            <dt>Expected</dt>
+            <dd>Block route immediately with Owner-only access state, hide ABN/terms/activity data, and fire zero network calls to <code>/v1/settings*</code>.</dd>
+            <dt>Observed</dt>
+            <dd>Displayed <em>"You don’t have access — Only the business owner can open this page."</em> with <em>Back to overview</em> link. CDP network capture confirmed <code>managerBlockedApiCalls: []</code> and <code>leakedData: false</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+    </div>
+
+    <h2>4. Remaining Unverified / Subsequent ADR-0176 Stages</h2>
+    <div class="card">
+      <ul>
+        <li><strong>Live PostgreSQL migration smoke test:</strong> Migration <code>0036_org_invoice_due_days.sql</code> and SQL queries in <code>org-settings.service.ts</code> are verified by TypeScript compilation and unit tests; running <code>npm run db:migrate</code> against a live PostgreSQL instance was not executed in this step.</li>
+        <li><strong>ADR-0176 Stage 1 (Mandatory 2FA / TOTP &amp; multi-session revocation) and Stage 3 (Two-way Google &amp; Apple Calendar sync):</strong> Intentionally separated per ADR-0176 Option A; no fake toggles or simulated calendar connections are exposed in the UI.</li>
+        <li><strong>Website Add-on untouched:</strong> All 11 deferred Website Add-on routes remain isolated behind <code>ENABLE_WEBSITE_ADDON=false</code>.</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>
