@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, CarFront, TriangleAlert } from "lucide-react";
 import {
   ChronoCalendar,
   getTimezoneShortLabel,
@@ -14,7 +14,8 @@ import { cn } from "../../../lib/utils";
 import { useSchedule, useAssignJob } from "../../../lib/queries/facade";
 import { schedulePeople, scheduleJobsFor, scheduleUnassigned } from "../../../lib/adapters/wave23";
 import { WaitingJobs } from "./WaitingJobs";
-import { ConfirmDialog } from "../../../components/confirm";
+import { AssignmentDialog, type Move } from "./AssignmentDialog";
+import { Input } from "../../../components/ui/input";
 import { NewJobButton } from "../../../components/new-job";
 import { PanelPage } from "../../../components/panel-page";
 import { SegmentedControl } from "../../../components/segmented-control";
@@ -74,6 +75,26 @@ function fromChronoView(view: CalendarView): ScheduleView {
   return "week";
 }
 
+function wallTime(date: Date) {
+  return [date.getHours(), date.getMinutes()].map(part => String(part).padStart(2, "0")).join(":");
+}
+
+function TravelChip({ travel, compact = false }: { travel: ScheduleEventMeta["travel"]; compact?: boolean }) {
+  if (!travel) return null;
+  const short = travel.gapMinutes < travel.minutes;
+  const Icon = short ? TriangleAlert : CarFront;
+  if (compact) return <span className={cn("mt-0.5 inline-flex w-fit max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded px-1 text-[11px] leading-4",
+    short ? "bg-amber-100 text-amber-950" : "bg-muted text-foreground")}
+    title={`~${travel.minutes} min drive${travel.source === "distance" ? " (straight-line estimate)" : ""}`}>
+    <Icon aria-hidden className="size-3 shrink-0" />~{travel.minutes} min
+  </span>;
+  return <span className={cn("inline-flex w-fit max-w-full items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium",
+    short ? "bg-amber-100 text-amber-950" : "bg-muted text-foreground")}>
+    <Icon aria-hidden className="size-3.5 shrink-0" />
+    <span>~{travel.minutes} min drive{travel.source === "distance" && " · approx."}{short && " · tight"}</span>
+  </span>;
+}
+
 export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
   const { timezone } = usePanelSession();
   const zone = timezone ?? BUSINESS_TZ;
@@ -87,17 +108,9 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [dropError, setDropError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const [pending, setPending] = useState<{
-    jobId: string;
-    personId: string;
-    personName: string;
-    jobTitle: string;
-    customer: string | null;
-    day: string;
-    time: string;
-  } | null>(null);
+  const [pending, setPending] = useState<Move | null>(null);
   const [keyboardDay, setKeyboardDay] = useState<string>("");
-  const intent = useRef<{ value: string; key: string } | null>(null);
+  const [keyboardTime, setKeyboardTime] = useState("");
   const picker = useRef<HTMLSelectElement>(null);
   const focusJob = useRef<string | undefined>(undefined);
 
@@ -146,6 +159,8 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
       ),
     );
   }, [data, visibleDays, people, zone]);
+
+  const tightTrips = scheduledEntries.filter(({ job }) => job.travel && job.travel.gapMinutes < job.travel.minutes);
 
   const chronoEvents = useMemo(
     () => (data ? buildChronoEvents(data, people, days, zone, picked) : []),
@@ -197,6 +212,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
   function pickJob(id: string, day: string) {
     setPicked((current) => (current === id ? null : id));
     setKeyboardDay(day);
+    setKeyboardTime((unassigned.find(j => j.id === id) ?? chronoEvents.find(e => e.meta.jobId === id)?.meta)?.time ?? "");
     setDropError(null);
     setAnnouncement("");
     assign.reset();
@@ -208,7 +224,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
       ? ((assign.error.details as { reason?: string } | undefined)?.reason ?? assign.error.message)
       : assign.error?.message);
 
-  function requestPlace(jobId: string, personId: string, day: string) {
+  function requestPlace(jobId: string, personId: string, day: string, chosenTime?: string) {
     const person = people.find((p) => p.id === personId);
     if (!person) return;
     if (person.licenceStatus === "blocked") {
@@ -221,16 +237,20 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
       chronoEvents.find((ev) => ev.meta.jobId === jobId)?.meta;
     if (!job || !days.includes(day)) return;
     setDropError(null);
-    const value = [jobId, personId, day].join(":");
-    if (intent.current?.value !== value) intent.current = { value, key: crypto.randomUUID() };
+    const time = chosenTime ?? job.time;
+    if (job.version !== undefined && (!time || !timezone)) {
+      setDropError("Choose a time and check the business time zone.");
+      return;
+    }
     setPending({
+      opener: document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null,
       jobId,
-      personId,
+      body: { profileId: personId, day, ...(job.version !== undefined && { time, timezone: zone, expectedVersion: job.version }) },
       personName: person.name,
       jobTitle: job.work,
       customer: job.customerName,
       day,
-      time: job.time,
+      time,
     });
   }
 
@@ -240,7 +260,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
       setDropError(result.message);
       return;
     }
-    requestPlace(result.jobId, result.personId, result.day);
+    requestPlace(result.jobId, result.personId, result.day, wallTime(payload.newStart));
   }
 
   function handleSlotSelect(payload: SlotSelectPayload) {
@@ -250,12 +270,12 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
       setKeyboardDay(targetDay);
     }
     if (payload.assigneeId) {
-      requestPlace(picked, payload.assigneeId, targetDay);
+      requestPlace(picked, payload.assigneeId, targetDay, wallTime(payload.start));
       return;
     }
     const pickedEvent = chronoEvents.find((ev) => ev.meta.jobId === picked);
     if (pickedEvent) {
-      requestPlace(picked, pickedEvent.meta.personId, targetDay);
+      requestPlace(picked, pickedEvent.meta.personId, targetDay, wallTime(payload.start));
     }
   }
 
@@ -283,6 +303,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
             {meta.time} · {meta.personName}
           </span>
           <span className="font-semibold text-foreground">{title}</span>
+          <TravelChip travel={meta.travel} />
           {customerLine && <span className="text-xs text-muted-foreground">{customerLine}</span>}
           {meta.notes && <span className="whitespace-pre-line text-xs text-muted-foreground">{meta.notes}</span>}
           {meta.licenceText && meta.licenceTone !== "ok" && (
@@ -303,15 +324,16 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
           ctx.isDragging && "opacity-60",
         )}
       >
-        <div className="flex items-center gap-1 truncate">
+        <div className="flex shrink-0 items-center gap-1 truncate">
           <span className="font-semibold tabular-nums text-foreground">{meta.time}</span>
           {ctx.view !== "resource" && (
             <span className="truncate text-[11px] text-muted-foreground">· {meta.personName}</span>
           )}
         </div>
-        <div className="truncate font-medium text-foreground">{title}</div>
+        <div className="shrink-0 truncate font-medium text-foreground">{title}</div>
+        <TravelChip travel={meta.travel} compact />
         {customerLine && (
-          <div className="truncate text-[11px] text-muted-foreground">{customerLine}</div>
+          <div className="shrink-0 truncate text-[11px] text-muted-foreground">{customerLine}</div>
         )}
         {meta.notes && (
           <div className="truncate text-[11px] text-muted-foreground">{meta.notes}</div>
@@ -448,6 +470,22 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
           ))}
         </section>
       )}
+
+      {tightTrips.length > 0 && <section aria-label="Travel time warnings"
+        className="grid max-h-48 gap-2 overflow-y-auto" tabIndex={tightTrips.length > 1 ? 0 : undefined}>
+        {tightTrips.map(({ job, person, day }) => {
+          const trip = job.travel!;
+          return <div key={job.id} className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <p className="break-words"><strong className="font-medium">Travel time warning · {person.name}</strong>
+              {" · "}{formatDay(day, "UTC")} at {job.time} · {job.work}<br />
+              {trip.gapMinutes < 0 ? `Appointments overlap by ${-trip.gapMinutes} min` : `${trip.gapMinutes} min available`}
+              {" · "}~{trip.minutes} min drive{trip.fromSuburb && ` from ${trip.fromSuburb}`}
+              {job.suburb && ` to ${job.suburb}`}{trip.source === "distance" && " (straight-line estimate)"}
+            </p>
+          </div>;
+        })}
+      </section>}
 
       {schedule.isLoading && <LoadingState label="Loading schedule" />}
       {schedule.error && (
@@ -589,7 +627,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
                       <NativeSelect
                         id="schedule-assign-day"
                         ref={picker}
-                        className="w-full"
+                        className="h-11 w-full"
                         value={days.includes(keyboardDay) ? keyboardDay : days[0]}
                         onChange={(event) => setKeyboardDay(event.target.value)}
                       >
@@ -599,6 +637,12 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
                           </NativeSelectOption>
                         ))}
                       </NativeSelect>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="schedule-assign-time">Time</Label>
+                      <Input id="schedule-assign-time" className="min-h-11" type="time" value={keyboardTime}
+                        onChange={event => setKeyboardTime(event.target.value)} />
+                      <p className="text-xs text-muted-foreground">Business time · {zone}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {people.map((p) => {
@@ -618,6 +662,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
                                   picked,
                                   p.id,
                                   days.includes(keyboardDay) ? keyboardDay : days[0]!,
+                                keyboardTime,
                                 );
                               }
                             }}
@@ -640,48 +685,26 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
         )}
       </div>
 
-      <ConfirmDialog
-        open={!!pending}
-        title="Assign this job?"
-        confirmLabel="Assign"
-        pending={assign.isPending}
+      {pending && <AssignmentDialog
+        move={pending} pending={assign.isPending} zone={zone}
         onCancel={() => setPending(null)}
-        onConfirm={() => {
-          if (!pending || !intent.current) return;
-          assign.mutate(
-            {
-              jobId: pending.jobId,
-              profileId: pending.personId,
-              day: pending.day,
-              idempotencyKey: intent.current.key,
+        onSave={(body, idempotencyKey) => {
+          assign.mutate({ jobId: pending.jobId, body, idempotencyKey }, {
+            onSuccess: ({ notification }) => {
+              focusJob.current = `job-${pending.jobId}`;
+              const nextIdx = days.indexOf(pending.day);
+              if (nextIdx >= 0) setDayIndex(nextIdx);
+              const delivery = notification === "submitted" ? " SMS submitted."
+                : notification === "unknown" ? " SMS delivery unconfirmed. Check before contacting the customer."
+                : notification === "not_sent" ? " SMS was not sent. Contact the customer separately." : "";
+              setAnnouncement(`${pending.jobTitle} assigned to ${pending.personName} on ${formatDay(pending.day, "UTC")} at ${pending.time}.${delivery}`);
+              setPending(null);
+              setPicked(null);
             },
-            {
-              onSuccess: () => {
-                intent.current = null;
-                focusJob.current = `job-${pending.jobId}`;
-                const nextIdx = days.indexOf(pending.day);
-                if (nextIdx >= 0) setDayIndex(nextIdx);
-                setAnnouncement(
-                  `${pending.jobTitle} assigned to ${pending.personName} on ${formatDay(pending.day, "UTC")}.`,
-                );
-                setPending(null);
-                setPicked(null);
-              },
-              onError: () => setPending(null),
-            },
-          );
+            onError: () => setPending(null),
+          });
         }}
-      >
-        <p>
-          <strong className="text-foreground">{pending?.jobTitle}</strong>
-          {pending?.customer && ` for ${pending.customer}`} will be assigned to{" "}
-          <strong className="text-foreground">{pending?.personName}</strong> on{" "}
-          <strong className="text-foreground">
-            {pending ? formatDay(pending.day, "UTC") : ""}
-          </strong>
-          {pending?.time && ` at ${pending.time} (${zone})`} and appear on their schedule in the app.
-        </p>
-      </ConfirmDialog>
+      />}
     </PanelPage>
   );
 }

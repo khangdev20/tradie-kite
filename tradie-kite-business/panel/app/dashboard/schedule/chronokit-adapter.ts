@@ -50,6 +50,8 @@ export const SCHEDULE_CHRONO_THEME: CalendarThemeConfig = {
 };
 
 export interface ScheduleEventMeta extends Record<string, unknown> {
+  version?: number;
+  travel?: ScheduleResponse["unassigned"][number]["travel"];
   jobId: string;
   personId: string;
   personName: string;
@@ -184,7 +186,7 @@ export function buildChronoEvents(
           start = projected.date;
           const endMinutes = Math.min(
             23 * 60 + 59,
-            projected.hours * 60 + projected.minutes + DEFAULT_JOB_DURATION_MINUTES,
+            projected.hours * 60 + projected.minutes + (job.durationMinutes ?? DEFAULT_JOB_DURATION_MINUTES),
           );
           end = new Date(
             start.getFullYear(),
@@ -203,6 +205,10 @@ export function buildChronoEvents(
 
         const title = [job.work, job.suburb].filter(Boolean).join(", ");
         const ariaParts = [job.time, person.name, title, job.customerName].filter(Boolean);
+        if (job.travel) {
+          ariaParts.push(`Estimated drive ${job.travel.minutes} minutes`);
+          if (job.travel.minutes > job.travel.gapMinutes) ariaParts.push("Not enough travel time");
+        }
 
         events.push({
           id: job.id,
@@ -218,7 +224,7 @@ export function buildChronoEvents(
           assigneeIds: [person.id],
           status: job.status === "ok" ? "confirmed" : "pending",
           meta: {
-            jobId: job.id,
+            jobId: job.id, version: job.version, travel: job.travel,
             personId: person.id,
             personName: person.name,
             personRole: person.role,

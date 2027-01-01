@@ -273,7 +273,9 @@ export function reviewDistribution(items: ReviewCard[]): number[] {
 }
 
 // —— Schedule ——
-export type ScheduleCellJob = { id: string; time: string; scheduledAt: string | null; work: string; suburb: string; status: 'ok' | 'waiting'; customerName: string | null; customerPhone: string | null; notes: string | null }
+export type ScheduleCellJob = {
+  version?: number; durationMinutes?: number; travel?: ScheduleResponse['unassigned'][number]['travel']
+  id: string; time: string; scheduledAt: string | null; work: string; suburb: string; status: 'ok' | 'waiting'; customerName: string | null; customerPhone: string | null; notes: string | null }
 export type SchedulePerson = {
   id: string
   name: string
@@ -318,11 +320,12 @@ export function schedulePeople(s: ScheduleResponse): SchedulePerson[] {
 function toCellJob(j: ScheduleResponse['unassigned'][number], assigned: boolean, timeZone?: string): ScheduleCellJob {
   return {
     id: j.jobId,
+    version: j.version, durationMinutes: j.durationMinutes, travel: j.travel,
     scheduledAt: j.scheduledAt,
-    time: j.scheduledAt ? new Date(j.scheduledAt).toLocaleTimeString('en-AU', { timeZone, hour: 'numeric', minute: '2-digit', hour12: false }) : '',
+    time: j.scheduledAt ? new Date(j.scheduledAt).toLocaleTimeString('en-AU', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '',
     work: j.title,
     suburb: j.suburb ?? '',
-    status: assigned && /CONFIRMED|COMPLETED|IN_PROGRESS/i.test(j.status) ? 'ok' : 'waiting',
+    status: assigned && /CONFIRMED|UPCOMING|COMMUTING|ARRIVED|COMPLETED|IN_PROGRESS/i.test(j.status) ? 'ok' : 'waiting',
     customerName: j.customerName ?? null,
     customerPhone: j.customerPhone ?? null,
     notes: j.notes ?? null,

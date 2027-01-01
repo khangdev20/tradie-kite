@@ -52,7 +52,7 @@ import {
 } from './panel-api'
 import {
   scheduleJobBodySchema,
-  assignJobBodySchema,
+  assignJobBodySchema, assignmentResultSchema, assignmentPreviewBodySchema,
   cursorPageSchema,
   customerDetailSchema,
   customerJobSchema,
@@ -218,6 +218,8 @@ const schemas: Record<string, JsonSchema> = {
   ReplyToReviewBody: toSchema(replyToReviewBodySchema),
   ScheduleResponse: toSchema(scheduleResponseSchema),
   ScheduleJobBody: toSchema(scheduleJobBodySchema),
+  AssignmentPreviewBody: toSchema(assignmentPreviewBodySchema),
+  AssignmentResult: toSchema(assignmentResultSchema),
   AssignJobBody: toSchema(assignJobBodySchema),
   Ok: toSchema(okResponseSchema),
 }
@@ -764,12 +766,17 @@ export const panelOpenApiDocument = {
         tag: 'Facade', intent: true, body: 'ScheduleJobBody', response: 'Ok', params: { id: idParam },
       }),
     },
+    '/v1/jobs/{id}/assignment/preview': {
+      post: op('Check an appointment for conflicts and preview any eligible SMS without saving', {
+        tag: 'Facade', intent: true, body: 'AssignmentPreviewBody', response: 'AssignmentResult', params: { id: idParam },
+      }),
+    },
     '/v1/jobs/{id}/assignment': {
-      put: op('Assign a job to a person and day', {
+      put: op('Save a time and assignee, optionally sending the reviewed SMS', {
         tag: 'Facade',
-        expectedProfile: true,
+        intent: true,
         body: 'AssignJobBody',
-        response: 'Ok',
+        response: 'AssignmentResult',
         params: { id: idParam },
       }),
     },

@@ -16,7 +16,7 @@ export class MapboxService {
   }
 
   /** A real Mapbox match, or null when there is no token, the call fails, or nothing matches. */
-  static async geocodeAddress(address: string): Promise<{
+  static async geocodeAddress(address: string, signal?: AbortSignal): Promise<{
     formattedAddress: string
     latitude: number
     longitude: number
@@ -52,15 +52,15 @@ export class MapboxService {
       const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(
         address
       )}.json?access_token=${token}&country=AU`
-      const response = await fetch(url)
+      const response = await fetch(url, signal ? { signal } : undefined)
       if (!response.ok) {
         console.error(`Mapbox geocoding answered ${response.status}`)
         return null
       }
       const data = await response.json()
       first = data.features?.[0]
-    } catch (err) {
-      console.error('Mapbox geocoding call failed:', err)
+    } catch {
+      if (!signal?.aborted) console.error('Mapbox geocoding call failed')
       return null
     }
     if (!first) return null
@@ -90,7 +90,8 @@ export class MapboxService {
   static async getDrivingRoute(
     origin: { latitude: number; longitude: number },
     destination: { latitude: number; longitude: number },
-    profile: string = 'driving-traffic'
+    profile: string = 'driving-traffic',
+    signal?: AbortSignal
   ) {
     const originHash = this.getGeohash(origin.latitude, origin.longitude)
     const destHash = this.getGeohash(destination.latitude, destination.longitude)
@@ -134,7 +135,7 @@ export class MapboxService {
     try {
       const coordinates = `${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}`
       const url = `https://api.mapbox.com/directions/v5/mapbox/${profile}/${coordinates}?access_token=${token}&geometries=polyline`
-      const response = await fetch(url)
+      const response = await fetch(url, signal ? { signal } : undefined)
       if (!response.ok) {
         console.error(`Mapbox Directions answered ${response.status}`)
         return null
@@ -151,8 +152,8 @@ export class MapboxService {
         polyline: primary.geometry,
         providerPayload: data,
       }
-    } catch (err) {
-      console.error('Mapbox Directions call failed:', err)
+    } catch {
+      if (!signal?.aborted) console.error('Mapbox Directions call failed')
       return null
     }
 

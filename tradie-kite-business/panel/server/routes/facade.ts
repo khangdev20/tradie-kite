@@ -7,7 +7,7 @@ import {
   importCommitBodySchema, importPreviewBodySchema, importPreviewSchema, importResultSchema,
   customerCandidateSchema,
   scheduleJobBodySchema, okResponseSchema,
-  assignJobBodySchema,
+  assignJobBodySchema, assignmentPreviewBodySchema, assignmentResultSchema, overlapSchema,
   cursorPageSchema,
   cursorQuerySchema,
   invoiceJobsQuerySchema,
@@ -122,7 +122,14 @@ async function checkedCore<T>(schema: z.ZodType<T>, call: () => Promise<T>, unav
           throw conflict('Select the correct customer from the list.', details.success ? { code, ...details.data } : undefined)
         }
         case 'JOB_CHANGED': throw conflict('This job changed. Check the latest schedule before booking it again.', { code })
-        case 'DOCS_EXPIRED': throw conflict('Choose another team member. A licence or insurance document has expired.')
+        case 'DOCS_EXPIRED': throw conflict('Choose another team member. A licence or insurance document has expired.', { code })
+        case 'JOB_NOT_ASSIGNABLE': throw conflict('Only upcoming appointments can be moved.', { code })
+        case 'JOB_NEEDS_TIME': throw conflict('Set a date and time first.', { code })
+        case 'SCHEDULE_SMS_CHANGED': throw conflict('SMS availability changed. Reopen this appointment or save without sending.', { code })
+        case 'SCHEDULE_OVERLAP': {
+          const overlap = overlapSchema.safeParse(error.details)
+          throw conflict('This team member has another appointment at that time.', overlap.success ? { code, ...overlap.data } : undefined)
+        }
         case 'PROFILE_NOT_FOUND': throw notFound('This team member is no longer available.')
         case 'ENQUIRY_LINK_CHANGED': throw conflict('The linked job or customer changed. Reopen the draft.', { code })
         case 'TIMEZONE_CHANGED': throw conflict('Your business time zone changed. Reload and check the time.')
@@ -589,11 +596,21 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
       core.scheduleJob(session.orgId, id, body, key, ctxOf(request, session.profileId)))
   })
 
+  app.post('/v1/jobs/:id/assignment/preview', async (request, reply) => {
+    const session = await app.requireRole(request, [...WRITE_ROLES])
+    const id = paramId(request)
+    const body = parse(assignmentPreviewBodySchema, request.body, 'assignment preview')
+    const key = intentKey(request)
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(assignmentResultSchema, () =>
+      core.assignJob(session.orgId, id, body, key, ctxOf(request, session.profileId), true))
+  })
+
   app.put('/v1/jobs/:id/assignment', async (request) => {
     const session = await app.requireRole(request, [...WRITE_ROLES])
     const id = paramId(request)
     const body = parse(assignJobBodySchema, request.body, 'assignment body')
-    const key = idempotencyKeyFor(request, `job.assign:${session.orgId}:${id}:${body.profileId}:${body.day}`)
-    return viaCore(() => core.assignJob(session.orgId, id, body, key, ctxOf(request, session.profileId)))
+    const key = intentKey(request)
+    return checkedCore(assignmentResultSchema, () => core.assignJob(session.orgId, id, body, key, ctxOf(request, session.profileId)))
   })
 }

@@ -372,8 +372,8 @@ export function useAssignJob() {
   const { profileId } = usePanelSession()
   return useMutation({
     ...directWrite,
-    mutationFn: (vars: { jobId: string; profileId: string; day: string; idempotencyKey: string }) =>
-      assignJob(vars.jobId, vars.profileId, vars.day, profileId, vars.idempotencyKey),
+    mutationFn: (vars: { jobId: string; body: Parameters<typeof assignJob>[1]; idempotencyKey: string }) =>
+      assignJob(vars.jobId, vars.body, profileId, vars.idempotencyKey),
     onSettled: refresh,
   })
 }

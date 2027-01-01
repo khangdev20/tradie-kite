@@ -4,7 +4,7 @@ import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import { timingSafeEqual } from 'node:crypto'
 import type { ZodType } from 'zod'
 import {
-  assignJobBodySchema, scheduleJobBodySchema, enquiryJobQuerySchema, enquiryJobsSchema,
+  assignJobBodySchema, assignmentPreviewBodySchema, scheduleJobBodySchema, enquiryJobQuerySchema, enquiryJobsSchema,
   createJobFromEnquiryBodySchema,
   createJobFromEnquiryResponseSchema,
   cursorPageSchema,
@@ -733,18 +733,19 @@ export async function internalRoutes(fastify: FastifyInstance) {
     return reply.send({ success: true, data })
   })
 
+  fastify.post<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/jobs/:id/assignment/preview', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const id = requireUuid(request.params.id, 'job id')
+    const body = parseOrThrow(assignmentPreviewBodySchema, request.body, 'assignment preview')
+    const data = await InternalFacadeService.assignJob(org, panelCreateContext(request), id, body, true)
+    return reply.header('Cache-Control', 'private, no-store').send({ success: true, data })
+  })
+
   fastify.put<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/jobs/:id/assignment', async (request, reply) => {
     const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
     const id = requireUuid(request.params.id, 'job id')
     const body = parseOrThrow(assignJobBodySchema, request.body, 'assignment body')
-    const data = await idempotentWrite(request, org, {
-      name: 'jobs.assignment',
-      entityId: id,
-      hashPayload: { id, ...body },
-      schema: okResponseSchema,
-      run: () => InternalFacadeService.assignJob(org, id, body),
-      audit: { action: 'job.assigned', entity: 'job', changes: () => ({ profileId: body.profileId, day: body.day }) },
-    })
+    const data = await InternalFacadeService.assignJob(org, panelCreateContext(request), id, body)
     return reply.send({ success: true, data })
   })
 

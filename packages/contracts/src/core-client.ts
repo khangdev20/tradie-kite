@@ -17,7 +17,7 @@ import type {
   InvoiceListItem,
   ReportsSummary,
   Overview,
-  ScheduleResponse, ScheduleJobBody, EnquiryJobs,
+  ScheduleResponse, ScheduleJobBody, AssignJobBody, AssignmentResult, EnquiryJobs,
   InternalQuotesSummary,
   QuoteListItem,
   ReviewsSummary,
@@ -146,7 +146,7 @@ export interface CoreApiClient {
   updateCustomerNotes(orgId: string, customerId: string, notes: string, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
   scheduleJob(orgId: string, jobId: string, body: ScheduleJobBody, key: string, ctx: CoreCallContext): Promise<{ ok: true }>
   enquiryJobs?(orgId: string, ids: string[], ctx: CoreCallContext): Promise<EnquiryJobs>
-  assignJob(orgId: string, jobId: string, body: { profileId: string; day: string }, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
+  assignJob(orgId: string, jobId: string, body: AssignJobBody, idempotencyKey: string, ctx?: CoreCallContext, preview?: boolean): Promise<AssignmentResult>
   listPriceBook(orgId: string, query: PriceBookQuery, ctx: CoreCallContext): Promise<PriceBookPage>
   createPriceBookItem(orgId: string, item: PriceBookItem, key: string, ctx: CoreCallContext): Promise<{ id: string }>
   updatePriceBookItem(orgId: string, id: string, body: PriceBookUpdate, key: string, ctx: CoreCallContext): Promise<{ id: string }>

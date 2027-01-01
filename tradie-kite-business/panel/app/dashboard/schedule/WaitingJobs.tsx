@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { OverlapWarning, overlapFrom } from "./AssignmentDialog";
+import { useEffect, useState } from "react";
 import { CalendarPlus, Clock3 } from "lucide-react";
 import { scheduleJobBodySchema, type WaitingJob } from "@tradiemate/contracts/panel";
 import { EntryField, FormDialog, fieldIssues, useIntentKey, type FormIssues } from "../../../components/form-dialog";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card, CardHeader } from "../../../components/ui/card";
+import { Checkbox } from "../../../components/ui/checkbox";
 import { Label } from "../../../components/ui/label";
 import { NativeSelect, NativeSelectOption } from "../../../components/ui/native-select";
 import type { SchedulePerson } from "../../../lib/adapters/wave23";
@@ -26,18 +28,25 @@ export function WaitingJobs({ jobs, people, timezone, onScheduled }: QueueProps)
   const [issues, setIssues] = useState<FormIssues>({});
   const save = useScheduleJob();
   const intent = useIntentKey();
+  const overlap = overlapFrom(save.error);
+  const [approved, setApproved] = useState<string>();
+  const needsApproval = !!overlap && approved !== overlap.revision;
+  useEffect(() => {
+    if (overlap?.revision) document.getElementById("waiting-override")?.focus();
+  }, [overlap?.revision]);
   const available = people.some((person) => person.licenceStatus !== "blocked");
   const changed = selected && !jobs.some(j => j.jobId === selected.jobId && j.version === selected.version);
 
   function clearFeedback() {
     if (Object.keys(issues).length) setIssues({});
     if (save.error) save.reset();
+    setApproved(undefined);
   }
 
   function submit(data: FormData) {
-    if (!selected || !timezone) return;
+    if (!selected || !timezone || needsApproval) return;
     const result = scheduleJobBodySchema.safeParse({
-      expectedVersion: selected.version, timezone,
+      expectedVersion: selected.version, timezone, ...(overlap && { overrideRevision: overlap.revision }),
       profileId: data.get("profileId"), day: data.get("day"), time: data.get("time"),
     });
     if (!result.success) {
@@ -82,7 +91,7 @@ export function WaitingJobs({ jobs, people, timezone, onScheduled }: QueueProps)
                   className="min-h-11 shrink-0 gap-1.5 px-2 text-xs"
                   aria-label={`Set time for ${job.title}${job.customerName ? ' · ' + job.customerName : ''}`}
                   disabled={!available || !timezone}
-                  onClick={() => { save.reset(); setIssues({}); setSelected(job); }}
+                  onClick={() => { save.reset(); setApproved(undefined); setIssues({}); setSelected(job); }}
                 >
                   <CalendarPlus aria-hidden className="size-4" />Set time
                 </Button>
@@ -100,13 +109,13 @@ export function WaitingJobs({ jobs, people, timezone, onScheduled }: QueueProps)
     {selected && (
       <FormDialog
         title="Schedule job"
-        submitLabel="Confirm appointment"
+        submitLabel={overlap ? "Allow overlap and schedule" : "Confirm appointment"}
         pending={save.isPending}
-        disabled={!!changed || !available || !timezone}
+        disabled={!!changed || !available || !timezone || needsApproval}
         onSubmit={submit}
         onCancel={() => setSelected(null)}
         issues={issues}
-        error={changed && !save.isPending ? "This job changed. Close this window and check the latest schedule." : save.error?.message}
+        error={changed && !save.isPending ? "This job changed. Close this window and check the latest schedule." : overlap ? undefined : save.error?.message}
       >
         <div className="break-words">
           <p className="text-sm font-medium">{selected.title}</p>
@@ -130,6 +139,14 @@ export function WaitingJobs({ jobs, people, timezone, onScheduled }: QueueProps)
           </NativeSelect>
           {issues.profileId && <p id="waiting-person-error" className="text-sm text-destructive">{issues.profileId}</p>}
         </div>
+        {overlap && <div>
+          <OverlapWarning conflict={overlap} zone={timezone ?? "Australia/Brisbane"} />
+          <Label htmlFor="waiting-override" className="min-h-11 cursor-pointer">
+            <Checkbox id="waiting-override" checked={!needsApproval} disabled={save.isPending}
+              onCheckedChange={v => setApproved(v === true ? overlap.revision : undefined)} />
+            Allow this overlap
+          </Label>
+        </div>}
         <p className="text-xs text-muted-foreground">Business time · {timezone}. This won’t send a message to the customer.</p>
       </FormDialog>
     )}

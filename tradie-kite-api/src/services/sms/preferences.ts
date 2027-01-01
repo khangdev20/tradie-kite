@@ -6,7 +6,7 @@ import { smsPreferences as prefs } from '../../db/schema/sms-preferences'
 import { idempotencyKeys } from '../../db/schema/audit'
 import { AppError } from '../../utils/errors'
 import { InternalAuditService } from '../internal-audit.service'
-import { CONSENT_VERSION, DAY, keys, mac, mobile, PURPOSE, QUOTE_VERSION, unavailable } from './config'
+import { CONSENT_VERSION, DAY, keys, mac, mobile, PURPOSE, QUOTE_VERSION, SCHEDULE_VERSION, unavailable } from './config'
 
 type Row = typeof prefs.$inferSelect
 export function consented(row: Row, now: Date) {
@@ -76,19 +76,22 @@ async function stop(tx: DbTransaction, orgId: string, id: string, source: 'link'
 }
 
 // A missed call, a CRM import and a generic START are never evidence of consent.
-export function inboundChoice(orgId: string, phone: string, event: string, optedInAt: Date | null, purpose: typeof PURPOSE | 'quote_nudge' = PURPOSE) {
+export function inboundChoice(orgId: string, phone: string, event: string, optedInAt: Date | null, purpose: typeof PURPOSE | 'quote_nudge' | 'schedule_change' = PURPOSE) {
   return withTenant(orgId, () => db.transaction(async tx => {
     if (!await claimEvent(tx, orgId, event)) return
     const row = await preference(tx, orgId, phone, true)
     if (!row) throw unavailable()
     if (!optedInAt) return stop(tx, orgId, row.id, 'inbound_stop')
     const quote = purpose === 'quote_nudge'
-    const previous = quote ? row.quoteConsentAt : row.consentAt
-    const version = quote ? QUOTE_VERSION : CONSENT_VERSION
+    const schedule = purpose === 'schedule_change'
+    const previous = schedule ? row.scheduleConsentAt : quote ? row.quoteConsentAt : row.consentAt
+    const version = schedule ? SCHEDULE_VERSION : quote ? QUOTE_VERSION : CONSENT_VERSION
     const time = optedInAt.getTime()
     if (!Number.isFinite(time) || time > Date.now() || time < Date.now() - 300_000 ||
         (row.stoppedAt && row.stoppedAt >= optedInAt) || (previous && previous >= optedInAt)) return
-    await tx.update(prefs).set(quote
+    await tx.update(prefs).set(schedule
+      ? { scheduleConsentAt: optedInAt, scheduleConsentSource: 'inbound_keyword', scheduleConsentVersion: version }
+      : quote
       ? { quoteConsentAt: optedInAt, quoteConsentSource: 'inbound_keyword', quoteConsentVersion: version }
       : { consentAt: optedInAt, consentSource: 'inbound_keyword', consentPurpose: purpose, consentVersion: version })
       .where(and(eq(prefs.id, row.id), eq(prefs.orgId, orgId)))

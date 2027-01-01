@@ -1,3 +1,7 @@
+import { assignmentResultSchema, type AssignmentResult } from '@tradiemate/contracts'
+import { appointmentOverlap, requireOverride } from './schedule-conflicts'
+import { scheduleMessage, reviewChanged, notifySchedule } from './schedule-sms'
+import { durationOf, travelForSchedule } from './schedule-travel'
 import { depositsAvailable } from './quote-deposit'
 import { nudgeQuotes, reminderPreview, staleQuotesForOverview, validQuote } from './quote-reminders'
 import { and, asc, desc, eq, getTableColumns, gte, ilike, inArray, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm'
@@ -946,6 +950,8 @@ export class InternalFacadeService {
         status: jobs.status,
         scheduledAt: jobs.scheduledAt,
         profileId: jobs.assignedProfileId,
+        version: jobs.version, estimatedDurationMin: jobs.estimatedDurationMin,
+        lat: jobs.lat, lng: jobs.lng, postcode: jobs.postcode,
         customerId: jobs.customerId,
         customerName: customers.name,
         customerPhone: customers.phone,
@@ -959,7 +965,7 @@ export class InternalFacadeService {
         gte(jobs.scheduledAt, startSql as unknown as SQL),
         lt(jobs.scheduledAt, endSql as unknown as SQL),
       ))
-      .orderBy(asc(jobs.scheduledAt))
+      .orderBy(asc(jobs.scheduledAt), asc(jobs.id))
       .limit(1000)
 
     // Keep this separate from the calendar range and its LIMIT. A job may
@@ -1008,10 +1014,12 @@ export class InternalFacadeService {
       dayList.map((d) => [d, new Map()]),
     )
     const unassigned: ScheduleResponse['unassigned'] = []
+    const travel = await travelForSchedule(rows, date => dayInTimezone(date, org.timezone))
 
     for (const r of rows) {
       const job = {
         jobId: r.jobId,
+        version: r.version, durationMinutes: durationOf(r.estimatedDurationMin), travel: travel.get(r.jobId),
         title: r.title,
         suburb: r.suburb,
         status: r.status,
@@ -1079,7 +1087,7 @@ export class InternalFacadeService {
       const actor = await requirePanelActor(tx, org, ctx.profileId)
       const replay = await intent.claim(tx)
       if (replay) return { ok: true as const }
-      const [current] = await tx.select({ version: jobs.version, status: jobs.status, time: jobs.scheduledAt })
+      const [current] = await tx.select({ version: jobs.version, status: jobs.status, time: jobs.scheduledAt, minutes: jobs.estimatedDurationMin })
         .from(jobs).where(and(ownedBy(jobs, org), eq(jobs.id, jobId))).for('update')
       if (!current) throw new AppError('Job not found.', 404, 'JOB_NOT_FOUND')
       if (current.version !== body.expectedVersion || current.status !== 'UPCOMING' || current.time) {
@@ -1087,13 +1095,15 @@ export class InternalFacadeService {
       }
       const scheduledAt = new Date(scheduledTime(body, actor))
       const profile = await this.assignmentProfile(tx, org, body)
+      const conflict = await appointmentOverlap(tx, org.orgId, jobId, current.version, profile.id, scheduledAt, current.minutes)
+      requireOverride(conflict, body.overrideRevision)
       await tx.update(jobs).set({
         assignedProfileId: profile.id, scheduledAt, updatedAt: new Date(), version: current.version + 1,
       }).where(and(ownedBy(jobs, org), eq(jobs.id, jobId)))
       await InternalAuditService.write({
         orgId: org.orgId, profileId: ctx.profileId, accountId: actor.accountId, requestId: ctx.requestId,
         action: 'job.scheduled', entity: 'job', entityId: jobId,
-        changes: { profileId: profile.id, scheduledAt: scheduledAt.toISOString(), version: current.version + 1 },
+        changes: { profileId: profile.id, scheduledAt: scheduledAt.toISOString(), version: current.version + 1, overlapsApproved: conflict?.count ?? 0 },
       }, tx)
       const result = { ok: true as const }
       await intent.complete(tx, result)
@@ -1101,29 +1111,64 @@ export class InternalFacadeService {
     })
   }
 
-  static async assignJob(org: ResolvedOrg, jobId: string, body: AssignJobBody) {
-    const [job] = await db
-      .select({ id: jobs.id, status: jobs.status, scheduledAt: jobs.scheduledAt, version: jobs.version })
-      .from(jobs)
-      .where(and(eq(jobs.id, jobId), ownedBy(jobs, org)))
-      .limit(1)
-    if (!job) throw new AppError('Job not found.', 404, 'JOB_NOT_FOUND')
-    if (['CANCELLED', 'COMPLETED', 'INVOICED'].includes(job.status)) {
-      throw new AppError('This job can no longer be assigned.', 409, 'JOB_NOT_ASSIGNABLE')
-    }
+  static async assignJob(org: ResolvedOrg, ctx: PanelWriteContext, jobId: string, body: AssignJobBody, preview = false): Promise<AssignmentResult> {
+    const intent = panelWriteIntent(org.orgId, ctx, 'jobs.assignment', { jobId, ...body })
+    const saved = await db.transaction(async tx => {
+      const actor = await requirePanelActor(tx, org, ctx.profileId)
+      const replay = !preview && await intent.claim(tx)
+      if (replay) return { result: assignmentResultSchema.parse(replay.response) }
+      const [job] = await tx.select().from(jobs).where(and(ownedBy(jobs, org), eq(jobs.id, jobId))).for('update')
+      if (!job) throw new AppError('Job not found.', 404, 'JOB_NOT_FOUND')
+      if (!job.scheduledAt) throw new AppError('Set a date and time first.', 409, 'JOB_NEEDS_TIME')
+      if (body.expectedVersion !== undefined && job.version !== body.expectedVersion)
+        throw new AppError('The job changed. Reload the schedule.', 409, 'JOB_CHANGED')
+      if (job.status !== 'UPCOMING') throw new AppError('Only upcoming appointments can move.', 409, 'JOB_NOT_ASSIGNABLE')
 
-    if (!job.scheduledAt) throw new AppError('Set a date and time first.', 409, 'JOB_NEEDS_TIME')
-    const profile = await this.assignmentProfile(db, org, body)
+      const profile = await this.assignmentProfile(tx, org, body)
+      const time = body.time ?? new Intl.DateTimeFormat('en-GB', {
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: org.timezone,
+      }).format(job.scheduledAt)
+      const at = new Date(scheduledTime({ day: body.day, time, timezone: body.timezone ?? org.timezone }, actor))
+      const unchanged = job.assignedProfileId === profile.id && job.scheduledAt.getTime() === at.getTime()
+      const overlap = unchanged ? undefined :
+        await appointmentOverlap(tx, org.orgId, jobId, job.version, profile.id, at, job.estimatedDurationMin)
+      if (!preview) requireOverride(overlap, body.overrideRevision)
+      const message = !unchanged && (preview || body.notifyCustomer)
+        ? await scheduleMessage(tx, org, job.customerId, jobId, profile.id, at).catch(() => undefined)
+        : undefined
+      if (preview) return { result: { ok: true as const, review: { overlap, sms: message?.preview } } }
+      if (body.notifyCustomer && (!message || message.preview.revision !== body.smsRevision)) throw reviewChanged()
 
-    const tz = tzText(org.timezone)
-    const [saved] = await db.update(jobs).set({
-      assignedProfileId: profile.id,
-      scheduledAt: sql`((${body.day}::date + (${jobs.scheduledAt} at time zone ${tz})::time)::timestamp at time zone ${tz})`,
-      version: sql`${jobs.version} + 1`, updatedAt: new Date(),
-    }).where(and(eq(jobs.id, jobId), ownedBy(jobs, org), eq(jobs.version, job.version),
-      eq(jobs.status, job.status), sql`${jobs.scheduledAt} is not null`)).returning({ id: jobs.id })
-    if (!saved) throw new AppError('The job changed. Reload the schedule.', 409, 'JOB_CHANGED')
-    return { ok: true as const }
+      const version = job.version + 1
+      if (!unchanged) {
+        await tx.update(jobs).set({
+          assignedProfileId: profile.id, scheduledAt: at, updatedAt: new Date(), version, reminderSentAt: null,
+        }).where(and(ownedBy(jobs, org), eq(jobs.id, jobId)))
+        await InternalAuditService.write({
+          orgId: org.orgId, profileId: ctx.profileId, accountId: actor.accountId, requestId: ctx.requestId,
+          action: 'job.assigned', entity: 'job', entityId: jobId, changes: {
+            profileId: profile.id, scheduledAt: at.toISOString(), version, overlapsApproved: overlap?.count ?? 0,
+            notifyCustomer: !!body.notifyCustomer,
+          },
+        }, tx)
+      }
+      // The committed result reserves this send. A crash or duplicate key must
+      // never resubmit to a provider whose first response may have been lost.
+      const result: AssignmentResult = message ? { ok: true, notification: 'unknown' } : { ok: true }
+      await intent.complete(tx, result)
+      return { result, message, version }
+    })
+    if (!saved.message) return saved.result
+    const notification = await notifySchedule(org, ctx.profileId, jobId, saved.version, saved.message)
+    const result: AssignmentResult = { ok: true, notification }
+    await db.transaction(async tx => {
+      await intent.complete(tx, result)
+      await InternalAuditService.write({
+        orgId: org.orgId, profileId: ctx.profileId, requestId: ctx.requestId, action: 'job.schedule_sms',
+        entity: 'job', entityId: jobId, changes: { notification, version: saved.version },
+      }, tx)
+    }).catch(() => console.warn('[Schedule] Could not record SMS outcome'))
+    return result
   }
 
   // —— quotes ——

@@ -176,7 +176,7 @@ describe('internal facade routes', () => {
     const app = await build()
     const res = await app.inject({
       method: 'PUT', url: `/internal/orgs/${ORG}/jobs/${CUSTOMER}/assignment`,
-      headers: { ...auth, 'idempotency-key': 'k2' }, payload: { profileId: PROFILE, day: '2026-12-03' },
+      headers: { ...auth, 'idempotency-key': 'k2', 'x-actor-profile-id': PROFILE }, payload: { profileId: PROFILE, day: '2026-12-03' },
     })
     expect(res.statusCode).toBe(409)
     expect(res.json().error.code).toBe('DOCS_EXPIRED')

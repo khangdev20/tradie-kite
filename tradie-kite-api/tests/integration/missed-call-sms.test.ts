@@ -118,6 +118,43 @@ describe.skipIf(!ownerUrl || !apiUrl || !workerUrl)('ADR-0180 restricted Core an
     await owner?.end()
     await worker?.end()
   })
+  it('requires the signed schedule keyword and never retries a submitted appointment after a provider timeout', async () => {
+    const [person] = await owner`insert into customers (org_id, tradie_id, name, phone)
+      select ${org}, owner_id, 'Schedule fixture', ${phone} from organisations where id = ${org} returning id, tradie_id`
+    await owner`update tradies set is_onboarded=true where id=${person.tradie_id}`
+    const [job] = await owner`insert into jobs (org_id, tradie_id, customer_id, title, scheduled_at, assigned_profile_id)
+      values (${org}, ${person.tradie_id}, ${person.id}, 'Sample appointment', now()+interval '7 days', ${profile}) returning id`
+    const day = new Date(now + 10 * 86400000).toISOString().slice(0, 10)
+    const url = `/internal/orgs/${org}/jobs/${job.id}/assignment`
+    const move = (options: object, headers = auth(manager), check = false) => app.inject({ method: check ? 'POST' : 'PUT', url: check ? url + '/preview' : url, headers,
+      payload: { profileId: manager, day, time: '09:45', timezone: 'Australia/Sydney', expectedVersion: 1, ...options } })
+    const preview = async () => {
+      const response = await move({}, auth(manager), true)
+      expect(response.statusCode, response.body).toBe(200)
+      return response.json().data.review.sms
+    }
+    await text('START QUOTE SMS')
+    expect(await preview()).toBeUndefined()
+    expect((await text('START SCHEDULE SMS')).statusCode).toBe(200)
+    vi.setSystemTime(new Date(now).setUTCHours(12))
+    expect(await preview()).toBeUndefined()
+    vi.setSystemTime(now)
+    const sms = await preview()
+    expect(sms.text).toContain('9:45')
+    provider.deliverText.mockRejectedValueOnce(new Error('timeout'))
+    const headers = auth(manager)
+    const confirm = { notifyCustomer: true, smsRevision: sms.revision }
+    const response = await move(confirm, headers)
+    expect(response.json().data, response.body).toEqual({ ok: true, notification: 'unknown' })
+    expect((await move(confirm, headers)).json().data).toEqual(response.json().data)
+    expect(provider.deliverText).toHaveBeenCalledWith(number, phone, sms.text)
+    expect(provider.deliverText).toHaveBeenCalledTimes(1)
+    const [stored] = await owner`select version, assigned_profile_id from jobs where id=${job.id}`
+    expect(stored).toMatchObject({ version: 2, assigned_profile_id: manager })
+    await owner`delete from jobs where id=${job.id}`
+    await owner`delete from customers where id=${person.id}`
+  })
+
   it('requires separate verified quote permission, sends exactly the preview and honours STOP with restricted roles', async () => {
     const [person] = await owner`insert into customers (org_id, tradie_id, name, phone)
       select ${org}, owner_id, 'Quote fixture', ${phone} from organisations where id = ${org} returning id`

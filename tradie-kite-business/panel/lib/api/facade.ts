@@ -149,7 +149,7 @@ import {
   scheduleResponseSchema,
   nudgeQuotesResponseSchema,
   replyToReviewBodySchema,
-  assignJobBodySchema,
+  assignJobBodySchema, assignmentResultSchema, type AssignJobBody,
 } from '@tradiemate/contracts/panel'
 
 export const quotesPageSchema = cursorPage(quoteListItemSchema)
@@ -258,10 +258,9 @@ export function scheduleJob(jobId: string, body: ScheduleJobBody, expectedProfil
     method: 'PATCH', body: JSON.stringify(body), ...forProfile(expectedProfileId),
   }, { schema: okResponseSchema, idempotencyKey })
 }
-/** Reassignment preserves a previously confirmed local time. */
-export function assignJob(jobId: string, profileId: string, day: string, expectedProfileId: string, idempotencyKey: string) {
-  return request(`/v1/jobs/${jobId}/assignment`, {
-    method: 'PUT', body: JSON.stringify({ profileId, day }), headers: { 'X-Expected-Profile-Id': expectedProfileId },
-  }, { schema: okResponseSchema, idempotencyKey })
+export function assignJob(jobId: string, body: AssignJobBody, expectedProfileId: string, idempotencyKey: string, preview = false) {
+  return request(`/v1/jobs/${jobId}/assignment${preview ? '/preview' : ''}`, {
+    method: preview ? 'POST' : 'PUT', body: JSON.stringify(body), headers: { 'X-Expected-Profile-Id': expectedProfileId },
+  }, { schema: assignmentResultSchema, idempotencyKey })
 }
 export { replyToReviewBodySchema, assignJobBodySchema }

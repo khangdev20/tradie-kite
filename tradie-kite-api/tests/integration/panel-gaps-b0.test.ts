@@ -10,9 +10,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 const sms = vi.hoisted(() => ({ send: vi.fn(), blocked: false }))
 vi.mock('../../src/services/sms.service', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/services/sms.service')>()),
-  sendTransactionalSms: async (input: { beforeQuoteSend: () => Promise<string> }) => {
+  sendTransactionalSms: async (input: { beforeQuoteSend: () => Promise<string>; beforeScheduleSend?: () => Promise<string> }) => {
     if (sms.blocked) { sms.blocked = false; throw new (await import('../../src/utils/errors')).AppError('Quiet hours.', 409, 'SMS_QUIET_HOURS') }
-    await input.beforeQuoteSend()
+    await (input.beforeScheduleSend ?? input.beforeQuoteSend)()
     return sms.send(input)
   },
 }))
@@ -389,4 +389,75 @@ describe.skipIf(!fixtureUrl)('ADR-0042 B0 Core defects', () => {
       expect(sms.send).toHaveBeenCalledTimes(1)
     })
   })
+
+  it('serialises competing bookings, treats touching appointments as disjoint and rechecks the exact override', async () => {
+    const o = await org()
+    await sql`update tradies set is_onboarded=true where id=${o.accountId}`
+    const ids = await Promise.all(['First', 'Second', 'Third'].map(async name => (await customerAndJob(o, name)).jobId))
+    const common = { profileId: o.profileId, day: '2030-03-02', time: '23:30', timezone: 'Australia/Sydney', expectedVersion: 1 }
+    function book(id: string, extra = {}) {
+      return api.inject({ method: 'PATCH', url: '/internal/orgs/' + o.orgId + '/jobs/' + id + '/schedule',
+        headers: { ...headers, 'x-actor-profile-id': o.profileId, 'idempotency-key': randomUUID() },
+        payload: { ...common, ...extra } })
+    }
+    const results = await Promise.all(ids.slice(0, 2).map(id => book(id)))
+    expect(results.map(r => r.statusCode).sort(), results.map(r => r.body).join()).toEqual([200, 409])
+    const first = ids[results.findIndex(r => r.statusCode === 200)]
+    const second = ids[results.findIndex(r => r.statusCode === 409)]
+    const conflict = results.find(r => r.statusCode === 409)!.json().error
+    expect(conflict.code).toBe('SCHEDULE_OVERLAP')
+    expect(conflict.details).toMatchObject({ count: 1, durationMinutes: 60 })
+    const nextDay = { day: '2030-03-03', time: '00:29' }
+    expect((await book(second, { ...nextDay, overrideRevision: conflict.details.revision })).statusCode).toBe(409)
+    expect((await book(ids[2], { ...nextDay, time: '00:30' })).statusCode).toBe(200)
+    await sql`update jobs set estimated_duration_min=45, version=version+1 where id=${first}`
+    const retry = await book(second, { overrideRevision: conflict.details.revision })
+    expect(retry.statusCode).toBe(409)
+    expect(retry.json().error.details.durationMinutes).toBe(45)
+    expect((await book(second, { overrideRevision: retry.json().error.details.revision })).statusCode).toBe(200)
+    expect(sms.send).not.toHaveBeenCalled()
+  })
+
+  it('previews only the schedule-specific consent, binds the reviewed SMS and never resends on replay', async () => {
+    const o = await org()
+    const { jobId, customerId } = await customerAndJob(o, 'Appointment')
+    const other = await customerAndJob(o, 'Other')
+    await sql`update tradies set is_onboarded=true where id=${o.accountId}`
+    await sql`update jobs set assigned_profile_id=${o.profileId}, scheduled_at='2030-03-01 10:00+11', estimated_duration_min=45
+      where id=${jobId} or id=${other.jobId}`
+    const url = '/internal/orgs/' + o.orgId + '/jobs/' + jobId + '/assignment'
+    const send = (extra = {}, key = randomUUID(), preview = false) => api.inject({ method: preview ? 'POST' : 'PUT', url: preview ? url + '/preview' : url,
+      headers: { ...headers, 'x-actor-profile-id': o.profileId, 'idempotency-key': key },
+      payload: { profileId: o.profileId, day: '2030-03-01', time: '10:20', timezone: 'Australia/Sydney', expectedVersion: 1, ...extra } })
+    const review = async () => {
+      const response = await send({}, randomUUID(), true)
+      expect(response.statusCode, response.body).toBe(200)
+      return response.json().data.review
+    }
+    expect((await review()).sms).toBeUndefined()
+    const { inboundChoice } = await import('../../src/services/sms/preferences')
+    await inboundChoice(o.orgId, '+61400111222', randomUUID(), new Date(), 'schedule_change')
+    const { sms: preview, overlap } = await review()
+    expect(preview).toMatchObject({ suffix: '1222', text: expect.stringContaining('10:20') })
+    expect((await send()).json().error.code).toBe('SCHEDULE_OVERLAP')
+    const move = { notifyCustomer: true, overrideRevision: overlap.revision, smsRevision: preview.revision }
+    expect((await send({ ...move, time: '11:00' })).json().error.code).toBe('SCHEDULE_SMS_CHANGED')
+    await sql`update customers set phone='0400000001' where id=${customerId}`
+    expect((await send(move)).json().error.code).toBe('SCHEDULE_SMS_CHANGED')
+    await sql`update customers set phone='0400111222' where id=${customerId}`
+    expect(sms.send).not.toHaveBeenCalled()
+    const key = randomUUID()
+    const saved = await send(move, key)
+    expect(saved.json().data, saved.body).toEqual({ ok: true, notification: 'submitted' })
+    expect((await send(move, key)).json().data).toEqual(saved.json().data)
+    expect((await send(move)).json().error.code).toBe('JOB_CHANGED')
+    expect(sms.send).toHaveBeenCalledTimes(1)
+    expect(sms.send).toHaveBeenCalledWith(expect.objectContaining({ body: preview.text, to: '+61400111222' }))
+    await inboundChoice(o.orgId, '+61400111222', randomUUID(), null)
+    const next = { ...move, time: '12:00', expectedVersion: 2 }
+    expect((await send(next)).json().error.code).toBe('SCHEDULE_SMS_CHANGED')
+    expect((await send({ time: '12:00', expectedVersion: 2, notifyCustomer: false })).json().data).toEqual({ ok: true })
+    expect(sms.send).toHaveBeenCalledTimes(1)
+  })
+
 })

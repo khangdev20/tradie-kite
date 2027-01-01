@@ -708,12 +708,34 @@ describe('facade writes', () => {
     } finally { await instance.close() }
   })
 
+  it('keeps assignment previews read-only and requires the actor, save key and reviewed notification', async () => {
+    const core = makeCore({ assignJob: vi.fn(async () => ({ ok: true, review: {} })) })
+    const { instance } = appFor(core, 'manager')
+    try {
+      const url = `/v1/jobs/${ENTITY}/assignment`
+      const payload = { profileId: PROFILE_A, day: '2027-01-05', time: '09:00', expectedVersion: 1, timezone: 'Australia/Sydney' }
+      const headers = { ...headersA, 'idempotency-key': 'appointment-preview' }
+      const request = { method: 'POST' as const, url: url + '/preview', headers, payload }
+      expect((await instance.inject({ ...request, headers: headersA })).statusCode).toBe(422)
+      expect((await instance.inject({ ...request, headers: { ...headers, 'x-expected-profile-id': PROFILE_B } })).statusCode).toBe(409)
+      expect((await instance.inject({ ...request, payload: { ...payload, notifyCustomer: true } })).statusCode).toBe(422)
+      expect((await instance.inject({ method: 'PUT', url, headers: headersA, payload })).statusCode).toBe(422)
+      expect((await instance.inject({ method: 'PUT', url, headers, payload: { ...payload, notifyCustomer: true } })).statusCode).toBe(422)
+      expect(core.assignJob).not.toHaveBeenCalled()
+      const result = await instance.inject(request)
+      expect(result.json()).toEqual({ ok: true, review: {} })
+      expect(result.headers['cache-control']).toContain('no-store')
+      expect(core.assignJob).toHaveBeenCalledWith(ORG_A, ENTITY, payload, 'appointment-preview',
+        expect.objectContaining({ actorProfileId: PROFILE_A }), true)
+    } finally { await instance.close() }
+  })
+
   it('assignment, nudge, reply and remind reach core with session org', async () => {
     const core = makeCore()
     const { instance } = appFor(core)
     try {
       const assign = await instance.inject({
-        method: 'PUT', url: `/v1/jobs/${ENTITY}/assignment`, headers: headersA,
+        method: 'PUT', url: `/v1/jobs/${ENTITY}/assignment`, headers: { ...headersA, 'idempotency-key': 'move-1' },
         payload: { profileId: PROFILE_A, day: '2026-12-03' },
       })
       expect(assign.statusCode).toBe(200)
@@ -750,7 +772,7 @@ describe('facade writes', () => {
     const { instance } = appFor(core)
     try {
       const blocked = await instance.inject({
-        method: 'PUT', url: `/v1/jobs/${ENTITY}/assignment`, headers: headersA, payload: { profileId: PROFILE_A, day: '2026-12-03' },
+        method: 'PUT', url: `/v1/jobs/${ENTITY}/assignment`, headers: { ...headersA, 'idempotency-key': 'move-1' }, payload: { profileId: PROFILE_A, day: '2026-12-03' },
       })
       expect(blocked.statusCode).toBe(409)
       expect(blocked.json().code).toBe('CONFLICT')

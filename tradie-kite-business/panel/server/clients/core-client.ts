@@ -236,8 +236,9 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     enquiryJobs: (orgId, ids, ctx) => post(`${org(orgId)}/enquiries/jobs`, { ids }, ctx),
     scheduleJob: (orgId, jobId, body, idempotencyKey, ctx) =>
       put(`${org(orgId)}/jobs/${encodeURIComponent(jobId)}/schedule`, body, { idempotencyKey, ...ctx }, 'PATCH'),
-    assignJob: (orgId, jobId, body, idempotencyKey, ctx) =>
-      put(`${org(orgId)}/jobs/${encodeURIComponent(jobId)}/assignment`, body, { idempotencyKey, ...ctx }),
+    assignJob: (orgId, jobId, body, idempotencyKey, ctx, preview) => preview
+      ? post(`${org(orgId)}/jobs/${encodeURIComponent(jobId)}/assignment/preview`, body, { idempotencyKey, ...ctx })
+      : put(`${org(orgId)}/jobs/${encodeURIComponent(jobId)}/assignment`, body, { idempotencyKey, ...ctx }),
     listPriceBook: (orgId, query, ctx) => get(`${org(orgId)}/price-book`, query, ctx),
     createPriceBookItem: (orgId, item, idempotencyKey, ctx) =>
       post(`${org(orgId)}/price-book`, item, { idempotencyKey, ...ctx }),

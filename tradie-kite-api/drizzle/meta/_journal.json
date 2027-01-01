@@ -232,6 +232,13 @@
       "when": 1798761607000,
       "tag": "0032_quote_deposits_and_follow_up",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798761608000,
+      "tag": "0033_schedule_sms_consent",
+      "breakpoints": true
     }
   ]
 }

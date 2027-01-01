@@ -17,6 +17,9 @@ export const smsPreferences = pgTable('org_sms_preferences', {
   quoteConsentAt: timestamp('quote_consent_at', { withTimezone: true }),
   quoteConsentSource: text('quote_consent_source'),
   quoteConsentVersion: text('quote_consent_version'),
+  scheduleConsentAt: timestamp('schedule_consent_at', { withTimezone: true }),
+  scheduleConsentSource: text('schedule_consent_source'),
+  scheduleConsentVersion: text('schedule_consent_version'),
   reservedAt: timestamp('reserved_at', { withTimezone: true }),
   uncertainId: uuid('uncertain_id'),
 }, t => [

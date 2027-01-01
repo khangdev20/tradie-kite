@@ -95,6 +95,61 @@ describe('Schedule', () => {
     expect((dialog.getByRole('button', { name: 'Confirm appointment' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
+  it('requires an explicit choice for a reviewed conflict and sends only the SMS shown', async () => {
+    const job = { ...schedule.days[0].people[0].jobs[0], version: 5, status: 'UPCOMING',
+      travel: { minutes: 23, gapMinutes: 10, source: 'route', fromSuburb: 'Red Hill' } }
+    const revision = 'a'.repeat(64)
+    const fn = mockFetch(url => {
+      if (url.endsWith('/preview')) return ok({ ok: true, review: {
+        overlap: { revision, count: 1, title: 'Other booking', scheduledAt: job.scheduledAt, durationMinutes: 40 },
+        sms: { revision: 'reviewed', suffix: '0118', segments: 1, text: 'Reviewed appointment text' },
+      } })
+      if (url.endsWith('/assignment')) return ok({ ok: true, notification: 'submitted' })
+      return ok({ ...schedule, days: [{ ...schedule.days[0], people: [{ ...schedule.days[0].people[0], jobs: [job] }] }] })
+    })
+    renderPage()
+    expect(await screen.findByText(/Travel time warning/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Hot water.*Not enough travel time/ }))
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '17:55' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Dave' }))
+    const dialog = within(screen.getByRole('alertdialog'))
+    expect(await dialog.findByText('Reviewed appointment text')).toBeTruthy()
+    expect(fn.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+    expect((dialog.getByRole('button', { name: 'Save only' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Allow this overlap' }))
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Send SMS/ }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Save and send SMS' }))
+    expect(await screen.findByText(/SMS submitted/)).toBeTruthy()
+    const writes = fn.mock.calls.filter(([, init]) => init?.method === 'PUT')
+    expect(writes).toHaveLength(1)
+    expect(JSON.parse(writes[0][1]?.body as string)).toMatchObject({
+      expectedVersion: 5, time: '17:55', overrideRevision: revision, notifyCustomer: true, smsRevision: 'reviewed',
+    })
+  })
+
+  it('invalidates approval when changing the first appointment after a collision', async () => {
+    const fn = mockFetch(url => url.includes('/v1/schedule?') ? ok({ ...schedule, unscheduledJobs: [waiting] })
+      : { status: 409, body: { error: 'Overlap', code: 'CONFLICT', details: {
+        code: 'SCHEDULE_OVERLAP', revision: 'a'.repeat(64), count: 1, title: 'Kitchen tap',
+        scheduledAt: '2027-01-14T02:30:00Z', durationMinutes: 30,
+      } } })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /Set time for Repair basin/ }))
+    const dialog = within(await screen.findByRole('dialog'))
+    for (const [label, value] of [['Date', '2027-01-14'], ['Time', '13:30'], ['Team member', uuid('2')]]) {
+      fireEvent.change(dialog.getByLabelText(label), { target: { value } })
+    }
+    fireEvent.click(dialog.getByRole('button', { name: 'Confirm appointment' }))
+    const confirm = await dialog.findByRole('button', { name: 'Allow overlap and schedule' }) as HTMLButtonElement
+    expect(confirm.disabled).toBe(true)
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Allow this overlap' }))
+    expect(confirm.disabled).toBe(false)
+    fireEvent.change(dialog.getByLabelText('Time'), { target: { value: '13:50' } })
+    await dialog.findByRole('button', { name: 'Confirm appointment' })
+    expect(dialog.queryByRole('checkbox')).toBeNull()
+    expect(fn.mock.calls.filter(([, init]) => init?.method === 'PATCH')).toHaveLength(1)
+  })
+
   it('filled: role, licence text, day-card customer/phone/notes', async () => {
     mockFetch((url) => (url.includes('/schedule') ? ok(schedule) : ok({})))
     renderPage()

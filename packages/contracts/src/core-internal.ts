@@ -372,6 +372,14 @@ export const overviewSchema = z.object({
 
 /** Customer and notes on a schedule card (ADR-0042 B1). Optional: older Core omits them. */
 const scheduleJobExtras = {
+  version: z.number().int().nonnegative().optional(),
+  durationMinutes: z.number().int().positive().optional(),
+  travel: z.object({
+    minutes: z.number().int().nonnegative(),
+    gapMinutes: z.number().int(),
+    source: z.enum(['route', 'distance']),
+    fromSuburb: z.string().nullable(),
+  }).optional(),
   customerId: uuid.nullable().optional(),
   customerName: z.string().nullable().optional(),
   customerPhone: z.string().nullable().optional(),
@@ -834,7 +842,24 @@ export const updateCustomerNotesBodySchema = z.object({
   notes: z.string().max(5000),
 })
 
+export const overlapSchema = z.object({
+  revision: z.string().length(64), count: z.number().int().positive(),
+  title: z.string(), scheduledAt: isoDateTime, durationMinutes: z.number().int().positive(),
+})
+export const assignmentResultSchema = z.object({
+  ok: z.literal(true),
+  review: z.object({
+    overlap: overlapSchema.optional(),
+    sms: z.object({
+      revision: z.string(), text: z.string(), suffix: z.string(), segments: z.number().int().positive(),
+    }).optional(),
+  }).optional(),
+  notification: z.enum(['submitted', 'not_sent', 'unknown']).optional(),
+})
+export type AssignmentResult = z.infer<typeof assignmentResultSchema>
+
 export const scheduleJobBodySchema = z.object({
+  overrideRevision: z.string().length(64).optional(),
   profileId: uuid,
   day: z.string().date(),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
@@ -843,10 +868,20 @@ export const scheduleJobBodySchema = z.object({
 }).strict()
 export type ScheduleJobBody = z.infer<typeof scheduleJobBodySchema>
 
-export const assignJobBodySchema = z.object({
+export const assignmentPreviewBodySchema = scheduleJobBodySchema.omit({ overrideRevision: true })
+
+// Existing clients move only the day and person, preserving local time.
+export const assignJobBodySchema = scheduleJobBodySchema.partial().extend({
   profileId: uuid,
   day: dayStringSchema,
-})
+  notifyCustomer: z.boolean().optional(),
+  smsRevision: z.string().min(1).max(100).optional(),
+}).strict().refine(b => {
+  if (!!b.notifyCustomer !== !!b.smsRevision) return false
+  if (b.notifyCustomer || b.time || b.timezone || b.overrideRevision || b.expectedVersion !== undefined)
+    return !!b.time && !!b.timezone && b.expectedVersion !== undefined
+  return !b.smsRevision
+}, 'Check the appointment and preview the message before sending.')
 
 export const replyToReviewBodySchema = z.object({
   reply: z.string().trim().min(1).max(2000),

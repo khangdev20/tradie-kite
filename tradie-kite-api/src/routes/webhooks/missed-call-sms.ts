@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify'
 import twilio from 'twilio'
 import { env } from '../../config/env'
-import { lines, mobile, OPT_IN, QUOTE_OPT_IN, origin } from '../../services/sms/config'
+import { lines, mobile, OPT_IN, QUOTE_OPT_IN, SCHEDULE_OPT_IN, origin } from '../../services/sms/config'
 import { lookupConsent } from '../../services/sms/provider'
 import { inboundChoice } from '../../services/sms/preferences'
 import { queueMissedCall } from '../../services/sms/text-back'
@@ -44,10 +44,10 @@ export const missedCallSmsWebhooks: FastifyPluginAsync = async app => {
           if (fields.OptOutType === 'STOP' || stopWords.has(word)) {
             // Honour STOP even when new sends are disabled.
             await inboundChoice(line.orgId, phone, sid, null)
-          } else if (line.verified && (word === OPT_IN || word === QUOTE_OPT_IN)) {
+          } else if (line.verified && (word === OPT_IN || word === QUOTE_OPT_IN || word === SCHEDULE_OPT_IN)) {
             const issued = await lookupConsent(sid, fields.From, fields.To, word)
             if (!issued) return reject()
-            await inboundChoice(line.orgId, phone, sid, issued, word === QUOTE_OPT_IN ? 'quote_nudge' : 'missed_call_reply')
+            await inboundChoice(line.orgId, phone, sid, issued, word === SCHEDULE_OPT_IN ? 'schedule_change' : word === QUOTE_OPT_IN ? 'quote_nudge' : 'missed_call_reply')
           }
         } else {
           if (!/^CA[0-9a-f]{32}$/i.test(fields.CallSid) || fields.Direction !== 'inbound') return reject()

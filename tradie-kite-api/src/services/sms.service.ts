@@ -101,7 +101,7 @@ async function assertRateLimits(orgId: string, phone: string) {
   }
 }
 
-function assertQuietHours(purpose: SmsPurpose, timezone: string) {
+function assertQuietHours(purpose: TransactionalSmsInput['purpose'], timezone: string) {
   if (purpose === 'enquiry_reply') return
   const hour = hourInTimezone(timezone)
   if (hour < 8 || hour >= 20) {
@@ -115,7 +115,8 @@ export type TransactionalSmsInput = {
   orgId: string
   to: string
   body: string
-  purpose: SmsPurpose
+  purpose: SmsPurpose | 'schedule_change'
+  beforeScheduleSend?: () => Promise<string>
   timezone?: string
   // The quote service owns final authorisation and the durable per-quote reservation.
   beforeQuoteSend?: () => Promise<string>
@@ -133,9 +134,10 @@ export async function sendTransactionalSms(input: TransactionalSmsInput): Promis
   }
   assertQuietHours(input.purpose, timezone)
   await assertRateLimits(input.orgId, phone ?? input.to)
-  if (input.purpose === 'quote_nudge') {
-    if (!phone || !input.beforeQuoteSend) throw unavailable()
-    const from = await input.beforeQuoteSend()
+  if (input.purpose === 'quote_nudge' || input.purpose === 'schedule_change') {
+    const check = input.purpose === 'quote_nudge' ? input.beforeQuoteSend : input.beforeScheduleSend
+    if (!phone || !check) throw unavailable()
+    const from = await check()
     try {
       return { messageId: await deliverText(from, phone, input.body) }
     } catch {

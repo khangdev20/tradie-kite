@@ -182,6 +182,15 @@ For a first appointment send `X-Expected-Profile-Id` and `Idempotency-Key` with 
 
 **Rollout.** Apply Core migration `0028_enquiry_job.sql` after 0027. Deploy Core before Panel and retire old Core writers before accepting live traffic. Keep the nullable column during rollback. Verify both creation orders, retries and a competing first appointment. For any pre-existing duplicate, compare the original enquiry, accepted quote and invoice links before manual reconciliation.
 
+#### ADR-0173 Phase 2A + 2B · Dispatch · TRAD-239
+
+- Schedule cards include `version` and `durationMinutes` (60 when unset). The second of two consecutive jobs for a person on the same local day may include `travel` with `gapMinutes`, `minutes`, `fromSuburb` and `source`. Core uses the existing rounded-coordinate Mapbox route cache. A 450 ms budget covers the board. If directions fail, two known coordinates give a straight-line estimate at 40 km/h. No estimate is shown for an unresolved stop. Panel warns when the gap is shorter than the trip.
+- Owner and Manager send `X-Expected-Profile-Id` and a distinct `Idempotency-Key` per intent. For an existing appointment, POST the same five appointment fields listed above to `/v1/jobs/:id/assignment/preview`. The response contains `review` with optional `overlap` and `sms`. No schedule change, notification or approval follows from preview alone. PUT the fields to `/v1/jobs/:id/assignment` to save. A legacy day/person request preserves local time and cannot request an SMS or override.
+- The first booking and moves share a per-person lock. Overlap uses half-open intervals, including jobs spanning midnight. Both operations recheck the conflict set before writing. A collision needs a deliberate `overrideRevision` matching the current conflict. Otherwise Core returns 409 `SCHEDULE_OVERLAP` with the first conflict and count. A licence block or stale job cannot be overridden.
+- The SMS option starts unchecked. To opt in, a customer texts `START SCHEDULE SMS` to the verified two-way line. Signed inbound and provider evidence must agree. STOP applies across purposes. Quote or missed-call consent does not enable schedule updates. Preview requires a future appointment and local sending hours from 08:00 to before 19:00. Review the masked mobile suffix, exact text and segment count. Only send `notifyCustomer: true` with the reviewed `smsRevision`. If the preview has changed, refresh it or save without sending.
+- Core commits the appointment first, checks the saved version and consent again, and submits at most once for that intent. The response field `notification` is omitted for save-only. `submitted` means provider acceptance. `not_sent` and `unknown` leave the appointment saved. Reconcile an unknown submission before contacting the customer. No automatic retry.
+- Roll out migration `0033_schedule_sms_consent.sql`, Core, then Panel. Keep verified SMS lines, preference keys, Redis, inbound callbacks and Mapbox configuration in Core. No Website Add-on dependency.
+
 #### ADR-0173 Phase 1B · Quote decisions and manual reminders · TRAD-235
 
 - A quote is valid through its last local calendar day. List, detail and reminder eligibility use business time. An expiry counts once at midnight on the following local day, even across a month boundary. Accepted and declined quotes use their corresponding decision event. Win rate is accepted divided by accepted, declined and expired. Customer answer time requires both a confirmed send and a decision.
@@ -200,7 +209,8 @@ For a first appointment send `X-Expected-Profile-Id` and `Idempotency-Key` with 
 | `GET /v1/customers/export.csv` | O | **Deferred** | ADR-0036 Q8 |
 | `GET /v1/schedule?from=&to=` | R | **Built** | `/schedule` with a separate `unscheduledJobs` list |
 | `PATCH /v1/jobs/:id/schedule` | W | **Built** | First appointment on the existing job |
-| `PUT /v1/jobs/:id/assignment` | W | **Built** | `PUT .../jobs/:id/assignment` (409 `DOCS_EXPIRED` or `JOB_NEEDS_TIME`) |
+| `POST /v1/jobs/:id/assignment/preview` | W | **Built** | Check conflicts and SMS eligibility |
+| `PUT /v1/jobs/:id/assignment` | W | **Built** | Save a reviewed appointment, optionally submit SMS |
 | `GET /v1/payments/summary` | O | **Built** | `/payments/summary` |
 | `GET /v1/payments/invoices?status=` | O | **Built** | `/payments/invoices` |
 | `GET /v1/payments/payouts` | O | **Deferred** | Not in ADR-0037 phase 2/3 surface |
@@ -248,6 +258,7 @@ Business API stays read-only on core except the writes marked above. Each route 
 | `GET customers`, `GET customers/:id` | Customers, Overview | **Built** |
 | `PUT customers/:id/notes` | Customers | **Built** |
 | `GET schedule?from=&to=` | Schedule, Overview | **Built** (replaces bare `jobs?from=&to=` list) |
+| `POST jobs/:id/assignment/preview` | Schedule | **Built** |
 | `PUT jobs/:id/assignment` | Schedule | **Built** |
 | `PATCH jobs/:id/schedule` | Waiting to schedule | **Built** |
 | `POST enquiries/jobs` | Inbox | **Built** · scoped lookup for up to 100 enquiry IDs per call |
