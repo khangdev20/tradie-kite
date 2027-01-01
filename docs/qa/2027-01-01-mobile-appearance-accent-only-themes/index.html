@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>QA Report — ADR-0181 Accent-Only Mobile Appearance Themes (Stage 2 Proposal)</title>
+  <title>QA Report — ADR-0181 Accent-Only Mobile Appearance Themes</title>
   <style>
     :root {
       --bg: #ffffff;
@@ -37,9 +37,9 @@
       display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
       font-size: 12px; font-weight: 600;
     }
-    .badge.warn { background: var(--warn-soft); color: var(--warn); }
     .badge.ok { background: var(--ok-soft); color: var(--ok); }
     .badge.info { background: var(--accent-soft); color: var(--accent); }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
     table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 14px; }
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
     th { background: var(--surface); font-weight: 600; color: var(--text); }
@@ -67,99 +67,138 @@
 <body>
   <main>
     <header>
-      <h1>ADR-0181 — Accent-Only Mobile Appearance Themes (Stage 2 Pre-Decision Gate)</h1>
+      <h1>ADR-0181 — Accent-Only Mobile Appearance Themes (Completed &amp; Verified)</h1>
       <p>
-        Proposal report for narrowing mobile Appearance themes in <code>@tradiemate/ui-native</code> and
+        End-to-end verification report for narrowing mobile Appearance themes in <code>@tradiemate/ui-native</code> and
         <code>tradie-kite-app</code> so Light and Dark modes keep a consistent Black &amp; White neutral foundation
-        while only Primary and Secondary button/highlight colours change.
+        while only Primary and Secondary button and highlight colours change.
       </p>
       <div class="badges">
-        <span class="badge warn">STATUS: PENDING_HUMAN_APPROVAL</span>
-        <span class="badge ok">14/14 WCAG AA Palettes Pre-Verified</span>
-        <span class="badge info">Commit 761af8a (ADR-0181)</span>
+        <span class="badge ok">STATUS: APPROVED &amp; IMPLEMENTED</span>
+        <span class="badge ok">14/14 WCAG AA Palettes PASS</span>
+        <span class="badge ok">ui-native 45/45 · app 78/78 PASS</span>
+        <span class="badge info">Commits: 761af8a · 36e42c5 · 1ce753c</span>
       </div>
     </header>
 
     <section>
-      <h2>1. Summary of Changes &amp; Verified Commits</h2>
+      <h2>1. Completed Steps &amp; Verified Commits</h2>
       <table>
         <thead>
           <tr>
-            <th>Artifact / Scope</th>
-            <th>Details</th>
+            <th>Step / Scope</th>
+            <th>Summary of Changes</th>
             <th>Commit</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td><a href="../../decisions/2027-01-01-mobile-appearance-accent-only-themes.md">ADR-0181 Proposal</a></td>
-            <td>Defines neutral Light (<code>#FFFFFF</code> / <code>#111111</code>) &amp; Dark (<code>#09090B</code> / <code>#FAFAFA</code>) base tokens, scopes theme presets to 10 Primary/Secondary button &amp; highlight tokens, documents Option A vs Option B, and completes the WCAG AA accessibility audit.</td>
+            <td>Stage 2 Proposal (<a href="../../decisions/2027-01-01-mobile-appearance-accent-only-themes.md">ADR-0181</a>)</td>
+            <td>Documented neutral Black &amp; White Light/Dark base, 10 Primary/Secondary accent tokens, Option A vs Option B trade-offs, and WCAG AA accessibility audit.</td>
             <td><code>761af8a</code></td>
           </tr>
           <tr>
-            <td>Source code changes</td>
-            <td>None yet — blocked at Stage 2 Pre-Decision Gate pending human sign-off.</td>
-            <td>Pending approval</td>
+            <td>Stage 2 QA Preview Report</td>
+            <td>Created initial HTML QA report with simulated Light &amp; Dark palette swatch/preview screenshot for human review.</td>
+            <td><code>36e42c5</code></td>
+          </tr>
+          <tr>
+            <td>Stage 3 Implementation &amp; Tests</td>
+            <td>
+              <ul>
+                <li>Approved ADR-0181 with Human Sign-off and verification results.</li>
+                <li>Added <code>neutralLightBase</code>, <code>neutralDarkBase</code>, <code>AccentTokens</code>, and <code>createAccentPalette</code> in <code>packages/ui-native/src/theme/palette.ts</code>; preserved exported <code>forestLight</code>/<code>forestDark</code> Brand Pack 01A references.</li>
+                <li>Refactored all 7 presets in <code>packages/ui-native/src/theme/themes.ts</code> to use the shared neutral base + per-preset Primary/Secondary tokens and 2-dot <code>[accent, ctaTint]</code> swatches.</li>
+                <li>Added <code>text</code> on <code>fillButton</code> contrast gate in <code>packages/ui-native/scripts/contrast.js</code> and expanded <code>themePresets.test.tsx</code>.</li>
+                <li>Updated <code>AppearanceScreen.tsx</code> live preview card (neutral surface + Highlight pill + Primary &amp; Secondary action preview), unified <code>ProfileReadinessCard.tsx</code> on <code>colors.accent</code>/<code>colors.onAccent</code>, updated <code>en-AU</code> &amp; <code>zh-Hans</code> locale copy, and added neutral-base + accent regression tests in <code>appearanceTheme.test.tsx</code>.</li>
+              </ul>
+            </td>
+            <td><code>1ce753c</code></td>
           </tr>
         </tbody>
       </table>
     </section>
 
     <section>
-      <h2>2. Verification Checks &amp; Results</h2>
+      <h2>2. Checks &amp; Observed Results</h2>
       <table>
         <thead>
           <tr>
-            <th>Check</th>
-            <th>Command / Method</th>
+            <th>Workspace</th>
+            <th>Command</th>
             <th>Result</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td>WCAG AA Contrast Gate (Proposed Tokens)</td>
-            <td>Evaluated all 14 proposed Light/Dark palettes directly through <code>packages/ui-native/scripts/contrast.js</code> (plus explicit <code>text</code> on <code>fillButton</code> check).</td>
-            <td><strong>PASS (14/14)</strong> — 0 failures, 0 dark-mode exemptions. Min <code>accent/bg</code> = <code>6.24:1</code>, min <code>onAccent/accent</code> = <code>5.61:1</code>, min <code>text/fillButton</code> = <code>13.95:1</code>, min <code>ctaTintText/ctaTint</code> = <code>6.56:1</code>.</td>
+            <td><code>packages/ui-native</code></td>
+            <td><code>npm run check:contrast</code></td>
+            <td><strong>PASS</strong> — 14/14 palettes (7 themes × Light/Dark), 33 text &amp; non-text pairs each including <code>text</code> on <code>fillButton</code>; 0 failures, 0 active-theme accent exemptions.</td>
           </tr>
           <tr>
-            <td>ADR Internal Link Integrity</td>
-            <td>Verified all 11 relative markdown links in <code>docs/decisions/2027-01-01-mobile-appearance-accent-only-themes.md</code> resolve to existing files.</td>
-            <td><strong>PASS (11/11 OK)</strong></td>
+            <td><code>packages/ui-native</code></td>
+            <td><code>npm run type-check</code></td>
+            <td><strong>PASS</strong> — 0 TypeScript errors.</td>
           </tr>
           <tr>
-            <td>Workspace Isolation</td>
-            <td>Verified <code>git status</code> left unrelated quote-options edits untouched and staged only ADR-0181.</td>
-            <td><strong>PASS</strong></td>
+            <td><code>packages/ui-native</code></td>
+            <td><code>npm test</code></td>
+            <td><strong>PASS</strong> — 45/45 suites, 458/458 tests passed (including <code>themePresets.test.tsx</code>, <code>palette.test.ts</code>, <code>parity.test.ts</code>, <code>contrast.test.ts</code>, <code>exports.test.ts</code>).</td>
+          </tr>
+          <tr>
+            <td><code>tradie-kite-app</code></td>
+            <td><code>npm run type-check</code></td>
+            <td><strong>PASS</strong> — 0 TypeScript errors.</td>
+          </tr>
+          <tr>
+            <td><code>tradie-kite-app</code></td>
+            <td><code>npm run lint</code></td>
+            <td><strong>PASS</strong> — 0 errors (11 pre-existing warnings in untouched files).</td>
+          </tr>
+          <tr>
+            <td><code>tradie-kite-app</code></td>
+            <td><code>npm test -- --runInBand</code></td>
+            <td><strong>PASS</strong> — 78/78 suites, 963/963 tests passed in 16.05s (including <code>appearanceTheme.test.tsx</code>, <code>moneyResync.test.tsx</code>, <code>glassDock.test.tsx</code>, <code>darkModeAndLegacyScreens.test.tsx</code>, <code>stripeConnectEmbedded.test.tsx</code>).</td>
           </tr>
         </tbody>
       </table>
     </section>
 
     <section>
-      <h2>3. Visual Proof (Simulated Proposal Preview)</h2>
+      <h2>3. Verification Screenshots</h2>
+
+      <figure>
+        <img
+          src="./verification-results.png"
+          alt="Automated verification summary showing packages/ui-native check:contrast passing all 14 Light and Dark palettes (33 pairs each, 0 exemptions), 45/45 ui-native test suites passing, and 78/78 tradie-kite-app test suites passing with 0 lint errors."
+        />
+        <figcaption>
+          <strong>Action:</strong> Executed <code>npm run check:contrast</code>, <code>npm run type-check</code>, <code>npm test</code> in <code>packages/ui-native</code> and <code>npm run type-check</code>, <code>npm run lint</code>, <code>npm test -- --runInBand</code> in <code>tradie-kite-app</code> against commit <code>1ce753c</code>.<br />
+          <strong>Expected outcome:</strong> All 14 palettes pass WCAG AA contrast (including <code>text</code> on <code>fillButton</code> and <code>forest</code> Dark without accent exemptions), 0 type/lint errors, and 100% passing unit/screen tests.<br />
+          <strong>Observed result:</strong> All 14 palettes passed every contrast pair (33/33 each), <code>ui-native</code> passed 45/45 suites (458/458 tests), and <code>tradie-kite-app</code> passed 78/78 suites (963/963 tests) with 0 lint errors.
+        </figcaption>
+      </figure>
+
       <div class="callout">
-        <strong>Simulated data label:</strong> The visual below is a pre-implementation proposal preview rendered from the contrast-verified hex tokens in ADR-0181 using safe mock copy (<code>INV-0042</code>, <code>Kitchen Mixer Repair</code>, <code>$280.50</code>). No production source code has been edited yet.
+        <strong>Simulated UI preview note:</strong> Because React Native iOS/Android simulators are not attached in this headless verification session, the visual card comparison below renders the exact implemented hex tokens from commit <code>1ce753c</code> with safe mock data (<code>INV-0042</code>, <code>Kitchen Mixer Repair</code>, <code>$280.50</code>).
       </div>
       <figure>
         <img
           src="./palette-comparison.png"
-          alt="Side-by-side Light and Dark proposal preview of all 7 mobile accent themes showing fixed white #FFFFFF and black #09090B backgrounds while Primary buttons, Secondary buttons, and highlight badges change per theme."
+          alt="Side-by-side Light and Dark visual comparison of all 7 implemented accent themes showing identical white #FFFFFF and black #09090B backgrounds while Primary buttons, Secondary buttons, and highlight badges change per theme."
         />
         <figcaption>
-          <strong>Action:</strong> Rendered all 7 proposed presets (<code>blue</code>, <code>forest</code>, <code>hivis</code>, <code>tokyo-night</code>, <code>nord</code>, <code>dracula</code>, <code>solarized</code>) in both Light and Dark modes alongside each preset's previous tinted background hex.<br />
-          <strong>Expected outcome:</strong> Every preset keeps the exact same neutral White (<code>#FFFFFF</code>) or Black (<code>#09090B</code>) base and neutral card/text tokens, while only Primary buttons, Secondary buttons, and highlight pills change.<br />
-          <strong>Observed result:</strong> Confirmed visually across all 14 cards — neutral Light/Dark surfaces remain identical across all 7 presets, and each preset's 2-dot Primary/Secondary swatches clearly reflect its button and highlight colours.
+          <strong>Action:</strong> Rendered all 7 implemented theme presets (<code>blue</code>, <code>forest</code>, <code>hivis</code>, <code>tokyo-night</code>, <code>nord</code>, <code>dracula</code>, <code>solarized</code>) across Light and Dark modes alongside each preset's retired tinted background hex.<br />
+          <strong>Expected outcome:</strong> Every preset keeps the exact same neutral White (<code>#FFFFFF</code>) or Black (<code>#09090B</code>) base while only Primary buttons, Secondary buttons, and highlight pills change.<br />
+          <strong>Observed result:</strong> Confirmed across all 14 cards — neutral Light/Dark surfaces stay uniform and each preset's 2-dot Primary/Secondary swatches clearly distinguish its accent pair.
         </figcaption>
       </figure>
     </section>
 
     <section>
-      <h2>4. Still Unverified (Stage 3 — After Human Approval)</h2>
+      <h2>4. Still Unverified</h2>
       <ul>
-        <li>Implementation in <code>packages/ui-native</code> (<code>palette.ts</code>, <code>themes.ts</code>, <code>themePresets.test.tsx</code>) and <code>tradie-kite-app</code> (<code>AppearanceScreen.tsx</code>, <code>ProfileReadinessCard.tsx</code>, <code>en-AU</code>/<code>zh-Hans</code> locales, <code>appearanceTheme.test.tsx</code>).</li>
-        <li>Running <code>npm run check:contrast</code>, <code>npm run type-check</code>, and <code>npm test</code> in <code>packages/ui-native</code>.</li>
-        <li>Running <code>npm run type-check</code>, <code>npm run lint</code> (0 errors), and <code>npm test -- --runInBand</code> in <code>tradie-kite-app</code>.</li>
-        <li>On-device iOS/Android visual inspection of <code>AppearanceScreen</code>, floating bottom dock (<code>TMGlassDock</code>), and VoiceOver/TalkBack announcement checks.</li>
+        <li>Interactive visual check on a live iOS Simulator / Android Emulator (including native <code>TMGlassDock</code> active tinting, 200% Dynamic Type wrapping, and VoiceOver/TalkBack readouts on <code>AppearanceScreen</code>).</li>
       </ul>
     </section>
   </main>
