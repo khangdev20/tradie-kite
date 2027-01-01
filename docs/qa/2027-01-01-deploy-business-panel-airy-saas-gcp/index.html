@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Live GCP Dev Deploy Report — Business Panel tm-business-temp-00010-qim</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --sidebar: #FAFAF8;
+      --ink: #1A1A1A;
+      --muted: #5A5955;
+      --line: #E8E6E0;
+      --primary: #2E6B45;
+      --primary-soft: #EAF3DE;
+      --warn: #8A5203;
+      --warn-soft: #FAEEDA;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+    header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+    h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+    h2 { margin: 32px 0 12px; font-size: 18px; letter-spacing: -0.01em; }
+    h3 { margin: 0 0 6px; font-size: 15px; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 13px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--sidebar); color: var(--ink); font-weight: 500;
+    }
+    .pill.ok { background: var(--primary-soft); border-color: #C7E2D2; color: var(--primary); }
+    .pill.warn { background: var(--warn-soft); border-color: #F2D8A7; color: var(--warn); }
+    .banner {
+      background: var(--warn-soft); border: 1px solid #F2D8A7; color: var(--warn);
+      border-radius: 6px; padding: 12px 16px; font-size: 13.5px; margin: 16px 0 24px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-weight: 600; color: var(--muted); background: var(--sidebar); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+      background: var(--sidebar); padding: 1px 5px; border-radius: 4px;
+      overflow-wrap: anywhere; word-break: break-word;
+    }
+    .shot-grid { display: grid; gap: 26px; }
+    figure { margin: 0; border-top: 1px solid var(--line); padding-top: 18px; }
+    figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+    figcaption { padding: 12px 2px 0; font-size: 13.5px; color: var(--ink); }
+    figcaption dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 8px 0 0; }
+    figcaption dt { font-weight: 600; color: var(--muted); }
+    figcaption dd { margin: 0; }
+    ul { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+    li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Live GCP Cloud Run Deploy Report — <code>tm-business-temp-00010-qim</code></h1>
+      <p>
+        Removed legacy Railway configuration (<code>tradie-kite-api/railway.json</code>) and deployed the standalone
+        Business Panel (ADR-0183 Airy SaaS flat white surface + ADR-0173 Wave 4 + ADR-0175 + ADR-0176 Stage 2)
+        to Google Cloud Run (<code>australia-southeast1</code>) behind <code>https://dev-sites.tradiekite.com.au</code>.
+      </p>
+      <div class="meta">
+        <span class="pill ok">LIVE ON GCP CLOUD RUN · 100% TRAFFIC</span>
+        <span class="pill">Revision: <code>tm-business-temp-00010-qim</code></span>
+        <span class="pill">Rollback Baseline: <code>tm-business-temp-00007-vox</code></span>
+        <span class="pill">Deployed Commit: <code>e72a293</code></span>
+        <span class="pill warn">Core API deploy held pending DB migrations 0036 &amp; 0037</span>
+      </div>
+    </header>
+
+    <div class="banner">
+      <strong>Simulated API Data Notice (Screenshots):</strong> Both screenshots load the real live HTML, JavaScript,
+      and CSS served from Cloud Run revision <code>tm-business-temp-00010-qim</code> at
+      <code>https://dev-sites.tradiekite.com.au</code>, while intercepting browser API requests to
+      <code>/api/auth/*</code> and <code>/v1/*</code> with synthetic fixtures (<code>Mitchell Trade Services (Simulated)</code>)
+      so no real credentials or customer data appear in QA evidence. All HTTP checks below ran unmocked against live endpoints.
+    </div>
+
+    <h2>1. Deployment Metadata</h2>
+    <table>
+      <thead>
+        <tr><th>Field</th><th>Value</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>GCP Project / Region</td><td><code>project-0054b952-b787-4bd8-bf5</code> · <code>australia-southeast1</code> (Sydney)</td></tr>
+        <tr><td>Cloud Run Service &amp; Live Revision</td><td><code>tm-business-temp</code> → <code>tm-business-temp-00010-qim</code> (100% traffic)</td></tr>
+        <tr><td>Rollback Baseline Revision</td><td><code>tm-business-temp-00007-vox</code></td></tr>
+        <tr><td>Public URL</td><td><code>https://dev-sites.tradiekite.com.au</code> (via Cloudflare Worker <code>tradiekite-dev-sites</code>)</td></tr>
+        <tr><td>Artifact Registry Image</td><td><code>australia-southeast1-docker.pkg.dev/project-0054b952-b787-4bd8-bf5/tm-business-temp/tm-business-temp:e72a293-20270101135315</code></td></tr>
+        <tr><td>Image Digest</td><td><code>sha256:5e265d23b10b26f51820cf836c90a9c945d701c0116cab36e5b4ab38ca975aad</code></td></tr>
+        <tr><td>Railway Cleanup Commit</td><td><code>e72a293</code> (deleted <code>tradie-kite-api/railway.json</code> and updated <code>tradie-kite-api/.env.example</code>)</td></tr>
+        <tr><td>Website Add-on Flag</td><td><code>ENABLE_WEBSITE_ADDON=false</code> (verified <code>/v1/sites</code> returns <code>404</code>)</td></tr>
+        <tr><td>Temporary Resource Cleanup</td><td>Ephemeral SA <code>tm-biz-build-1798811595</code> deleted, IAM bindings removed, GCS staging cleared, temp tag removed, local temp directory deleted.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>2. Unmocked Live HTTP Verification</h2>
+    <table>
+      <thead>
+        <tr><th>Check</th><th>Endpoint</th><th>Expected</th><th>Observed</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Public health &amp; Neon Postgres</td>
+          <td><code>GET https://dev-sites.tradiekite.com.au/health</code></td>
+          <td><code>200</code>, <code>status=ok</code>, <code>postgres=ok</code></td>
+          <td><strong>PASS</strong> — <code>{"status":"ok","checks":{"postgres":"ok"}}</code></td>
+        </tr>
+        <tr>
+          <td>Auth guard on Panel API</td>
+          <td><code>GET https://dev-sites.tradiekite.com.au/v1/me</code></td>
+          <td><code>401</code></td>
+          <td><strong>PASS</strong> — <code>401</code></td>
+        </tr>
+        <tr>
+          <td>Website Add-on disabled</td>
+          <td><code>GET https://dev-sites.tradiekite.com.au/v1/sites</code></td>
+          <td><code>404</code></td>
+          <td><strong>PASS</strong> — <code>404</code></td>
+        </tr>
+        <tr>
+          <td>Direct Cloud Run origin blocked</td>
+          <td><code>GET https://tm-business-temp-i6xrytjl7q-ts.a.run.app/health</code></td>
+          <td><code>403</code></td>
+          <td><strong>PASS</strong> — <code>403</code></td>
+        </tr>
+        <tr>
+          <td>Sign-in redirect to Web Dev</td>
+          <td><code>GET /sign-in</code> (candidate smoke test)</td>
+          <td><code>302 → https://dev.tradiekite.com.au/sign-in</code></td>
+          <td><strong>PASS</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Live GCP Visual Verification Screenshots</h2>
+    <div class="shot-grid">
+      <figure>
+        <img src="./live-gcp-team-1440.png" alt="Live GCP Cloud Run Business Panel Team and Licences screen served from dev-sites.tradiekite.com.au showing Airy SaaS #FFFFFF canvas, #FAFAF8 sidebar, and flat hairline crew table" />
+        <figcaption>
+          <h3>1. Live GCP — Team &amp; Licences (<code>https://dev-sites.tradiekite.com.au/dashboard/team</code>)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Loaded live production bundle from <code>https://dev-sites.tradiekite.com.au/dashboard/team</code> in headless Chrome at <code>1440×1024</code> (synthetic API stubs only).</dd>
+            <dt>Expected</dt>
+            <dd>Serve ADR-0183 Airy SaaS pure white canvas (<code>rgb(255, 255, 255)</code>), warm stone sidebar (<code>rgb(250, 250, 248)</code>), <code>0</code> card blocks, and <code>0px</code> overflow.</dd>
+            <dt>Observed</dt>
+            <dd>Confirmed live audit: <code>bodyBg: rgb(255, 255, 255)</code>, <code>sidebarBg: rgb(250, 250, 248)</code>, <code>cardBoxes: 0</code>, <code>overflowPx: 0</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./live-gcp-overview-1440.png" alt="Live GCP Cloud Run Business Panel Owner Overview screen served from dev-sites.tradiekite.com.au showing flat Airy SaaS KPI strip, weekly revenue chart, Needs attention, and Today's schedule" />
+        <figcaption>
+          <h3>2. Live GCP — Owner Overview (<code>https://dev-sites.tradiekite.com.au/dashboard</code>)</h3>
+          <dl>
+            <dt>Action</dt>
+            <dd>Navigated to <code>https://dev-sites.tradiekite.com.au/dashboard</code> in headless Chrome at <code>1440×1024</code> (synthetic API stubs only).</dd>
+            <dt>Expected</dt>
+            <dd>Serve flat hairline KPI strip, weekly revenue SVG chart, Needs attention sidebar, and Today's schedule directly on <code>#FFFFFF</code>.</dd>
+            <dt>Observed</dt>
+            <dd>Rendered cleanly from Cloud Run revision <code>tm-business-temp-00010-qim</code> with zero visual defects or overflow.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+    </div>
+
+    <h2>4. Pending Follow-up: Core API (<code>tm-core-temp</code>)</h2>
+    <ul>
+      <li><strong>Core API intentionally held at <code>tm-core-temp-00042-ted</code>:</strong> Deploying the updated Core API code requires applying Drizzle migrations <code>0036_org_invoice_due_days.sql</code> and <code>0037_team_invites_and_join_code.sql</code> to the Core Dev Neon database first using the owner connection string in 1Password (<code>op</code> CLI was not signed in during this session). Once applied, run <code>docs/deploy-api-gcp.md</code> so the live <code>/v1/insights/*</code>, <code>/v1/digest/latest</code>, <code>/v1/settings*</code>, and <code>/v1/team*</code> Panel screens connect end-to-end against Core Dev API.</li>
+    </ul>
+  </div>
+</body>
+</html>
