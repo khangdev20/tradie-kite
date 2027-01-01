@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA Report — ADR-0182 Business Panel Stitch Field-Clarity Standardisation</title>
+  <style>
+    :root {
+      --bg: #FAFAF8;
+      --surface: #FFFFFF;
+      --surface-soft: #F4F3EF;
+      --border: #E8E6E0;
+      --text: #1A1A1A;
+      --muted: #5A5955;
+      --primary: #2E6B45;
+      --primary-soft: #EAF3DE;
+      --warn: #8A5203;
+      --warn-soft: #FAEEDA;
+      --info: #1D63A8;
+      --info-soft: #E6F1FB;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 24px 64px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+    main { max-width: 1140px; margin: 0 auto; }
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+    h2 { margin: 28px 0 12px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+    p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .badge {
+      display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 9999px;
+      font-size: 12px; font-weight: 600;
+    }
+    .badge.ok { background: var(--primary-soft); color: var(--primary); }
+    .badge.info { background: var(--info-soft); color: var(--info); }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      margin-bottom: 20px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-soft); font-weight: 600; color: var(--text); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; background: var(--surface-soft); padding: 2px 6px; border-radius: 4px;
+    }
+    figure {
+      margin: 16px 0 24px; padding: 14px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--surface);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    figure img { width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid var(--border); }
+    figure.mobile img { max-width: 390px; margin: 0 auto; }
+    figcaption { margin-top: 12px; font-size: 13px; color: var(--muted); }
+    figcaption strong { color: var(--text); }
+    a { color: var(--primary); text-decoration: none; font-weight: 500; }
+    a:hover { text-decoration: underline; }
+    ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+    li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>ADR-0182 · Business Panel Stitch <code>TradieKite Field-Clarity</code> (Completed &amp; Verified)</h1>
+      <p>
+        End-to-end verification report for standardising the standalone Business Panel
+        (<code>tradie-kite-business/panel</code>) to Stitch project <code>16908565270069993817</code>
+        (<code>TradieKite Field-Clarity</code>) with zero old-design remnants, canonical 17-screen shell,
+        role-filtered <code>⌘K</code> search, Owner Overview KPI strip + weekly SVG revenue chart,
+        ChronoKit theme sync, and preserved Website Add-on isolation.
+      </p>
+      <div class="badges">
+        <span class="badge ok">STATUS: APPROVED &amp; IMPLEMENTED</span>
+        <span class="badge ok">Zero-Remnant Gate: 0 hits</span>
+        <span class="badge ok">Panel UI 242/242 · Server 128/128 · ChronoKit 22/22</span>
+        <span class="badge ok">Next.js 16 Prod Build PASS</span>
+        <span class="badge info">Responsive Overflow: 0px (320–1440px)</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>1. Completed Steps &amp; Verified Commits</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Phase</th>
+            <th>Commit</th>
+            <th>Summary of Verified Changes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Phase 0 · ADR Proposal</td>
+            <td><code>2061fad</code> · <code>538969a</code></td>
+            <td>Created <a href="../../decisions/2027-01-01-business-panel-stitch-field-clarity.md">ADR-0182</a>, versioned <a href="../../design/business-panel-stitch-field-clarity.md">Field-Clarity design contract</a>, synced local <code>.stitch/DESIGN.md</code>, and logged Phase 0 baseline scan (67 colour hits + 64 <code>oklch</code>/<code>.dark</code> lines + 23 <code>dark:</code>/<code>rounded-xl</code> hits).</td>
+          </tr>
+          <tr>
+            <td>Stage 2 Sign-off &amp; Archival</td>
+            <td><code>b411130</code></td>
+            <td>Marked ADR-0182 <code>APPROVED</code> after human confirmation and archived superseded <a href="../../decisions/archive/2027-01-01-business-panel-light-dashboard.md">ADR-0179 Light Dashboard</a>.</td>
+          </tr>
+          <tr>
+            <td>Phase 1 · Tokens &amp; Primitives</td>
+            <td><code>3f921c4</code></td>
+            <td>Replaced ADR-0178 Neutral <code>oklch</code> tokens in <code>globals.css</code> with <code>TradieKite Field-Clarity</code> palette &amp; semantic pairs; cleaned all <code>components/ui/*</code> primitives, <code>StatusBadge</code>, <code>SummaryMetrics</code>, <code>PanelPage</code>; synced <code>SCHEDULE_CHRONO_THEME</code> in <code>chronokit-adapter.ts</code>.</td>
+          </tr>
+          <tr>
+            <td>Phase 2 · Canonical Shell &amp; <code>⌘K</code></td>
+            <td><code>69b797f</code></td>
+            <td>Built canonical 17-screen shell: 240px/64px collapsible white sidebar (<code>Operations</code> / <code>Finance &amp; Growth</code> or <code>Collections</code> / <code>Workspace</code>), 56px solid white topbar (no <code>backdrop-blur</code>, no primary CTA), role-filtered <code>CommandSearch</code> (<code>⌘K</code>) ignoring text inputs, topbar <code>AccountMenu</code>, and updated <code>shell.test.tsx</code>.</td>
+          </tr>
+          <tr>
+            <td>Phase 3 · Wave 1 Core Ops</td>
+            <td><code>cf28b98</code></td>
+            <td>Added reusable monotonic SVG <code>WeeklyRevenueChart</code> with accessible <code>View weekly table</code>; rebuilt Owner Overview (4 period KPI cards, 8/4 revenue chart + Needs attention, Today's schedule; mobile-first work ordering; Manager never requests Reports); cleaned Enquiries, Schedule, Quotes, and Customers.</td>
+          </tr>
+          <tr>
+            <td>Phase 4 &amp; 5a · Wave 2 &amp; Sample</td>
+            <td><code>2b9b0e6</code></td>
+            <td>Connected Reports to <code>WeeklyRevenueChart</code>; aligned Manager <code>Receivables</code> with role pill &amp; Owner restriction banner; eliminated all remaining old colour/radius traces across Reviews, Repeat Work, Compliance, SMS Settings, Public <code>RequestForm</code>, and all 9 <code>&lt;SampleDataTag /&gt;</code> routes.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>2. Automated Verification &amp; Live Browser Audit Matrix</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Check</th>
+            <th>Expected</th>
+            <th>Observed</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Zero-Remnant Grep Gate (active Panel tree)</td>
+            <td>0 hits for <code>backdrop-blur</code>, <code>oklch(</code>, <code>dark:</code>, <code>rounded-xl</code>, <code>rounded-2xl</code>, <code>@tradiemate/ui</code>, <code>legacy-website-ui</code>, <code>tm-</code>, <code>--tm-</code>, and hardcoded Tailwind colour classes.</td>
+            <td><strong>PASS — 0 hits</strong> (down from 154+ across active files).</td>
+          </tr>
+          <tr>
+            <td><code>npm run type-check</code> &amp; <code>npm run lint</code></td>
+            <td>0 TypeScript errors, 0 ESLint errors.</td>
+            <td><strong>PASS</strong> — 0 TS errors, 0 ESLint errors (1 pre-existing warning in untouched <code>server/routes/sites.ts:150</code>).</td>
+          </tr>
+          <tr>
+            <td><code>npm test</code> (Panel UI Vitest)</td>
+            <td>All 29 suites green including RBAC, Overview, Shell <code>⌘K</code>, Payments, Schedule, Quotes, Reports, and <code>b0-defects</code>.</td>
+            <td><strong>PASS — 29/29 files, 242/242 tests</strong>.</td>
+          </tr>
+          <tr>
+            <td><code>npm run test:server</code> &amp; <code>packages/chronokit</code></td>
+            <td>All Panel server facade/security tests and ChronoKit core tests green.</td>
+            <td><strong>PASS</strong> — Server 128/128 (6 skipped storefront tests), ChronoKit 22/22.</td>
+          </tr>
+          <tr>
+            <td><code>npx next build</code> (Next.js 16.3.4 Turbopack)</td>
+            <td>Production bundle compiles all 36 routes cleanly.</td>
+            <td><strong>PASS</strong> — compiled in 1.4s, TypeScript &amp; page generation clean.</td>
+          </tr>
+          <tr>
+            <td>Live Chrome CDP Computed CSS &amp; ARIA Audit (production <code>next start</code>)</td>
+            <td><code>#FAFAF8</code> body bg, <code>#FFFFFF</code> header bg, <code>backdrop-filter: none</code>, <code>#2E6B45</code> primary CTA ≥ 44px, 1 <code>&lt;main&gt;</code>, 1 <code>&lt;h1&gt;</code>, 0px horizontal overflow across 320–1440px, Manager hides Reports.</td>
+            <td><strong>PASS</strong> — <code>bodyBg: rgb(250, 250, 248)</code>, <code>headerBg: rgb(255, 255, 255)</code>, <code>headerBackdrop: none</code>, <code>primaryBg: rgb(46, 107, 69)</code>, <code>primaryHeight: 44</code>, <code>overflowPx: 0</code> at 320/390/768/1024/1440px, Manager <code>hasOwnerReportsLink: false</code>.</td>
+          </tr>
+          <tr>
+            <td>Out-of-scope &amp; Still Unverified</td>
+            <td>No edits to <code>packages/ui</code>, <code>tradie-kite-api</code>, <code>tradie-kite-app</code>, <code>tradie-kite-web</code>, or deferred Website Add-on.</td>
+            <td><strong>Preserved</strong> — Phase 5b (backend wiring for ADR-0174–0176) and Phase 5c (<code>tradie-kite-web/app/quote</code> visual sync) are intentionally deferred to follow-up work per approved ADR-0182 scope. Live staging deploy &amp; VoiceOver manual pass remain for release sign-off.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>3. Real Production Build Screenshots (Simulated Local API Stub Data)</h2>
+      <p>
+        Every UI screenshot below was captured in headless Google Chrome against the actual production
+        <code>next start</code> build of <code>tradie-kite-business/panel</code> with safe, synthetic local stub responses
+        intercepted via Chrome DevTools Protocol (no live credentials, personal data, or production traffic).
+      </p>
+
+      <figure>
+        <img src="./owner-overview-1440.png" alt="Live production build of Owner Overview at 1440 by 1024 pixels showing Warm Sunlight Off-White canvas, 240px sidebar, 56px solid white topbar with Cmd+K search, 4 period KPI cards, Forest Green weekly revenue SVG chart, Needs attention list, and Today's schedule" />
+        <figcaption>
+          <strong>Action:</strong> Loaded <code>/dashboard</code> as Owner at <code>1440×1024</code> (<em>simulated local stub data — Mitchell Trade Services</em>).<br />
+          <strong>Expected:</strong> Field-Clarity palette (<code>#FAFAF8</code>/<code>#FFFFFF</code>/<code>#2E6B45</code>/<code>#EAF3DE</code>), canonical shell with <code>⌘K</code> search and no topbar CTA, 4 KPI cards, 8/4 split weekly revenue SVG chart + Needs attention, and Today's schedule.<br />
+          <strong>Observed:</strong> Matches Stitch target; 0px overflow; <code>backdrop-filter: none</code>; primary button height 44px; 1 <code>&lt;main&gt;</code> and 1 <code>&lt;h1&gt;</code>.
+        </figcaption>
+      </figure>
+
+      <figure class="mobile">
+        <img src="./owner-overview-390.png" alt="Live production build of Owner Overview at 390 by 844 mobile viewport showing Today's schedule prioritised above analytics with 44px tap targets and zero horizontal overflow" />
+        <figcaption>
+          <strong>Action:</strong> Loaded <code>/dashboard</code> as Owner at <code>390×844</code> mobile viewport (<em>simulated local stub data</em>).<br />
+          <strong>Expected:</strong> Compact 44×44px topbar controls, Today's schedule &amp; Needs attention prioritised above period KPIs/chart, 0px horizontal overflow.<br />
+          <strong>Observed:</strong> Clean stacked layout with 0px overflow verified across both <code>320px</code> and <code>390px</code>.
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./owner-schedule-1440.png" alt="Live production build of Schedule screen at 1440 by 1024 pixels showing ChronoKit time-grid styled with Field-Clarity Forest Green and Warm Stone tokens alongside licence badges and Unassigned jobs panel" />
+        <figcaption>
+          <strong>Action:</strong> Loaded <code>/dashboard/schedule</code> as Owner at <code>1440×1024</code> (<em>simulated local stub data</em>).<br />
+          <strong>Expected:</strong> ChronoKit time-grid synced to Field-Clarity tokens (Forest Green confirmed jobs, Warm Amber pending jobs, licence status chips, Unassigned jobs sidebar).<br />
+          <strong>Observed:</strong> Zero neutral/amber hardcoded remnants; ChronoKit renders cleanly inside the canonical shell.
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./owner-reports-1440.png" alt="Live production build of Reports screen at 1440 by 1024 pixels showing Field-Clarity KPI cards, monotonic SVG weekly revenue chart with View weekly table toggle, By person bars, and BAS estimate card" />
+        <figcaption>
+          <strong>Action:</strong> Loaded <code>/dashboard/reports</code> as Owner at <code>1440×1024</code> (<em>simulated local stub data</em>).<br />
+          <strong>Expected:</strong> Shared <code>WeeklyRevenueChart</code> monotonic SVG chart with <code>Ex GST</code> pill and accessible table toggle, <code>By person</code> Forest Green progress bars, and <code>BAS estimate</code> ledger.<br />
+          <strong>Observed:</strong> Crisp tabular AUD alignment and consistent Field-Clarity elevation across all cards.
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./manager-receivables-1440.png" alt="Live production build of Manager Accounts Receivable screen at 1440 by 1024 pixels showing Collections navigation without Reports or Payments, Manager Role pill, Owner restriction banner, and unpaid invoice balances" />
+        <figcaption>
+          <strong>Action:</strong> Switched stub session to Manager role and loaded <code>/dashboard/payments</code> at <code>1440×1024</code> (<em>simulated local stub data</em>).<br />
+          <strong>Expected:</strong> Sidebar shows <code>Collections → Receivables</code> and omits Owner <code>Payments</code>/<code>Reports</code>; displays <code>Manager Role · Collection Only</code> pill and Owner restriction notice.<br />
+          <strong>Observed:</strong> Role boundary enforced cleanly (<code>hasOwnerReportsLink: false</code>, <code>overflowPx: 0</code>).
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="./zero-remnant-and-tests.png" alt="Summary of automated verification results showing Zero-Remnant Gate with 0 hits, 242 of 242 Panel UI tests passing, 128 of 128 Server tests passing, and 22 of 22 ChronoKit tests passing" />
+        <figcaption>
+          <strong>Action:</strong> Executed Zero-Remnant grep gate, Panel Vitest suites, Server Vitest suites, ChronoKit tests, and Next.js 16 production build.<br />
+          <strong>Expected:</strong> 0 old-design remnants and 100% passing checks.<br />
+          <strong>Observed:</strong> 0 remnants across the entire active Panel tree; all test suites and production build passed.
+        </figcaption>
+      </figure>
+    </section>
+  </main>
+</body>
+</html>
