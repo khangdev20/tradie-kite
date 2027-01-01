@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QA Report — ADR-0179: ChronoKit Integration for Business Panel Schedule</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #111111;
+      --muted: #52525b;
+      --card: #ffffff;
+      --subtle: #f4f4f5;
+      --border: #e4e4e7;
+      --ok-bg: #ecfdf5;
+      --ok-fg: #065f46;
+      --ok-border: #a7f3d0;
+      --warn-bg: #fffbeb;
+      --warn-fg: #92400e;
+      --warn-border: #fde68a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      letter-spacing: -0.02em;
+    }
+    h2 {
+      margin: 36px 0 12px;
+      font-size: 1.25rem;
+      letter-spacing: -0.015em;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    h3 {
+      margin: 20px 0 8px;
+      font-size: 1rem;
+    }
+    p { margin: 0 0 12px; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 10px;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid var(--ok-border);
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+    }
+    .notice {
+      margin: 16px 0 0;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      font-size: 0.875rem;
+    }
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .stat {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: var(--card);
+    }
+    .stat .label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .stat .value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+    .stat .sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 20px;
+      font-size: 0.875rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--subtle);
+      font-weight: 600;
+      color: var(--fg);
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82em;
+      background: var(--subtle);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      overflow-x: auto;
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+    figure {
+      margin: 20px 0 28px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--card);
+    }
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #fafafa;
+      border-bottom: 1px solid var(--border);
+    }
+    figure.mobile-shot img {
+      max-width: 420px;
+      margin: 0 auto;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+    figcaption {
+      padding: 14px 16px;
+      font-size: 0.875rem;
+      background: var(--card);
+    }
+    figcaption strong { color: var(--fg); }
+    figcaption dl {
+      display: grid;
+      grid-template-columns: 92px 1fr;
+      gap: 4px 12px;
+      margin: 8px 0 0;
+    }
+    figcaption dt {
+      font-weight: 600;
+      color: var(--muted);
+    }
+    figcaption dd {
+      margin: 0;
+    }
+    ul { margin: 8px 0 16px; padding-left: 20px; }
+    li { margin-bottom: 4px; }
+    a { color: #18181b; text-decoration: underline; text-underline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+        <span class="badge">VERIFIED PASS</span>
+        <span style="font-size:0.85rem;color:var(--muted);">ADR-0179 · Business Panel Schedule · ChronoKit Integration</span>
+      </div>
+      <h1>Business Panel Schedule — ChronoKit Integration QA Report</h1>
+      <div class="meta">
+        <span><strong>Date:</strong> 2027-01-01</span>
+        <span><strong>Branch:</strong> <code>dev</code></span>
+        <span><strong>Commits:</strong> <code>8fec641</code> (ADR-0179 approved), <code>dfd40b2</code> (implementation)</span>
+        <span><strong>ADR:</strong> <a href="../../decisions/2027-01-01-business-panel-schedule-chronokit.md">ADR-0179</a></span>
+      </div>
+      <div class="notice">
+        <strong>Simulated test data notice:</strong> All browser screenshots below were captured locally against the production Next.js build (<code>next start</code>) using synthetic, mocked <code>/v1/me</code> and <code>/v1/schedule</code> fixtures (<code>Mitchell Trade Services (Simulated)</code>, synthetic Australian test phone numbers <code>0400 000 10x</code>). No real customer data, secrets, or live GCP endpoints were used. Chromium was intentionally launched with OS timezone <code>UTC</code> while the business session timezone was <code>Australia/Brisbane</code> (<code>GMT+10</code>) to prove business-timezone wall-clock projection.
+      </div>
+    </header>
+
+    <section>
+      <h2>1. Summary of Changes</h2>
+      <ul>
+        <li><strong>Internal Workspace Package (<code>packages/chronokit</code> → <code>@tradiemate/chronokit</code>):</strong> Imported <code>chronokit-react</code> library core (<code>src/calendar-lib</code>) with Next.js App Router <code>'use client'</code> directives, <code>en-AU</code> locale formatting, rolling <code>weekDays</code> support, <code>todayDate</code> and <code>timeZoneLabel</code> props, accessible <code>elementId</code> / <code>selected</code> / <code>ariaLabel</code> event buttons, <code>slots.renderEvent</code> support in <code>AgendaView</code>, and scoped <code>chronokit.css</code> (excluding <code>reset.css</code>).</li>
+        <li><strong>Business-Timezone Projection Adapter (<code>tradie-kite-business/panel/app/dashboard/schedule/chronokit-adapter.ts</code>):</strong> Projects UTC ISO timestamps into wall-clock business-timezone <code>Date</code> values via <code>Intl.DateTimeFormat</code> (<code>Australia/Brisbane</code>, <code>Australia/Sydney</code> across UTC midnight &amp; DST boundaries), maps crew licence statuses (including full-day hatched <code>blockedSlots</code> for expired licences), and validates drop targets.</li>
+        <li><strong>Schedule Board Rebuild (<code>tradie-kite-business/panel/app/dashboard/schedule/ScheduleBoard.tsx</code>):</strong> Replaced the hand-rolled schedule grid with <code>&lt;ChronoCalendar /&gt;</code> styled via shadcn/ui New York Neutral CSS variables (<code>--background</code>, <code>--card</code>, <code>--muted</code>, <code>--border</code>, <code>--foreground</code>, <code>--primary</code>) supporting <strong>Day</strong>, <strong>Week</strong>, <strong>Crew</strong> (<code>resource</code>), and <strong>Agenda</strong> views, <code>enableResize={false}</code>, drag-and-drop reassignment gated by <code>ConfirmDialog</code> (<code>AlertDialog</code>) + <code>Idempotency-Key</code>, Team Roster strip with explicit licence text, and full keyboard <strong>Unassigned jobs</strong> + <strong>Assign job</strong> fallback.</li>
+        <li><strong>GCP Deploy Runbook (<code>docs/deploy-business-gcp.md</code>):</strong> Added <code>packages/chronokit</code> to the Cloud Build workspace install, build, test, and Docker packaging steps.</li>
+        <li><strong>Isolation Verified:</strong> Zero edits in <code>packages/ui</code>, <code>tradie-kite-web</code>, <code>tradie-kite-api</code>, <code>tradie-kite-app</code>, or Website Add-on routes (<code>ENABLE_WEBSITE_ADDON=false</code>).</li>
+      </ul>
+
+      <div class="grid-cards">
+        <div class="stat">
+          <div class="label">@tradiemate/chronokit</div>
+          <div class="value">22 / 22 Pass</div>
+          <div class="sub"><code>tsc --noEmit</code>, <code>tsc</code>, <code>tsx --test</code></div>
+        </div>
+        <div class="stat">
+          <div class="label">Panel UI Vitest</div>
+          <div class="value">217 / 217 Pass</div>
+          <div class="sub">26 / 26 test files (incl. 4 adapter + ADR-0179 view tests)</div>
+        </div>
+        <div class="stat">
+          <div class="label">Panel Server Vitest</div>
+          <div class="value">117 / 117 Pass</div>
+          <div class="sub">12 active suites passed (1 deferred storefront suite skipped)</div>
+        </div>
+        <div class="stat">
+          <div class="label">Next.js 16 Prod Build</div>
+          <div class="value">33 / 33 Routes</div>
+          <div class="sub"><code>type-check</code> 0 errors · <code>eslint</code> 0 errors</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. Verification Matrix &amp; Checks</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Check</th>
+            <th>Command / Scope</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>ChronoKit type-check, build &amp; tests</td>
+            <td><code>npm run type-check -w packages/chronokit &amp;&amp; npm run build -w packages/chronokit &amp;&amp; npm test -w packages/chronokit</code></td>
+            <td>PASS — 0 TS errors, 22/22 unit tests pass</td>
+          </tr>
+          <tr>
+            <td>Panel type-check &amp; ESLint</td>
+            <td><code>npm run type-check -w @tradiemate/business-panel &amp;&amp; npm run lint -w @tradiemate/business-panel</code></td>
+            <td>PASS — 0 TS errors, 0 ESLint errors (1 pre-existing warning in <code>server/routes/sites.ts</code>)</td>
+          </tr>
+          <tr>
+            <td>Panel UI &amp; Adapter tests</td>
+            <td><code>npm test -w @tradiemate/business-panel</code></td>
+            <td>PASS — 26/26 files, 217/217 tests (including <code>chronokit-adapter.test.ts</code> and ADR-0179 Schedule view tests)</td>
+          </tr>
+          <tr>
+            <td>Panel Server tests</td>
+            <td><code>npm run test:server -w @tradiemate/business-panel</code></td>
+            <td>PASS — 12/12 active files, 117/117 tests (6 deferred Website Add-on storefront tests skipped)</td>
+          </tr>
+          <tr>
+            <td>Production Next.js build</td>
+            <td><code>npx next build</code> (<code>NEXT_PUBLIC_ENABLE_WEBSITE_ADDON=false</code>)</td>
+            <td>PASS — 33/33 routes compiled cleanly with Turbopack</td>
+          </tr>
+          <tr>
+            <td>Playwright runtime &amp; console errors</td>
+            <td>Chromium headless (OS TZ = <code>UTC</code>, session TZ = <code>Australia/Brisbane</code>)</td>
+            <td>PASS — 0 console errors, 0 page errors, 0 resize handles (<code>role="separator"</code>)</td>
+          </tr>
+          <tr>
+            <td>Scope isolation guard</td>
+            <td><code>git diff --stat -- packages/ui tradie-kite-web tradie-kite-api tradie-kite-app</code></td>
+            <td>PASS — 0 files modified outside Business Panel &amp; <code>packages/chronokit</code></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Responsive Overflow Verification</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Viewport</th>
+            <th>Rendered Mode</th>
+            <th><code>scrollWidth</code> / <code>clientWidth</code></th>
+            <th>Horizontal Overflow</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Desktop <code>1440×900</code></td><td>Week / Crew / Day time grid</td><td><code>1440 / 1440</code></td><td>0 px (PASS)</td></tr>
+          <tr><td>Laptop <code>1024×900</code></td><td>Auto-compact Agenda</td><td><code>1024 / 1024</code></td><td>0 px (PASS)</td></tr>
+          <tr><td>Tablet <code>768×900</code></td><td>Auto-compact Agenda</td><td><code>768 / 768</code></td><td>0 px (PASS)</td></tr>
+          <tr><td>Mobile <code>390×844</code></td><td>Auto-compact Agenda</td><td><code>390 / 390</code></td><td>0 px (PASS)</td></tr>
+          <tr><td>Small Mobile <code>320×720</code></td><td>Auto-compact Agenda</td><td><code>320 / 320</code></td><td>0 px (PASS)</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>3. Visual &amp; Interactive Evidence (Simulated Fixtures)</h2>
+
+      <figure>
+        <img src="01-week-desktop.png" alt="Business Panel Schedule Week view rendered with ChronoKit at 1440x900 showing Fri 1 Jan to Thu 7 Jan in GMT+10 with team roster licence badges and timed job cards" />
+        <figcaption>
+          <strong>Figure 1 — Desktop Week View (1440×900, Chromium TZ: UTC, Business TZ: Australia/Brisbane)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Opened <code>/dashboard/schedule</code> with mocked <code>Australia/Brisbane</code> session while Chromium OS timezone was set to <code>UTC</code>.</dd>
+            <dt>Expected</dt>
+            <dd>ChronoKit Week time grid renders rolling 7 days (<code>Fri 1</code>–<code>Thu 7</code>), displays <code>GMT+10</code> in the time-axis corner, projects UTC jobs to Brisbane times (e.g. <code>08:30</code>, <code>10:30</code>, <code>13:00</code>), shows the neutral shadcn Team Roster strip with explicit licence text, and leaves 0 resize handles.</dd>
+            <dt>Observed</dt>
+            <dd>All 5 scheduled jobs render cleanly inside 80px/hr spacious slots with 4 readable unclipped lines (time + crew, work + suburb, customer + phone, notes), <code>GMT+10</code> corner badge, neutral shadcn styling, and 0px horizontal overflow.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="02-crew-desktop.png" alt="Business Panel Schedule Crew resource view rendered with ChronoKit at 1440x900 showing Dave Mitchell, Minh Tran, and Sam Brooks columns with full-day hatched licence-expired block on Sam Brooks" />
+        <figcaption>
+          <strong>Figure 2 — Desktop Crew (Resource) View (1440×900)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Selected the <strong>Crew</strong> radio option in the <code>Schedule view</code> segmented control.</dd>
+            <dt>Expected</dt>
+            <dd>ChronoKit <code>ResourceView</code> renders side-by-side crew columns for Dave Mitchell (Owner · Licence OK), Minh Tran (Tradie · Expiring soon), and Sam Brooks (Tradie · Licence expired) with hatched blocked-column treatment on Sam Brooks.</dd>
+            <dt>Observed</dt>
+            <dd>All 3 crew columns align cleanly with per-crew booking counts (<code>2</code>, <code>1</code>, <code>0</code>), working hours (<code>7:00 AM–6:00 PM</code>), explicit licence status text, amber pending styling on Minh's job, and full-day diagonal hatch blocking Sam Brooks' column.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="03-day-desktop.png" alt="Business Panel Schedule Day view rendered with ChronoKit at 1440x900 showing Fri 1 Jan jobs in GMT+10" />
+        <figcaption>
+          <strong>Figure 3 — Desktop Day View (1440×900)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Selected the <strong>Day</strong> radio option in the <code>Schedule view</code> segmented control.</dd>
+            <dt>Expected</dt>
+            <dd>ChronoKit <code>TimeGridView</code> switches to single-day focus (<code>Fri, 1 Jan</code>), displays full-width timed job cards for Dave Mitchell and Minh Tran, and keeps the Team Roster strip and <code>GMT+10</code> label accurate.</dd>
+            <dt>Observed</dt>
+            <dd>Single-day grid renders cleanly with zero clipping, crisp neutral borders, and 44×44px accessible toolbar buttons.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure class="mobile-shot">
+        <img src="04-agenda-mobile.png" alt="Business Panel Schedule Agenda view on 390x844 mobile viewport showing chronological job cards and Unassigned jobs section with zero horizontal overflow" />
+        <figcaption>
+          <strong>Figure 4 — Mobile Compact Agenda View (390×844)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Resized viewport to <code>390×844</code> (and also checked <code>320×720</code>) on <code>/dashboard/schedule</code>.</dd>
+            <dt>Expected</dt>
+            <dd>Compact breakpoint (<code>&lt; 72rem</code>) automatically switches Week mode to ChronoKit <code>AgendaView</code> without a horizontal scroll grid, keeping all scheduled jobs and <strong>Unassigned jobs</strong> stacked cleanly at 0px overflow.</dd>
+            <dt>Observed</dt>
+            <dd>Chronological day-grouped Agenda cards render with full job details, expiring-licence indicator on Minh Tran's card, and Unassigned jobs card directly underneath with <code>scrollWidth === clientWidth === 390</code> (0px overflow at both 390px and 320px).</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="05-assign-confirm-dialog.png" alt="Business Panel Schedule showing Assign job keyboard panel with Sam Brooks disabled and shadcn AlertDialog Assign this job confirmation open for Dave Mitchell" />
+        <figcaption>
+          <strong>Figure 5 — Keyboard Assign Fallback &amp; Confirmation AlertDialog (1440×900)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Selected unassigned job <em>Outdoor tap &amp; pressure valve, Red Hill</em>, verified blocked crew button <code>Sam Brooks · Licence expired</code> is disabled, and clicked <code>Dave Mitchell</code>.</dd>
+            <dt>Expected</dt>
+            <dd><strong>Assign job</strong> panel opens with day selector and crew buttons; blocked crew button is disabled; clicking an eligible crew member opens shadcn <code>AlertDialog</code> (<code>role="alertdialog"</code>) naming the job, customer, person, day, time, and business timezone before sending <code>PUT /v1/jobs/:id/assignment</code>.</dd>
+            <dt>Observed</dt>
+            <dd><code>Sam Brooks · Licence expired</code> is visibly disabled and non-interactive (<code>disabled=true</code>); confirmation dialog clearly states <em>"Outdoor tap &amp; pressure valve for Jen W. will be assigned to Dave Mitchell on Fri, 1 Jan at 15:00 (Australia/Brisbane)"</em> with Cancel and Assign actions.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section>
+      <h2>4. Real Accessibility Tree Snapshots (Playwright <code>ariaSnapshot</code>)</h2>
+      <h3>Week View (<code>&lt;main&gt;</code>)</h3>
+      <pre>- main:
+  - button "Menu": Toggle Sidebar
+  - navigation "breadcrumb":
+    - list:
+      - listitem:
+        - link "Overview": /url: /dashboard
+      - listitem:
+        - link "Schedule" [disabled]
+  - heading "Schedule" [level=1]
+  - paragraph: Australia/Brisbane
+  - button "New job"
+  - heading "Fri, 1 Jan to Thu, 7 Jan" [level=2]
+  - button "Previous week"
+  - button "Next week"
+  - button "Today"
+  - button "Choose date": Pick date
+  - radiogroup "Schedule view":
+    - radio "Day"
+    - radio "Week" [checked]
+    - radio "Crew"
+    - radio "Agenda"
+  - region "Team roster": Dave Mitchell Owner Licence to Tue, 30 Nov | Minh Tran Tradie Expires Sun, 24 Jan | Sam Brooks Tradie Licence expired
+  - region "ChronoKit Calendar":
+    - grid "Week schedule":
+      - text: GMT+10 Fri 1 Sat 2 Sun 3 Mon 4 Tue 5 Wed 6 Thu 7 ...
+      - button "08:30 · Dave Mitchell · Hot water cylinder replacement, Paddington · Sarah K."
+      - button "10:30 · Minh Tran · Split-system AC service, West End · Aisha P."
+      - button "13:00 · Dave Mitchell · Switchboard safety check, New Farm · Tom R."
+      - button "09:00 · Dave Mitchell · Blocked storm drain jetting, Ashgrove · Greg M."
+      - button "11:00 · Minh Tran · Ceiling fan &amp; dimmer install, Bulimba · Claire D."
+  - region "Unassigned jobs":
+    - heading "Unassigned jobs" [level=3]
+    - button "Outdoor tap &amp; pressure valve, Red Hill Jen W. Fri, 1 Jan · 15:00"
+    - button "Kitchen mixer replacement, Bardon Liam N. No time yet"</pre>
+
+      <h3>Crew View (<code>&lt;main&gt;</code>)</h3>
+      <pre>- region "ChronoKit Calendar":
+  - grid "Crew schedule":
+    - text: GMT+10 | Dave Mitchell 2 Owner · Licence to Tue, 30 Nov 7:00 AM–6:00 PM | Minh Tran 1 Tradie · Expires Sun, 24 Jan 7:00 AM–6:00 PM | Sam Brooks 0 Tradie · Licence expired 7:00 AM–6:00 PM
+    - button "08:30 · Dave Mitchell · Hot water cylinder replacement, Paddington · Sarah K."
+    - button "13:00 · Dave Mitchell · Switchboard safety check, New Farm · Tom R."
+    - button "10:30 · Minh Tran · Split-system AC service, West End · Aisha P."
+    - text: Licence expired 12:00 AM – 11:59 PM</pre>
+    </section>
+
+    <section>
+      <h2>5. Remaining / Unverified Items</h2>
+      <ul>
+        <li><strong>Live GCP Dev Deployment:</strong> Not deployed in this task (changes are verified locally against the production build on branch <code>dev</code>; ready to deploy via <a href="../../deploy-business-gcp.md">docs/deploy-business-gcp.md</a> when requested).</li>
+        <li><strong>Job Duration Editing:</strong> Intentionally disabled (<code>enableResize={false}</code>) per ADR-0179 because Core API <code>PUT /v1/jobs/:id/assignment</code> updates <code>{ profileId, day }</code> only.</li>
+        <li><strong>Manual Pointer Drag against Live Core API:</strong> Drop resolution and blocked-licence rejection are verified by unit tests (<code>chronokit-adapter.test.ts</code>) and ChronoKit core tests (<code>calendarCore.test.ts</code>); live Core API round-trip happens once deployed to dev.</li>
+      </ul>
+    </section>
+  </div>
+</body>
+</html>
