@@ -1,20 +1,20 @@
 # ADR-0179 · Tích hợp ChronoKit (`chronokit-react`) cho màn hình Schedule của Business Panel
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Đưa bộ thư viện `src/calendar-lib` từ `/Users/lenhutkhangvo/Developer/chronokit` vào monorepo dưới dạng workspace nội bộ `packages/chronokit` (`@tradiemate/chronokit`), thay vì tham chiếu đường dẫn `file:` ngoài repo (vốn sẽ làm hỏng Cloud Build và CI).
-- [ ] Thay bảng lưới Schedule tự dựng hiện tại trong `tradie-kite-business/panel/app/dashboard/schedule/ScheduleBoard.tsx` bằng `<ChronoCalendar />` với các chế độ xem **Staff (theo thợ)**, **Week**, **Day** và **Agenda** (ưu tiên trên màn hẹp), phối màu hoàn toàn theo token **shadcn/ui New York Neutral** (ADR-0178).
-- [ ] Giữ nguyên hợp đồng API/DB hiện hành (`GET /v1/schedule`, `PUT /v1/jobs/:id/assignment`, `POST /v1/jobs`): tắt resize thời lượng (`enableResize={false}`), mọi thao tác kéo-thả đổi ngày/đổi thợ đều đi qua hộp thoại xác nhận `AlertDialog` + `Idempotency-Key`, và giữ bảng **Unassigned jobs** + luồng phân công hoàn toàn bằng bàn phím bên cạnh lịch.
-- [ ] Áp dụng lớp chuyển đổi múi giờ doanh nghiệp (`Australia/Brisbane`, `Australia/Sydney`… theo ADR-0042 D10) và bổ sung locale `en-AU` để lịch không lệch ngày khi trình duyệt ở múi giờ khác.
+- [x] Đưa bộ thư viện `src/calendar-lib` từ `/Users/lenhutkhangvo/Developer/chronokit` vào monorepo dưới dạng workspace nội bộ `packages/chronokit` (`@tradiemate/chronokit`), thay vì tham chiếu đường dẫn `file:` ngoài repo (vốn sẽ làm hỏng Cloud Build và CI).
+- [x] Thay bảng lưới Schedule tự dựng hiện tại trong `tradie-kite-business/panel/app/dashboard/schedule/ScheduleBoard.tsx` bằng `<ChronoCalendar />` với các chế độ xem **Staff (theo thợ)**, **Week**, **Day** và **Agenda** (ưu tiên trên màn hẹp), phối màu hoàn toàn theo token **shadcn/ui New York Neutral** (ADR-0178).
+- [x] Giữ nguyên hợp đồng API/DB hiện hành (`GET /v1/schedule`, `PUT /v1/jobs/:id/assignment`, `POST /v1/jobs`): tắt resize thời lượng (`enableResize={false}`), mọi thao tác kéo-thả đổi ngày/đổi thợ đều đi qua hộp thoại xác nhận `AlertDialog` + `Idempotency-Key`, và giữ bảng **Unassigned jobs** + luồng phân công hoàn toàn bằng bàn phím bên cạnh lịch.
+- [x] Áp dụng lớp chuyển đổi múi giờ doanh nghiệp (`Australia/Brisbane`, `Australia/Sydney`… theo ADR-0042 D10) và bổ sung locale `en-AU` để lịch không lệch ngày khi trình duyệt ở múi giờ khác.
 
 ## Serious impacts
 
-- [ ] **Lệch ngày hoặc giờ công việc do múi giờ trình duyệt:** `dateUtils.ts` của ChronoKit dùng `Date` local (`getFullYear/getMonth/getDate/getHours`). Nếu truyền thẳng UTC ISO từ Core API, người quản lý ở múi giờ khác sẽ thấy và phân công sai ngày. **Giảm thiểu:** Dùng adapter chiếu UTC → wall-clock theo `session.timezone` khi hiển thị và chuyển ngược về chuỗi ngày `YYYY-MM-DD` theo múi giờ doanh nghiệp khi gửi `PUT /v1/jobs/:id/assignment`, kèm unit test cố định múi giờ lệch.
-- [ ] **Phân công nhầm cho thợ bị khóa giấy phép hoặc ghi trùng lệnh:** Kéo-thả trực tiếp dễ gây phân công không mong muốn hoặc gửi trùng request. **Giảm thiểu:** Khóa phân công cho thợ `licenceStatus === 'blocked'` cả ở tầng hiển thị (`blockedSlots` / `available: false`) lẫn handler drop; mọi drop chỉ mở `ConfirmDialog` (`AlertDialog`) có `Idempotency-Key` và thông báo xung đột `409` rõ ràng qua `role="alert"`.
-- [ ] **Thất bại truy cập bàn phím hoặc vùng chạm nhỏ trong lịch kéo-thả:** Giao diện lịch time-grid của bên thứ ba thường có nút toolbar nhỏ (`< 44px`) và sự kiện khó thao tác không cần chuột. **Giảm thiểu:** Dùng `slots.renderToolbar` để dựng thanh công cụ bằng component shadcn/ui `min-h-11` (`44×44px`), dùng `slots.renderEvent` để render nút sự kiện có `id="job-<id>"`, `aria-pressed` và đủ thông tin khách/địa chỉ, đồng thời giữ bảng **Unassigned jobs** + card **Assign job** hoàn toàn bằng bàn phím.
-- [ ] **Đóng gói và cô lập CSS:** `styles/reset.css` của ChronoKit chỉ dành cho bản phát hành độc lập; nạp chung với Tailwind v4 có thể gây xung đột reset. **Giảm thiểu:** Chỉ nạp `chronokit.css` (animation + scrollbar + `prefers-reduced-motion` giới hạn trong `.ck-root`) trong phạm vi Panel, không đụng `packages/ui`, `tradie-kite-web`, `tradie-kite-api`, `tradie-kite-app` hay Website Add-on.
+- [x] **Lệch ngày hoặc giờ công việc do múi giờ trình duyệt:** `dateUtils.ts` của ChronoKit dùng `Date` local (`getFullYear/getMonth/getDate/getHours`). Nếu truyền thẳng UTC ISO từ Core API, người quản lý ở múi giờ khác sẽ thấy và phân công sai ngày. **Giảm thiểu:** Dùng adapter chiếu UTC → wall-clock theo `session.timezone` khi hiển thị và chuyển ngược về chuỗi ngày `YYYY-MM-DD` theo múi giờ doanh nghiệp khi gửi `PUT /v1/jobs/:id/assignment`, kèm unit test cố định múi giờ lệch.
+- [x] **Phân công nhầm cho thợ bị khóa giấy phép hoặc ghi trùng lệnh:** Kéo-thả trực tiếp dễ gây phân công không mong muốn hoặc gửi trùng request. **Giảm thiểu:** Khóa phân công cho thợ `licenceStatus === 'blocked'` cả ở tầng hiển thị (`blockedSlots` / `available: false`) lẫn handler drop; mọi drop chỉ mở `ConfirmDialog` (`AlertDialog`) có `Idempotency-Key` và thông báo xung đột `409` rõ ràng qua `role="alert"`.
+- [x] **Thất bại truy cập bàn phím hoặc vùng chạm nhỏ trong lịch kéo-thả:** Giao diện lịch time-grid của bên thứ ba thường có nút toolbar nhỏ (`< 44px`) và sự kiện khó thao tác không cần chuột. **Giảm thiểu:** Dùng `slots.renderToolbar` để dựng thanh công cụ bằng component shadcn/ui `min-h-11` (`44×44px`), dùng `slots.renderEvent` để render nút sự kiện có `id="job-<id>"`, `aria-pressed` và đủ thông tin khách/địa chỉ, đồng thời giữ bảng **Unassigned jobs** + card **Assign job** hoàn toàn bằng bàn phím.
+- [x] **Đóng gói và cô lập CSS:** `styles/reset.css` của ChronoKit chỉ dành cho bản phát hành độc lập; nạp chung với Tailwind v4 có thể gây xung đột reset. **Giảm thiểu:** Chỉ nạp `chronokit.css` (animation + scrollbar + `prefers-reduced-motion` giới hạn trong `.ck-root`) trong phạm vi Panel, không đụng `packages/ui`, `tradie-kite-web`, `tradie-kite-api`, `tradie-kite-app` hay Website Add-on.
 
 ## Metadata
 
@@ -101,7 +101,7 @@ Chủ dự án yêu cầu sử dụng bộ thư viện nội bộ **ChronoKit** 
 
 ## 5. Human Sign-off
 
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** Chưa có.
-- **Date approved:** Chưa có.
-- **Notes / Attached conditions:** Chờ chủ dự án phê duyệt ADR-0179 trước khi bắt đầu đưa `packages/chronokit` vào repo và tích hợp vào `/dashboard/schedule`.
+- **Decision:** `APPROVED`
+- **Approver:** Chủ dự án (đã xác nhận `approve` trực tiếp ngày 2027-01-01).
+- **Date approved:** 2027-01-01
+- **Notes / Attached conditions:** Triển khai Option A — đưa ChronoKit vào `packages/chronokit` (`@tradiemate/chronokit`), tích hợp vào `/dashboard/schedule` đồng bộ giao diện ADR-0178, giữ nguyên API/DB, múi giờ doanh nghiệp, xác nhận `AlertDialog` và luồng phân công bằng bàn phím.
