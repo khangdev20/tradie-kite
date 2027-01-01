@@ -1,7 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ChronoCalendar,
+  getTimezoneShortLabel,
+  type CalendarView,
+  type EventDropPayload,
+  type EventRenderContext,
+  type SlotSelectPayload,
+} from "@tradiemate/chronokit";
 import { cn } from "../../../lib/utils";
 import { useSchedule, useAssignJob } from "../../../lib/queries/facade";
 import { schedulePeople, scheduleJobsFor, scheduleUnassigned } from "../../../lib/adapters/wave23";
@@ -22,13 +30,27 @@ import { businessDay, formatDay, shiftDay, BUSINESS_TZ } from "../../../lib/form
 import { usePanelSession } from "../../panel-session";
 import { useMediaQuery } from "../../../lib/use-media-query";
 import { PanelApiError } from "../../../lib/api";
+import {
+  PERSON_ROLE_LABEL,
+  SCHEDULE_CATEGORIES,
+  SCHEDULE_CHRONO_THEME,
+  buildChronoAssignees,
+  buildChronoEvents,
+  businessNowWallDate,
+  resolveDropAssignment,
+  wallDateToYmd,
+  ymdToWallDate,
+  type ScheduleEventMeta,
+} from "./chronokit-adapter";
 
-const VIEWS = [
+type ScheduleView = "day" | "week" | "crew" | "agenda";
+
+const VIEWS: ReadonlyArray<{ value: ScheduleView; label: string }> = [
   { value: "day", label: "Day" },
   { value: "week", label: "Week" },
-] as const;
-
-const PERSON_ROLE = { owner: "Owner", manager: "Manager", tradie: "Tradie" } as const;
+  { value: "crew", label: "Crew" },
+  { value: "agenda", label: "Agenda" },
+];
 
 const LICENCE_TONE = {
   ok: { text: "text-muted-foreground", dot: "bg-emerald-600" },
@@ -37,22 +59,24 @@ const LICENCE_TONE = {
   none: { text: "text-muted-foreground", dot: "bg-muted-foreground/50" },
 } as const;
 
-function parseYmd(day: string): Date {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(y || 2027, (m || 1) - 1, d || 1);
+function toChronoView(view: ScheduleView, compact: boolean): CalendarView {
+  if (view === "crew") return "resource";
+  if (view === "day") return "day";
+  if (view === "agenda") return "agenda";
+  return compact ? "agenda" : "week";
 }
 
-function toYmd(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+function fromChronoView(view: CalendarView): ScheduleView {
+  if (view === "resource") return "crew";
+  if (view === "day") return "day";
+  if (view === "agenda") return "agenda";
+  return "week";
 }
 
 export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
   const { timezone } = usePanelSession();
   const zone = timezone ?? BUSINESS_TZ;
-  const [view, setView] = useState<"day" | "week">("week");
+  const [view, setView] = useState<ScheduleView>("week");
   const [dayIndex, setDayIndex] = useState(0);
   const [from, setFrom] = useState(() => initialDay ?? businessDay(0, new Date(), zone));
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -60,11 +84,16 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
   const schedule = useSchedule(from, to);
   const assign = useAssignJob();
   const [picked, setPicked] = useState<string | null>(null);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [dropCell, setDropCell] = useState<string | null>(null);
+  const [dropError, setDropError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [pending, setPending] = useState<{
-    jobId: string; personId: string; personName: string; jobTitle: string; customer: string | null; day: string; time: string;
+    jobId: string;
+    personId: string;
+    personName: string;
+    jobTitle: string;
+    customer: string | null;
+    day: string;
+    time: string;
   } | null>(null);
   const [keyboardDay, setKeyboardDay] = useState<string>("");
   const intent = useRef<{ value: string; key: string } | null>(null);
@@ -73,6 +102,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
 
   const data = schedule.data;
   const compact = useMediaQuery("(width < 72rem)");
+  const isRangeView = view === "week" || view === "agenda";
 
   useEffect(() => {
     if (!data || focusJob.current === "") return;
@@ -84,69 +114,208 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
   }, [data, announcement, schedule.isFetching]);
 
   useEffect(() => {
-    if (picked && !draggingId) picker.current?.focus();
-  }, [picked, draggingId]);
+    if (picked) picker.current?.focus();
+  }, [picked]);
 
-  const people = data ? schedulePeople(data) : [];
-  const days = data?.days.map((d) => d.day) ?? [];
+  const people = useMemo(() => (data ? schedulePeople(data) : []), [data]);
+  const days = useMemo(() => data?.days.map((d) => d.day) ?? [], [data]);
   const activeDay = days[dayIndex] ?? shiftDay(from, dayIndex);
-  const unassigned = data ? scheduleUnassigned(data, zone).filter((job) =>
-    view === "week" || !job.scheduledAt || businessDay(0, new Date(job.scheduledAt), zone) === activeDay) : [];
-  const dayLabels = days.map((d) => formatDay(d, "UTC"));
-  const agenda = data ? (view === "week" ? days : [activeDay]).map(day => ({
-    day,
-    jobs: people.flatMap(person =>
-      scheduleJobsFor(data, person.id, day, zone).map(job => ({ job, person })),
-    ).sort((a, b) => a.job.time.localeCompare(b.job.time)),
-  })).filter(group => group.jobs.length > 0) : [];
-  const hasScheduledJobs = agenda.length > 0 || unassigned.some(job => job.scheduledAt);
-  const showGrid = view === "week" && !compact && people.length > 0 && (agenda.length > 0 || !!picked);
-  const showAside = !!unassigned.length || !!picked;
-  const emptyTitle = view === "week" ? "No jobs scheduled this week" : "No jobs scheduled for this day";
+  const dayLabels = useMemo(() => days.map((d) => formatDay(d, "UTC")), [days]);
+
+  const unassigned = useMemo(
+    () =>
+      data
+        ? scheduleUnassigned(data, zone).filter(
+            (job) =>
+              isRangeView ||
+              !job.scheduledAt ||
+              businessDay(0, new Date(job.scheduledAt), zone) === activeDay,
+          )
+        : [],
+    [data, zone, isRangeView, activeDay],
+  );
+
+  const visibleDays = useMemo(() => (isRangeView ? days : [activeDay]), [isRangeView, days, activeDay]);
+
+  const scheduledEntries = useMemo(() => {
+    if (!data) return [];
+    return visibleDays.flatMap((day) =>
+      people.flatMap((person) =>
+        scheduleJobsFor(data, person.id, day, zone).map((job) => ({ job, person, day })),
+      ),
+    );
+  }, [data, visibleDays, people, zone]);
+
+  const chronoEvents = useMemo(
+    () => (data ? buildChronoEvents(data, people, days, zone, picked) : []),
+    [data, people, days, zone, picked],
+  );
+
+  const chronoAssignees = useMemo(
+    () => buildChronoAssignees(people, activeDay),
+    [people, activeDay],
+  );
+
+  const chronoWeekDays = useMemo(() => {
+    if (days.length > 0) return days.map((d) => ymdToWallDate(d));
+    return Array.from({ length: 7 }, (_, i) => ymdToWallDate(shiftDay(from, i)));
+  }, [days, from]);
+
+  const chronoView = toChronoView(view, compact);
+  const anchorWallDate = useMemo(
+    () => ymdToWallDate(isRangeView ? (days[0] ?? from) : activeDay),
+    [isRangeView, days, from, activeDay],
+  );
+  const todayWallDate = useMemo(() => businessNowWallDate(zone), [zone]);
+  const businessTzLabel = useMemo(() => getTimezoneShortLabel(zone), [zone]);
+
+  const hasScheduledJobs = scheduledEntries.length > 0 || unassigned.some((job) => job.scheduledAt);
+  const showCalendar =
+    Boolean(data && !schedule.error) &&
+    (scheduledEntries.length > 0 || (view === "crew" && people.length > 0) || (picked != null && people.length > 0));
+  const showAside = Boolean(unassigned.length) || Boolean(picked);
+  const emptyTitle = isRangeView ? "No jobs scheduled this week" : "No jobs scheduled for this day";
 
   function navigate(start: string, index = 0) {
     setFrom(start);
     setDayIndex(index);
     setPicked(null);
+    setDropError(null);
     setAnnouncement("");
     assign.reset();
   }
 
   function shift(direction: number) {
-    if (view === "week") navigate(shiftDay(from, 7 * direction));
+    if (isRangeView) navigate(shiftDay(from, 7 * direction));
     else if (dayIndex + direction < 0) navigate(shiftDay(from, -7), 6);
     else if (dayIndex + direction > 6) navigate(shiftDay(from, 7));
     else navigate(from, dayIndex + direction);
   }
 
   function pickJob(id: string, day: string) {
-    setPicked(picked === id ? null : id);
+    setPicked((current) => (current === id ? null : id));
     setKeyboardDay(day);
+    setDropError(null);
     setAnnouncement("");
     assign.reset();
   }
 
-  const conflict = assign.error instanceof PanelApiError
-    ? ((assign.error.details as { reason?: string } | undefined)?.reason ?? assign.error.message)
-    : assign.error?.message;
+  const conflict =
+    dropError ??
+    (assign.error instanceof PanelApiError
+      ? ((assign.error.details as { reason?: string } | undefined)?.reason ?? assign.error.message)
+      : assign.error?.message);
 
   function requestPlace(jobId: string, personId: string, day: string) {
-    const person = people.find((p) => p.id === personId && p.licenceStatus !== "blocked");
-    const job = unassigned.find((j) => j.id === jobId)
-      ?? agenda.flatMap((entry) => entry.jobs).find(({ job }) => job.id === jobId)?.job;
-    if (!person || !job || !days.includes(day)) return;
+    const person = people.find((p) => p.id === personId);
+    if (!person) return;
+    if (person.licenceStatus === "blocked") {
+      setDropError(`${person.name} cannot be assigned: ${person.licenceText ?? "Licence expired"}.`);
+      return;
+    }
+    const job =
+      unassigned.find((j) => j.id === jobId) ??
+      scheduledEntries.find((entry) => entry.job.id === jobId)?.job ??
+      chronoEvents.find((ev) => ev.meta.jobId === jobId)?.meta;
+    if (!job || !days.includes(day)) return;
+    setDropError(null);
     const value = [jobId, personId, day].join(":");
     if (intent.current?.value !== value) intent.current = { value, key: crypto.randomUUID() };
-    setPending({ jobId, personId, personName: person.name, jobTitle: job.work, customer: job.customerName, day, time: job.time });
+    setPending({
+      jobId,
+      personId,
+      personName: person.name,
+      jobTitle: job.work,
+      customer: job.customerName,
+      day,
+      time: job.time,
+    });
   }
 
-  function onDragStart(jobId: string) { setDraggingId(jobId); setPicked(jobId); }
-  function onDragEnd() { setDraggingId(null); setDropCell(null); }
-  function allowDrop(event: DragEvent, cell: string) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; setDropCell(cell); }
-  function onDrop(event: DragEvent, personId: string, day: string) {
-    event.preventDefault();
-    const jobId = event.dataTransfer.getData("text/plain") || draggingId || picked;
-    if (jobId) requestPlace(jobId, personId, day);
+  function handleChronoDrop(payload: EventDropPayload<ScheduleEventMeta>) {
+    const result = resolveDropAssignment(payload, people, days);
+    if (!result.ok) {
+      setDropError(result.message);
+      return;
+    }
+    requestPlace(result.jobId, result.personId, result.day);
+  }
+
+  function handleSlotSelect(payload: SlotSelectPayload) {
+    if (!picked) return;
+    const targetDay = wallDateToYmd(payload.start);
+    if (days.includes(targetDay)) {
+      setKeyboardDay(targetDay);
+    }
+    if (payload.assigneeId) {
+      requestPlace(picked, payload.assigneeId, targetDay);
+      return;
+    }
+    const pickedEvent = chronoEvents.find((ev) => ev.meta.jobId === picked);
+    if (pickedEvent) {
+      requestPlace(picked, pickedEvent.meta.personId, targetDay);
+    }
+  }
+
+  function renderScheduleEvent(ctx: EventRenderContext<ScheduleEventMeta>) {
+    const { meta } = ctx.event;
+    const isSelected = picked === meta.jobId;
+    const isConfirmed = meta.status === "ok";
+    const title = [meta.work, meta.suburb].filter(Boolean).join(", ");
+    const customerLine = meta.customerName
+      ? [meta.customerName, meta.customerPhone].filter(Boolean).join(" · ")
+      : null;
+
+    if (ctx.view === "agenda") {
+      return (
+        <div
+          className={cn(
+            "grid min-h-14 w-full gap-1 rounded-md border border-l-[3px] px-3.5 py-2.5 text-left text-sm break-words transition-colors",
+            isConfirmed
+              ? "border-border border-l-primary bg-background hover:bg-muted/50"
+              : "border-amber-200 border-l-amber-600 bg-amber-50/70 hover:bg-amber-50",
+            isSelected && "ring-2 ring-primary",
+          )}
+        >
+          <span className="text-xs font-medium tabular-nums text-muted-foreground">
+            {meta.time} · {meta.personName}
+          </span>
+          <span className="font-semibold text-foreground">{title}</span>
+          {customerLine && <span className="text-xs text-muted-foreground">{customerLine}</span>}
+          {meta.notes && <span className="whitespace-pre-line text-xs text-muted-foreground">{meta.notes}</span>}
+          {meta.licenceText && meta.licenceTone !== "ok" && (
+            <span className={cn("text-xs", LICENCE_TONE[meta.licenceTone].text)}>{meta.licenceText}</span>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className={cn(
+          "flex h-full w-full flex-col justify-start overflow-hidden rounded-md border border-l-[3px] px-2 py-1 text-left text-xs leading-[1.3] transition-colors",
+          isConfirmed
+            ? "border-border border-l-primary bg-background hover:bg-muted/50"
+            : "border-amber-200 border-l-amber-600 bg-amber-50/80 hover:bg-amber-50",
+          isSelected && "ring-2 ring-primary",
+          ctx.isDragging && "opacity-60",
+        )}
+      >
+        <div className="flex items-center gap-1 truncate">
+          <span className="font-semibold tabular-nums text-foreground">{meta.time}</span>
+          {ctx.view !== "resource" && (
+            <span className="truncate text-[11px] text-muted-foreground">· {meta.personName}</span>
+          )}
+        </div>
+        <div className="truncate font-medium text-foreground">{title}</div>
+        {customerLine && (
+          <div className="truncate text-[11px] text-muted-foreground">{customerLine}</div>
+        )}
+        {meta.notes && (
+          <div className="truncate text-[11px] text-muted-foreground">{meta.notes}</div>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -164,7 +333,9 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
         />
       }
     >
-      <p role="status" className="text-sm font-medium text-emerald-800 empty:hidden">{announcement}</p>
+      <p role="status" className="text-sm font-medium text-emerald-800 empty:hidden">
+        {announcement}
+      </p>
 
       {conflict && (
         <Alert variant="destructive">
@@ -175,7 +346,7 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto min-w-0 flex-1 basis-56">
           <h2 aria-live="polite" className="text-base font-semibold tracking-tight text-foreground">
-            {view === "week"
+            {isRangeView
               ? `${formatDay(from, "UTC")} to ${formatDay(to, "UTC")}`
               : formatDay(activeDay, "UTC")}
           </h2>
@@ -186,7 +357,8 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
             type="button"
             variant="outline"
             size="icon"
-            aria-label={view === "week" ? "Previous week" : "Previous day"}
+            className="min-h-11 min-w-11"
+            aria-label={isRangeView ? "Previous week" : "Previous day"}
             onClick={() => shift(-1)}
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
@@ -195,17 +367,23 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
             type="button"
             variant="outline"
             size="icon"
-            aria-label={view === "week" ? "Next week" : "Next day"}
+            className="min-h-11 min-w-11"
+            aria-label={isRangeView ? "Next week" : "Next day"}
             onClick={() => shift(1)}
           >
             <ChevronRight className="size-4" aria-hidden="true" />
           </Button>
-          <Button type="button" variant="outline" onClick={() => navigate(businessDay(0, new Date(), zone))}>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => navigate(businessDay(0, new Date(), zone))}
+          >
             Today
           </Button>
           <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
             <PopoverTrigger asChild>
-              <Button type="button" variant="outline" aria-label="Choose date">
+              <Button type="button" variant="outline" className="min-h-11" aria-label="Choose date">
                 <CalendarIcon className="size-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Pick date</span>
               </Button>
@@ -213,10 +391,10 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
             <PopoverContent className="w-auto p-0" align="end">
               <Calendar
                 mode="single"
-                selected={parseYmd(activeDay)}
+                selected={ymdToWallDate(activeDay)}
                 onSelect={(selectedDate) => {
                   if (!selectedDate) return;
-                  navigate(toYmd(selectedDate));
+                  navigate(wallDateToYmd(selectedDate));
                   setCalendarOpen(false);
                 }}
               />
@@ -228,18 +406,59 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
           label="Schedule view"
           options={[...VIEWS]}
           value={view}
-          onChange={(next) => { setView(next); setPicked(null); setAnnouncement(""); }}
+          onChange={(next) => {
+            setView(next);
+            setPicked(null);
+            setDropError(null);
+            setAnnouncement("");
+          }}
         />
       </div>
 
+      {data && !schedule.error && people.length > 0 && showCalendar && view !== "crew" && (
+        <section aria-label="Team roster" className="flex flex-wrap gap-2">
+          {people.map((person) => (
+            <div
+              key={person.id}
+              className="flex items-center gap-2.5 rounded-lg border bg-card px-3 py-2 text-xs"
+            >
+              <div className="min-w-0">
+                <span className="font-medium text-foreground">{person.name}</span>
+                {person.role && (
+                  <span className="ml-1.5 text-muted-foreground">{PERSON_ROLE_LABEL[person.role]}</span>
+                )}
+              </div>
+              {person.licenceText && (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 border-l pl-2.5",
+                    LICENCE_TONE[person.licenceTone].text,
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn("inline-block size-2 rounded-full", LICENCE_TONE[person.licenceTone].dot)}
+                  />
+                  {person.licenceText}
+                </span>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+
       {schedule.isLoading && <LoadingState label="Loading schedule" />}
-      {schedule.error && <ErrorState message={schedule.error.message} onRetry={() => schedule.refetch()} />}
+      {schedule.error && (
+        <ErrorState message={schedule.error.message} onRetry={() => schedule.refetch()} />
+      )}
       {data && !schedule.error && !hasScheduledJobs && !picked && (
         <EmptyState
           title={emptyTitle}
-          message={unassigned.length
-            ? "Select an unassigned job to choose a day and a team member."
-            : "Select New job to book work for a customer."}
+          message={
+            unassigned.length
+              ? "Select an unassigned job to choose a day and a team member."
+              : "Select New job to book work for a customer."
+          }
         />
       )}
 
@@ -249,130 +468,50 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
         </Alert>
       )}
 
-      <div className={cn("grid items-start gap-6", showAside && (showGrid || agenda.length > 0) && "2xl:grid-cols-[minmax(0,1fr)_300px]")}>
-        {showGrid && data ? (
-          <Card aria-label="Week schedule" tabIndex={0} className="overflow-x-auto py-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <div role="grid" aria-label="Week schedule" className="min-w-[896px]">
-              <div role="row" className="flex min-h-11 items-center border-b bg-muted/50 text-xs font-medium text-muted-foreground">
-                <span role="columnheader" className="w-36 shrink-0 px-3.5">Team member</span>
-                {dayLabels.map((label) => (
-                  <span key={label} role="columnheader" className="min-w-0 flex-1 px-2.5">{label}</span>
-                ))}
-              </div>
-              {people.map((person) => (
-                <div key={person.id} role="row" className="flex min-h-28 border-b last:border-b-0">
-                  <div role="rowheader" className="w-36 shrink-0 break-words px-3.5 py-3">
-                    <p className="text-sm font-medium text-foreground">{person.name}</p>
-                    {person.role && <p className="text-xs text-muted-foreground">{PERSON_ROLE[person.role]}</p>}
-                    {person.licenceText && (
-                      <p className={cn("mt-1.5 inline-flex items-center gap-1.5 text-xs", LICENCE_TONE[person.licenceTone].text)}>
-                        <span aria-hidden="true" className={cn("inline-block size-2 rounded-full", LICENCE_TONE[person.licenceTone].dot)} />
-                        {person.licenceText}
-                      </p>
-                    )}
-                  </div>
-                  {days.map((day, di) => {
-                    const cell = `${person.id}:${day}`;
-                    const cellJobs = scheduleJobsFor(data, person.id, day, zone);
-                    const blocked = person.licenceStatus === "blocked";
-                    const canPlace = picked != null && !blocked;
-                    return (
-                      <div
-                        key={day}
-                        role="gridcell"
-                        aria-label={blocked
-                          ? `${person.name}, ${dayLabels[di]}. Blocked: ${person.licenceText}`
-                          : `${canPlace && !cellJobs.length ? "Put here, " : ""}${person.name}, ${dayLabels[di]}`}
-                        aria-disabled={picked != null && blocked ? true : undefined}
-                        onDragOver={(e) => { if (!blocked) allowDrop(e, cell); }}
-                        onDragLeave={() => setDropCell((c) => (c === cell ? null : c))}
-                        onDrop={(e) => { if (!blocked) onDrop(e, person.id, day); }}
-                        onClick={() => { if (canPlace && picked) requestPlace(picked, person.id, day); }}
-                        className={cn(
-                          "min-w-0 flex-1 border-l p-1.5 transition-colors",
-                          canPlace && "cursor-pointer bg-muted/40 hover:bg-accent",
-                          picked != null && blocked && "cursor-not-allowed opacity-55",
-                          dropCell === cell && "bg-accent ring-2 ring-inset ring-ring",
-                        )}
-                      >
-                        {cellJobs.map((job) => (
-                          <button
-                            type="button"
-                            key={job.id}
-                            id={`job-${job.id}`}
-                            aria-pressed={picked === job.id}
-                            onClick={(event) => { event.stopPropagation(); pickJob(job.id, day); }}
-                            draggable
-                            onDragStart={(e) => { e.dataTransfer.setData("text/plain", job.id); onDragStart(job.id); }}
-                            onDragEnd={onDragEnd}
-                            className={cn(
-                              "mb-1.5 block min-h-12 w-full cursor-grab rounded-md border border-l-[3px] px-2.5 py-2 text-left text-xs leading-5 break-words transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                              job.status === "ok"
-                                ? "border-border border-l-primary bg-background hover:bg-muted/50"
-                                : "border-amber-200 border-l-amber-600 bg-amber-50/70 hover:bg-amber-50",
-                              picked === job.id && "ring-2 ring-primary",
-                            )}
-                          >
-                            <b className="font-semibold text-foreground">{job.time}</b>
-                            <br />
-                            <span className="text-foreground">{[job.work, job.suburb].filter(Boolean).join(", ")}</span>
-                            {job.customerName && (
-                              <span className="mt-0.5 block text-muted-foreground">
-                                {job.customerName}{job.customerPhone ? ` · ${job.customerPhone}` : ""}
-                              </span>
-                            )}
-                            {job.notes && <span className="mt-0.5 block text-muted-foreground">{job.notes}</span>}
-                          </button>
-                        ))}
-                        {canPlace && !cellJobs.length && (
-                          <p className="px-1 py-1.5 text-xs font-medium text-muted-foreground">Put here</p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
+      <div
+        className={cn(
+          "grid items-start gap-6",
+          showAside && showCalendar && "2xl:grid-cols-[minmax(0,1fr)_300px]",
+        )}
+      >
+        {showCalendar && data ? (
+          <Card className="min-w-0 overflow-hidden py-0">
+            <div
+              className={cn(
+                "w-full",
+                chronoView === "agenda" ? "min-h-[320px] max-h-[680px] flex flex-col" : "h-[680px]",
+              )}
+            >
+              <ChronoCalendar<ScheduleEventMeta>
+                events={chronoEvents}
+                categories={SCHEDULE_CATEGORIES}
+                assignees={chronoAssignees}
+                view={chronoView}
+                anchorDate={anchorWallDate}
+                weekDays={chronoWeekDays}
+                timeZoneLabel={businessTzLabel}
+                todayDate={todayWallDate}
+                agendaWindowDays={Math.max(1, days.length || 7)}
+                theme={SCHEDULE_CHRONO_THEME}
+                modules={{
+                  toolbar: false,
+                  sidebar: false,
+                  views: ["week", "resource", "day", "agenda"],
+                }}
+                enableDragAndDrop
+                enableResize={false}
+                enableSlotSelection={picked != null}
+                enableEventClick
+                animateEventJoin={false}
+                slots={{ renderEvent: renderScheduleEvent }}
+                onViewChange={(next) => setView(fromChronoView(next))}
+                onAnchorDateChange={(nextDate) => navigate(wallDateToYmd(nextDate))}
+                onEventClick={(event) => pickJob(event.meta.jobId, event.meta.day)}
+                onEventDrop={handleChronoDrop}
+                onSlotSelect={handleSlotSelect}
+              />
             </div>
           </Card>
-        ) : agenda.length > 0 ? (
-          <div className="min-w-0 space-y-4">
-            {agenda.map(({ day, jobs }) => (
-              <Card key={day} aria-label={`Schedule for ${formatDay(day, "UTC")}`} className="gap-0 overflow-hidden py-0">
-                {view === "week" && (
-                  <CardHeader className="border-b bg-muted/40 px-4 py-2.5">
-                    <h3 className="text-sm font-semibold text-foreground">{formatDay(day, "UTC")}</h3>
-                  </CardHeader>
-                )}
-                <CardContent className="divide-y p-0">
-                  {jobs.map(({ job, person }) => (
-                    <button
-                      key={job.id}
-                      type="button"
-                      id={`job-${job.id}`}
-                      aria-pressed={picked === job.id}
-                      className={cn(
-                        "grid min-h-14 w-full gap-1 px-4 py-3 text-left text-sm break-words transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                        picked === job.id && "bg-accent",
-                      )}
-                      onClick={() => pickJob(job.id, day)}
-                    >
-                      <span className="text-xs font-medium tabular-nums text-muted-foreground">{job.time} · {person.name}</span>
-                      <span className="font-semibold text-foreground">{[job.work, job.suburb].filter(Boolean).join(", ")}</span>
-                      {job.customerName && (
-                        <span className="text-xs text-muted-foreground">
-                          {[job.customerName, job.customerPhone].filter(Boolean).join(" · ")}
-                        </span>
-                      )}
-                      {job.notes && <span className="whitespace-pre-line text-xs text-muted-foreground">{job.notes}</span>}
-                      {person.licenceText && person.licenceTone !== "ok" && (
-                        <span className={cn("text-xs", LICENCE_TONE[person.licenceTone].text)}>{person.licenceText}</span>
-                      )}
-                    </button>
-                  ))}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
         ) : null}
 
         {data && showAside && (
@@ -391,10 +530,12 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
                         id={`job-${job.id}`}
                         type="button"
                         aria-pressed={picked === job.id}
-                        draggable
-                        onDragStart={(e) => { e.dataTransfer.setData("text/plain", job.id); onDragStart(job.id); }}
-                        onDragEnd={onDragEnd}
-                        onClick={() => pickJob(job.id, job.scheduledAt ? businessDay(0, new Date(job.scheduledAt), zone) : activeDay)}
+                        onClick={() =>
+                          pickJob(
+                            job.id,
+                            job.scheduledAt ? businessDay(0, new Date(job.scheduledAt), zone) : activeDay,
+                          )
+                        }
                         className={cn(
                           "flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-sm break-words transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                           picked === job.id && "bg-accent",
@@ -405,10 +546,14 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
                             {[job.work, job.suburb].filter(Boolean).join(", ")}
                           </span>
                           {job.customerName && (
-                            <span className="block break-words text-xs text-muted-foreground">{job.customerName}</span>
+                            <span className="block break-words text-xs text-muted-foreground">
+                              {job.customerName}
+                            </span>
                           )}
                           <span className="mt-0.5 block text-xs text-muted-foreground">
-                            {job.scheduledAt ? `${formatDay(job.scheduledAt, zone)} · ${job.time}` : "No time yet"}
+                            {job.scheduledAt
+                              ? `${formatDay(job.scheduledAt, zone)} · ${job.time}`
+                              : "No time yet"}
                           </span>
                         </span>
                       </button>
@@ -435,7 +580,9 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
                         onChange={(event) => setKeyboardDay(event.target.value)}
                       >
                         {days.map((d, i) => (
-                          <NativeSelectOption key={d} value={d}>{dayLabels[i]}</NativeSelectOption>
+                          <NativeSelectOption key={d} value={d}>
+                            {dayLabels[i]}
+                          </NativeSelectOption>
                         ))}
                       </NativeSelect>
                     </div>
@@ -448,16 +595,21 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="h-auto max-w-full whitespace-normal break-words py-2"
+                            className="h-auto min-h-11 max-w-full whitespace-normal break-words py-2"
                             disabled={blocked}
                             aria-label={blocked ? `${p.name} is blocked: ${p.licenceText}` : p.name}
                             onClick={() => {
                               if (!blocked && picked) {
-                                requestPlace(picked, p.id, days.includes(keyboardDay) ? keyboardDay : days[0]!);
+                                requestPlace(
+                                  picked,
+                                  p.id,
+                                  days.includes(keyboardDay) ? keyboardDay : days[0]!,
+                                );
                               }
                             }}
                           >
-                            {p.name}{blocked ? ` · ${p.licenceText}` : ""}
+                            {p.name}
+                            {blocked ? ` · ${p.licenceText}` : ""}
                           </Button>
                         );
                       })}
@@ -483,13 +635,21 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
         onConfirm={() => {
           if (!pending || !intent.current) return;
           assign.mutate(
-            { jobId: pending.jobId, profileId: pending.personId, day: pending.day, idempotencyKey: intent.current.key },
+            {
+              jobId: pending.jobId,
+              profileId: pending.personId,
+              day: pending.day,
+              idempotencyKey: intent.current.key,
+            },
             {
               onSuccess: () => {
                 intent.current = null;
                 focusJob.current = `job-${pending.jobId}`;
-                setDayIndex(days.indexOf(pending.day));
-                setAnnouncement(`${pending.jobTitle} assigned to ${pending.personName} on ${formatDay(pending.day, "UTC")}.`);
+                const nextIdx = days.indexOf(pending.day);
+                if (nextIdx >= 0) setDayIndex(nextIdx);
+                setAnnouncement(
+                  `${pending.jobTitle} assigned to ${pending.personName} on ${formatDay(pending.day, "UTC")}.`,
+                );
                 setPending(null);
                 setPicked(null);
               },
@@ -502,7 +662,9 @@ export function ScheduleBoard({ initialDay }: { initialDay?: string }) {
           <strong className="text-foreground">{pending?.jobTitle}</strong>
           {pending?.customer && ` for ${pending.customer}`} will be assigned to{" "}
           <strong className="text-foreground">{pending?.personName}</strong> on{" "}
-          <strong className="text-foreground">{pending ? formatDay(pending.day, "UTC") : ""}</strong>
+          <strong className="text-foreground">
+            {pending ? formatDay(pending.day, "UTC") : ""}
+          </strong>
           {pending?.time && ` at ${pending.time} (${zone})`} and appear on their schedule in the app.
         </p>
       </ConfirmDialog>

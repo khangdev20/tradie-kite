@@ -28,6 +28,7 @@
     "@tanstack/react-query": "^5.0.0",
     "@tradiemate/auth": "*",
     "@tradiemate/business-db": "*",
+    "@tradiemate/chronokit": "*",
     "@tradiemate/contracts": "*",
     "@tradiemate/site-schema": "*",
     "@tradiemate/site-sections": "*",

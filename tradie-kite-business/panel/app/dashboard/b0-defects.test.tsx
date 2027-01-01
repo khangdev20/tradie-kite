@@ -210,11 +210,11 @@ describe('D2 / D8 / D10: Schedule', () => {
     expect(String(callsTo(fn, '/v1/schedule')[0]![0])).toContain('from=2026-12-05&to=2026-12-11')
   })
 
-  it('assigning by clicking a cell sends that column day and a key', async () => {
+  it('assigning a picked job sends the selected day and an Idempotency-Key', async () => {
     const fn = mockFetch((url) => (url.includes('/assignment') ? ok({ ok: true }) : ok(schedule)))
     renderPage(<ScheduleBoard />)
     fireEvent.click(await screen.findByText('Outdoor tap, Red Hill'))
-    fireEvent.click(screen.getByRole('gridcell', { name: 'Put here, Dave, Thu, 3 Dec' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dave' }))
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Assign' }))
     await waitFor(() => expect(callsTo(fn, '/assignment', 'PUT')).toHaveLength(1))
     const call = callsTo(fn, '/assignment', 'PUT')[0]!

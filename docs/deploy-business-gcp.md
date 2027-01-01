@@ -77,6 +77,7 @@ git archive HEAD | tar -x -C "$D/src"
     -w packages/domain \
     -w packages/contracts \
     -w packages/auth \
+    -w packages/chronokit \
     -w packages/site-schema \
     -w packages/site-sections \
     -w packages/ui \
@@ -85,10 +86,12 @@ git archive HEAD | tar -x -C "$D/src"
   npm run build -w packages/domain
   npm run build -w packages/contracts
   npm run build -w packages/auth
+  npm run build -w packages/chronokit
   npm run build -w packages/site-schema
   npm run build -w packages/site-sections
   npm run build -w packages/ui
   npm run build -w tradie-kite-business/db
+  npm test -w packages/chronokit
   npm run type-check -w tradie-kite-business/panel
   npm test -w tradie-kite-business/panel
   npm run test:server -w tradie-kite-business/panel
@@ -105,11 +108,13 @@ git archive HEAD | tar -x -C "$D/src"
   )
 
   cp package.json package-lock.json "$D/image/"
-  for w in packages/domain packages/contracts packages/auth packages/site-schema packages/site-sections packages/ui tradie-kite-business/db; do
+  for w in packages/domain packages/contracts packages/auth packages/chronokit packages/site-schema packages/site-sections packages/ui tradie-kite-business/db; do
     mkdir -p "$D/image/$w"
     cp -R "$w/dist" "$w/package.json" "$D/image/$w/"
   done
   cp packages/domain/trade-specialties.json "$D/image/packages/domain/"
+  mkdir -p "$D/image/packages/chronokit/src"
+  cp -R packages/chronokit/src/styles "$D/image/packages/chronokit/src/"
   mkdir -p "$D/image/packages/ui/src"
   cp -R packages/ui/src/styles "$D/image/packages/ui/src/"
 
@@ -151,6 +156,7 @@ RUN npm ci --omit=dev --no-audit --no-fund \
     -w packages/domain \
     -w packages/contracts \
     -w packages/auth \
+    -w packages/chronokit \
     -w packages/site-schema \
     -w packages/site-sections \
     -w packages/ui \

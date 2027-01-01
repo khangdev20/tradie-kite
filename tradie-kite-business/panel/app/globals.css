@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@tradiemate/chronokit/styles.css";
+@source "../../../packages/chronokit/src";
 
 @custom-variant dark (&:is(.dark *));
 

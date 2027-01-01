@@ -262,3 +262,33 @@ describe('ADR-0156 · Schedule operations', () => {
     expect(JSON.parse(saves[0][1]?.body as string).customerId).toBe(customer.id)
   })
 })
+
+describe('ADR-0179 · ChronoKit Schedule views', () => {
+  it('switches cleanly between Week, Crew (Resource), Day, and Agenda views with resize disabled', async () => {
+    mockFetch((url) => (url.includes('/schedule') ? ok(schedule) : ok({})))
+    renderPage()
+
+    // Default desktop Week view uses ChronoKit TimeGridView and disables duration resize handles
+    await screen.findByTestId('calendar-week-view')
+    expect(screen.queryByRole('separator')).toBeNull()
+
+    // Crew view renders ChronoKit ResourceView with columns for Dave and blocked Sam
+    fireEvent.click(screen.getByRole('radio', { name: 'Crew' }))
+    expect(screen.getByTestId('calendar-resource-view')).toBeTruthy()
+    expect(screen.getByTestId(`resource-header-${uuid('2')}`).textContent).toContain('Dave')
+    expect(screen.getByTestId(`resource-header-${uuid('3')}`).textContent).toContain('Sam')
+    expect(screen.getByTestId(`resource-header-${uuid('3')}`).textContent).toContain('Licence expired')
+    expect(screen.queryByRole('separator')).toBeNull()
+
+    // Day view renders ChronoKit Day TimeGridView
+    fireEvent.click(screen.getByRole('radio', { name: 'Day' }))
+    expect(screen.getByTestId('calendar-day-view')).toBeTruthy()
+
+    // Agenda view renders ChronoKit AgendaView without a grid role and preserves job-<id> button
+    fireEvent.click(screen.getByRole('radio', { name: 'Agenda' }))
+    expect(screen.getByTestId('calendar-agenda-view')).toBeTruthy()
+    expect(screen.queryByRole('grid')).toBeNull()
+    const agendaJob = screen.getByRole('button', { name: /18:30.*Dave.*Hot water/ })
+    expect(agendaJob.id).toBe(`job-${uuid('7')}`)
+  })
+})
