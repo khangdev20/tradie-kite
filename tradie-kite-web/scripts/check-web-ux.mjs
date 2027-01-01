@@ -867,9 +867,11 @@ test("the single monthly report keeps each amount intact and separated at double
   }
 });
 
-// ADR-0155. Run with the server's WEB_APP_URL set to WEB_TEST_ORIGIN and sign-in configured.
+// ADR-0155 / 0177. Share the server's HTTPS WEB_APP_URL and BUSINESS_PANEL_URL
+// with this test. Browser navigation stays on loopback, with the add-on disabled.
 test("Solo has a fixed sign-in destination and survives provider failure and account setup", async (t) => {
   const { page, button, link } = await session(t);
+  const webOrigin = new URL(process.env.WEB_APP_URL || origin).origin;
   const headers = {
     "access-control-allow-origin": origin,
     "access-control-allow-credentials": "true",
@@ -895,9 +897,10 @@ test("Solo has a fixed sign-in destination and survives provider failure and acc
     return (await request).postDataJSON();
   }
   const solo = await providerRequest("intent=solo");
-  assert.equal(solo.callbackURL, origin + "/billing");
-  assert.equal(solo.errorCallbackURL, origin + "/sign-in?intent=solo&error=provider");
-  await page.goto(solo.errorCallbackURL);
+  assert.equal(solo.callbackURL, webOrigin + "/billing");
+  const providerError = "/sign-in?intent=solo&error=provider";
+  assert.equal(solo.errorCallbackURL, webOrigin + providerError);
+  await page.goto(origin + providerError);
   await link("Start free here").press("Enter");
   await page.waitForURL(origin + "/join?intent=solo");
   await page.getByRole("heading", { name: "Licences and insurance" }).waitFor();
@@ -914,15 +917,20 @@ test("Solo has a fixed sign-in destination and survives provider failure and acc
 
   const fallback = await providerRequest("intent=solo&intent=other");
   const callback = new URL(fallback.callbackURL);
+  assert.equal(callback.origin, webOrigin);
   assert.equal(callback.pathname, "/sign-in/complete");
   const panel = new URL(callback.searchParams.get("return_to"));
+  if (process.env.BUSINESS_PANEL_URL) assert.equal(panel.origin, new URL(process.env.BUSINESS_PANEL_URL).origin);
   assert.equal(panel.pathname, "/dashboard");
   const direct = new URL((await providerRequest("", "")).callbackURL);
   assert.equal(direct.searchParams.get("return_to"), panel.href);
-  for (const route of ["/sites", "/dashboard/customers?customer=example"]) {
-    const destination = new URL(route, panel.origin).href;
-    const result = new URL((await providerRequest("", destination)).callbackURL);
-    assert.equal(result.searchParams.get("return_to"), destination);
+  for (const [requested, expected] of [
+    ["/sites", "/dashboard"],
+    ["/dashboard/schedule", "/dashboard/schedule"],
+    ["/dashboard/customers?customer=example", "/dashboard/customers?customer=example"],
+  ]) {
+    const result = new URL((await providerRequest("", new URL(requested, panel.origin).href)).callbackURL);
+    assert.equal(result.searchParams.get("return_to"), new URL(expected, panel.origin).href);
   }
   assert(!fallback.callbackURL.includes("outside.invalid"));
   assert.equal(await link("Start free here").getAttribute("href"), "/join");
