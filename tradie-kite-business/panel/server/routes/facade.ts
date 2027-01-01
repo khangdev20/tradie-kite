@@ -31,6 +31,8 @@ import {
   panelJobCreateBodySchema,
   panelJobCreatedSchema,
   panelQuoteDetailSchema,
+  priceBookItemSchema, priceBookQuerySchema, priceBookRevisionSchema, priceBookUpdateSchema,
+  priceBookPageSchema, priceBookSavedSchema,
   panelQuoteDraftSchema,
   panelQuoteLinkSchema,
   panelQuoteSavedSchema,
@@ -111,6 +113,8 @@ async function checkedCore<T>(schema: z.ZodType<T>, call: () => Promise<T>, unav
           throw new ApiError(code, 'The owner needs to complete business setup before continuing.')
         case 'SUBSCRIPTION_LIMIT_REACHED':
           throw new ApiError(code, 'Your business has reached its monthly job limit.')
+        case 'PRICE_BOOK_NOT_FOUND': throw notFound('This Price Book item is no longer available.')
+        case 'PRICE_BOOK_CHANGED': throw conflict('This item changed. Cancel and reopen it to review the latest price.')
         case 'CUSTOMER_NOT_FOUND': throw notFound('This customer is no longer available.')
         case 'CUSTOMER_AMBIGUOUS': {
           const details = z.object({ candidates: z.array(customerCandidateSchema) }).safeParse(error.details)
@@ -435,6 +439,41 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
     const { orgId, ctx } = await financeContext(request)
     const query = parse(reportsQuerySchema, request.query, 'query')
     return checkedCore(reportsSummarySchema, () => core.getReports(orgId, query, ctx), 'Could not load the report.')
+  })
+
+  app.get('/v1/price-book', async (request, reply) => {
+    const { orgId, profileId } = await app.requireSession(request, true)
+    if (request.headers['x-expected-profile-id'] !== profileId) {
+      throw new ApiError('PROFILE_CHANGED', 'Check your active profile and try again.')
+    }
+    reply.header('Cache-Control', 'private, no-store')
+    const query = parse(priceBookQuerySchema, request.query, 'price book search')
+    return checkedCore(priceBookPageSchema, () => core.listPriceBook(orgId, query, ctxOf(request, profileId)),
+      'Could not load Price Book. Try again.')
+  })
+
+  app.post('/v1/price-book', async (request, reply) => {
+    const { orgId, profileId } = await app.requireRole(request, [...WRITE_ROLES])
+    const item = parse(priceBookItemSchema, request.body, 'price book item')
+    const key = intentKey(request)
+    const result = await checkedCore(priceBookSavedSchema, () => core.createPriceBookItem(orgId, item, key, ctxOf(request, profileId)))
+    return reply.code(201).send(result)
+  })
+
+  app.put('/v1/price-book/:id', async request => {
+    const { orgId, profileId } = await app.requireRole(request, [...WRITE_ROLES])
+    const id = paramId(request)
+    const body = parse(priceBookUpdateSchema, request.body, 'price book update')
+    const key = intentKey(request)
+    return checkedCore(priceBookSavedSchema, () => core.updatePriceBookItem(orgId, id, body, key, ctxOf(request, profileId)))
+  })
+
+  app.delete('/v1/price-book/:id', async request => {
+    const { orgId, profileId } = await app.requireRole(request, [...WRITE_ROLES])
+    const id = paramId(request)
+    const { revision } = parse(priceBookRevisionSchema, request.query, 'price book revision')
+    const key = intentKey(request)
+    return checkedCore(priceBookSavedSchema, () => core.archivePriceBookItem(orgId, id, revision, key, ctxOf(request, profileId)))
   })
 
   // —— Quotes ——

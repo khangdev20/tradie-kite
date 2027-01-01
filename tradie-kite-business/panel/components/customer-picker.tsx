@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
+import { useDebouncedSearch } from '../lib/use-debounced-search'
 import type { CustomerDetail } from '../lib/api/facade'
 import { useCustomers } from '../lib/queries/facade'
 import { EntryField } from './form-dialog'
@@ -9,16 +10,6 @@ import { ErrorState, LoadingState } from './states'
 import { Button } from './ui/button'
 
 export type PickedCustomer = Pick<CustomerDetail, 'id' | 'name' | 'phone' | 'suburb' | 'address'>
-
-export function useCustomerSearch() {
-  const [query, setQuery] = useState('')
-  const [search, setSearch] = useState('')
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(query.trim()), 250)
-    return () => clearTimeout(timer)
-  }, [query])
-  return { query, setQuery, search, searching: query.trim() !== search }
-}
 
 export function CustomerPicker({ value, onChange, error, locked = false }: {
   value: PickedCustomer | null
@@ -60,7 +51,7 @@ export function CustomerPicker({ value, onChange, error, locked = false }: {
 }
 
 function CustomerResults({ error, onSelect }: { error?: string; onSelect: (customer: PickedCustomer) => void }) {
-  const { query, setQuery, search, searching } = useCustomerSearch()
+  const { query, setQuery, search, searching } = useDebouncedSearch()
   const customers = useCustomers(false, search)
   return (
     <div className="space-y-2">

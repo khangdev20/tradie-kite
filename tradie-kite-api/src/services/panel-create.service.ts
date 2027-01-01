@@ -26,6 +26,7 @@ const owner = alias(tradies, 'owner')
 
 export async function requirePanelActor(exec: typeof db | DbTransaction, org: ResolvedOrg, profileId: string) {
   const query = exec.select({
+    tradeType: owner.tradeType, gstRegistered: organisations.gstRegistered,
     accountId: profiles.accountId, role: profiles.role, onboarded: owner.isOnboarded, timezone: organisations.timezone,
   }).from(organisations)
     .innerJoin(owner, eq(owner.id, organisations.ownerId))

@@ -4,6 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useCallback } from 'react'
 import type { ScheduleJobBody, PanelCustomerCreateBody, PanelInvoicePreviewBody, PanelJobCreateBody } from '@tradiemate/contracts/panel'
 import {
+  fetchPriceBook, changePriceBook, type PriceBookChange,
   createCustomer, createJob,
   createInvoice, fetchInvoiceJobs, fetchInvoiceJob, fetchInvoice, issueInvoice, previewInvoice, shareInvoice,
   type InvoiceActionInput, type CreateInvoiceInput,
@@ -228,6 +229,29 @@ export function useReports(period: string) {
     queryFn: () => fetchReports(profileId, period), enabled: role === 'owner',
   })
 }
+export function usePriceBook(search: string) {
+  const { orgId, profileId } = usePanelSession()
+  const query = useInfiniteQuery({
+    queryKey: scopedKey(orgId, profileId, 'price-book', search),
+    queryFn: ({ pageParam }) => fetchPriceBook(profileId, search, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: last => last.nextCursor ?? undefined,
+    staleTime: 0,
+  })
+  return { ...query, items: query.data?.pages.flatMap(page => page.items) ?? [],
+    gstRegistered: query.data?.pages[0].gstRegistered }
+}
+
+export function useChangePriceBook() {
+  const { orgId, profileId } = usePanelSession()
+  const qc = useQueryClient()
+  return useMutation({
+    ...directWrite,
+    mutationFn: ({ change, key }: { change: PriceBookChange; key: string }) => changePriceBook(profileId, change, key),
+    onSettled: () => qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'price-book') }),
+  })
+}
+
 export function useQuotesSummary() {
   const { orgId, profileId } = usePanelSession()
   return useQuery({ queryKey: scopedKey(orgId, profileId, 'quotes-summary'), queryFn: () => fetchQuotesSummary(profileId) })

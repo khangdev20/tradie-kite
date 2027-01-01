@@ -124,11 +124,11 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     path: string,
     body: unknown,
     opts: { idempotencyKey: string; actorProfileId?: string; requestId?: string },
-    method: 'PUT' | 'PATCH' = 'PUT',
+    method: 'PUT' | 'PATCH' | 'DELETE' = 'PUT',
   ): Promise<T> {
     const headers: Record<string, string> = {
       ...authHeader,
-      'content-type': 'application/json',
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       'idempotency-key': opts.idempotencyKey,
     }
     if (opts.actorProfileId) headers['x-actor-profile-id'] = opts.actorProfileId
@@ -238,6 +238,13 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
       put(`${org(orgId)}/jobs/${encodeURIComponent(jobId)}/schedule`, body, { idempotencyKey, ...ctx }, 'PATCH'),
     assignJob: (orgId, jobId, body, idempotencyKey, ctx) =>
       put(`${org(orgId)}/jobs/${encodeURIComponent(jobId)}/assignment`, body, { idempotencyKey, ...ctx }),
+    listPriceBook: (orgId, query, ctx) => get(`${org(orgId)}/price-book`, query, ctx),
+    createPriceBookItem: (orgId, item, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/price-book`, item, { idempotencyKey, ...ctx }),
+    updatePriceBookItem: (orgId, id, body, idempotencyKey, ctx) =>
+      put(`${org(orgId)}/price-book/${encodeURIComponent(id)}`, body, { idempotencyKey, ...ctx }),
+    archivePriceBookItem: (orgId, id, revision, idempotencyKey, ctx) =>
+      put(withQuery(`${org(orgId)}/price-book/${encodeURIComponent(id)}`, { revision }), undefined, { idempotencyKey, ...ctx }, 'DELETE'),
     createQuote: (orgId, body, idempotencyKey, ctx) =>
       post(`${org(orgId)}/quotes`, body, { idempotencyKey, ...ctx }),
     updateQuote: (orgId, id, body, idempotencyKey, ctx) =>

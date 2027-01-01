@@ -3,6 +3,7 @@
  * Core validates responses; business parses what it receives.
  */
 import { z } from 'zod'
+import { calculateFromTotal } from '@tradiemate/domain'
 
 const uuid = z.string().uuid()
 const isoDateTime = z.string().datetime({ offset: true })
@@ -500,6 +501,58 @@ export const panelQuoteLineSchema = z.object({
   unitPriceCents: z.number().int().min(0).max(999999999),
   kind: z.enum(['labour', 'material', 'call_out']),
 }).strict()
+
+const priceBookBase = z.object({
+  name: z.string().trim().min(1).max(250),
+  gstIncluded: z.boolean(),
+})
+const kitLine = panelQuoteLineSchema.extend({ kind: z.enum(['labour', 'material']) })
+const priceBookValue = z.discriminatedUnion('itemKind', [
+  priceBookBase.extend({
+    itemKind: z.enum(['LABOUR', 'MATERIAL']),
+    unitPriceCents: panelQuoteLineSchema.shape.unitPriceCents,
+  }).strict(),
+  priceBookBase.extend({
+    itemKind: z.literal('KIT'),
+    kitLines: z.array(kitLine).min(2).max(50),
+  }).strict(),
+])
+export const priceBookItemSchema = priceBookValue.refine(item => priceBookTotal(item) <= 2147483647, { message: 'Kit total is too large.' })
+
+export type PriceBookItem = z.infer<typeof priceBookValue>
+export type KitLine = z.infer<typeof kitLine>
+
+export function priceBookTotal(item: PriceBookItem): number {
+  if (item.itemKind !== 'KIT') return item.unitPriceCents
+  // Match Core's per-line rounding with quantities in thousandths.
+  return item.kitLines.reduce((sum, line) =>
+    sum + Math.round(Math.round(line.quantity * 1000) * line.unitPriceCents / 1000), 0)
+}
+
+/** Copy values once. Both document editors expect prices before GST. */
+export function priceBookLines(item: PriceBookItem, gstRegistered: boolean): KitLine[] {
+  const lines: KitLine[] = item.itemKind === 'KIT' ? item.kitLines : [{
+    kind: item.itemKind === 'LABOUR' ? 'labour' : 'material',
+    description: item.name, quantity: 1, unitPriceCents: item.unitPriceCents,
+  }]
+  return lines.map(line => ({
+    ...line,
+    unitPriceCents: calculateFromTotal(line.unitPriceCents, gstRegistered && item.gstIncluded).subtotal,
+  }))
+}
+
+export const priceBookQuerySchema = cursorQuerySchema.extend({ q: z.string().trim().max(100).optional() }).strict()
+export const priceBookRevisionSchema = z.object({ revision: z.string().regex(/^[a-f0-9]{64}$/) }).strict()
+export const priceBookUpdateSchema = priceBookRevisionSchema.extend({ item: priceBookItemSchema })
+export const priceBookSavedSchema = z.object({ id: uuid })
+export const priceBookEntrySchema = priceBookUpdateSchema.extend({ id: uuid })
+export const priceBookPageSchema = z.object({
+  items: z.array(priceBookEntrySchema), nextCursor: uuid.nullable(), gstRegistered: z.boolean(),
+})
+export type PriceBookEntry = z.infer<typeof priceBookEntrySchema>
+export type PriceBookPage = z.infer<typeof priceBookPageSchema>
+export type PriceBookQuery = z.infer<typeof priceBookQuerySchema>
+export type PriceBookUpdate = z.infer<typeof priceBookUpdateSchema>
 
 export const panelQuoteDraftSchema = z.object({
   customerId: uuid,

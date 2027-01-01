@@ -77,6 +77,8 @@ import {
   panelJobCreateBodySchema,
   panelJobCreatedSchema,
   panelQuoteDetailSchema,
+  priceBookItemSchema, priceBookQuerySchema, priceBookRevisionSchema, priceBookUpdateSchema,
+  priceBookPageSchema, priceBookSavedSchema,
   panelQuoteDraftSchema,
   panelQuoteLinkSchema,
   panelQuoteSavedSchema,
@@ -198,6 +200,10 @@ const schemas: Record<string, JsonSchema> = {
   QuotesSummary: toSchema(quotesSummarySchema),
   QuotesPage: toSchema(cursorPageSchema(quoteListItemSchema)),
   QuoteDetail: toSchema(panelQuoteDetailSchema),
+  PriceBookPage: toSchema(priceBookPageSchema),
+  PriceBookItem: toSchema(priceBookItemSchema),
+  PriceBookUpdate: toSchema(priceBookUpdateSchema),
+  PriceBookSaved: toSchema(priceBookSavedSchema),
   QuoteDraft: toSchema(panelQuoteDraftSchema),
   QuoteSaved: toSchema(panelQuoteSavedSchema),
   QuoteUpdate: toSchema(panelQuoteUpdateSchema),
@@ -665,6 +671,24 @@ export const panelOpenApiDocument = {
           period: { type: 'string', enum: ['week', 'month', 'quarter', 'year'] },
           from: { type: 'string', format: 'date' },
         },
+      }),
+    },
+    '/v1/price-book': {
+      get: op('Search active labour, materials and kits', {
+        tag: 'Facade', expectedProfile: true, response: 'PriceBookPage',
+        query: { ...cursorQuery, q: toSchema(priceBookQuerySchema.shape.q) },
+      }),
+      post: op('Save a price or kit', {
+        tag: 'Facade', intent: true, status: '201', body: 'PriceBookItem', response: 'PriceBookSaved',
+      }),
+    },
+    '/v1/price-book/{id}': {
+      put: op('Replace a price or kit at the supplied revision', {
+        tag: 'Facade', intent: true, params: { id: idParam }, body: 'PriceBookUpdate', response: 'PriceBookSaved',
+      }),
+      delete: op('Archive a price or kit', {
+        tag: 'Facade', intent: true, params: { id: idParam }, response: 'PriceBookSaved',
+        requiredQuery: { revision: toSchema(priceBookRevisionSchema.shape.revision) },
       }),
     },
     '/v1/quotes/summary': {

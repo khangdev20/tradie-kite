@@ -6,7 +6,7 @@ import { z } from "zod";
 import { useSearchParams } from "next/navigation";
 import { useCustomers, useCustomer, useCustomerJobs, useSaveCustomerNotes } from "../../../lib/queries/facade";
 import { toCustomerRow, toCustomerHistoryRow, type CustomerRow } from "../../../lib/adapters/customers";
-import { useCustomerSearch } from "../../../components/customer-picker";
+import { useDebouncedSearch } from "../../../lib/use-debounced-search";
 import { DataRow, DataTable, type DataColumn } from "../../../components/data-table";
 import { SearchField, TextareaField } from "../../../components/form-controls";
 import { FormDialog, useIntentKey } from "../../../components/form-dialog";
@@ -59,7 +59,7 @@ function Directory({ linkedCustomer }: { linkedCustomer: string | null }) {
   const previousRow = useRef<HTMLElement | null>(null);
   const [filter, setFilter] = useState<Filter>("All");
   const [owingOnly, setOwingOnly] = useState(false);
-  const { query, setQuery, search, searching } = useCustomerSearch();
+  const { query, setQuery, search, searching } = useDebouncedSearch();
   const customers = useCustomers(owingOnly && showMoney, search);
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState("");

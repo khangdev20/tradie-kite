@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Plus } from 'lucide-react'
 import { z } from 'zod'
+import { PriceBookButton } from '../../../components/price-book'
 import { PanelPage } from '../../../components/panel-page'
 import { ErrorState, ForbiddenState, LoadingState } from '../../../components/states'
 import { SummaryMetrics } from '../../../components/summary-metrics'
@@ -42,10 +43,13 @@ function OwnerPayments({ linkedId }: { linkedId?: string }) {
     <PanelPage
       title="Payments"
       actions={
-        <Button type="button" onClick={() => setOpen('new')}>
-          <Plus className="size-4" aria-hidden="true" />
-          New invoice
-        </Button>
+        <>
+          <PriceBookButton />
+          <Button type="button" onClick={() => setOpen('new')}>
+            <Plus className="size-4" aria-hidden="true" />
+            New invoice
+          </Button>
+        </>
       }
     >
       {open === 'new' ? (

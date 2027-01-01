@@ -5,7 +5,8 @@ import { panelQuoteDraftSchema, type PanelQuoteDetail } from '@tradiemate/contra
 import { CustomerPicker, type PickedCustomer } from '../../../components/customer-picker'
 import { FormDialog, useIntentKey, type FormIssues } from '../../../components/form-dialog'
 import { LoadMore } from '../../../components/load-more'
-import { PriceLines, editableLine, priceInput, lineIssue } from '../../../components/price-lines'
+import { DocumentLines } from '../../../components/price-book'
+import { editableLine, priceInput, lineIssue } from '../../../components/price-lines'
 import { ErrorState, LoadingState } from '../../../components/states'
 import { Alert, AlertDescription } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
@@ -116,7 +117,8 @@ export function QuoteDraft({ initial, onSaved, onCancel, onReload, gstRegistered
           {customer && <QuoteJob customerId={customer.id} value={jobId} onChange={setJobId} initial={initial} />}
         </>
       )}
-      <PriceLines lines={lines} setLines={setLines} issues={issues} />
+      <DocumentLines lines={lines} setLines={setLines} issues={issues}
+        gstRegistered={gstRegistered} onInserted={() => setIssues({})} />
       <p className="text-xs text-muted-foreground">
         {gstRegistered ? 'Enter prices before GST. ' : ''}Saving calculates the total. You can review it before creating a link.
       </p>

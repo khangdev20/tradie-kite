@@ -233,6 +233,31 @@ describe('ADR-0156 · Invoice operations', () => {
     expect(writes()).toHaveLength(0)
   })
 
+  it('adds a Price Book item after approved lines and keeps the accepted amount locked', async () => {
+    const { writes } = setup(url => {
+      if (url === jobsUrl + '/' + job.jobId) return Response.json({ ...job, acceptedQuotes: [quote] })
+      if (url === '/v1/price-book') return Response.json({ items: [{
+        id: uuid('2'), revision: 'b'.repeat(64),
+        item: { name: 'Extra cable', itemKind: 'MATERIAL', gstIncluded: false, unitPriceCents: 1000 },
+      }], gstRegistered: true, nextCursor: null })
+    })
+    await click('New invoice')
+    await click(/Choose Outdoor lights/)
+    await click('Add from Price Book')
+    await click(/Extra cable/)
+    expect(await screen.findByDisplayValue('Extra cable')).toBeTruthy()
+    expect(screen.getAllByLabelText('Quantity')).toHaveLength(1)
+    change('Quantity', '1.25')
+    await click('Review invoice')
+    await waitFor(() => expect(writes()).toHaveLength(1))
+    expect(JSON.parse(writes()[0][1].body as string)).toMatchObject({
+      quoteId: quote.id, expectedGstRegistered: true, items: [
+        { description: 'Install lights', quantity: 1, unitPriceCents: 10000 },
+        { description: 'Extra cable', quantity: 1.25, unitPriceCents: 1000 },
+      ],
+    })
+  })
+
   it('requires a choice, preserves approved lines, previews extras and confirms the Core total before numbering', async () => {
     const other = { ...quote, id: uuid('7'), items: [{ ...quote.items[0], description: 'Replace switch' }] }
     const { writes } = setup((url, init) => {

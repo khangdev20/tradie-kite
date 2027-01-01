@@ -7,6 +7,7 @@ import { quoteReference } from '@tradiemate/contracts/panel'
 import { Plus } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { LoadMore } from '../../../components/load-more'
+import { PriceBookButton } from '../../../components/price-book'
 import { PanelPage } from '../../../components/panel-page'
 import { SegmentedControl } from '../../../components/segmented-control'
 import { EmptyState, ErrorState, LoadingState } from '../../../components/states'
@@ -52,10 +53,13 @@ function QuotesContent({ linked }: { linked: string | null }) {
     <PanelPage
       title="Quotes"
       actions={
-        <Button type="button" onClick={() => setOpen('new')}>
-          <Plus className="size-4" aria-hidden="true" />
-          New quote
-        </Button>
+        <>
+          <PriceBookButton />
+          <Button type="button" onClick={() => setOpen('new')}>
+            <Plus className="size-4" aria-hidden="true" />
+            New quote
+          </Button>
+        </>
       }
     >
       {open === 'new' ? (

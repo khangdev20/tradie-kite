@@ -187,6 +187,36 @@ describe('ADR-0156 · Quote operations', () => {
     return { qc, writes: () => calls.mock.calls.filter(([, init]) => init.method === 'POST' || init.method === 'PUT') }
   }
 
+  it('searches kit lines, replaces only the blank row and saves editable copies without catalog metadata', async () => {
+    const item = { name: 'Repair kit', itemKind: 'KIT', gstIncluded: true, kitLines: [
+      { kind: 'labour', description: 'Fitting', quantity: 1.25, unitPriceCents: 11000 },
+      { kind: 'material', description: 'Valve', quantity: 2, unitPriceCents: 550 },
+    ] }
+    const { writes } = setup((url, init) => {
+      if (url === '/v1/price-book') return Response.json({ items: [], gstRegistered: true, nextCursor: null })
+      if (url === '/v1/price-book?q=valve') return Response.json({
+        items: [{ id: uuid('4'), revision: 'a'.repeat(64), item }], gstRegistered: true, nextCursor: null,
+      })
+      if (url === '/v1/quotes' && init.method === 'POST') return Response.json({ id: quote.id, updatedAt: draft.updatedAt })
+    })
+    fireEvent.click(button('New quote'))
+    fireEvent.click(await screen.findByRole('button', { name: /0412 345 678/ }))
+    fireEvent.click(button('Add from Price Book'))
+    await screen.findByText(/No saved items/)
+    change('Search Price Book', 'valve')
+    fireEvent.click(await screen.findByRole('button', { name: /Repair kit/ }))
+    expect((await screen.findAllByLabelText('Description')).length).toBe(2)
+    expect(screen.getByDisplayValue('100.00')).toBeTruthy()
+    fireEvent.change(screen.getByDisplayValue('5.00'), { target: { value: '7.25' } })
+    fireEvent.click(button('Add line'))
+    fireEvent.click(button('Remove line 3'))
+    fireEvent.click(button('Save draft'))
+    await waitFor(() => expect(writes()).toHaveLength(1))
+    expect(JSON.parse(writes()[0][1].body as string).items).toEqual([
+      { ...item.kitLines[0], unitPriceCents: 10000 }, { ...item.kitLines[1], unitPriceCents: 725 },
+    ])
+  })
+
   it('creates a draft with an upcoming job and exact cents, then reviews the server totals separately', async () => {
     const { writes } = setup((url, init) => url === '/v1/quotes' && init.method === 'POST'
       ? Response.json({ id: quote.id, updatedAt: draft.updatedAt }) : undefined)

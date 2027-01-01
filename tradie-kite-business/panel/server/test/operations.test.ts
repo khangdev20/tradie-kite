@@ -131,6 +131,54 @@ describe('Panel operations (ADR-0156)', () => {
   })
 })
 
+describe('Panel Price Book (ADR-0173)', () => {
+  it('keeps a conflicting or archived item distinct from a network failure', async () => {
+    const fetchCore = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ error: { code: 'PRICE_BOOK_CHANGED' } }, { status: 409 }))
+      .mockResolvedValueOnce(Response.json({ error: { code: 'PRICE_BOOK_NOT_FOUND' } }, { status: 404 }))
+    vi.stubGlobal('fetch', fetchCore)
+    const app = buildApp(options('owner'))
+    try {
+      const payload = { revision: 'a'.repeat(64), item: { itemKind: 'LABOUR', name: 'Fit', unitPriceCents: 123, gstIncluded: false } }
+      const write = () => app.inject({ method: 'PUT', url: '/v1/price-book/' + jobId, headers, payload })
+      expect((await write()).statusCode).toBe(409)
+      expect((await write()).statusCode).toBe(404)
+    } finally { await app.close() }
+  })
+
+  it.each(['owner', 'manager'] as const)('shares prices with the active %s without a website', async role => {
+    const id = jobId
+    const item = { itemKind: 'MATERIAL', name: 'Valve', unitPriceCents: 5500, gstIncluded: true }
+    const revision = 'a'.repeat(64)
+    const page = { items: [{ id, revision, item }], nextCursor: null, gstRegistered: true }
+    const fetchCore = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(result(page)).mockResolvedValueOnce(result({ id }))
+      .mockResolvedValueOnce(result({ id })).mockResolvedValueOnce(result({ id }))
+    vi.stubGlobal('fetch', fetchCore)
+    const app = buildApp(options(role))
+    try {
+      const url = '/v1/price-book'
+      expect((await app.inject({ url, headers: { ...headers, 'x-expected-profile-id': orgId } })).statusCode).toBe(409)
+      expect((await app.inject({ method: 'POST', url, headers, payload: { ...item, orgId } })).statusCode).toBe(422)
+      const listed = await app.inject({ url: url + '?q=valve', headers })
+      expect(listed.headers['cache-control']).toContain('no-store')
+      expect(listed.json()).toEqual(page)
+      expect((await app.inject({ method: 'POST', url, headers, payload: item })).statusCode).toBe(201)
+      const path = url + '/' + id
+      expect((await app.inject({ method: 'PUT', url: path, headers, payload: { revision, item } })).statusCode).toBe(200)
+      const noBody = { cookie: headers.cookie, origin, 'idempotency-key': 'remove-one', 'x-expected-profile-id': profileId }
+      expect((await app.inject({ method: 'DELETE', url: path + '?revision=' + revision, headers: noBody })).statusCode).toBe(200)
+      expect(fetchCore).toHaveBeenCalledTimes(4)
+      for (const [url, init] of fetchCore.mock.calls) {
+        expect(String(url)).toContain('/internal/orgs/' + orgId + '/price-book')
+        expect(init?.headers).toMatchObject({ 'x-actor-profile-id': profileId })
+      }
+      expect(fetchCore.mock.calls[3][1]).toMatchObject({ method: 'DELETE', headers: { 'idempotency-key': 'remove-one' } })
+      expect(String(fetchCore.mock.calls[3][0])).toContain(id + '?revision=' + revision)
+    } finally { await app.close() }
+  })
+})
+
 describe('Panel quotes (ADR-0156)', () => {
   const id = '55555555-5555-4555-8555-555555555555'
   const updatedAt = '2026-12-30T10:00:00.000Z'

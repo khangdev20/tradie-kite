@@ -73,13 +73,14 @@ type FormDialogProps = {
   issues?: FormIssues
   dirty?: boolean
   hideCancel?: boolean
+  wide?: boolean
   onBack?: () => void
   disabled?: boolean
 }
 
 /** Mount while open. Escape and Cancel share the same pending and draft checks. */
 export function FormDialog({
-  title, submitLabel, children, onSubmit, onCancel, onBack, pending, error, issues, dirty, disabled, hideCancel,
+  title, submitLabel, children, onSubmit, onCancel, onBack, pending, error, issues, dirty, disabled, hideCancel, wide,
 }: FormDialogProps) {
   const dialog = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -126,7 +127,7 @@ export function FormDialog({
         ref={dialog}
         showCloseButton={false}
         aria-describedby={undefined}
-        className="max-h-[90dvh] overflow-y-auto p-0 sm:max-w-lg"
+        className={`max-h-[90dvh] overflow-y-auto p-0 ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'}`}
         onOpenAutoFocus={event => { event.preventDefault(); focusStep() }}
         onEscapeKeyDown={event => {
           if (pending) {

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  priceBookPageSchema, priceBookSavedSchema, type PriceBookItem, type PriceBookUpdate,
   customerDetailSchema,
   customerJobSchema,
   customerSummarySchema,
@@ -172,6 +173,27 @@ export function fetchOverview(profileId: string) {
 export function fetchReports(profileId: string, period: string) {
   return request(`/v1/reports?period=${encodeURIComponent(period)}`, forProfile(profileId), { schema: reportsSummarySchema })
 }
+export function fetchPriceBook(profileId: string, q: string, cursor?: string) {
+  const params = new URLSearchParams()
+  if (q) params.set('q', q)
+  if (cursor) params.set('cursor', cursor)
+  return request(`/v1/price-book${params.size ? `?${params}` : ''}`, forProfile(profileId), { schema: priceBookPageSchema })
+}
+
+export type PriceBookChange =
+  | { method: 'POST'; body: PriceBookItem }
+  | { method: 'PUT'; id: string; body: PriceBookUpdate }
+  | { method: 'DELETE'; id: string; revision: string }
+
+export function changePriceBook(profileId: string, change: PriceBookChange, idempotencyKey: string) {
+  const path = change.method === 'POST' ? '' : '/' + encodeURIComponent(change.id)
+  const query = change.method === 'DELETE' ? '?revision=' + encodeURIComponent(change.revision) : ''
+  return request('/v1/price-book' + path + query, {
+    method: change.method, ...forProfile(profileId),
+    body: change.method === 'DELETE' ? undefined : JSON.stringify(change.body),
+  }, { schema: priceBookSavedSchema, idempotencyKey })
+}
+
 export function fetchQuotesSummary(profileId: string) {
   return request('/v1/quotes/summary', forProfile(profileId), { schema: quotesSummarySchema })
 }

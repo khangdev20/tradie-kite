@@ -29,6 +29,7 @@ import {
   panelInvoiceCreateBodySchema,
   panelInvoicePreviewBodySchema,
   panelJobCreateBodySchema,
+  priceBookItemSchema, priceBookQuerySchema, priceBookRevisionSchema, priceBookUpdateSchema,
   panelQuoteDraftSchema,
   panelQuoteShareSchema,
   panelQuoteUpdateSchema,
@@ -61,6 +62,7 @@ import { InternalOrgService, type ResolvedOrg } from '../../services/internal-or
 import { InternalFacadeService } from '../../services/internal-facade.service'
 import { db } from '../../config/db'
 import { createPanelRecord, requirePanelOwner } from '../../services/panel-create.service'
+import { changePriceBook, listPriceBook } from '../../services/panel-price-book.service'
 import { getPanelQuote, markQuoteSent, savePanelQuote, sharePanelQuote } from '../../services/panel-quote.service'
 import {
   changePanelInvoice, getInvoiceJob, getPanelInvoice, listInvoiceJobs, previewPanelInvoice,
@@ -495,6 +497,36 @@ export async function internalRoutes(fastify: FastifyInstance) {
     const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
     const query = parseOrThrow(scheduleQuerySchema, request.query, 'query')
     const data = scheduleResponseSchema.parse(await InternalFacadeService.schedule(org, query))
+    return reply.send({ success: true, data })
+  })
+
+  fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/price-book', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const query = parseOrThrow(priceBookQuerySchema, request.query, 'price book search')
+    const data = await listPriceBook(org, requirePanelProfileId(request), query)
+    return reply.header('Cache-Control', 'private, no-store').send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/price-book', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const item = parseOrThrow(priceBookItemSchema, request.body, 'price book item')
+    const data = await changePriceBook(org, panelCreateContext(request), { action: 'price_book.created', item })
+    return reply.code(201).send({ success: true, data })
+  })
+
+  fastify.put<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/price-book/:id', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const id = requireUuid(request.params.id, 'price book id')
+    const update = parseOrThrow(priceBookUpdateSchema, request.body, 'price book update')
+    const data = await changePriceBook(org, panelCreateContext(request), { action: 'price_book.updated', id, ...update })
+    return reply.send({ success: true, data })
+  })
+
+  fastify.delete<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/price-book/:id', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(requireUuid(request.params.orgId, 'organisation id'))
+    const id = requireUuid(request.params.id, 'price book id')
+    const { revision } = parseOrThrow(priceBookRevisionSchema, request.query, 'price book revision')
+    const data = await changePriceBook(org, panelCreateContext(request), { action: 'price_book.archived', id, revision })
     return reply.send({ success: true, data })
   })
 

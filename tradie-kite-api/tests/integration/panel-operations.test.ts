@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { priceBookLines } from '@tradiemate/contracts'
 import type { FastifyInstance } from 'fastify'
 import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -534,6 +535,60 @@ describe.skipIf(!fixtureUrl)('ADR-0156 Panel operations', () => {
     })
   })
 
+  const book = (method: 'POST' | 'PUT' | 'GET' | 'DELETE', path = '', payload?: object,
+    profileId = manager, key: string = randomUUID(), orgId = owner.orgId) => api.inject({
+    method, remoteAddress: '127.0.0.80', url: `/internal/orgs/${orgId}/price-book${path}`, payload,
+    headers: { ...auth, 'idempotency-key': key, 'x-actor-profile-id': profileId },
+  })
+  const kit = { name: 'Tap kit', itemKind: 'KIT', gstIncluded: true, kitLines: [
+    { description: 'Install mixer', kind: 'labour', quantity: 1.5, unitPriceCents: 11000 },
+    { description: 'Washer', kind: 'material', quantity: 2, unitPriceCents: 550 },
+  ] }
+
+  it('scopes Price Book paging, edits, retries and soft deletion to the current owner or manager', async () => {
+    const item = { name: 'Visit', itemKind: 'LABOUR', gstIncluded: false, unitPriceCents: 6500 }
+    for (const profile of [tradie, other.profileId]) {
+      expect((await book('GET', '', undefined, profile)).statusCode).toBe(403)
+      expect((await book('POST', '', item, profile)).statusCode).toBe(403)
+    }
+    for (const invalid of [
+      { ...item, orgId: other.orgId }, { ...item, unitPriceCents: -1 }, { ...item, kitLines: kit.kitLines },
+      { ...kit, kitLines: kit.kitLines.slice(0, 1) }, { ...kit, kitLines: [kit, kit] },
+      { ...kit, kitLines: Array(51).fill(kit.kitLines[0]) },
+      { ...kit, kitLines: kit.kitLines.map(line => ({ ...line, quantity: 1.0001 })) },
+      { ...kit, kitLines: kit.kitLines.map(line => ({ ...line, quantity: 99999, unitPriceCents: 999999999 })) },
+    ]) expect((await book('POST', '', invalid)).statusCode).toBe(422)
+
+    const key = randomUUID()
+    const [saved, retried] = await Promise.all([book('POST', '', item, manager, key), book('POST', '', item, manager, key)])
+    expect(saved.statusCode, saved.body).toBe(201)
+    const { id } = saved.json().data
+    expect(retried.json().data).toEqual({ id })
+    expect((await book('POST', '', kit, manager, key)).statusCode).toBe(409)
+    await sql`insert into parts_library_items (org_id, trade_type, name, default_price_cents)
+      values (${owner.orgId}, 'OTHER', 'Bolts', 55), (null, 'OTHER', 'Global', 90)`
+    const first = (await book('GET', '?limit=1', undefined, owner.profileId)).json().data
+    expect(first.items[0].item).toEqual({ name: 'Bolts', itemKind: 'MATERIAL', gstIncluded: true, unitPriceCents: 55 })
+    const page = (await book('GET', '?limit=1&cursor=' + first.nextCursor)).json().data
+    expect(page).toMatchObject({ items: [{ id, item }], nextCursor: null })
+    const { revision } = page.items[0]
+    const edit = { revision, item: { ...item, unitPriceCents: 8500 } }
+    expect((await book('GET', '', undefined, other.profileId, randomUUID(), other.orgId)).json().data.items).toEqual([])
+    expect((await book('PUT', '/' + id, edit, other.profileId, randomUUID(), other.orgId)).statusCode).toBe(404)
+    expect((await book('PUT', '/' + id, edit, owner.profileId)).statusCode).toBe(200)
+    expect((await book('PUT', '/' + id, { revision, item })).statusCode).toBe(409)
+    expect((await book('DELETE', '/' + id + '?revision=' + revision)).statusCode).toBe(409)
+    const latest = (await book('GET', '?q=visit')).json().data.items[0]
+    const remove = () => book('DELETE', '/' + id + '?revision=' + latest.revision, undefined, manager, key)
+    expect((await remove()).statusCode).toBe(200)
+    expect((await remove()).statusCode).toBe(200)
+    expect((await book('GET', '?q=visit')).json().data.items).toEqual([])
+    expect(await sql`select is_active from parts_library_items where id = ${id}`).toEqual([{ is_active: false }])
+    expect(await sql`select action from audit_log where entity_id = ${id} order by action`).toEqual([
+      { action: 'price_book.archived' }, { action: 'price_book.created' }, { action: 'price_book.updated' },
+    ])
+  })
+
   describe('owner invoices', () => {
     let client = 150
     beforeEach(() => { client++ })
@@ -559,6 +614,41 @@ describe.skipIf(!fixtureUrl)('ADR-0156 Panel operations', () => {
         values (${owner.orgId}, ${quote.id}, ${description}, 1.25, 'labour', 8000, 10000, 1000)`
       return quote.id as string
     }
+
+    it('keeps saved quote and invoice values after a shared kit is repriced and archived', async () => {
+      await sql`update organisations set abn = '10000000000', gst_registered = true where id = ${owner.orgId}`
+      const job = await invoiceJob('Price Book')
+      const saved = await book('POST', '', kit)
+      expect(saved.statusCode, saved.body).toBe(201)
+      const catalog = (await book('GET', '?q=WASHER')).json().data
+      expect(catalog.gstRegistered).toBe(true)
+      const [{ id, item, revision }] = catalog.items
+      expect(item).toEqual(kit)
+      const items = priceBookLines(item, catalog.gstRegistered)
+      expect(items.map(line => line.unitPriceCents)).toEqual([10000, 500])
+      const quote = await api.inject({
+        method: 'POST', url: `/internal/orgs/${owner.orgId}/quotes`, remoteAddress: '127.0.0.80',
+        headers: { ...auth, 'x-actor-profile-id': manager, 'idempotency-key': randomUUID() },
+        payload: { customerId: job.customerId, items },
+      })
+      expect(quote.statusCode, quote.body).toBe(201)
+      items[1].quantity = 3
+      const invoice = await request('invoices', {
+        ...job, expectedGstRegistered: true, expectedTotalCents: 18150,
+        items: items.map(({ description, quantity, unitPriceCents }) => ({ description, quantity, unitPriceCents })),
+      })
+      expect(invoice.statusCode, invoice.body).toBe(201)
+      const updated = await book('PUT', '/' + id, { revision, item: { ...kit,
+        kitLines: kit.kitLines.map(line => ({ ...line, unitPriceCents: 100 })) } })
+      expect(updated.statusCode, updated.body).toBe(200)
+      const latest = (await book('GET', '?q=washer')).json().data.items[0]
+      expect((await book('DELETE', '/' + id + '?revision=' + latest.revision)).statusCode).toBe(200)
+      expect(await sql`select total_cents, gst_cents from quotes where id = ${quote.json().data.id}`)
+        .toEqual([{ total_cents: 17600, gst_cents: 1600 }])
+      expect((await request('invoices/' + invoice.json().data.id)).json().data)
+        .toMatchObject({ totalCents: 18150, gstCents: 1650, items: [{ unitPriceCents: 10000 }, { quantity: 3, unitPriceCents: 500 }] })
+      await sql`update organisations set abn = null, gst_registered = false where id = ${owner.orgId}`
+    })
 
     it('requires a verified owner for every operation, including previews, details and job selection', async () => {
       const body = await invoiceJob('Access')

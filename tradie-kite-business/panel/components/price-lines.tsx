@@ -33,14 +33,18 @@ export function editableLine(item?: PriceLine, key = 0): EditableLine {
 }
 
 /** Parse whole cents from digits. Leave rounding and the calculation of GST to Core. */
-export function priceInput(line: EditableLine): PriceLine {
-  const price = line.unitPrice.trim()
+export function unitPriceCents(value: string) {
+  const price = value.trim()
   const [dollars, fraction = ''] = price.split('.')
+  return /^(?:\d+|\d*\.\d{1,2})$/.test(price) ? Number(dollars + fraction.padEnd(2, '0')) : NaN
+}
+
+export function priceInput(line: EditableLine): PriceLine {
   const quantity = line.quantity.trim()
   return {
     kind: line.kind, description: line.description.trim(),
     quantity: /^(?:\d+|\d*\.\d{1,3})$/.test(quantity) ? Number(quantity) : NaN,
-    unitPriceCents: /^(?:\d+|\d*\.\d{1,2})$/.test(price) ? Number(dollars + fraction.padEnd(2, '0')) : NaN,
+    unitPriceCents: unitPriceCents(line.unitPrice),
   }
 }
 
@@ -50,17 +54,18 @@ export function lineIssue(field: string) {
   return 'Enter a description.'
 }
 
-export function PriceLines({ lines, setLines, issues, max = 50, min = 1, showKind = true }: {
+export function PriceLines({ lines, setLines, issues, max = 50, min = 1, showKind = true, kit = false }: {
   lines: EditableLine[]
   setLines: Dispatch<SetStateAction<EditableLine[]>>
   issues: FormIssues
   max?: number
   min?: number
   showKind?: boolean
+  kit?: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
   const focusIndex = useRef<number | null>(null)
-  const nextKey = useRef(Math.max(0, ...lines.map(line => line.key + 1)))
+  const nextKey = Math.max(0, ...lines.map(line => line.key + 1))
 
   useEffect(() => {
     if (focusIndex.current === null) return
@@ -79,49 +84,51 @@ export function PriceLines({ lines, setLines, issues, max = 50, min = 1, showKin
       {lines.map((line, index) => (
         <fieldset key={line.key} className="min-w-0 space-y-3 border-t pt-3">
           <legend className="pr-2 text-xs font-semibold text-muted-foreground">Line {index + 1}</legend>
-          {showKind && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label htmlFor={`line-kind-${line.key}`} className="text-sm font-medium text-foreground">
-                Type
-              </Label>
-              <NativeSelect
-                id={`line-kind-${line.key}`}
-                className="w-40 max-w-full"
-                value={line.kind}
-                onChange={event => edit(index, { kind: event.target.value as PriceLine['kind'] })}
-              >
-                {Object.entries(kinds).map(([key, label]) => (
-                  <NativeSelectOption key={key} value={key}>{label}</NativeSelectOption>
-                ))}
-              </NativeSelect>
+          <div className={kit ? 'grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)_15rem]' : 'space-y-3'}>
+            {showKind && (
+              <div className={kit ? 'space-y-1.5' : 'flex flex-wrap items-center justify-between gap-2'}>
+                <Label htmlFor={`line-kind-${line.key}`} className="text-sm font-medium text-foreground">
+                  Type
+                </Label>
+                <NativeSelect
+                  id={`line-kind-${line.key}`}
+                  className={kit ? 'w-32' : 'w-40 max-w-full'}
+                  value={line.kind}
+                  onChange={event => edit(index, { kind: event.target.value as PriceLine['kind'] })}
+                >
+                  {Object.entries(kinds).filter(([kind]) => !kit || kind !== 'call_out').map(([key, label]) => (
+                    <NativeSelectOption key={key} value={key}>{label}</NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
+            )}
+            <EntryField
+              label="Description"
+              name="description"
+              maxLength={250}
+              required
+              value={line.description}
+              onChange={event => edit(index, { description: event.target.value })}
+              error={issues[`items.${index}.description`]}
+            />
+            <div className="grid min-w-0 grid-cols-1 gap-3 min-[360px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <EntryField
+                label="Quantity"
+                inputMode="decimal"
+                required
+                value={line.quantity}
+                onChange={event => edit(index, { quantity: event.target.value })}
+                error={issues[`items.${index}.quantity`]}
+              />
+              <EntryField
+                label="Unit price (AUD)"
+                inputMode="decimal"
+                required
+                value={line.unitPrice}
+                onChange={event => edit(index, { unitPrice: event.target.value })}
+                error={issues[`items.${index}.unitPriceCents`]}
+              />
             </div>
-          )}
-          <EntryField
-            label="Description"
-            name="description"
-            maxLength={250}
-            required
-            value={line.description}
-            onChange={event => edit(index, { description: event.target.value })}
-            error={issues[`items.${index}.description`]}
-          />
-          <div className="grid min-w-0 grid-cols-1 gap-3 min-[360px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-            <EntryField
-              label="Quantity"
-              inputMode="decimal"
-              required
-              value={line.quantity}
-              onChange={event => edit(index, { quantity: event.target.value })}
-              error={issues[`items.${index}.quantity`]}
-            />
-            <EntryField
-              label="Unit price (AUD)"
-              inputMode="decimal"
-              required
-              value={line.unitPrice}
-              onChange={event => edit(index, { unitPrice: event.target.value })}
-              error={issues[`items.${index}.unitPriceCents`]}
-            />
           </div>
           {lines.length > min && (
             <Button
@@ -148,7 +155,7 @@ export function PriceLines({ lines, setLines, issues, max = 50, min = 1, showKin
         disabled={lines.length >= max}
         onClick={() => {
           focusIndex.current = lines.length
-          const item = editableLine(undefined, nextKey.current++)
+          const item = editableLine(undefined, nextKey)
           setLines(current => [...current, item])
         }}
       >

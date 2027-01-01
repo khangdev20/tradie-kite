@@ -27,6 +27,7 @@ import type {
   PanelCustomerCreated,
   PanelJobCreateBody,
   PanelJobCreated,
+  PriceBookQuery, PriceBookItem, PriceBookUpdate, PriceBookPage,
   PanelQuoteDraft,
   PanelQuoteUpdate,
   PanelQuoteShare,
@@ -146,6 +147,10 @@ export interface CoreApiClient {
   scheduleJob(orgId: string, jobId: string, body: ScheduleJobBody, key: string, ctx: CoreCallContext): Promise<{ ok: true }>
   enquiryJobs?(orgId: string, ids: string[], ctx: CoreCallContext): Promise<EnquiryJobs>
   assignJob(orgId: string, jobId: string, body: { profileId: string; day: string }, idempotencyKey: string, ctx?: CoreCallContext): Promise<{ ok: true }>
+  listPriceBook(orgId: string, query: PriceBookQuery, ctx: CoreCallContext): Promise<PriceBookPage>
+  createPriceBookItem(orgId: string, item: PriceBookItem, key: string, ctx: CoreCallContext): Promise<{ id: string }>
+  updatePriceBookItem(orgId: string, id: string, body: PriceBookUpdate, key: string, ctx: CoreCallContext): Promise<{ id: string }>
+  archivePriceBookItem(orgId: string, id: string, revision: string, key: string, ctx: CoreCallContext): Promise<{ id: string }>
   createQuote(orgId: string, body: PanelQuoteDraft, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteSaved>
   updateQuote(orgId: string, id: string, body: PanelQuoteUpdate, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteSaved>
   shareQuote(orgId: string, id: string, body: PanelQuoteShare, idempotencyKey: string, ctx: CoreCallContext): Promise<PanelQuoteLink>
@@ -176,6 +181,7 @@ export function unsupportedCoreFacade(): Pick<
   | 'listReviews' | 'getPanelContext' | 'updateCustomerNotes' | 'scheduleJob' | 'assignJob' | 'nudgeQuotes'
   | 'replyToReview' | 'remindInvoice' | 'switchProfile'
   | 'createCustomer' | 'createJob'
+  | 'listPriceBook' | 'createPriceBookItem' | 'updatePriceBookItem' | 'archivePriceBookItem'
   | 'getQuote' | 'createQuote' | 'updateQuote' | 'shareQuote' | 'markQuoteSent'
   | 'listInvoiceJobs' | 'getInvoiceJob' | 'getInvoice' | 'previewInvoice' | 'createInvoice' | 'issueInvoice' | 'shareInvoice'
 > {
@@ -198,6 +204,10 @@ export function unsupportedCoreFacade(): Pick<
     getQuotesSummary: notWired('getQuotesSummary'),
     listQuotes: notWired('listQuotes'),
     getQuote: notWired('getQuote'),
+    listPriceBook: notWired('listPriceBook'),
+    createPriceBookItem: notWired('createPriceBookItem'),
+    updatePriceBookItem: notWired('updatePriceBookItem'),
+    archivePriceBookItem: notWired('archivePriceBookItem'),
     createQuote: notWired('createQuote'),
     updateQuote: notWired('updateQuote'),
     shareQuote: notWired('shareQuote'),

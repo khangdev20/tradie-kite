@@ -9,10 +9,11 @@ import { usePanelSession } from '../../panel-session'
 import { useCreateInvoice, useInvoiceJob, useInvoiceJobs, usePreviewInvoice } from '../../../lib/queries/facade'
 import { PanelApiError } from '../../../lib/api'
 import { formatAUD, formatDate } from '../../../lib/format'
-import { useCustomerSearch } from '../../../components/customer-picker'
+import { useDebouncedSearch } from '../../../lib/use-debounced-search'
 import { FormDialog, EntryField, useIntentKey, type FormIssues } from '../../../components/form-dialog'
 import { LoadMore } from '../../../components/load-more'
-import { PriceLines, SavedLines, editableLine, lineIssue, priceInput } from '../../../components/price-lines'
+import { DocumentLines } from '../../../components/price-book'
+import { SavedLines, editableLine, lineIssue, priceInput } from '../../../components/price-lines'
 import { ErrorState, LoadingState } from '../../../components/states'
 import { Button } from '../../../components/ui/button'
 import { InvoiceBreakdown } from './InvoiceBreakdown'
@@ -21,7 +22,7 @@ type DraftActions = { onCancel: () => void; onOpen: (invoiceId: string, job: Pan
 
 export function InvoiceDraft({ onCancel, onOpen }: DraftActions) {
   const [selected, setSelected] = useState<PanelInvoiceJob>()
-  const { query, setQuery, search, searching } = useCustomerSearch()
+  const { query, setQuery, search, searching } = useDebouncedSearch()
   const jobs = useInvoiceJobs(search)
 
   if (selected) {
@@ -339,7 +340,9 @@ function EditDraft({ initial, onCancel, onOpen, onBack }: DraftActions & {
       {(quote || !acceptedQuotes.length) && (
         <div className="space-y-3">
           {job.gstRegistered && <p className="text-xs text-muted-foreground">Enter prices before GST.</p>}
-          <PriceLines
+          <DocumentLines
+            gstRegistered={job.gstRegistered}
+            onInserted={() => setIssues({})}
             lines={lines}
             setLines={setLines}
             issues={issues}
