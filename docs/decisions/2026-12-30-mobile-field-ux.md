@@ -70,7 +70,7 @@ Truyền ngày lịch địa phương dạng `YYYY-MM-DD` từ ô ngày sang New
 
 ##### [05 · Nói rõ tác dụng của thao tác khởi hành](../design/2026-12-30-mobile-field-audit/index.html#case-05)
 
-Với ca `UPCOMING` đủ quyền theo dõi và có mạng, hiện tên, số rút gọn và khả năng gửi SMS kèm liên kết vị trí trước khi vuốt. Có nút xác nhận tương đương cho người không vuốt được. **Start work now** nêu rõ chuyển thẳng sang `IN_PROGRESS` tại chỗ, không theo dõi. Giữ [điều kiện chia sẻ vị trí](complete/2026-12-13-customer-live-tracking-completion.md).
+Với ca `UPCOMING` đủ quyền theo dõi và có mạng, hiện tên, số rút gọn và khả năng gửi SMS kèm liên kết vị trí trước khi vuốt. Theo [ADR-0186](2027-01-02-mobile-trip-tap-confirmation.md), người không vuốt được có thể chạm hoặc kích hoạt chính thanh này để mở hộp xác nhận. **Start work now** nêu rõ chuyển thẳng sang `IN_PROGRESS` tại chỗ, không theo dõi. Giữ [điều kiện chia sẻ vị trí](complete/2026-12-13-customer-live-tracking-completion.md).
 
 **Nghiệm thu** — Hủy hoặc bắt đầu tại chỗ không gọi khởi hành. Thiếu số thì không hứa gửi. Phân biệt `smsSent` đúng, sai và chưa rõ, không suy diễn khách đã nhận hoặc tự gửi lại khi mất phản hồi.
 
@@ -163,7 +163,7 @@ Giữ cùng quy tắc dữ liệu, khóa thu tiền, bảo vệ nội dung và �
 
 ### 3.2. Keyboard & Navigation
 
-- Thứ tự Tab và Shift+Tab theo trình tự đọc, tiêu điểm luôn thấy được khi bật bàn phím. Enter hoặc Space kích hoạt đúng nút. Không thêm phím tắt toàn cục. Có nút thay cử chỉ vuốt với cùng thông tin và mức xác nhận.
+- Thứ tự Tab và Shift+Tab theo trình tự đọc, tiêu điểm luôn thấy được khi bật bàn phím. Enter hoặc Space kích hoạt đúng nút. Không thêm phím tắt toàn cục. Có cách kích hoạt không cần vuốt với cùng thông tin và mức xác nhận.
 - Giữ tiêu điểm trong bảng chọn hoặc hộp thoại. Escape, Back Android và vuốt iOS đóng lớp trên cùng, tôn trọng điều kiện giữ nháp và trả tiêu điểm về nút mở. Khi nhập sai, đưa đến trường lỗi đầu tiên. Sau khi thử lại, đưa đến kết quả hoặc bước tiếp theo.
 
 ### 3.3. Visual, Cognitive & Motor

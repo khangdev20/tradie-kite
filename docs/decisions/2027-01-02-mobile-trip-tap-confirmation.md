@@ -1,17 +1,17 @@
 # ADR-0186 · Dùng chung thanh chia sẻ hành trình cho cả vuốt và chạm
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Ở màn Job có thể chia sẻ hành trình, bỏ nút Start trip riêng. Giữ thanh Slide to share trip và Start work now. Giữ thông tin người nhận cùng cảnh báo chia sẻ vị trí trước khi thao tác.
-- [ ] Vuốt đủ vẫn khởi hành như hiện tại. Chạm thanh, dùng bàn phím hoặc kích hoạt qua trình đọc màn hình mở cùng hộp xác nhận. Đặt chỉ dẫn ngắn về cách chạm cạnh thông tin chia sẻ.
-- [ ] Thay riêng cách thực hiện phương án không cần vuốt ở mục 05 của [ADR-0149](2026-12-30-mobile-field-ux.md). Giữ nguyên mọi thanh thao tác khác, màu, theme và điều kiện chia sẻ.
+- [x] Ở màn Job có thể chia sẻ hành trình, bỏ nút Start trip riêng. Giữ thanh Slide to share trip và Start work now. Giữ thông tin người nhận cùng cảnh báo chia sẻ vị trí trước khi thao tác.
+- [x] Vuốt đủ vẫn khởi hành như hiện tại. Chạm thanh, dùng bàn phím hoặc kích hoạt qua trình đọc màn hình mở cùng hộp xác nhận. Đặt chỉ dẫn ngắn về cách chạm cạnh thông tin chia sẻ.
+- [x] Thay riêng cách thực hiện phương án không cần vuốt ở mục 05 của [ADR-0149](2026-12-30-mobile-field-ux.md). Giữ nguyên mọi thanh thao tác khác, màu, theme và điều kiện chia sẻ.
 
 ## Serious impacts
 
-- [ ] Chạm nhầm có thể làm lộ vị trí của thợ cho khách. Chạm chỉ mở xác nhận. Hủy, vuốt thiếu hoặc ngắt cử chỉ không khởi hành. Giữ kiểm tra lại hồ sơ, công việc và người nhận trước khi gửi, chống kích hoạt trùng.
-- [ ] Người khó kéo có thể mất cách khởi hành. Cho phép chạm trên chính thanh, có hướng dẫn nhìn thấy được, hỗ trợ kích hoạt bằng công nghệ trợ năng. Giữ cách bắt đầu làm tại chỗ độc lập.
+- [x] Chạm nhầm có thể làm lộ vị trí của thợ cho khách. Chạm chỉ mở xác nhận. Hủy, vuốt thiếu hoặc ngắt cử chỉ không khởi hành. Giữ kiểm tra lại hồ sơ, công việc và người nhận trước khi gửi, chống kích hoạt trùng.
+- [x] Người khó kéo có thể mất cách khởi hành. Cho phép chạm trên chính thanh, có hướng dẫn nhìn thấy được, hỗ trợ kích hoạt bằng công nghệ trợ năng. Giữ cách bắt đầu làm tại chỗ độc lập.
 
 ## Metadata
 
@@ -57,7 +57,7 @@ Giữ vùng chạm ít nhất 44 × 44 pt trên iOS và 48 × 48 dp trên Androi
 
 ## 5. Human Sign-off
 
-- **Decision** `PENDING_HUMAN_APPROVAL`
-- **Approver** Chờ chủ sản phẩm
-- **Date approved** Chưa duyệt
-- **Notes / Attached conditions** Chủ sản phẩm muốn giữ hai thao tác và hỗ trợ người không thể vuốt.
+- **Decision** `APPROVED`
+- **Approver** Chủ sản phẩm trong cuộc trò chuyện
+- **Date approved** 02/01/2027
+- **Notes / Attached conditions** “Duyệt ADR-0186, triển khai”. Giữ hai thao tác và hỗ trợ người không thể vuốt.
