@@ -17,8 +17,9 @@ Build the Panel independently of the Website Add-on. [The repository priority](.
 | [ADR-0177](./2027-01-01-business-panel-cloud-run-and-web-sign-in.md) | `APPROVED` | Deploy the Panel to GCP Dev, verify the service, then attach the domain through a Cloudflare Worker. Retain Web sign-in. |
 | [ADR-0178](./2027-01-01-business-panel-default-shadcn-ui.md) | `APPROVED` | Rebuild the standalone Panel UI with shadcn/ui New York and Neutral, preserving business behaviour. |
 | [ADR-0179](./2027-01-01-business-panel-schedule-chronokit.md) | `APPROVED` | Integrate ChronoKit (`packages/chronokit`) into the Business Panel Schedule screen with Neutral theme, timezone adapter and keyboard fallback. |
-| [ADR-0179](./2027-01-01-business-panel-light-dashboard.md) | `PENDING_HUMAN_APPROVAL` | Light dashboard with page and action search, KPI trends and a weekly revenue chart for the owner. |
+| [ADR-0179](./2027-01-01-business-panel-light-dashboard.md) | `PENDING_HUMAN_APPROVAL` | Light dashboard with page and action search, KPI trends and a weekly revenue chart for the owner (proposed to be superseded by ADR-0182). |
 | [ADR-0180](./2027-01-01-business-panel-missed-call-sms-preferences.md) | `APPROVED` | Persist STOP across profiles and gate missed-call SMS in Core. Automation remains off. |
+| [ADR-0182](./2027-01-01-business-panel-stitch-field-clarity.md) | `PENDING_HUMAN_APPROVAL` | Standardise the entire standalone Business Panel to Stitch `TradieKite Field-Clarity` (`16908565270069993817`) with canonical shell, `⌘K` search, Lucide icons, ChronoKit theme sync and zero old-design remnants. |
 
 ## Purpose
 - Apply the **Pre-Decision Gate**: Prevent an agent or developer from writing code hastily before there is agreement on the architecture, trade-offs, and accessibility (A11y) experience.
