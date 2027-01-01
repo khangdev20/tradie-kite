@@ -9,7 +9,7 @@ Chạy từng khối trong **cùng một phiên Bash mới** từ thư mục g�
 | Thành phần | Trạng thái / Giá trị hiện tại | Rollback baseline |
 |---|---|---|
 | GCP Project / Region | `project-0054b952-b787-4bd8-bf5` · `australia-southeast1` (Sydney) | — |
-| Business Panel Cloud Run | `tm-business-temp`, revision `tm-business-temp-00001-cbr` (100% traffic), 0–1 instance, `1 vCPU / 1 GiB`, không Redis | `tm-business-temp-00001-cbr` |
+| Business Panel Cloud Run | `tm-business-temp`, revision `tm-business-temp-00002-neb` (100% traffic, ADR-0178 shadcn/ui New York Neutral), 0–1 instance, `1 vCPU / 1 GiB`, không Redis | `tm-business-temp-00001-cbr` |
 | Panel Cloud Run Origin | `https://tm-business-temp-i6xrytjl7q-ts.a.run.app` (chặn truy cập trực tiếp bằng `403 FORBIDDEN_ORIGIN`) | — |
 | Panel Secret Manager | `tm-business-temp-env` version `1`, mount `/secrets/business/env.json` | Version `1` |
 | Cloudflare Worker | `tradiekite-dev-sites` (version `53c340fb-dbde-4f41-b23d-7eee9acf1c91`), Custom Domain `https://dev-sites.tradiekite.com.au`, `workers_dev: false`, `preview_urls: false` | Rollback bằng `wrangler rollback` |
@@ -73,34 +73,59 @@ git archive HEAD | tar -x -C "$D/src"
 
 (
   cd "$D/src"
-  npm ci -w packages/domain -w packages/contracts -w tradie-kite-business/db -w tradie-kite-business/panel
+  npm ci --no-audit --no-fund \
+    -w packages/domain \
+    -w packages/contracts \
+    -w packages/auth \
+    -w packages/site-schema \
+    -w packages/site-sections \
+    -w packages/ui \
+    -w tradie-kite-business/db \
+    -w tradie-kite-business/panel
   npm run build -w packages/domain
   npm run build -w packages/contracts
+  npm run build -w packages/auth
+  npm run build -w packages/site-schema
+  npm run build -w packages/site-sections
+  npm run build -w packages/ui
   npm run build -w tradie-kite-business/db
   npm run type-check -w tradie-kite-business/panel
   npm test -w tradie-kite-business/panel
   npm run test:server -w tradie-kite-business/panel
 
-  NEXT_PUBLIC_PANEL_URL=https://dev-sites.tradiekite.com.au \
-  NEXT_PUBLIC_WEB_URL=https://dev.tradiekite.com.au \
-  NEXT_PUBLIC_CORE_API_URL=https://dev-api.tradiekite.com.au \
-  NEXT_PUBLIC_ENABLE_WEBSITE_ADDON=false \
-  npm run build -w tradie-kite-business/panel
+  (
+    cd tradie-kite-business/panel
+    NEXT_PUBLIC_PANEL_URL=https://dev-sites.tradiekite.com.au \
+    NEXT_PUBLIC_WEB_URL=https://dev.tradiekite.com.au \
+    NEXT_PUBLIC_CORE_API_URL=https://dev-api.tradiekite.com.au \
+    NEXT_PUBLIC_ENABLE_WEBSITE_ADDON=false \
+    PANEL_URL=https://dev-sites.tradiekite.com.au \
+    CORE_AUTH_URL=https://dev-api.tradiekite.com.au/api/auth \
+    npx next build
+  )
 
   cp package.json package-lock.json "$D/image/"
-  for w in packages/domain packages/contracts tradie-kite-business/db; do
+  for w in packages/domain packages/contracts packages/auth packages/site-schema packages/site-sections packages/ui tradie-kite-business/db; do
     mkdir -p "$D/image/$w"
     cp -R "$w/dist" "$w/package.json" "$D/image/$w/"
   done
   cp packages/domain/trade-specialties.json "$D/image/packages/domain/"
+  mkdir -p "$D/image/packages/ui/src"
+  cp -R packages/ui/src/styles "$D/image/packages/ui/src/"
 
   mkdir -p "$D/image/tradie-kite-business/panel"
-  cp -R tradie-kite-business/panel/.next \
-        tradie-kite-business/panel/dist \
-        tradie-kite-business/panel/public \
-        tradie-kite-business/panel/next.config.mjs \
-        tradie-kite-business/panel/package.json \
-        "$D/image/tradie-kite-business/panel/"
+  cp tradie-kite-business/tsconfig.base.json "$D/image/tradie-kite-business/"
+  cp -R \
+    tradie-kite-business/panel/.next \
+    tradie-kite-business/panel/public \
+    tradie-kite-business/panel/server \
+    tradie-kite-business/panel/config \
+    tradie-kite-business/panel/server.ts \
+    tradie-kite-business/panel/next.config.ts \
+    tradie-kite-business/panel/tsconfig.json \
+    tradie-kite-business/panel/package.json \
+    "$D/image/tradie-kite-business/panel/"
+  rm -rf "$D/image/tradie-kite-business/panel/server/test"
 )
 
 cat > "$D/image/bootstrap.cjs" <<'JS'
@@ -125,13 +150,17 @@ COPY . .
 RUN npm ci --omit=dev --no-audit --no-fund \
     -w packages/domain \
     -w packages/contracts \
+    -w packages/auth \
+    -w packages/site-schema \
+    -w packages/site-sections \
+    -w packages/ui \
     -w tradie-kite-business/db \
     -w tradie-kite-business/panel
 USER node
 WORKDIR /app/tradie-kite-business/panel
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
-CMD ["node", "--require", "/app/bootstrap.cjs", "dist/server/index.js"]
+CMD ["node", "--require", "/app/bootstrap.cjs", "/app/node_modules/.bin/tsx", "server.ts"]
 DOCKER
 
 (cd "$D/image" && gcloud meta list-files-for-upload | head -n 40)

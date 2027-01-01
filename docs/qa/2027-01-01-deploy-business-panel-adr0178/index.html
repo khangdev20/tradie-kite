@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA Report — Live GCP Dev Deploy of ADR-0178 Business Panel</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --ink: #0a0a0a;
+      --muted: #525252;
+      --border: #e5e5e5;
+      --header: #171717;
+      --pass-bg: #ecfdf5;
+      --pass-ink: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-ink: #92400e;
+      --code-bg: #f5f5f5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+    header { background: var(--header); color: #fafafa; border-radius: 12px; padding: 28px 32px; margin-bottom: 24px; }
+    header h1 { margin: 0 0 8px; font-size: 1.55rem; line-height: 1.25; }
+    header p { margin: 0; color: #d4d4d4; font-size: 0.94rem; }
+    .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 20px; }
+    .meta-card { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; padding: 12px 14px; }
+    .meta-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #a3a3a3; margin-bottom: 4px; }
+    .meta-value { font-size: 0.88rem; font-weight: 600; color: #ffffff; word-break: break-word; }
+    section { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 22px 24px; margin-bottom: 20px; }
+    h2 { margin: 0 0 14px; font-size: 1.12rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .badge-pass { background: var(--pass-bg); color: var(--pass-ink); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #fafafa; color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.82rem; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; word-break: break-word; }
+    pre { background: #171717; color: #e5e5e5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.8rem; line-height: 1.48; }
+    .shot-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+    figure { margin: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #ffffff; }
+    figure img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--border); }
+    figure.mobile-shot img { max-width: 390px; margin: 16px auto; border: 1px solid var(--border); border-radius: 10px; }
+    figcaption { padding: 14px 16px; font-size: 0.87rem; }
+    figcaption dl { display: grid; grid-template-columns: 96px 1fr; gap: 6px 12px; margin: 8px 0 0; }
+    figcaption dt { font-weight: 600; color: var(--muted); }
+    figcaption dd { margin: 0; }
+    .callout { background: var(--warn-bg); border: 1px solid #fde68a; color: var(--warn-ink); border-radius: 8px; padding: 14px 16px; font-size: 0.89rem; }
+    .table-wrap { overflow-x: auto; }
+    a { color: #171717; text-decoration: underline; text-underline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Live GCP Dev Deploy — ADR-0178 Business Panel (shadcn/ui New York Neutral)</h1>
+      <p>Deployed <code>tm-business-temp-00002-neb</code> to Cloud Run Sydney (<code>australia-southeast1</code>) behind Cloudflare Worker <code>https://dev-sites.tradiekite.com.au</code> after full pre-cutover smoke testing.</p>
+      <div class="meta-grid">
+        <div class="meta-card">
+          <div class="meta-label">Live Revision (100%)</div>
+          <div class="meta-value"><code>tm-business-temp-00002-neb</code></div>
+        </div>
+        <div class="meta-card">
+          <div class="meta-label">Rollback Baseline</div>
+          <div class="meta-value"><code>tm-business-temp-00001-cbr</code></div>
+        </div>
+        <div class="meta-card">
+          <div class="meta-label">Deployed Source Commit</div>
+          <div class="meta-value"><code>fa7a17e</code> (ADR-0178) · HEAD <code>2da4263</code></div>
+        </div>
+        <div class="meta-card">
+          <div class="meta-label">Container Digest</div>
+          <div class="meta-value"><code>sha256:56d66f3f2a86…335b832d3</code></div>
+        </div>
+      </div>
+    </header>
+
+    <section>
+      <h2>1. Rollout &amp; Cleanup Summary</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Stage</th><th>Details</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Cloud Build</td>
+              <td>Built <code>tm-business-temp:2da4263-20270101014315</code> (<code>2fe40d05-fa31-46b1-812a-7262c0bb4e88</code>, 2m02s) with ephemeral SA <code>tm-biz-build-1798767795</code></td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>Candidate Pre-Cutover Smoke</td>
+              <td>Deployed <code>tm-business-temp-00002-neb</code> at 0% traffic (<code>--tag=check-1798767795</code>); verified 403 without/wrong secret, 403 wrong host, <code>/health</code> 200 (<code>postgres: ok</code>), <code>/v1/me</code> 401, <code>/v1/sites</code> 404, <code>/sign-in</code> 307 to Web Dev, and <code>theme-color=#ffffff</code></td>
+              <td><span class="badge badge-pass">8/8 PASS</span></td>
+            </tr>
+            <tr>
+              <td>Traffic Cutover &amp; Cleanup</td>
+              <td>Routed 100% traffic to <code>tm-business-temp-00002-neb</code>, removed <code>check-1798767795</code> tag, deleted temporary build SA, removed GCS/AR IAM bindings, purged staging archive. Secret <code>tm-business-temp-env:1</code> and <code>ENABLE_WEBSITE_ADDON=false</code> preserved.</td>
+              <td><span class="badge badge-pass">CLEAN</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Runbook: <a href="../../deploy-business-gcp.md"><code>docs/deploy-business-gcp.md</code></a> · ADR-0178 UI QA Report: <a href="../2027-01-01-adr-0178-panel-shadcn-rebuild/index.html"><code>2027-01-01-adr-0178-panel-shadcn-rebuild/index.html</code></a></p>
+    </section>
+
+    <section>
+      <h2>2. Live Endpoint Verification (<code>https://dev-sites.tradiekite.com.au</code>)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Check</th><th>Observed Result</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td><code>GET https://dev-sites.tradiekite.com.au/health</code></td>
+              <td><code>200 {"status":"ok","checks":{"postgres":"ok"}}</code>, <code>cache-control: private, no-store, max-age=0</code></td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>2</td>
+              <td><code>GET /v1/me</code> &amp; <code>GET /v1/sites</code></td>
+              <td><code>/v1/me = 401</code>, <code>/v1/sites = 404</code> (Website Add-on disabled)</td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>3</td>
+              <td>Direct Cloud Run origin without secret</td>
+              <td><code>403 FORBIDDEN_ORIGIN</code> on <code>tm-business-temp-i6xrytjl7q-ts.a.run.app</code></td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>4</td>
+              <td><code>GET /sign-in</code> redirect</td>
+              <td><code>307 → https://dev.tradiekite.com.au/sign-in?return_to=https%3A%2F%2Fdev-sites.tradiekite.com.au%2Fdashboard</code></td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+            <tr>
+              <td>5</td>
+              <td>Live SSR HTML theme &amp; leak check</td>
+              <td><code>theme-color=#ffffff</code> (ADR-0178 Neutral), zero <code>#104B38</code>, zero <code>*.run.app</code> leaks</td>
+              <td><span class="badge badge-pass">PASS</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Live Chromium Screenshots (0 Failed Assets)</h2>
+      <div class="shot-grid">
+        <figure>
+          <img src="02-live-dev-sites-request-unavailable-desktop.png" alt="Live desktop 1440x900 screenshot from https://dev-sites.tradiekite.com.au/request/demo-unavailable-check showing the rebuilt shadcn/ui New York Neutral card with TradieKite mark and Request link unavailable message." />
+          <figcaption>
+            <strong>Figure 1 — Live ADR-0178 Neutral Card on <code>dev-sites.tradiekite.com.au</code> (1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>https://dev-sites.tradiekite.com.au/request/demo-unavailable-check</code> live over HTTPS.</dd>
+              <dt>Expected</dt><dd>New ADR-0178 shadcn/ui New York Neutral <code>Card</code> (<code>data-slot="card"</code>) on white canvas, zero legacy CSS nodes, 0px overflow.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> <code>bodyBg=lab(100 0 0)</code>, shadcn <code>Card</code> rendered cleanly, 0 legacy nodes, 0px overflow.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure class="mobile-shot">
+          <img src="03-live-dev-sites-request-unavailable-mobile.png" alt="Live mobile 390x844 screenshot from https://dev-sites.tradiekite.com.au/request/demo-unavailable-check showing responsive Neutral card with zero horizontal overflow." />
+          <figcaption>
+            <strong>Figure 2 — Live Mobile View (390×844)</strong>
+            <dl>
+              <dt>Action</dt><dd>Loaded live <code>/request/demo-unavailable-check</code> at <code>390×844</code>.</dd>
+              <dt>Expected</dt><dd>Clean responsive Neutral card with 0px horizontal overflow.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> 0px horizontal overflow, legible typography.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="01-live-dev-sites-signin-desktop.png" alt="Live desktop 1440x900 screenshot of https://dev.tradiekite.com.au/sign-in reached after visiting https://dev-sites.tradiekite.com.au/dashboard/schedule?day=2027-01-01 without a session." />
+          <figcaption>
+            <strong>Figure 3 — Live Panel → Web Sign-in Deep-Link Redirect (1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>https://dev-sites.tradiekite.com.au/dashboard/schedule?day=2027-01-01</code> without an active session.</dd>
+              <dt>Expected</dt><dd>Clean redirect to <code>https://dev.tradiekite.com.au/sign-in</code> preserving <code>return_to</code>.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Landed on Web Dev sign-in with exact <code>return_to</code> preserved and 0 failed assets.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+
+        <figure>
+          <img src="04-live-dev-sites-docs-desktop.png" alt="Live desktop 1440x900 screenshot of Swagger UI at https://dev-sites.tradiekite.com.au/docs showing standalone Business Panel API endpoints." />
+          <figcaption>
+            <strong>Figure 4 — Live Standalone OpenAPI Docs (<code>/docs</code>, 1440×900)</strong>
+            <dl>
+              <dt>Action</dt><dd>Opened <code>https://dev-sites.tradiekite.com.au/docs</code> live over HTTPS.</dd>
+              <dt>Expected</dt><dd>Swagger UI loads cleanly with standalone Business Panel endpoints only.</dd>
+              <dt>Observed</dt><dd><span class="badge badge-pass">PASS</span> Rendered cleanly over HTTPS.</dd>
+            </dl>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. Remaining Live Authenticated UAT</h2>
+      <div class="callout">
+        Sign in with a live Dev test account on <code>https://dev.tradiekite.com.au/sign-in</code> to visually verify the authenticated ADR-0178 dashboard screens (Overview, Enquiries, Customers, Schedule, Quotes, Reviews, Payments, Reports) against live Neon + Core Dev data and test Owner/Manager permissions end to end.
+      </div>
+    </section>
+  </div>
+</body>
+</html>
