@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-235 · Business Panel · ADR-0173 Phase 1B</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f8;color:#1c3138;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1200px;margin:auto;padding:48px 32px 72px}
+header{border-top:4px solid #0b6255;padding-top:24px}
+.meta{color:#066152;font-size:14px;letter-spacing:.025em;font-weight:650}
+h1,h2{color:#133d37;line-height:1.25}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.027em;margin:16px 0}
+h2{font-size:23px;margin:0 0 18px}p{max-width:88ch;margin:12px 0}
+nav{display:flex;flex-wrap:wrap;gap:4px 22px}a{color:#065e50;text-underline-offset:4px}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+a:focus-visible{outline:3px solid #1773bc;outline-offset:3px}
+section{margin-top:34px;border-top:1px solid #cddcda;padding-top:26px}
+figure{margin:0}figure a{display:block}img{display:block;width:100%;height:auto;border:1px solid #d7e0df;border-radius:10px}
+.pair{display:grid;grid-template-columns:minmax(0,3.46fr) minmax(0,1fr);align-items:start;gap:16px}
+figcaption{margin-top:16px;max-width:92ch;color:#334e54}
+li+li{margin-top:10px}ul,ol{padding-left:22px}code{font:600 .94em ui-monospace,monospace}
+#tests img{max-width:960px}
+@media(max-width:680px){main{padding:24px 16px 40px}.pair{grid-template-columns:1fr}.pair a:nth-child(2){max-width:300px;margin:auto}nav{gap:0 16px}h2{font-size:21px}}
+@media print{body{background:white}main{padding:0}figure{break-inside:avoid}nav{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="meta">TRAD-235 · ADR-0173 · Phase 1B · 01/01/2027</div>
+<h1>Xác nhận gửi và nhắc từng báo giá</h1>
+<p>Đã sửa cách tính tỷ lệ thắng khi báo giá hết hạn (F09) và cách chọn người nhận lời nhắc thủ công (F10). Mỗi lần gửi cần xác nhận của người điều phối. Việc tạo liên kết riêng tư không bắt đầu thời gian chờ nhắc.</p>
+<p>Đã kiểm tra commit <code>fe35a8a</code> trên máy phát triển. Chưa push, triển khai hay gửi SMS thật.</p>
+<nav aria-label="Trong báo cáo"><a href="#quotes">Tỷ lệ thắng</a><a href="#confirm">Lần gửi đầu</a><a href="#chosen">Chọn báo giá</a><a href="#changed">Xung đột</a><a href="#tests">Kiểm thử</a><a href="#release">Phát hành</a></nav>
+<p>Ảnh chụp từ bản dựng production cục bộ trên Chrome ở 1440 × 900 và 390 × 844. Phiên đăng nhập, API và dữ liệu khách trên ảnh đều được mô phỏng. Chọn ảnh để xem kích thước gốc.</p>
+</header>
+<section id="quotes"><h2>1. Tỷ lệ thắng và trạng thái gửi</h2>
+<figure><div class="pair"><a href="quotes1440.png"><img src="quotes1440.png" width="1440" height="900" alt="Trang Quotes với tỷ lệ thắng 50% và các nhóm báo giá ở chiều rộng 1440 px"></a><a href="quotes390.png"><img src="quotes390.png" width="390" height="844" alt="Trang Quotes với tỷ lệ thắng 50% và các nhóm báo giá ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Mở danh sách Quotes.</strong> Với một bản được duyệt và một bản hết hạn trong kỳ, tỷ lệ phải là 50%. Bảng hiển thị 50% và tách riêng bản chưa xác nhận gửi khỏi những bản đang chờ phản hồi.</figcaption></figure></section>
+<section id="unconfirmed"><h2>2. Đã có liên kết</h2>
+<figure><div class="pair"><a href="unconfirmed1440.png"><img src="unconfirmed1440.png" width="1440" height="900" alt="Chi tiết báo giá chưa xác nhận gửi có nút Mark as sent ở chiều rộng 1440 px"></a><a href="unconfirmed390.png"><img src="unconfirmed390.png" width="390" height="844" alt="Chi tiết báo giá chưa xác nhận gửi có nút Mark as sent ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Mở báo giá 132 AUD.</strong> Báo giá chỉ có liên kết vẫn cần xác nhận gửi. Chi tiết hiện Send not confirmed cùng hai thao tác riêng để ghi nhận đã gửi hoặc tạo liên kết khác.</figcaption></figure></section>
+<section id="confirm"><h2>3. Xác nhận gửi bên ngoài Panel</h2>
+<figure><div class="pair"><a href="confirm1440.png"><img src="confirm1440.png" width="1440" height="900" alt="Hộp thoại xác nhận báo giá đã gửi bên ngoài Panel ở chiều rộng 1440 px"></a><a href="confirm390.png"><img src="confirm390.png" width="390" height="844" alt="Hộp thoại xác nhận báo giá đã gửi bên ngoài Panel ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Chọn Mark as sent.</strong> Người điều phối cần kiểm tra đúng khách, mã báo giá, số tiền và thời điểm bắt đầu đếm 72 giờ. Hộp thoại hiện đủ thông tin và chưa gọi API ghi.</figcaption></figure></section>
+<section id="recorded"><h2>4. Lần gửi đầu tiên</h2>
+<figure><div class="pair"><a href="recorded1440.png"><img src="recorded1440.png" width="1440" height="900" alt="Báo giá có giờ gửi và số lần nhắc bằng không ở chiều rộng 1440 px"></a><a href="recorded390.png"><img src="recorded390.png" width="390" height="844" alt="Báo giá có giờ gửi và số lần nhắc bằng không ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Xác nhận đã chia sẻ báo giá.</strong> Panel phải ghi nhận một lần, giữ nguyên hạn và không gửi SMS. Đã thấy một yêu cầu ghi mốc gửi, trạng thái Awaiting response và bộ đếm 0/2.</figcaption></figure></section>
+<section id="preview"><h2>5. Xem trước lời nhắc</h2>
+<figure><div class="pair"><a href="preview1440.png"><img src="preview1440.png" width="1440" height="900" alt="Hai báo giá của cùng một khách, chưa đánh dấu dòng nào ở chiều rộng 1440 px"></a><a href="preview390.png"><img src="preview390.png" width="390" height="844" alt="Hai báo giá của cùng một khách, chưa đánh dấu dòng nào ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Mở Nudge open quotes.</strong> Hai báo giá của cùng một khách phải phân biệt được. Mỗi dòng hiện bốn số cuối, mã, công việc, tổng tiền, GST, nội dung, số đoạn và hướng dẫn STOP. Chưa có bản nào được chọn, nút gửi bị khoá.</figcaption></figure></section>
+<section id="chosen"><h2>6. Chọn một trong hai báo giá</h2>
+<figure><div class="pair"><a href="chosen1440.png"><img src="chosen1440.png" width="1440" height="900" alt="Đánh dấu riêng báo giá thay vòi bếp 385 AUD ở chiều rộng 1440 px"></a><a href="chosen390.png"><img src="chosen390.png" width="390" height="844" alt="Đánh dấu riêng báo giá thay vòi bếp 385 AUD ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Dùng Tab và Space chọn hai dòng rồi bỏ dòng đầu.</strong> Chỉ báo giá thay vòi bếp 385 AUD được chọn. Tổng số cập nhật thành một tin, một đoạn SMS. Trước khi xác nhận, trình duyệt chưa gửi yêu cầu nhắc khách.</figcaption></figure></section>
+<section id="sent"><h2>7. Phản hồi của API</h2>
+<figure><div class="pair"><a href="sent1440.png"><img src="sent1440.png" width="1440" height="900" alt="Trạng thái một yêu cầu gửi lời nhắc đã được tiếp nhận ở chiều rộng 1440 px"></a><a href="sent390.png"><img src="sent390.png" width="390" height="844" alt="Trạng thái một yêu cầu gửi lời nhắc đã được tiếp nhận ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Gửi lời nhắc đã chọn đến API mô phỏng.</strong> Yêu cầu chỉ được chứa mã bản đã chọn và phiên bản danh sách. Đã kiểm tra đúng nội dung yêu cầu, mã chống gửi lặp và hồ sơ đang dùng. Panel báo đã gửi đi một yêu cầu.</figcaption></figure></section>
+<section id="changed"><h2>8. Danh sách đã thay đổi</h2>
+<figure><div class="pair"><a href="changed1440.png"><img src="changed1440.png" width="1440" height="900" alt="Cảnh báo danh sách đã thay đổi khi gửi lời nhắc ở chiều rộng 1440 px"></a><a href="changed390.png"><img src="changed390.png" width="390" height="844" alt="Cảnh báo danh sách đã thay đổi khi gửi lời nhắc ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Mô phỏng xung đột khi xác nhận.</strong> Panel cần chặn gửi tiếp trên dữ liệu cũ. Sau phản hồi 409, hộp thoại thông báo danh sách đã thay đổi, vô hiệu hoá nút gửi và yêu cầu xem lại.</figcaption></figure></section>
+<section id="paused"><h2>9. Thiếu đường dây phù hợp</h2>
+<figure><div class="pair"><a href="paused1440.png"><img src="paused1440.png" width="1440" height="900" alt="Thông báo cần số SMS hai chiều đã xác minh ở chiều rộng 1440 px"></a><a href="paused390.png"><img src="paused390.png" width="390" height="844" alt="Thông báo cần số SMS hai chiều đã xác minh ở chiều rộng 390 px"></a></div>
+<figcaption><strong>Mở Quotes khi chưa có số SMS hai chiều đã xác minh.</strong> Người dùng vẫn phải đọc được báo giá. Nút nhắc bị vô hiệu hoá, lý do hiển thị cùng các chỉ số và danh sách còn dùng được.</figcaption></figure></section>
+<section id="tests">
+<h2>Kết quả kiểm thử</h2>
+<ul>
+<li><strong>F09.</strong> Báo giá hết hạn lúc 00:00 ngày sau ngày hiệu lực cuối cùng theo múi giờ của tổ chức. Kiểm thử trên PostgreSQL xác nhận danh sách và thống kê cùng tính một lần khi chuyển tháng, kể cả khi chưa có sự kiện hết hạn. Tỷ lệ thắng là số bản được duyệt chia cho tổng số bản được duyệt, bị từ chối hoặc hết hạn trong kỳ.</li>
+<li><strong>Mốc gửi và phản hồi.</strong> Tạo lại liên kết giữ nguyên hạn. Hai lần xác nhận đồng thời trả cùng một thời điểm. Khi khách chưa quyết định hoặc thiếu giờ gửi, báo giá không tham gia tính thời gian khách phản hồi. Phía Enquiries giữ mốc sớm nhất giữa phản hồi thành công và xác nhận đã gửi báo giá. Trả lời tiếp giữ trạng thái đã báo giá hoặc đã tạo Job.</li>
+<li><strong>F10.</strong> Đã thử hai báo giá cho một khách, chọn riêng, đổi nội dung, đổi số, danh sách rỗng, mã không thuộc nhóm, mã lặp, nhấn đồng thời và duyệt báo giá giữa hai lượt gửi. Core chỉ nhận 1–20 mã khác nhau cùng phiên bản đã xem. Chờ hơn 72 giờ sau khi gửi, cách nhau ít nhất 72 giờ và tối đa hai lần mỗi báo giá.</li>
+<li><strong>Quyền nhận SMS.</strong> Đã thử bằng nhà cung cấp giả lập với vai trò cơ sở dữ liệu hạn chế. Tin nhắn xác thực <code>START QUOTE SMS</code> là nguồn đồng ý riêng. Quyền trả lời cuộc gọi nhỡ không cấp quyền nhắc báo giá. Đã kiểm tra STOP, số gửi một chiều, ngoài giờ, giới hạn, kết quả không chắc chắn và cách đếm đoạn GSM hoặc Unicode. Cùng một yêu cầu gửi lặp chỉ tạo một lần gửi.</li>
+<li><strong>Dữ liệu cũ.</strong> Đã chạy migration trên cơ sở dữ liệu mới và chạy lại SQL 0029 với bảng tạm chứa ba báo giá mẫu. Không suy ra thời điểm gửi từ sự kiện tạo liên kết cũ, không kế thừa quyền nhận SMS sai mục đích. Lịch sử nhắc chỉ áp dụng đúng tổ chức và giới hạn ở hai lần.</li>
+<li><strong>Kiểm thử tự động.</strong> PostgreSQL 15 và Redis tách biệt. <code>npm run ci:db-tests</code> đạt 791 Core, 127 Business API và 14 Business Worker, không bỏ qua ca nào. 67 ca tập trung là một phần của bộ Core. Panel đạt 226 ca giao diện. Bản dựng contracts, Core, Next.js, OpenNext và kiểm thử HTTP bằng Wrangler đều đạt. Kiểm tra kiểu đạt. Lint có 0 lỗi và một cảnh báo cũ ở <code>server/routes/sites.ts:150</code> về <code>_flags</code>.</li>
+<li><strong>Trợ năng.</strong> 36 trạng thái trên Chrome ở 1440 × 900, 390 × 844, 320 × 844 và 720 × 450. Kiểm tra Tab, Space, Enter, Escape, trả tiêu điểm, giờ Sydney trên trình duyệt đặt ở Los Angeles, giảm chuyển động và cây trợ năng. Đã sửa cấu trúc danh sách định nghĩa của các thẻ KPI dùng chung. Chạy lại không phát hiện tràn ngang trang hoặc hộp thoại, lỗi trang hay vi phạm axe trong nhóm WCAG 2 A, AA và 2.1 AA đã kiểm tra.</li>
+</ul>
+<figure><a href="checks.png"><img src="checks.png" alt="Kết quả kiểm thử Core, Panel, Worker, dữ liệu lịch sử và điều hướng bàn phím từ nhật ký cục bộ"></a>
+<figcaption><strong>Kiểm tra hồi quy.</strong> Cần đạt toàn bộ các ca trước khi bàn giao. Ảnh chụp các dòng kết quả đã lọc xác nhận không có ca bị bỏ qua trong bộ cơ sở dữ liệu, không suy ra đồng ý và không gửi trùng khi xác nhận đồng thời.</figcaption></figure>
+</section>
+<section id="release">
+<h2>Trước khi phát hành</h2>
+<ol>
+<li>Chạy <code>0029_quote_follow_up.sql</code> sau 0028. Ngừng luồng nhắc cũ, triển khai Core trước Panel. Lệnh chỉ có <code>nudgeRevision</code> sẽ bị từ chối vì thiếu danh sách báo giá.</li>
+<li>Kiểm tra đường dây hai chiều, webhook có chữ ký, lịch sử từ chối, kho quyền nhận SMS và Redis trước khi cho phép gửi thật. Giờ gửi được giới hạn từ 08:00 đến trước 19:00 theo doanh nghiệp. Nếu không chắc kết quả, giữ <code>nudge_pending</code> và đối soát nhà cung cấp trước khi xử lý tiếp.</li>
+<li>Chưa kiểm tra trên hệ thống thật, VoiceOver, NVDA hoặc thu phóng trình duyệt thực 200%. Kích thước 720 × 450 chỉ kiểm tra bố cục trong vùng hiển thị nhỏ. Xác nhận bên ngoài Panel do người dùng ghi nhận, không chứng minh khách đã nhận tin.</li>
+</ol>
+<p>Phạm vi theo thứ tự TRAD-233. Nhắc tự động, Fast replies win, Price Book &amp; Kits, gói lựa chọn và tiền cọc ở các bước sau. Website Add-on tiếp tục hoãn.</p>
+</section>
+</main>
+</body>
+</html>
