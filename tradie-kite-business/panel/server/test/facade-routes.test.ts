@@ -1114,6 +1114,102 @@ describe('ADR-0176 Stage 2 · Owner-only Org Settings & 12-Month Activity Log fa
   })
 })
 
+describe('ADR-0175 · Team & Licences facade routes', () => {
+  it('allows owner & manager to read GET /v1/team, while blocking managers on all owner team writes without calling Core', async () => {
+    const directory = {
+      orgId: ORG_A,
+      orgName: 'Mitchell Trade Services',
+      timezone: 'Australia/Brisbane',
+      seatLimit: 5,
+      activeCount: 2,
+      members: [{
+        profileId: PROFILE_A,
+        displayName: 'Dave Mitchell',
+        role: 'owner' as const,
+        tradeType: 'PLUMBER',
+        licenceStatus: 'ok' as const,
+        licenceExpiresAt: '2028-06-30T00:00:00.000Z',
+        sharedDocCount: 2,
+        expiringSoonCount: 0,
+        expiredCount: 0,
+        jobsThisWeek: 4,
+        openJobsCount: 4,
+        inProgressJobsCount: 1,
+        joinedAt: '2026-01-01T00:00:00.000Z',
+        isSelf: true,
+      }],
+      invites: [],
+      joinCode: { active: false, expiresAt: null, version: 0 },
+    }
+    const core = makeCore({
+      getTeamDirectory: vi.fn(async () => directory),
+      createTeamInvite: vi.fn(async () => ({
+        id: ENTITY, displayName: 'Luke Kelly', phoneEnding: '5678', role: 'tradie' as const,
+        expiresAt: '2027-01-08T00:00:00.000Z', createdAt: '2027-01-01T00:00:00.000Z',
+      })),
+      revokeTeamInvite: vi.fn(async () => ({ ok: true as const })),
+      changeTeamJoinCode: vi.fn(async () => ({
+        active: true, code: 'AB23CD', expiresAt: '2027-01-02T00:00:00.000Z', version: 1,
+      })),
+      changeTeamMemberRole: vi.fn(async () => ({ ok: true as const })),
+      removeTeamMember: vi.fn(async () => ({
+        ok: true as const, unassignedCount: 2, handoverInProgressCount: 1, revokedSessionsCount: 1,
+      })),
+    })
+    const owner = appFor(core, 'owner')
+    const manager = appFor(core, 'manager')
+    try {
+      expect((await manager.instance.inject({ url: '/v1/team', headers: headersA })).statusCode).toBe(200)
+      expect((await manager.instance.inject({
+        method: 'POST', url: '/v1/team/invites', headers: { ...headersA, 'idempotency-key': 'k1' },
+        payload: { phone: '0412345678', role: 'tradie' },
+      })).statusCode).toBe(403)
+      expect((await manager.instance.inject({
+        method: 'DELETE', url: `/v1/team/invites/${ENTITY}`, headers: { ...headersA, 'idempotency-key': 'k2' },
+      })).statusCode).toBe(403)
+      expect((await manager.instance.inject({
+        method: 'POST', url: '/v1/team/join-code', headers: { ...headersA, 'idempotency-key': 'k3' },
+        payload: { action: 'rotate' },
+      })).statusCode).toBe(403)
+      expect((await manager.instance.inject({
+        method: 'PATCH', url: `/v1/team/members/${ENTITY}/role`, headers: { ...headersA, 'idempotency-key': 'k4' },
+        payload: { role: 'manager' },
+      })).statusCode).toBe(403)
+      expect((await manager.instance.inject({
+        method: 'POST', url: `/v1/team/members/${ENTITY}/remove`, headers: { ...headersA, 'idempotency-key': 'k5' },
+      })).statusCode).toBe(403)
+      expect(core.createTeamInvite).not.toHaveBeenCalled()
+      expect(core.revokeTeamInvite).not.toHaveBeenCalled()
+      expect(core.changeTeamJoinCode).not.toHaveBeenCalled()
+      expect(core.changeTeamMemberRole).not.toHaveBeenCalled()
+      expect(core.removeTeamMember).not.toHaveBeenCalled()
+
+      expect((await owner.instance.inject({ url: '/v1/team', headers: headersA })).statusCode).toBe(200)
+      expect((await owner.instance.inject({
+        method: 'POST', url: '/v1/team/invites', headers: { ...headersA, 'idempotency-key': 'inv-1' },
+        payload: { phone: '0412345678', role: 'tradie', displayName: 'Luke Kelly' },
+      })).statusCode).toBe(200)
+      expect((await owner.instance.inject({
+        method: 'DELETE', url: `/v1/team/invites/${ENTITY}`, headers: { ...headersA, 'idempotency-key': 'rev-1' },
+      })).statusCode).toBe(200)
+      expect((await owner.instance.inject({
+        method: 'POST', url: '/v1/team/join-code', headers: { ...headersA, 'idempotency-key': 'jc-1' },
+        payload: { action: 'rotate' },
+      })).json()).toMatchObject({ active: true, code: 'AB23CD', version: 1 })
+      expect((await owner.instance.inject({
+        method: 'PATCH', url: `/v1/team/members/${ENTITY}/role`, headers: { ...headersA, 'idempotency-key': 'role-1' },
+        payload: { role: 'manager' },
+      })).statusCode).toBe(200)
+      expect((await owner.instance.inject({
+        method: 'POST', url: `/v1/team/members/${ENTITY}/remove`, headers: { ...headersA, 'idempotency-key': 'rm-1' },
+      })).json()).toMatchObject({ ok: true, unassignedCount: 2, handoverInProgressCount: 1 })
+    } finally {
+      await owner.instance.close()
+      await manager.instance.close()
+    }
+  })
+})
+
 describe('OpenAPI document', () => {
   it('uses real JSON Schemas and lists the Facade + new Native paths', async () => {
     const { instance } = appFor(makeCore())

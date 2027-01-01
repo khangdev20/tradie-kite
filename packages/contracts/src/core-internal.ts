@@ -1204,3 +1204,88 @@ export type OrgSettingsUpdate = z.infer<typeof orgSettingsUpdateSchema>
 export type ActivityLogQuery = z.infer<typeof activityLogQuerySchema>
 export type ActivityLogEntry = z.infer<typeof activityLogEntrySchema>
 export type ActivityLogPage = z.infer<typeof activityLogPageSchema>
+
+// ADR-0175: Team & Licences directory, SMS invites, 24h Join Code, role changes & safe removal.
+export const teamAssignableRoleSchema = z.enum(['manager', 'tradie'])
+export type TeamAssignableRole = z.infer<typeof teamAssignableRoleSchema>
+
+export const teamMemberSchema = z.object({
+  profileId: uuid,
+  displayName: z.string(),
+  role: z.enum(['owner', 'manager', 'tradie']),
+  tradeType: z.string().nullable(),
+  licenceStatus: licenceStatusSchema,
+  licenceExpiresAt: isoDateTime.nullable(),
+  sharedDocCount: z.number().int().nonnegative(),
+  expiringSoonCount: z.number().int().nonnegative(),
+  expiredCount: z.number().int().nonnegative(),
+  jobsThisWeek: z.number().int().nonnegative(),
+  openJobsCount: z.number().int().nonnegative(),
+  inProgressJobsCount: z.number().int().nonnegative(),
+  joinedAt: isoDateTime,
+  isSelf: z.boolean(),
+})
+
+export const teamInviteItemSchema = z.object({
+  id: uuid,
+  displayName: z.string().nullable(),
+  phoneEnding: z.string().nullable(),
+  role: teamAssignableRoleSchema,
+  expiresAt: isoDateTime,
+  createdAt: isoDateTime,
+})
+
+export const teamJoinCodeStatusSchema = z.object({
+  active: z.boolean(),
+  expiresAt: isoDateTime.nullable(),
+  version: z.number().int().nonnegative(),
+})
+
+export const teamDirectorySchema = z.object({
+  orgId: uuid,
+  orgName: z.string(),
+  timezone: z.string(),
+  seatLimit: z.number().int().positive().nullable(),
+  activeCount: z.number().int().nonnegative(),
+  members: z.array(teamMemberSchema),
+  invites: z.array(teamInviteItemSchema),
+  joinCode: teamJoinCodeStatusSchema.nullable(),
+})
+
+export const teamCreateInviteBodySchema = z.object({
+  phone: z.string().trim().min(8).max(24),
+  role: teamAssignableRoleSchema,
+  displayName: z.string().trim().max(80).optional(),
+}).strict()
+
+export const teamJoinCodeActionBodySchema = z.object({
+  action: z.enum(['rotate', 'revoke']),
+}).strict()
+
+export const teamJoinCodeResultSchema = z.object({
+  active: z.boolean(),
+  code: z.string().regex(/^[A-Z2-9]{6}$/).nullable(),
+  expiresAt: isoDateTime.nullable(),
+  version: z.number().int().nonnegative(),
+})
+
+export const teamRoleChangeBodySchema = z.object({
+  role: teamAssignableRoleSchema,
+}).strict()
+
+export const teamRemoveResultSchema = z.object({
+  ok: z.literal(true),
+  unassignedCount: z.number().int().nonnegative(),
+  handoverInProgressCount: z.number().int().nonnegative(),
+  revokedSessionsCount: z.number().int().nonnegative(),
+})
+
+export type TeamMember = z.infer<typeof teamMemberSchema>
+export type TeamInviteItem = z.infer<typeof teamInviteItemSchema>
+export type TeamJoinCodeStatus = z.infer<typeof teamJoinCodeStatusSchema>
+export type TeamDirectory = z.infer<typeof teamDirectorySchema>
+export type TeamCreateInviteBody = z.infer<typeof teamCreateInviteBodySchema>
+export type TeamJoinCodeActionBody = z.infer<typeof teamJoinCodeActionBodySchema>
+export type TeamJoinCodeResult = z.infer<typeof teamJoinCodeResultSchema>
+export type TeamRoleChangeBody = z.infer<typeof teamRoleChangeBodySchema>
+export type TeamRemoveResult = z.infer<typeof teamRemoveResultSchema>

@@ -75,6 +75,7 @@ function panelNavigation(owner: boolean, showWebsite: boolean): PanelNavGroup[] 
   groups.push({
     label: 'Workspace',
     items: [
+      { label: 'Team & Licences', href: '/dashboard/team', icon: 'users' },
       { label: 'SMS & Automations', href: '/dashboard/settings/sms', icon: 'settings' },
       ...(owner ? [{ label: 'Settings', href: '/dashboard/settings', icon: 'settings' as const }] : []),
     ],
@@ -121,13 +122,22 @@ function commandItems(owner: boolean, showWebsite: boolean): CommandSearchItem[]
     )
   }
 
-  items.push({
-    id: 'page-sms',
-    label: 'SMS & Automations',
-    group: 'Workspace',
-    keywords: 'missed call stop guardrails sms',
-    href: '/dashboard/settings/sms',
-  })
+  items.push(
+    {
+      id: 'page-team',
+      label: 'Team & Licences',
+      group: 'Workspace',
+      keywords: 'crew staff invite join code role licences permissions',
+      href: '/dashboard/team',
+    },
+    {
+      id: 'page-sms',
+      label: 'SMS & Automations',
+      group: 'Workspace',
+      keywords: 'missed call stop guardrails sms',
+      href: '/dashboard/settings/sms',
+    },
+  )
 
   if (owner) {
     items.push({
@@ -172,7 +182,7 @@ const routeTitles: Record<string, { label: string; group: string }> = {
   '/dashboard/plan': { label: 'Plan', group: 'Sample' },
   '/dashboard/settings': { label: 'Settings & Activity', group: 'Workspace' },
   '/dashboard/sms': { label: 'SMS Templates', group: 'Sample' },
-  '/dashboard/team': { label: 'Team & Licences', group: 'Sample' },
+  '/dashboard/team': { label: 'Team & Licences', group: 'Workspace' },
   '/sites': { label: 'Sites', group: 'Website' },
   '/edit-site': { label: 'Edit site', group: 'Website' },
   '/dashboard/domain': { label: 'Domain', group: 'Website' },

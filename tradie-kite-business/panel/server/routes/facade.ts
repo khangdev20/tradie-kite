@@ -7,6 +7,8 @@ import {
   repeatActionSchema, repeatBoardSchema, repeatResultSchema, repeatQuerySchema, receivablesSchema, receivablesQuerySchema,
   insightsQuerySchema, insightsProfitabilitySchema, insightsSuburbsSchema, mondayDigestSchema,
   orgSettingsSchema, orgSettingsUpdateSchema, activityLogQuerySchema, activityLogPageSchema,
+  teamDirectorySchema, teamCreateInviteBodySchema, teamInviteItemSchema,
+  teamJoinCodeActionBodySchema, teamJoinCodeResultSchema, teamRoleChangeBodySchema, teamRemoveResultSchema,
   complianceListSchema, complianceResultSchema, complianceWriteSchema, reviewSettingsSchema, reviewSettingsWriteSchema,
   importCommitBodySchema, importPreviewBodySchema, importPreviewSchema, importResultSchema,
   customerCandidateSchema,
@@ -707,6 +709,60 @@ export const facadeRoutes: FastifyPluginAsync<FacadeRouteOptions> = async (app, 
     reply.header('Cache-Control', 'private, no-store')
     return checkedCore(activityLogPageSchema, () =>
       core.listOrgActivity(session.orgId, query, ctxOf(request, session.profileId)))
+  })
+
+  // —— ADR-0175: Team & Licences directory (Owner & Manager) and Owner management writes ——
+  app.get('/v1/team', async (request, reply) => {
+    const session = await app.requireRole(request, [...WRITE_ROLES])
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(teamDirectorySchema, () =>
+      core.getTeamDirectory(session.orgId, ctxOf(request, session.profileId)))
+  })
+
+  app.post('/v1/team/invites', async (request, reply) => {
+    const session = await app.requireRole(request, ['owner'])
+    const body = parse(teamCreateInviteBodySchema, request.body, 'team invite')
+    const key = intentKey(request)
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(teamInviteItemSchema, () =>
+      core.createTeamInvite(session.orgId, body, key, ctxOf(request, session.profileId)))
+  })
+
+  app.delete('/v1/team/invites/:id', async (request, reply) => {
+    const session = await app.requireRole(request, ['owner'])
+    const id = paramId(request)
+    const key = intentKey(request)
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(okResponseSchema, () =>
+      core.revokeTeamInvite(session.orgId, id, key, ctxOf(request, session.profileId)))
+  })
+
+  app.post('/v1/team/join-code', async (request, reply) => {
+    const session = await app.requireRole(request, ['owner'])
+    const body = parse(teamJoinCodeActionBodySchema, request.body, 'join code action')
+    const key = intentKey(request)
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(teamJoinCodeResultSchema, () =>
+      core.changeTeamJoinCode(session.orgId, body, key, ctxOf(request, session.profileId)))
+  })
+
+  app.patch('/v1/team/members/:id/role', async (request, reply) => {
+    const session = await app.requireRole(request, ['owner'])
+    const id = paramId(request)
+    const body = parse(teamRoleChangeBodySchema, request.body, 'role change')
+    const key = intentKey(request)
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(okResponseSchema, () =>
+      core.changeTeamMemberRole(session.orgId, id, body, key, ctxOf(request, session.profileId)))
+  })
+
+  app.post('/v1/team/members/:id/remove', async (request, reply) => {
+    const session = await app.requireRole(request, ['owner'])
+    const id = paramId(request)
+    const key = intentKey(request)
+    reply.header('Cache-Control', 'private, no-store')
+    return checkedCore(teamRemoveResultSchema, () =>
+      core.removeTeamMember(session.orgId, id, key, ctxOf(request, session.profileId)))
   })
 
   app.get('/v1/schedule', async (request) => {

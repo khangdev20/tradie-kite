@@ -39,6 +39,9 @@ export const organisations = pgTable('organisations', {
   intakeKeyRotatedAt: timestamp('intake_key_rotated_at', { withTimezone: true }),
   defaultInvoiceDueDays: integer('default_invoice_due_days').notNull().default(7),
   settingsRevision: integer('settings_revision').notNull().default(0),
+  joinCodeHash: text('join_code_hash'),
+  joinCodeExpiresAt: timestamp('join_code_expires_at', { withTimezone: true }),
+  joinCodeVersion: integer('join_code_version').notNull().default(0),
 }, (table) => [
   index('groups_owner_idx').on(table.ownerId),
   uniqueIndex('organisations_personal_owner_key').on(table.ownerId).where(sql`${table.kind} = 'personal'`),
@@ -82,8 +85,11 @@ export const groupInvitations = pgTable('group_invitations', {
   invitedBy: uuid('invited_by').notNull().references(() => tradies.id),
   phone:   varchar('phone', { length: 20 }),
   email:   varchar('email', { length: 255 }),
+  displayName: text('display_name'),
+  role:    text('role').default('tradie').notNull(),
   status:  inviteStatusEnum('status').default('PENDING').notNull(),
   token:   varchar('token', { length: 64 }).notNull().unique(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).default(sql`now()`).notNull(),
 }, (table) => [

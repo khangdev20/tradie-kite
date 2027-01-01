@@ -4,6 +4,8 @@ import type {
   RepeatAction, RepeatBoard, RepeatQuery, RepeatResult, ReceivablesQuery, Receivables,
   InsightsQuery, InsightsProfitability, InsightsSuburbs, MondayDigest,
   OrgSettings, OrgSettingsUpdate, ActivityLogQuery, ActivityLogPage,
+  TeamDirectory, TeamCreateInviteBody, TeamInviteItem, TeamJoinCodeActionBody,
+  TeamJoinCodeResult, TeamRoleChangeBody, TeamRemoveResult,
   ComplianceList, ComplianceWrite, ComplianceResult, ReviewSettings, ReviewSettingsWrite,
   SmsSettings, SmsSettingsWrite, QuoteFromEnquiry, MissedCalls, ImportPreview, ImportCommit, ImportResult,
   CreateJobFromEnquiryBody,
@@ -144,6 +146,12 @@ export interface CoreApiClient {
   getOrgSettings(orgId: string, ctx: CoreCallContext): Promise<OrgSettings>
   updateOrgSettings(orgId: string, body: OrgSettingsUpdate, idempotencyKey: string, ctx: CoreCallContext): Promise<OrgSettings>
   listOrgActivity(orgId: string, query: ActivityLogQuery, ctx: CoreCallContext): Promise<ActivityLogPage>
+  getTeamDirectory(orgId: string, ctx: CoreCallContext): Promise<TeamDirectory>
+  createTeamInvite(orgId: string, body: TeamCreateInviteBody, idempotencyKey: string, ctx: CoreCallContext): Promise<TeamInviteItem>
+  revokeTeamInvite(orgId: string, inviteId: string, idempotencyKey: string, ctx: CoreCallContext): Promise<{ ok: true }>
+  changeTeamJoinCode(orgId: string, body: TeamJoinCodeActionBody, idempotencyKey: string, ctx: CoreCallContext): Promise<TeamJoinCodeResult>
+  changeTeamMemberRole(orgId: string, profileId: string, body: TeamRoleChangeBody, idempotencyKey: string, ctx: CoreCallContext): Promise<{ ok: true }>
+  removeTeamMember(orgId: string, profileId: string, idempotencyKey: string, ctx: CoreCallContext): Promise<TeamRemoveResult>
   getOverview(orgId: string): Promise<OverviewDto>
   getSchedule(orgId: string, query: { from: string; to: string }): Promise<ScheduleResponseDto>
   getQuotesSummary(orgId: string): Promise<QuotesSummaryDto>
@@ -196,6 +204,8 @@ export function unsupportedCoreFacade(): Pick<
   | 'listCustomers' | 'getCustomer' | 'listCustomerJobs' | 'getPaymentsSummary' | 'listInvoices' | 'getReports'
   | 'getInsightsProfitability' | 'getInsightsSuburbs' | 'getLatestDigest'
   | 'getOrgSettings' | 'updateOrgSettings' | 'listOrgActivity'
+  | 'getTeamDirectory' | 'createTeamInvite' | 'revokeTeamInvite' | 'changeTeamJoinCode'
+  | 'changeTeamMemberRole' | 'removeTeamMember'
   | 'getOverview' | 'getSchedule' | 'getQuotesSummary' | 'listQuotes' | 'getReviewsSummary'
   | 'listReceivables' | 'repeatBoard' | 'changeRepeat'
   | 'listCompliance' | 'changeCompliance' | 'reviewSettings' | 'changeReviewSettings'
@@ -226,6 +236,12 @@ export function unsupportedCoreFacade(): Pick<
     getOrgSettings: notWired('getOrgSettings'),
     updateOrgSettings: notWired('updateOrgSettings'),
     listOrgActivity: notWired('listOrgActivity'),
+    getTeamDirectory: notWired('getTeamDirectory'),
+    createTeamInvite: notWired('createTeamInvite'),
+    revokeTeamInvite: notWired('revokeTeamInvite'),
+    changeTeamJoinCode: notWired('changeTeamJoinCode'),
+    changeTeamMemberRole: notWired('changeTeamMemberRole'),
+    removeTeamMember: notWired('removeTeamMember'),
     getOverview: notWired('getOverview'),
     getSchedule: notWired('getSchedule'),
     getQuotesSummary: notWired('getQuotesSummary'),

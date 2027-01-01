@@ -215,9 +215,11 @@ export function useRemindInvoice() {
 import {
   fetchOverview, fetchReports, fetchInsightsProfitability, fetchInsightsSuburbs, fetchLatestDigest,
   fetchOrgSettings, updateOrgSettings, fetchOrgActivity,
+  fetchTeamDirectory, createTeamInvite, revokeTeamInvite, changeTeamJoinCode, changeTeamMemberRole, removeTeamMember,
   fetchQuotes, fetchQuotesSummary, fetchReviews, fetchReviewsSummary,
   fetchQuote, saveQuote, shareQuote, markQuoteSent, type SaveQuoteInput, type ShareQuoteInput,
   fetchSchedule, scheduleJob, nudgeQuotes, replyToReview, assignJob, type InsightsPeriod, type OrgSettingsUpdate,
+  type TeamAssignableRole, type TeamCreateInviteBody, type TeamJoinCodeActionBody,
 } from '../api/facade'
 
 export function useOverview() {
@@ -292,6 +294,72 @@ export function useOrgActivity() {
     timezone: query.data?.pages[0]?.timezone ?? null,
     windowFrom: query.data?.pages[0]?.windowFrom ?? null,
   }
+}
+export function useTeamDirectory() {
+  const { orgId, profileId } = usePanelSession()
+  return useQuery({
+    queryKey: scopedKey(orgId, profileId, 'team'),
+    queryFn: () => fetchTeamDirectory(profileId),
+  })
+}
+function useRefreshTeam() {
+  const qc = useQueryClient()
+  const { orgId, profileId } = usePanelSession()
+  return () => Promise.all([
+    qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'team') }),
+    qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'schedule') }),
+    qc.invalidateQueries({ queryKey: scopedKey(orgId, profileId, 'org-activity') }),
+  ])
+}
+export function useCreateTeamInvite() {
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshTeam()
+  return useMutation({
+    ...directWrite,
+    mutationFn: (vars: { body: TeamCreateInviteBody; idempotencyKey: string }) =>
+      createTeamInvite(profileId, vars.body, vars.idempotencyKey),
+    onSettled: refresh,
+  })
+}
+export function useRevokeTeamInvite() {
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshTeam()
+  return useMutation({
+    ...directWrite,
+    mutationFn: (vars: { inviteId: string; idempotencyKey: string }) =>
+      revokeTeamInvite(profileId, vars.inviteId, vars.idempotencyKey),
+    onSettled: refresh,
+  })
+}
+export function useChangeTeamJoinCode() {
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshTeam()
+  return useMutation({
+    ...directWrite,
+    mutationFn: (vars: { body: TeamJoinCodeActionBody; idempotencyKey: string }) =>
+      changeTeamJoinCode(profileId, vars.body, vars.idempotencyKey),
+    onSettled: refresh,
+  })
+}
+export function useChangeTeamMemberRole() {
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshTeam()
+  return useMutation({
+    ...directWrite,
+    mutationFn: (vars: { memberProfileId: string; role: TeamAssignableRole; idempotencyKey: string }) =>
+      changeTeamMemberRole(profileId, vars.memberProfileId, vars.role, vars.idempotencyKey),
+    onSettled: refresh,
+  })
+}
+export function useRemoveTeamMember() {
+  const { profileId } = usePanelSession()
+  const refresh = useRefreshTeam()
+  return useMutation({
+    ...directWrite,
+    mutationFn: (vars: { memberProfileId: string; idempotencyKey: string }) =>
+      removeTeamMember(profileId, vars.memberProfileId, vars.idempotencyKey),
+    onSettled: refresh,
+  })
 }
 export function usePriceBook(search: string) {
   const { orgId, profileId } = usePanelSession()

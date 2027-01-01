@@ -74,6 +74,9 @@ const ACTION_LABELS: Record<string, string> = {
   'price_book.archived': 'Archived price book item',
   'repeat_work.updated': 'Updated repeat work schedule',
   'team.invited': 'Invited team member',
+  'team.invite_revoked': 'Revoked pending team invite',
+  'team.join_code_rotated': 'Generated new 24-hour team join code',
+  'team.join_code_revoked': 'Disabled team join code',
   'team.removed': 'Removed team member',
   'team.role_changed': 'Changed team member role',
 }

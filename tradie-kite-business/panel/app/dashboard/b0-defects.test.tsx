@@ -261,8 +261,9 @@ describe('D12: no invented workspace data', () => {
       expect(nav.queryByRole('link', { name })).toBeNull()
     }
     expect(nav.getByRole('link', { name: 'Enquiries' }).getAttribute('href')).toBe('/dashboard/enquiries')
+    expect(nav.getByRole('link', { name: 'Team & Licences' }).getAttribute('href')).toBe('/dashboard/team')
     expect(!!nav.queryByRole('link', { name: 'Settings' })).toBe(role === 'owner')
-    expect(nav.queryByRole('link', { name: /Team|Integrations/ })).toBeNull()
+    expect(nav.queryByRole('link', { name: /Integrations/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Kai Electrical/ }))
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeTruthy()
   })

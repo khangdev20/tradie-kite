@@ -5,6 +5,9 @@ import {
   type InsightsPeriod, type InsightsProfitability, type InsightsSuburbs, type MondayDigest,
   orgSettingsSchema, activityLogPageSchema,
   type InvoiceDueDays, type OrgSettings, type OrgSettingsUpdate, type ActivityLogEntry, type ActivityLogPage,
+  teamDirectorySchema, teamInviteItemSchema, teamJoinCodeResultSchema, teamRemoveResultSchema,
+  type TeamAssignableRole, type TeamMember, type TeamInviteItem, type TeamDirectory,
+  type TeamCreateInviteBody, type TeamJoinCodeActionBody, type TeamJoinCodeResult, type TeamRemoveResult,
   customerDetailSchema,
   customerJobSchema,
   customerSummarySchema,
@@ -213,7 +216,39 @@ export function fetchOrgActivity(profileId: string, cursor?: string, limit = 25)
     schema: activityLogPageSchema,
   })
 }
-export type { InvoiceDueDays, OrgSettings, OrgSettingsUpdate, ActivityLogEntry, ActivityLogPage }
+export function fetchTeamDirectory(profileId: string) {
+  return request('/v1/team', forProfile(profileId), { schema: teamDirectorySchema })
+}
+export function createTeamInvite(profileId: string, body: TeamCreateInviteBody, idempotencyKey: string) {
+  return request('/v1/team/invites', {
+    method: 'POST', body: JSON.stringify(body), ...forProfile(profileId),
+  }, { schema: teamInviteItemSchema, idempotencyKey })
+}
+export function revokeTeamInvite(profileId: string, inviteId: string, idempotencyKey: string) {
+  return request(`/v1/team/invites/${encodeURIComponent(inviteId)}`, {
+    method: 'DELETE', ...forProfile(profileId),
+  }, { schema: okResponseSchema, idempotencyKey })
+}
+export function changeTeamJoinCode(profileId: string, body: TeamJoinCodeActionBody, idempotencyKey: string) {
+  return request('/v1/team/join-code', {
+    method: 'POST', body: JSON.stringify(body), ...forProfile(profileId),
+  }, { schema: teamJoinCodeResultSchema, idempotencyKey })
+}
+export function changeTeamMemberRole(profileId: string, memberProfileId: string, role: TeamAssignableRole, idempotencyKey: string) {
+  return request(`/v1/team/members/${encodeURIComponent(memberProfileId)}/role`, {
+    method: 'PATCH', body: JSON.stringify({ role }), ...forProfile(profileId),
+  }, { schema: okResponseSchema, idempotencyKey })
+}
+export function removeTeamMember(profileId: string, memberProfileId: string, idempotencyKey: string) {
+  return request(`/v1/team/members/${encodeURIComponent(memberProfileId)}/remove`, {
+    method: 'POST', body: '{}', ...forProfile(profileId),
+  }, { schema: teamRemoveResultSchema, idempotencyKey })
+}
+export type {
+  InvoiceDueDays, OrgSettings, OrgSettingsUpdate, ActivityLogEntry, ActivityLogPage,
+  TeamAssignableRole, TeamMember, TeamInviteItem, TeamDirectory,
+  TeamCreateInviteBody, TeamJoinCodeActionBody, TeamJoinCodeResult, TeamRemoveResult,
+}
 export function fetchPriceBook(profileId: string, q: string, cursor?: string) {
   const params = new URLSearchParams()
   if (q) params.set('q', q)

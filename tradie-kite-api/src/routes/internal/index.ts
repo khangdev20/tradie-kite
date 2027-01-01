@@ -9,6 +9,14 @@ import {
   readOrgSettings,
   updateOrgSettings,
 } from '../../services/org-settings.service'
+import {
+  changeTeamJoinCode,
+  changeTeamMemberRole,
+  createTeamInvite,
+  getTeamDirectory,
+  removeTeamMember,
+  revokeTeamInvite,
+} from '../../services/team.service'
 import { readReviewSettings, changeReviewSettings, dispatchReviews } from '../../services/review-requests'
 import { withTenant } from '@tradiemate/contracts/tenant-db'
 import { getStorefrontStatus, getStorefrontSnapshot, readOrgDirectory } from '../../services/storefront.service'
@@ -19,6 +27,8 @@ import {
   repeatActionSchema, repeatQuerySchema, receivablesQuerySchema,
   insightsQuerySchema, insightsProfitabilitySchema, insightsSuburbsSchema, mondayDigestSchema,
   orgSettingsSchema, orgSettingsUpdateSchema, activityLogQuerySchema, activityLogPageSchema,
+  teamDirectorySchema, teamCreateInviteBodySchema, teamInviteItemSchema,
+  teamJoinCodeActionBodySchema, teamJoinCodeResultSchema, teamRoleChangeBodySchema, teamRemoveResultSchema,
   complianceWriteSchema, reviewSettingsWriteSchema,
   assignJobBodySchema, assignmentPreviewBodySchema, scheduleJobBodySchema, enquiryJobQuerySchema, enquiryJobsSchema,
   createJobFromEnquiryBodySchema,
@@ -985,6 +995,119 @@ export async function internalRoutes(fastify: FastifyInstance) {
     await requireFinanceOwner(request, org)
     const query = parseOrThrow(activityLogQuerySchema, request.query, 'activity log query')
     const data = activityLogPageSchema.parse(await listOrgActivity(org, query))
+    return reply.send({ success: true, data })
+  })
+
+  // —— ADR-0175: Team & Licences directory, SMS invites, 24h Join Code, role changes & removal ——
+
+  fastify.get<{ Params: { orgId: string } }>('/orgs/:orgId/team', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    const profileId = requirePanelProfileId(request)
+    const data = teamDirectorySchema.parse(await getTeamDirectory(org, profileId))
+    return reply.send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/team/invites', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    const profileId = await requireFinanceOwner(request, org)
+    const body = parseOrThrow(teamCreateInviteBodySchema, request.body, 'team invite')
+    const data = await idempotentWrite(request, org, {
+      name: 'team.invite.create',
+      entityId: org.orgId,
+      hashPayload: { profileId, role: body.role, phoneHash: body.phone.replace(/\D/g, '').slice(-4), displayName: body.displayName ?? null },
+      matchRequest: true,
+      schema: teamInviteItemSchema,
+      run: () => createTeamInvite(org, profileId, body),
+      audit: {
+        action: 'team.invited',
+        entity: 'profile',
+        changes: (d) => ({ role: d.role, inviteId: d.id }),
+      },
+    })
+    return reply.send({ success: true, data })
+  })
+
+  fastify.delete<{ Params: { orgId: string; id: string } }>('/orgs/:orgId/team/invites/:id', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    const profileId = await requireFinanceOwner(request, org)
+    const inviteId = requireUuid(request.params.id, 'invite id')
+    const data = await idempotentWrite(request, org, {
+      name: 'team.invite.revoke',
+      entityId: inviteId,
+      hashPayload: { profileId, inviteId },
+      matchRequest: true,
+      schema: okResponseSchema,
+      run: () => revokeTeamInvite(org, inviteId),
+      audit: {
+        action: 'team.invite_revoked',
+        entity: 'profile',
+        changes: () => ({ inviteId }),
+      },
+    })
+    return reply.send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string } }>('/orgs/:orgId/team/join-code', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    const profileId = await requireFinanceOwner(request, org)
+    const body = parseOrThrow(teamJoinCodeActionBodySchema, request.body, 'join code action')
+    const data = await idempotentWrite(request, org, {
+      name: 'team.join-code',
+      entityId: org.orgId,
+      hashPayload: { profileId, action: body.action },
+      matchRequest: true,
+      schema: teamJoinCodeResultSchema,
+      run: () => changeTeamJoinCode(org, body),
+      audit: {
+        action: body.action === 'rotate' ? 'team.join_code_rotated' : 'team.join_code_revoked',
+        entity: 'organisation',
+        changes: (d) => ({ active: d.active, version: d.version }),
+      },
+    })
+    return reply.send({ success: true, data })
+  })
+
+  fastify.patch<{ Params: { orgId: string; profileId: string } }>('/orgs/:orgId/team/members/:profileId/role', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    const actorProfileId = await requireFinanceOwner(request, org)
+    const targetProfileId = requireUuid(request.params.profileId, 'profile id')
+    const body = parseOrThrow(teamRoleChangeBodySchema, request.body, 'role change')
+    const data = await idempotentWrite(request, org, {
+      name: 'team.member.role',
+      entityId: targetProfileId,
+      hashPayload: { actorProfileId, targetProfileId, role: body.role },
+      matchRequest: true,
+      schema: okResponseSchema,
+      run: () => changeTeamMemberRole(org, actorProfileId, targetProfileId, body.role),
+      audit: {
+        action: 'team.role_changed',
+        entity: 'profile',
+        changes: () => ({ role: body.role }),
+      },
+    })
+    return reply.send({ success: true, data })
+  })
+
+  fastify.post<{ Params: { orgId: string; profileId: string } }>('/orgs/:orgId/team/members/:profileId/remove', async (request, reply) => {
+    const org = await InternalOrgService.requireActiveOrg(request.params.orgId)
+    const actorProfileId = await requireFinanceOwner(request, org)
+    const targetProfileId = requireUuid(request.params.profileId, 'profile id')
+    const data = await idempotentWrite(request, org, {
+      name: 'team.member.remove',
+      entityId: targetProfileId,
+      hashPayload: { actorProfileId, targetProfileId },
+      matchRequest: true,
+      schema: teamRemoveResultSchema,
+      run: () => removeTeamMember(org, actorProfileId, targetProfileId),
+      audit: {
+        action: 'team.removed',
+        entity: 'profile',
+        changes: (d) => ({
+          unassignedCount: d.unassignedCount,
+          handoverInProgressCount: d.handoverInProgressCount,
+        }),
+      },
+    })
     return reply.send({ success: true, data })
   })
 }

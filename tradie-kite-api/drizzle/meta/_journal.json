@@ -260,6 +260,13 @@
       "when": 1798765200000,
       "tag": "0036_org_invoice_due_days",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798768800000,
+      "tag": "0037_team_invites_and_join_code",
+      "breakpoints": true
     }
   ]
 }

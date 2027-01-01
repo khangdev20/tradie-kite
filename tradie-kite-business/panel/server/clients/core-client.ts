@@ -234,6 +234,17 @@ export function createCoreClient(coreApiUrl: string, serviceToken: string): Core
     updateOrgSettings: (orgId, body, idempotencyKey, ctx) =>
       put(`${org(orgId)}/settings`, body, { idempotencyKey, ...ctx }, 'PATCH'),
     listOrgActivity: (orgId, query, ctx) => get(`${org(orgId)}/settings/activity`, query, ctx),
+    getTeamDirectory: (orgId, ctx) => get(`${org(orgId)}/team`, undefined, ctx),
+    createTeamInvite: (orgId, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/team/invites`, body, { idempotencyKey, ...ctx }),
+    revokeTeamInvite: (orgId, inviteId, idempotencyKey, ctx) =>
+      put(`${org(orgId)}/team/invites/${encodeURIComponent(inviteId)}`, undefined, { idempotencyKey, ...ctx }, 'DELETE'),
+    changeTeamJoinCode: (orgId, body, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/team/join-code`, body, { idempotencyKey, ...ctx }),
+    changeTeamMemberRole: (orgId, profileId, body, idempotencyKey, ctx) =>
+      put(`${org(orgId)}/team/members/${encodeURIComponent(profileId)}/role`, body, { idempotencyKey, ...ctx }, 'PATCH'),
+    removeTeamMember: (orgId, profileId, idempotencyKey, ctx) =>
+      post(`${org(orgId)}/team/members/${encodeURIComponent(profileId)}/remove`, {}, { idempotencyKey, ...ctx }),
     getOverview: (orgId) => get(`${org(orgId)}/overview`),
     getSchedule: (orgId, query) => get(`${org(orgId)}/schedule`, query),
     getQuotesSummary: (orgId) => get(`${org(orgId)}/quotes/summary`),
