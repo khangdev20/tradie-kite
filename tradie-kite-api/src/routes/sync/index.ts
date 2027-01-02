@@ -67,6 +67,7 @@ export async function syncRoutes(fastify: FastifyInstance) {
     }[] = []
     const newJobs = new Map<string, string>()
     const newInvoices = new Map<string, string>()
+    const blockedStatuses = new Set<string>()
     const pendingCompletions = new Set<string>()
     const blockedInvoices = new Set<string>()
 
@@ -102,6 +103,10 @@ export async function syncRoutes(fastify: FastifyInstance) {
           syncedCount++
         } else if (item.action === 'UPDATE_STATUS') {
           const version = commandVersion(item.payload.expectedVersion)
+          if (blockedStatuses.has(jobId)) {
+            results.push({ action: item.action, status: 'SKIPPED', error: 'Waiting for earlier change' })
+            continue
+          }
           const target = jobStatusSchema.safeParse(JobService.normalizeStatus(item.payload.status))
           if (!target.success || target.data === 'COMMUTING') {
             throw new AppError('Review this action online.', 422, 'INVALID_JOB_TRANSITION')
@@ -163,6 +168,7 @@ export async function syncRoutes(fastify: FastifyInstance) {
           results.push({ action: item.action, status: 'FAILED', error: 'Action not supported' })
         }
       } catch (err) {
+        if (item.action === 'UPDATE_STATUS') blockedStatuses.add(jobId)
         if (item.action === 'CREATE_INVOICE' || item.action === 'SAVE_SIGNATURE') blockedInvoices.add(invoiceId)
         const code = err instanceof AppError ? err.code : 'SYNC_FAILED'
         request.log.warn({ action: item.action, code }, 'Sync item failed')

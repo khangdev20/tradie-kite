@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { offlineStorage as storage } from '../offline/storage'
-import { localId } from '../offline/snapshots'
+import { localId, saveSnapshot, snapshotOwner } from '../offline/snapshots'
 import { clearPhotos, stagePhoto, replayJobPhoto } from '../offline/jobPhotos'
 import { replayExpense } from '../offline/replayExpense'
 import api, { ApiError } from '../services/apiService'
@@ -56,6 +56,9 @@ export interface QueueItem {
   timestamp: string
   retryCount?: number
   noteConflict?: boolean
+  statusConflict?: boolean
+  previousSchedule?: string
+  requiresCompletion?: boolean
   cashTimeReview?: boolean
 }
 
@@ -64,10 +67,23 @@ interface OfflineQueueState {
   aliases: Record<string, string>
   addToQueue: (action: QueueItem['action'], payload: any, jobSaveKey?: string, noteConflict?: boolean) => boolean
   removeFromQueue: (id: string) => void
+  reviewStatus: (item: QueueItem, job: { id: string; version: number; status: string },
+    decision: 'refresh' | 'apply' | 'discard') => boolean
   cancelJobPhoto: (jobId: string, id: string) => 'removed' | 'syncing' | 'changed'
   clearQueue: () => void
   clearAccountQueue: (tradieId: string) => void
   syncQueue: (retryPaused?: boolean) => Promise<{ success: boolean; syncedCount: number }>
+}
+
+export function canReapply(current: string, target: string) {
+  return (target === 'IN_PROGRESS' && ['UPCOMING', 'PENDING'].includes(current)) ||
+    (target === 'COMPLETED' && current === 'IN_PROGRESS')
+}
+
+function needsStatusReview(item: QueueItem) {
+  return item.action === 'UPDATE_STATUS' && (item.statusConflict || !item.idempotencyKey ||
+    !Number.isSafeInteger(item.payload.expectedVersion) || item.payload.expectedVersion < 1 ||
+    item.payload.status === 'COMMUTING')
 }
 
 type SyncResult = { success: boolean; syncedCount: number }
@@ -120,6 +136,12 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
           payload,
           timestamp: new Date().toISOString(),
         }
+        if (action === 'UPDATE_STATUS') {
+          const { previousSchedule, reviewRequired, ...command } = payload
+          if (reviewRequired) newItem.statusConflict = true
+          if (previousSchedule) newItem.previousSchedule = previousSchedule
+          newItem.payload = command
+        }
         if (action === 'ADD_JOB_PHOTO') {
           newItem.payload = { jobId: payload.jobId }
           stagePhoto(newItem, payload.dataUrl)
@@ -140,6 +162,49 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
         const removed = get().queue.filter(item => item.id === id)
         set((state) => ({ queue: state.queue.filter((item) => item.id !== id) }))
         clearPhotos(removed)
+      },
+
+      reviewStatus: (item, job, decision) => {
+        const { profileContext, profileContextCurrent, profileNotice } = useAuthStore.getState()
+        const profile = profileContext?.activeProfile
+        if (!profileContextCurrent || profileNotice === 'writePaused' || !item.tradieId ||
+            item.tradieId !== TokenStorage.getTradieId() || item.tradieId !== profileContext?.account.id ||
+            item.orgId !== profile?.orgId || item.profileId !== profile?.id || !profile ||
+            item.payload.jobId !== job.id || !get().queue.includes(item) ||
+            !Number.isSafeInteger(job.version) || job.version < 1 ||
+            decision !== 'refresh' && activeSync?.scope === aliasKey(item.tradieId, profile.orgId, profile.id, '')) return false
+        const complete = job.status === 'COMPLETED'
+        if (item.requiresCompletion) {
+          if (decision !== 'refresh' || !complete) return false
+          set(state => ({ queue: state.queue.map(row => row === item ? { ...row, requiresCompletion: false } : row) }))
+          return true
+        }
+        if (!item.statusConflict || item.action !== 'UPDATE_STATUS') return false
+        const target = item.payload.status
+        if (decision === 'refresh' && job.status !== target &&
+            !(target === 'COMPLETED' && job.status === 'INVOICED')) return false
+        if (decision === 'apply' && !canReapply(job.status, target)) return false
+        const sameJob = (row: QueueItem) => row.tradieId === item.tradieId && row.profileId === item.profileId &&
+          row.orgId === item.orgId && row.payload.jobId === job.id
+        set(state => ({ queue: state.queue.flatMap(row => {
+          if (row === item) {
+            if (decision !== 'apply') return []
+            // Only explicit confirmation creates a new intent against the reviewed version.
+            const timestamp = new Date().toISOString()
+            const id = localId('job')
+            return [{ ...row, id, idempotencyKey: 'status-' + id, timestamp, retryCount: 0, statusConflict: false,
+              payload: { ...row.payload, expectedVersion: job.version, timestamp } }]
+          }
+          if (!sameJob(row)) return [row]
+          if (row.action === 'UPDATE_STATUS' && decision !== 'apply') {
+            return [{ ...row, statusConflict: true }]
+          }
+          if (row.action === 'CREATE_INVOICE' && target === 'COMPLETED' && !complete && decision !== 'apply') {
+            return [{ ...row, requiresCompletion: true }]
+          }
+          return [row]
+        }) }))
+        return true
       },
 
       cancelJobPhoto: (jobId, id) => {
@@ -201,25 +266,44 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
             state.profileContext.activeProfile.orgId === orgId
         }
         // Core orders writes inside one request. Carry any unresolved prerequisites across requests.
+        const reviewJobs = new Set<string>()
+        const blockedStatuses = new Set<string>()
         const pendingCompletions = new Set<string>()
         const blockedInvoices = new Set<string>()
         const holdDependents = ({ action, payload }: QueueItem) => {
+          if (action === 'UPDATE_STATUS') blockedStatuses.add(payload.jobId)
           if (action === 'UPDATE_STATUS' && payload.status === 'COMPLETED') pendingCompletions.add(payload.jobId)
           if (action === 'CREATE_INVOICE' || action === 'SAVE_SIGNATURE') blockedInvoices.add(payload.invoiceId)
         }
+        // Older queues may have no version. Never infer it from the phone clock or the latest GET.
+        if (get().queue.some(item => belongs(item) && needsStatusReview(item) && !item.statusConflict)) {
+          set(state => ({ queue: state.queue.map(item => belongs(item) && needsStatusReview(item)
+            ? { ...item, statusConflict: true } : item) }))
+        }
+        const heldAtStart = new Set<string>()
         const queue = get().queue.filter(item => {
           if (!belongs(item) || item.noteConflict || item.cashTimeReview) return false
+          if (item.requiresCompletion || item.statusConflict ||
+              (item.action === 'UPDATE_STATUS' && heldAtStart.has(item.payload.jobId))) {
+            if (item.action === 'UPDATE_STATUS') heldAtStart.add(item.payload.jobId)
+            if (item.statusConflict || item.requiresCompletion) reviewJobs.add(item.payload.jobId)
+            holdDependents(item)
+            return false
+          }
           if (retryPaused || (item.retryCount ?? 0) < MAX_RETRIES) return true
+          if (item.action === 'UPDATE_STATUS') heldAtStart.add(item.payload.jobId)
           holdDependents(item)
           return false
         })
-        if (queue.length === 0) return { success: !get().queue.some(belongs), syncedCount: 0 }
+        blockedStatuses.clear()
+        if (queue.length === 0 && !reviewJobs.size) return { success: !get().queue.some(belongs), syncedCount: 0 }
 
         const result = (async () => {
           const separate = (item: QueueItem) => item.action === 'CREATE_EXPENSE' || item.action === 'ADD_JOB_PHOTO'
           const headers = { Authorization: `Bearer ${token}`, 'X-Expected-Profile-Id': profileId }
           const succeeded = new Set<string>()
           const failed = new Set<string>()
+          const reviewStatus = new Set<string>()
           const reviewCash = new Set<string>()
           // A later edit has a new ID. Advance its baseline only if Core accepted this exact text.
           const noteResults = new Map<string, string | null>()
@@ -232,6 +316,10 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
           for (const chunk of syncBatches(queue.filter(item => !separate(item)))) {
             if (!current()) break
             const batch = chunk.filter(item => {
+              if (item.action === 'UPDATE_STATUS' && blockedStatuses.has(item.payload.jobId)) {
+                holdDependents(item)
+                return false
+              }
               if (item.action === 'CREATE_INVOICE') {
                 if (!pendingCompletions.has(item.payload.jobId)) return true
                 holdDependents(item)
@@ -259,7 +347,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
               if (permanent(error)) batch.forEach(item => failed.add(item.id))
               break
             }
-            if (!response?.success || response.data?.results?.length !== batch.length) break
+            if (!current() || !response?.success || response.data?.results?.length !== batch.length) break
             batch.forEach((item, index) => {
               const row = response.data?.results?.[index]
               if (row?.action && row.action !== item.action) return
@@ -273,6 +361,12 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
                 return
               }
               if (row?.status === 'SKIPPED' && row.error === 'Waiting for earlier change') return
+              if (item.action === 'UPDATE_STATUS' && row?.status !== 'SUCCESS' && row?.error &&
+                  row.error !== 'SYNC_FAILED') {
+                reviewStatus.add(item.id)
+                reviewJobs.add(item.payload.jobId)
+                return
+              }
               if (row?.status !== 'SUCCESS' && !(row?.status === 'SKIPPED' && row.error === 'Already processed')) {
                 failed.add(item.id)
                 return
@@ -314,6 +408,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
               if (typeof saved === 'string') payload.baseNotes = saved
               return [{
                 ...item, payload,
+                ...(reviewStatus.has(item.id) && { statusConflict: true }),
                 ...(saved === null && { noteConflict: true }),
                 ...(reviewCash.has(item.id) && { cashTimeReview: true }),
                 ...(failed.has(item.id) && { retryCount: Math.min(MAX_RETRIES, (item.retryCount ?? 0) + 1) }),
@@ -321,6 +416,22 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
             }),
           }))
           clearPhotos(queue.filter(item => succeeded.has(item.id)))
+          for (const id of reviewJobs) {
+            const jobId = resolve(id)
+            if (!current() || !jobId || jobId.startsWith('local-')) continue
+            const owner = snapshotOwner()
+            try {
+              const fresh = await api.get<unknown, { success: boolean; data: { id: string; version: number; status: string } }>(
+                '/jobs/' + jobId, { headers })
+              if (!current() || !fresh?.success || fresh.data?.id !== jobId) continue
+              saveSnapshot(owner, 'job:' + jobId, fresh.data)
+              const item = get().queue.find(row => belongs(row) && row.payload.jobId === jobId &&
+                (row.statusConflict || row.requiresCompletion))
+              if (item && get().reviewStatus(item, fresh.data, 'refresh')) succeeded.add(item.id)
+            } catch {
+              // No authoritative read. Keep the draft for the next visit.
+            }
+          }
           return { success: current() && !get().queue.some(belongs), syncedCount: succeeded.size }
         })()
         activeSync = { token, scope, result }

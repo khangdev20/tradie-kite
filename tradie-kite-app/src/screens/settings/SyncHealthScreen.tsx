@@ -41,7 +41,7 @@ export function SyncHealthScreen({ navigation }: any) {
   const styles = useStyles()
   const [sending, setSending] = React.useState(false)
   const isSyncing = sending || syncing || networkStatus === 'syncing'
-  const canSync = queue.some(item => !item.noteConflict && !item.cashTimeReview)
+  const canSync = queue.some(item => !item.noteConflict && !item.cashTimeReview && !item.statusConflict)
   const connection = isConnected == null ? t('sync.check') : isConnected ? t('settings.connected') : t('read.offline')
   const pending = queue.length === 0 ? t('sync.empty')
     : queue.every(item => item.noteConflict) ? t('noteConflict.title')
@@ -142,14 +142,16 @@ export function SyncHealthScreen({ navigation }: any) {
               {rows.map(({ item, label, invoice, jobId }, index) => {
                 const info = formatQueueAction(item.action, t)
                 const paused = (item.retryCount ?? 0) >= MAX_RETRIES
-                const state = t(item.cashTimeReview ? 'cashTime.review' : item.noteConflict ? 'noteConflict.review' :
+                const state = t(item.statusConflict ? 'statusReview.title' : item.requiresCompletion ? 'statusReview.blocked' :
+                  item.cashTimeReview ? 'cashTime.review' : item.noteConflict ? 'noteConflict.review' :
                   paused ? 'fieldDay.paused' : 'fieldDay.pending')
                 const time = item.cashTimeReview ? undefined : new Date(item.timestamp).toLocaleString(language, {
                   day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
                 })
                 const open = profile && (invoice || item.cashTimeReview || jobId) ? () => {
                   if (!inScope()) return
-                  if (invoice) navigation.navigate('Invoices', { screen: 'InvoiceDetail', initial: false, params: { invoice } })
+                  if (item.requiresCompletion && jobId) navigation.navigate('JobDetail', { jobId })
+                  else if (invoice) navigation.navigate('Invoices', { screen: 'InvoiceDetail', initial: false, params: { invoice } })
                   else if (item.cashTimeReview) openCashInvoice(item.payload.invoiceId)
                   else navigation.navigate('JobDetail', { jobId })
                 } : undefined
@@ -159,7 +161,7 @@ export function SyncHealthScreen({ navigation }: any) {
                     leading={<StatusDot tone="warning" />}
                     title={[info.title, label].join(' · ')}
                     subtitle={[time, state].filter(Boolean).join(' · ')}
-                    subtitleTone={paused || item.noteConflict || item.cashTimeReview ? 'danger' : 'muted'}
+                    subtitleTone={paused || item.statusConflict || item.requiresCompletion || item.noteConflict || item.cashTimeReview ? 'danger' : 'muted'}
                     onPress={open}
                     chevron={!!open}
                     accessibilityHint={open ? t(invoice || item.cashTimeReview ? 'fieldDay.viewInvoice' : 'fieldDay.viewJob') : undefined}

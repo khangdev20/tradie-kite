@@ -775,6 +775,22 @@
     "question": "按此时间记录现金收款？",
     "confirm": "确认"
   },
+  "statusReview": {
+    "title": "核对工作状态",
+    "latest": "最新状态 · {{status}}",
+    "mine": "本机待同步 · {{status}}",
+    "help": "工作已更新，请先核对最新详情。你也可以稍后再处理。",
+    "refresh": "查看最新状态",
+    "apply": "应用“{{status}}”",
+    "drop": "放弃我的状态更改",
+    "confirm": "要放弃更改为“{{status}}”吗？备注、照片和发票草稿将保留在本机。",
+    "cancel": "取消",
+    "later": "请联网查看最新工作。本机仍保留你的更改。",
+    "blocked": "发票正在等待确认工作完成。",
+    "pending": "等待同步",
+    "previous": "原预约 · {{date}}",
+    "when": "最新预约 · {{date}}"
+  },
   "noteConflict": {
     "title": "选择要保留的备注",
     "review": "在工作详情中查看两个版本",

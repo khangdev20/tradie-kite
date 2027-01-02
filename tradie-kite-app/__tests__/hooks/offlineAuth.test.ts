@@ -420,6 +420,7 @@ describe('offline queue session ownership', () => {
     useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })
     const { addToQueue, syncQueue } = useOfflineQueueStore.getState()
     const invoiceId = 'local-invoice-a'
+    jest.spyOn(api, 'get').mockRejectedValue(new Error('offline'))
     addToQueue('UPDATE_STATUS', { jobId: 'job-a', status: 'COMPLETED', expectedVersion: 2 })
     addToQueue('SAVE_SIGNATURE', { invoiceId: 'other', signatureData: 'a'.repeat(240000) })
     addToQueue('CREATE_INVOICE', { jobId: 'job-a', invoiceId })
@@ -432,14 +433,58 @@ describe('offline queue session ownership', () => {
     expect((await restartQueue()).map(item => item.action)).toEqual([
       'UPDATE_STATUS', 'CREATE_INVOICE', 'RECORD_CASH_PAYMENT',
     ])
-    // With the large unrelated item gone, all three now fit in one request.
-    post.mockResolvedValueOnce({ success: true, data: { results: [
-      { status: 'FAILED', error: 'INVALID_JOB_TRANSITION' },
-      { status: 'SKIPPED', error: 'Waiting for earlier change' },
-      { status: 'SKIPPED', error: 'Waiting for earlier change' },
-    ] } })
-    await expect(syncQueue()).resolves.toEqual({ success: false, syncedCount: 0 })
-    expect((await restartQueue()).map(item => item.retryCount ?? 0)).toEqual([2, 0, 0])
+    // A reconnect can check the latest status, but must not replay this completion.
+    await expect(syncQueue(true)).resolves.toEqual({ success: false, syncedCount: 0 })
+    expect(post).toHaveBeenCalledTimes(2)
+    const [held] = await restartQueue()
+    expect(held.statusConflict).toBe(true)
+    const latest = { id: 'job-a', status: 'UPCOMING', version: 4 }
+    expect(useOfflineQueueStore.getState().reviewStatus(held, latest, 'apply')).toBe(false)
+    expect(useOfflineQueueStore.getState().reviewStatus(held, latest, 'discard')).toBe(true)
+    expect(await restartQueue()).toMatchObject([
+      { action: 'CREATE_INVOICE', requiresCompletion: true }, { action: 'RECORD_CASH_PAYMENT' },
+    ])
+    await syncQueue(true)
+    expect(post).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps newer server results visible and reconciles a completed job without writing it twice', async () => {
+    TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
+    useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })
+    const { addToQueue, syncQueue } = useOfflineQueueStore.getState()
+    const data = { id: 'one', status: 'COMPLETED', version: 5, title: 'Tap' }
+    addToQueue('UPDATE_STATUS', { jobId: data.id, status: 'COMPLETED', expectedVersion: 2 })
+    addToQueue('UPDATE_NOTES', { jobId: data.id, notes: 'Keep draft' }, undefined, true)
+    expect(pendingJobs([data], useOfflineQueueStore.getState().queue)).toEqual([{ ...data, notes: 'Keep draft' }])
+    const post = jest.spyOn(api, 'post').mockResolvedValueOnce({ success: true,
+      data: { results: [{ status: 'FAILED', error: 'JOB_VERSION_CONFLICT' }] } })
+    jest.spyOn(api, 'get').mockResolvedValueOnce({ success: true, data })
+    await syncQueue()
+    expect(await restartQueue()).toMatchObject([{ action: 'UPDATE_NOTES', payload: { notes: 'Keep draft' } }])
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+
+  it('quarantines unversioned work, keeps other jobs moving and only rekeys on explicit review', async () => {
+    TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
+    useAuthStore.setState({ tradieId: 'a', profileContext: context('a'), profileContextCurrent: true })
+    const { addToQueue, syncQueue, reviewStatus } = useOfflineQueueStore.getState()
+    const latest = { id: 'one', status: 'UPCOMING', version: 8 }
+    addToQueue('UPDATE_STATUS', { jobId: 'one', status: 'IN_PROGRESS' }, 'legacy')
+    addToQueue('UPDATE_STATUS', { jobId: 'one', status: 'COMPLETED', expectedVersion: 8 })
+    addToQueue('UPDATE_STATUS', { jobId: 'two', status: 'COMPLETED', expectedVersion: 3 })
+    const post = jest.spyOn(api, 'post').mockResolvedValueOnce({ success: true, data: { results: [{ status: 'SUCCESS' }] } })
+    jest.spyOn(api, 'get').mockResolvedValueOnce({ success: true, data: latest })
+    await syncQueue()
+    expect((post.mock.calls[0][1] as any).queue.map((item: any) => item.payload.jobId)).toEqual(['two'])
+    const [held] = await restartQueue()
+    expect(held).toMatchObject({ idempotencyKey: 'legacy', statusConflict: true })
+    useAuthStore.setState({ profileContext: context('a', 'other') })
+    expect(reviewStatus(held, latest, 'apply')).toBe(false)
+    useAuthStore.setState({ profileContext: context('a') })
+    expect(reviewStatus(held, latest, 'apply')).toBe(true)
+    const [retry] = await restartQueue()
+    expect(retry.idempotencyKey).not.toBe('legacy')
+    expect(retry.payload.expectedVersion).toBe(8)
   })
 
   it('reports paused work and edits made during a request until every change is confirmed', async () => {

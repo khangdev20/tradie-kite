@@ -424,10 +424,10 @@ describe.skipIf(!fixtureUrl)('phase 3 pricing, CAS, partner foundation', () => {
     expect((await start(7)).json().error.code).toBe('JOB_VERSION_CONFLICT')
     const sync = await api.inject({ method: 'POST', url: '/sync', headers,
       payload: { orgId: a.orgId, profileId: a.profileId,
-        queue: [7, undefined].map(expectedVersion => ({ action: 'UPDATE_STATUS', idempotencyKey: randomUUID(),
+        queue: [7, undefined, 8].map(expectedVersion => ({ action: 'UPDATE_STATUS', idempotencyKey: randomUUID(),
           payload: { jobId: job.id, status: 'IN_PROGRESS', expectedVersion, timestamp: '2099-01-01T00:00:00Z' } })) } })
     expect(sync.json().data.results.map((r: { error: string }) => r.error))
-      .toEqual(['JOB_VERSION_CONFLICT', 'JOB_VERSION_REQUIRED'])
+      .toEqual(['JOB_VERSION_CONFLICT', 'JOB_VERSION_REQUIRED', 'Waiting for earlier change'])
     expect(await sql`select status, version from jobs where id = ${job.id}`).toEqual([{ status: 'UPCOMING', version: 8 }])
     expect((await start(8)).json().data).toMatchObject({ status: 'IN_PROGRESS', version: 9 })
   })

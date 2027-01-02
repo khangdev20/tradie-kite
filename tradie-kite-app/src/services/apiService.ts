@@ -56,6 +56,12 @@ function refreshChangedProfile(response: AxiosResponse, writePaused = false) {
 api.interceptors.response.use(
   (response) => {
     refreshChangedProfile(response)
+    const { url, headers } = response.config
+    if (/^\/(jobs|notifications|sync)(?:[/?]|$)/.test(url ?? '') &&
+        (response.headers['x-profile-changed'] === '1' ||
+          headers.get('Authorization') !== `Bearer ${TokenStorage.getAccessToken()}`)) {
+      throw new ApiError('Review your active profile.', 409, 'PROFILE_ENDED')
+    }
     return response.data
   },
   async (error) => {

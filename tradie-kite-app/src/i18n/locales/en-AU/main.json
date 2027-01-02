@@ -775,6 +775,22 @@
     "question": "Record cash at this time?",
     "confirm": "Confirm"
   },
+  "statusReview": {
+    "title": "Review job status",
+    "latest": "Latest status · {{status}}",
+    "mine": "Waiting on this device · {{status}}",
+    "help": "The job has changed. Check the latest details before applying your change. You can return later.",
+    "refresh": "Check latest status",
+    "apply": "Apply {{status}}",
+    "drop": "Discard my status change",
+    "confirm": "Discard the change to {{status}}? Your notes, photos and invoice drafts will stay on this device.",
+    "cancel": "Cancel",
+    "later": "Connect to check the latest job. Your change is still on this device.",
+    "blocked": "Invoice waiting for confirmed job completion.",
+    "pending": "Waiting to sync",
+    "previous": "Previous appointment · {{date}}",
+    "when": "Latest appointment · {{date}}"
+  },
   "noteConflict": {
     "title": "Choose which notes to keep",
     "review": "Review both versions in Job Detail",

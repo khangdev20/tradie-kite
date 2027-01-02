@@ -1,6 +1,7 @@
 import { beginJobCommand } from '../../offline/jobCommand'
 import { Group, SectionIcon } from '../../components/shared/Group'
 import { useJobNotes, useJobNotesExit } from './useJobNotes'
+import { JobStatusReview } from './JobStatusReview'
 import { JobNotesConflict } from './JobNotesConflict'
 import { useAppTranslation } from '../../i18n'
 import { RescheduleJob } from '../../components/jobs/RescheduleJob'
@@ -146,7 +147,7 @@ function JobDetailFrame({ form, title, onBack, right, statusLine, afterTitle, ch
 }
 
 export function JobDetailScreen({ route, navigation }: any) {
-  const { addToQueue, queue, resolveId } = useOfflineQueue()
+  const { addToQueue, queue, resolveId, reviewStatus, syncing, syncQueue } = useOfflineQueue()
   const jobId = resolveId?.(route.params.jobId) ?? route.params.jobId
   const pending = useRef(queue)
   pending.current = queue
@@ -167,6 +168,10 @@ export function JobDetailScreen({ route, navigation }: any) {
   const [loading, setLoading] = useState(false)
   const displayedOwner = useRef<string | undefined>(undefined)
   const latestLoad = useRef(0)
+  const statusItem = queue.find(item => item.action === 'UPDATE_STATUS' && item.payload.jobId === jobId)
+  const reviewItem = statusItem?.statusConflict ? statusItem : queue.find(item =>
+    item.requiresCompletion && item.payload.jobId === jobId)
+  const [verified, setVerified] = useState<{ id: string; record: typeof job }>()
   const queuedNotes = queue.find(item => item.action === 'UPDATE_NOTES' && item.payload.jobId === jobId)
   const [review, setReview] = useState<{ id: string; notes: string }>()
   const rememberNotes = (text: string) => {
@@ -217,12 +222,16 @@ export function JobDetailScreen({ route, navigation }: any) {
     try {
       setLoading(true)
       setReview(undefined)
+      setVerified(undefined)
       if (local || (!isConnected && cached)) return display(cached)
       const res = (await api.get(`/jobs/${jobId}`)) as any
       if (load === latestLoad.current && owner === snapshotOwner() && res?.success && res.data?.id === jobId) {
         // Compare only with an online read for this conflict, never the local projection.
         if (conflictId && (res.data.notes === null || typeof res.data.notes === 'string')) {
           setReview({ id: conflictId, notes: res.data.notes ?? '' })
+        }
+        if (reviewItem && !reviewStatus(reviewItem, res.data, 'refresh')) {
+          setVerified({ id: reviewItem.id, record: res.data })
         }
         saveSnapshot(owner, 'job:' + jobId, res.data)
         display(res.data)
@@ -232,12 +241,12 @@ export function JobDetailScreen({ route, navigation }: any) {
     } finally {
       if (load === latestLoad.current) setLoading(false)
     }
-  }, [jobId, local, isConnected, loadNotes, conflictId])
+  }, [jobId, local, isConnected, loadNotes, conflictId, reviewItem, reviewStatus])
 
   // Refresh after creating, voiding or paying in either navigation stack.
   useEffect(() => navigation.addListener?.('focus', loadJob), [navigation, loadJob])
 
-  useEffect(() => { loadJob() }, [loadJob])
+  useEffect(() => { loadJob() }, [loadJob, statusItem?.id])
   useEffect(() => { trackEvent('job_detail_opened', { jobId }) }, [jobId])
   useEffect(() => {
     if (conflictId) setNotesFocused(false)
@@ -357,7 +366,7 @@ export function JobDetailScreen({ route, navigation }: any) {
   }, [job, tradieCoords, destinationCoords, isConnected])
 
   const handleStatusTransition = async (newStatus: string) => {
-    if (!job || transitioning.current || noteState.owner !== snapshotOwner()) return
+    if (!job || statusItem?.statusConflict || (statusItem && isConnected && !local) || transitioning.current || noteState.owner !== snapshotOwner()) return
     if (newStatus === 'COMMUTING' && !offerCommute) return
 
     if (!Number.isSafeInteger(job.version) || job.version < 1 ||
@@ -375,6 +384,7 @@ export function JobDetailScreen({ route, navigation }: any) {
       if (!command) return cannotResume()
       if (!addToQueue('UPDATE_STATUS', {
         jobId, status: newStatus, timestamp: new Date().toISOString(), expectedVersion: job.version,
+        ...(job.scheduledAt && { previousSchedule: job.scheduledAt }),
       }, command.key)) {
         Alert.alert('Status not saved', 'Open your organisation profile before updating a job offline.')
         return
@@ -441,7 +451,7 @@ export function JobDetailScreen({ route, navigation }: any) {
       if (noteState.owner !== snapshotOwner()) return
       if (res?.success) {
         command.confirmed()
-        if (res.replay && (!res.data?.active || res.data.status !== 'COMMUTING')) return loadJob()
+        if (res.replay) return loadJob()
         triggerSuccess()
         trackEvent('job_status_changed', { jobId, status: newStatus })
         setJob({ ...job, ...res.data })
@@ -457,6 +467,10 @@ export function JobDetailScreen({ route, navigation }: any) {
       if (noteState.owner !== snapshotOwner()) return
       if (err.status === 400 || err.status === 422 || err.code === 'JOB_VERSION_CONFLICT') command?.confirmed()
       if (err.code === 'JOB_VERSION_CONFLICT') {
+        if (command && (newStatus === 'IN_PROGRESS' || newStatus === 'COMPLETED')) {
+          addToQueue('UPDATE_STATUS', { jobId, status: newStatus, expectedVersion: job.version,
+            previousSchedule: job.scheduledAt, reviewRequired: true }, command.key)
+        }
         Alert.alert(t('fieldEditor.reviewTitle'), t('fieldEditor.reviewVersion'))
       } else if (newStatus === 'COMMUTING') {
         setSmsSent(null)
@@ -586,7 +600,7 @@ export function JobDetailScreen({ route, navigation }: any) {
     />
   ) : null
 
-  const jobActions = offerCommute ? (
+  const jobActions = statusItem && (statusItem.statusConflict || (isConnected && !local)) ? null : offerCommute ? (
     <View style={styles.trip}>
       <AppText variant="label">{tripNotice}</AppText>
       {primaryAction}
@@ -642,9 +656,20 @@ export function JobDetailScreen({ route, navigation }: any) {
               }} />
           ) : null}
           {inlineTrip && !rescheduling ? jobActions : null}
-          {hasUnsyncedStatus ? (
+          {reviewItem?.statusConflict ? (
+            <JobStatusReview item={reviewItem} busy={loading || !!syncing} refresh={loadJob}
+              latest={tripProfile && isConnected && verified?.id === reviewItem.id ? verified.record : undefined}
+              decide={choice => {
+                if (!verified || noteState.owner !== snapshotOwner() || verified.id !== reviewItem.id ||
+                    navigation.isFocused?.() === false || !reviewStatus(reviewItem, verified.record, choice)) return
+                if (choice === 'apply') syncQueue().then(loadJob)
+                else loadJob()
+              }} />
+          ) : reviewItem?.requiresCompletion ? (
+            <AppText variant="label" tone="warning">{t('statusReview.blocked')}</AppText>
+          ) : hasUnsyncedStatus ? (
             <AppText variant="label" tone="warning">
-              Waiting to sync
+              {t('statusReview.pending')}
             </AppText>
           ) : null}
         </>}

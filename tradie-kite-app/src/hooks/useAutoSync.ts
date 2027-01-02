@@ -46,7 +46,9 @@ export function useAutoSync() {
     if (!isConnected || !tradieId || !profileReady || !profile || !pending) return
     syncQueue().then(({ syncedCount }) => {
       const context = useAuthStore.getState().profileContext
-      if (syncedCount && context?.account.id === tradieId && context.activeProfile.id === profile.id) {
+      const hasConflict = useOfflineQueueStore.getState().queue.some(row =>
+        row.tradieId === tradieId && row.orgId === profile.orgId && row.profileId === profile.id && row.statusConflict)
+      if ((syncedCount || hasConflict) && context?.account.id === tradieId && context.activeProfile.id === profile.id) {
         return client.invalidateQueries()
       }
     }).catch(() => {
