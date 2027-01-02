@@ -85,10 +85,10 @@
 ---
 
 ## 4. Verification Plan
-- [ ] `tradie-kite-business/panel`: `npm run type-check`, `npm run lint` (0 errors), `npm test`, `npm run test:server`, and production `npm run build` all pass.
-- [ ] Update and pass `components/shell/shell.test.tsx` covering: default collapsed rail, expand/collapse toggle, `⌘B` / `⌘K` input guard, collapsed flyout menu for `Customers`/`Reports`, bottom `+` button opening `NewJobForm`, Owner vs Manager role isolation, and mobile `390px` drawer sheet.
-- [ ] Visually verify real rendered screenshots in Chrome across Desktop `1440px` (collapsed rail default + expanded rail state + collapsed flyout open) and Mobile `390px` (closed + open drawer) with `0px` horizontal overflow.
-- [ ] Create and locally verify HTML QA screenshot report at `docs/qa/2027-01-02-business-panel-icon-rail-sidebar/index.html`.
+- [x] `tradie-kite-business/panel`: `npm run type-check`, `npm run lint` (0 errors), `npm test`, `npm run test:server`, and production `npm run build` all pass.
+- [x] Update and pass `components/shell/shell.test.tsx` covering: default collapsed rail, expand/collapse toggle, `⌘B` / `⌘K` input guard, collapsed flyout menu for `Customers`/`Reports`, bottom `+` button opening `NewJobForm`, Owner vs Manager role isolation, and mobile `390px` drawer sheet.
+- [x] Visually verify real rendered screenshots in Chrome across Desktop `1440px` (collapsed rail default + expanded rail state + collapsed flyout open) and Mobile `390px` (closed + open drawer) with `0px` horizontal overflow.
+- [x] Create and locally verify HTML QA screenshot report at `docs/qa/2027-01-02-business-panel-icon-rail-sidebar/index.html`.
 
 ---
 

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QA Report — ADR-0188: Business Panel Collapsible Icon-Rail Sidebar &amp; Top Utility Header</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --surface: #FAFAF8;
+      --ink: #141916;
+      --muted: #5A5955;
+      --line: #E8E6E0;
+      --primary: #2E6B45;
+      --primary-soft: #EAF3DE;
+      --warn: #8A5203;
+      --warn-soft: #FAEEDA;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+    header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+    h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+    h2 { margin: 32px 0 12px; font-size: 18px; letter-spacing: -0.01em; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 13px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--ink); font-weight: 500;
+    }
+    .pill.ok { background: var(--primary-soft); border-color: #C7E2D2; color: var(--primary); }
+    .pill.warn { background: var(--warn-soft); border-color: #F2D8A7; color: var(--warn); }
+    .banner {
+      background: var(--warn-soft); border: 1px solid #F2D8A7; color: var(--warn);
+      border-radius: 6px; padding: 12px 16px; font-size: 13.5px; margin: 16px 0 24px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-weight: 600; color: var(--muted); background: var(--surface); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+      background: var(--surface); padding: 1px 5px; border-radius: 4px;
+    }
+    .shot-grid { display: grid; gap: 28px; }
+    figure { margin: 0; border-top: 1px solid var(--line); padding-top: 18px; }
+    figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+    figure.mobile img { max-width: 390px; margin: 0 auto; }
+    figcaption { padding: 12px 2px 0; font-size: 13.5px; color: var(--ink); }
+    figcaption dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 8px 0 0; }
+    figcaption dt { font-weight: 600; color: var(--muted); }
+    figcaption dd { margin: 0; }
+    ul { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+    li { margin-bottom: 6px; }
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>QA Report — ADR-0188: Business Panel Collapsible Icon-Rail Sidebar &amp; Top Utility Header</h1>
+      <p>
+        Replaced the always-expanded <code>#FAFAF8</code> Business Panel sidebar with a collapsible white
+        icon-rail (<code>68px</code> collapsed default ↔ <code>240px</code> expanded, persisted via
+        <code>sidebar_state</code> cookie and <code>⌘B</code>/<code>Ctrl+B</code>), featuring a dark circular
+        TradieKite emblem at top, minimalist outline icons with a top-right Forest Green active dot, collapsed
+        flyout submenus for grouped destinations, a pinned bottom-left green <code>+</code> Quick-Create button,
+        and a companion <code>56px</code> solid white header housing <code>Search ⌘K</code> and
+        <code>AccountMenu</code>.
+      </p>
+      <div class="meta">
+        <span class="pill ok">ADR-0188 · APPROVED</span>
+        <span class="pill ok">32/32 Unit Suites · 252 Tests PASS</span>
+        <span class="pill ok">131 Server Tests PASS</span>
+        <span class="pill ok">Zero Overflow · 320–1440px</span>
+        <span class="pill">ADR Commit: <code>12d4c22</code></span>
+        <span class="pill">Implementation Commit: <code>d41171c</code></span>
+        <span class="pill warn">Simulated local CDP stub fixtures</span>
+      </div>
+    </header>
+
+    <div class="banner">
+      <strong>Test Data Notice:</strong> All screenshots below were captured locally from a production Next.js 16
+      build (<code>next start</code>) in headless Chrome using synthetic, safe fixtures intercepted over Chrome
+      DevTools Protocol. No real credentials, customer data, phone numbers, or private links were used.
+    </div>
+
+    <h2>1. Implemented Scope</h2>
+    <ul>
+      <li><strong>ADR-0188:</strong> Documented and approved at <a href="../../decisions/2027-01-02-business-panel-collapsible-icon-rail-sidebar.md"><code>docs/decisions/2027-01-02-business-panel-collapsible-icon-rail-sidebar.md</code></a> and indexed in <a href="../../decisions/README.md"><code>docs/decisions/README.md</code></a>.</li>
+      <li><strong>Collapsible Icon-Rail Sidebar (<code>PanelSidebar.tsx</code>, <code>ui/sidebar.tsx</code>, <code>globals.css</code>):</strong> Pure white <code>#FFFFFF</code> rail (<code>68px</code> collapsed ↔ <code>240px</code> expanded), cookie-persisted via <code>useSyncExternalStore</code>, dark circular brand emblem (<code>42×42px</code>), distinct <code>MessageSquareText</code> icon for <em>SMS &amp; Automations</em>, top-right Forest Green active indicator dot, accessible right-side flyout menus for <em>Customers</em> and <em>Reports</em> when collapsed, and a bottom pinned green <code>+</code> Quick-Create button opening <code>NewJobForm</code>.</li>
+      <li><strong>Top Utility Header (<code>DashboardShell.tsx</code>, <code>CommandSearch.tsx</code>, <code>AccountMenu.tsx</code>):</strong> Solid white <code>56px</code> header (zero <code>backdrop-blur</code>) with desktop expand/collapse rail toggle (<code>44×44px</code>, <code>aria-expanded</code>), compact <code>Search ⌘K</code> pill, breadcrumb (<code>lg+</code>), timezone (<code>xl+</code>), circular notifications bell, and <code>Avatar + Org + Role</code> account menu pill.</li>
+      <li><strong>Tests Updated (<code>shell.test.tsx</code>, <code>b0-defects.test.tsx</code>):</strong> Verified collapsed desktop default, expand/collapse toggle, collapsed flyout submenu + <code>Escape</code> close, bottom <code>+</code> opening <code>NewJobForm</code>, topbar search/account placement, <code>⌘B</code>/<code>⌘K</code> input guards, Owner vs Manager role isolation, and mobile drawer sheet.</li>
+    </ul>
+
+    <h2>2. Automated Verification Checks</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Check</th>
+          <th>Command / Scope</th>
+          <th>Result</th>
+          <th>Evidence</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>TypeScript Check</td>
+          <td><code>cd panel &amp;&amp; npm run type-check</code></td>
+          <td><strong>PASS</strong></td>
+          <td><code>tsc --noEmit</code> exited 0 with 0 errors.</td>
+        </tr>
+        <tr>
+          <td>ESLint</td>
+          <td><code>cd panel &amp;&amp; npm run lint</code></td>
+          <td><strong>PASS (0 errors)</strong></td>
+          <td>0 errors (1 pre-existing unused-var warning in <code>server/routes/sites.ts</code>).</td>
+        </tr>
+        <tr>
+          <td>Unit &amp; Component Tests</td>
+          <td><code>cd panel &amp;&amp; npm test</code></td>
+          <td><strong>PASS</strong></td>
+          <td>32/32 test files, 252/252 tests passed (including <code>shell.test.tsx</code> &amp; <code>b0-defects.test.tsx</code>).</td>
+        </tr>
+        <tr>
+          <td>Server Integration Tests</td>
+          <td><code>cd panel &amp;&amp; npm run test:server</code></td>
+          <td><strong>PASS</strong></td>
+          <td>12 passed, 1 skipped (131/131 active tests passed).</td>
+        </tr>
+        <tr>
+          <td>Production Build</td>
+          <td><code>npx next build</code> (Next.js 16.3.4 Turbopack)</td>
+          <td><strong>PASS</strong></td>
+          <td>Compiled cleanly in 439ms, TypeScript verified, all routes built.</td>
+        </tr>
+        <tr>
+          <td>Zero-Remnant Gate</td>
+          <td>Modified shell &amp; CSS files</td>
+          <td><strong>PASS (0 hits)</strong></td>
+          <td>Zero <code>backdrop-blur</code>, <code>tm-os</code>, <code>--tm-</code>, or <code>oklch(</code> remnants.</td>
+        </tr>
+        <tr>
+          <td>Computed Chrome DOM Audit</td>
+          <td>Production build at <code>1440px</code>, <code>1024px</code>, <code>768px</code>, <code>390px</code>, <code>320px</code></td>
+          <td><strong>PASS</strong></td>
+          <td><code>sidebarWidth: 68px</code> (collapsed) / <code>240px</code> (expanded), <code>sidebarBg: rgb(255, 255, 255)</code>, <code>headerHasBlur: false</code>, <code>newJobRect: 44×44</code>, <code>toggleRect: 44×44</code>, horizontal overflow <code>0px</code> across all tested widths.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Visual Verification Screenshots</h2>
+    <div class="shot-grid">
+      <figure>
+        <img src="overview-collapsed-1440.png" alt="TradieKite Business Panel Overview at 1440px with the default 68px collapsed white icon-rail sidebar, dark circular brand badge at top, green active indicator dot on Overview, bottom-left green plus button, and top header Search Cmd+K and AccountMenu" />
+        <figcaption>
+          <strong>Desktop 1440px — Default Collapsed Icon-Rail (Overview)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Opened <code>/dashboard</code> at <code>1440×960</code> with no prior <code>sidebar_state</code> cookie.</dd>
+            <dt>Expected</dt>
+            <dd>White <code>68px</code> icon-rail with dark circular emblem, distinct outline icons, Forest Green corner dot on active route, bottom green <code>+</code> button, and top header containing collapse toggle, <code>Search ⌘K</code>, bell, and account pill.</dd>
+            <dt>Observed</dt>
+            <dd>Rendered at exact <code>68px</code> width on <code>#FFFFFF</code> with <code>0px</code> overflow; all 4 KPI items align cleanly on one row; every rail icon and bottom <code>+</code> CTA measures <code>44×44px</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="overview-expanded-1440.png" alt="TradieKite Business Panel Overview at 1440px with the sidebar expanded to 240px showing TradieKite wordmark, uppercase group labels, labeled navigation items, and full-width New job button" />
+        <figcaption>
+          <strong>Desktop 1440px — Expanded Sidebar State (240px)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Clicked the header <code>Expand sidebar</code> button (<code>aria-expanded="false" → "true"</code>).</dd>
+            <dt>Expected</dt>
+            <dd>Sidebar smoothly expands to <code>240px</code> showing <em>TradieKite</em> wordmark, group headers (<em>Operations</em>, <em>Finance &amp; Growth</em>, <em>Workspace</em>), labeled nav items, chevron triggers, and full-width green <code>+ New job</code> button.</dd>
+            <dt>Observed</dt>
+            <dd>Expanded cleanly to <code>240px</code> with <code>0px</code> horizontal overflow, cookie persisted, and footer displaying <code>+ New job</code> alongside <code>© TradieKite</code> and <code>← App</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="overview-flyout-1440.png" alt="Collapsed 68px icon-rail on Overview with the Reports flyout menu open cleanly to the right of the rail showing BAS & GST, Insights & Digest, and Monday Digest" />
+        <figcaption>
+          <strong>Desktop 1440px — Collapsed Rail Flyout Submenu (Reports)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>In collapsed rail mode, clicked the <code>Reports</code> icon button.</dd>
+            <dt>Expected</dt>
+            <dd>Accessible flyout menu (<code>role="menu"</code>, <code>aria-label="Reports pages"</code>) opens cleanly outside the <code>68px</code> rail border showing all child routes (<em>BAS &amp; GST</em>, <em>Insights &amp; Digest</em>, <em>Monday Digest</em>).</dd>
+            <dt>Observed</dt>
+            <dd>Flyout rendered cleanly outside the rail hairline with <code>sideOffset={16}</code>, crisp shadow, all three sub-routes accessible, and closed cleanly via <code>Escape</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="team-collapsed-1440.png" alt="Team & Licences page at 1440px with collapsed white icon-rail sidebar showing active green indicator dot on the Team & Licences icon" />
+        <figcaption>
+          <strong>Desktop 1440px — Team &amp; Licences with Active Rail Indicator</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Navigated to <code>/dashboard/team</code> while sidebar stayed collapsed.</dd>
+            <dt>Expected</dt>
+            <dd>Active green indicator dot and soft highlight move to the <em>Team &amp; Licences</em> icon while breadcrumb updates to <code>Workspace › Team &amp; Licences</code>.</dd>
+            <dt>Observed</dt>
+            <dd>Active dot and container tint highlighted <em>Team &amp; Licences</em> cleanly, and the full-width crew table gained extra horizontal breathing room.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure class="mobile">
+        <img src="overview-mobile-390.png" alt="Mobile 390px view of TradieKite Business Panel Overview showing Menu button, compact search icon, notifications bell, and MT avatar pill with zero horizontal overflow" />
+        <figcaption>
+          <strong>Mobile 390px — Compact Header &amp; Zero Overflow</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Loaded <code>/dashboard</code> at <code>390×844</code> mobile viewport.</dd>
+            <dt>Expected</dt>
+            <dd>Desktop rail hides; header collapses cleanly to <code>Menu</code> button, search icon button, notifications bell, and compact <code>MT</code> avatar trigger with <code>0px</code> horizontal overflow.</dd>
+            <dt>Observed</dt>
+            <dd>Header remained single-row and uncluttered with <code>0px</code> overflow at both <code>390px</code> and <code>320px</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure class="mobile">
+        <img src="overview-mobile-drawer-390.png" alt="Mobile 390px view with the Business navigation sheet drawer open showing TradieKite emblem, all labeled navigation groups, and pinned bottom New job button" />
+        <figcaption>
+          <strong>Mobile 390px — Open Navigation Drawer Sheet</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Tapped the mobile <code>Menu</code> trigger button.</dd>
+            <dt>Expected</dt>
+            <dd>Full labeled navigation sheet opens with circular emblem, grouped links, active state highlight, and bottom full-width <code>+ New job</code> button.</dd>
+            <dt>Observed</dt>
+            <dd>Drawer opened cleanly over dimmed backdrop with all routes clearly readable and <code>+ New job</code> pinned at the bottom.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+    </div>
+
+    <h2>4. Unverified / Remaining Items</h2>
+    <ul>
+      <li><strong>Staging / Live Deployment:</strong> Verified locally on a production Next.js build with simulated CDP session/API responses; live GCP Cloud Run deployment and real Core Auth cookie round-trip were not part of this UI shell change.</li>
+      <li><strong>Coship Ticket Attachment:</strong> No Coship MCP server is connected in this environment; attach this QA folder manually if tracking under a Coship ticket.</li>
+    </ul>
+  </div>
+</body>
+</html>
