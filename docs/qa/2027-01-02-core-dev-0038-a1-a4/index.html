@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Core Dev · Kiểm tra vòng đời job sau deploy · TRAD-263</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172c34;background:#f5f8f7;font:1rem/1.6 system-ui,sans-serif}main{margin:auto;max-width:1020px;padding:36px 22px 60px}header,section{background:white;border:1px solid #d9e3df;padding:clamp(18px,4vw,40px);border-radius:18px;margin-bottom:20px}h1,h2,h3,p{margin:0 0 14px}h1,h2,h3{letter-spacing:-.025em;line-height:1.22}h1{font-size:clamp(1.8rem,4vw,2.65rem);max-width:26ch}h2{font-size:1.55rem}h3{font-size:1.05rem;color:#145542}p:last-child{margin-bottom:0}.kicker{color:#146249;font-weight:700;font-size:.87rem;letter-spacing:.03em}code{font: .94em ui-monospace,monospace;overflow-wrap:anywhere;background:#eef4f2;padding:2px 5px;border-radius:4px}aside{background:#fff6e5;color:#613c0a;border-left:4px solid #ab6412;margin-top:22px;padding:15px 18px}article{display:grid;grid-template-columns: minmax(140px,24%) 1fr;gap:18px;padding:17px 0;border-top:1px solid #d9e3df}article h3{margin:0}figure{margin:24px 0 0}figure a{display:block}img{width:100%;display:block;border-radius:10px}a{color:#115947;text-underline-offset:3px}a:focus-visible{outline:3px solid #ae560d;outline-offset:4px}figcaption{margin-top:10px;color:#465d64;font-size:.94rem}footer{color:#465d64;padding-inline:4px}strong{font-weight:650}ul{padding-left:1.3rem}li+li{margin-top:8px}
+@media(max-width:620px){main{padding:14px 10px 30px}article{display:block}article h3{margin-bottom:8px}section,header{margin-bottom:12px}h2{font-size:1.28rem}}
+</style>
+</head>
+<body><main>
+<header>
+<p class="kicker">TRAD-263 · ADR-0187 · 02/01/2027 · Sydney</p>
+<h1>Core Dev đã nhận toàn bộ lưu lượng trên bản mới</h1>
+<p>Cloud Run <code>tm-core-temp-00050-des</code> chạy commit <code>1745035</code> từ nhánh <code>dev</code>. Bốn nhóm kiểm tra A1–A4 đều đạt trên <code>dev-api.tradiekite.com.au</code> sau khi chuyển traffic lúc 14:51 theo giờ Brisbane.</p>
+<p><strong>39/39 migration khớp</strong> · Đã áp dụng riêng <code>0038_job_appointment_timezone</code> trong một giao dịch. Cột <code>jobs.appointment_timezone</code> có kiểu text, cho phép null và không có giá trị mặc định. Giữ nguyên giờ của các job cũ.</p>
+<aside><strong>Lưu ý cho app cũ.</strong> Trên Dev, chế độ <code>strict</code> cho phép đọc job theo quyền. Khi đổi trạng thái, lệnh thiếu phiên bản, hồ sơ dự kiến hoặc khóa chống ghi trùng nhận HTTP 422. Cần kiểm tra nâng cấp app thực tế trước khi phát hành rộng.</aside>
+</header>
+<section>
+<h2>A1–A4 trên API Dev công khai</h2>
+<p>Dùng tài khoản thử, hai phiên đăng nhập thật và job tạo riêng cho kiểm thử. Chạy qua HTTP trên revision thử, sau đó lặp lại trên tên miền Dev. Các kiểm tra chéo tổ chức và số đếm dashboard chạy thêm trên tên miền Dev.</p>
+<article><h3>A1 · Phiên bản và quyền</h3><p>Hai phiên cùng đọc v7. Sau khi dời lịch lên v8, lệnh cũ hoặc sai hồ sơ nhận 409. Lệnh hợp lệ đưa job lên v9. Hai phiên cùng hoàn tất bằng hai khóa khác nhau nhận 200 và 409, job dừng ở v10. Đọc và sửa job thuộc tổ chức thử khác cùng nhận 404.</p></article>
+<article><h3>A2 · Gửi lại lệnh</h3><p>Hai yêu cầu cùng khóa chỉ ghi một lần. Khi gửi lại qua HTTP và đồng bộ, Core trả đúng kết quả v9 và trạng thái hiện tại v10. Đổi nội dung hoặc dùng khóa hết hạn nhận 409. Kiểm tra biên nhận chuyến bằng dữ liệu mẫu, không gửi SMS. Gói Free bị chặn theo dõi với 403.</p></article>
+<article><h3>A3 · Đồng bộ sau xung đột</h3><p>Lệnh hoàn tất cũ thất bại. Lập hóa đơn, ký và ghi thu đều chờ, số hóa đơn phát sinh bằng 0. Ghi chú độc lập được lưu. Lần sửa tiếp theo dựa trên nội dung cũ bị từ chối và không ghi đè bản mới.</p></article>
+<article><h3>A4 · Ngày hẹn</h3><p>23:30 Brisbane và 00:30 Sydney là cùng một thời điểm. Danh sách trả cả hai job và dashboard chỉ đếm một việc trong ngày. Lịch cũ vẫn thiếu vùng. Sydney từ chối giờ không tồn tại, độ lệch sai và vùng không hợp lệ. Hai lần 02:30 khi lùi đồng hồ cách nhau đúng một giờ.</p></article>
+<figure><a href="api.png"><img src="api.png" alt="Đầu ra kiểm tra API công khai về phiên bản, gửi lại lệnh, đồng bộ, cách ly tổ chức và giờ địa phương."></a>
+<figcaption>Gửi lệnh cạnh tranh và đọc lại job sau deploy. Mục tiêu là tránh ghi trùng, giữ bước phụ thuộc và tính đúng ngày. Cả bốn nhóm và các kiểm tra bổ sung đều đạt. Chọn ảnh để xem kích thước gốc.</figcaption></figure>
+</section>
+<section>
+<h2>Triển khai và phương án quay lui</h2>
+<p>Cloud Build tạo image từ mã đã commit. Bản tương thích <code>00048-qiy</code> nhận lệnh cũ qua URL thử. Sau đó, bản <code>00050-des</code> chạy strict đã qua kiểm tra khi còn ở 0% traffic. Secret phiên bản 8 và Redis được giữ nguyên.</p>
+<p>Tại 14:53 giờ Brisbane, kiểm tra sức khỏe trả 200, OpenAPI trả 334 đường dẫn và truy cập job thiếu đăng nhập trả 401. Nhật ký Cloud Run của revision mới chưa ghi nhận HTTP 5xx tới thời điểm kiểm tra. Đã dọn tag thử, quyền build tạm, tệp nguồn đã tải lên và dữ liệu của 4 tài khoản, 7 job thử.</p>
+<p>Nếu cần quay lui, chuyển traffic về <code>tm-core-temp-00045-xal</code> từ <code>723e794</code>. Giữ cột nullable và lịch sử 0038. Đã xác nhận revision trước còn sẵn sàng. Chưa thực hiện quay lui.</p>
+<figure><a href="delivery.png"><img src="delivery.png" alt="Kết quả Cloud Build, kiểm tra 39 migration, trạng thái Ready 100 phần trăm, không có HTTP 5xx và không còn bản ghi thử."></a>
+<figcaption>Kiểm tra mã nguồn, lịch sử DB, traffic và dọn dữ liệu. Kỳ vọng chỉ thêm một migration và giữ được bản cũ. Kết quả khớp 39/39, bản mới nhận 100% và bản cũ còn sẵn sàng.</figcaption></figure>
+</section>
+<section>
+<h2>Hồi quy cục bộ sau deploy</h2>
+<p>Core chạy trên PostgreSQL 15 và Redis tạm, tách khỏi Dev. Ứng dụng và UI Native chạy Jest trên cùng mã nguồn. Kiểm tra kiểu dữ liệu đều đạt. Core đạt 839/839 trước và sau deploy. App đạt 976/976, UI Native đạt 464/464. Lint app có 11 cảnh báo và 0 lỗi. Nhóm 26 test offline nằm trong bộ app.</p>
+<figure><a href="local.png"><img src="local.png" alt="Kết quả test Core 839, app 976, UI Native 464 và 26 bài kiểm tra hàng đợi đều đạt."></a>
+<figcaption>Chạy kiểm thử hồi quy và khôi phục hàng đợi cũ. Cả ba bộ đều đạt. Lệnh thiếu phiên bản được giữ để xem lại. Kiểm thử Solo dùng SMS mô phỏng và xác nhận gửi lại không gọi nhà cung cấp thêm lần nữa.</figcaption></figure>
+</section>
+<section>
+<h2>Giới hạn kiểm tra</h2>
+<p>Lần thử đăng ký đầu tiên bằng Node fetch nhận 403. Luồng đăng ký qua HTTPS theo cách client di động gửi yêu cầu đã thành công với bốn tài khoản. Đã tái hiện 403 cục bộ với cùng phiên bản Better Auth. Node fetch gửi <code>Sec-Fetch-Mode</code> nhưng thiếu <code>Origin</code>. Kiểm tra nguồn yêu cầu cho phép cả client có Origin hợp lệ và kiểu yêu cầu di động. Các phép thử dùng xác thực thật của Dev, không bật giả lập đăng nhập.</p>
+<p>Hai phiên HTTP chưa kiểm tra được thao tác trên hai máy vật lý, nâng cấp ứng dụng thực tế, gián đoạn mạng thật, đổi quyền khi tải ảnh hoặc trợ năng. Chưa kiểm thử với nhà cung cấp SMS, theo dõi GPS hay thanh toán thật. Staging và production chưa thay đổi. Đợt này chỉ triển khai Core API Dev.</p>
+</section>
+<footer>Ảnh chụp đầu ra kiểm tra đã lọc thông tin nhạy cảm. Mốc giờ trong ảnh dùng UTC. Báo cáo hoạt động ngoại tuyến cùng ba tệp PNG.</footer>
+</main></body></html>

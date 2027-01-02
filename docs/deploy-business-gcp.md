@@ -14,7 +14,7 @@ Chạy từng khối trong **cùng một phiên Bash mới** từ thư mục g�
 | Panel Secret Manager | `tm-business-temp-env` version `1`, mount `/secrets/business/env.json` | Version `1` |
 | Cloudflare Worker | `tradiekite-dev-sites` (version `53c340fb-dbde-4f41-b23d-7eee9acf1c91`), Custom Domain `https://dev-sites.tradiekite.com.au`, `workers_dev: false`, `preview_urls: false` | Rollback bằng `wrangler rollback` |
 | Business Dev DB (Neon) | `ep-plain-dawn-bkr83fbh-pooler.c-2.ap-southeast-2.aws.neon.tech/tradiekite-business` (migration `0000`–`0004`), runtime role `tradiemate_business_api` (`tm_business_runtime`) | — |
-| Core API Dev Cloud Run | `tm-core-temp`, revision `tm-core-temp-00045-xal` (`tm-core-temp-env` version `8`: `BUSINESS_PANEL_URL=https://dev-sites.tradiekite.com.au`, `AUTH_COOKIE_DOMAIN=tradiekite.com.au`, 38/38 migrations) | `tm-core-temp-00042-ted` (secret v8) |
+| Core API Dev Cloud Run | `tm-core-temp`, revision `tm-core-temp-00050-des` (`tm-core-temp-env` version `8`: `BUSINESS_PANEL_URL=https://dev-sites.tradiekite.com.au`, `AUTH_COOKIE_DOMAIN=tradiekite.com.au`, [39/39 migration](qa/2027-01-02-core-dev-0038-a1-a4/index.html)) | `tm-core-temp-00045-xal` (secret v8) |
 | Web Dev Cloud Run | `tm-web-temp`, revision `tm-web-temp-00014-sab` (`https://dev.tradiekite.com.au`, metadata & redirect guard đã đồng bộ) | `tm-web-temp-00009-mej` |
 
 [Báo cáo TRAD-242](qa/2027-01-01-dev-release-phase-3b3c/index.html) ghi nhận bản Panel và Web từ `176e0ae`, Core từ `5449001` và 36 migration Core đã đối chiếu. Chưa bật tự động gửi SMS.
@@ -320,10 +320,10 @@ gcloud run services update-traffic tm-business-temp --to-revisions="$OLD=100"
 ```
 
 ### Rollback Core API (`tm-core-temp`) hoặc Web Dev (`tm-web-temp`)
-Các revision phục vụ ngay trước lần triển khai TRAD-242 vẫn còn trên GCP. Chuyển lại lưu lượng không hoàn tác migration.
+Kiểm tra revision hiện hành và bản cần khôi phục trước khi chuyển. Chuyển lại lưu lượng không hoàn tác migration.
 ```bash
-# Core API về revision trước TRAD-242 (secret v8)
-gcloud run services update-traffic tm-core-temp --to-revisions=tm-core-temp-00037-zeg=100
+# Core API về revision trước TRAD-263 (secret v8)
+gcloud run services update-traffic tm-core-temp --to-revisions=tm-core-temp-00045-xal=100
 
 # Web Dev về revision trước TRAD-242
 gcloud run services update-traffic tm-web-temp --to-revisions=tm-web-temp-00009-mej=100

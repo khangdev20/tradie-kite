@@ -133,6 +133,12 @@ Nếu ghi lặp, mất nháp, lộ chéo hồ sơ hoặc sai ngày, dừng phát
 - **Hồi quy** · API 839/839, app 976/976, UI Native 464/464. Type-check đạt tại bốn workspace. Lint app có 11 cảnh báo và 0 lỗi. OpenAPI Core xuất lại khớp.
 - **Chưa nghiệm thu phát hành** · Các mục trên còn phần thử xuyên suốt trên hai máy thật, nâng cấp và quay lui, staging, gián đoạn mạng, đổi quyền khi tải ảnh, bàn phím, trình đọc màn hình và giảm chuyển động. Phát hành Core tương thích trước khi bắt buộc điều kiện mới. Đặt `JOB_COMMAND_MODE=compat` rõ ràng nếu còn máy cũ trong giai đoạn chuyển tiếp, vì giá trị mặc định là `strict`.
 
+### Kết quả Core Dev · TRAD-263 · 02/01/2027
+
+- [Bằng chứng sau deploy](../qa/2027-01-02-core-dev-0038-a1-a4/index.html) · `1745035`, Cloud Run `tm-core-temp-00050-des` nhận 100% traffic sau khi thử tương thích riêng. Migration `0038` đã được ghi đúng một lần, 39/39 mục khớp. Chưa điền vùng cho job cũ.
+- Trên tên miền Dev, hai phiên đăng nhập thử đã xác nhận chặn xung đột, phát lại đúng một lần, giữ bước phụ thuộc và đếm theo ngày hẹn. Đã kiểm tra từ chối chéo tổ chức. Ở chế độ `strict`, máy cũ đọc được job theo quyền nhưng lệnh đổi trạng thái thiếu phiên bản, hồ sơ hoặc khóa bị từ chối.
+- Đã thử khôi phục hàng đợi bằng Jest. Biên nhận chuyến trên Dev dùng dữ liệu mẫu. SMS được mô phỏng cục bộ. Chưa thay thế các bước nghiệm thu trên hai máy thật và staging nêu trên.
+
 ## 5. Human Sign-off
 
 - **Decision** · `APPROVED`
