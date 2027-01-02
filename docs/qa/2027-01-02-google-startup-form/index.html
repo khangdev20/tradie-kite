@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-261 · Google Cloud · Điều kiện trước khi nộp đơn</title>
+<style>
+body{width:min(900px,90vw);margin:30px auto 60px;color:#16323c;background:#f8faf9;font:17px/1.55 system-ui,sans-serif}
+h1,h2{line-height:1.17;letter-spacing:-.025em}h1{font-size:clamp(30px,4vw,44px)}
+header,a{color:#006456;font-weight:650}header{font-size:15px}a{text-underline-offset:.2em}
+aside{padding:14px 20px;background:#fcf0dc;border-left:4px solid #a34e12}
+figure{margin:24px 0}img{width:100%;display:block;margin-top:16px}li{margin:10px 0}
+a:focus-visible{outline:3px solid #ae520e}code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>TradieKite · TRAD-261 · 02/01/2027 · 14:31 AEST</header>
+<main>
+<h1>Google for Startups · Kiểm tra trước khi nộp</h1>
+<aside><strong>Tạm lưu hồ sơ.</strong> Website chưa mở được khi kiểm tra. Tên miền đã có ba bản ghi MX của Cloudflare. Cần xác minh riêng tài khoản quản trị Google Cloud và phạm vi sử dụng credit.</aside>
+<h2>Bốn trường trong đơn</h2>
+<ol>
+  <li><strong>Startup legal name.</strong> Nếu là sole trader, đối chiếu họ tên pháp lý trên hồ sơ ABN. TradieKite có thể là tên kinh doanh. <a href="https://business.gov.au/planning/new-businesses/business-names-trading-names-and-legal-names">Hướng dẫn của Chính phủ Úc</a> phân biệt hai tên này. Chưa xác minh tình trạng đăng ký hay việc Google chấp nhận sole trader.</li>
+  <li><strong>Startup website domain.</strong> Dùng <code>tradiekite.com.au</code> khi trang công khai hoạt động và giới thiệu sản phẩm, người sáng lập cùng doanh nghiệp. Xem <a href="https://cloud.google.com/startup/faq?hl=en">điều kiện của Google</a>.</li>
+  <li><strong>Google Cloud Billing Account ID.</strong> Trong Billing → My Projects, lấy <a href="https://docs.cloud.google.com/billing/docs/how-to/find-billing-account-id">mã tài khoản thanh toán</a> gắn với dự án của startup. Đối chiếu <a href="https://docs.cloud.google.com/billing/docs/how-to/find-billing-account-administrator">Billing Account Administrator</a> và chủ sở hữu với tên miền. Dịch vụ chuyển tiếp email không cấp quyền quản trị.</li>
+  <li><strong>Funding.</strong> Chọn Bootstrapped nếu tự bỏ vốn và chưa nhận đầu tư tổ chức. <a href="https://cloud.google.com/startup/benefits">Gói Start</a> còn xét MVP hoạt động, thời gian thành lập, credit đã nhận và kế hoạch sớm gọi vốn đầu tư mạo hiểm.</li>
+</ol>
+<h2>Kiểm tra chỉ đọc · 09f6569</h2>
+<p>Tài liệu triển khai mô tả dự án Dev dùng chung. Dự án đã bật thanh toán. Trong chính sách quyền trực tiếp trên tài khoản thanh toán liên kết, chưa thấy người dùng cùng tên miền có vai trò Billing Account Administrator. Chưa xác minh quyền kế thừa hoặc qua nhóm. Google cấm chia sẻ credit với bên khác. Cần tách biệt phạm vi chi phí trước khi chọn tài khoản.</p>
+<figure>
+<figcaption><strong>Website và email.</strong> Mở hai địa chỉ HTTPS và truy vấn MX trực tiếp để tìm trang hoạt động và máy chủ nhận thư. Trang chính và www đều trả <a href="https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-525/">lỗi 525</a>. Hai máy chủ DNS đều công bố ba bản ghi MX. <a href="mx.png">Ảnh kết quả truy vấn</a>.</figcaption>
+<img src="mx.png" alt="Kết quả HTTPS của hai tên miền đều trả về HTTP 525 và hai truy vấn DNS có đủ ba máy chủ MX của Cloudflare.">
+</figure>
+<p>Ảnh chụp đầu ra thực tế từ curl và dig. Không chụp thông tin thanh toán hay danh sách quản trị viên để tránh lưu dữ liệu riêng tư. Chưa thử nhận thư hoặc xác minh thông tin tài trợ. Không thay đổi quyền, cấu hình, thanh toán hay nộp đơn.</p>
+</main>
+</body>
+</html>
