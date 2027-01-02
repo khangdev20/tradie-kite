@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-260 · Kiểm tra nhận email qua Cloudflare</title>
+<style>
+body{width:min(900px,90vw);margin:30px auto 60px;color:#16323c;background:#f8faf9;font:17px/1.55 system-ui,sans-serif}
+h1,h2{line-height:1.17;letter-spacing:-.025em}h1{font-size:clamp(30px,4vw,44px)}
+header,a{color:#006456;font-weight:650}header{font-size:15px}a{text-underline-offset:.2em}
+aside{padding:14px 20px;background:#fcf0dc;border-left:4px solid #a34e12}
+figure{margin:24px 0}img{width:100%;display:block;margin-top:16px}li{margin:10px 0}
+a:focus-visible{outline:3px solid #ae520e}code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>TradieKite · TRAD-260 · 02/01/2027 · 14:23 AEST</header>
+<main>
+<h1>Nhận thư xác minh qua Cloudflare</h1>
+<aside><strong>Chưa sẵn sàng nhận thư qua Email Routing.</strong> Tên miền tradiekite.com.au dùng máy chủ DNS của Cloudflare. Tại thời điểm kiểm tra, cả hai máy chủ đều chưa công bố bản ghi MX.</aside>
+<h2>Cách kiểm tra sau khi thiết lập</h2>
+<ol>
+  <li>Trong <a href="https://developers.cloudflare.com/email-service/get-started/route-emails/">Cloudflare Email Routing</a>, chọn tên miền, xem các bản ghi MX và TXT cần thêm, rồi xác minh hộp thư đích.</li>
+  <li>Tạo <a href="https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/">quy tắc chuyển tiếp</a> cho tên người nhận mong muốn. Dùng một hộp thư khác gửi thư thử và kiểm tra thư đến trước khi yêu cầu mã.</li>
+  <li>Kiểm tra địa chỉ người gửi khi trả lời. <a href="https://developers.cloudflare.com/email-service/reference/postmaster/">Cloudflare</a> cho biết trả lời trực tiếp từ hộp thư đích thường dùng địa chỉ hộp thư đó. Nếu nộp <a href="https://cloud.google.com/startup/faq?hl=en">Google for Startups Cloud</a>, cần kiểm tra thêm tên miền của website, email liên hệ, tài khoản quản trị GCP và thanh toán.</li>
+</ol>
+<figure>
+  <figcaption><strong>Kết quả DNS công khai.</strong> Truy vấn MX trực tiếp trên hai máy chủ có thẩm quyền. Khi Email Routing hoạt động, dự kiến thấy máy chủ nhận thư. Cả hai truy vấn trả về NOERROR và ANSWER 0. <a href="mx.png">Xem ảnh kết quả ở kích thước gốc</a>.</figcaption>
+  <img src="mx.png" alt="Kết quả hai truy vấn dig cho tên miền sản phẩm đều có cờ aa và không có bản ghi MX trong phần trả lời.">
+</figure>
+<p>Kiểm tra chỉ đọc tại bản <code>686cca8</code>. Ảnh hiển thị đầu ra thực tế từ dig, đã lọc phần thông tin kết nối cục bộ. Chưa thay đổi DNS, đăng nhập tài khoản, thử gửi nhận thư hay nộp hồ sơ.</p>
+</main>
+</body>
+</html>
