@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAD-259 · Credit cho bản Free và Solo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:30px 0;width:min(1080px,90vw);color:#142f36;background:#f6f8f7;font:17px/1.55 system-ui,sans-serif}
+h1,h2{line-height:1.18;letter-spacing:-.025em}
+h1{font-size:clamp(30px,4vw,46px);margin:12px 0}
+h2{font-size:24px;margin:30px 0 12px;padding-top:16px;border-top:1px solid #aac0bc}
+a,header{color:#056353;font-weight:650;text-underline-offset:3px}
+header{font-size:15px}
+a:focus-visible{outline:3px solid #a23f14}
+p{margin:10px 0;max-width:88ch}
+li{margin:8px 0} ul{padding-left:23px}
+code{font-size:.95em;overflow-wrap:anywhere}
+figure{margin:24px 0 32px;break-inside:avoid}
+figcaption{margin:0 auto 12px;max-width:85ch}
+img{display:block;width:100%;height:auto;border:1px solid #c9dbd9}
+.phone{display:grid;grid-template-columns:min(390px,45%) 1fr;gap:32px;align-items:start}
+.phone figcaption{grid-column:2;grid-row:1}
+.phone img{max-width:390px;margin:auto}
+@media(max-width:700px){.phone{display:block} body{font-size:16px;padding:20px 0}}
+</style>
+</head>
+<body>
+<header>TradieKite · TRAD-259 · 02/01/2027</header>
+
+<main>
+<h1>Credit nào hữu ích cho Free và Solo?</h1>
+<p>Bản nghiên cứu <code>939d0cd</code> · <a href="../../research/2027-01-01-sole-trader-credits-au.html">Ưu tiên cho sole trader</a> · <a href="../../research/2027-01-01-startup-credits-au.html">Danh sách cho Pty Ltd</a></p>
+<p>Đối chiếu 11 lựa chọn với phạm vi ra mắt của TradieKite. Đã tách việc đăng ký tài khoản Sentry miễn phí khỏi việc xin credit và sửa thời hạn Kiro trong cả hai tài liệu.</p>
+<h2>Đã xác minh và còn thiếu</h2>
+<ul>
+  <li><strong>Mã nguồn tại <code>3e9e1da</code>.</strong> Đã đối chiếu <code>docs/first-launch.md</code>, danh mục ADR và mã app, Core. App chỉ khởi tạo Sentry khi có DSN. API có lệnh ghi lỗi 5xx. Phần lưu trữ dùng R2, SES là một lựa chọn gửi thư và app có luồng ghi nhận sự kiện nội bộ.</li>
+  <li><strong>Bằng chứng Dev.</strong> Báo cáo triển khai có Cloud Run và Neon. Chưa kiểm tra hóa đơn thực tế. Để xác nhận theo dõi lỗi khi đăng nhập, tạo hóa đơn và đồng bộ, cần một sự kiện thử không có dữ liệu khách xuất hiện đúng dự án và môi trường trong Sentry. Không chạy ứng dụng hay gửi sự kiện trong lần nghiên cứu này.</li>
+  <li><strong>Nguồn công khai ngày 02/01/2027.</strong> Đã xem giá, đơn và FAQ Sentry, kiểm tra trường quốc gia thành lập trong HTML công khai của Neon, điều kiện Google và thời hạn trong liên kết điều khoản chính thức của Kiro. Chưa xác minh tài khoản, tư cách cụ thể của founder, phê duyệt hay đợt gia hạn Kiro. Chưa nộp hồ sơ.</li>
+  <li><strong>Chrome cục bộ.</strong> Đã mở cả hai tài liệu ở 320, 390, 768, 1024 và 1440 px. Cả năm mục điều hướng trên mỗi trang đều tới đúng đích. Không tràn ngang. Đã kiểm tra liên kết đăng ký, bảng giá và hồ sơ Sentry, cùng mốc thời gian Kiro trong cả hai bản.</li>
+</ul>
+<h2>Ảnh chụp tài liệu</h2>
+<figure>
+  <figcaption><strong>Máy tính, 1440 px.</strong> Mở bản sole trader để kiểm tra thứ tự hành động. Phần đầu hiển thị lựa chọn miễn phí, lúc nên nộp Sentry và các điều kiện cần kiểm tra cho Neon và Google Cloud.</figcaption>
+  <img src="sole-1440.png" alt="Phần ưu tiên cho Free và Solo phân biệt gói Developer miễn phí, credit Sentry và các dịch vụ hạ tầng.">
+</figure>
+<figure class="phone">
+  <figcaption><strong>Điện thoại, 390 px.</strong> Kiểm tra liên kết và khuyến nghị đầu trang trên màn hình nhỏ. Mục lục tự xuống dòng. Vẫn đọc được điều kiện nâng gói và cảnh báo phí thẻ.</figcaption>
+  <img src="sole-390.png" alt="Hướng dẫn chọn gói Sentry và kiểm tra sự kiện lỗi trên màn hình điện thoại rộng 390 pixel.">
+</figure>
+<figure>
+  <figcaption><strong>Bản Pty Ltd.</strong> Tìm lại mục Kiro để kiểm tra khuyến nghị đã thay đổi. Đã thấy hạn nộp 31/12/2026 và liên kết điều khoản, không còn hướng dẫn chờ Kiro trước AWS.</figcaption>
+  <img src="pty-deadline.png" alt="Mục Kiro trong bảng Pty Ltd ghi hạn 31/12/2026 và tình trạng chưa xác minh ưu đãi năm 2027.">
+</figure>
+</main>
+</body>
+</html>
