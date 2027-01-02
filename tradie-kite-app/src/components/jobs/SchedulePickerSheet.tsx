@@ -1,3 +1,4 @@
+import { wallDate } from '../../utils/appointmentTime'
 import React from 'react'
 import { zhCN } from 'date-fns/locale/zh-CN'
 import { useAppTranslation } from '../../i18n'
@@ -21,6 +22,7 @@ const QUICK_TIMES: Array<{ label: string; hours: number; minutes: number }> = [
 ]
 
 interface SchedulePickerSheetProps {
+  zone?: string
   visible: boolean
   value: Date
   durationMin: number
@@ -33,7 +35,7 @@ interface SchedulePickerSheetProps {
  * Pairs 1-tap quick day/time pills with the native date-time picker and an explicit Done button,
  * preventing inline calendar layout jumps on iOS and chained-dialog traps on Android.
  */
-export function SchedulePickerSheet({ visible, value, durationMin, onChange, onClose }: SchedulePickerSheetProps) {
+export function SchedulePickerSheet({ zone, visible, value, durationMin, onChange, onClose }: SchedulePickerSheetProps) {
   const { t, language, isChinese } = useAppTranslation()
   const styles = useStyles()
   const { colors, scheme } = useTheme()
@@ -44,7 +46,7 @@ export function SchedulePickerSheet({ visible, value, durationMin, onChange, onC
 
   if (!visible) return null
 
-  const now = new Date()
+  const now = wallDate(new Date(), zone)
   const quickDays = [
     { id: 'today', label: t('jobForm.today'), day: now },
     { id: 'tomorrow', label: t('jobForm.tomorrow'), day: addDays(now, 1) },

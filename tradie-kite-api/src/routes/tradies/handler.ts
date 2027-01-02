@@ -4,7 +4,7 @@ import { FastifyReply, FastifyRequest } from 'fastify'
 import { db } from '../../config/db'
 import { jobs, invoices, tradies } from '../../db/schema'
 import { customers } from '../../db/schema/customers'
-import { eq, and, or, inArray, count, gte, lt, sql } from 'drizzle-orm'
+import { eq, and, or, inArray, count, sql } from 'drizzle-orm'
 import { addDays, startOfDay } from 'date-fns'
 import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 import { validateLegalConsent } from '../../domain/legal'
@@ -19,14 +19,17 @@ export async function getDashboardStats(orgId: string, now: Date = new Date()) {
   const todayStart = fromZonedTime(localStart, AEST)
   const nextStart = fromZonedTime(addDays(localStart, 1), AEST)
 
+  // Older bookings keep the existing reporting fallback. Money stays on the Sydney day.
+  const zone = sql`coalesce(${jobs.appointmentTimeZone}, ${AEST})`
+  const visitDate = sql`(${jobs.scheduledAt} at time zone ${zone})::date`
+  const localToday = sql`(${now.toISOString()}::timestamptz at time zone ${zone})::date`
   const jobStats = db.select({
     total: count().as('jobs_today'),
     completed: sql<number>`count(*) filter (where status in ('COMPLETED', 'INVOICED'))`.as('completed_today'),
   }).from(jobs).where(and(
     eq(jobs.orgId, orgId),
     inArray(jobs.status, ['UPCOMING', 'COMMUTING', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED']),
-    gte(jobs.scheduledAt, todayStart),
-    lt(jobs.scheduledAt, nextStart),
+    sql`${visitDate} = ${localToday}`,
   )).as('job_stats')
 
   const invoiceStats = db.select({
@@ -38,7 +41,7 @@ export async function getDashboardStats(orgId: string, now: Date = new Date()) {
   const nextJobId = db.select({ id: jobs.id }).from(jobs).where(and(
     eq(jobs.orgId, orgId),
     inArray(jobs.status, ['IN_PROGRESS', 'ARRIVED', 'COMMUTING', 'UPCOMING']),
-    or(inArray(jobs.status, ['IN_PROGRESS', 'ARRIVED', 'COMMUTING']), gte(jobs.scheduledAt, todayStart)),
+    or(inArray(jobs.status, ['IN_PROGRESS', 'ARRIVED', 'COMMUTING']), sql`${visitDate} >= ${localToday}`),
   )).orderBy(
     sql`case when ${jobs.status} = 'IN_PROGRESS' then 0 when ${jobs.status} = 'ARRIVED' then 1 when ${jobs.status} = 'COMMUTING' then 2 else 3 end`,
     jobs.scheduledAt,

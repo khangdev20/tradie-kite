@@ -29,7 +29,8 @@ import {
 } from '@tradiemate/ui-native'
 import { useSheetFocus } from '../../components/shared/useSheetFocus'
 import { ActionSheet } from '../../components/shared/ActionSheet'
-import { addDays, addMinutes, differenceInMinutes, format, isSameDay, isToday, startOfDay } from 'date-fns'
+import { visitClock, visitToday, wallDate, zoneNote } from '../../utils/appointmentTime'
+import { addDays, addMinutes, differenceInMinutes, format, isSameDay } from 'date-fns'
 import { ReadStatus } from '../../components/shared/ReadStatus'
 import { isDashboardJob, useWorkDay } from '../../hooks/useWorkDay'
 import { useScreenRead } from '../../hooks/useScreenRead'
@@ -40,7 +41,7 @@ import { readJobs, savedJobs, validJob } from '../../services/jobListRead'
 import api from '../../services/apiService'
 import type { TFunction } from 'i18next'
 import { zhCN } from 'date-fns/locale/zh-CN'
-import { formatClock, formatDuration } from '../../utils/when'
+import { formatDuration } from '../../utils/when'
 import { useNetworkState } from '../../hooks/useNetworkState'
 import { useAuthStore } from '../../store/auth.store'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
@@ -69,6 +70,7 @@ interface DashboardStats {
     suburb?: string | null
     status: string
     scheduledAt: string | null
+    appointmentTimeZone?: string | null
     estimatedDurationMin?: number | null
     customerPhone?: string | null
     customerName?: string | null
@@ -105,7 +107,7 @@ async function readUnread() {
 }
 
 // A running job may have no booking time. Never invent a duration or count from "now".
-function inProgressTime(start: Date | null, minutes: number | null | undefined, today: Date, t: TFunction, language: string) {
+function inProgressTime(start: Date | null, minutes: number | null | undefined, today: Date, t: TFunction, language: string, zone?: string | null) {
   if (!start) return null
   const end = minutes && Number.isSafeInteger(minutes) && minutes > 0 ? addMinutes(start, minutes) : null
   const estimate = end && Number.isFinite(end.getTime()) ? end : null
@@ -113,8 +115,8 @@ function inProgressTime(start: Date | null, minutes: number | null | undefined, 
   return {
     label: estimate ? t('today.estimated') : t('today.scheduled'),
     spoken: estimate ? t('today.end') : t('today.scheduled'),
-    day: nextJobDay(at, today, t, language),
-    time: formatClock(at, language),
+    day: nextJobDay(wallDate(at, zone), wallDate(today, zone), t, language),
+    time: visitClock(at, zone, language),
   }
 }
 
@@ -306,14 +308,7 @@ export function DashboardScreen({ navigation }: any) {
   const { todaySchedule, activeTodayJobs, stops } = React.useMemo(() => {
     const rows = schedule.data ?? []
     const jobs = queue.length ? pendingJobs(rows, queue) : rows
-    // Number the whole local day before filtering statuses, without sorting the entire history.
-    const start = startOfDay(localDate).getTime()
-    const end = startOfDay(addDays(localDate, 1)).getTime()
-    const todayRows = jobs.filter(job => {
-      if (!job.scheduledAt) return false
-      const time = Date.parse(job.scheduledAt)
-      return start <= time && time < end
-    })
+    const todayRows = jobs.filter(job => visitToday(job, localDate))
     const visits = todayRows.filter(job => isDashboardJob(job, localDate))
     const active = visits.filter(job => !DONE_STATUSES.includes(job.status)).sort(compareAppointments)
     return { todaySchedule: visits, activeTodayJobs: active, stops: dayStopNumbers(todayRows, dayKey) }
@@ -338,7 +333,7 @@ export function DashboardScreen({ navigation }: any) {
       : scheduledFocus ?? (available && isDashboardJob(available, today) ? available : null) ??
         (!schedule.failed ? activeTodayJobs[0] : null) ?? available
   const laterJobs = activeTodayJobs.filter(job => job.id !== nextJob?.id)
-  const currentStop = nextJob?.scheduledAt && isToday(new Date(nextJob.scheduledAt)) ? stops.get(nextJob.id) : undefined
+  const currentStop = nextJob && visitToday(nextJob, today) ? stops.get(nextJob.id) : undefined
   const pins = React.useMemo(() => {
     // Pending changes and a newer summary can invalidate the location on the cached job.
     const edited = new Set<string>()
@@ -370,17 +365,19 @@ export function DashboardScreen({ navigation }: any) {
 
   const stackMoney = width < 360 || fontScale > 1.1 || Math.max(outstanding?.length ?? 0, collected?.length ?? 0) > 9
   const nextAt = nextJob?.scheduledAt ? new Date(nextJob.scheduledAt) : null
-  const nextDay = nextAt ? nextJobDay(nextAt, today, t, language) : null
+  const visitZone = nextJob?.appointmentTimeZone
+  const zoneLabel = nextAt && zoneNote(visitZone, t('appointment.unconfirmed'))
+  const nextDay = nextAt ? nextJobDay(wallDate(nextAt, visitZone), wallDate(today, visitZone), t, language) : null
   const inProgress = nextJob?.status === 'IN_PROGRESS'
   const stackActions = width < 350 || fontScale > 1.15
   const showOpenArrow = stackActions || width >= 380 || !nextJob?.customerPhone || !nextJob.address
-  const progressTime = inProgress ? inProgressTime(nextAt, nextJob.estimatedDurationMin, today, t, language) : null
+  const progressTime = inProgress ? inProgressTime(nextAt, nextJob.estimatedDurationMin, today, t, language, visitZone) : null
   const isActiveHero = !!nextJob && ACTIVE_STATUSES.has(nextJob.status)
   const isOnSiteHero = !!nextJob && ON_SITE_STATUSES.has(nextJob.status)
   const heroStatus = nextJob ? jobStatusDisplay(nextJob.status, t) : null
 
   const timingPill = (() => {
-    if (!nextAt || isActiveHero || !isToday(nextAt)) return null
+    if (!nextAt || isActiveHero || !nextJob || !visitToday(nextJob, today)) return null
     const diffMin = differenceInMinutes(nextAt, today)
     if (diffMin >= 1) return { label: t('today.in', { duration: formatDuration(diffMin, language) }), tone: 'cta' as const }
     if (diffMin >= -10) return { label: t('today.now'), tone: 'cta' as const }
@@ -584,7 +581,8 @@ export function DashboardScreen({ navigation }: any) {
                         : `${t('today.next')} ${nextJob.title}`,
                       inProgress
                         ? progressTime && [progressTime.spoken, progressTime.day, progressTime.time].filter(Boolean).join(' ')
-                        : nextAt && [nextDay, formatClock(nextAt, language)].filter(Boolean).join(' '),
+                        : nextAt && [nextDay, visitClock(nextAt, visitZone, language)].filter(Boolean).join(' '),
+                      zoneLabel,
                       timingPill?.label,
                       currentStop && t('jobs.stopNumber', { number: currentStop }),
                       nextJob.address,
@@ -612,7 +610,7 @@ export function DashboardScreen({ navigation }: any) {
                           {isActiveHero && heroStatus ? <AppText variant="caption">{heroStatus.label}</AppText> : null}
                           {nextDay && isActiveHero ? <AppText variant="label">{nextDay}</AppText> : null}
                           <AppText variant="label" weight="600" tabular>
-                            {formatClock(nextAt, language)}
+                            {visitClock(nextAt, visitZone, language)}
                           </AppText>
                           {timingPill ? (
                             <AppText variant="caption" weight="600" tone={timingPill.tone === 'warn' ? 'warning' : 'accent'}>
@@ -622,6 +620,7 @@ export function DashboardScreen({ navigation }: any) {
                         </>
                       ) : null}
                     </View>
+                    {zoneLabel ? <AppText variant="caption" tone="muted">{zoneLabel}</AppText> : null}
                     <View style={styles.jobHeading}>
                       {currentStop ? <StopNumber current number={currentStop} /> : null}
                       <View style={styles.jobDescription}>

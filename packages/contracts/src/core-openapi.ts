@@ -22,6 +22,7 @@ import {
   legacySuccessEnvelopeSchema,
   jobCreateBodySchema,
   jobNotesBodySchema,
+  jobScheduleBodySchema,
   jobRescheduleBodySchema,
   jobPhotoNameSchema,
   removeJobPhotoResponseSchema,
@@ -85,6 +86,7 @@ const schemas: Record<string, JsonSchema> = {
   },
   InvoiceSuggestionResponse: toSchema(legacySuccessEnvelopeSchema(invoiceSuggestionResultSchema)),
   JobCreateBody: toSchema(jobCreateBodySchema),
+  JobScheduleBody: toSchema(jobScheduleBodySchema, 'jsonSchema7'),
   JobRescheduleBody: toSchema(jobRescheduleBodySchema, 'jsonSchema7'),
   JobNotesBody: {
     ...toSchema(jobNotesBodySchema),
@@ -426,6 +428,17 @@ export const coreOpenApiDocument = {
     },
     '/jobs/{id}': { patch: updateJobNotes('patchJobNotes') },
     '/jobs/{id}/notes': { patch: updateJobNotes('updateJobNotes') },
+    '/jobs/{id}/schedule': {
+      patch: {
+        operationId: 'scheduleRequest', tags: ['Jobs'], security: [{ bearerAuth: [] }], parameters: [pathId],
+        requestBody: jsonBody(ref('JobScheduleBody')),
+        responses: {
+          '200': { description: 'Accepted request scheduled with its appointment time zone.' },
+          '409': { description: 'Review the changed request before confirming.' },
+          '422': { description: 'Invalid address, time, zone, duration or version.' },
+        },
+      },
+    },
     '/jobs/{id}/reschedule': {
       patch: {
         operationId: 'rescheduleJob', tags: ['Jobs'], security: [{ bearerAuth: [] }], parameters: [pathId],

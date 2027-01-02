@@ -30,7 +30,12 @@ const job = {
   version: 2, estimatedDurationMin: 45, scheduledAt: new Date(2040, 0, 12, 9).toISOString(),
 }
 const moved = new Date(2040, 0, 12, 13)
-const updated = { ...job, version: 3, scheduledAt: moved.toISOString() }
+const appointmentTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const updated = { ...job, version: 3, scheduledAt: moved.toISOString(), appointmentTimeZone }
+const checkBooking = (input: any, expectedVersion: number) => {
+  expect(input).toEqual({ appointmentTimeZone, expectedVersion, scheduledAt: expect.stringMatching(/[+-]\d\d:\d\d$/) })
+  expect(Date.parse(input.scheduledAt)).toBe(moved.getTime())
+}
 const onUpdated = jest.fn()
 const transitioning = { current: false }
 const onEditing = jest.fn()
@@ -104,13 +109,14 @@ describe('ADR-0159 · Reschedule a confirmed job', () => {
       mockApi.patch.mockRejectedValueOnce(new Error('timeout'))
       mockApi.get.mockResolvedValueOnce(response(updated))
     } else {
-      mockApi.patch.mockResolvedValueOnce(response({ id: job.id, version: 3, scheduledAt: moved.toISOString() }))
+      mockApi.patch.mockResolvedValueOnce(response({ id: job.id, version: 3, scheduledAt: moved.toISOString(), appointmentTimeZone }))
     }
     await choose()
     await press('Confirm new time')
     expect(mockApi.patch).toHaveBeenCalledTimes(1)
+    checkBooking(mockApi.patch.mock.calls[0][1], 2)
     expect(mockApi.patch).toHaveBeenCalledWith('/jobs/job-123/reschedule',
-      { scheduledAt: moved.toISOString(), expectedVersion: 2 },
+      expect.any(Object),
       { headers: { Authorization: 'Bearer session-token', 'X-Expected-Profile-Id': 'p' } })
     expect(mockApi.get).toHaveBeenCalledTimes(lost ? 2 : 1)
     expect(onUpdated).toHaveBeenCalledWith(updated)
@@ -163,10 +169,10 @@ describe('ADR-0159 · Reschedule a confirmed job', () => {
     await act(async () => { await staleConfirm() })
     expect(mockApi.get).toHaveBeenCalledTimes(2)
     mockApi.get.mockResolvedValueOnce(response(other))
-    mockApi.patch.mockResolvedValueOnce(response({ id: job.id, version: 4, scheduledAt: moved.toISOString() }))
+    mockApi.patch.mockResolvedValueOnce(response({ id: job.id, version: 4, scheduledAt: moved.toISOString(), appointmentTimeZone }))
     await press('Confirm new time')
     expect(mockApi.patch).toHaveBeenCalledTimes(2)
-    expect(mockApi.patch.mock.calls[1][1]).toEqual({ expectedVersion: 3, scheduledAt: moved.toISOString() })
+    checkBooking(mockApi.patch.mock.calls[1][1], 3)
     expect(Alert.alert).toHaveBeenCalledTimes(1)
     expect(onEditing.mock.calls).toEqual([[true], [false]])
   })

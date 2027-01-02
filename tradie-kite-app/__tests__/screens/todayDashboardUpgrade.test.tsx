@@ -312,7 +312,7 @@ describe('ADR-0086: In-progress job on Today', () => {
     for (const hidden of ['ACTIVE JOB', '1:00 PM', '1 hr 15 min', 'min away']) {
       expect(hasText(r, hidden)).toBe(false)
     }
-    await press(r, 'Active job Kitchen Mixer & Pipe Leak Repair, In progress, Estimated end 2:15 PM, Stop 1, 45 Brunswick St, Fortitude Valley QLD 4006, Sarah Jenkins')
+    await press(r, 'Active job Kitchen Mixer & Pipe Leak Repair, In progress, Estimated end 2:15 PM, Phone time · Zone unconfirmed, Stop 1, 45 Brunswick St, Fortitude Valley QLD 4006, Sarah Jenkins')
     await press(r, 'Open job')
     expect(navigation.navigate).toHaveBeenCalledTimes(2)
     expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'running' })
@@ -334,7 +334,7 @@ describe('ADR-0086: In-progress job on Today', () => {
   it('separates the day from the clock but announces the full estimate across midnight', async () => {
     const r = await runningJob({ scheduledAt: slot(23) })
     expect(texts(r)).toEqual(expect.arrayContaining(['Tomorrow', '12:15 AM']))
-    const label = 'Active job Kitchen Mixer & Pipe Leak Repair, In progress, Estimated end Tomorrow 12:15 AM, Stop 1, 45 Brunswick St, Fortitude Valley QLD 4006, Sarah Jenkins'
+    const label = 'Active job Kitchen Mixer & Pipe Leak Repair, In progress, Estimated end Tomorrow 12:15 AM, Phone time · Zone unconfirmed, Stop 1, 45 Brunswick St, Fortitude Valley QLD 4006, Sarah Jenkins'
     expect(byLabel(r, label)).toBeDefined()
   })
 

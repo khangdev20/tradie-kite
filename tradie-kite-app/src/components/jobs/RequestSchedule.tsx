@@ -1,3 +1,5 @@
+import { useAuthStore } from '../../store/auth.store'
+import { useAppointment } from './AppointmentZone'
 import React, { useRef, useState } from 'react'
 import { View } from 'react-native'
 import { AppText, Button, makeStyles } from '@tradiemate/ui-native'
@@ -17,6 +19,8 @@ type Props = {
 export function RequestSchedule({ job, form, online, onRefresh }: Props) {
   const styles = useStyles()
   const [scheduledAt, setScheduledAt] = useState(() => nextHalfHour())
+  const appointment = useAppointment(scheduledAt)
+  const profileId = useAuthStore(state => state.profileContextCurrent ? state.profileContext?.activeProfile.id : undefined)
   const [address, setAddress] = useState('')
   const [duration, setDuration] = useState(String(job.estimatedDurationMin || 60))
   const [saving, setSaving] = useState(false)
@@ -31,16 +35,16 @@ export function RequestSchedule({ job, form, online, onRefresh }: Props) {
   const confirm = async () => {
     if (sending.current || !online) return
     setSubmitted(true)
-    if (!validAddress || !validDuration) return
+    if (!validAddress || !validDuration || !appointment.booking || !profileId) return
     const owner = snapshotOwner()
     sending.current = true
     setSaving(true)
     setFailed(null)
     try {
       const response = await api.patch<unknown, { success: boolean }>(`/jobs/${job.id}/schedule`, {
-        scheduledAt: scheduledAt.toISOString(), estimatedDurationMin: minutes,
+        ...appointment.booking, estimatedDurationMin: minutes,
         address: street, expectedVersion: job.version,
-      })
+      }, { headers: { 'X-Expected-Profile-Id': profileId } })
       if (!response?.success) throw new Error('Schedule not saved')
       if (owner === snapshotOwner()) await onRefresh()
     } catch (error) {
@@ -64,7 +68,7 @@ export function RequestSchedule({ job, form, online, onRefresh }: Props) {
         autoCapitalize="words"
         error={submitted && !validAddress ? 'Enter the full street address, including the suburb.' : undefined}
       />
-      <JobSchedule form={form} value={scheduledAt} duration={validDuration ? minutes : 60} onChange={setScheduledAt} />
+      <JobSchedule appointment={appointment} form={form} value={scheduledAt} duration={validDuration ? minutes : 60} onChange={setScheduledAt} />
       <FlatField
         form={form}
         label="Duration"
@@ -83,7 +87,7 @@ export function RequestSchedule({ job, form, online, onRefresh }: Props) {
       <Button
         label={failed === 'refresh' ? 'Reload booking' : 'Save appointment'}
         onPress={failed === 'refresh' ? onRefresh : confirm}
-        disabled={!online || saving}
+        disabled={!online || saving || !appointment.booking || !profileId}
         loading={saving}
         wrapLabel
       />

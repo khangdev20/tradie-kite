@@ -14,7 +14,8 @@ import {
 } from 'react-native'
 import type { TFunction } from 'i18next'
 import { zhCN } from 'date-fns/locale/zh-CN'
-import { differenceInMinutes, format, isToday, isTomorrow, startOfDay } from 'date-fns'
+import { civilDay, visitToday, wallDate } from '../../utils/appointmentTime'
+import { differenceInMinutes, format, isSameDay, addDays } from 'date-fns'
 import {
   AppText,
   Button,
@@ -52,10 +53,10 @@ const JOB_TABS: JobTab[] = ['upcoming', 'done', 'all']
 export { jobSuburb, jobSubtitle } from '../../components/jobs/ScheduleCard'
 
 /** "Today · Tue 24 Nov", "Tomorrow · Wed 25 Nov", "Thu 26 Nov". */
-export function jobDayLabel(date: Date, t: TFunction = i18n.t, language = i18n.language): string {
+export function jobDayLabel(date: Date, t: TFunction = i18n.t, language = i18n.language, today = new Date()): string {
   const day = language === 'zh-Hans' ? format(date, 'M月d日 EEE', { locale: zhCN }) : format(date, 'EEE d MMM')
-  if (isToday(date)) return `${t('jobs.today')} · ${day}`
-  if (isTomorrow(date)) return `${t('jobs.tomorrow')} · ${day}`
+  if (isSameDay(date, today)) return `${t('jobs.today')} · ${day}`
+  if (isSameDay(date, addDays(today, 1))) return `${t('jobs.tomorrow')} · ${day}`
   return day
 }
 
@@ -77,14 +78,16 @@ function groupByDay(jobList: any[], keyPrefix: string, t: TFunction, language: s
   const sections: JobSection[] = []
   for (const job of jobList) {
     const time = timeOf(job)
-    const dayKey = Number.isNaN(time) ? 'none' : String(startOfDay(time).getTime())
+    const zone = job.appointmentTimeZone
+    const now = wallDate(new Date(), zone)
+    const dayKey = Number.isNaN(time) ? 'none' : civilDay(new Date(time), zone) + '-' + civilDay(now)
     const last = sections[sections.length - 1]
-    if (last && last.key === `${keyPrefix}-${dayKey}`) {
+    if (last && last.key === `${keyPrefix}-${dayKey}-${sections.length - 1}`) {
       last.data.push(job)
     } else {
       sections.push({
-        key: `${keyPrefix}-${dayKey}`,
-        title: Number.isNaN(time) ? t('jobs.noDate') : jobDayLabel(new Date(time), t, language),
+        key: `${keyPrefix}-${dayKey}-${sections.length}`,
+        title: Number.isNaN(time) ? t('jobs.noDate') : jobDayLabel(wallDate(new Date(time), zone), t, language, now),
         data: [job],
       })
     }
@@ -95,7 +98,7 @@ function groupByDay(jobList: any[], keyPrefix: string, t: TFunction, language: s
 /** "Next, in 40 min" for a job later today; "Next" otherwise. */
 function nextHint(job: any, now: Date, t: TFunction, language: string): string {
   const time = new Date(job.scheduledAt)
-  if (!isToday(time)) return t('jobs.next')
+  if (!visitToday(job, now)) return t('jobs.next')
   const minutes = differenceInMinutes(time, now)
   return minutes >= 1 ? t('jobs.nextIn', { duration: formatDuration(minutes, language) }) : t('jobs.now')
 }
@@ -178,7 +181,7 @@ export function JobListScreen({ navigation, route }: any) {
   if (requests.length && tab !== 'done') {
     const future = jobSections.findIndex(section => {
       const time = timeOf(section.data[0])
-      return !Number.isFinite(time) || startOfDay(time) > startOfDay(now)
+      return !Number.isFinite(time) || civilDay(new Date(time), section.data[0].appointmentTimeZone) > civilDay(now, section.data[0].appointmentTimeZone)
     })
     jobSections.splice(future < 0 ? jobSections.length : future, 0, {
       key: 'requests', title: t('shortcuts.response'), data: requests,

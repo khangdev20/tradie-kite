@@ -64,7 +64,10 @@ describe('ADR-0067: getDashboardStats completeness (ARRIVED/INVOICED/completed_t
     const [sql, params] = query.mock.calls[0]
     expect(sql).toMatch(/paid_at >= \$\d+ and paid_at < \$\d+/)
     expect(params).toEqual(expect.arrayContaining([start, nextStart]))
-    expect(params.filter((value: string) => value === nextStart)).toHaveLength(2)
+    // Sydney boundaries now occur only in the paid-at aggregate.
+    expect(params.filter((value: string) => value === nextStart)).toHaveLength(1)
+    expect(sql).toContain('at time zone coalesce("jobs"."appointment_timezone"')
+    expect(params).toContain(new Date(instant).toISOString())
   })
 
   it('keeps the invoice totals with no jobs or customer records', async () => {

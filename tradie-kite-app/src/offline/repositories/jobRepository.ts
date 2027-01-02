@@ -9,6 +9,7 @@ export interface LocalJobInput {
   address?: string | null
   customerName?: string | null
   scheduledAt?: string | null
+  appointmentTimeZone?: string | null
   photos?: string[] | null
   notes?: string | null
 }

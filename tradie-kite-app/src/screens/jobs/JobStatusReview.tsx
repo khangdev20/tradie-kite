@@ -1,3 +1,4 @@
+import { appointmentLabel } from '../../utils/appointmentTime'
 import React from 'react'
 import { Alert } from 'react-native'
 import { AppText, Button } from '@tradiemate/ui-native'
@@ -8,12 +9,12 @@ import { jobStatusDisplay } from '../../utils/jobStatus'
 
 export function JobStatusReview({ item, latest, refresh, decide, busy }: {
   item: QueueItem
-  latest?: { status: string; scheduledAt?: string; version: number }
+  latest?: { status: string; scheduledAt?: string; appointmentTimeZone?: string; version: number }
   refresh: () => void
   decide: (choice: 'apply' | 'discard') => void
   busy: boolean
 }) {
-  const { t } = useAppTranslation()
+  const { t, language } = useAppTranslation()
   const target = item.payload.status
   const status = jobStatusDisplay(target).label
   const confirm = (apply: boolean) => {
@@ -32,8 +33,8 @@ export function JobStatusReview({ item, latest, refresh, decide, busy }: {
         </AppText>
       </SectionIcon>
       {latest && <AppText variant="bodyStrong">{t('statusReview.latest', { status: jobStatusDisplay(latest.status).label })}</AppText>}
-      {item.previousSchedule && <AppText variant="body">{t('statusReview.previous', { date: new Date(item.previousSchedule).toLocaleString() })}</AppText>}
-      {latest?.scheduledAt && <AppText variant="body">{t('statusReview.when', { date: new Date(latest.scheduledAt).toLocaleString() })}</AppText>}
+      {item.previousSchedule && <AppText variant="body">{t('statusReview.previous', { date: appointmentLabel(item.previousSchedule, item.previousZone, language, t('appointment.unconfirmed')) })}</AppText>}
+      {latest?.scheduledAt && <AppText variant="body">{t('statusReview.when', { date: appointmentLabel(latest.scheduledAt, latest.appointmentTimeZone, language, t('appointment.unconfirmed')) })}</AppText>}
       <AppText variant="body" tone="warning">{t('statusReview.mine', { status })}</AppText>
       <AppText variant="body">{t(latest ? 'statusReview.help' : 'statusReview.later')}</AppText>
       {latest && canReapply(latest.status, target) && (

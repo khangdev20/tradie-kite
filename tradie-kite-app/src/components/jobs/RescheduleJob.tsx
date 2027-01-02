@@ -7,13 +7,15 @@ import api from '../../services/apiService'
 import { TokenStorage } from '../../services/tokenStorage'
 import { useAuthStore } from '../../store/auth.store'
 import { needsAppointment } from '../../utils/jobStatus'
-import { formatWhen } from '../../utils/when'
+import { appointmentLabel, wallDate } from '../../utils/appointmentTime'
+import { useAppointment } from './AppointmentZone'
 import { JobSchedule, type useJobFormScroll } from './JobForm'
 
 type Appointment = {
   id: string
   status: string
   scheduledAt: string
+  appointmentTimeZone?: string | null
   estimatedDurationMin?: number | null
   version?: number
 }
@@ -36,6 +38,7 @@ function canMove(job: Appointment): job is Appointment & { version: number } {
 function unchanged(original: Appointment, current: Appointment) {
   return current.id === original.id && canMove(current) &&
     Date.parse(current.scheduledAt) === Date.parse(original.scheduledAt) &&
+    current.appointmentTimeZone === original.appointmentTimeZone &&
     current.estimatedDurationMin === original.estimatedDurationMin && current.version === original.version
 }
 
@@ -46,17 +49,19 @@ export function RescheduleJob({ job, form, online, onRefresh, onUpdated, transit
   const profile = useAuthStore(state => state.profileContextCurrent ? state.profileContext?.activeProfile : undefined)
   const [draft, setDraft] = useState<{ original: Appointment; next: Date }>()
   const next = draft?.next
+  const appointment = useAppointment(next ?? new Date(job.scheduledAt), job.appointmentTimeZone)
+  const instant = appointment.selection?.instant ?? NaN
   const [failure, setFailure] = useState<'conflict' | 'verify' | 'moveChanged'>()
   const [saving, setSaving] = useState(false)
   const [owner] = useState(snapshotOwner)
-  const active = useRef<{ job: Appointment; next: Date } | null>(null)
+  const active = useRef<{ job: Appointment; next: Date; instant: number; zone: string } | null>(null)
 
   const available = !!profile?.id && !!owner && owner === snapshotOwner() && !job.id.startsWith('local-job-') && canMove(job)
   const editing = !!next && available && online
   React.useLayoutEffect(() => {
-    active.current = editing && next && (!failure || failure === 'moveChanged') ? { job, next } : null
+    active.current = editing && next && (!failure || failure === 'moveChanged') ? { job, next, instant, zone: appointment.zone } : null
     return () => { active.current = null }
-  }, [editing, job, next, failure])
+  }, [editing, job, next, failure, instant, appointment.zone])
   React.useLayoutEffect(() => {
     if (!editing) return
     onEditing(true)
@@ -67,19 +72,20 @@ export function RescheduleJob({ job, form, online, onRefresh, onUpdated, transit
   const token = next && TokenStorage.getAccessToken()
   const expectedVersion = job.version
   const previous = new Date(job.scheduledAt)
-  const valid = next && Number.isFinite(next.getTime()) && next.getTime() > Date.now() &&
-    next.getTime() !== previous.getTime()
+  const valid = next && instant > Date.now() && (instant !== previous.getTime() ||
+    (!!job.appointmentTimeZone && appointment.zone !== job.appointmentTimeZone))
 
   async function save() {
     if (!profile || !token || !draft || !next || !valid || transitioning.current) return
-    if (next.getTime() <= Date.now()) {
+    if (instant <= Date.now()) {
       setDraft({ ...draft })
       return
     }
     const stillHere = () => {
       const state = useAuthStore.getState()
       const current = state.profileContext?.activeProfile
-      return active.current?.next === next && unchanged(job, active.current.job) && token === TokenStorage.getAccessToken() &&
+      return active.current?.next === next && active.current.instant === instant &&
+        active.current.zone === appointment.zone && unchanged(job, active.current.job) && token === TokenStorage.getAccessToken() &&
         owner === snapshotOwner() && state.profileContextCurrent &&
         current?.id === profile.id && current.role === profile.role
     }
@@ -105,13 +111,13 @@ export function RescheduleJob({ job, form, online, onRefresh, onUpdated, transit
       const current = await read()
       if (!stillHere()) return
       if (!unchanged(job, current)) return review(current)
-      if (next.getTime() <= Date.now()) return
+      if (instant <= Date.now()) return
 
       let conflict = false
       let updated: Appointment | undefined
       try {
         const result = await api.patch<unknown, { success: boolean; data: Omit<Appointment, 'status'> }>(
-          path + '/reschedule', { scheduledAt: next.toISOString(), expectedVersion }, options,
+          path + '/reschedule', { ...appointment.booking, expectedVersion }, options,
         )
         if (result?.success && result.data?.id === job.id) updated = { ...current, ...result.data }
       } catch (error) {
@@ -128,7 +134,8 @@ export function RescheduleJob({ job, form, online, onRefresh, onUpdated, transit
       updated ??= await read()
       if (!stillHere()) return
       if (conflict) return review(updated)
-      if (!canMove(updated) || updated.version !== expectedVersion + 1 || Date.parse(updated.scheduledAt) !== next.getTime()) {
+      if (!canMove(updated) || updated.version !== expectedVersion + 1 || Date.parse(updated.scheduledAt) !== instant ||
+          updated.appointmentTimeZone !== appointment.zone) {
         if (!unchanged(job, updated)) return review(updated)
         setFailure('verify')
         return
@@ -158,7 +165,7 @@ export function RescheduleJob({ job, form, online, onRefresh, onUpdated, transit
   )
   if (!draft || !next) return (
     <Button key={fontScale} label={t('fieldJob.move')} variant="text" size="sm" style={styles.open} wrapLabel
-      onPress={() => { setFailure(undefined); setDraft({ original: job, next: previous }) }} />
+      onPress={() => { setFailure(undefined); setDraft({ original: job, next: wallDate(previous, job.appointmentTimeZone) }) }} />
   )
   return (
     <View key={fontScale} style={styles.group}>
@@ -166,15 +173,15 @@ export function RescheduleJob({ job, form, online, onRefresh, onUpdated, transit
         <AppText accessibilityRole="alert" accessibilityLiveRegion="polite" tone="warning">{t('fieldJob.moveChanged')}</AppText>
       ) : null}
       <AppText>
-        {t('fieldJob.from')} · <AppText weight="600">{formatWhen(previous, new Date(), language)}</AppText>
+        {t('fieldJob.from')} · <AppText weight="600">{appointmentLabel(job.scheduledAt, job.appointmentTimeZone, language, t('appointment.unconfirmed'))}</AppText>
       </AppText>
       <AppText variant="bodyStrong" accessibilityRole="header">{t('fieldJob.to')}</AppText>
       <View pointerEvents={saving ? 'none' : 'auto'} accessibilityElementsHidden={saving}
         importantForAccessibility={saving ? 'no-hide-descendants' : 'auto'}>
-        <JobSchedule form={form} value={next} duration={job.estimatedDurationMin || 60}
+        <JobSchedule appointment={appointment} form={form} value={next} duration={job.estimatedDurationMin || 60}
           onChange={value => setDraft({ ...draft, next: value })} />
       </View>
-      {next.getTime() <= Date.now() ? <AppText tone="warning">{t('fieldJob.movePast')}</AppText> : null}
+      {instant <= Date.now() ? <AppText tone="warning">{t('fieldJob.movePast')}</AppText> : null}
       <AppText variant="bodySm" tone="muted">{t('fieldJob.moveHelp')}</AppText>
       <Button label={t('fieldJob.moveConfirm')} size="sm" wrapLabel disabled={!valid || saving} loading={saving} onPress={save} />
       <Button label={t('jobForm.cancel')} variant="secondary" size="sm" wrapLabel disabled={saving}

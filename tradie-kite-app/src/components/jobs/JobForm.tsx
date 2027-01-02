@@ -1,3 +1,5 @@
+import { AppointmentZone, type useAppointment } from './AppointmentZone'
+import { wallDate, visitClock, civilDay } from '../../utils/appointmentTime'
 import React, { forwardRef, useEffect, useState } from 'react'
 import {
   AppState,
@@ -12,7 +14,7 @@ import {
 } from 'react-native'
 import { AppText, Icon, makeStyles, useTheme } from '@tradiemate/ui-native'
 import { isSameDay } from 'date-fns'
-import { applyTimeKeepingDay, buildQuickSchedulePresets, formatClock, formatJobWindow, formatWhen } from '../../utils/when'
+import { applyTimeKeepingDay, buildQuickSchedulePresets, formatClock, formatDuration, formatJobWindow, formatWhen } from '../../utils/when'
 import { useFieldVisibility, useFormScroll } from '../shared/FormField'
 import { useAppTranslation } from '../../i18n'
 import { useSheetFocus } from '../shared/useSheetFocus'
@@ -187,12 +189,14 @@ export function PresetGrid({
 }
 
 export function JobSchedule({
+  appointment,
   form,
   value,
   duration,
   onChange,
   keepDay = false,
 }: {
+  appointment?: ReturnType<typeof useAppointment>
   keepDay?: boolean
   form: ReturnType<typeof useJobFormScroll>
   value: Date
@@ -222,14 +226,19 @@ export function JobSchedule({
       return { id: 'clock', date, label: formatClock(date, language) }
     })
   }
-  const presets = slots(now)
+  const zone = appointment?.zone
+  const localNow = wallDate(now, zone)
+  const presets = slots(localNow)
   const select = (date: Date) => {
     if (!Number.isFinite(date.getTime())) return setWarning('invalid')
     setWarning(undefined)
     onChange(date)
   }
-  const when = formatWhen(value, now, language)
-  const end = formatJobWindow(value, duration, language)
+  const when = formatWhen(value, localNow, language)
+  const finish = appointment?.selection && new Date(appointment.selection.instant + duration * 60000)
+  const end = finish && zone ? t('appointment.ends', {
+    time: (civilDay(finish, zone) === civilDay(value) ? '' : civilDay(finish, zone) + ' · ') + visitClock(finish, zone, language),
+  }) + ' · ' + formatDuration(duration, language) : formatJobWindow(value, duration, language)
 
   return (
     <>
@@ -269,7 +278,7 @@ export function JobSchedule({
           }))}
           onPress={index => {
             const tapped = new Date()
-            const slot = slots(tapped)[index]
+            const slot = slots(wallDate(tapped, zone))[index]
             setNow(tapped)
             if (!slot || slot.date.getTime() !== presets[index].date.getTime()) {
               setWarning('updated')
@@ -279,8 +288,9 @@ export function JobSchedule({
           }}
         />
       ) : null}
+      {appointment && <AppointmentZone appointment={appointment} />}
       {warning ? <AppText accessibilityRole="alert" tone="warning">{t('fieldJob.' + warning)}</AppText> : null}
-      <SchedulePickerSheet visible={open} value={value} durationMin={duration} onChange={select} onClose={dismiss} />
+      <SchedulePickerSheet zone={zone} visible={open} value={value} durationMin={duration} onChange={select} onClose={dismiss} />
     </>
   )
 }

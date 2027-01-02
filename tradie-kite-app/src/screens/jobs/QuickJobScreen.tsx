@@ -1,3 +1,4 @@
+import { useAppointment } from '../../components/jobs/AppointmentZone'
 import { Group, SectionIcon } from '../../components/shared/Group'
 import React, { useRef, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Platform, View, useWindowDimensions, type TextInput } from 'react-native'
@@ -31,6 +32,7 @@ export function QuickJobScreen({ navigation }: any) {
   const [customerPhone, setCustomerPhone] = useState('')
   const [address, setAddress] = useState('')
   const [scheduledAt, setScheduledAt] = useState(() => nextHalfHour())
+  const appointment = useAppointment(scheduledAt)
   const [errors, setErrors] = useState<QuickErrors>({})
   const [loading, setLoading] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -42,6 +44,7 @@ export function QuickJobScreen({ navigation }: any) {
   const handleSave = async () => {
     if (loading || saving.current || saved || !create.current()) return
     if (create.reviewLabel) return create.review(({ payload, key }) => submitJob(payload, key))
+    if (!appointment.booking) return
     trackEvent('quick_job_started')
 
     const nextErrors: QuickErrors = {}
@@ -67,7 +70,7 @@ export function QuickJobScreen({ navigation }: any) {
       customerName: customerName.trim(),
       customerPhone: customerPhone.trim(),
       address: address.trim(),
-      scheduledAt: scheduledAt.toISOString(),
+      ...appointment.booking,
       estimatedDurationMin: 60,
       source: 'MANUAL',
     })
@@ -127,7 +130,7 @@ export function QuickJobScreen({ navigation }: any) {
           <ScreenFooter divider>
             <Button
               label={create.reviewLabel ?? 'Add Quick Job'}
-              disabled={saved}
+              disabled={saved || (!create.reviewLabel && !appointment.booking)}
               onPress={handleSave}
               variant="primary"
               size="sm"
@@ -198,7 +201,7 @@ export function QuickJobScreen({ navigation }: any) {
             <SectionIcon name="calendar" fill>
               <FormHeading title="Schedule" />
             </SectionIcon>
-            <JobSchedule form={form} value={scheduledAt} duration={60} onChange={setScheduledAt} />
+            <JobSchedule appointment={appointment} form={form} value={scheduledAt} duration={60} onChange={setScheduledAt} />
           </Group>
         </View>
       </Screen>

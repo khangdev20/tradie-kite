@@ -396,6 +396,7 @@ describe('Job detail copy', () => {
   })
 
   it('asks for an agreed appointment before starting an accepted customer request', async () => {
+    mockTripProfile = true
     const job = { id: 'r1', title: 'Replace tap', source: 'CUSTOMER_BOOKING', enquiryId: 'e1',
       suburb: 'Bardon', address: 'Bardon', status: 'UPCOMING', version: 2 }
     serve({ '/jobs/r1': job })
@@ -414,7 +415,8 @@ describe('Job detail copy', () => {
     await press(r, 'Save appointment')
     expect(mockApi.patch).toHaveBeenCalledWith('/jobs/r1/schedule', expect.objectContaining({
       address, expectedVersion: 2, estimatedDurationMin: 60, scheduledAt: expect.any(String),
-    }))
+      appointmentTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }), { headers: { 'X-Expected-Profile-Id': 'trip-profile' } })
     expect(hasText(r, 'Confirmed')).toBe(true)
     expect(r.root.findByType(SlideAction).props.label).toBe('Slide to start job')
   })

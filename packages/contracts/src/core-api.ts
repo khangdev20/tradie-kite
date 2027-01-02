@@ -99,6 +99,16 @@ export const jobStatusSchema = z.enum([
   'DRAFT', 'UPCOMING', 'COMMUTING', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED',
 ])
 
+const appointmentTimeZone = z.string().max(80).regex(/^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+)$/)
+  .refine(zone => {
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: zone })
+      return true
+    } catch { return false }
+  }, 'Unknown IANA time zone')
+  .describe('IANA appointment zone. Supply scheduledAt as local time with its explicit numeric UTC offset.')
+  .optional()
+
 export const jobCreateBodySchema = z.object({
   title: z.string().trim().min(1).max(200),
   address: z.string().trim().min(1).max(500),
@@ -107,14 +117,19 @@ export const jobCreateBodySchema = z.object({
   customerId: uuid.optional(),
   description: z.string().max(5000).optional(),
   jobType: z.string().max(100).optional(),
-  scheduledAt: z.string().datetime().optional(),
+  scheduledAt: z.string().datetime({ offset: true }).optional(),
+  appointmentTimeZone,
   estimatedDurationMin: z.number().int().positive().max(24 * 60).optional(),
   urgency: z.enum(['EMERGENCY', 'TODAY', 'THIS_WEEK', 'FLEXIBLE']).optional(),
   source: z.enum(['MANUAL', 'PHONE_CALL', 'CUSTOMER_BOOKING', 'REFERRAL', 'WEBSITE']).optional(),
   notes: z.string().max(5000).optional(),
 })
 
+export const jobScheduleBodySchema = jobCreateBodySchema.pick({ address: true, scheduledAt: true, estimatedDurationMin: true })
+  .required().extend({ appointmentTimeZone, expectedVersion: z.number().int().positive() })
+
 export const jobRescheduleBodySchema = z.object({
+  appointmentTimeZone,
   scheduledAt: z.string().datetime({ offset: true }),
   estimatedDurationMin: jobCreateBodySchema.shape.estimatedDurationMin,
   expectedVersion: z.number().int().min(1),

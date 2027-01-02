@@ -201,7 +201,7 @@ describe('ADR-0068: Batch 1 Daily Core screens upgrade', () => {
         expect(rows.every(row => row.props.agenda && !row.props.children)).toBe(true)
         expect(all).toContain('45 min')
         expect(rows.map(row => row.props.stop)).toEqual([1, 2])
-        await press(r, 'Stop 2, Afternoon pipe check, 2:30 PM, 45 min, Bardon · Tom Reilly, Confirmed')
+        await press(r, 'Stop 2, Afternoon pipe check, 2:30 PM, Phone time · Zone unconfirmed, 45 min, Bardon · Tom Reilly, Confirmed')
         expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j-late' })
         expect(all.indexOf('Morning tap fix')).toBeLessThan(all.indexOf('Afternoon pipe check'))
         expect(hasText(r, 'Paddington · Sarah Jenkins')).toBe(true)

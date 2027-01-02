@@ -54,14 +54,9 @@ import { formatAUD } from '../../utils/gst'
 import { readInvoiceQuotes } from '../invoices/AcceptedQuote'
 import { invoiceDisplayAmount } from '../invoices/invoiceBalance'
 import { useAuthStore } from '../../store/auth.store'
-import { isToday } from 'date-fns'
+import { appointmentLabel } from '../../utils/appointmentTime'
 import { jobStatusDisplay, needsAppointment, needsResponse } from '../../utils/jobStatus'
-import { formatClock, formatDuration, formatNextUp } from '../../utils/when'
-
-/** JobDetail.dc.html status line: "Today 8:00 AM", "Tomorrow 9:00 AM", "Thu 17 Dec 9:00 AM". */
-function formatJobTime(date: Date): string {
-  return isToday(date) ? `Today ${formatClock(date)}` : formatNextUp(date)
-}
+import { formatDuration } from '../../utils/when'
 
 // Only show the builder's saved, validated proposal. The job response does not
 // contain a quote and multiple proposals must never be treated as a single bill.
@@ -153,7 +148,7 @@ export function JobDetailScreen({ route, navigation }: any) {
   pending.current = queue
   const local = jobId.startsWith('local-job-')
   const { colors, size, space } = useTheme()
-  const { t } = useAppTranslation()
+  const { t, language } = useAppTranslation()
   const { width, height, fontScale } = useWindowDimensions()
   const compact = width / fontScale < 370
   const transitioning = useRef(false)
@@ -384,7 +379,7 @@ export function JobDetailScreen({ route, navigation }: any) {
       if (!command) return cannotResume()
       if (!addToQueue('UPDATE_STATUS', {
         jobId, status: newStatus, timestamp: new Date().toISOString(), expectedVersion: job.version,
-        ...(job.scheduledAt && { previousSchedule: job.scheduledAt }),
+        ...(job.scheduledAt && { previousSchedule: job.scheduledAt, previousZone: job.appointmentTimeZone }),
       }, command.key)) {
         Alert.alert('Status not saved', 'Open your organisation profile before updating a job offline.')
         return
@@ -469,7 +464,7 @@ export function JobDetailScreen({ route, navigation }: any) {
       if (err.code === 'JOB_VERSION_CONFLICT') {
         if (command && (newStatus === 'IN_PROGRESS' || newStatus === 'COMPLETED')) {
           addToQueue('UPDATE_STATUS', { jobId, status: newStatus, expectedVersion: job.version,
-            previousSchedule: job.scheduledAt, reviewRequired: true }, command.key)
+            previousSchedule: job.scheduledAt, previousZone: job.appointmentTimeZone, reviewRequired: true }, command.key)
         }
         Alert.alert(t('fieldEditor.reviewTitle'), t('fieldEditor.reviewVersion'))
       } else if (newStatus === 'COMMUTING') {
@@ -548,7 +543,7 @@ export function JobDetailScreen({ route, navigation }: any) {
   const isClosed = ['COMPLETED', 'INVOICED', 'CANCELLED'].includes(job.status)
   const status = jobStatusDisplay(awaitingSchedule ? 'UNSCHEDULED' : job.status)
   const timing = [
-    job.scheduledAt ? formatJobTime(new Date(job.scheduledAt)) : '',
+    job.scheduledAt ? appointmentLabel(job.scheduledAt, job.appointmentTimeZone, language, t('appointment.unconfirmed')) : '',
     job.estimatedDurationMin ? formatDuration(job.estimatedDurationMin).replace(/ /g, '\u00a0') : '',
   ]
     .filter(Boolean)
@@ -651,7 +646,7 @@ export function JobDetailScreen({ route, navigation }: any) {
                 if (noteState.owner !== snapshotOwner() || updated.id !== jobId) return
                 saveSnapshot(noteState.owner, 'job:' + jobId, updated)
                 setJob((current: typeof job) => current?.id === jobId
-                  ? { ...current, scheduledAt: updated.scheduledAt, estimatedDurationMin: updated.estimatedDurationMin, version: updated.version }
+                  ? { ...current, scheduledAt: updated.scheduledAt, appointmentTimeZone: updated.appointmentTimeZone, estimatedDurationMin: updated.estimatedDurationMin, version: updated.version }
                   : current)
               }} />
           ) : null}

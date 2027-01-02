@@ -791,6 +791,18 @@
     "previous": "原预约 · {{date}}",
     "when": "最新预约 · {{date}}"
   },
+  "appointment": {
+    "unconfirmed": "手机时间 · 时区未确认",
+    "zone": "预约时区",
+    "change": "更改时区",
+    "gap": "当地没有这个时间，请选择其他时间。",
+    "fold": "时钟将回拨，请选择约定的是哪一次。",
+    "first": "第一次 {{time}}",
+    "second": "第二次 {{time}}",
+    "check": "请核对预约时间和时区。",
+    "use": "使用 {{zone}}",
+    "ends": "结束于 {{time}}"
+  },
   "noteConflict": {
     "title": "选择要保留的备注",
     "review": "在工作详情中查看两个版本",

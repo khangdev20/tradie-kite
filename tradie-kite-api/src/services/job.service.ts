@@ -1,3 +1,4 @@
+import { formatInTimeZone } from 'date-fns-tz'
 import { createHash } from 'node:crypto'
 import { jobNotesBodySchema } from '@tradiemate/contracts'
 import { db, type DbTransaction } from '../config/db'
@@ -40,10 +41,24 @@ export interface CreateJobInput {
   jobType?: string
   address: string
   scheduledAt?: string
+  appointmentTimeZone?: string
   estimatedDurationMin?: number
   urgency?: 'EMERGENCY' | 'TODAY' | 'THIS_WEEK' | 'FLEXIBLE'
   source?: 'MANUAL' | 'PHONE_CALL' | 'CUSTOMER_BOOKING' | 'REFERRAL' | 'WEBSITE'
   notes?: string
+}
+
+// A wall time and an explicit offset identify exactly one instant, even during a fold.
+// Round-trip in the claimed zone to reject both gaps and invented offsets.
+export function checkAppointment({ scheduledAt, appointmentTimeZone }: {
+  scheduledAt?: string; appointmentTimeZone?: string
+}) {
+  if (!appointmentTimeZone) return
+  if (scheduledAt && /[+-]\d{2}:\d{2}$/.test(scheduledAt) && Number.isFinite(Date.parse(scheduledAt))) {
+    const rendered = formatInTimeZone(new Date(scheduledAt), appointmentTimeZone, "yyyy-MM-dd'T'HH:mm:ssxxx")
+    if (rendered === scheduledAt.replace(/\.\d+(?=[+-])/, '')) return
+  }
+  throw new AppError('Choose a valid time and offset for this appointment.', 422, 'INVALID_APPOINTMENT_TIME')
 }
 
 export class JobService {
@@ -112,6 +127,7 @@ export class JobService {
   }
 
   static async createJob(tradieId: string, input: CreateJobInput, orgId: string, save?: { profileId: string; key: string }) {
+    checkAppointment(input)
     const customerId = input.customerId ?? null
     let customerRecord: Pick<typeof customers.$inferSelect, 'name' | 'phone'> | null = null
 
@@ -213,6 +229,7 @@ export class JobService {
         status: 'UPCOMING',
         urgency: input.urgency ?? 'FLEXIBLE',
         source: input.source ?? 'MANUAL',
+        appointmentTimeZone: input.appointmentTimeZone,
         scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : new Date(),
         estimatedDurationMin: input.estimatedDurationMin ?? 60,
         address: input.address,
@@ -296,7 +313,7 @@ export class JobService {
   }
 
   static async scheduleRequest(jobId: string, orgId: string, tradieId: string,
-    input: { scheduledAt: string; address: string; estimatedDurationMin: number; expectedVersion: number }) {
+    input: { scheduledAt: string; appointmentTimeZone?: string; address: string; estimatedDurationMin: number; expectedVersion: number }) {
     const job = await this.getJobInOrg(jobId, orgId)
     if (!this.requiresAppointment(job) || job.tradieId !== tradieId) {
       throw new AppError('Request not found.', 404, 'NOT_FOUND')
@@ -308,14 +325,17 @@ export class JobService {
     if (address.toLowerCase() === job.suburb?.trim().toLowerCase() || !/\S+\s+\S+/.test(address)) {
       throw new AppError('Enter the street address, including the suburb.', 422, 'ADDRESS_REQUIRED')
     }
+    checkAppointment(input)
     const scheduledAt = new Date(input.scheduledAt)
     // Retrying after a lost response is safe if the exact booking is already present.
     if (job.scheduledAt?.getTime() === scheduledAt.getTime() && job.address === address &&
-        job.estimatedDurationMin === input.estimatedDurationMin) return job
+        job.estimatedDurationMin === input.estimatedDurationMin &&
+        (!input.appointmentTimeZone || job.appointmentTimeZone === input.appointmentTimeZone)) return job
 
     const coords = await this.coordinates(address)
     const [updated] = await db.update(jobs).set({
-      address, scheduledAt, ...coords, estimatedDurationMin: input.estimatedDurationMin, reminderSentAt: null,
+      address, scheduledAt, appointmentTimeZone: input.appointmentTimeZone, ...coords, estimatedDurationMin: input.estimatedDurationMin,
+      reminderSentAt: sql`case when ${jobs.scheduledAt} = ${scheduledAt.toISOString()}::timestamptz then ${jobs.reminderSentAt} end`,
       version: sql`${jobs.version} + 1`, updatedAt: new Date(),
     }).where(and(eq(jobs.orgId, orgId), eq(jobs.id, jobId), eq(jobs.tradieId, tradieId),
       eq(jobs.status, 'UPCOMING'), eq(jobs.version, input.expectedVersion))).returning()

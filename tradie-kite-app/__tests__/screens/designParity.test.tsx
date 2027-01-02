@@ -1,3 +1,4 @@
+import { format } from 'date-fns'
 // ADR-0049 — app design parity fixes.
 import React from 'react'
 import { Alert, Image, Linking, ScrollView } from 'react-native'
@@ -459,7 +460,12 @@ describe('job time is picked, not typed', () => {
 
     await press(r, save)
     owner.mockRestore()
-    expect(mockApi.post).toHaveBeenCalledWith('/jobs', expect.objectContaining({ scheduledAt: picked.toISOString() }),
+    const sent = mockApi.post.mock.calls.find(([path]: string[]) => path === '/jobs')?.[1]
+    expect(new Date(sent.scheduledAt)).toEqual(picked)
+    expect(mockApi.post).toHaveBeenCalledWith('/jobs', expect.objectContaining({
+      scheduledAt: expect.stringMatching(/[+-]\d\d:\d\d$/),
+      appointmentTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }),
       expect.objectContaining({ headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }) }))
   })
 })
@@ -524,7 +530,7 @@ describe('job detail follows the board', () => {
   it('leads with status, time, title, address and customer', async () => {
     const r = await open()
     // Keep the duration together when the time wraps at larger text sizes.
-    expect(hasText(r, 'Today 8:00 AM · 1\u00a0hr\u00a030\u00a0min')).toBe(true)
+    expect(hasText(r, format(new Date(), 'yyyy-MM-dd') + ' · 8:00 AM · Phone time · Zone unconfirmed · 1\u00a0hr\u00a030\u00a0min')).toBe(true)
     for (const shown of ['Confirmed', 'Blocked drain, Kitchen', '14 Cleveland St', 'Sarah K.']) {
       expect(hasText(r, shown)).toBe(true)
     }

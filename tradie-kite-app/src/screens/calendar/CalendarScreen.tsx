@@ -162,7 +162,7 @@ export function CalendarScreen({ navigation }: any) {
     const marks = jobs.reduce(
       (acc: Record<string, { marked?: boolean; selected?: boolean; accessibilityLabel?: string }>, job) => {
         if (!job.scheduledAt) return acc
-        const key = dayKey(job.scheduledAt)
+        const key = dayKey(job.scheduledAt, job.appointmentTimeZone)
         acc[key] = { marked: true, accessibilityLabel: t('calendar.scheduled') }
         return acc
       },
@@ -177,7 +177,7 @@ export function CalendarScreen({ navigation }: any) {
   const dayJobs = useMemo(
     () =>
       jobs
-        .filter((j) => j.scheduledAt && dayKey(j.scheduledAt) === selectedDate)
+        .filter((j) => j.scheduledAt && dayKey(j.scheduledAt, j.appointmentTimeZone) === selectedDate)
         .sort(compareAppointments),
     [jobs, selectedDate, dayKey],
   )

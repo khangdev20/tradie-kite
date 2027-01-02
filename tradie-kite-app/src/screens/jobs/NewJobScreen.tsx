@@ -1,3 +1,5 @@
+import { wallDate } from '../../utils/appointmentTime'
+import { useAppointment } from '../../components/jobs/AppointmentZone'
 import { Group, SectionIcon } from '../../components/shared/Group'
 import React, { useRef, useState } from 'react'
 import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, View, useWindowDimensions, type TextInput } from 'react-native'
@@ -71,6 +73,7 @@ export function NewJobScreen({ navigation, route }: any) {
   const [address, setAddress] = useState(prefill?.address ?? '')
   const [notes, setNotes] = useState('')
   const [scheduledAt, setScheduledAt] = useState(() => initialJobTime(route?.params?.selectedDay))
+  const appointment = useAppointment(scheduledAt)
   const [durationMin, setDurationMin] = useState('60')
   const [errors, setErrors] = useState<FieldErrors>({})
   const [loading, setLoading] = useState(false)
@@ -83,11 +86,11 @@ export function NewJobScreen({ navigation, route }: any) {
     return !profileId || (active?.profileContext?.activeProfile?.id === profileId &&
       (!isConnected || active.profileContextCurrent))
   }
-  const [initial] = useState({ customerId, customerName, customerPhone, address, scheduledAt })
+  const [initial] = useState({ customerId, customerName, customerPhone, address, scheduledAt, zone: appointment.zone })
   const [saved, setSaved] = useState(false)
   const dirty = !!(title || notes || customerId !== initial.customerId ||
     customerName !== initial.customerName || customerPhone !== initial.customerPhone ||
-    address !== initial.address || scheduledAt.getTime() !== initial.scheduledAt.getTime() || durationMin !== '60')
+    address !== initial.address || appointment.zone !== initial.zone || scheduledAt.getTime() !== initial.scheduledAt.getTime() || durationMin !== '60')
   const closePicker = () => {
     picker.dismiss()
     setMatches(undefined)
@@ -98,7 +101,9 @@ export function NewJobScreen({ navigation, route }: any) {
   const parsedDuration = parseInt(durationMin, 10)
   const effectiveDuration = parsedDuration >= 15 && parsedDuration <= 1440 ? parsedDuration : 60
 
-  const ends = addMinutes(scheduledAt, effectiveDuration)
+  const ends = appointment.selection
+    ? wallDate(addMinutes(new Date(appointment.selection.instant), effectiveDuration), appointment.zone)
+    : addMinutes(scheduledAt, effectiveDuration)
   const dayLabel = (date: Date) => format(date, isChinese ? 'yyyy年M月d日' : 'd MMM yyyy')
   const windowLabel = dayLabel(scheduledAt) + ' · ' + formatClock(scheduledAt, language) + ' – ' +
     (isSameDay(ends, scheduledAt) ? '' : dayLabel(ends) + ' · ') + formatClock(ends, language)
@@ -150,6 +155,7 @@ export function NewJobScreen({ navigation, route }: any) {
     // The first save may have used the last Free slot or created the contact.
     // Retrying that exact request must reach Core before any new-job checks.
     if (create.reviewLabel) return create.review(({ payload, key }) => submitJob(payload, key))
+    if (!appointment.booking) return
 
     const nextErrors: FieldErrors = {}
     if (!customerId && !customerName.trim()) nextErrors.customer = true
@@ -197,7 +203,7 @@ export function NewJobScreen({ navigation, route }: any) {
       ...(customerPhone.trim().length >= 5 && customerPhone.trim().length <= 20
         ? { customerPhone: customerPhone.trim() } : {}),
       address: address.trim(),
-      scheduledAt: scheduledAt.toISOString(),
+      ...appointment.booking,
       estimatedDurationMin: effectiveDuration,
       source: 'MANUAL',
       ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -305,7 +311,7 @@ export function NewJobScreen({ navigation, route }: any) {
               wrapLabel
               style={styles.action}
               loading={loading}
-              disabled={saved}
+              disabled={saved || (!create.reviewLabel && !appointment.booking)}
             />
           </ScreenFooter>
         }
@@ -438,7 +444,7 @@ export function NewJobScreen({ navigation, route }: any) {
             <SectionIcon name="calendar" fill>
               <FormHeading title={t('jobForm.schedule')} />
             </SectionIcon>
-            <JobSchedule keepDay={!!route?.params?.selectedDay} form={form} value={scheduledAt} duration={effectiveDuration} onChange={setScheduledAt} />
+            <JobSchedule appointment={appointment} keepDay={!!route?.params?.selectedDay} form={form} value={scheduledAt} duration={effectiveDuration} onChange={setScheduledAt} />
             <FlatField
               form={form}
               ref={durationRef}

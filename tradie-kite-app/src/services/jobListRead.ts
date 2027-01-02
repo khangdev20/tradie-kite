@@ -48,7 +48,12 @@ async function fetchJobs(status?: 'COMPLETED'): Promise<ListedJob[]> {
     return { rows, next }
   })
   if (owner !== snapshotOwner()) throw new Error('Profile changed')
-  return jobs
+  // Cursor pages can overlap if a booking moves during a read.
+  const distinct = new Map<string, ListedJob>()
+  for (const job of jobs) {
+    if ((distinct.get(job.id)?.version ?? 0) <= (job.version ?? 0)) distinct.set(job.id, job)
+  }
+  return [...distinct.values()]
 }
 
 // A filtered read must not overwrite the full offline schedule.

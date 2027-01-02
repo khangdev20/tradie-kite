@@ -727,6 +727,12 @@
             "type": "string",
             "format": "date-time"
           },
+          "appointmentTimeZone": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?:UTC|[A-Za-z_]+(?:\\/[A-Za-z0-9_+-]+)+)$",
+            "description": "IANA appointment zone. Supply scheduledAt as local time with its explicit numeric UTC offset."
+          },
           "estimatedDurationMin": {
             "type": "integer",
             "exclusiveMinimum": true,
@@ -763,9 +769,51 @@
         ],
         "additionalProperties": false
       },
+      "JobScheduleBody": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "estimatedDurationMin": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1440
+          },
+          "appointmentTimeZone": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?:UTC|[A-Za-z_]+(?:\\/[A-Za-z0-9_+-]+)+)$",
+            "description": "IANA appointment zone. Supply scheduledAt as local time with its explicit numeric UTC offset."
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "address",
+          "scheduledAt",
+          "estimatedDurationMin",
+          "expectedVersion"
+        ],
+        "additionalProperties": false
+      },
       "JobRescheduleBody": {
         "type": "object",
         "properties": {
+          "appointmentTimeZone": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?:UTC|[A-Za-z_]+(?:\\/[A-Za-z0-9_+-]+)+)$",
+            "description": "IANA appointment zone. Supply scheduledAt as local time with its explicit numeric UTC offset."
+          },
           "scheduledAt": {
             "type": "string",
             "format": "date-time"
@@ -2454,6 +2502,51 @@
           },
           "422": {
             "description": "Invalid job notes"
+          }
+        }
+      }
+    },
+    "/jobs/{id}/schedule": {
+      "patch": {
+        "operationId": "scheduleRequest",
+        "tags": [
+          "Jobs"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobScheduleBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted request scheduled with its appointment time zone."
+          },
+          "409": {
+            "description": "Review the changed request before confirming."
+          },
+          "422": {
+            "description": "Invalid address, time, zone, duration or version."
           }
         }
       }

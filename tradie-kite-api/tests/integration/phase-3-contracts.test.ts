@@ -302,6 +302,30 @@ describe.skipIf(!fixtureUrl)('phase 3 pricing, CAS, partner foundation', () => {
     }
   })
 
+  it('ADR-0187 keeps the appointment day and requires a valid offset across both Sydney clock changes', async () => {
+    const a = await actor()
+    const headers = { ...a.auth, 'x-expected-profile-id': a.profileId }
+    const created = await api.inject({ method: 'POST', url: '/jobs', headers, remoteAddress: '127.0.0.26',
+      payload: { title: 'Late visit', address: 'Test St', scheduledAt: '2026-12-30T23:30:00+10:00',
+        appointmentTimeZone: 'Australia/Brisbane' } })
+    expect(created.statusCode, created.body).toBeLessThan(300)
+    const { id, version } = created.json().data
+    expect(created.json().data).toMatchObject({
+      appointmentTimeZone: 'Australia/Brisbane', scheduledAt: '2026-12-30T13:30:00.000Z',
+    })
+    const move = (scheduledAt: string, expectedVersion = version, appointmentTimeZone = 'Australia/Sydney') =>
+      api.inject({ method: 'PATCH', url: '/jobs/' + id + '/reschedule', headers, remoteAddress: '127.0.0.26',
+        payload: { expectedVersion, appointmentTimeZone, scheduledAt } })
+    expect((await move('2027-10-03T02:30:00+10:00')).statusCode).toBe(422)
+    expect((await move('2027-04-04T02:30:00Z')).statusCode).toBe(422)
+    expect((await move('2027-04-04T02:30:00+10:00', version, 'Test/Missing')).statusCode).toBe(422)
+    expect((await move('2027-04-04T02:30:00+11:00')).json().data).toMatchObject({
+      appointmentTimeZone: 'Australia/Sydney', scheduledAt: '2027-04-03T15:30:00.000Z',
+    })
+    expect((await move('2027-04-04T02:30:00+10:00', version + 1)).json().data.scheduledAt)
+      .toBe('2027-04-03T16:30:00.000Z')
+  })
+
   it('only moves an existing appointment once for the version both devices saw', async () => {
     const owner = await actor()
     const other = await actor()

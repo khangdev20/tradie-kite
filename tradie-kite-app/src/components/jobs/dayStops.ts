@@ -1,6 +1,7 @@
+import { civilDay } from '../../utils/appointmentTime'
 import type { ListedJob } from '../../services/jobListRead'
 
-type Appointment = Pick<ListedJob, 'id' | 'status' | 'scheduledAt'>
+type Appointment = Pick<ListedJob, 'id' | 'status' | 'scheduledAt' | 'appointmentTimeZone'>
 
 export function compareAppointments(a: Appointment, b: Appointment) {
   return Date.parse(a.scheduledAt!) - Date.parse(b.scheduledAt!) || a.id.localeCompare(b.id)
@@ -9,21 +10,19 @@ export function compareAppointments(a: Appointment, b: Appointment) {
 // Number the full local day, before search, status filters or promoting the current job.
 // Completed visits keep their place so finishing stop 1 doesn't renumber the rest.
 export function dayStopNumbers(
-  jobs: Appointment[], keyFor = (instant: string) => new Date(instant).toDateString(),
+  jobs: Appointment[], keyFor = (instant: string, zone?: string | null) => civilDay(new Date(instant), zone),
 ) {
   const numbers = new Map<string, number>()
-  let day = ''
-  let position = 0
+  const positions = new Map<string, number>()
   const scheduled = jobs.filter(job =>
     job.status !== 'CANCELLED' && job.scheduledAt && Number.isFinite(Date.parse(job.scheduledAt)),
   )
   for (const job of scheduled.sort(compareAppointments)) {
-    const date = keyFor(job.scheduledAt!)
-    if (date !== day) {
-      day = date
-      position = 0
-    }
-    numbers.set(job.id, ++position)
+    if (numbers.has(job.id)) continue
+    const date = keyFor(job.scheduledAt!, job.appointmentTimeZone)
+    const position = (positions.get(date) ?? 0) + 1
+    positions.set(date, position)
+    numbers.set(job.id, position)
   }
   return numbers
 }

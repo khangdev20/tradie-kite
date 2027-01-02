@@ -5,7 +5,7 @@ import { snapshot, snapshotOwner } from '../offline/snapshots'
 import { offlineStorage } from '../offline/storage'
 import api from '../services/apiService'
 import { useAuthStore } from '../store/auth.store'
-import { formatWhen } from '../utils/when'
+import { appointmentLabel } from '../utils/appointmentTime'
 
 type PendingCreate<T> = { payload: T; key: string }
 
@@ -91,7 +91,7 @@ export function useCreateRetry<T extends Record<string, unknown>>(form: 'job' | 
     const summary = form === 'customer'
       ? [payload.name, payload.phone]
       : [payload.title, payload.customerName, payload.address,
-        Number.isFinite(scheduled.getTime()) && formatWhen(scheduled, new Date(), language)]
+        Number.isFinite(scheduled.getTime()) && appointmentLabel(scheduled.toISOString(), payload.appointmentTimeZone as string | undefined, language, t('appointment.unconfirmed'))]
     Alert.alert(t('createRetry.heading'), [summary.filter(Boolean).join(' · '), t('createRetry.help')].join('\n\n'), [
       { text: t('jobForm.cancel'), style: 'cancel' },
       { text: t('createRetry.fresh'), onPress: () => { if (unchanged()) clear(pending) } },

@@ -791,6 +791,18 @@
     "previous": "Previous appointment · {{date}}",
     "when": "Latest appointment · {{date}}"
   },
+  "appointment": {
+    "unconfirmed": "Phone time · Zone unconfirmed",
+    "zone": "Appointment time zone",
+    "change": "Change time zone",
+    "gap": "This time does not exist here. Choose another time.",
+    "fold": "The clock goes back. Choose which time you agreed on.",
+    "first": "First {{time}}",
+    "second": "Second {{time}}",
+    "check": "Check the appointment time and time zone.",
+    "use": "Use {{zone}}",
+    "ends": "Ends {{time}}"
+  },
   "noteConflict": {
     "title": "Choose which notes to keep",
     "review": "Review both versions in Job Detail",

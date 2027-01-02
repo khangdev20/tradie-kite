@@ -9,7 +9,7 @@ import { customers } from '../../db/schema/customers'
 import { trackingSessions } from '../../db/schema/location'
 import { eq, and, asc, desc, isNotNull, lt, or, sql } from 'drizzle-orm'
 import { lockJob, commandVersion, checkVersion, claimCommand, recordCommand, changeStatus } from '../../services/job-command'
-import { JobService, JobStatus, CreateJobInput } from '../../services/job.service'
+import { checkAppointment, JobService, JobStatus, CreateJobInput } from '../../services/job.service'
 import { EntitlementService } from '../../services/entitlement.service'
 import { AppError } from '../../utils/errors'
 import { requireTenant } from '../../utils/tenant'
@@ -19,7 +19,7 @@ import { firestore } from '../../config/firebase'
 import { env } from '../../config/env'
 import twilio from 'twilio'
 import { issueLink, requireReviewable } from '../../services/customer-link.service'
-import { listCursorQuerySchema, jobCreateBodySchema, jobRescheduleBodySchema, jobTransitionBodySchema } from '@tradiemate/contracts'
+import { listCursorQuerySchema, jobCreateBodySchema, jobScheduleBodySchema, jobRescheduleBodySchema, jobTransitionBodySchema } from '@tradiemate/contracts'
 import { decodeCreatedCursor, nextCreatedCursor } from '../../utils/cursor'
 import { customerUrl } from '../../utils/tracking-link'
 import { customerWebOrigin } from '../../config/integrations'
@@ -160,10 +160,8 @@ export async function jobRoutes(fastify: FastifyInstance) {
 
   // Accepting a public request only confirms interest. The tradie supplies
   // the agreed address and time after speaking with the customer.
-  const schedule = jobCreateBodySchema.pick({ address: true, scheduledAt: true, estimatedDurationMin: true })
-    .required().extend({ expectedVersion: jobTransitionBodySchema.shape.expectedVersion })
   fastify.patch<{ Params: { id: string } }>('/:id/schedule', async request => {
-    const body = schedule.safeParse(request.body)
+    const body = jobScheduleBodySchema.safeParse(request.body)
     if (!body.success || !z.string().uuid().safeParse(request.params.id).success) {
       throw new AppError('Check the job, time and address.', 422, 'VALIDATION_ERROR')
     }
@@ -374,7 +372,8 @@ export async function jobRoutes(fastify: FastifyInstance) {
     if (!parsed.success || !z.string().uuid().safeParse(jobId).success) {
       throw new AppError('Check the job, time and version.', 422, 'VALIDATION_ERROR')
     }
-    const { scheduledAt, estimatedDurationMin, expectedVersion } = parsed.data
+    checkAppointment(parsed.data)
+    const { scheduledAt, appointmentTimeZone, estimatedDurationMin, expectedVersion } = parsed.data
     const newDate = new Date(scheduledAt)
     if (!Number.isFinite(newDate.getTime())) {
       throw new AppError('Invalid scheduledAt date format.', 422, 'INVALID_DATE')
@@ -386,13 +385,14 @@ export async function jobRoutes(fastify: FastifyInstance) {
     JobService.requireScheduledRequest(job)
 
     const [updated] = await db.update(jobs).set({
-      scheduledAt: newDate, estimatedDurationMin, reminderSentAt: null,
+      scheduledAt: newDate, appointmentTimeZone, estimatedDurationMin,
+      reminderSentAt: sql`case when ${jobs.scheduledAt} = ${newDate.toISOString()}::timestamptz then ${jobs.reminderSentAt} end`,
       updatedAt: new Date(), version: sql`${jobs.version} + 1`,
     }).where(and(
       eq(jobs.id, jobId), eq(jobs.orgId, orgId), eq(jobs.status, 'UPCOMING'),
       isNotNull(jobs.scheduledAt), eq(jobs.version, expectedVersion),
     )).returning({
-      id: jobs.id, scheduledAt: jobs.scheduledAt, estimatedDurationMin: jobs.estimatedDurationMin,
+      id: jobs.id, scheduledAt: jobs.scheduledAt, appointmentTimeZone: jobs.appointmentTimeZone, estimatedDurationMin: jobs.estimatedDurationMin,
       updatedAt: jobs.updatedAt, version: jobs.version,
     })
     if (!updated) throw new AppError('This booking changed. Check the latest details.', 409, 'VERSION_CONFLICT')

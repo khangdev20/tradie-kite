@@ -24,6 +24,8 @@ export interface ButtonProps {
   accessibilityHint?: string
   /** Use when the visible label is not enough on its own */
   accessibilityLabel?: string
+  selected?: boolean
+  expanded?: boolean
   /** Use 'link' when it moves to another screen instead of acting */
   role?: 'button' | 'link'
   style?: StyleProp<ViewStyle>
@@ -45,6 +47,8 @@ export function Button({
   disabled = false,
   accessibilityHint,
   accessibilityLabel,
+  selected,
+  expanded,
   role = 'button',
   style,
   testID,
@@ -64,7 +68,7 @@ export function Button({
       accessibilityRole={role}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: inactive, busy: loading }}
+      accessibilityState={{ disabled: inactive, busy: loading, selected, expanded }}
       disabled={inactive}
       hitSlop={variant === 'text' ? { top: 4, bottom: 4 } : undefined}
       onPress={() => {

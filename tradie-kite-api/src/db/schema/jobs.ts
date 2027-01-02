@@ -23,6 +23,7 @@ export const jobs = pgTable('jobs', {
   source:       jobSourceEnum('source').default('MANUAL').notNull(),
 
   // Scheduling (UTC stored, AEST displayed)
+  appointmentTimeZone:  text('appointment_timezone'),
   scheduledAt:          timestamp('scheduled_at', { withTimezone: true }),
   estimatedDurationMin: integer('estimated_duration_min'),
   reminderSentAt:       timestamp('reminder_sent_at', { withTimezone: true }),

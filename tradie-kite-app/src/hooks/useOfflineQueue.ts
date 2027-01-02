@@ -58,6 +58,7 @@ export interface QueueItem {
   noteConflict?: boolean
   statusConflict?: boolean
   previousSchedule?: string
+  previousZone?: string
   requiresCompletion?: boolean
   cashTimeReview?: boolean
 }
@@ -137,8 +138,9 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
           timestamp: new Date().toISOString(),
         }
         if (action === 'UPDATE_STATUS') {
-          const { previousSchedule, reviewRequired, ...command } = payload
+          const { previousSchedule, previousZone, reviewRequired, ...command } = payload
           if (reviewRequired) newItem.statusConflict = true
+          if (previousZone) newItem.previousZone = previousZone
           if (previousSchedule) newItem.previousSchedule = previousSchedule
           newItem.payload = command
         }

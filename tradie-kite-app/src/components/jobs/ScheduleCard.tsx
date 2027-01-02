@@ -4,7 +4,8 @@ import { format } from 'date-fns'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { AppText, Icon, makeStyles, useTheme } from '@tradiemate/ui-native'
 import type { ListedJob } from '../../services/jobListRead'
-import { formatClock, formatDuration } from '../../utils/when'
+import { visitClock, wallDate, zoneNote } from '../../utils/appointmentTime'
+import { formatDuration } from '../../utils/when'
 import { jobStatusDisplay, needsAppointment, needsResponse } from '../../utils/jobStatus'
 import { STOP_SIZE, StopNumber } from './StopNumber'
 import { JobStatusPill } from './JobStatusPill'
@@ -71,15 +72,17 @@ export function ScheduleCard({
   const displayStatus = needsResponse(job) ? 'CUSTOMER_REQUEST' : needsAppointment(job) ? 'UNSCHEDULED' : job.status
   const status = jobStatusDisplay(displayStatus, t)
   const appointment = job.scheduledAt ? new Date(job.scheduledAt) : null
-  const time = appointment ? formatClock(appointment, language) : t('jobs.unscheduled')
+  const time = appointment ? visitClock(appointment, job.appointmentTimeZone, language) : t('jobs.unscheduled')
+  const zone = appointment && zoneNote(job.appointmentTimeZone, t('appointment.unconfirmed'))
   const duration =
     job.estimatedDurationMin && job.estimatedDurationMin > 0 ? formatDuration(job.estimatedDurationMin, language) : null
   const subtitle = jobSubtitle(job) || job.address?.trim()
   const spoken = [
     stop && t('jobs.stopNumber', { number: stop }),
     job.title,
-    inJobs && appointment && format(appointment, language === 'zh-Hans' ? 'yyyy年M月d日' : 'd MMM yyyy'),
+    inJobs && appointment && format(wallDate(appointment, job.appointmentTimeZone), language === 'zh-Hans' ? 'yyyy年M月d日' : 'd MMM yyyy'),
     time,
+    zone,
     duration,
     hint,
     urgent && t('jobs.emergency'),
@@ -147,6 +150,7 @@ export function ScheduleCard({
             <View style={styles.place}>
               <AppText variant="body" weight="600">{job.title}</AppText>
               {subtitle ? <AppText variant="label" tone="muted">{subtitle}</AppText> : null}
+              {zone ? <AppText variant="caption" tone="muted">{zone}</AppText> : null}
               {showStatus || flags ? (
                 <View style={styles.tags}>
                   {showStatus ? (
@@ -193,6 +197,7 @@ export function ScheduleCard({
           </View>
           <JobStatusPill status={displayStatus} />
         </View>
+        {zone ? <AppText variant="caption" tone="muted">{zone}</AppText> : null}
         <AppText variant="navTitle" accessibilityRole="header">
           {job.title}
         </AppText>
