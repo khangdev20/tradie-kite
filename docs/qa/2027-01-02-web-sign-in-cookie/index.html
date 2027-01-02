@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-264 · Phiên đăng nhập Web Dev</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f5;color:#192c27;font:16px/1.6 system-ui,sans-serif}main{width:min(100%,1080px);margin:auto;padding:36px 24px}header,section{background:white;border:1px solid #d9e4dd;border-radius:18px;margin-bottom:18px;padding:clamp(16px,3vw,34px)}h1,h2{letter-spacing:-.024em;line-height:1.22;margin:0 0 16px}h1{font-size:clamp(1.7rem,4vw,2.7rem);max-width:29ch}h2{font-size:1.45rem}p{margin:0 0 14px}p:last-child{margin:0}.label{color:#135840;font-weight:680;font-size:.88rem}code{overflow-wrap:anywhere;background:#ebf3ee;color:#1b4538;font: .94em ui-monospace,monospace;border-radius:4px;padding:2px 4px}
+figure{margin:18px 0 0}figure a{display:block;outline-offset:5px}figure a:focus-visible{outline:3px solid #994000}img{display:block;width:100%;border-radius:10px;border:1px solid #d9e4dd}figcaption{margin-top:10px;font-size:.95rem;color:#41584e}.mobile{display:grid;grid-template-columns:minmax(220px,330px) 1fr;gap:30px;align-items:center}.mobile figure{margin:0}li+li{margin-top:10px}ul{padding-left:1.2em}
+@media(max-width:660px){main{padding:10px}.mobile{display:flex;flex-direction:column-reverse;gap:14px}.mobile figure{max-width:340px}h2{font-size:1.24rem}header,section{margin-bottom:12px}}
+</style></head>
+<body><main>
+<header>
+<p class="label">TRAD-264 · Web → Core → Business Panel · 02/01/2027</p>
+<h1>Đăng nhập email trên Edge và vào đúng Dashboard</h1>
+<p>Core Dev <code>tm-core-temp-00053-bup</code> đang nhận 100% lưu lượng với bản vá <code>def3e9d</code>. Web <code>00014-sab</code> và Panel <code>00013-tov</code> giữ nguyên. Bản trước <code>00050-des</code> từ <code>1745035</code> còn sẵn sàng để quay lui.</p>
+<p><strong>Kết quả trên Dev.</strong> Edge vào đúng tài khoản thử sau khi đăng nhập và tải lại. Khi đăng xuất, Panel trả 401 như dự kiến. Không đổi schema, quyền, cấu hình xác thực hoặc giao diện.</p>
+</header>
+<section>
+<h2>Trước khi sửa · 200 khi đăng nhập, 401 khi mở Panel</h2>
+<p>Người báo lỗi xác nhận Edge InPrivate vào được Dashboard trong khi cửa sổ thường quay lại đăng nhập. Trên bản cũ, tài khoản thử trong Chrome sạch cũng vào được Panel. Để tái hiện lỗi, bài kiểm tra tạo tài khoản riêng và đặt cookie do Core cấp vào phạm vi riêng của máy chủ API rồi thu hồi phiên thử. Cookie cũ và cookie miền cha mới có cùng tên. Khi trình duyệt gửi cả hai, Core có thể đọc nhầm bản cũ và yêu cầu trình duyệt xóa bản dùng chung.</p>
+<p>Chuỗi phản hồi này trùng với sự cố được báo. Không đọc giá trị cookie hay mật khẩu của người dùng.</p>
+<figure><a href="before.png"><img src="before.png" alt="Edge quay lại Sign in và hiển thị lựa chọn Mobile number hoặc Email."></a>
+<figcaption>Edge 1366 × 875. Đăng nhập email khi còn cookie cũ. Mong đợi Dashboard, thực tế Panel từ chối phiên và chuyển về Sign in.</figcaption></figure>
+</section>
+<section>
+<h2>Sau khi sửa · Dashboard vẫn mở khi tải lại</h2>
+<p>Khi Better Auth cấp mới hoặc xóa cookie phiên của miền cha, Core gửi thêm lệnh hết hạn chỉ cho bản cũ tại máy chủ API. Cookie mới giữ nguyên Secure, HttpOnly và SameSite=Lax. Các cookie khác được chuyển tiếp như cũ.</p>
+<figure><a href="after.png"><img src="after.png" alt="Dashboard trên Edge hiển thị trang Overview của chủ tài khoản thử sau khi tải lại."></a>
+<figcaption>Edge 1366 × 875 trên tên miền Dev công khai. Lặp lại tình huống cookie cũ, đăng nhập và tải lại. Mong đợi giữ đúng chủ tài khoản. Panel trả 200 cho cả hai lần kiểm tra và Dashboard hiển thị đúng.</figcaption></figure>
+</section>
+<section class="mobile">
+<figure><a href="mobile.png"><img src="mobile.png" alt="Lịch của tài khoản thử trên giao diện web hẹp sau khi tải lại."></a>
+<figcaption>Edge 390 × 844. Mở đường dẫn Schedule trước khi đăng nhập. Trình duyệt trở về đúng trang lịch và giữ phiên sau khi tải lại.</figcaption></figure>
+<div><h2>Kiểm tra phiên và hướng quay về</h2>
+<ul><li>Trên revision 0%, bài thử chuyển riêng yêu cầu đăng nhập email đến bản vá. Bước này mô phỏng định tuyến, dùng Core thật và dữ liệu thử.</li>
+<li>Sau khi chuyển traffic, thử lại qua các tên miền Dev trên Edge, không can thiệp định tuyến. Kiểm tra mã tài khoản của <code>/v1/me</code> và cookie còn lại.</li>
+<li>Sau đăng xuất, không còn cookie phiên. Truy cập lại <code>/v1/me</code> bị từ chối.</li></ul></div>
+</section>
+<section><h2>Hồi quy và giới hạn</h2>
+<p>Core đạt type-check, build và 842/842 test với PostgreSQL 15 và Redis tạm. Hai bài kiểm tra hồi quy thất bại trước khi sửa, cả ba bài mới đều đạt sau khi sửa. Đã dọn dữ liệu thử, quyền build và tag tạm.</p>
+<figure><a href="checks.png"><img src="checks.png" alt="Kết quả kiểm thử trước và sau bản vá, xác minh phiên sau tải lại, đăng xuất và revision Cloud Run đang hoạt động."></a>
+<figcaption>Đối chiếu đầu ra kiểm thử đã lọc thông tin nhạy cảm. Mục tiêu là khôi phục đăng nhập và tiếp tục từ chối yêu cầu thiếu phiên. Các kiểm tra trên Dev và cục bộ đều đạt.</figcaption></figure>
+<p style="margin-top:20px">Dùng tài khoản thử độc lập trên Edge máy tính với hai kích thước cửa sổ. Chưa xác nhận lại bằng tài khoản người báo lỗi, trên điện thoại thật, với Google, Apple hoặc OTP. Không triển khai lên staging hay production.</p>
+</section>
+</main></body></html>

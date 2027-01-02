@@ -5,7 +5,7 @@ Dùng CLI để cập nhật service hiện có. Chạy từng khối trong **c�
 | Thành phần | Cấu hình được kiểm tra ngày 02/01/2027 |
 |---|---|
 | GCP | `project-0054b952-b787-4bd8-bf5`, Sydney, dùng chung với Greenglish |
-| Cloud Run | `tm-core-temp`, revision `tm-core-temp-00050-des`, container `api` và `redis`, 0–1 instance |
+| Cloud Run | `tm-core-temp`, revision `tm-core-temp-00053-bup`, container `api` và `redis`, 0–1 instance |
 | URL công khai | [Swagger](https://dev-api.tradiekite.com.au/docs/) · [Health](https://dev-api.tradiekite.com.au/health) |
 | Đường đi | Cloudflare Worker `tradiekite-dev-api` → `https://tm-core-temp-461926091537.australia-southeast1.run.app` |
 | Secret Manager | `tm-core-temp-env`, JSON mount tại `/secrets/core/env.json`, version 8 |
@@ -16,6 +16,8 @@ Cả hai URL đều public. Route riêng vẫn cần đăng nhập. Giữ nguyê
 [TRAD-242](qa/2027-01-01-dev-release-phase-3b3c/index.html) đã triển khai `5449001` sau khi áp dụng `0025`–`0035` trên Core dev. Đợt deploy `tm-core-temp-00045-xal` (`723e794`) đã áp dụng thêm `0036`–`0037` (tổng 38/38 migration khớp nhật ký, rollback baseline `tm-core-temp-00042-ted`).
 
 [TRAD-263](qa/2027-01-02-core-dev-0038-a1-a4/index.html) đã đưa `1745035` lên `tm-core-temp-00050-des` ngày 02/01/2027. Nhật ký khớp 39/39 đến `0038`. Lệnh đổi trạng thái từ app cũ thiếu phiên bản, hồ sơ hoặc khóa sẽ nhận 422. Giữ `tm-core-temp-00045-xal` để quay lui đợt này. Khi quay lui traffic, giữ cột nullable và nhật ký migration.
+
+[TRAD-264](qa/2027-01-02-web-sign-in-cookie/index.html) đã đưa bản vá phiên đăng nhập `def3e9d` lên `tm-core-temp-00053-bup`. Khi kiểm tra Web → Panel, thử cả trường hợp còn cookie cũ của riêng Core. Xác nhận đúng tài khoản sau khi tải lại và 401 sau đăng xuất. Bản quay lui gần nhất là `tm-core-temp-00050-des`. Không có migration mới trong đợt này.
 
 ## 1. Chọn nguồn và kiểm tra đích
 
