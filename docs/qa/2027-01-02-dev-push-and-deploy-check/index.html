@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-262 · Nhánh dev và ba dịch vụ Cloud Run</title>
+<style>
+*{box-sizing:border-box}body{background:#fcfdfd;color:#102a31;margin:0;font:17px/1.57 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1000px;margin:auto;padding:38px clamp(18px,5vw,52px)}
+p{max-width:80ch;margin:10px 0 16px}h1,h2,h3{line-height:1.18;letter-spacing:-.025em;margin:0 0 12px}h1{font-size:clamp(34px,5vw,48px)}h2{font-size:26px;margin:34px 0 12px}
+small,figcaption{color:#455961;font-size:15px}small{font-weight:600;display:block;margin:0 0 15px}
+code{font-size:.89em;overflow-wrap:anywhere}article{display:grid;grid-template-columns:1fr 1.8fr;gap:10px 34px;padding:21px 0;border-top:1px solid #c6d6d7}
+article p{margin:0}article b{color:#146550}article .pending{color:#944307}article h3{margin-bottom:6px}article code{font-size:15px}
+section{padding:20px 24px;margin-top:22px;border-radius:12px;background:#e6f4ee}section p{margin:0}figure{margin:18px 0}img{border-radius:12px;display:block;width:100%;height:auto}figcaption{margin-top:12px}
+a{color:#075b4d;text-underline-offset:4px}a:focus-visible{outline:3px solid #a74a00;outline-offset:4px}
+@media(max-width:650px){article{grid-template-columns:1fr}section{padding:16px}}
+</style></head><body><main>
+<small>TRAD-262 · 02/01/2027 · 14:36 AEST · GCP Dev, Sydney</small>
+<h1>Đã push 50 commit lên dev</h1>
+<p>GitHub đã nhận toàn bộ thay đổi của monorepo từ <code>612ee05</code> đến <code>5096c1c</code>. Sau push, local và <code>origin/dev</code> trùng SHA. Nhánh <code>main</code> giữ nguyên tại <code>42502dc</code>. Bản báo cáo này được ghi ở commit tài liệu tiếp theo.</p>
+<section><p><strong>Core API đang chạy bản cũ.</strong> Cả ba dịch vụ phản hồi thành công. Web và Panel đã có mã ứng dụng hiện tại trên Dev. Phần vòng đời job của ADR-0187 vẫn cần triển khai Core riêng.</p></section>
+<h2>Phiên bản nhận 100% lưu lượng</h2>
+<article><div><h3>Website</h3><code>tm-web-temp-00014-sab</code></div><p><b>HTTP 200</b> tại trang chủ. Đối chiếu digest trên Artifact Registry xác định bản <code>176e0ae</code>. Trong Web, thư viện UI và tệp khóa phụ thuộc, chỉ <code>scripts/check-web-ux.mjs</code> thay đổi. Đây là script kiểm thử.</p></article>
+<article><div><h3>Core API</h3><code>tm-core-temp-00045-xal</code></div><p><b class="pending">HTTP 200, chưa có ADR-0187.</b> Đường dẫn <code>/health</code> báo <code>ok</code>. Image từ <code>723e794</code> thiếu chín tệp mới hoặc đã sửa trong mã nguồn và thư mục migration, gồm migration <code>0038</code>. Chưa kiểm tra trực tiếp schema của DB Dev.</p></article>
+<article><div><h3>Business Panel</h3><code>tm-business-temp-00013-tov</code></div><p><b>HTTP 200</b> tại <code>/health</code>. PostgreSQL báo <code>ok</code>. Đăng nhập trả 307 về Web Dev. Bản <code>09f6569</code> có giao diện ADR-0188. Mã Business, contracts, domain và tệp khóa không đổi so với <code>5096c1c</code>.</p></article>
+<h2>Bằng chứng kiểm tra</h2>
+<figure><a href="verification.png"><img src="verification.png" alt="GitHub xác nhận dev tại 5096c1c và main tại 42502dc. Ba revision nhận 100% lưu lượng, Web và hai health check trả 200."></a>
+<figcaption>Đọc lại Git refs sau push, xem revision trên Cloud Run, gọi các đường dẫn công khai và so mã với nguồn image. Cần xác minh cả SHA và phản hồi HTTP. Ảnh chụp kết quả lọc từ đầu ra thực tế cho thấy chỉ Core API còn chênh lệch mã chạy. Chạm ảnh để phóng to.</figcaption></figure>
+<h2>Phạm vi và việc còn lại</h2>
+<p>Git đã cập nhật nhánh bằng fast-forward. GitHub Actions chạy CI cho bản mã tại lần chạy <code>53249028794</code>. CI không tự triển khai Cloud Run. Lần kiểm tra này không thay đổi hạ tầng, cơ sở dữ liệu, traffic hoặc production. Chưa đăng nhập kiểm tra nghiệp vụ xuyên suốt.</p>
+<p>Trước khi triển khai API Dev cần kiểm tra migration 0038 và tương thích app cũ, thử revision mới, rồi xác minh lại các thao tác đổi trạng thái, đồng bộ và khởi hành theo ADR-0187.</p>
+</main></body></html>
