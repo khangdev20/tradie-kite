@@ -64,17 +64,29 @@
 </style>
 </head>
 <body>
-<header><b>TradieKite</b><span>Úc · Tự đăng ký · 01/01/2027</span></header>
+<header><b>TradieKite</b><span>Úc · Sole trader · Cập nhật 02/01/2027</span></header>
 <main>
 <h1>Chưa có Pty Ltd, nên xin credit nào?</h1>
-<p class="lede"><strong>Deepgram</strong> cho phép chọn “No” ở câu hỏi đã thành lập công ty. <strong>Microsoft</strong> cho người mới dùng Azure bắt đầu bằng xác minh cá nhân. Với TradieKite, <strong>Sentry</strong> đáng thử đầu tiên vì dự án đã dùng dịch vụ này.</p>
+<p class="lede"><strong>Bắt đầu với Sentry miễn phí.</strong> Nếu cần thêm người cùng xem lỗi hoặc sắp vượt hạn mức, hãy xin credit trước khi nâng gói. Để giảm chi phí hạ tầng đang dùng, nên hỏi Neon trước và kiểm tra điều kiện của Google Cloud.</p>
 <nav aria-label="Mục lục">
+  <a href="#now">Việc nên làm ngay</a>
   <a href="#direct">Hai lối đăng ký rõ nhất</a>
   <a href="#try">Có thể thử</a>
   <a href="#verify">Cần xác nhận</a>
   <a href="#setup">Hồ sơ sole trader</a>
 </nav>
-<aside>Phạm vi gồm 10 chương trình đã khảo sát và gói Growth của Amplitude. Mức credit tính bằng USD, chỉ dùng cho dịch vụ tương ứng. Chưa có số liệu công khai đủ để tính tỷ lệ duyệt riêng cho sole trader ở Úc. Chưa gửi đơn nào.</aside>
+<section id="now">
+  <h2>Ưu tiên cho bản Free và Solo</h2>
+  <ol>
+    <li><strong>Kiểm tra lỗi trên app.</strong> Dùng tổ chức Sentry hiện có hoặc <a href="https://sentry.io/signup/">tạo tài khoản</a>. <a href="https://sentry.io/pricing/">Gói Developer</a> miễn phí cho một người, gồm 5.000 sự kiện lỗi mỗi tháng. Khi thử đăng nhập, tạo hóa đơn và mở lại app sau khi mất mạng, hãy kiểm tra xem Sentry có nhận được một sự kiện thử không chứa dữ liệu khách hay chưa.</li>
+    <li><strong>Nếu cần Team hoặc Business ngay,</strong> <a href="https://sentry.io/for/startups/apply/">nộp Sentry for Startups</a> khi tổ chức vẫn ở gói miễn phí. Hạn 12 tháng chạy từ lúc cấp. Cần thêm thẻ để dùng credit trên gói trả phí. Thẻ có thể bị trừ tiền sau khi hết credit hoặc cho dịch vụ ngoài phạm vi như Seer.</li>
+    <li><strong>Đối chiếu hóa đơn Dev.</strong> Neon hỗ trợ tài khoản hiện có, nhưng cần hỏi cách khai khi chưa lập công ty. Google Cloud Start hữu ích cho Cloud Run nếu đã có MVP và sớm gọi vốn đầu tư mạo hiểm. Xem <a href="#verify">điều kiện từng gói</a> trước khi nộp.</li>
+  </ol>
+  <aside><strong>Đã kiểm tra mã nguồn tại 3e9e1da.</strong> App chỉ khởi tạo Sentry khi có cấu hình DSN. Core API có lệnh ghi nhận lỗi nhưng chưa xác minh được luồng gửi thành công. Chưa kiểm tra tài khoản, hóa đơn, mức sử dụng hay kết quả duyệt thực tế.</aside>
+  <p class="intro"><strong>Có thể chờ.</strong> App đã có luồng ghi nhận sự kiện nội bộ. Chưa cần PostHog hoặc Amplitude. Phạm vi Free và Solo chưa mở thêm AI giọng nói. Chưa thấy tác vụ cần Azure. Bộ nhớ tệp dùng Cloudflare R2 qua giao thức S3. Amazon SES chỉ là một lựa chọn gửi email, chưa có bằng chứng về chi phí AWS cần bù.</p>
+  <aside class="note"><strong>Kiro Pro+ đã qua hạn nộp của đợt 2026.</strong> <a href="https://kiro.dev/startups/terms/">Điều khoản Kiro</a> ghi ngày cuối là 31/12/2026. Đến 02/01/2027 chưa xác minh được đợt mới. Không cần chờ Kiro nếu thực sự cần AWS Activate.</aside>
+  <p class="muted">Đã đối chiếu 10 chương trình và gói Growth của Amplitude. Chưa có tỷ lệ duyệt công khai riêng cho sole trader ở Úc. Chưa gửi đơn nào.</p>
+</section>
 
 <section id="direct">
   <h2>01 · Có thể bắt đầu khi chưa lập công ty</h2>
@@ -94,16 +106,12 @@
   <h2>02 · Đáng thử nếu đáp ứng điều kiện còn lại</h2>
   <p class="intro">Các chương trình dưới đây có đường đăng ký trực tiếp. Tiêu chí công khai chưa xác nhận riêng trường hợp sole trader ở Úc. Nếu biểu mẫu yêu cầu chứng nhận thành lập công ty, hãy dừng và hỏi trước.</p>
   <article>
-    <div><h3><a href="https://sentry.io/for/startups/apply/">Sentry</a></h3><p class="price">US$5.000 · 12 tháng</p></div>
+    <div><h3><a href="https://sentry.io/for/startups/apply/">Sentry</a></h3><p class="price">Tối đa US$5.000 · 12 tháng</p></div>
     <div><p><strong>Ưu tiên cho TradieKite.</strong> Startup thành lập trong hai năm qua, vốn đầu tư mạo hiểm dưới US$5 triệu và chưa từng trả phí Sentry. Form hỏi website, ngày bắt đầu, founder, vốn và mã tổ chức Sentry (org slug), không thấy trường ACN. Dùng <a href="https://sentry.io/for/startups/faq/">tổ chức Sentry miễn phí</a> hiện có nếu đủ điều kiện.</p></div>
   </article>
   <article>
     <div><h3><a href="https://posthog.com/startups">PostHog</a></h3><p class="price">US$50.000 · 12 tháng</p></div>
     <div><p>Doanh nghiệp dưới hai năm, gọi vốn dưới US$5 triệu, tài khoản từ 01/01/2023, email theo tên miền và gói tính phí theo mức dùng. Chỉ cấp một lần cho mỗi founder và mỗi tổ chức. Nếu chưa dùng phân tích sản phẩm, nên chờ để tận dụng đủ thời hạn.</p></div>
-  </article>
-  <article>
-    <div><h3><a href="https://kiro.dev/startups/">Kiro</a></h3><p class="price">Pro+ tối đa 12 tháng</p></div>
-    <div><p>Startup giai đoạn đầu đến Series A. Email doanh nghiệp khớp tên miền và tài khoản AWS, dùng IAM Identity Center để nhận quyền lợi. Nếu muốn cả hai gói, <strong>hãy đợi Kiro duyệt trước khi tham gia AWS Activate</strong>.</p></div>
   </article>
   <article>
     <div><h3><a href="https://aws.amazon.com/startups/credits/?lang=en-US">AWS Activate Founders</a></h3><p class="price">Ban đầu US$1.000</p></div>
@@ -148,6 +156,6 @@
   <blockquote lang="en">I run TradieKite, a pre-launch Australian SaaS startup, as a sole trader with an ABN. I haven’t incorporated and don’t have an ACN. Can I apply for your startup credits on that basis? What evidence do you accept, and what happens to unused credits if I later incorporate?</blockquote>
 </section>
 </main>
-<footer><span>TradieKite · Nghiên cứu trước khi ra mắt</span><span>Đối chiếu nguồn công khai · 01/01/2027</span></footer>
+<footer><span>TradieKite · Nghiên cứu trước khi ra mắt</span><span>Ưu tiên Free và Solo · 02/01/2027</span></footer>
 </body>
 </html>
