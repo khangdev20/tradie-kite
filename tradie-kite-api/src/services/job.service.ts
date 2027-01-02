@@ -313,7 +313,8 @@ export class JobService {
   }
 
   static async scheduleRequest(jobId: string, orgId: string, tradieId: string,
-    input: { scheduledAt: string; appointmentTimeZone?: string; address: string; estimatedDurationMin: number; expectedVersion: number }) {
+    input: { scheduledAt: string; appointmentTimeZone?: string; address: string; estimatedDurationMin: number; expectedVersion: number },
+    lock: (tx: DbTransaction) => Promise<typeof jobs.$inferSelect>) {
     const job = await this.getJobInOrg(jobId, orgId)
     if (!this.requiresAppointment(job) || job.tradieId !== tradieId) {
       throw new AppError('Request not found.', 404, 'NOT_FOUND')
@@ -327,20 +328,26 @@ export class JobService {
     }
     checkAppointment(input)
     const scheduledAt = new Date(input.scheduledAt)
-    // Retrying after a lost response is safe if the exact booking is already present.
-    if (job.scheduledAt?.getTime() === scheduledAt.getTime() && job.address === address &&
-        job.estimatedDurationMin === input.estimatedDurationMin &&
-        (!input.appointmentTimeZone || job.appointmentTimeZone === input.appointmentTimeZone)) return job
-
     const coords = await this.coordinates(address)
-    const [updated] = await db.update(jobs).set({
-      address, scheduledAt, appointmentTimeZone: input.appointmentTimeZone, ...coords, estimatedDurationMin: input.estimatedDurationMin,
-      reminderSentAt: sql`case when ${jobs.scheduledAt} = ${scheduledAt.toISOString()}::timestamptz then ${jobs.reminderSentAt} end`,
-      version: sql`${jobs.version} + 1`, updatedAt: new Date(),
-    }).where(and(eq(jobs.orgId, orgId), eq(jobs.id, jobId), eq(jobs.tradieId, tradieId),
-      eq(jobs.status, 'UPCOMING'), eq(jobs.version, input.expectedVersion))).returning()
-    if (!updated) throw new AppError('This booking changed. Check the latest details.', 409, 'VERSION_CONFLICT')
-    return updated
+    return db.transaction(async tx => {
+      const job = await lock(tx)
+      if (job.tradieId !== tradieId || !this.requiresAppointment(job) || job.status !== 'UPCOMING') {
+        throw new AppError('Check the latest request.', 409, 'INVALID_JOB_TRANSITION')
+      }
+      // Retrying after a lost response is safe if the exact booking is already present.
+      if (job.scheduledAt?.getTime() === scheduledAt.getTime() && job.address === address &&
+          job.estimatedDurationMin === input.estimatedDurationMin &&
+          (!input.appointmentTimeZone || job.appointmentTimeZone === input.appointmentTimeZone)) return job
+
+      const [updated] = await tx.update(jobs).set({
+        address, scheduledAt, appointmentTimeZone: input.appointmentTimeZone, ...coords, estimatedDurationMin: input.estimatedDurationMin,
+        reminderSentAt: sql`case when ${jobs.scheduledAt} = ${scheduledAt.toISOString()}::timestamptz then ${jobs.reminderSentAt} end`,
+        version: sql`${jobs.version} + 1`, updatedAt: new Date(),
+      }).where(and(eq(jobs.orgId, orgId), eq(jobs.id, jobId), eq(jobs.tradieId, tradieId),
+        eq(jobs.status, 'UPCOMING'), eq(jobs.version, input.expectedVersion))).returning()
+      if (!updated) throw new AppError('This booking changed. Check the latest details.', 409, 'VERSION_CONFLICT')
+      return updated
+    })
   }
 
   static async transitionStatus(

@@ -35,7 +35,16 @@ export class ApiError extends Error {
   }
 }
 
+const jobRequest = (url?: string) => /^\/(jobs|notifications|sync)(?:[/?]|$)/.test(url ?? '')
+const requestProfile = () => {
+  const accountId = TokenStorage.getTradieId()
+  const active = accountId && TokenStorage.getProfileContext(accountId)?.activeProfile
+  return active ? `${accountId}:${active.orgId}:${active.id}` : ''
+}
+const profiles = new WeakMap<object, string>()
+
 api.interceptors.request.use((config) => {
+  if (jobRequest(config.url)) profiles.set(config, requestProfile())
   if (needsSession(config.url) && !config.headers.get('Authorization')) {
     const token = TokenStorage.getAccessToken()
     if (token) config.headers.set('Authorization', `Bearer ${token}`)
@@ -57,8 +66,8 @@ api.interceptors.response.use(
   (response) => {
     refreshChangedProfile(response)
     const { url, headers } = response.config
-    if (/^\/(jobs|notifications|sync)(?:[/?]|$)/.test(url ?? '') &&
-        (response.headers['x-profile-changed'] === '1' ||
+    if (jobRequest(url) &&
+        (profiles.get(response.config) !== requestProfile() || response.headers['x-profile-changed'] === '1' ||
           headers.get('Authorization') !== `Bearer ${TokenStorage.getAccessToken()}`)) {
       throw new ApiError('Review your active profile.', 409, 'PROFILE_ENDED')
     }

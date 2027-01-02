@@ -1,4 +1,4 @@
-import { beginJobCommand } from '../../offline/jobCommand'
+import { beginJobCommand, pendingTrip } from '../../offline/jobCommand'
 import { Group, SectionIcon } from '../../components/shared/Group'
 import { useJobNotes, useJobNotesExit } from './useJobNotes'
 import { JobStatusReview } from './JobStatusReview'
@@ -201,6 +201,8 @@ export function JobDetailScreen({ route, navigation }: any) {
     return found ? { latitude, longitude } : null
   }, [job?.lat, job?.lng])
 
+  const tripProfile = useAuthStore(state => state.profileContextCurrent && state.profileNotice !== 'writePaused'
+    ? state.profileContext?.activeProfile?.id : undefined)
   const loadJob = useCallback(async () => {
     // Reconnecting and finishing a queued upload can request the same job at
     // once. Only the newest read may replace the photo list or its snapshot.
@@ -219,8 +221,24 @@ export function JobDetailScreen({ route, navigation }: any) {
       setReview(undefined)
       setVerified(undefined)
       if (local || (!isConnected && cached)) return display(cached)
-      const res = (await api.get(`/jobs/${jobId}`)) as any
+      const trip = tripProfile && pendingTrip(owner, jobId)
+      const path = '/jobs/' + jobId
+      const res = (trip && tripProfile ? await api.get(path, {
+        headers: { 'X-Expected-Profile-Id': tripProfile, 'X-Trip-Command-Key': trip.key },
+      }) : await api.get(path)) as any
       if (load === latestLoad.current && owner === snapshotOwner() && res?.success && res.data?.id === jobId) {
+        if (trip && res.tripReceipt?.appliedVersion === trip.version + 1 &&
+            res.data.version >= res.tripReceipt.appliedVersion) {
+          const command = pendingTrip(owner, jobId)
+          if (command?.key === trip.key) {
+            if (res.tripReceipt.active && res.data.status === 'COMMUTING') {
+              setSmsSent(typeof res.tripReceipt.smsSent === 'boolean' ? res.tripReceipt.smsSent : null)
+            }
+            if (typeof res.tripReceipt.smsSent === 'boolean' || !res.tripReceipt.active) {
+              beginJobCommand(owner, jobId, trip.version, 'COMMUTING')?.confirmed()
+            }
+          }
+        }
         // Compare only with an online read for this conflict, never the local projection.
         if (conflictId && (res.data.notes === null || typeof res.data.notes === 'string')) {
           setReview({ id: conflictId, notes: res.data.notes ?? '' })
@@ -236,7 +254,7 @@ export function JobDetailScreen({ route, navigation }: any) {
     } finally {
       if (load === latestLoad.current) setLoading(false)
     }
-  }, [jobId, local, isConnected, loadNotes, conflictId, reviewItem, reviewStatus])
+  }, [jobId, local, isConnected, loadNotes, conflictId, reviewItem, reviewStatus, tripProfile])
 
   // Refresh after creating, voiding or paying in either navigation stack.
   useEffect(() => navigation.addListener?.('focus', loadJob), [navigation, loadJob])
@@ -252,8 +270,6 @@ export function JobDetailScreen({ route, navigation }: any) {
   const awaitingSchedule = needsAppointment(job)
   const canTrack = !awaitingSchedule && job?.canTrack === true && !!isConnected && !local
   const offerCommute = canTrack && jobStatus === 'UPCOMING'
-  const tripProfile = useAuthStore(state => state.profileContextCurrent && state.profileNotice !== 'writePaused'
-    ? state.profileContext?.activeProfile?.id : undefined)
   const tripPreview = useRef<typeof job>(null)
   React.useLayoutEffect(() => {
     tripPreview.current = offerCommute ? job : null
@@ -421,7 +437,7 @@ export function JobDetailScreen({ route, navigation }: any) {
         })) as any
         if (noteState.owner !== snapshotOwner()) return
         if (!res?.success) throw new Error('Trip status unknown')
-        command.confirmed()
+        if (typeof res.data?.smsSent === 'boolean') command.confirmed()
         if (res.replay && (!res.data?.active || res.data.status !== 'COMMUTING')) return loadJob()
         triggerSuccess()
         trackEvent('job_status_changed', { jobId, status: 'COMMUTING' })
@@ -470,6 +486,11 @@ export function JobDetailScreen({ route, navigation }: any) {
       } else if (newStatus === 'COMMUTING') {
         setSmsSent(null)
         Alert.alert(t('fieldEditor.checkTrip'), t('fieldEditor.checkMessage'))
+      } else if (command && (!err.status || err.status >= 500 || err.status === 408) &&
+          (newStatus === 'IN_PROGRESS' || newStatus === 'COMPLETED')) {
+        // The server may have committed before the transport failed. Retain exactly the same intent.
+        if (addToQueue('UPDATE_STATUS', { jobId, status: newStatus, expectedVersion: job.version,
+          previousSchedule: job.scheduledAt, previousZone: job.appointmentTimeZone }, command.key)) command.confirmed()
       } else Alert.alert('Transition Error', err.message || 'Status transition blocked.')
       await loadJob()
     } finally {

@@ -264,8 +264,9 @@ export function DashboardScreen({ navigation }: any) {
   const { queue } = useOfflineQueue()
   const summary = useScreenRead(navigation, readStats, undefined, report + workDayKey)
   const schedule = useScreenRead(navigation, readJobs, savedJobs, workDayKey)
-  useRefreshAfterSync(queue.length, schedule)
-  useRefreshAfterSync(queue.length, summary)
+  const statusReviews = queue.filter(item => item.statusConflict).map(item => item.id).join(',')
+  useRefreshAfterSync(queue.length, schedule, statusReviews)
+  useRefreshAfterSync(queue.length, summary, statusReviews)
   const notifications = useScreenRead(navigation, readUnread)
   const unreadCount = notifications.data ?? 0
   const stats = summary.data

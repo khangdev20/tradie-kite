@@ -8,7 +8,7 @@ import { invoices } from '../../db/schema/invoices'
 import { customers } from '../../db/schema/customers'
 import { trackingSessions } from '../../db/schema/location'
 import { eq, and, asc, desc, isNotNull, lt, or, sql } from 'drizzle-orm'
-import { lockJob, commandVersion, checkVersion, claimCommand, recordCommand, changeStatus } from '../../services/job-command'
+import { readTripReceipt, lockJob, commandVersion, checkVersion, claimCommand, recordCommand, changeStatus } from '../../services/job-command'
 import { checkAppointment, JobService, JobStatus, CreateJobInput } from '../../services/job.service'
 import { EntitlementService } from '../../services/entitlement.service'
 import { AppError } from '../../utils/errors'
@@ -101,8 +101,10 @@ export async function jobRoutes(fastify: FastifyInstance) {
   })
 
   // 2. Get job by ID
-  fastify.get<{ Params: { id: string } }>('/:id', async (request) => {
+  fastify.get<{ Params: { id: string } }>('/:id', async (request, reply) => {
     const { orgId } = requireTenant(request)
+    const tripReceipt = request.headers['x-trip-command-key'] ? await readTripReceipt(request, request.params.id) : undefined
+    if (tripReceipt !== undefined) reply.header('Cache-Control', 'no-store')
     const job = await JobService.getJobInOrg(request.params.id, orgId)
     const [invoice] = job.status === 'COMPLETED' || job.status === 'INVOICED'
       ? await db.select({
@@ -122,6 +124,7 @@ export async function jobRoutes(fastify: FastifyInstance) {
     return {
       success: true,
       data: { ...job, invoice: invoice ?? null, canTrack },
+      ...(tripReceipt !== undefined && { tripReceipt }),
     }
   })
 
@@ -166,7 +169,8 @@ export async function jobRoutes(fastify: FastifyInstance) {
       throw new AppError('Check the job, time and address.', 422, 'VALIDATION_ERROR')
     }
     const data = await JobService.scheduleRequest(request.params.id, requireTenant(request).orgId,
-      request.tradie.id, body.data)
+      request.tradie.id, body.data, tx => lockJob(tx, request, request.params.id,
+        body.data.appointmentTimeZone ? 'direct' : 'legacySchedule'))
     return { success: true, data }
   })
 
@@ -378,25 +382,27 @@ export async function jobRoutes(fastify: FastifyInstance) {
     if (!Number.isFinite(newDate.getTime())) {
       throw new AppError('Invalid scheduledAt date format.', 422, 'INVALID_DATE')
     }
-    const job = await JobService.getJobInOrg(jobId, orgId)
-    if (job.status !== 'UPCOMING' || !job.scheduledAt) {
-      throw new AppError('Only scheduled upcoming jobs can be moved.', 409, 'INVALID_JOB_TRANSITION')
-    }
-    JobService.requireScheduledRequest(job)
+    return db.transaction(async tx => {
+      const job = await lockJob(tx, request, jobId, appointmentTimeZone ? 'direct' : 'legacySchedule')
+      if (job.status !== 'UPCOMING' || !job.scheduledAt) {
+        throw new AppError('Only scheduled upcoming jobs can be moved.', 409, 'INVALID_JOB_TRANSITION')
+      }
+      JobService.requireScheduledRequest(job)
 
-    const [updated] = await db.update(jobs).set({
-      scheduledAt: newDate, appointmentTimeZone, estimatedDurationMin,
-      reminderSentAt: sql`case when ${jobs.scheduledAt} = ${newDate.toISOString()}::timestamptz then ${jobs.reminderSentAt} end`,
-      updatedAt: new Date(), version: sql`${jobs.version} + 1`,
-    }).where(and(
-      eq(jobs.id, jobId), eq(jobs.orgId, orgId), eq(jobs.status, 'UPCOMING'),
-      isNotNull(jobs.scheduledAt), eq(jobs.version, expectedVersion),
-    )).returning({
-      id: jobs.id, scheduledAt: jobs.scheduledAt, appointmentTimeZone: jobs.appointmentTimeZone, estimatedDurationMin: jobs.estimatedDurationMin,
-      updatedAt: jobs.updatedAt, version: jobs.version,
+      const [updated] = await tx.update(jobs).set({
+        scheduledAt: newDate, appointmentTimeZone, estimatedDurationMin,
+        reminderSentAt: sql`case when ${jobs.scheduledAt} = ${newDate.toISOString()}::timestamptz then ${jobs.reminderSentAt} end`,
+        updatedAt: new Date(), version: sql`${jobs.version} + 1`,
+      }).where(and(
+        eq(jobs.id, jobId), eq(jobs.orgId, orgId), eq(jobs.status, 'UPCOMING'),
+        isNotNull(jobs.scheduledAt), eq(jobs.version, expectedVersion),
+      )).returning({
+        id: jobs.id, scheduledAt: jobs.scheduledAt, appointmentTimeZone: jobs.appointmentTimeZone, estimatedDurationMin: jobs.estimatedDurationMin,
+        updatedAt: jobs.updatedAt, version: jobs.version,
+      })
+      if (!updated) throw new AppError('This booking changed. Check the latest details.', 409, 'VERSION_CONFLICT')
+      return { success: true, data: updated }
     })
-    if (!updated) throw new AppError('This booking changed. Check the latest details.', 409, 'VERSION_CONFLICT')
-    return { success: true, data: updated }
   })
 
   // 9. Approve job completion

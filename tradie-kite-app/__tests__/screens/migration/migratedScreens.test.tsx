@@ -80,8 +80,8 @@ jest.mock('../../../src/hooks/useEntitlements', () => ({
   useEntitlements: () => ({ isLimitReached: () => false }),
 }))
 
-jest.mock('../../../src/store/auth.store', () => ({
-  useAuthStore: () => ({
+jest.mock('../../../src/store/auth.store', () => {
+  const state = {
     firstName: 'Dave',
     uploadedDocuments: [],
     requiredDocuments: ['TRADE_LICENCE', 'PUBLIC_LIABILITY'],
@@ -89,8 +89,9 @@ jest.mock('../../../src/store/auth.store', () => ({
     fetchOnboardingStatus: jest.fn(),
     logout: jest.fn(),
     isLoading: false,
-  }),
-}))
+  }
+  return { useAuthStore: (select?: (value: unknown) => unknown) => select ? select(state) : state }
+})
 
 jest.mock('../../../src/services/location', () => ({
   startTracking: jest.fn(() => Promise.resolve()),

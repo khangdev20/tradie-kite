@@ -137,7 +137,8 @@ export function CalendarScreen({ navigation }: any) {
   const [calendarKey, resetCalendar] = useState(0)
   const read = useScreenRead(navigation, readJobs, savedJobs, todayKey + zone)
   const { queue } = useOfflineQueue()
-  useRefreshAfterSync(queue.length, read)
+  const statusReviews = queue.filter(item => item.statusConflict).map(item => item.id).join(',')
+  useRefreshAfterSync(queue.length, read, statusReviews)
   const jobs = useMemo(() => pendingJobs(read.data ?? [], queue), [read.data, queue])
   const loading = read.pending && !read.data && !jobs.length
   const loadError = read.failed

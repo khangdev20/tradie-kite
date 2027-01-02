@@ -254,6 +254,12 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
     expect(trip.statusCode, trip.body).toBe(201)
     const { trackingUrl, smsSent } = trip.json().data
     const beforeRetry = sendTrackingSms.mock.calls.length
+    const inspect = (key: string) => app.inject({ url, headers: { ...headers, 'x-expected-profile-id': actor.id,
+      'x-trip-command-key': key } })
+    expect((await inspect(randomUUID())).json().tripReceipt).toBeNull()
+    expect((await inspect(tripHeaders['idempotency-key'])).json().tripReceipt).toEqual({
+      appliedVersion: trip.json().data.version, active: true, smsSent: true,
+    })
     const retry = await start(schedule.json().data.version)
     expect(retry.statusCode, retry.body).toBe(200)
     expect(retry.json()).toMatchObject({ replay: true, data: { active: true, smsSent: true, version: trip.json().data.version } })

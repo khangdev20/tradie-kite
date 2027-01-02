@@ -1,6 +1,16 @@
 import { offlineStorage } from './storage'
 import { snapshotOwner } from './snapshots'
 
+export function pendingTrip(owner: string | undefined, jobId: string) {
+  if (!owner || owner !== snapshotOwner()) return
+  try {
+    const text = offlineStorage.getString(`${owner}pending-job:${jobId}`)
+    const saved = text && JSON.parse(text)
+    if (saved?.status !== 'COMMUTING' || typeof saved.key !== 'string' || !Number.isSafeInteger(saved.version)) return
+    return { key: saved.key as string, version: saved.version as number }
+  } catch { return }
+}
+
 // No address, location, link or note belongs in a receipt. Persist before
 // handing control to the transport: the OS can interrupt a successful request.
 export function beginJobCommand(owner: string | undefined, jobId: string, version: number, status: string) {

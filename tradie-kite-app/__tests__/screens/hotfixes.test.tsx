@@ -35,7 +35,8 @@ jest.mock('../../src/hooks/useNetworkState', () => ({
 jest.mock('../../src/hooks/useEntitlements', () => ({
   useEntitlements: () => ({ isLimitReached: () => false, getEntitlement: () => true }),
 }))
-jest.mock('../../src/store/auth.store', () => ({ useAuthStore: () => ({ firstName: 'Dave' }) }))
+jest.mock('../../src/store/auth.store', () => ({ useAuthStore: (select?: (state: unknown) => unknown) =>
+  select ? select({ firstName: 'Dave' }) : { firstName: 'Dave' } }))
 jest.mock('../../src/services/location', () => ({
   startTracking: jest.fn(() => Promise.resolve()),
   stopTracking: jest.fn(() => Promise.resolve()),

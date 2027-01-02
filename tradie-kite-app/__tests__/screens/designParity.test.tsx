@@ -53,7 +53,8 @@ jest.mock('../../src/services/location', () => ({
 jest.mock('../../src/components/maps/TradieMapView', () => ({ TradieMapView: () => null }))
 jest.mock('../../src/offline/repositories/invoiceRepository', () => ({ saveOfflineSignature: jest.fn() }))
 jest.mock('../../src/store/auth.store', () => ({
-  useAuthStore: Object.assign(() => ({ firstName: 'Dave' }), { getState: () => ({
+  useAuthStore: Object.assign((select?: (state: unknown) => unknown) =>
+    select ? select({ firstName: 'Dave' }) : { firstName: 'Dave' }, { getState: () => ({
     tradieId: 'dave', profileContextCurrent: true,
     profileContext: { account: { id: 'dave' }, activeProfile: { id: 'p', orgId: 'org' } },
   }) }),

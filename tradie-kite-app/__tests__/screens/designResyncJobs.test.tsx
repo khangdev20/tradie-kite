@@ -1093,6 +1093,27 @@ describe('ADR-0149 · sharing a trip', () => {
     }
   })
 
+  it('recovers the original SMS outcome by reading the job without sharing a second time', async () => {
+    const r = await open()
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    try {
+      mockApi.post.mockImplementationOnce(async () => {
+        mockApi.get.mockResolvedValueOnce({ success: true, data: { id: 'j1', title: 'Tap repair',
+          version: 4, status: 'COMMUTING', canTrack: true }, tripReceipt: { appliedVersion: 4, active: true, smsSent: true } })
+        throw new Error('lost response')
+      })
+      await act(async () => { await r.root.findByType(SlideAction).props.onComplete() })
+      expect(mockApi.post).toHaveBeenCalledTimes(1)
+      const key = (mockApi.post.mock.calls[0][2] as any).headers['Idempotency-Key']
+      expect(mockApi.get).toHaveBeenCalledWith('/jobs/j1', {
+        headers: { 'X-Expected-Profile-Id': 'trip-profile', 'X-Trip-Command-Key': key },
+      })
+      expect(hasText(r, 'Tracking link sent by SMS')).toBe(true)
+    } finally {
+      alert.mockRestore()
+    }
+  })
+
   it('checks job status once when the confirmed tap loses the trip response', async () => {
     const r = await open()
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})

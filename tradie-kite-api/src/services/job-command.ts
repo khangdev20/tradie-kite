@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { trackingSessions } from '../db/schema/location'
 import { idempotencyKeys } from '../db/schema/audit'
 import { optionalCreateKey } from '../utils/create-key'
 import { db } from '../config/db'
@@ -29,10 +30,10 @@ export function checkVersion(current: number, expected: number | undefined) {
   }
 }
 
-export async function lockJob(tx: DbTransaction, request: FastifyRequest, id: string, queued = false) {
+export async function lockJob(tx: DbTransaction, request: FastifyRequest, id: string, mode: 'direct' | 'sync' | 'legacySchedule' = 'direct') {
   const { accountId, profileId, orgId, role } = requireTenant(request)
   const proof = request.authSession
-  if (!queued && !request.headers['x-expected-profile-id'] && env.JOB_COMMAND_MODE !== 'compat') {
+  if (mode === 'direct' && !request.headers['x-expected-profile-id'] && env.JOB_COMMAND_MODE !== 'compat') {
     throw new AppError('Confirm the current profile.', 422, 'EXPECTED_PROFILE_REQUIRED')
   }
   if (!proof) throw new AppError('Sign in again.', 401, 'UNAUTHORIZED')
@@ -59,6 +60,32 @@ export async function lockJob(tx: DbTransaction, request: FastifyRequest, id: st
 type Receipt = { jobId: string; version: number; sessionId?: string; smsSent?: boolean }
 type Claim = { id?: string; previous?: Receipt }
 
+function commandScope(kind: 'trip' | 'status', org: string, account: string, profile: string) {
+  return `job.${kind}:${org}:${account}:${profile}`
+}
+
+// A reconnect can inspect the outcome without calling start-commute. Never issue a
+// link or claim a missing key from this read, even when the first request never arrived.
+export async function readTripReceipt(request: FastifyRequest, id: string) {
+  const key = optionalCreateKey(request.headers['x-trip-command-key'])
+  if (!key) return
+  const { orgId, accountId, profileId } = requireTenant(request)
+  return db.transaction(async tx => {
+    const job = await lockJob(tx, request, id)
+    if (job.tradieId !== accountId) return null
+    const [prior] = await tx.select().from(idempotencyKeys).where(and(
+      eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.key, key),
+      eq(idempotencyKeys.scope, commandScope('trip', orgId, accountId, profileId)),
+      eq(idempotencyKeys.status, 'completed'), gt(idempotencyKeys.expiresAt, new Date())))
+    const receipt = prior?.response as Receipt | undefined
+    if (receipt?.jobId !== id || !receipt.sessionId) return null
+    const [sessionRow] = await tx.select({ active: trackingSessions.isActive }).from(trackingSessions)
+      .where(and(eq(trackingSessions.jobId, id), eq(trackingSessions.tradieId, accountId),
+        eq(trackingSessions.id, receipt.sessionId)))
+    return { appliedVersion: receipt.version, active: !!sessionRow?.active, smsSent: receipt.smsSent ?? null }
+  })
+}
+
 // Called after membership and target locks and before the version check. Two
 // deliveries of the same operation can legitimately see different job versions.
 export async function claimCommand(tx: DbTransaction, request: FastifyRequest,
@@ -70,7 +97,7 @@ export async function claimCommand(tx: DbTransaction, request: FastifyRequest,
     throw new AppError('A job command key is required.', 422, 'IDEMPOTENCY_KEY_REQUIRED')
   }
   const { orgId, profileId, accountId } = requireTenant(request)
-  const scope = `job.${kind}:${orgId}:${accountId}:${profileId}`
+  const scope = commandScope(kind, orgId, accountId, profileId)
   const requestHash = createHash('sha256').update(JSON.stringify([jobId, target, version])).digest('hex')
   const [claim] = await tx.insert(idempotencyKeys).values({
     orgId, scope, key, requestHash, expiresAt: new Date(Date.now() + 30 * 86_400_000),
@@ -95,7 +122,7 @@ export async function recordCommand(tx: DbTransaction | typeof db, claim: Claim,
 export async function changeStatus(request: FastifyRequest, id: string, target: JobStatus,
   version: number | undefined, queued?: { key?: string; timestamp?: string; newJob: boolean }) {
   return db.transaction(async tx => {
-    const job = await lockJob(tx, request, id, !!queued)
+    const job = await lockJob(tx, request, id, queued ? 'sync' : 'direct')
     const claim = await claimCommand(tx, request, id, 'status', target, version,
       queued ? queued.key : request.headers['idempotency-key'])
     if (claim.previous) return { current: job, receipt: claim.previous, replay: true }

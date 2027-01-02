@@ -2416,51 +2416,6 @@
         }
       }
     },
-    "/jobs/{id}": {
-      "patch": {
-        "operationId": "patchJobNotes",
-        "tags": [
-          "Jobs"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/JobNotesBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Notes saved or already identical"
-          },
-          "409": {
-            "description": "NOTES_CONFLICT. Keep local notes and read the saved notes before choosing a version."
-          },
-          "422": {
-            "description": "Invalid job notes"
-          }
-        }
-      }
-    },
     "/jobs/{id}/notes": {
       "patch": {
         "operationId": "updateJobNotes",
@@ -2506,6 +2461,99 @@
         }
       }
     },
+    "/jobs/{id}": {
+      "patch": {
+        "operationId": "patchJobNotes",
+        "tags": [
+          "Jobs"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobNotesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Notes saved or already identical"
+          },
+          "409": {
+            "description": "NOTES_CONFLICT. Keep local notes and read the saved notes before choosing a version."
+          },
+          "422": {
+            "description": "Invalid job notes"
+          }
+        }
+      },
+      "get": {
+        "operationId": "getJob",
+        "tags": [
+          "Jobs"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Expected-Profile-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Trip-Command-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "description": "Read the saved trip result under X-Expected-Profile-Id, without starting a trip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current job and optional tripReceipt (appliedVersion, active, smsSent or null). No tracking URL."
+          },
+          "409": {
+            "description": "Profile changed. Check the active profile."
+          }
+        }
+      }
+    },
     "/jobs/{id}/schedule": {
       "patch": {
         "operationId": "scheduleRequest",
@@ -2521,6 +2569,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Expected-Profile-Id",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",
@@ -2566,6 +2623,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Expected-Profile-Id",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",

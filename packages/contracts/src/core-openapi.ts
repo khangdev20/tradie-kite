@@ -426,11 +426,23 @@ export const coreOpenApiDocument = {
         responses: createResponses,
       },
     },
-    '/jobs/{id}': { patch: updateJobNotes('patchJobNotes') },
     '/jobs/{id}/notes': { patch: updateJobNotes('updateJobNotes') },
+    '/jobs/{id}': {
+      patch: updateJobNotes('patchJobNotes'),
+      get: {
+        operationId: 'getJob', tags: ['Jobs'], security: [{ bearerAuth: [] }],
+        parameters: [pathId, { ...jobCommandHeaders[0], required: false },
+          { name: 'X-Trip-Command-Key', in: 'header', schema: { type: 'string', maxLength: 128 },
+            description: 'Read the saved trip result under X-Expected-Profile-Id, without starting a trip.' }],
+        responses: {
+          '200': { description: 'Current job and optional tripReceipt (appliedVersion, active, smsSent or null). No tracking URL.' },
+          '409': { description: 'Profile changed. Check the active profile.' },
+        },
+      },
+    },
     '/jobs/{id}/schedule': {
       patch: {
-        operationId: 'scheduleRequest', tags: ['Jobs'], security: [{ bearerAuth: [] }], parameters: [pathId],
+        operationId: 'scheduleRequest', tags: ['Jobs'], security: [{ bearerAuth: [] }], parameters: [pathId, jobCommandHeaders[0]],
         requestBody: jsonBody(ref('JobScheduleBody')),
         responses: {
           '200': { description: 'Accepted request scheduled with its appointment time zone.' },
@@ -441,7 +453,7 @@ export const coreOpenApiDocument = {
     },
     '/jobs/{id}/reschedule': {
       patch: {
-        operationId: 'rescheduleJob', tags: ['Jobs'], security: [{ bearerAuth: [] }], parameters: [pathId],
+        operationId: 'rescheduleJob', tags: ['Jobs'], security: [{ bearerAuth: [] }], parameters: [pathId, jobCommandHeaders[0]],
         requestBody: jsonBody(ref('JobRescheduleBody')),
         responses: {
           '200': { description: 'Appointment moved. Returns the new time, duration and incremented version.' },

@@ -143,7 +143,8 @@ export function JobListScreen({ navigation, route }: any) {
     setFromInvoices(false)
   }
   const { queue } = useOfflineQueue()
-  useRefreshAfterSync(queue.length, read)
+  const statusReviews = queue.filter(item => item.statusConflict).map(item => item.id).join(',')
+  useRefreshAfterSync(queue.length, read, statusReviews)
 
   const jobs = React.useMemo(() => pendingJobs(read.data ?? [], queue), [read.data, queue])
   const stops = React.useMemo(() => dayStopNumbers(jobs, dayKey), [jobs, dayKey])
