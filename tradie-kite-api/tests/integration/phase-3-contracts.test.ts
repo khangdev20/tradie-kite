@@ -432,6 +432,31 @@ describe.skipIf(!fixtureUrl)('phase 3 pricing, CAS, partner foundation', () => {
     expect((await start(8)).json().data).toMatchObject({ status: 'IN_PROGRESS', version: 9 })
   })
 
+  it('ADR-0187 replays across transports without rewinding the job or trusting a changed request', async () => {
+    const a = await actor()
+    const [job] = await sql`insert into jobs (org_id, tradie_id, title, address, status)
+      values (${a.orgId}, ${a.id}, 'Retry', 'Test St', 'UPCOMING') returning id`
+    const url = '/jobs/' + job.id + '/status'
+    const key = randomUUID()
+    const headers = { ...a.auth, 'x-expected-profile-id': a.profileId, 'idempotency-key': key }
+    const payload = { status: 'IN_PROGRESS', expectedVersion: 1 }
+    const send = () => api.inject({ method: 'PATCH', url, headers, payload })
+    const attempts = await Promise.all([send(), send()])
+    expect(attempts.map(r => r.json().replay).sort()).toEqual([false, true])
+    expect((await api.inject({ method: 'PATCH', url, headers,
+      payload: { status: 'CANCELLED', expectedVersion: 1 } })).json().error.code).toBe('IDEMPOTENCY_CONFLICT')
+    await sql`update jobs set status = 'COMPLETED', version = 3 where id = ${job.id}`
+    const queued = await api.inject({ method: 'POST', url: '/sync', headers: a.auth,
+      payload: { orgId: a.orgId, profileId: a.profileId, queue: [
+        { action: 'UPDATE_STATUS', idempotencyKey: key, payload: { jobId: job.id, ...payload } },
+      ] } })
+    expect(queued.json().data.results[0]).toMatchObject({ status: 'SUCCESS', version: 3, appliedVersion: 2, replay: true })
+    expect((await send()).json().data).toMatchObject({ status: 'COMPLETED', version: 3 })
+    await sql`update idempotency_keys set created_at = now() - interval '31 days', expires_at = now() - interval '1 hour'
+      where org_id = ${a.orgId} and key = ${key}`
+    expect((await send()).json().error.code).toBe('JOB_COMMAND_REVIEW')
+  })
+
   it('returns 409 when concurrent status transitions race', async () => {
     const account = await actor()
     const [job] = await sql`insert into jobs (org_id, tradie_id, title, address, status, version)

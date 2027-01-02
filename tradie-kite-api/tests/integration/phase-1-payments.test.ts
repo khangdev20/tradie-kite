@@ -231,17 +231,13 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
     expect(await sql`select id from payment_ledger where org_id = ${account.orgId}`).toHaveLength(0)
   })
 
-  it('waits even if completion fails during the initial sync receipt lookup', async () => {
-    const { redis } = await import('../../src/utils/redis')
+  it('waits if completion fails after the command claim and rolls back the receipt', async () => {
+    const { JobService } = await import('../../src/services/job.service')
     const account = await actor()
     const { jobId } = await work(account)
     await sql`update jobs set status = 'IN_PROGRESS', version = 2 where id = ${jobId}`
     const queue = completionQueue(jobId)
-    const get = redis.get.bind(redis)
-    const lookup = vi.spyOn(redis, 'get').mockImplementation(async key => {
-      if (String(key).endsWith(queue[0].idempotencyKey)) throw new Error('Lookup unavailable')
-      return get(key)
-    })
+    const lookup = vi.spyOn(JobService, 'transitionStatus').mockRejectedValueOnce(new Error('Write unavailable'))
     try {
       expect(await sync(account, queue)).toMatchObject([
         { status: 'FAILED' }, { status: 'SKIPPED' }, { status: 'SKIPPED' },

@@ -1,3 +1,8 @@
+import { createHash } from 'node:crypto'
+import { idempotencyKeys } from '../db/schema/audit'
+import { optionalCreateKey } from '../utils/create-key'
+import { db } from '../config/db'
+import { JobService, type JobStatus } from './job.service'
 import { and, eq, gt, sql } from 'drizzle-orm'
 import type { FastifyRequest } from 'fastify'
 import type { DbTransaction } from '../config/db'
@@ -49,4 +54,59 @@ export async function lockJob(tx: DbTransaction, request: FastifyRequest, id: st
       (job.assignedProfileId ? job.assignedProfileId === profileId : job.tradieId === accountId)
   if (!allowed) throw new AppError('You cannot change this job.', 403, 'FORBIDDEN')
   return job
+}
+
+type Receipt = { jobId: string; version: number; sessionId?: string; smsSent?: boolean }
+type Claim = { id?: string; previous?: Receipt }
+
+// Called after membership and target locks and before the version check. Two
+// deliveries of the same operation can legitimately see different job versions.
+export async function claimCommand(tx: DbTransaction, request: FastifyRequest,
+  jobId: string, kind: 'status' | 'trip', target: JobStatus, version: number | undefined, rawKey: unknown,
+): Promise<Claim> {
+  const key = optionalCreateKey(rawKey)
+  if (!key) {
+    if (env.JOB_COMMAND_MODE === 'compat') return {}
+    throw new AppError('A job command key is required.', 422, 'IDEMPOTENCY_KEY_REQUIRED')
+  }
+  const { orgId, profileId, accountId } = requireTenant(request)
+  const scope = `job.${kind}:${orgId}:${accountId}:${profileId}`
+  const requestHash = createHash('sha256').update(JSON.stringify([jobId, target, version])).digest('hex')
+  const [claim] = await tx.insert(idempotencyKeys).values({
+    orgId, scope, key, requestHash, expiresAt: new Date(Date.now() + 30 * 86_400_000),
+  }).onConflictDoNothing().returning({ id: idempotencyKeys.id })
+  if (claim) return claim
+  const [prior] = await tx.select().from(idempotencyKeys).where(and(
+    eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, key)))
+  if (!prior || prior.requestHash !== requestHash) {
+    throw new AppError('This key was used for a different change.', 409, 'IDEMPOTENCY_CONFLICT')
+  }
+  if (prior.expiresAt.getTime() <= Date.now() || prior.status !== 'completed' || !prior.response) {
+    throw new AppError('Review the previous change before retrying.', 409, 'JOB_COMMAND_REVIEW')
+  }
+  return { previous: prior.response as Receipt }
+}
+
+export async function recordCommand(tx: DbTransaction | typeof db, claim: Claim, orgId: string, response: Receipt) {
+  if (claim.id) await tx.update(idempotencyKeys).set({ status: 'completed', response })
+    .where(and(eq(idempotencyKeys.id, claim.id), eq(idempotencyKeys.orgId, orgId)))
+}
+
+export async function changeStatus(request: FastifyRequest, id: string, target: JobStatus,
+  version: number | undefined, queued?: { key?: string; timestamp?: string; newJob: boolean }) {
+  return db.transaction(async tx => {
+    const job = await lockJob(tx, request, id, !!queued)
+    const claim = await claimCommand(tx, request, id, 'status', target, version,
+      queued ? queued.key : request.headers['idempotency-key'])
+    if (claim.previous) return { current: job, receipt: claim.previous, replay: true }
+    checkVersion(job.version, version)
+    if (version === undefined && queued && !queued.newJob &&
+        !(queued.timestamp && job.updatedAt <= new Date(queued.timestamp))) {
+      throw new AppError('Review this job.', 409, 'JOB_VERSION_CONFLICT')
+    }
+    const current = await JobService.transitionStatus(id, job.orgId, target, version, { tx, job })
+    const receipt = { jobId: id, version: current.version }
+    await recordCommand(tx, claim, job.orgId, receipt)
+    return { current, receipt, replay: false }
+  })
 }

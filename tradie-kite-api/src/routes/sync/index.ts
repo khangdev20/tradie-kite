@@ -1,9 +1,8 @@
 import { FastifyInstance, FastifyRequest } from 'fastify'
-import { lockJob, commandVersion, checkVersion } from '../../services/job-command'
+import { commandVersion, changeStatus } from '../../services/job-command'
 import { createKeySchema, jobStatusSchema, jobCreateBodySchema } from '@tradiemate/contracts'
 import { z } from 'zod'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
-import { db } from '../../config/db'
 import { JobService } from '../../services/job.service'
 import { PaymentService, parseExpectedAmount, requireManualMethod } from '../../services/payment.service'
 import { createInvoice, requireInvoiceKey, saveInvoiceSignature } from '../../services/invoice-write.service'
@@ -64,7 +63,7 @@ export async function syncRoutes(fastify: FastifyInstance) {
 
     let syncedCount = 0
     const results: {
-      action: string; status: 'SUCCESS' | 'SKIPPED' | 'FAILED'; error?: string; serverId?: string
+      action: string; status: 'SUCCESS' | 'SKIPPED' | 'FAILED'; error?: string; serverId?: string; version?: number; appliedVersion?: number; replay?: boolean
     }[] = []
     const newJobs = new Map<string, string>()
     const newInvoices = new Map<string, string>()
@@ -77,7 +76,7 @@ export async function syncRoutes(fastify: FastifyInstance) {
       const completing = item.action === 'UPDATE_STATUS' && item.payload.status === 'COMPLETED'
       if (completing) pendingCompletions.add(jobId)
       try {
-        if (item.action !== 'CREATE_INVOICE' && item.action !== 'CREATE_JOB' &&
+        if (item.action !== 'CREATE_INVOICE' && item.action !== 'CREATE_JOB' && item.action !== 'UPDATE_STATUS' &&
             item.idempotencyKey && (await isDuplicateSync(queueScope, item.idempotencyKey))) {
           if (completing) pendingCompletions.delete(jobId)
           results.push({ action: item.action, status: 'SKIPPED', error: 'Already processed' })
@@ -107,18 +106,12 @@ export async function syncRoutes(fastify: FastifyInstance) {
           if (!target.success || target.data === 'COMMUTING') {
             throw new AppError('Review this action online.', 422, 'INVALID_JOB_TRANSITION')
           }
-          await db.transaction(async tx => {
-            const job = await lockJob(tx, request, jobId, true)
-            checkVersion(job.version, version)
-            if (version === undefined && !newJobs.has(item.payload.jobId) &&
-                !(item.payload.timestamp && job.updatedAt <= new Date(item.payload.timestamp))) {
-              throw new AppError('Review this job.', 409, 'JOB_VERSION_CONFLICT')
-            }
-            await JobService.transitionStatus(jobId, orgId, target.data, version, { tx, job })
+          const result = await changeStatus(request, jobId, target.data, version, {
+            key: item.idempotencyKey, timestamp: item.payload.timestamp, newJob: newJobs.has(item.payload.jobId),
           })
-          await markSyncProcessed(queueScope, item.idempotencyKey)
           if (completing) pendingCompletions.delete(jobId)
-          results.push({ action: 'UPDATE_STATUS', status: 'SUCCESS' })
+          results.push({ action: 'UPDATE_STATUS', status: 'SUCCESS', version: result.current.version,
+            appliedVersion: result.receipt.version, replay: result.replay })
           syncedCount++
         } else if (item.action === 'CREATE_INVOICE') {
           const local = typeof invoiceId === 'string' && invoiceId.startsWith('local-invoice-')

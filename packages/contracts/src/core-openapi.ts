@@ -181,6 +181,10 @@ const collect = (operationId: string) => ({
   requestBody: jsonBody(ref('CollectionBody')),
   responses: collectionResponses,
 })
+const jobCommandHeaders = [
+  { name: 'X-Expected-Profile-Id', in: 'header', required: true, schema: { type: 'string', format: 'uuid' } },
+  { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 1, maxLength: 128 } },
+]
 const pathId = { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }
 const updateJobNotes = (operationId: string) => ({
   operationId, tags: ['Jobs'], security: [{ bearerAuth: [] }], parameters: [pathId],
@@ -379,14 +383,14 @@ export const coreOpenApiDocument = {
     '/sync': {
       post: {
         operationId: 'syncChanges', tags: ['Sync'], security: [{ bearerAuth: [] }],
-        description: 'For CREATE_JOB use the original Idempotency-Key as idempotencyKey. For RECORD_CASH_PAYMENT and PAY_INVOICE include payload.expectedAmountCents exactly as confirmed, even across retries. For UPDATE_NOTES send jobId, notes and the original baseNotes in payload.',
+        description: 'UPDATE_STATUS requires the original idempotencyKey, jobId, status and positive expectedVersion. Review conflicts per item. For CREATE_JOB use the original Idempotency-Key as idempotencyKey. For RECORD_CASH_PAYMENT and PAY_INVOICE include payload.expectedAmountCents exactly as confirmed, even across retries. For UPDATE_NOTES send jobId, notes and the original baseNotes in payload.',
         requestBody: jsonBody({
           type: 'object', required: ['orgId', 'profileId', 'queue'], properties: {
             orgId: { type: 'string' }, profileId: { type: 'string' },
             queue: { type: 'array', items: { type: 'object', required: ['action', 'payload'], properties: {
               action: { type: 'string' }, idempotencyKey: { type: 'string' },
               payload: { type: 'object', properties: {
-                expectedAmountCents, baseNotes: toSchema(jobNotesBodySchema.shape.baseNotes.unwrap()),
+                expectedVersion: { type: 'integer', minimum: 1 }, expectedAmountCents, baseNotes: toSchema(jobNotesBodySchema.shape.baseNotes.unwrap()),
                 timestamp: { type: 'string', format: 'date-time', description: 'For offline cash, send the original time of receipt with its offset. Only legacy requests without a timestamp use server time.' },
                 timestampConfirmed: { type: 'boolean', description: 'Set only after the user checks the receipt time. Required for cash older than 30 days. Future times remain invalid.' },
               } },
@@ -433,18 +437,33 @@ export const coreOpenApiDocument = {
         },
       },
     },
+    '/jobs/{id}/start-commute': {
+      post: {
+        operationId: 'startCommute', tags: ['Jobs'], security: [{ bearerAuth: [] }],
+        parameters: [pathId, ...jobCommandHeaders],
+        requestBody: jsonBody({ type: 'object', required: ['expectedVersion'],
+          properties: { expectedVersion: { type: 'integer', minimum: 1 } } }),
+        responses: {
+          '201': { description: 'New session, current version and SMS result if known.' },
+          '200': { description: 'Replay only. Session activity and original appliedVersion, never the tracking URL.' },
+          '409': { description: 'Review the job, profile or previous operation.' },
+          '422': { description: 'Missing command precondition.' },
+        },
+      },
+    },
     '/jobs/{id}/status': {
       patch: {
         operationId: 'transitionJobStatus',
         tags: ['Jobs'],
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        parameters: [pathId, ...jobCommandHeaders],
         requestBody: {
           required: true,
           content: { 'application/json': { schema: ref('JobTransitionBody') } },
         },
         responses: {
-          '200': { description: 'Status updated' },
+          '200': { description: 'Current job, appliedVersion and replay indicator.' },
+          '422': { description: 'Missing command precondition.' },
           '409': { description: 'Optimistic concurrency conflict', content: { 'application/json': { schema: ref('CoreError') } } },
         },
       },

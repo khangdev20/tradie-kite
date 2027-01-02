@@ -1,3 +1,4 @@
+import { beginJobCommand } from '../../offline/jobCommand'
 import { Group, SectionIcon } from '../../components/shared/Group'
 import { useJobNotes, useJobNotesExit } from './useJobNotes'
 import { JobNotesConflict } from './JobNotesConflict'
@@ -364,22 +365,28 @@ export function JobDetailScreen({ route, navigation }: any) {
       Alert.alert(t('fieldEditor.reviewTitle'), t('fieldEditor.reviewProfile'))
       return
     }
+    const reserve = () => beginJobCommand(noteState.owner, jobId, job.version, newStatus)
+    const cannotResume = () => Alert.alert(t('fieldEditor.reviewTitle'), t('fieldEditor.reviewVersion'))
     triggerLight()
 
     if (!isConnected || local) {
       if (newStatus === 'COMMUTING' || newStatus === 'UPCOMING') return
+      const command = reserve()
+      if (!command) return cannotResume()
       if (!addToQueue('UPDATE_STATUS', {
         jobId, status: newStatus, timestamp: new Date().toISOString(), expectedVersion: job.version,
-      })) {
+      }, command.key)) {
         Alert.alert('Status not saved', 'Open your organisation profile before updating a job offline.')
         return
       }
-      setJob({ ...job, status: newStatus, version: job.version == null ? undefined : job.version + 1 })
+      command.confirmed() // responsibility for the key has passed to the queue
+      setJob({ ...job, status: newStatus, version: job.version + 1 })
       Alert.alert('Offline status updated', `Waiting to sync · ${jobStatusDisplay(newStatus).label}`)
       return
     }
 
     transitioning.current = true
+    let command: ReturnType<typeof reserve>
     try {
       if (newStatus === 'COMMUTING') {
         // The server looks up the linked customer's latest phone when it sends the SMS.
@@ -402,9 +409,15 @@ export function JobDetailScreen({ route, navigation }: any) {
           Alert.alert(t('fieldEditor.tripNotStarted'), t('fieldEditor.tripReview'))
           return
         }
-        const res = (await api.post(`/jobs/${jobId}/start-commute`, { expectedVersion: job.version }, options)) as any
+        command = reserve()
+        if (!command) return cannotResume()
+        const res = (await api.post(`/jobs/${jobId}/start-commute`, { expectedVersion: job.version }, {
+          headers: { ...options.headers, 'Idempotency-Key': command.key },
+        })) as any
         if (noteState.owner !== snapshotOwner()) return
         if (!res?.success) throw new Error('Trip status unknown')
+        command.confirmed()
+        if (res.replay && (!res.data?.active || res.data.status !== 'COMMUTING')) return loadJob()
         triggerSuccess()
         trackEvent('job_status_changed', { jobId, status: 'COMMUTING' })
         setSmsSent(typeof res.data?.smsSent === 'boolean' ? res.data.smsSent : null)
@@ -413,18 +426,22 @@ export function JobDetailScreen({ route, navigation }: any) {
         return
       }
 
+      command = reserve()
+      if (!command) return cannotResume()
       if (job.status === 'COMMUTING') {
         await stopTracking()
-        await api.post(`/jobs/${jobId}/end-commute`).catch(() => undefined)
+        await api.post(`/jobs/${jobId}/end-commute`, {}, { headers: { 'X-Expected-Profile-Id': tripProfile } }).catch(() => undefined)
         setSmsSent(null)
       }
 
       if (noteState.owner !== snapshotOwner()) return
       const res = (await api.patch(`/jobs/${jobId}/status`,
         { status: newStatus, expectedVersion: job.version },
-        { headers: { 'X-Expected-Profile-Id': tripProfile } })) as any
+        { headers: { 'X-Expected-Profile-Id': tripProfile, 'Idempotency-Key': command.key } })) as any
       if (noteState.owner !== snapshotOwner()) return
       if (res?.success) {
+        command.confirmed()
+        if (res.replay && (!res.data?.active || res.data.status !== 'COMMUTING')) return loadJob()
         triggerSuccess()
         trackEvent('job_status_changed', { jobId, status: newStatus })
         setJob({ ...job, ...res.data })
@@ -438,6 +455,7 @@ export function JobDetailScreen({ route, navigation }: any) {
       }
     } catch (err: any) {
       if (noteState.owner !== snapshotOwner()) return
+      if (err.status === 400 || err.status === 422 || err.code === 'JOB_VERSION_CONFLICT') command?.confirmed()
       if (err.code === 'JOB_VERSION_CONFLICT') {
         Alert.alert(t('fieldEditor.reviewTitle'), t('fieldEditor.reviewVersion'))
       } else if (newStatus === 'COMMUTING') {

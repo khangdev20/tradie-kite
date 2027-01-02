@@ -241,8 +241,9 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
     expect(job).toMatchObject({ canTrack: true, status: 'UPCOMING', scheduledAt: null })
     const [actor] = await owner`select id from profiles where account_id = ${tradieId}`
     const command = () => ({ ...headers, 'x-expected-profile-id': actor.id, 'idempotency-key': randomUUID() })
+    const tripHeaders = command()
     const start = (expectedVersion = job.version) => app.inject({ method: 'POST', url: url + '/start-commute',
-      headers: command(), payload: { expectedVersion } })
+      headers: tripHeaders, payload: { expectedVersion } })
     expect((await start()).statusCode).toBe(409)
     const schedule = await app.inject({ method: 'PATCH', url: url + '/schedule', headers,
       payload: { address: '1 Example Street, Bardon', scheduledAt: new Date().toISOString(),
@@ -252,6 +253,12 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
     const trip = await start(schedule.json().data.version)
     expect(trip.statusCode, trip.body).toBe(201)
     const { trackingUrl, smsSent } = trip.json().data
+    const beforeRetry = sendTrackingSms.mock.calls.length
+    const retry = await start(schedule.json().data.version)
+    expect(retry.statusCode, retry.body).toBe(200)
+    expect(retry.json()).toMatchObject({ replay: true, data: { active: true, smsSent: true, version: trip.json().data.version } })
+    expect(retry.json().data.trackingUrl).toBeUndefined()
+    expect(sendTrackingSms.mock.calls).toHaveLength(beforeRetry)
     expect(smsSent).toBe(true)
     expect(sendTrackingSms).toHaveBeenCalledWith(expect.objectContaining({
       to: '+61412345678', body: expect.stringContaining(trackingUrl),

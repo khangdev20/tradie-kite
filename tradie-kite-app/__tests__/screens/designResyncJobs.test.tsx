@@ -122,6 +122,7 @@ beforeEach(() => {
   mockOnline = true
   mockOwner = 'first'
   mockTripProfile = false
+  jest.spyOn(snapshots, 'snapshotOwner').mockImplementation(() => mockTripProfile ? 'snapshot:first:org:trip-profile:' : undefined)
   jest.clearAllMocks()
   serve({})
 })
@@ -131,6 +132,7 @@ afterEach(async () => {
     live.forEach((r) => r.unmount())
   })
   live.length = 0
+  jest.mocked(snapshots.snapshotOwner).mockRestore?.()
 })
 
 describe('customer links after reopening a job', () => {
@@ -426,7 +428,7 @@ describe('Job detail copy', () => {
     expect(slide.props.label).toBe('Slide to start job')
     await act(async () => { await slide.props.onComplete() })
     expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j1/status', { status: 'IN_PROGRESS', expectedVersion: 3 },
-      { headers: { 'X-Expected-Profile-Id': 'trip-profile' } })
+      { headers: { 'X-Expected-Profile-Id': 'trip-profile', 'Idempotency-Key': expect.stringMatching(/^job:/) } })
     expect(mockApi.post).not.toHaveBeenCalled()
     expect(r.root.findByType(SlideAction).props.label).toBe('Slide to complete job')
   })
@@ -585,7 +587,7 @@ describe('Inbox actions and links (Notifications.dc.html)', () => {
     const detail = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j9' } }} />)
     await press(detail, 'Accept job')
     expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j9/status', { status: 'UPCOMING', expectedVersion: 4 },
-      { headers: { 'X-Expected-Profile-Id': 'trip-profile' } })
+      { headers: { 'X-Expected-Profile-Id': 'trip-profile', 'Idempotency-Key': expect.stringMatching(/^job:/) } })
   })
 
   it('does not claim success when accepting fails', async () => {
@@ -1010,7 +1012,7 @@ describe('ADR-0149 · sharing a trip', () => {
       mockApi.patch.mockResolvedValueOnce({ success: true, data: { status: 'IN_PROGRESS' } })
       await press(r, 'Start work now')
       expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j1/status', { status: 'IN_PROGRESS', expectedVersion: 3 },
-      { headers: { 'X-Expected-Profile-Id': 'trip-profile' } })
+      { headers: { 'X-Expected-Profile-Id': 'trip-profile', 'Idempotency-Key': expect.stringMatching(/^job:/) } })
       expect(mockApi.post).not.toHaveBeenCalled()
     } finally {
       alert.mockRestore()
@@ -1026,7 +1028,7 @@ describe('ADR-0149 · sharing a trip', () => {
       await act(async () => { await r.root.findByType(SlideAction).props.onComplete() })
       expect(mockApi.post).toHaveBeenCalledTimes(1)
       expect(mockApi.post).toHaveBeenCalledWith('/jobs/j1/start-commute', { expectedVersion: 3 }, {
-        headers: { 'X-Expected-Profile-Id': 'trip-profile' },
+        headers: { 'X-Expected-Profile-Id': 'trip-profile', 'Idempotency-Key': expect.stringMatching(/^job:/) },
       })
       expect(hasText(r, expected)).toBe(true)
     },
@@ -1046,7 +1048,7 @@ describe('ADR-0149 · sharing a trip', () => {
       await act(async () => { await Promise.all([confirm?.(), confirm?.()]) })
       expect(mockApi.post).toHaveBeenCalledTimes(1)
       expect(mockApi.post).toHaveBeenCalledWith('/jobs/j1/start-commute', { expectedVersion: 3 }, {
-        headers: { 'X-Expected-Profile-Id': 'trip-profile' },
+        headers: { 'X-Expected-Profile-Id': 'trip-profile', 'Idempotency-Key': expect.stringMatching(/^job:/) },
       })
       expect(r.root.findByType(SlideAction).props.tapAlternative).toBeUndefined()
       expect(hasText(r, 'Or tap to confirm')).toBe(false)

@@ -2203,7 +2203,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "For CREATE_JOB use the original Idempotency-Key as idempotencyKey. For RECORD_CASH_PAYMENT and PAY_INVOICE include payload.expectedAmountCents exactly as confirmed, even across retries. For UPDATE_NOTES send jobId, notes and the original baseNotes in payload.",
+        "description": "UPDATE_STATUS requires the original idempotencyKey, jobId, status and positive expectedVersion. Review conflicts per item. For CREATE_JOB use the original Idempotency-Key as idempotencyKey. For RECORD_CASH_PAYMENT and PAY_INVOICE include payload.expectedAmountCents exactly as confirmed, even across retries. For UPDATE_NOTES send jobId, notes and the original baseNotes in payload.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2240,6 +2240,10 @@
                         "payload": {
                           "type": "object",
                           "properties": {
+                            "expectedVersion": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
                             "expectedAmountCents": {
                               "type": "integer",
                               "minimum": 1,
@@ -2499,6 +2503,82 @@
         }
       }
     },
+    "/jobs/{id}/start-commute": {
+      "post": {
+        "operationId": "startCommute",
+        "tags": [
+          "Jobs"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Expected-Profile-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "expectedVersion"
+                ],
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay only. Session activity and original appliedVersion, never the tracking URL."
+          },
+          "201": {
+            "description": "New session, current version and SMS result if known."
+          },
+          "409": {
+            "description": "Review the job, profile or previous operation."
+          },
+          "422": {
+            "description": "Missing command precondition."
+          }
+        }
+      }
+    },
     "/jobs/{id}/status": {
       "patch": {
         "operationId": "transitionJobStatus",
@@ -2519,6 +2599,25 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-Expected-Profile-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
           }
         ],
         "requestBody": {
@@ -2533,7 +2632,7 @@
         },
         "responses": {
           "200": {
-            "description": "Status updated"
+            "description": "Current job, appliedVersion and replay indicator."
           },
           "409": {
             "description": "Optimistic concurrency conflict",
@@ -2544,6 +2643,9 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Missing command precondition."
           }
         }
       }

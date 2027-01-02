@@ -1,3 +1,4 @@
+import { beginJobCommand } from '../../src/offline/jobCommand'
 import api, { ApiError } from '../../src/services/apiService'
 import { TokenStorage } from '../../src/services/tokenStorage'
 import { useOfflineQueueStore } from '../../src/hooks/useOfflineQueue'
@@ -52,6 +53,22 @@ describe('offline queue session ownership', () => {
     beforeEach(() => {
       TokenStorage.activateSession({ tradieId: 'a', token: 'token-a' })
       activate()
+    })
+
+    it('keeps the same job key through a lost response and passes it to offline sync', async () => {
+      const command = beginJobCommand(owner, 'retry', 4, 'IN_PROGRESS')
+      expect(command).toBeDefined()
+      const retry = beginJobCommand(owner, 'retry', 4, 'IN_PROGRESS')
+      expect(retry?.key).toBe(command?.key)
+      expect(beginJobCommand(owner, 'retry', 4, 'COMMUTING')).toBeUndefined()
+      activate('other')
+      expect(beginJobCommand(owner, 'retry', 4, 'IN_PROGRESS')).toBeUndefined()
+      activate()
+      useOfflineQueueStore.getState().addToQueue('UPDATE_STATUS', {
+        jobId: 'retry', expectedVersion: 4, status: 'IN_PROGRESS',
+      }, retry?.key)
+      expect((await restartQueue())[0].idempotencyKey).toBe(command?.key)
+      command?.confirmed()
     })
 
     it('cancels one queued photo offline and keeps the other work through restart', async () => {

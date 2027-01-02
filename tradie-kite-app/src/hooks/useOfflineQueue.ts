@@ -114,7 +114,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
           tradieId: accountId,
           orgId,
           profileId,
-          idempotencyKey: action === 'CREATE_JOB' && jobSaveKey
+          idempotencyKey: (action === 'CREATE_JOB' || action === 'UPDATE_STATUS') && jobSaveKey
             ? jobSaveKey : `${action}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           action,
           payload,

@@ -8,7 +8,7 @@ import { invoices } from '../../db/schema/invoices'
 import { customers } from '../../db/schema/customers'
 import { trackingSessions } from '../../db/schema/location'
 import { eq, and, asc, desc, isNotNull, lt, or, sql } from 'drizzle-orm'
-import { lockJob, commandVersion, checkVersion } from '../../services/job-command'
+import { lockJob, commandVersion, checkVersion, claimCommand, recordCommand, changeStatus } from '../../services/job-command'
 import { JobService, JobStatus, CreateJobInput } from '../../services/job.service'
 import { EntitlementService } from '../../services/entitlement.service'
 import { AppError } from '../../utils/errors'
@@ -188,16 +188,8 @@ export async function jobRoutes(fastify: FastifyInstance) {
       await EntitlementService.requireEntitlement(request.tradie.id, 'customerTrackingEnabled')
     }
 
-    const updatedJob = await db.transaction(async tx => {
-      const job = await lockJob(tx, request, request.params.id)
-      checkVersion(job.version, expectedVersion)
-      return JobService.transitionStatus(job.id, job.orgId, status, expectedVersion, { tx, job })
-    })
-
-    return {
-      success: true,
-      data: updatedJob,
-    }
+    const { current, receipt, replay } = await changeStatus(request, request.params.id, status, expectedVersion)
+    return { success: true, data: current, appliedVersion: receipt.version, replay }
   })
 
   fastify.post<{ Params: { id: string }; Body: { purpose: 'track' | 'review' } }>('/:id/customer-link', {
@@ -240,10 +232,21 @@ export async function jobRoutes(fastify: FastifyInstance) {
     const expectedVersion = commandVersion((request.body as { expectedVersion?: number })?.expectedVersion)
     const orgId = requireTenant(request).orgId
     customerWebOrigin() // A missing host must not leave the job marked as commuting.
-    const { token, expiresAt, job } = await db.transaction(async tx => {
+    const outcome = await db.transaction(async tx => {
       // Serialize competing starts, including two jobs for the same tradie.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${tradieId}, 0))`)
       const current = await lockJob(tx, request, jobId)
+      const claim = await claimCommand(tx, request, jobId, 'trip', 'COMMUTING', expectedVersion,
+        request.headers['idempotency-key'])
+      if (claim.previous) {
+        const [active] = await tx.select({ active: trackingSessions.isActive }).from(trackingSessions)
+          .where(and(eq(trackingSessions.jobId, jobId), eq(trackingSessions.tradieId, tradieId),
+            eq(trackingSessions.id, claim.previous.sessionId!)))
+        return { replay: true as const, data: {
+          version: current.version, status: current.status, appliedVersion: claim.previous.version,
+          active: !!active?.active, smsSent: claim.previous.smsSent,
+        } }
+      }
       checkVersion(current.version, expectedVersion)
       if (current.tradieId !== tradieId || (current.status !== 'UPCOMING' &&
           (current.status !== 'COMMUTING' || current.source === 'CUSTOMER_BOOKING'))) {
@@ -257,11 +260,18 @@ export async function jobRoutes(fastify: FastifyInstance) {
         await tx.execute(sql`update customer_link_tokens set revoked_at = now()
           where org_id = ${orgId} and target_id = ${id} and purpose = 'track' and revoked_at is null`)
       }
-      await tx.insert(trackingSessions).values({ tradieId, jobId, isActive: true, startedAt: new Date() })
+      const [trip] = await tx.insert(trackingSessions).values({ tradieId, jobId, isActive: true, startedAt: new Date() })
+        .returning({ id: trackingSessions.id })
       await tx.update(jobs).set({ commutingStartedAt: new Date(), status: 'COMMUTING', version: current.version + 1, updatedAt: new Date() })
         .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId)))
-      return { ...await issueLink(tx, orgId, jobId, 'track'), job: current }
+      const receipt = { jobId, version: current.version + 1, sessionId: trip.id }
+      await recordCommand(tx, claim, orgId, receipt)
+      return { replay: false as const, ...await issueLink(tx, orgId, jobId, 'track'), job: current, claim, receipt }
     })
+    if (outcome.replay) {
+      return reply.header('Cache-Control', 'no-store').send({ success: true, replay: true, data: outcome.data })
+    }
+    const { token, expiresAt, job, receipt, claim } = outcome
 
     // Create initial Firestore tracking document
     const tradieName = `${tradie.firstName} ${tradie.lastName}`.trim()
@@ -292,7 +302,7 @@ export async function jobRoutes(fastify: FastifyInstance) {
 
     // Send Twilio SMS to customer with tracking link (best-effort)
     const trackingUrl = customerUrl('/track/live', token)
-    let smsSent = false
+    let smsSent: boolean | undefined = false
     if (job.customerId) {
       try {
         const [customer] = await db
@@ -302,25 +312,30 @@ export async function jobRoutes(fastify: FastifyInstance) {
           .limit(1)
 
         if (customer?.phone) {
+          smsSent = undefined
           await twilioClient.messages.create({
             from: env.TWILIO_FROM_NUMBER,
             to: customer.phone,
             body: `${tradieName} is en route. Track arrival: ${trackingUrl}`,
           })
+          smsSent = true
           await db
             .update(jobs)
             .set({ trackingLinkSentAt: new Date() })
             .where(and(eq(jobs.id, jobId), eq(jobs.orgId, requireTenant(request).orgId)))
-          smsSent = true
         }
       } catch {
         fastify.log.warn({ jobId }, 'Failed to send tracking SMS')
       }
     }
 
+    // External delivery is deliberately outside the commit. A crash leaves SMS unknown.
+    await recordCommand(db, claim, orgId, { ...receipt, smsSent })
     return reply.header('Cache-Control', 'no-store').status(201).send({
       success: true,
       data: {
+        active: true,
+        status: 'COMMUTING',
         version: job.version + 1,
         trackingUrl,
         expiresAt: expiresAt.toISOString(),
