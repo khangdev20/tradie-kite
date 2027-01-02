@@ -180,8 +180,11 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
         expect((await app.inject({ url, headers })).json().data.canTrack).toBe(false)
         expect((await app.inject({ method: 'POST', url: url + '/start-commute', headers })).statusCode).toBe(403)
       }
+      const [actor] = await owner`select id from profiles where account_id = ${tradieId}`
       for (const next of ['IN_PROGRESS', 'COMPLETED']) {
-        const step = await app.inject({ method: 'PATCH', url: url + '/status', headers, payload: { status: next } })
+        const step = await app.inject({ method: 'PATCH', url: url + '/status',
+          headers: { ...headers, 'x-expected-profile-id': actor.id, 'idempotency-key': randomUUID() },
+          payload: { status: next, expectedVersion: next === 'IN_PROGRESS' ? 1 : 2 } })
         expect(step.statusCode, step.body).toBe(200)
       }
       const invoice = await app.inject({ method: 'POST', url: '/invoices',
@@ -236,14 +239,17 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
     expect(accept.statusCode, accept.body).toBe(200)
     const job = (await app.inject({ url, headers })).json().data
     expect(job).toMatchObject({ canTrack: true, status: 'UPCOMING', scheduledAt: null })
-    const start = () => app.inject({ method: 'POST', url: url + '/start-commute', headers })
+    const [actor] = await owner`select id from profiles where account_id = ${tradieId}`
+    const command = () => ({ ...headers, 'x-expected-profile-id': actor.id, 'idempotency-key': randomUUID() })
+    const start = (expectedVersion = job.version) => app.inject({ method: 'POST', url: url + '/start-commute',
+      headers: command(), payload: { expectedVersion } })
     expect((await start()).statusCode).toBe(409)
     const schedule = await app.inject({ method: 'PATCH', url: url + '/schedule', headers,
       payload: { address: '1 Example Street, Bardon', scheduledAt: new Date().toISOString(),
         estimatedDurationMin: 60, expectedVersion: job.version } })
     expect(schedule.statusCode, schedule.body).toBe(200)
 
-    const trip = await start()
+    const trip = await start(schedule.json().data.version)
     expect(trip.statusCode, trip.body).toBe(201)
     const { trackingUrl, smsSent } = trip.json().data
     expect(smsSent).toBe(true)
@@ -262,7 +268,8 @@ describe.skipIf(!fixture || !runtime)('ADR-0118 verification and Free jobs with 
     expect((await app.inject({ method: 'POST', url: url + '/end-commute', headers })).statusCode).toBe(200)
     expect(await track()).toMatchObject({ isActive: false, latitude: null, longitude: null })
     for (const status of ['IN_PROGRESS', 'COMPLETED']) {
-      const step = await app.inject({ method: 'PATCH', url: url + '/status', headers, payload: { status } })
+      const step = await app.inject({ method: 'PATCH', url: url + '/status', headers: command(),
+        payload: { status, expectedVersion: trip.json().data.version + (status === 'IN_PROGRESS' ? 0 : 1) } })
       expect(step.statusCode, step.body).toBe(200)
     }
 

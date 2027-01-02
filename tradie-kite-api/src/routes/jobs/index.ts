@@ -8,6 +8,7 @@ import { invoices } from '../../db/schema/invoices'
 import { customers } from '../../db/schema/customers'
 import { trackingSessions } from '../../db/schema/location'
 import { eq, and, asc, desc, isNotNull, lt, or, sql } from 'drizzle-orm'
+import { lockJob, commandVersion, checkVersion } from '../../services/job-command'
 import { JobService, JobStatus, CreateJobInput } from '../../services/job.service'
 import { EntitlementService } from '../../services/entitlement.service'
 import { AppError } from '../../utils/errors'
@@ -160,7 +161,7 @@ export async function jobRoutes(fastify: FastifyInstance) {
   // Accepting a public request only confirms interest. The tradie supplies
   // the agreed address and time after speaking with the customer.
   const schedule = jobCreateBodySchema.pick({ address: true, scheduledAt: true, estimatedDurationMin: true })
-    .required().extend({ expectedVersion: jobTransitionBodySchema.shape.expectedVersion.unwrap() })
+    .required().extend({ expectedVersion: jobTransitionBodySchema.shape.expectedVersion })
   fastify.patch<{ Params: { id: string } }>('/:id/schedule', async request => {
     const body = schedule.safeParse(request.body)
     if (!body.success || !z.string().uuid().safeParse(request.params.id).success) {
@@ -176,22 +177,22 @@ export async function jobRoutes(fastify: FastifyInstance) {
     Params: { id: string }
     Body: { status: JobStatus; expectedVersion?: number }
   }>('/:id/status', async (request) => {
-    const parsed = jobTransitionBodySchema.safeParse(request.body)
+    const expectedVersion = commandVersion(request.body?.expectedVersion)
+    const parsed = jobTransitionBodySchema.safeParse({ ...request.body, expectedVersion: expectedVersion ?? 1 })
     if (!parsed.success) {
       throw new AppError('Status is required', 422, 'VALIDATION_ERROR', parsed.error.issues)
     }
-    const { status, expectedVersion } = parsed.data
+    const { status } = parsed.data
 
     if (status === 'COMMUTING') {
       await EntitlementService.requireEntitlement(request.tradie.id, 'customerTrackingEnabled')
     }
 
-    const updatedJob = await JobService.transitionStatus(
-      request.params.id,
-      requireTenant(request).orgId,
-      status,
-      expectedVersion,
-    )
+    const updatedJob = await db.transaction(async tx => {
+      const job = await lockJob(tx, request, request.params.id)
+      checkVersion(job.version, expectedVersion)
+      return JobService.transitionStatus(job.id, job.orgId, status, expectedVersion, { tx, job })
+    })
 
     return {
       success: true,
@@ -236,22 +237,16 @@ export async function jobRoutes(fastify: FastifyInstance) {
     // Entitlement check (belt-and-suspenders alongside status transition guard)
     await EntitlementService.requireEntitlement(tradieId, 'customerTrackingEnabled')
 
-    // Verify job ownership
-    const job = await JobService.getJobInOrg(jobId, requireTenant(request).orgId)
-
-    if (job.source === 'CUSTOMER_BOOKING' && job.enquiryId && job.status !== 'UPCOMING') {
-      throw new AppError('Accept the request before starting the trip.', 409, 'REQUEST_NOT_ACCEPTED')
-    }
-
+    const expectedVersion = commandVersion((request.body as { expectedVersion?: number })?.expectedVersion)
     const orgId = requireTenant(request).orgId
     customerWebOrigin() // A missing host must not leave the job marked as commuting.
-    const { token, expiresAt } = await db.transaction(async tx => {
+    const { token, expiresAt, job } = await db.transaction(async tx => {
       // Serialize competing starts, including two jobs for the same tradie.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${tradieId}, 0))`)
-      const [current] = await tx.select().from(jobs).where(and(eq(jobs.id, jobId),
-        eq(jobs.orgId, orgId), eq(jobs.tradieId, tradieId))).for('update')
-      if (!current || !['UPCOMING', 'COMMUTING'].includes(current.status) ||
-          (current.enquiryId && current.source === 'CUSTOMER_BOOKING' && current.status !== 'UPCOMING')) {
+      const current = await lockJob(tx, request, jobId)
+      checkVersion(current.version, expectedVersion)
+      if (current.tradieId !== tradieId || (current.status !== 'UPCOMING' &&
+          (current.status !== 'COMMUTING' || current.source === 'CUSTOMER_BOOKING'))) {
         throw new AppError('Job is not available for this trip.', 409, 'INVALID_TRIP')
       }
       JobService.requireScheduledRequest(current)
@@ -263,9 +258,9 @@ export async function jobRoutes(fastify: FastifyInstance) {
           where org_id = ${orgId} and target_id = ${id} and purpose = 'track' and revoked_at is null`)
       }
       await tx.insert(trackingSessions).values({ tradieId, jobId, isActive: true, startedAt: new Date() })
-      await tx.update(jobs).set({ commutingStartedAt: new Date(), status: 'COMMUTING', updatedAt: new Date() })
+      await tx.update(jobs).set({ commutingStartedAt: new Date(), status: 'COMMUTING', version: current.version + 1, updatedAt: new Date() })
         .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId)))
-      return issueLink(tx, orgId, jobId, 'track')
+      return { ...await issueLink(tx, orgId, jobId, 'track'), job: current }
     })
 
     // Create initial Firestore tracking document
@@ -326,6 +321,7 @@ export async function jobRoutes(fastify: FastifyInstance) {
     return reply.header('Cache-Control', 'no-store').status(201).send({
       success: true,
       data: {
+        version: job.version + 1,
         trackingUrl,
         expiresAt: expiresAt.toISOString(),
         smsSent,

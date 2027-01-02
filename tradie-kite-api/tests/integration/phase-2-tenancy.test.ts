@@ -357,7 +357,9 @@ describe.skipIf(!fixture || !runtimeFixture)('ADR-0041 Core tenancy using a rest
       const { jobId } = await work(a.orgId, a.id, 'Trip')
       await owner`update jobs set customer_id = null where id = ${jobId}`
       const start = async () => {
-        const response = await app.inject({ method: 'POST', url: '/jobs/' + jobId + '/start-commute', headers: a.auth })
+        const response = await app.inject({ method: 'POST', url: '/jobs/' + jobId + '/start-commute',
+          headers: { ...a.auth, 'x-expected-profile-id': a.profileId, 'idempotency-key': randomUUID() },
+          payload: { expectedVersion: (await app.inject({ url: '/jobs/' + jobId, headers: a.auth })).json().data.version } })
         expect(response.statusCode, response.body).toBe(201)
         return new URL(response.json().data.trackingUrl).hash.slice(1)
       }

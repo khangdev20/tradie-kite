@@ -221,7 +221,7 @@ describe.skipIf(!fixtureUrl)('phase 1 invoice and payment integration', () => {
       { action: 'UPDATE_NOTES', payload: { jobId: other.jobId, baseNotes: '', notes: 'Other job' } },
     ]
     const rows = await sync(account, queue)
-    expect(rows[0]).toMatchObject({ status: 'FAILED', error: 'INVALID_JOB_TRANSITION' })
+    expect(rows[0]).toMatchObject({ status: 'FAILED', error: 'JOB_VERSION_CONFLICT' })
     expect(rows[1]).toMatchObject({ status: 'SKIPPED', error: 'Waiting for earlier change' })
     expect(rows[2]).toMatchObject({ status: 'SKIPPED', error: 'Waiting for earlier change' })
     expect(rows[3].status).toBe('SUCCESS')

@@ -38,6 +38,8 @@ const envSchema = z.object({
     process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'test' ? '3000' : '3032',
   ),
 
+  JOB_COMMAND_MODE: z.enum(['compat', 'strict']).default('strict'),
+
   // Database (Drizzle + Managed Postgres)
   DATABASE_URL: z.string().url(),        // Pooled for queries
   DIRECT_DATABASE_URL: z.string().url(), // Direct for migrations

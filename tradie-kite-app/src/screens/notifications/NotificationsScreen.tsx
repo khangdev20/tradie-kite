@@ -3,7 +3,6 @@ import { Alert, FlatList, Pressable, RefreshControl, useWindowDimensions, View }
 import {
   AppText,
   Banner,
-  Button,
   EmptyState,
   Icon,
   NavHeader,
@@ -238,7 +237,6 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
   const { isConnected } = useNetworkState()
   const opening = useRef<symbol | null>(null)
   const [openingId, setOpeningId] = useState<string | null>(null)
-  const acceptingRef = useRef(false)
   const patching = useRef(new Set<string>())
   const [readError, setReadError] = useState(false)
   const styles = useStyles()
@@ -248,8 +246,6 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [accepting, setAccepting] = useState<string | null>(null)
-  const [accepted, setAccepted] = useState<Set<string>>(() => new Set())
   const [markingAll, setMarkingAll] = useState(false)
   const scrollHeader = useScrollHeader()
 
@@ -425,32 +421,6 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
     [markRead, openTarget],
   )
 
-  /** Confirms the DRAFT job Core made from a call (PATCH /jobs/:id/status → UPCOMING). */
-  const acceptJob = useCallback(
-    async (item: Notification, jobId: string) => {
-      if (acceptingRef.current) return
-      acceptingRef.current = true
-      setAccepting(item.id)
-      try {
-        const res = (await api.patch(`/jobs/${jobId}/status`, { status: 'UPCOMING' })) as any
-        if (res?.success === false) throw new Error(res?.error?.message || 'The job could not be accepted.')
-        setAccepted((prev) => new Set(prev).add(item.id))
-        if (!item.isRead) markRead(item.id)
-      } catch (err: any) {
-        Alert.alert(
-          'Could not accept job',
-          err?.code === 'INVALID_JOB_TRANSITION'
-            ? 'This job is no longer waiting to be accepted. Open it to see where it is up to.'
-            : err?.message || 'Please try again.',
-        )
-      } finally {
-        acceptingRef.current = false
-        setAccepting(null)
-      }
-    },
-    [markRead],
-  )
-
   const { pending, respond } = useRequestDecisions(fetchNotifications)
   const renderActions = useCallback((item: Notification, context: string) => {
     const target = notificationTarget(item)
@@ -498,33 +468,10 @@ function Inbox({ navigation, orgId }: { navigation: any; orgId?: string }) {
         </View>
       )
     }
-    const canAccept = JOB_REQUEST_TYPES.has(item.type)
-    return (
-      <>
-        {canAccept && accepted.has(item.id) ? (
-          <StatusText label="Accepted" tone="positive" emphasis="quiet" style={styles.accepted} />
-        ) : canAccept ? (
-          <Button
-            label="Accept"
-            accessibilityLabel={`Accept job, ${context}`}
-            disabled={!!accepting}
-            wrapLabel
-            style={styles.acceptBtn}
-            size="sm"
-            fullWidth={false}
-            loading={accepting === item.id}
-            onPress={() => acceptJob(item, target.jobId)}
-          />
-        ) : null}
-        <InlineAction
-          label="View details"
-          accessibilityLabel={`View details, ${context}`}
-          flush={!canAccept}
-          onPress={() => openItem(item)}
-        />
-      </>
-    )
-  }, [acceptJob, accepted, accepting, openItem, pending, respond, styles, openingId, t])
+    // The notification is a pointer, never a versioned job snapshot.
+    const label = JOB_REQUEST_TYPES.has(item.type) ? t('fieldEditor.reviewCall') : 'View details'
+    return <InlineAction label={label} accessibilityLabel={`${label}, ${context}`} flush onPress={() => openItem(item)} />
+  }, [openItem, pending, respond, styles, openingId, t])
 
   const onRefresh = useCallback(() => {
     setRefreshing(true)
@@ -691,6 +638,4 @@ const useStyles = makeStyles((t) => ({
   inlineAction: { minHeight: 48, minWidth: 48, justifyContent: 'center', paddingHorizontal: t.space.sm },
   flush: { paddingHorizontal: 0 },
   requestActions: { flex: 1, alignItems: 'flex-start' },
-  accepted: { minHeight: 48, paddingHorizontal: t.space.sm },
-  acceptBtn: { minHeight: 48 },
 }))

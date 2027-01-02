@@ -827,7 +827,8 @@
           }
         },
         "required": [
-          "status"
+          "status",
+          "expectedVersion"
         ],
         "additionalProperties": false
       },

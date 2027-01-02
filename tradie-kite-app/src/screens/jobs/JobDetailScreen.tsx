@@ -359,9 +359,15 @@ export function JobDetailScreen({ route, navigation }: any) {
     if (!job || transitioning.current || noteState.owner !== snapshotOwner()) return
     if (newStatus === 'COMMUTING' && !offerCommute) return
 
+    if (!Number.isSafeInteger(job.version) || job.version < 1 ||
+        ((!local && isConnected) && !tripProfile)) {
+      Alert.alert(t('fieldEditor.reviewTitle'), t('fieldEditor.reviewProfile'))
+      return
+    }
     triggerLight()
 
     if (!isConnected || local) {
+      if (newStatus === 'COMMUTING' || newStatus === 'UPCOMING') return
       if (!addToQueue('UPDATE_STATUS', {
         jobId, status: newStatus, timestamp: new Date().toISOString(), expectedVersion: job.version,
       })) {
@@ -388,7 +394,7 @@ export function JobDetailScreen({ route, navigation }: any) {
         if (!current()) return
         if (!check?.success || check.data?.id !== jobId) return unavailable()
         const fresh = check.data
-        if (fresh.status !== 'UPCOMING' || fresh.canTrack !== true || needsAppointment(fresh) ||
+        if (fresh.version !== job.version || fresh.status !== 'UPCOMING' || fresh.canTrack !== true || needsAppointment(fresh) ||
             fresh.customerId !== job.customerId || phone(fresh.customerPhone) !== phone(job.customerPhone) ||
             fresh.customerName?.trim() !== job.customerName?.trim()) {
           saveSnapshot(noteState.owner, 'job:' + jobId, fresh)
@@ -396,14 +402,14 @@ export function JobDetailScreen({ route, navigation }: any) {
           Alert.alert(t('fieldEditor.tripNotStarted'), t('fieldEditor.tripReview'))
           return
         }
-        const res = (await api.post(`/jobs/${jobId}/start-commute`, {}, options)) as any
+        const res = (await api.post(`/jobs/${jobId}/start-commute`, { expectedVersion: job.version }, options)) as any
         if (noteState.owner !== snapshotOwner()) return
         if (!res?.success) throw new Error('Trip status unknown')
         triggerSuccess()
         trackEvent('job_status_changed', { jobId, status: 'COMMUTING' })
         setSmsSent(typeof res.data?.smsSent === 'boolean' ? res.data.smsSent : null)
         // The COMMUTING effect starts or resumes GPS exactly once.
-        setJob({ ...job, status: 'COMMUTING' })
+        setJob({ ...job, status: 'COMMUTING', version: res.data?.version })
         return
       }
 
@@ -413,7 +419,11 @@ export function JobDetailScreen({ route, navigation }: any) {
         setSmsSent(null)
       }
 
-      const res = (await api.patch(`/jobs/${jobId}/status`, { status: newStatus })) as any
+      if (noteState.owner !== snapshotOwner()) return
+      const res = (await api.patch(`/jobs/${jobId}/status`,
+        { status: newStatus, expectedVersion: job.version },
+        { headers: { 'X-Expected-Profile-Id': tripProfile } })) as any
+      if (noteState.owner !== snapshotOwner()) return
       if (res?.success) {
         triggerSuccess()
         trackEvent('job_status_changed', { jobId, status: newStatus })
@@ -428,7 +438,9 @@ export function JobDetailScreen({ route, navigation }: any) {
       }
     } catch (err: any) {
       if (noteState.owner !== snapshotOwner()) return
-      if (newStatus === 'COMMUTING') {
+      if (err.code === 'JOB_VERSION_CONFLICT') {
+        Alert.alert(t('fieldEditor.reviewTitle'), t('fieldEditor.reviewVersion'))
+      } else if (newStatus === 'COMMUTING') {
         setSmsSent(null)
         Alert.alert(t('fieldEditor.checkTrip'), t('fieldEditor.checkMessage'))
       } else Alert.alert('Transition Error', err.message || 'Status transition blocked.')
@@ -530,6 +542,9 @@ export function JobDetailScreen({ route, navigation }: any) {
         shortSlide ? slideText + '. Double tap to confirm.' : undefined}
       onComplete={slideAction}
     />
+  ) : job.status === 'DRAFT' && job.source === 'PHONE_CALL' ? (
+    <Button label={t('fieldEditor.acceptCall')} wrapLabel disabled={!isConnected || !tripProfile}
+      onPress={() => handleStatusTransition('UPCOMING')} />
   ) : job.invoice ? (
     <Button
       label={job.invoice.status === 'PAID' ? 'View paid invoice' : 'View invoice'}

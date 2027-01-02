@@ -128,7 +128,7 @@ export const jobNotesBodySchema = z.object({
 
 export const jobTransitionBodySchema = z.object({
   status: jobStatusSchema,
-  expectedVersion: z.number().int().positive().optional(),
+  expectedVersion: z.number().int().positive(),
 })
 
 export const jobPhotoNameSchema = z.string().regex(/^[a-f0-9]{64}\.(jpg|png)$/)

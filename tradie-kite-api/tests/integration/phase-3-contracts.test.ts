@@ -395,7 +395,7 @@ describe.skipIf(!fixtureUrl)('phase 3 pricing, CAS, partner foundation', () => {
       action: 'UPDATE_NOTES', idempotencyKey: randomUUID(), payload: { jobId: job.id, notes: 'On device', baseNotes },
     })
     const stale = note('Before')
-    const status = { action: 'UPDATE_STATUS', payload: { jobId: job.id, status: 'IN_PROGRESS', expectedVersion: 1 } }
+    const status = { action: 'UPDATE_STATUS', idempotencyKey: randomUUID(), payload: { jobId: job.id, status: 'IN_PROGRESS', expectedVersion: 1 } }
     const conflict = { status: 'FAILED', error: 'NOTES_CONFLICT' }
     expect(await sync([stale, status])).toMatchObject([conflict, { status: 'SUCCESS' }])
     expect(await sync([stale, note()])).toMatchObject([conflict, conflict])
@@ -403,6 +403,33 @@ describe.skipIf(!fixtureUrl)('phase 3 pricing, CAS, partner foundation', () => {
     expect(await read()).toEqual([{ notes: 'New on server', status: 'IN_PROGRESS', version: 2 }])
     expect(await sync([note('New on server'), note()])).toMatchObject([{ status: 'SUCCESS' }, { status: 'SUCCESS' }])
     expect(await read()).toEqual([{ notes: 'On device', status: 'IN_PROGRESS', version: 2 }])
+  })
+
+  it('ADR-0187 rejects stale, unversioned and wrong-profile commands including sync after a move', async () => {
+    const a = await actor()
+    const [job] = await sql`insert into jobs (org_id, tradie_id, title, address, scheduled_at, status, version)
+      values (${a.orgId}, ${a.id}, 'Review', 'Test St', now(), 'UPCOMING', 7) returning id`
+    const url = '/jobs/' + job.id
+    const headers = { ...a.auth, 'x-expected-profile-id': a.profileId }
+    const move = await api.inject({ method: 'PATCH', url: url + '/reschedule', headers,
+      payload: { scheduledAt: '2027-01-02T13:00:00+10:00', expectedVersion: 7 } })
+    expect(move.statusCode, move.body).toBe(200)
+    const start = (expectedVersion?: number, profile = a.profileId) => api.inject({
+      method: 'PATCH', url: url + '/status',
+      headers: { ...headers, 'x-expected-profile-id': profile, 'idempotency-key': randomUUID() },
+      payload: { status: 'IN_PROGRESS', expectedVersion },
+    })
+    expect((await start()).statusCode).toBe(422)
+    expect((await start(8, randomUUID())).statusCode).toBe(409)
+    expect((await start(7)).json().error.code).toBe('JOB_VERSION_CONFLICT')
+    const sync = await api.inject({ method: 'POST', url: '/sync', headers,
+      payload: { orgId: a.orgId, profileId: a.profileId,
+        queue: [7, undefined].map(expectedVersion => ({ action: 'UPDATE_STATUS', idempotencyKey: randomUUID(),
+          payload: { jobId: job.id, status: 'IN_PROGRESS', expectedVersion, timestamp: '2099-01-01T00:00:00Z' } })) } })
+    expect(sync.json().data.results.map((r: { error: string }) => r.error))
+      .toEqual(['JOB_VERSION_CONFLICT', 'JOB_VERSION_REQUIRED'])
+    expect(await sql`select status, version from jobs where id = ${job.id}`).toEqual([{ status: 'UPCOMING', version: 8 }])
+    expect((await start(8)).json().data).toMatchObject({ status: 'IN_PROGRESS', version: 9 })
   })
 
   it('returns 409 when concurrent status transitions race', async () => {
@@ -413,12 +440,12 @@ describe.skipIf(!fixtureUrl)('phase 3 pricing, CAS, partner foundation', () => {
     const [a, b] = await Promise.all([
       api.inject({
         method: 'PATCH', url: `/jobs/${job.id}/status`,
-        headers: account.auth,
+        headers: { ...account.auth, 'x-expected-profile-id': account.profileId, 'idempotency-key': randomUUID() },
         payload: { status: 'COMPLETED', expectedVersion: 1 },
       }),
       api.inject({
         method: 'PATCH', url: `/jobs/${job.id}/status`,
-        headers: account.auth,
+        headers: { ...account.auth, 'x-expected-profile-id': account.profileId, 'idempotency-key': randomUUID() },
         payload: { status: 'COMPLETED', expectedVersion: 1 },
       }),
     ])
@@ -499,8 +526,8 @@ describe.skipIf(!fixtureUrl)('phase 3 pricing, CAS, partner foundation', () => {
 
     const completed = await api.inject({
       method: 'PATCH', url: `/jobs/${job.id}/status`,
-      headers: account.auth,
-      payload: { status: 'COMPLETED' },
+      headers: { ...account.auth, 'x-expected-profile-id': account.profileId, 'idempotency-key': randomUUID() },
+      payload: { status: 'COMPLETED', expectedVersion: 1 },
     })
     expect(completed.statusCode).toBe(200)
 

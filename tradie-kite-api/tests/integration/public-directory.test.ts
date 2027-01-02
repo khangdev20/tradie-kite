@@ -452,11 +452,13 @@ describe.skipIf(!runtime)('public directory under the Core runtime role', () => 
     const forbidden = await decide(jobId, 'ACCEPTED', other)
     expect(forbidden.statusCode).toBe(404)
     expect((await app.inject({ url: '/jobs/' + jobId, headers: other })).statusCode).toBe(404)
+    const acting = (await app.inject({ url: '/auth/me', headers: owner })).json().data.activeProfile
+    const command = () => ({ ...owner, 'x-expected-profile-id': acting.id, 'idempotency-key': randomUUID() })
     const generic = await app.inject({
       method: 'PATCH',
       url: '/jobs/' + jobId + '/status',
-      headers: owner,
-      payload: { status: 'UPCOMING' },
+      headers: command(),
+      payload: { status: 'UPCOMING', expectedVersion: 1 },
     })
     expect(generic.statusCode).toBe(409)
     const list = await app.inject({ url: '/jobs?status=DRAFT', headers: owner })
@@ -477,8 +479,9 @@ describe.skipIf(!runtime)('public directory under the Core runtime role', () => 
 
     const approvedId = accepted ? jobId : nextItem.data.jobId
     const requestJob = await view(approvedId)
-    const start = () => app.inject({
-      method: 'PATCH', url: '/jobs/' + approvedId + '/status', headers: owner, payload: { status: 'IN_PROGRESS' },
+    const start = async () => app.inject({
+      method: 'PATCH', url: '/jobs/' + approvedId + '/status', headers: command(),
+      payload: { status: 'IN_PROGRESS', expectedVersion: (await view(approvedId)).version },
     })
     expect((await start()).statusCode).toBe(409)
     const scheduledAt = new Date(Date.now() + 86_400_000).toISOString()

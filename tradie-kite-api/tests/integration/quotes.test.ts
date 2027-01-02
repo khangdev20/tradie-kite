@@ -321,8 +321,10 @@ describe.skipIf(!runtime)('Quote decisions under Core RLS', () => {
     expect((await decide(customer)).statusCode).toBe(200)
     const accepted = (await app.inject({ url: `${base}/${quote.id}`, headers })).json().data
     const jobUrl = `/jobs/${accepted.jobId}`
-    const status = (value: string) => app.inject({ method: 'PATCH', url: jobUrl + '/status',
-      headers, payload: { status: value } })
+    const profile = (await app.inject({ url: '/auth/me', headers })).json().data.activeProfile
+    const status = async (value: string) => app.inject({ method: 'PATCH', url: jobUrl + '/status',
+      headers: { ...headers, 'x-expected-profile-id': profile.id, 'idempotency-key': randomUUID() },
+      payload: { status: value, expectedVersion: (await app.inject({ url: jobUrl, headers })).json().data.version } })
     expect((await status('IN_PROGRESS')).statusCode).toBe(409)
     const job = (await app.inject({ url: jobUrl, headers })).json().data
     const booked = await app.inject({ method: 'PATCH', url: jobUrl + '/schedule', headers,

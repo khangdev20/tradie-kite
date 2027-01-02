@@ -790,6 +790,11 @@
     "failed": "无法确认您的选择，仍可查看两个版本。"
   },
   "fieldEditor": {
+    "reviewCall": "查看工作",
+    "acceptCall": "接受工作",
+    "reviewTitle": "请核对工作",
+    "reviewProfile": "请切换到正确的身份并打开最新的工作详情后再继续。",
+    "reviewVersion": "工作已变更，请核对最新详情后再试。",
     "customer": "客户",
     "shareTrip": "分享行程",
     "tapTrip": "或轻点以确认",

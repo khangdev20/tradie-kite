@@ -121,6 +121,7 @@ const at = (hour: number, minute = 0, days = 0) => {
 beforeEach(() => {
   mockOnline = true
   mockOwner = 'first'
+  mockTripProfile = false
   jest.clearAllMocks()
   serve({})
 })
@@ -364,7 +365,8 @@ describe('Today follows Main.dc.html', () => {
 
 describe('Job detail copy', () => {
   it('reserves the measured slider area for completion and restores iOS back gestures afterwards', async () => {
-    serve({ '/jobs/j1': { id: 'j1', title: 'Tap', status: 'IN_PROGRESS' } })
+    mockTripProfile = true
+    serve({ '/jobs/j1': { id: 'j1', title: 'Tap', version: 1, status: 'IN_PROGRESS' } })
     const setOptions = jest.fn()
     const r = await render(
       <JobDetailScreen navigation={{ ...navigation, setOptions }} route={{ params: { jobId: 'j1' } }} />,
@@ -416,13 +418,15 @@ describe('Job detail copy', () => {
   })
 
   it('starts a Free job on site without asking for location or sharing a link', async () => {
-    serve({ '/jobs/j1': { id: 'j1', title: 'Fix tap', address: '1 Pipe St', canTrack: false, status: 'UPCOMING' } })
+    mockTripProfile = true
+    serve({ '/jobs/j1': { id: 'j1', title: 'Fix tap', address: '1 Pipe St', version: 3, canTrack: false, status: 'UPCOMING' } })
     mockApi.patch.mockImplementationOnce(() => body({ status: 'IN_PROGRESS' }))
     const r = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />)
     const slide = r.root.findByType(SlideAction)
     expect(slide.props.label).toBe('Slide to start job')
     await act(async () => { await slide.props.onComplete() })
-    expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j1/status', { status: 'IN_PROGRESS' })
+    expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j1/status', { status: 'IN_PROGRESS', expectedVersion: 3 },
+      { headers: { 'X-Expected-Profile-Id': 'trip-profile' } })
     expect(mockApi.post).not.toHaveBeenCalled()
     expect(r.root.findByType(SlideAction).props.label).toBe('Slide to complete job')
   })
@@ -569,26 +573,29 @@ describe('Inbox actions and links (Notifications.dc.html)', () => {
     expect(notificationTarget({ type: 'CALL_JOB_CREATED', data: null })).toBeNull()
   })
 
-  it('accepts a call job through the job status API', async () => {
-    serve({ '/notifications': { notifications: items } })
+  it('opens an unversioned notification for review before accepting the call job', async () => {
+    serve({ '/notifications': { notifications: items }, '/jobs/j9': { id: 'j9', title: 'Tap', source: 'PHONE_CALL', status: 'DRAFT', version: 4 } })
     mockApi.patch.mockImplementation(() => body({}))
-    const r = await render(<NotificationsScreen navigation={navigation} />)
-    await press(r, 'Accept job, New job from a call, Leaking tap')
-    expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j9/status', { status: 'UPCOMING' })
+    const inbox = await render(<NotificationsScreen navigation={navigation} />)
+    await press(inbox, 'Review job, New job from a call, Leaking tap')
+    expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j9' })
     expect(mockApi.patch).toHaveBeenCalledWith('/notifications/call/read')
-    expect(texts(r)).toContain('Accepted')
-    expect(pressable(r, 'Accept job, New job from a call, Leaking tap')).toBeUndefined()
+    expect(mockApi.patch).toHaveBeenCalledTimes(1)
+    mockTripProfile = true
+    const detail = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j9' } }} />)
+    await press(detail, 'Accept job')
+    expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j9/status', { status: 'UPCOMING', expectedVersion: 4 },
+      { headers: { 'X-Expected-Profile-Id': 'trip-profile' } })
   })
 
   it('does not claim success when accepting fails', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
-    serve({ '/notifications': { notifications: items } })
-    mockApi.patch.mockImplementation((url: string) =>
-      url.startsWith('/jobs/') ? Promise.reject(Object.assign(new Error('nope'), { code: 'INVALID_JOB_TRANSITION' })) : body({}),
-    )
-    const r = await render(<NotificationsScreen navigation={navigation} />)
-    await press(r, 'Accept job, New job from a call, Leaking tap')
-    expect(alert).toHaveBeenCalledWith('Could not accept job', expect.stringContaining('no longer waiting'))
+    mockTripProfile = true
+    serve({ '/jobs/j9': { id: 'j9', status: 'DRAFT', title: 'Tap', source: 'PHONE_CALL', version: 4 } })
+    mockApi.patch.mockRejectedValueOnce(Object.assign(new Error('nope'), { code: 'JOB_VERSION_CONFLICT', status: 409 }))
+    const r = await render(<JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j9' } }} />)
+    await press(r, 'Accept job')
+    expect(alert).toHaveBeenCalledWith('Review this job', expect.stringContaining('has changed'))
     expect(texts(r)).not.toContain('Accepted')
     alert.mockRestore()
   })
@@ -597,7 +604,7 @@ describe('Inbox actions and links (Notifications.dc.html)', () => {
     serve({ '/notifications': { notifications: items } })
     mockApi.patch.mockImplementation(() => body({}))
     const r = await render(<NotificationsScreen navigation={navigation} />)
-    await press(r, 'View details')
+    await press(r, 'Review job')
     expect(navigation.navigate).toHaveBeenCalledWith('JobDetail', { jobId: 'j9' })
     await press(r, 'Renew now')
     expect(navigation.navigate).toHaveBeenCalledWith('Profile', { screen: 'Documents', initial: false })
@@ -976,7 +983,7 @@ describe('ADR-0149 · sharing a trip', () => {
   afterEach(() => { mockTripProfile = false })
   const open = async (phone = '0400000012') => {
     serve({ '/jobs/j1': { id: 'j1', title: 'Tap repair', customerName: 'Mia', customerPhone: phone,
-      canTrack: true, status: 'UPCOMING', source: 'MANUAL', address: '1 King St' } })
+      version: 3, canTrack: true, status: 'UPCOMING', source: 'MANUAL', address: '1 King St' } })
     return render(<I18nextProvider i18n={createI18nInstance()}>
       <JobDetailScreen navigation={navigation} route={{ params: { jobId: 'j1' } }} />
     </I18nextProvider>)
@@ -1002,7 +1009,8 @@ describe('ADR-0149 · sharing a trip', () => {
       expect(mockApi.patch).not.toHaveBeenCalled()
       mockApi.patch.mockResolvedValueOnce({ success: true, data: { status: 'IN_PROGRESS' } })
       await press(r, 'Start work now')
-      expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j1/status', { status: 'IN_PROGRESS' })
+      expect(mockApi.patch).toHaveBeenCalledWith('/jobs/j1/status', { status: 'IN_PROGRESS', expectedVersion: 3 },
+      { headers: { 'X-Expected-Profile-Id': 'trip-profile' } })
       expect(mockApi.post).not.toHaveBeenCalled()
     } finally {
       alert.mockRestore()
@@ -1017,7 +1025,7 @@ describe('ADR-0149 · sharing a trip', () => {
       mockApi.post.mockResolvedValueOnce({ success: true, data: { smsSent } })
       await act(async () => { await r.root.findByType(SlideAction).props.onComplete() })
       expect(mockApi.post).toHaveBeenCalledTimes(1)
-      expect(mockApi.post).toHaveBeenCalledWith('/jobs/j1/start-commute', {}, {
+      expect(mockApi.post).toHaveBeenCalledWith('/jobs/j1/start-commute', { expectedVersion: 3 }, {
         headers: { 'X-Expected-Profile-Id': 'trip-profile' },
       })
       expect(hasText(r, expected)).toBe(true)
@@ -1037,7 +1045,7 @@ describe('ADR-0149 · sharing a trip', () => {
       expect(confirm).toBeDefined()
       await act(async () => { await Promise.all([confirm?.(), confirm?.()]) })
       expect(mockApi.post).toHaveBeenCalledTimes(1)
-      expect(mockApi.post).toHaveBeenCalledWith('/jobs/j1/start-commute', {}, {
+      expect(mockApi.post).toHaveBeenCalledWith('/jobs/j1/start-commute', { expectedVersion: 3 }, {
         headers: { 'X-Expected-Profile-Id': 'trip-profile' },
       })
       expect(r.root.findByType(SlideAction).props.tapAlternative).toBeUndefined()
@@ -1058,7 +1066,7 @@ describe('ADR-0149 · sharing a trip', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     try {
       serve({ '/jobs/j1': { id: 'j1', title: 'Tap repair', customerName: 'Mia', customerPhone: '0400000012',
-        canTrack: true, status: 'UPCOMING', source: 'MANUAL', address: '1 King St', ...patch } })
+        version: 3, canTrack: true, status: 'UPCOMING', source: 'MANUAL', address: '1 King St', ...patch } })
       await act(async () => { await r.root.findByType(SlideAction).props.onComplete() })
       expect(mockApi.post).not.toHaveBeenCalled()
       expect(alert).toHaveBeenCalledWith('Trip not started', expect.stringContaining('changed'))

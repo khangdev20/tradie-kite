@@ -328,9 +328,10 @@ export class JobService {
     orgId: string,
     targetStatus: JobStatus,
     expectedVersion?: number,
+    write?: { tx: DbTransaction; job: typeof jobs.$inferSelect },
   ) {
     const normalizedTarget = this.normalizeStatus(targetStatus)
-    const job = await this.getJobInOrg(jobId, orgId)
+    const job = write?.job ?? await this.getJobInOrg(jobId, orgId)
     const currentStatus = this.normalizeStatus(job.status as string)
     const currentVersion = Number(job.version ?? 1)
 
@@ -384,7 +385,7 @@ export class JobService {
       eq(jobs.version, expectedVersion ?? currentVersion),
     ]
 
-    const [updatedJob] = await db
+    const [updatedJob] = await (write?.tx ?? db)
       .update(jobs)
       .set(updateFields)
       .where(and(...predicates))
@@ -400,7 +401,7 @@ export class JobService {
     }
 
     if (normalizedTarget === 'COMPLETED') {
-      await PartnerWebhookService.enqueue(db, {
+      await PartnerWebhookService.enqueue(write?.tx ?? db, {
         orgId,
         type: 'job.completed',
         data: { jobId: updatedJob.id, status: updatedJob.status, version: updatedJob.version },

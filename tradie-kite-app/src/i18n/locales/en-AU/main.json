@@ -790,6 +790,11 @@
     "failed": "Couldn’t confirm your choice. Both versions are still available for review."
   },
   "fieldEditor": {
+    "reviewCall": "Review job",
+    "acceptCall": "Accept job",
+    "reviewTitle": "Review this job",
+    "reviewProfile": "Open the latest job in the correct profile before continuing.",
+    "reviewVersion": "The job has changed. Review the latest details before trying again.",
     "customer": "Customer",
     "shareTrip": "Share trip",
     "tapTrip": "Or tap to confirm",

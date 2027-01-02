@@ -1,12 +1,10 @@
 import { FastifyInstance, FastifyRequest } from 'fastify'
-import { createKeySchema, jobCreateBodySchema } from '@tradiemate/contracts'
+import { lockJob, commandVersion, checkVersion } from '../../services/job-command'
+import { createKeySchema, jobStatusSchema, jobCreateBodySchema } from '@tradiemate/contracts'
 import { z } from 'zod'
 import { requireAuth, requireOnboarded } from '../../middleware/auth.middleware'
 import { db } from '../../config/db'
-import { jobs } from '../../db/schema/jobs'
-import { eq, and } from 'drizzle-orm'
-import { JobService, JobStatus } from '../../services/job.service'
-import { EntitlementService } from '../../services/entitlement.service'
+import { JobService } from '../../services/job.service'
 import { PaymentService, parseExpectedAmount, requireManualMethod } from '../../services/payment.service'
 import { createInvoice, requireInvoiceKey, saveInvoiceSignature } from '../../services/invoice-write.service'
 import { requireTenant } from '../../utils/tenant'
@@ -104,51 +102,20 @@ export async function syncRoutes(fastify: FastifyInstance) {
           results.push({ action: item.action, status: 'SUCCESS' })
           syncedCount++
         } else if (item.action === 'UPDATE_STATUS') {
-          const { status, timestamp, expectedVersion } = item.payload
-          const normalizedStatus = JobService.normalizeStatus(status) as JobStatus
-          const versionHint = typeof expectedVersion === 'number' && Number.isInteger(expectedVersion)
-            ? expectedVersion
-            : undefined
-
-          const [job] = await db
-            .select({ updatedAt: jobs.updatedAt, status: jobs.status, version: jobs.version })
-            .from(jobs)
-            .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId)))
-            .limit(1)
-
-          if (!job) {
-            results.push({ action: 'UPDATE_STATUS', status: 'FAILED', error: 'Job not found' })
-            continue
+          const version = commandVersion(item.payload.expectedVersion)
+          const target = jobStatusSchema.safeParse(JobService.normalizeStatus(item.payload.status))
+          if (!target.success || target.data === 'COMMUTING') {
+            throw new AppError('Review this action online.', 422, 'INVALID_JOB_TRANSITION')
           }
-
-          // Until clients send expectedVersion, keep the legacy timestamp skip.
-          // Once expectedVersion is present, JobService CAS owns conflict detection.
-          if (versionHint === undefined && timestamp && !newJobs.has(item.payload.jobId)) {
-            const clientTime = new Date(timestamp)
-            if (job.updatedAt && job.updatedAt > clientTime) {
-              results.push({
-                action: 'UPDATE_STATUS',
-                status: 'SKIPPED',
-                error: 'Server version is newer',
-              })
-              continue
+          await db.transaction(async tx => {
+            const job = await lockJob(tx, request, jobId, true)
+            checkVersion(job.version, version)
+            if (version === undefined && !newJobs.has(item.payload.jobId) &&
+                !(item.payload.timestamp && job.updatedAt <= new Date(item.payload.timestamp))) {
+              throw new AppError('Review this job.', 409, 'JOB_VERSION_CONFLICT')
             }
-          }
-
-          try {
-            await JobService.transitionStatus(jobId, orgId, normalizedStatus, versionHint)
-          } catch (error) {
-            if (error instanceof AppError && error.code === 'JOB_VERSION_CONFLICT') {
-              results.push({
-                action: 'UPDATE_STATUS',
-                status: 'FAILED',
-                error: 'JOB_VERSION_CONFLICT',
-              })
-              continue
-            }
-            throw error
-          }
-
+            await JobService.transitionStatus(jobId, orgId, target.data, version, { tx, job })
+          })
           await markSyncProcessed(queueScope, item.idempotencyKey)
           if (completing) pendingCompletions.delete(jobId)
           results.push({ action: 'UPDATE_STATUS', status: 'SUCCESS' })
