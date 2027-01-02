@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Live GCP Dev Deploy Report — Business Panel tm-business-temp-00013-tov</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --surface: #FAFAF8;
+      --ink: #141916;
+      --muted: #5A5955;
+      --line: #E8E6E0;
+      --primary: #2E6B45;
+      --primary-soft: #EAF3DE;
+      --warn: #8A5203;
+      --warn-soft: #FAEEDA;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+    header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+    h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+    h2 { margin: 32px 0 12px; font-size: 18px; letter-spacing: -0.01em; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 13px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--ink); font-weight: 500;
+    }
+    .pill.ok { background: var(--primary-soft); border-color: #C7E2D2; color: var(--primary); }
+    .pill.warn { background: var(--warn-soft); border-color: #F2D8A7; color: var(--warn); }
+    .banner {
+      background: var(--warn-soft); border: 1px solid #F2D8A7; color: var(--warn);
+      border-radius: 6px; padding: 12px 16px; font-size: 13.5px; margin: 16px 0 24px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-weight: 600; color: var(--muted); background: var(--surface); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+      background: var(--surface); padding: 1px 5px; border-radius: 4px;
+      overflow-wrap: anywhere; word-break: break-word;
+    }
+    .shot-grid { display: grid; gap: 26px; }
+    figure { margin: 0; border-top: 1px solid var(--line); padding-top: 18px; }
+    figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+    figcaption { padding: 12px 2px 0; font-size: 13.5px; color: var(--ink); }
+    figcaption dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 8px 0 0; }
+    figcaption dt { font-weight: 600; color: var(--muted); }
+    figcaption dd { margin: 0; }
+    ul { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+    li { margin-bottom: 6px; }
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Live GCP Cloud Run Deploy Report — <code>tm-business-temp-00013-tov</code></h1>
+      <p>
+        Deployed the standalone Business Panel featuring the ADR-0188 collapsible white icon-rail sidebar
+        (<code>68px</code> ↔ <code>240px</code>) and top utility header (<code>Search ⌘K</code> +
+        <code>AccountMenu</code>) to Google Cloud Run (<code>australia-southeast1</code>) behind
+        <code>https://dev-sites.tradiekite.com.au</code>.
+      </p>
+      <div class="meta">
+        <span class="pill ok">LIVE ON GCP CLOUD RUN · 100% TRAFFIC</span>
+        <span class="pill">Revision: <code>tm-business-temp-00013-tov</code></span>
+        <span class="pill">Rollback Baseline: <code>tm-business-temp-00010-qim</code></span>
+        <span class="pill">Deployed Commit: <code>09f6569</code> (includes ADR-0188 <code>d41171c</code>)</span>
+      </div>
+    </header>
+
+    <div class="banner">
+      <strong>Simulated API Data Notice (Screenshots):</strong> Both screenshots below load the live HTML,
+      JavaScript, and CSS served directly by Cloud Run revision <code>tm-business-temp-00013-tov</code> via
+      <code>https://dev-sites.tradiekite.com.au</code>, while intercepting browser API requests to
+      <code>/api/auth/get-session</code> and <code>/v1/*</code> with synthetic fixtures
+      (<code>Mitchell Trade Services (Simulated)</code>) so no real credentials or customer data appear.
+      All HTTP checks in Section 2 ran unmocked against live endpoints.
+    </div>
+
+    <h2>1. Deployment Metadata</h2>
+    <table>
+      <thead>
+        <tr><th>Field</th><th>Value</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>GCP Project / Region</td><td><code>project-0054b952-b787-4bd8-bf5</code> · <code>australia-southeast1</code> (Sydney)</td></tr>
+        <tr><td>Cloud Run Service &amp; Live Revision</td><td><code>tm-business-temp</code> → <code>tm-business-temp-00013-tov</code> (100% traffic)</td></tr>
+        <tr><td>Rollback Baseline Revision</td><td><code>tm-business-temp-00010-qim</code></td></tr>
+        <tr><td>Public URL</td><td><code>https://dev-sites.tradiekite.com.au</code> (via Cloudflare Worker <code>tradiekite-dev-sites</code>)</td></tr>
+        <tr><td>Artifact Registry Image</td><td><code>australia-southeast1-docker.pkg.dev/project-0054b952-b787-4bd8-bf5/tm-business-temp/tm-business-temp:09f6569-20270102042615</code></td></tr>
+        <tr><td>Image Digest</td><td><code>sha256:96b4f095e59bd11a4577d80efc7e27994338c39a7eff8d79f880eba6d6de51ea</code></td></tr>
+        <tr><td>Deployed Commit</td><td><code>09f6569</code> (carries ADR-0188 implementation commit <code>d41171c</code> &amp; local QA <code>a018704</code>)</td></tr>
+        <tr><td>Website Add-on Flag</td><td><code>ENABLE_WEBSITE_ADDON=false</code> (verified <code>/v1/sites</code> returns <code>404</code>)</td></tr>
+        <tr><td>Temporary Resource Cleanup</td><td>Ephemeral build SA <code>tm-biz-build-1798863975</code> deleted, IAM bindings removed, GCS staging removed, temp tag <code>check-1798863975</code> removed, local temp directory deleted.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>2. Unmocked Live HTTP Verification</h2>
+    <table>
+      <thead>
+        <tr><th>Check</th><th>Endpoint</th><th>Expected</th><th>Observed</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Public health &amp; Neon Postgres</td>
+          <td><code>GET https://dev-sites.tradiekite.com.au/health</code></td>
+          <td><code>200</code>, <code>status=ok</code>, <code>postgres=ok</code></td>
+          <td><strong>PASS</strong> — <code>{"status":"ok","checks":{"postgres":"ok"}}</code></td>
+        </tr>
+        <tr>
+          <td>Auth guard on Panel API</td>
+          <td><code>GET https://dev-sites.tradiekite.com.au/v1/me</code></td>
+          <td><code>401</code></td>
+          <td><strong>PASS</strong> — <code>401</code></td>
+        </tr>
+        <tr>
+          <td>Website Add-on disabled</td>
+          <td><code>GET https://dev-sites.tradiekite.com.au/v1/sites</code></td>
+          <td><code>404</code></td>
+          <td><strong>PASS</strong> — <code>404</code></td>
+        </tr>
+        <tr>
+          <td>Direct Cloud Run origin blocked</td>
+          <td><code>GET https://tm-business-temp-i6xrytjl7q-ts.a.run.app/health</code></td>
+          <td><code>403</code></td>
+          <td><strong>PASS</strong> — <code>403</code></td>
+        </tr>
+        <tr>
+          <td>Candidate origin secret &amp; host guards</td>
+          <td><code>GET /health</code> (missing secret / wrong secret / evil host)</td>
+          <td><code>403</code> on all three</td>
+          <td><strong>PASS</strong> — <code>403</code> / <code>403</code> / <code>403</code></td>
+        </tr>
+        <tr>
+          <td>Sign-in redirect to Web Dev</td>
+          <td><code>GET /sign-in</code> (candidate smoke test)</td>
+          <td><code>302 → https://dev.tradiekite.com.au/sign-in</code></td>
+          <td><strong>PASS</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Live GCP Visual Verification Screenshots</h2>
+    <div class="shot-grid">
+      <figure>
+        <img src="live-gcp-overview-collapsed-1440.png" alt="Live GCP Cloud Run Business Panel Overview served from dev-sites.tradiekite.com.au showing the default 68px collapsed white icon-rail sidebar, dark circular TradieKite emblem, green bottom-left plus button, and top header with Search Cmd+K and AccountMenu" />
+        <figcaption>
+          <strong>Live GCP — Overview Default Collapsed Icon-Rail (<code>https://dev-sites.tradiekite.com.au/dashboard</code>)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Loaded live production bundle from <code>https://dev-sites.tradiekite.com.au/dashboard</code> in headless Chrome at <code>1440×960</code> (synthetic API stubs only).</dd>
+            <dt>Expected</dt>
+            <dd>Serve ADR-0188 collapsed <code>68px</code> white icon-rail sidebar, dark circular brand emblem, bottom green <code>+</code> button, solid white top header without <code>backdrop-blur</code>, and <code>0px</code> overflow.</dd>
+            <dt>Observed</dt>
+            <dd>Verified live DOM: <code>state: collapsed</code>, <code>sidebarWidth: 68px</code>, <code>sidebarBg: rgb(255, 255, 255)</code>, <code>headerHasBlur: false</code>, <code>overflowPx: 0</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="live-gcp-overview-expanded-1440.png" alt="Live GCP Cloud Run Business Panel Overview served from dev-sites.tradiekite.com.au with the sidebar expanded to 240px showing TradieKite wordmark, labeled nav groups, and full-width New job button" />
+        <figcaption>
+          <strong>Live GCP — Overview Expanded Sidebar State (<code>240px</code>)</strong>
+          <dl>
+            <dt>Action</dt>
+            <dd>Clicked <code>Expand sidebar</code> toggle on the live <code>https://dev-sites.tradiekite.com.au/dashboard</code> page.</dd>
+            <dt>Expected</dt>
+            <dd>Sidebar expands to <code>240px</code> displaying labeled navigation groups, distinct <em>SMS &amp; Automations</em> icon, and full-width <code>+ New job</code> button with <code>0px</code> horizontal overflow.</dd>
+            <dt>Observed</dt>
+            <dd>Verified live DOM: <code>state: expanded</code>, <code>sidebarWidth: 240px</code>, <code>overflowPx: 0</code>.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+    </div>
+
+    <h2>4. Unverified / Remaining Items</h2>
+    <ul>
+      <li><strong>Authenticated End-to-End Browser Login:</strong> Real user sign-in through <code>https://dev.tradiekite.com.au/sign-in</code> with live Core Auth session cookies was not automated in this report to avoid storing or using real account credentials; sign-in redirect (<code>302</code>) and <code>/v1/me</code> (<code>401</code>) were verified unmocked.</li>
+      <li><strong>Related Local QA Report:</strong> See <a href="../2027-01-02-business-panel-icon-rail-sidebar/index.html">ADR-0188 Local Icon-Rail QA Report</a> for full responsive (<code>320–1440px</code>) and flyout submenu evidence.</li>
+    </ul>
+  </div>
+</body>
+</html>

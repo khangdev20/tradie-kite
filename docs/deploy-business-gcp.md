@@ -4,12 +4,12 @@ Runbook triển khai và cập nhật **Business Panel độc lập** (`ENABLE_W
 
 Chạy từng khối trong **cùng một phiên Bash mới** từ thư mục gốc repo. Dừng ngay khi có lỗi. Không cần Docker local hay CI/CD. Không dùng quy trình này cho production.
 
-## Cấu hình Dev đã xác minh (01/01/2027)
+## Cấu hình Dev đã xác minh (02/01/2027)
 
 | Thành phần | Trạng thái / Giá trị hiện tại | Rollback baseline |
 |---|---|---|
 | GCP Project / Region | `project-0054b952-b787-4bd8-bf5` · `australia-southeast1` (Sydney) | — |
-| Business Panel Cloud Run | `tm-business-temp`, revision `tm-business-temp-00010-qim` (100% traffic, ADR-0173 Wave 4 + ADR-0175 + ADR-0176 Stage 2 + ADR-0182/0183 Airy SaaS), 0–1 instance, `1 vCPU / 1 GiB`, không Redis | `tm-business-temp-00007-vox` |
+| Business Panel Cloud Run | `tm-business-temp`, revision `tm-business-temp-00013-tov` (100% traffic, ADR-0188 collapsible icon-rail sidebar + ADR-0182/0183 + ADR-0173/0175/0176), 0–1 instance, `1 vCPU / 1 GiB`, không Redis | `tm-business-temp-00010-qim` |
 | Panel Cloud Run Origin | `https://tm-business-temp-i6xrytjl7q-ts.a.run.app` (chặn truy cập trực tiếp bằng `403 FORBIDDEN_ORIGIN`) | — |
 | Panel Secret Manager | `tm-business-temp-env` version `1`, mount `/secrets/business/env.json` | Version `1` |
 | Cloudflare Worker | `tradiekite-dev-sites` (version `53c340fb-dbde-4f41-b23d-7eee9acf1c91`), Custom Domain `https://dev-sites.tradiekite.com.au`, `workers_dev: false`, `preview_urls: false` | Rollback bằng `wrangler rollback` |
