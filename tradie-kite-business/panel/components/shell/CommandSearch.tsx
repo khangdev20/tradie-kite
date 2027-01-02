@@ -167,19 +167,19 @@ export function CommandSearch({ items, onAction, variant = 'sidebar' }: CommandS
           aria-haspopup="dialog"
           aria-expanded={open}
           className={cn(
-            'inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-surface-container px-3 text-sm text-muted-foreground transition-colors duration-150 outline-none',
-            'hover:bg-surface-container-muted hover:text-foreground',
-            'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25',
-            'w-11 justify-center px-0 sm:w-56 sm:justify-between sm:px-3 lg:w-64',
+            'inline-flex min-h-11 items-center gap-2 rounded-lg border border-transparent bg-surface-container/85 px-3 text-sm text-muted-foreground transition-colors duration-150 outline-none',
+            'hover:border-border hover:bg-surface-container hover:text-foreground',
+            'focus-visible:border-ring focus-visible:bg-background focus-visible:ring-[3px] focus-visible:ring-ring/25',
+            'w-11 justify-center px-0 sm:w-60 sm:justify-between sm:px-3 lg:w-72',
           )}
         >
           <span className="inline-flex min-w-0 items-center gap-2">
             <Search className="size-4 shrink-0" aria-hidden="true" />
-            <span className="hidden truncate sm:inline">Search pages and actions…</span>
+            <span className="hidden truncate sm:inline">Search</span>
           </span>
           <kbd
             aria-hidden="true"
-            className="hidden shrink-0 rounded-sm border border-border bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline-block"
+            className="hidden shrink-0 rounded border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline-block"
           >
             ⌘K
           </kbd>

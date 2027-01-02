@@ -1,17 +1,17 @@
 # ADR-0188: Business Panel Collapsible Icon-Rail Sidebar & Top Utility Header
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
-- [ ] Replace the current always-expanded `#FAFAF8` Airy SaaS sidebar (from ADR-0183) with a sleek, collapsible **white icon-rail sidebar** (`68px` collapsed default ↔ `240px` expanded, persisted in `sidebar_state` cookie and toggleable via button or `⌘B` / `Ctrl+B`), modeled on the owner's uploaded reference.
-- [ ] Adopt the reference sidebar anatomy: top circular dark brand emblem (`42×42px` `#141916` circle with white TradieKite kite mark), clean vertical outline icon stack (`lucide-react`) with a top-right Forest Green active indicator dot, instant tooltips + accessible flyout popovers for grouped routes (`Customers`, `Reports`) when collapsed, and a signature **green rounded-square `+` Quick-Create button** pinned at the bottom (`+ New job`, expanding into a labeled primary button when the rail is open).
-- [ ] Move the `Search ⌘K` (`CommandSearch`) pill trigger and the `AccountMenu` profile pill (`Avatar + Org name + Role + chevron`) from the sidebar back into the solid `#FFFFFF` `56px` top header bar (matching the uploaded reference layout) so the collapsed `68px` rail stays uncluttered.
-- [ ] Keep all existing Business Panel routes, Owner vs Manager role isolation, mobile `< 768px` drawer sheet, Website Add-on deferral (ADR-0173), and zero-remnant / no-`backdrop-blur` constraints intact without changing any backend or API contract.
+- [x] Replace the current always-expanded `#FAFAF8` Airy SaaS sidebar (from ADR-0183) with a sleek, collapsible **white icon-rail sidebar** (`68px` collapsed default ↔ `240px` expanded, persisted in `sidebar_state` cookie and toggleable via button or `⌘B` / `Ctrl+B`), modeled on the owner's uploaded reference.
+- [x] Adopt the reference sidebar anatomy: top circular dark brand emblem (`42×42px` `#141916` circle with white TradieKite kite mark), clean vertical outline icon stack (`lucide-react`) with a top-right Forest Green active indicator dot, instant tooltips + accessible flyout popovers for grouped routes (`Customers`, `Reports`) when collapsed, and a signature **green rounded-square `+` Quick-Create button** pinned at the bottom (`+ New job`, expanding into a labeled primary button when the rail is open).
+- [x] Move the `Search ⌘K` (`CommandSearch`) pill trigger and the `AccountMenu` profile pill (`Avatar + Org name + Role + chevron`) from the sidebar back into the solid `#FFFFFF` `56px` top header bar (matching the uploaded reference layout) so the collapsed `68px` rail stays uncluttered.
+- [x] Keep all existing Business Panel routes, Owner vs Manager role isolation, mobile `< 768px` drawer sheet, Website Add-on deferral (ADR-0173), and zero-remnant / no-`backdrop-blur` constraints intact without changing any backend or API contract.
 
 ## Serious impacts
-- [ ] **Discoverability of nested routes (`Customers → Directory / Reviews / Repeat work` and `Reports → BAS & GST / Insights & Digest / Monday Digest`) in collapsed icon-rail mode.** Provide an accessible click/keyboard popover menu for parent items with children when collapsed, plus keep all routes one keystroke away via `⌘K` search and visible inline when the rail is expanded.
-- [ ] **Small icon hit targets or ambiguous icon-only buttons for keyboard, touch, and screen-reader users.** Enforce minimum `44×44px` interactive hit targets on every rail icon, collapse toggle, and bottom `+` action; pair every icon-only control with an accessible name (`aria-label` / visible `sr-only` text), instant hover/focus Tooltip, and `aria-current="page"` so state is never communicated by the dot color alone.
-- [ ] **Shell test updates required because ADR-0183 tests assert `CommandSearch` and `AccountMenu` live inside `[data-slot="sidebar"]` and default desktop state is `expanded`.** Update `panel/components/shell/shell.test.tsx` explicitly to verify collapsed default, expand/collapse toggle, `⌘B` / `⌘K` input-guard behavior, popover sub-menus, topbar search/account placement, and mobile drawer access.
+- [x] **Discoverability of nested routes (`Customers → Directory / Reviews / Repeat work` and `Reports → BAS & GST / Insights & Digest / Monday Digest`) in collapsed icon-rail mode.** Provide an accessible click/keyboard popover menu for parent items with children when collapsed, plus keep all routes one keystroke away via `⌘K` search and visible inline when the rail is expanded.
+- [x] **Small icon hit targets or ambiguous icon-only buttons for keyboard, touch, and screen-reader users.** Enforce minimum `44×44px` interactive hit targets on every rail icon, collapse toggle, and bottom `+` action; pair every icon-only control with an accessible name (`aria-label` / visible `sr-only` text), instant hover/focus Tooltip, and `aria-current="page"` so state is never communicated by the dot color alone.
+- [x] **Shell test updates required because ADR-0183 tests assert `CommandSearch` and `AccountMenu` live inside `[data-slot="sidebar"]` and default desktop state is `expanded`.** Update `panel/components/shell/shell.test.tsx` explicitly to verify collapsed default, expand/collapse toggle, `⌘B` / `⌘K` input-guard behavior, popover sub-menus, topbar search/account placement, and mobile drawer access.
 
 ## Metadata
 - **Date created:** 2027-01-02
@@ -93,7 +93,7 @@
 ---
 
 ## 5. Human Sign-off
-- **Decision:** `PENDING_HUMAN_APPROVAL`
-- **Approver:** `<Pending>`
-- **Date approved:** `<Pending>`
-- **Notes / Attached conditions:** `<Pending review>`
+- **Decision:** `APPROVED`
+- **Approver:** Project owner (direct chat confirmation: "approve")
+- **Date approved:** `2027-01-02`
+- **Notes / Attached conditions:** Implement the collapsible white icon-rail sidebar (`68px` collapsed default ↔ `240px` expanded) and companion top utility header across `tradie-kite-business/panel`.

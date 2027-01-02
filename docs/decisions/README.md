@@ -20,7 +20,8 @@ Build the Panel independently of the Website Add-on. [The repository priority](.
 | [ADR-0179 (Light Dashboard)](./archive/2027-01-01-business-panel-light-dashboard.md) | `REJECTED` | Archived — superseded by ADR-0182 (Stitch `TradieKite Field-Clarity`). |
 | [ADR-0180](./2027-01-01-business-panel-missed-call-sms-preferences.md) | `APPROVED` | Persist STOP across profiles and gate missed-call SMS in Core. Automation remains off. |
 | [ADR-0182](./2027-01-01-business-panel-stitch-field-clarity.md) | `APPROVED` | Field-Clarity, ⌘K search, Lucide icons and ChronoKit theme. ADR-0183 updates the shell and surfaces. |
-| [ADR-0183](./2027-01-01-business-panel-airy-saas-flat-surface.md) | `APPROVED` | Current flat workspace and sidebar. [Implementation evidence](../qa/2027-01-01-business-panel-airy-saas/index.html). |
+| [ADR-0183](./2027-01-01-business-panel-airy-saas-flat-surface.md) | `APPROVED` | Flat workspace canvas (sidebar & header superseded by ADR-0188). [Implementation evidence](../qa/2027-01-01-business-panel-airy-saas/index.html). |
+| [ADR-0188](./2027-01-02-business-panel-collapsible-icon-rail-sidebar.md) | `APPROVED` | Collapsible white icon-rail sidebar (`68px` ↔ `240px`), bottom green `+` action, and top utility header (`Search ⌘K` + `AccountMenu`). |
 
 ## Purpose
 - Apply the **Pre-Decision Gate**: Prevent an agent or developer from writing code hastily before there is agreement on the architecture, trade-offs, and accessibility (A11y) experience.

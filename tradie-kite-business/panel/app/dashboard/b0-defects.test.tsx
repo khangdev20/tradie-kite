@@ -255,7 +255,7 @@ describe('D12: no invented workspace data', () => {
     renderPage(<DashboardShell><p>Body</p></DashboardShell>)
     const nav = within(screen.getByRole('navigation', { name: 'Control panel' }))
     for (const name of ['Payments', 'Reports']) {
-      expect(!!nav.queryByRole('link', { name })).toBe(role === 'owner')
+      expect(!!(nav.queryByRole('link', { name }) ?? nav.queryByRole('button', { name }))).toBe(role === 'owner')
     }
     for (const name of ['Sites', 'Edit site', 'Templates', 'Domain', 'Traffic']) {
       expect(nav.queryByRole('link', { name })).toBeNull()

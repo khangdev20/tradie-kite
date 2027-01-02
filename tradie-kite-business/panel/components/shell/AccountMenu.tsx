@@ -68,26 +68,24 @@ export function AccountMenu({
           aria-label={`${account.name} (${account.meta})`}
           onClick={(event) => { if (event.detail === 0) setOpen(value => !value) }}
           className={cn(
-            'flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-2 py-1 text-left text-sm transition-colors duration-150 outline-none',
-            'hover:bg-surface-container',
+            'flex min-h-11 items-center gap-2.5 rounded-full border border-transparent bg-transparent px-1.5 py-1 text-left text-sm transition-colors duration-150 outline-none',
+            'hover:border-border hover:bg-surface-container/70',
             'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25',
-            fullWidth ? 'w-full rounded-md px-2.5' : 'max-w-full shrink-0 pr-2.5',
+            fullWidth ? 'w-full rounded-md border-border bg-card px-2.5' : 'max-w-full shrink-0 sm:pr-2.5',
           )}
         >
-          <Avatar className="size-7 rounded-full">
+          <Avatar className="size-8 rounded-full">
             <AvatarFallback className="rounded-full bg-primary-container text-xs font-semibold text-primary-container-foreground">
               {account.initials}
             </AvatarFallback>
           </Avatar>
           <span className={cn('min-w-0', fullWidth ? 'flex-1' : 'hidden sm:block')}>
-            <span className="block max-w-36 truncate text-[13px] font-medium leading-tight text-foreground">
+            <span className="block max-w-36 truncate text-[13px] font-semibold leading-tight text-foreground">
               {account.name}
             </span>
-            {fullWidth && (
-              <span className="block truncate text-xs leading-tight text-muted-foreground">
-                {account.meta}
-              </span>
-            )}
+            <span className="block truncate text-[11px] leading-tight text-muted-foreground">
+              {account.meta}
+            </span>
           </span>
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>

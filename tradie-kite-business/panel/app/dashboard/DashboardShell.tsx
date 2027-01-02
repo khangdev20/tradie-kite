@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
-import { Bell, Clock } from 'lucide-react'
+import { Bell, Clock, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { NewJobForm } from '../../components/new-job'
 import { AccountMenu } from '../../components/shell/AccountMenu'
 import { CommandSearch, type CommandSearchItem } from '../../components/shell/CommandSearch'
@@ -16,7 +16,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '../../components/ui/breadcrumb'
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '../../components/ui/sidebar'
+import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '../../components/ui/sidebar'
 import { usePanelSession, usePanelSessionActions } from '../panel-session'
 import { panelWorkspace } from '../../lib/workspace'
 import { editorHref, webHomeHref } from './_links'
@@ -76,7 +76,7 @@ function panelNavigation(owner: boolean, showWebsite: boolean): PanelNavGroup[] 
     label: 'Workspace',
     items: [
       { label: 'Team & Licences', href: '/dashboard/team', icon: 'users' },
-      { label: 'SMS & Automations', href: '/dashboard/settings/sms', icon: 'settings' },
+      { label: 'SMS & Automations', href: '/dashboard/settings/sms', icon: 'sms' },
       ...(owner ? [{ label: 'Settings', href: '/dashboard/settings', icon: 'settings' as const }] : []),
     ],
   })
@@ -193,6 +193,26 @@ const routeTitles: Record<string, { label: string; group: string }> = {
   '/dashboard/templates/buy': { label: 'Template purchase', group: 'Website' },
 }
 
+function DesktopSidebarToggle() {
+  const { open, toggleSidebar } = useSidebar()
+  return (
+    <button
+      type="button"
+      onClick={toggleSidebar}
+      aria-label={open ? 'Collapse sidebar' : 'Expand sidebar'}
+      aria-expanded={open}
+      aria-controls="panel-sidebar"
+      className="hidden size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 outline-none hover:bg-surface-container hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/25 md:inline-flex"
+    >
+      {open ? (
+        <PanelLeftClose className="size-[18px]" aria-hidden="true" />
+      ) : (
+        <PanelLeftOpen className="size-[18px]" aria-hidden="true" />
+      )}
+    </button>
+  )
+}
+
 export function DashboardShell({ children }: { children: ReactNode }) {
   const session = usePanelSession()
   const { signOut, signingOut, notice } = usePanelSessionActions()
@@ -209,7 +229,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     : routeTitles[pathname] ?? { label: 'Business Panel', group: 'Workspace' }
 
   return (
-    <SidebarProvider className="min-h-dvh bg-background">
+    <SidebarProvider defaultOpen={false} className="min-h-dvh bg-background">
       <a
         href="#panel-main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring"
@@ -221,42 +241,32 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         groups={groups}
         pathname={pathname}
         backHref={webHomeHref}
-        quickSearch={
-          <CommandSearch
-            variant="sidebar"
-            items={searchItems}
-            onAction={(actionId) => {
-              if (actionId === 'new-job') setNewJobOpen(true)
-            }}
-          />
-        }
-        accountFooter={
-          <AccountMenu
-            account={workspace}
-            align="start"
-            side="top"
-            fullWidth
-            onSignOut={() => { void signOut() }}
-            signingOut={signingOut}
-          />
-        }
+        onNewJob={() => setNewJobOpen(true)}
       />
 
       <SidebarInset className="min-w-0 flex-1 overflow-x-clip bg-background">
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2">
             <SidebarTrigger
-              className="size-11 shrink-0 rounded-md border border-border bg-background text-muted-foreground hover:bg-surface-container hover:text-foreground md:hidden"
+              className="size-11 shrink-0 rounded-lg border border-border bg-background text-muted-foreground hover:bg-surface-container hover:text-foreground md:hidden"
               aria-label="Menu"
             />
-            <Breadcrumb className="min-w-0">
+            <DesktopSidebarToggle />
+            <CommandSearch
+              variant="topbar"
+              items={searchItems}
+              onAction={(actionId) => {
+                if (actionId === 'new-job') setNewJobOpen(true)
+              }}
+            />
+            <Breadcrumb className="ml-2 hidden min-w-0 lg:flex">
               <BreadcrumbList className="flex-nowrap">
-                <BreadcrumbItem className="hidden sm:inline-flex">
+                <BreadcrumbItem>
                   <BreadcrumbLink asChild className="text-muted-foreground hover:text-foreground">
                     <Link href="/dashboard">{current.group}</Link>
                   </BreadcrumbLink>
                 </BreadcrumbItem>
-                <BreadcrumbSeparator className="hidden sm:inline-flex" />
+                <BreadcrumbSeparator />
                 <BreadcrumbItem className="min-w-0">
                   <BreadcrumbPage className="truncate font-semibold text-foreground">
                     {current.label}
@@ -266,18 +276,25 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </Breadcrumb>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            <span className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground sm:inline-flex">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <span className="mr-1 hidden items-center gap-1.5 text-xs font-medium text-muted-foreground xl:inline-flex">
               <Clock className="size-3.5" aria-hidden="true" />
               <span>{session.timezone ?? 'Australia/Brisbane'}</span>
             </span>
             <Link
               href="/dashboard#attention"
               aria-label="Needs attention notifications"
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors duration-150 outline-none hover:bg-surface-container hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-container/60 text-muted-foreground transition-colors duration-150 outline-none hover:bg-surface-container hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/25"
             >
-              <Bell className="size-4" aria-hidden="true" />
+              <Bell className="size-[18px]" aria-hidden="true" />
             </Link>
+            <AccountMenu
+              account={workspace}
+              align="end"
+              side="bottom"
+              onSignOut={() => { void signOut() }}
+              signingOut={signingOut}
+            />
           </div>
         </header>
 

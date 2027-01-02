@@ -75,18 +75,18 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* TradieKite Airy SaaS Field-Clarity theme tokens (ADR-0182 + ADR-0183 · Stitch 16908565270069993817). */
+/* TradieKite Field-Clarity + Collapsible Icon-Rail Shell tokens (ADR-0182 + ADR-0183 + ADR-0188). */
 :root {
   color-scheme: light;
   --radius: 0.375rem;
 
-  /* Pure white main workspace canvas; warm sunlit #FAFAF8 reserved for sidebar & subtle hairline strips. */
+  /* Crisp white workspace and collapsible icon-rail sidebar separated by subtle hairlines. */
   --background: #FFFFFF;
-  --foreground: #1A1A1A;
+  --foreground: #141916;
   --card: #FFFFFF;
-  --card-foreground: #1A1A1A;
+  --card-foreground: #141916;
   --popover: #FFFFFF;
-  --popover-foreground: #1A1A1A;
+  --popover-foreground: #141916;
 
   --primary: #2E6B45;
   --primary-foreground: #FFFFFF;
@@ -95,12 +95,12 @@
   --primary-container-foreground: #2E6B45;
 
   --secondary: #F4F3EF;
-  --secondary-foreground: #1A1A1A;
+  --secondary-foreground: #141916;
   --muted: #F4F3EF;
   --muted-foreground: #5A5955;
   --surface-subtle: #FAFAF8;
   --surface-container: #F4F3EF;
-  --surface-container-muted: #F1EFE8;
+  --surface-container-muted: #EFECE6;
   --accent: #EAF3DE;
   --accent-foreground: #2E6B45;
   --sage: #A7C7B2;
@@ -135,13 +135,13 @@
   --chart-4: #8A5203;
   --chart-5: #5A5955;
 
-  --sidebar: #FAFAF8;
-  --sidebar-foreground: #1A1A1A;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #141916;
   --sidebar-primary: #2E6B45;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #EAF3DE;
-  --sidebar-accent-foreground: #2E6B45;
-  --sidebar-border: #E8E6E0;
+  --sidebar-accent: #F4F3EF;
+  --sidebar-accent-foreground: #141916;
+  --sidebar-border: #EAE8E3;
   --sidebar-ring: #2E6B45;
 }
 
