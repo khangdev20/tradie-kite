@@ -82,7 +82,7 @@ APPROVED · Có code hoặc test liên quan. Kiểm tra theo chặng trong basel
 | [ADR-0123 · Lịch, offline và Xero](2026-12-28-calendar-offline-xero-and-release.md) | Thử mất mạng và kết nối lại, tổ chức Xero thử, mỗi chứng từ đúng một lần. | [Test Core](../../tradie-kite-api/tests/integration/xero-delivery.test.ts) |
 | [ADR-0126 · Phân phối và worker](2026-12-29-ios-push-customer-links-and-worker.md) | Quyền iOS, push, deep link, lịch worker và nhà cung cấp trên bản phân phối. | [QA](../qa/2026-12-29-delivery.md) |
 | [ADR-0131 · Khôi phục Tap to Pay](2026-12-29-tap-to-pay-recovery.md) | Có logic khôi phục. Thiếu bằng chứng quyền và giao dịch thử trên máy thật. | [Test app](../../tradie-kite-app/__tests__/screens/invoices.payment.test.tsx) |
-| [ADR-0187 · Phiên bản job, quyền và đồng bộ](2027-01-02-job-lifecycle-p0-a.md) | TRAD-258 · Đã duyệt A1–A4. Kiểm tra nâng cấp, hai máy, offline, quyền và ngày hẹn trên bản phát hành. | [Đối chiếu V10](../design/2027-01-02-job-lifecycle-audit/index.html#V10) |
+| [ADR-0187 · Phiên bản job, quyền và đồng bộ](2027-01-02-job-lifecycle-p0-a.md) | TRAD-258 · A1–A4 tại `5953dfc` đã qua kiểm thử cục bộ. Còn nâng cấp, hai máy thật, trợ năng, mạng và quyền trên staging. | [QA Android và Core](../qa/2027-01-02-job-lifecycle-p0-a/index.html) · [Đối chiếu V10](../design/2027-01-02-job-lifecycle-audit/index.html#V10) |
 
 ## Business Panel và Core dùng chung · 14
 

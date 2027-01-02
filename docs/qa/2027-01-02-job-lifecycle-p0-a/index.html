@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAD-258 · Kiểm thử vòng đời job · P0 đợt A</title>
+<style>
+:root{color-scheme:light;--ink:#132d27;--muted:#465d57;--brand:#104c3b;--line:#d1e0da;--soft:#edf6f1}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#fcfdfc}
+main,header{max-width:1116px;margin:auto;padding:0 clamp(18px,4vw,48px)}
+header{padding-top:44px;padding-bottom:18px}
+h1,h2,h3{line-height:1.15;letter-spacing:-.026em;margin:0 0 16px;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,56px);max-width:23ch}
+h2{font-size:clamp(25px,3vw,32px)}
+h3{font-size:21px;margin-bottom:8px}
+p{margin:0 0 14px;max-width:83ch}
+.eyebrow{font-size:14px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--brand)}
+nav{display:flex;flex-wrap:wrap;gap:6px 24px}
+a{color:#105540;font-weight:600;text-underline-offset:4px}
+nav a{display:inline-flex;align-items:center;min-height:44px}
+a:focus-visible{outline:3px solid #93510a;outline-offset:4px}
+section{border-top:1px solid var(--line);padding:34px 0 38px;scroll-margin-top:10px}
+code{font-size:.88em;overflow-wrap:anywhere;background:var(--soft);padding:2px 5px;border-radius:5px}
+.metrics,.photos,.matrix{display:grid;gap:18px}
+.metrics,.photos{grid-template-columns:repeat(3,minmax(0,1fr))}
+.metrics{padding:20px;background:var(--brand);color:white;border-radius:14px;margin:8px 0 28px}
+.metrics strong{font-size:clamp(26px,3vw,34px);line-height:1.18;display:block;letter-spacing:-.022em;font-variant-numeric:tabular-nums}
+.matrix{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 34px}
+article{border-top:3px solid #90bcac;padding-top:14px}
+article p,figcaption,.muted{color:var(--muted);font-size:16px}
+article em{font-weight:650;color:var(--brand);font-style:normal}
+figure{margin:0;min-width:0}
+figure a{display:block}
+figure img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}
+figcaption{padding-top:12px}
+figcaption b{color:var(--ink);display:block;margin-bottom:4px}
+.photos{margin-top:22px}
+.two{max-width:780px;grid-template-columns:repeat(2,minmax(0,1fr))}
+li{margin-bottom:7px}
+ul,ol{margin:10px 0;padding-left:23px}
+.callout{background:#fcf3e6;border-left:4px solid #9a580d;padding:18px 22px;margin-top:24px}
+.callout p:last-child,article p:last-child{margin-bottom:0}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;color:var(--muted);padding:22px 0 40px;font-size:15px}
+@media(max-width:700px){.photos,.matrix{grid-template-columns:1fr}.photos{max-width:368px;margin:20px auto}.metrics{gap:12px;grid-template-columns:1fr}.metrics div{display:flex;align-items:baseline;gap:12px}.metrics strong{min-width:7ch}section{padding:26px 0}header{padding-top:28px}}
+@media print{nav,footer{display:none}section,figure{break-inside:avoid}.photos img{max-height:47vh;object-fit:contain}}
+</style>
+</head>
+<body>
+<header id="top">
+<p class="eyebrow">TradieKite · TRAD-258 · ADR-0187 · 02/01/2027</p>
+<h1>Giữ đúng lịch và trạng thái khi hai máy cùng sửa job</h1>
+<p>Máy A dời lịch từ 09:00 sang 13:00. Máy B vẫn đang xem lịch cũ. Core từ chối lệnh bắt đầu trên lịch 09:00 và cho thợ xem giờ mới trước khi quyết định. Ghi chú đang viết vẫn còn.</p>
+<nav aria-label="Mục lục"><a href="#rules">Bốn bước</a><a href="#review">Đối chiếu</a><a href="#zones">Múi giờ</a><a href="#large">Chữ lớn</a><a href="#checks">Kiểm thử</a><a href="#release">Trước phát hành</a></nav>
+</header>
+<main>
+<div class="metrics" aria-label="Kết quả kiểm thử cục bộ"><div><strong>839/839</strong>Core API</div><div><strong>976/976</strong>Ứng dụng</div><div><strong>464/464</strong>UI Native</div></div>
+<section id="rules">
+<h2>Phạm vi đã triển khai</h2>
+<p>Duyệt tại <code>8cb73ac</code>. Bản kiểm tra cuối <code>5953dfc</code> bổ sung tra cứu kết quả chuyến đi, kiểm quyền khi ghi lịch và tải lại các danh sách khi có xung đột.</p>
+<div class="matrix">
+<article><h3>A1 · Kiểm tra trước khi ghi</h3>
+<p><code>c4ebddd</code> · 10.08, 13.02, 13.04</p>
+<p><em>Hard rule.</em> Giữ đúng tài khoản, tổ chức, hồ sơ và phiên bản. V10 cho kết quả 409 với v7 sau khi dời lịch, 422 khi thiếu phiên bản ở chế độ bắt buộc. Xác nhận lại v8 mới ghi v9.</p>
+<p><em>Soft rule.</em> Mở chi tiết từ thông báo cuộc gọi để xem và xác nhận. Bỏ phản hồi muộn khi đổi hồ sơ.</p></article>
+<article><h3>A2 · Một kết quả cho mỗi lệnh</h3>
+<p><code>68de5f9</code> · 13.03</p>
+<p><em>Hard rule.</em> Lưu kết quả trong cùng giao dịch với thay đổi. Khóa có hạn 30 ngày. Dùng lại khóa với nội dung khác bị từ chối. Phát lại đúng khóa trả phiên bản đã ghi và trạng thái mới nhất.</p>
+<p><em>Soft rule.</em> Khi mất phản hồi, app có thể tra kết quả chuyến đi qua Job. SMS chưa rõ vẫn được ghi là chưa rõ. Đã thử với dịch vụ giả lập.</p></article>
+<article><h3>A3 · Xử lý lệnh chờ</h3>
+<p><code>83475ae</code> · 10.08, 13.02, 13.05</p>
+<p><em>Hard rule.</em> Lệnh thiếu phiên bản hoặc bị từ chối phải chờ xử lý. Giữ nháp hóa đơn khi chưa xác nhận hoàn tất. Chữ ký chờ lưu chỉ giữ khoản thu liên quan. Ghi chú và ảnh được xử lý riêng.</p>
+<p><em>Soft rule.</em> Từ Offline &amp; sync mở đúng job. Đích đã đạt thì gỡ lệnh trạng thái. Nếu khác, cho xem bản mới, xác nhận lại khi hợp lệ, bỏ riêng lệnh cũ hoặc quay lại sau.</p></article>
+<article><h3>A4 · Ngày tại nơi hẹn</h3>
+<p><code>0a982a9</code> · 13.06</p>
+<p><em>Hard rule.</em> Migration <code>0038</code> bổ sung <code>jobs.appointment_timezone</code> tùy chọn. 23:30 ngày 30/12 ở Brisbane vẫn thuộc 30/12 dù Sydney đã sang 31/12. Today, Jobs, Schedule và số thứ tự điểm dừng dùng ngày tại nơi hẹn.</p>
+<p><em>Soft rule.</em> Có thể đổi vùng khi chốt lịch. Lịch cũ vẫn giữ thời điểm gốc, app ghi rõ khi dùng giờ máy. Giữ cách tính hạn hóa đơn theo tổ chức và báo cáo tiền theo Sydney.</p></article>
+</div></section>
+<section id="review"><h2>Đối chiếu thay đổi ngay trong Job</h2>
+<p>Ảnh chụp trực tiếp trên máy ảo Android Pixel 9, 1080 × 2424. Dùng APK debug và Metro nạp hai thành phần React Native thật <code>JobStatusReview</code> và <code>AppointmentZone</code> trong màn kiểm thử riêng. Dữ liệu mẫu, theme Forest. Chạm ảnh để xem đúng kích thước.</p><div class="photos two"><figure><a href="review.png"><img src="review.png" alt="Job Tap repair hiển thị lịch cũ 09:00, lịch mới 13:00 tại Brisbane và lệnh In progress còn chờ."></a><figcaption><b>Mở lệnh xung đột</b>Cần phân biệt bản đã lưu và lệnh chờ. Màn hình hiển thị Confirmed, cả hai giờ hẹn, vùng và lựa chọn áp dụng lại.</figcaption></figure>
+<figure><a href="confirm.png"><img src="confirm.png" alt="Hộp xác nhận có Cancel và Discard my status change."></a><figcaption><b>Chọn bỏ thay đổi</b>Cần xác nhận trước khi bỏ. Hộp thoại nêu rõ chỉ bỏ lệnh trạng thái và giữ nháp. Bấm Back đóng hộp thoại.</figcaption></figure></div></section><section id="zones"><h2>Giờ lặp và giờ không tồn tại</h2><p>Hai trường hợp đổi giờ mùa hè ở Sydney. Core kiểm tra giờ địa phương và độ lệch UTC của chính thời điểm đó.</p><div class="photos "><figure><a href="fold.png"><img src="fold.png" alt="Hai lựa chọn 02:30 ở Sydney, lần đầu UTC+11, lần sau UTC+10."></a><figcaption><b>Chọn 02:30 ngày 04/04/2027</b>Cần phân biệt hai thời điểm. Hiện hai lựa chọn UTC+11 và UTC+10, chưa chọn sẵn.</figcaption></figure>
+<figure><a href="selected.png"><img src="selected.png" alt="Lần 02:30 thứ hai được tô xanh và ghi lại UTC+10 bằng chữ bên dưới."></a><figcaption><b>Chạm lần thứ hai</b>Cần đọc được giờ đã chọn. Dòng xác nhận ghi 04/04/2027, 02:30 và UTC+10.</figcaption></figure>
+<figure><a href="gap.png"><img src="gap.png" alt="Cảnh báo giờ 02:30 ngày 03/10/2027 không tồn tại tại Sydney."></a><figcaption><b>Chọn 02:30 ngày 03/10/2027</b>Cần chọn giờ khác. Có cảnh báo, không có thời điểm hợp lệ để gửi. Ca tích hợp kiểm tra Core trả 422.</figcaption></figure></div></section><section id="large"><h2>Chữ 200% trên màn hẹp</h2><p>Máy ảo Android ở 864 × 1872, mật độ 420 dpi. Kiểm tra bằng thao tác chạm, cuộn và Back. Chưa kiểm thử bằng trình đọc màn hình.</p><div class="photos "><figure><a href="large.png"><img src="large.png" alt="Tiêu đề, trạng thái và hai giờ hẹn tự xuống dòng trên chiều rộng khoảng 329 dp."></a><figcaption><b>Tăng cỡ chữ lên 200%</b>Cần đọc được ngày, giờ và vùng. Cả hai lịch xuống dòng, không chồng chữ.</figcaption></figure>
+<figure><a href="large-actions.png"><img src="large-actions.png" alt="Hai nút Apply In progress và Discard my status change xếp dọc."></a><figcaption><b>Cuộn tới các nút xử lý</b>Cần tiếp cận được hai lựa chọn. Cả hai nhãn xuống dòng và hiện đủ sau khi cuộn.</figcaption></figure>
+<figure><a href="large-dialog.png"><img src="large-dialog.png" alt="Hộp thoại xác nhận chữ lớn với hai hành động tách dòng."></a><figcaption><b>Mở lại hộp xác nhận</b>Cần đọc rõ nội dung và có thể hủy. Hai lựa chọn hiển thị đầy đủ, Back đóng an toàn.</figcaption></figure></div></section><section id="checks"><h2>Kết quả kiểm thử cục bộ</h2>
+<p>macOS 27.3, Node 24.14.0. Core dùng PostgreSQL 15.17 và Redis 8.8.0 tạm. Kiểm thử dùng dữ liệu giả lập và các dịch vụ ngoài được mô phỏng. Không gửi SMS hay thu tiền thật.</p>
+<ul>
+<li>Core chạy <code>npm test</code> với Vitest xuất JSON, trên cơ sở dữ liệu mới đã áp dụng migration 0038. Kết quả 839/839. Một lần chạy dùng lại dữ liệu tạm bị lẫn hàng chờ dọn tài khoản. Lần chạy độc lập đã qua.</li>
+<li>App và UI Native chạy <code>npm test -- --runInBand --watchman=false</code>. Đã sửa các mock hồ sơ trả đối tượng mới ở mỗi lần render để mô phỏng đúng cách chọn trạng thái. Cả hai bộ kiểm thử chạy hết.</li>
+<li>Kiểm tra kiểu tại contracts, API, app và UI Native đều đạt. Lint app còn 11 cảnh báo, 0 lỗi. Xuất lại OpenAPI Core rồi so từng byte cho kết quả trùng khớp.</li>
+</ul>
+<figure><a href="checks.png"><img src="checks.png" alt="Số liệu Vitest, kết quả Jest, cảnh báo ESLint, mã thoát các lệnh kiểm tra kiểu và so OpenAPI."></a><figcaption><b>Đối chiếu các lần chạy cuối tại 5953dfc</b>Ảnh chụp kết quả đã lọc từ tệp JSON của Vitest, nhật ký Jest, ESLint và mã thoát thực tế. Các bộ kiểm thử đều đạt, không có lỗi lint.</figcaption></figure>
+</section>
+<section id="release"><h2>Trước khi phát hành</h2>
+<p>Trạng thái hiện tại là đã kiểm tra cục bộ. Chưa triển khai lên Dev, staging hoặc production. Hai máy trong ca V10 được mô phỏng bằng yêu cầu API cùng phiên bản ban đầu.</p>
+<ol>
+<li>Chạy migration trên môi trường đích và kiểm tra lịch cũ không bị ghi lại. Phát hành Core tương thích trước app. Dùng <code>JOB_COMMAND_MODE=compat</code> cho giai đoạn chuyển tiếp nếu còn máy cũ. Mặc định mã nguồn là <code>strict</code>.</li>
+<li>Thử nâng cấp từ app cũ, đồng bộ qua nhiều lô trên mạng chập chờn, đổi và thu hồi hồ sơ khi đang tải ảnh, kiểm quyền khi trả kết quả muộn, kiểm ghi nhận chữ ký, hóa đơn và thu tiền với dữ liệu thử.</li>
+<li>Trên hai thiết bị iOS và Android, kiểm tra xuyên suốt Today, Jobs, Schedule, Job và Offline &amp; sync. Đổi vùng điện thoại, qua nửa đêm, mở lại app, kiểm giờ nhắc và số đếm. Kiểm VoiceOver, TalkBack, bàn phím, focus và giảm chuyển động.</li>
+<li>Chỉ nghiệm thu chế độ bắt buộc sau khi thử nâng cấp và quay lui. Chưa xác minh giao nhận SMS thực tế hoặc hành vi nhà cung cấp trên staging.</li>
+</ol>
+<div class="callout"><p><strong>Nếu phát hiện ghi trùng, sai hồ sơ, mất nháp hoặc sai ngày</strong></p><p>Dừng phát hành và tạm ngưng đường ghi liên quan. Giữ dữ liệu, khóa đã lưu và kiểm tra của Core. Dùng bản tương thích khi quay lui.</p></div>
+</section>
+<footer><span>TRAD-258 · Free và Solo · P0 đợt A</span><a href="#top">Về đầu trang</a></footer>
+</main></body></html>

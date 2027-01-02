@@ -123,6 +123,16 @@ Nếu ghi lặp, mất nháp, lộ chéo hồ sơ hoặc sai ngày, dừng phát
 - [ ] **Hợp đồng và hồi quy.** Kiểm Zod, xuất và so OpenAPI, thử cả client cũ và mới trên cùng Core. Chạy `npm run type-check` tại contracts, API và app. Chạy `npm test` tại API, `npm run lint` và `npm test -- --runInBand` tại app. Dùng PostgreSQL và Redis tạm cho kiểm thử tích hợp. Ghi riêng mọi lỗi nền.
 - [ ] **Trước phát hành.** Hai máy iOS/Android, staging, mạng chập chờn, nâng cấp và quay lui, bàn phím, VoiceOver, TalkBack, chữ lớn và giảm chuyển động. Ghi SHA và môi trường. Đối chiếu lệnh trùng, nháp còn chờ và lỗi sai hồ sơ bằng số liệu không chứa nội dung khách.
 
+### Kết quả cục bộ · TRAD-258 · 02/01/2027
+
+[Ảnh Android, kết quả và các bước còn chờ](../qa/2027-01-02-job-lifecycle-p0-a/index.html) · `c4ebddd` → `68de5f9` → `83475ae` → `0a982a9` → `5953dfc`.
+
+- **A1 và A2** · Core kiểm tra phiên bản trực tiếp và theo từng mục đồng bộ. V10 cũ trả 409, thiếu phiên bản trả 422, xác nhận lại từ v8 ghi v9. Đã thử phát lại qua hai kênh, thay nội dung, khóa hết hạn và tra kết quả chuyến đi. Một lần gọi SMS mô phỏng.
+- **A3** · Đã thử giữ ghi chú, bảo vệ bản mới, chặn chuỗi bị từ chối, tách chữ ký và thu tiền qua nhiều lô và khôi phục hàng đợi. Máy ảo Android kiểm tra riêng thành phần đối chiếu và hộp xác nhận với dữ liệu mẫu ở chữ thường và 200%.
+- **A4** · PostgreSQL 15.17 tạm áp dụng migration 0038. Kiểm ngày tại Brisbane và Sydney, ngày 23/25 giờ, giờ trùng, giờ không tồn tại và số thứ tự điểm dừng. Trên máy ảo đã chọn một trong hai giờ tại Sydney.
+- **Hồi quy** · API 839/839, app 976/976, UI Native 464/464. Type-check đạt tại bốn workspace. Lint app có 11 cảnh báo và 0 lỗi. OpenAPI Core xuất lại khớp.
+- **Chưa nghiệm thu phát hành** · Các mục trên còn phần thử xuyên suốt trên hai máy thật, nâng cấp và quay lui, staging, gián đoạn mạng, đổi quyền khi tải ảnh, bàn phím, trình đọc màn hình và giảm chuyển động. Phát hành Core tương thích trước khi bắt buộc điều kiện mới. Đặt `JOB_COMMAND_MODE=compat` rõ ràng nếu còn máy cũ trong giai đoạn chuyển tiếp, vì giá trị mặc định là `strict`.
+
 ## 5. Human Sign-off
 
 - **Decision** · `APPROVED`
