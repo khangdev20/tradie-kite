@@ -2,14 +2,14 @@
 
 [Baseline và việc tiếp theo](../first-launch.md) · [Quyết định cần xem](PRIORITIES.md) · TRAD-247 · 02/01/2027 · `35a1a45`
 
-**192 hồ sơ** gồm 180 `APPROVED` (46 trong `complete/`, 134 ngoài thư mục đó), 8 `PENDING_HUMAN_APPROVAL` và 4 `REJECTED`. Hai hồ sơ từ chối trong `archive/`, ADR-0160 và ADR-0184 ở thư mục chính.
+**192 hồ sơ** gồm 181 `APPROVED` (46 trong `complete/`, 135 ngoài thư mục đó), 7 `PENDING_HUMAN_APPROVAL` và 4 `REJECTED`. Hai hồ sơ từ chối trong `archive/`, ADR-0160 và ADR-0184 ở thư mục chính.
 
 Đếm theo đường dẫn của từng file quyết định trong Git. Có 11 tiêu đề không có số và 6 số được dùng hai lần (0019, 0034, 0038, 0074, 0143, 0179). Mỗi dòng có một nhóm chính. Nhãn nhóm mô tả việc còn lại theo bằng chứng ở mốc này, không cấp quyền triển khai. Cột cuối dẫn tới một điểm đối chiếu. Sự tồn tại của file, ô đã đánh dấu hay kết quả Dev đều chưa đủ để kết luận chạy được trên staging.
 
-**Cách đọc 134 hồ sơ đã duyệt ngoài thư mục hoàn tất**
+**Cách đọc 135 hồ sơ đã duyệt ngoài thư mục hoàn tất**
 
 - 5 hồ sơ có phần triển khai còn thiếu được nêu rõ dưới đây. Không lấy số này làm tổng số lỗi của dự án.
-- 36 hồ sơ cần kiểm chứng theo luồng phát hành, 14 thuộc Panel và Core dùng chung, 53 dùng khi kiểm tra hồi quy. Một ca có thể đóng nhiều mục.
+- 37 hồ sơ cần kiểm chứng theo luồng phát hành, 14 thuộc Panel và Core dùng chung, 53 dùng khi kiểm tra hồi quy. Một ca có thể đóng nhiều mục.
 - 9 hồ sơ hoãn hoặc giữ tắt, 15 chỉ còn giá trị đối chiếu cho cách làm cũ, 2 quy định phạm vi và thứ tự.
 
 Xem [các điểm chưa đủ bằng chứng](PRIORITIES.md) về đối soát đêm, form công khai và cam kết khi mở bán. Đợt kiểm kê đối chiếu hồ sơ, mã nguồn, test và báo cáo đã lưu. Chưa chạy lại mọi tiêu chí của từng ADR.
@@ -26,7 +26,7 @@ APPROVED · Các phần dưới đây còn thiếu chức năng hoặc bước t
 | [ADR-0175 · Thành viên](2027-01-01-business-panel-team-and-membership.md) | Có quản trị, mã tham gia và gỡ thành viên. Còn gửi SMS và phía người nhận tham gia trên app/web. | [QA](../qa/2027-01-01-business-panel-team-licences/index.html) |
 | [ADR-0176 · Bảo mật và lịch](2027-01-01-business-panel-security-settings-and-calendar.md) | Đã có chặng 2 cài đặt và nhật ký. Còn chặng 1 gồm 2FA, khôi phục và thu hồi phiên, chặng 3 đồng bộ lịch. | [QA](../qa/2027-01-01-business-panel-settings-activity/index.html) |
 
-## Chờ quyết định · 8
+## Chờ quyết định · 7
 
 PENDING_HUMAN_APPROVAL · Chưa được triển khai đề xuất. Bằng chứng ở đây mô tả hiện trạng hoặc tài liệu liên quan.
 
@@ -39,9 +39,8 @@ PENDING_HUMAN_APPROVAL · Chưa được triển khai đề xuất. Bằng chứ
 | [ADR-0153 · Gỡ tích hợp cũ](2026-12-30-retire-legacy-third-party-remnants.md) | TRAD-172. Phần quyền riêng tư đã tách sang 0167. Chưa duyệt dọn SDK, lockfile và CI. | [QA](../qa/2026-12-31-ocr-image-privacy/index.html) |
 | [ADR-0163 · Kế toán nhiều nhà cung cấp](2026-12-30-multi-provider-accounting-sync.md) | Không mở MYOB hoặc QuickBooks theo 0174. Kiểm thử Xero hiện có riêng. | [QA](../qa/2026-12-30-multi-provider-accounting-sync/index.html) |
 | [ADR-0171 · Tax Invoice PDF](2026-12-31-ato-tax-invoice-pdf-compliance.md) | Đề xuất tên người mua từ A$1.000, đơn giá, thông báo GST. Mã 0025 đã dùng. | [Core](../../tradie-kite-api/src/services/pdf.service.ts) |
-| [ADR-0187 · Phiên bản job, quyền và đồng bộ](2027-01-02-job-lifecycle-p0-a.md) | TRAD-257 · P0 đợt A, 10.08 và 13.02–13.06. Tại `cee34a6` lệnh online còn thiếu phiên bản. Chờ duyệt cách xử lý máy cũ và ngày nơi hẹn. | [Đối chiếu V10](../design/2027-01-02-job-lifecycle-audit/index.html#V10) |
 
-## Kiểm chứng bản phát hành · 36
+## Kiểm chứng bản phát hành · 37
 
 APPROVED · Có code hoặc test liên quan. Kiểm tra theo chặng trong baseline, kể cả khi hồ sơ con đã đóng.
 
@@ -83,6 +82,7 @@ APPROVED · Có code hoặc test liên quan. Kiểm tra theo chặng trong basel
 | [ADR-0123 · Lịch, offline và Xero](2026-12-28-calendar-offline-xero-and-release.md) | Thử mất mạng và kết nối lại, tổ chức Xero thử, mỗi chứng từ đúng một lần. | [Test Core](../../tradie-kite-api/tests/integration/xero-delivery.test.ts) |
 | [ADR-0126 · Phân phối và worker](2026-12-29-ios-push-customer-links-and-worker.md) | Quyền iOS, push, deep link, lịch worker và nhà cung cấp trên bản phân phối. | [QA](../qa/2026-12-29-delivery.md) |
 | [ADR-0131 · Khôi phục Tap to Pay](2026-12-29-tap-to-pay-recovery.md) | Có logic khôi phục. Thiếu bằng chứng quyền và giao dịch thử trên máy thật. | [Test app](../../tradie-kite-app/__tests__/screens/invoices.payment.test.tsx) |
+| [ADR-0187 · Phiên bản job, quyền và đồng bộ](2027-01-02-job-lifecycle-p0-a.md) | TRAD-258 · Đã duyệt A1–A4. Kiểm tra nâng cấp, hai máy, offline, quyền và ngày hẹn trên bản phát hành. | [Đối chiếu V10](../design/2027-01-02-job-lifecycle-audit/index.html#V10) |
 
 ## Business Panel và Core dùng chung · 14
 

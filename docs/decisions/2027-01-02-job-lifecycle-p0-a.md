@@ -1,19 +1,19 @@
 # ADR-0187 · P0 đợt A · Giữ đúng phiên bản, hồ sơ và kết quả khi đồng bộ job
 
-**Status:** `STATUS: PENDING_HUMAN_APPROVAL`
+**Status:** `STATUS: APPROVED`
 
 ## Decisions for review
 
-- [ ] Buộc Core kiểm tra đúng hồ sơ, quyền và phiên bản thợ đã xem khi đổi trạng thái, kể cả lệnh chờ đồng bộ. Dừng ghi nếu thiếu căn cứ. App cũ có thể phải cập nhật để tiếp tục.
-- [ ] Một thao tác có một khóa xuyên suốt. Nếu mất phản hồi, tra kết quả gốc trước. Giữ nháp và chỉ chặn bước phụ thuộc khi cần đối chiếu.
-- [ ] Cho phép thợ xem thay đổi ngay trong Job và quay lại từ Offline & sync. Không tự áp dụng lệnh cũ lên dữ liệu mới.
-- [ ] Thay quy ước ngày theo điện thoại ở mục 11 của ADR-0149 cho lịch có múi giờ nơi hẹn đã xác nhận. Cho phép thêm một cột tùy chọn vào `jobs`. Giữ quy tắc tiền hiện hành.
+- [x] Buộc Core kiểm tra đúng hồ sơ, quyền và phiên bản thợ đã xem khi đổi trạng thái, kể cả lệnh chờ đồng bộ. Dừng ghi nếu thiếu căn cứ. App cũ có thể phải cập nhật để tiếp tục.
+- [x] Một thao tác có một khóa xuyên suốt. Nếu mất phản hồi, tra kết quả gốc trước. Giữ nháp và chỉ chặn bước phụ thuộc khi cần đối chiếu.
+- [x] Cho phép thợ xem thay đổi ngay trong Job và quay lại từ Offline & sync. Không tự áp dụng lệnh cũ lên dữ liệu mới.
+- [x] Thay quy ước ngày theo điện thoại ở mục 11 của ADR-0149 cho lịch có múi giờ nơi hẹn đã xác nhận. Cho phép thêm một cột tùy chọn vào `jobs`. Giữ quy tắc tiền hiện hành.
 
 ## Serious impacts
 
-- [ ] Thợ có thể bị chặn lúc đang làm, đặc biệt trên máy cũ. Nâng cấp theo từng bước, giữ lệnh chưa xác nhận và cho làm việc độc lập. Không âm thầm bỏ lệnh.
-- [ ] Đổi hồ sơ hoặc thử lại có thể lộ dữ liệu, gửi SMS hoặc ghi thu hai lần. Kiểm quyền trước cả khi trả kết quả cũ. Tách kết quả ghi trên Core khỏi kết quả gửi hoặc thu.
-- [ ] Chọn sai múi giờ có thể làm thợ lỡ hẹn. Hiện giờ, ngày và vùng khi xác nhận. Không suy đoán địa điểm từ GPS, tự sửa lịch cũ hay đổi hạn trả.
+- [x] Thợ có thể bị chặn lúc đang làm, đặc biệt trên máy cũ. Nâng cấp theo từng bước, giữ lệnh chưa xác nhận và cho làm việc độc lập. Không âm thầm bỏ lệnh.
+- [x] Đổi hồ sơ hoặc thử lại có thể lộ dữ liệu, gửi SMS hoặc ghi thu hai lần. Kiểm quyền trước cả khi trả kết quả cũ. Tách kết quả ghi trên Core khỏi kết quả gửi hoặc thu.
+- [x] Chọn sai múi giờ có thể làm thợ lỡ hẹn. Hiện giờ, ngày và vùng khi xác nhận. Không suy đoán địa điểm từ GPS, tự sửa lịch cũ hay đổi hạn trả.
 
 ## Metadata
 
@@ -125,7 +125,7 @@ Nếu ghi lặp, mất nháp, lộ chéo hồ sơ hoặc sai ngày, dừng phát
 
 ## 5. Human Sign-off
 
-- **Decision** · `PENDING_HUMAN_APPROVAL`
-- **Approver** · Chưa có
-- **Date approved** · Chưa duyệt
-- **Notes / Attached conditions** · Chỉ xin duyệt đợt A, bao gồm ngoại lệ ngày nơi hẹn đã nêu. Chưa có quyền triển khai theo hồ sơ này.
+- **Decision** · `APPROVED`
+- **Approver** · Chủ sản phẩm trong cuộc trò chuyện
+- **Date approved** · 02/01/2027
+- **Notes / Attached conditions** · “Duyệt ADR-0187, triển khai toàn bộ A1–A4 theo thứ tự nhé”. Bao gồm thay quy ước ngày của lịch đã xác nhận. TRAD-258.
